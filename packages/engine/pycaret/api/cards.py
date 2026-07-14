@@ -151,3 +151,41 @@ class MetricCard:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class StepCard:
+    """Describes one registered Pipeline Studio transform step type.
+
+    Attributes
+    ----------
+    id : str
+        Registry key (e.g. "standard_scaler").
+    name : str
+        Human-readable name.
+    category : str
+        One of: structural, imputation, scaling, encoding, dimensionality,
+        feature_selection, outliers, datetime, text.
+    description : str
+    applicable_dtypes : list[str]
+        Column kinds this step may legally act on: any of "numeric",
+        "categorical", "datetime", "text", "boolean", or "any".
+    param_schema : list[ParameterCard]
+        Parameters this step's `build()` accepts.
+    changes_columns : bool
+        True if this step adds/removes/renames columns (vs. only
+        changing values in place). Drives schema simulation.
+    """
+
+    id: str
+    name: str
+    category: str
+    description: str = ""
+    applicable_dtypes: list[str] = field(default_factory=lambda: ["any"])
+    param_schema: list[ParameterCard] = field(default_factory=list)
+    changes_columns: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        d = asdict(self)
+        d["param_schema"] = [p.to_dict() for p in self.param_schema]
+        return d
