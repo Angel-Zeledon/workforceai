@@ -90,3 +90,33 @@ Full run results:
 - No zip bundling of script+artifact together (see design doc §2.1 for why).
 - No real `mlflow` dependency, anywhere.
 - No `onnxruntime`.
+
+## Fix round 1
+
+Code-review finding: the implementation plan promised a test for "trial
+without `stored_path`" returning a 404 from the export endpoint, alongside
+the "unknown trial id" 404 case. `test_exports.py` only had the latter. The
+production code in `export_trial` (`services/api/pycaret_server/api/runs.py`)
+already handled the missing-`stored_path` case correctly (`if not
+t.stored_path: raise HTTPException(404, ...)`); this was a pure coverage
+gap, not a bug.
+
+**Change**: added `test_export_trial_without_stored_path_is_404` to
+`services/api/tests/test_exports.py`. It runs the existing fitted-trial flow
+to get a valid `run_id`, then opens a direct DB session
+(`pycaret_server.db.session.session_factory`) and inserts a second `Trial`
+row on the same run/workspace with `stored_path=None` (mirroring the
+existing trial's `workspace_id`/`experiment_id`, `model_id="lr"`,
+`status="succeeded"`) — since the normal run-creation flow always produces a
+trial with an artifact, a null `stored_path` can only be produced by
+constructing the row directly, matching the task's own framing of this as a
+DB-state case (legacy row / failed artifact write). The test then hits
+`GET .../export/joblib` for that trial id and asserts `404`.
+
+**Test results**:
+- `uv run --package pycaret-server pytest services/api/tests/test_exports.py -v` — **9 passed** (was 8; new test included), 0 failures.
+- `uv run --package pycaret-server pytest services/api/tests/ -q -n 4` (full regression) — **189 passed, 1 skipped**, 0 failures (baseline was 188 passed, 1 skipped; the +1 is exactly the new test — zero regressions).
+
+**Lint**: `uv run ruff check services/api/tests/test_exports.py` — all checks passed. `uv run ruff format --check services/api/tests/test_exports.py` — already formatted, no changes needed.
+
+**Files touched**: `services/api/tests/test_exports.py` only.

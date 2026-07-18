@@ -172,6 +172,42 @@ def test_export_unknown_trial_is_404(client: TestClient) -> None:
     assert r.status_code == 404
 
 
+def test_export_trial_without_stored_path_is_404(client: TestClient) -> None:
+    """A Trial row that exists but never got an artifact (``stored_path`` is
+    null -- e.g. a legacy row, or one whose artifact write failed) must 404
+    like an unknown trial id, not 500.
+    """
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, existing_trial_id = _create_fitted_trial(client, headers)
+
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.db.models import Trial
+
+    with sess_mod.session_factory() as db:
+        existing = db.get(Trial, existing_trial_id)
+        assert existing is not None
+        orphan = Trial(
+            run_id=run_id,
+            experiment_id=existing.experiment_id,
+            workspace_id=existing.workspace_id,
+            model_id="lr",
+            kind="compare",
+            status="succeeded",
+            stored_path=None,
+        )
+        db.add(orphan)
+        db.commit()
+        db.refresh(orphan)
+        orphan_id = orphan.id
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{orphan_id}/export/joblib",
+        headers=headers,
+    )
+    assert r.status_code == 404
+
+
 def test_export_python_script(client: TestClient) -> None:
     tokens = _bootstrap(client)
     headers = _headers(tokens)
