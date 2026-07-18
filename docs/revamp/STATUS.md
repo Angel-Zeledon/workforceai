@@ -1,6 +1,26 @@
 # PyCaret 4.0 Revamp — Status
 
-*Updated: 2026-05-08, end of session 54*
+*Updated: 2026-07-18*
+
+## 2026-07-18 — Pipeline Studio visual ML platform, sub-projects A–E — ✅
+
+Per the maintainer's `PORPUSE.md` vision ("PyCaret as a visual ML platform, not just another AutoML"), decomposed into five independent sub-projects and shipped:
+
+- **A — Pipeline Studio engine & data model.** New `pycaret.steps` catalog (29 introspectable transform-step types across 8 categories: structural, imputation, scaling, encoding, dimensionality/feature-selection, outliers, datetime, text), a compiler (`compile_pipeline_spec`) turning an ordered, column-scoped step list into a real `sklearn.pipeline.Pipeline` with schema-evolution validation, an `Experiment.custom_preprocessing` hook (classification/regression/clustering/anomaly; time_series cleanly rejected as architecturally incompatible), and a new versioned `PipelineSpec` entity with CRUD/validate/execute endpoints — additive alongside the classic `Experiment`/`setup_params` flow, wired into the existing `Run`/`Trial` dispatch machinery with no new execution engine.
+- **B — Pipeline Studio visual editor.** Drag-and-drop canvas (native HTML5 DnD, no new npm dependency — the pipeline is a linear array, not a graph) for building a pipeline from the step catalog: dynamic per-step config forms (mirroring the existing hyperparameter-form pattern), column-scope picker, single/compare model selection, save/validate/execute wired to sub-project A's API.
+- **C — Deterministic recommendation engine.** Rule-based (no LLM), analyzes an existing dataset profile and recommends `PipelineSpec` steps with a human-readable reasoning string per PORPUSE.md §6's 8 named rules (StandardScaler for near-normal columns, RobustScaler for many outliers, One-Hot/Frequency encoding by cardinality, drop constant/highly-correlated/target columns, PCA for wide datasets, dtype-appropriate imputation).
+- **D — Additional data source connectors.** Excel, Parquet, MySQL, SQL Server, Oracle, Redshift, BigQuery, Snowflake, and a generic HTTP API connector — completing the `Connection`/driver-dispatch architecture from Phase 4, which previously only had Postgres implemented. Zero new API routes needed for the six credentialed connector kinds (the existing generic dispatch already supported them).
+- **E — Additional export formats.** Standalone Python script, Jupyter notebook, joblib, best-effort ONNX (via `skl2onnx`, gracefully rejecting incompatible model families), and MLflow-directory-format export (hand-built without an `mlflow` runtime dependency, per the kill-list — verified interoperable with a real MLflow install).
+
+Built in parallel across four isolated git worktrees/branches, each independently code-reviewed and fixed before merging to `main`. See `docs/revamp/DECISIONS.md` for the new-dependency ADRs (D, E) and `release_notes_pycaret4.md` for full per-sub-project changelogs.
+
+### What's still pending from this vision (PORPUSE.md)
+
+- The recommendation engine (C) has no target-column-aware exclusion yet at the `DataSource` layer (flagged, tracked) — it currently accepts an optional `target_column` param when the caller knows it.
+- Frontend (B) has two acknowledged workarounds: client-side `dataset_id → DataSource.id` resolution (should move server-side — `PipelineSpecResponse` should expose `data_source_id` directly), and no live per-trial execution-status polling on the model-selection block yet.
+- Connectors (D): several DB drivers (MySQL/SQL Server/Oracle/BigQuery/Snowflake) are verified at the query/URL-construction boundary only — no live external system was available in this environment to verify end-to-end against a real server/warehouse.
+
+---
 
 ## Sessions 47–54 — V2 platform + UI surfacing + design refresh — ✅
 

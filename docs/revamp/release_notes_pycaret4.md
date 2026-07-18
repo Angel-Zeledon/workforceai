@@ -42,6 +42,38 @@
 
 ---
 
+# Session — 2026-07-18 — Pipeline Studio engine, visual editor, recommendation engine, data connectors (PORPUSE.md §1/§3/§6, sub-projects A/B/C/D)
+
+Maintainer goal: turn PyCaret into a visual, no-code-required ML platform per `PORPUSE.md`, decomposed into five independent sub-projects (A–E). This entry covers A–D; sub-project E (additional export formats) has its own entry directly below, written by that sub-project's own agent.
+
+## Sub-project A — Pipeline Studio engine & data model
+
+- `ADDED` — **`pycaret.steps` transform-step catalog** — 29 introspectable step types across 8 categories (structural, imputation, scaling, encoding, dimensionality, feature_selection, outliers, datetime, text). Each step is a `TransformStep` subclass registered via `@register_step`; `pycaret.api.describe.list_steps()`/`describe_step(id)` expose them as `StepCard` dataclasses, mirroring the existing `ModelCard`/`ParameterCard` introspection pattern. `packages/engine/pycaret/steps/`, `packages/engine/pycaret/api/cards.py`, `packages/engine/pycaret/api/describe.py`.
+- `ADDED` — **`compile_pipeline_spec()` / `simulate_schema()`** (`packages/engine/pycaret/steps/compiler.py`) — turns an ordered, column-scoped JSON step list into a real, unfitted `sklearn.pipeline.Pipeline` (each step wrapped in a `ColumnTransformer`), with schema-evolution validation (`StepValidationError`) that tracks which columns exist/are consumed at each point in the chain, including optional dtype-vs-`applicable_dtypes` checking.
+- `ADDED` — **`Experiment.custom_preprocessing` constructor hook** (`packages/engine/pycaret/core/experiment.py`) — when set, replaces the engine's flag-driven `ColumnTransformer` with a caller-supplied (or `compile_pipeline_spec`-produced) pipeline, for classification/regression (via `_native_setup_supervised`) and clustering/anomaly (via `_native_setup_unsupervised`). Conflicts with `normalize`/`transformation`/`remove_outliers`/`feature_selection` raise `ConfigurationError`. Not supported for `time_series` (architecturally incompatible — rejected with a clean 400 at the API layer instead). The classic flag-driven path is byte-for-byte unchanged when `custom_preprocessing` is unset.
+- `ADDED` — **`PipelineSpec` entity** (`services/api/pycaret_server/db/models.py` + migration) — versioned (family_id/version, same pattern as the existing `Pipeline` artifact table) visual-recipe record: ordered `steps_json` + `model_selection_json`, attached to a backing `Experiment` (since `Run.experiment_id`/`Trial.experiment_id` are `NOT NULL`). Full CRUD + `/validate` + `/execute` API (`services/api/pycaret_server/api/pipeline_specs.py`, `pipeline_steps.py`). Execution reuses the existing `Run`/`Trial` dispatch machinery unchanged (`dispatch_run(..., pipeline_spec=...)`, `RunSpec.pipeline_spec_steps`) — no new execution engine. Promoted `Pipeline` artifacts carry the same `pipeline_spec_id`/`version` for traceability back to the recipe that produced them.
+- `TESTS` — ~150 new tests across the engine step catalog, compiler, `custom_preprocessing` hook, and the full `PipelineSpec` API/execution path.
+
+## Sub-project B — Pipeline Studio visual editor
+
+- `ADDED` — **Drag-and-drop Pipeline Studio canvas** (`apps/web/src/pages/PipelineStudio*.tsx`, `apps/web/src/components/Pipeline*.tsx`, `StepCatalogPanel.tsx`, `StepConfigPanel.tsx`, `ModelSelectionPanel.tsx`) — build a linear pipeline (Dataset → steps → Model → Result) via native HTML5 drag-and-drop (no new npm dependency — the pipeline is a linear array, not a graph), with per-step dynamic config forms generated from `param_schema` (mirroring the existing `ExperimentConfigForm.tsx`/`DynamicForm.tsx` hyperparameter-form pattern), column-scope pickers, reorder (drag + keyboard up/down buttons)/duplicate/delete/disable, single/compare model selection, and save (versioned)/validate/execute wired to sub-project A's API.
+- `TESTS` — 26 test files / 121 tests (component + interaction tests, including native-DnD simulation and rejected-promise error-path coverage).
+
+## Sub-project C — Deterministic recommendation engine
+
+- `ADDED` — **`recommend_steps()`** (`packages/engine/pycaret/steps/recommender.py`) — pure, rule-based (no LLM/generative AI) function taking a dataset profile and returning `PipelineSpec`-shaped step recommendations with a human-readable reasoning string per column, covering PORPUSE.md §6's 8 named rules (StandardScaler for near-normal distributions, RobustScaler for many outliers, One-Hot/Frequency encoding by cardinality, drop constant/highly-correlated columns, PCA for wide datasets, dtype-appropriate imputation) plus an ID-like-column-drop rule. Accepts an optional `target_column` to exclude the label from every rule.
+- `ADDED` — **`GET /api/v1/data-sources/{id}/recommendations`** (`services/api/pycaret_server/api/recommendations.py`) — calls the existing dataset-profile computation in-process and feeds it to `recommend_steps()`; same auth pattern as sibling data-source/pipeline-spec routes.
+- `TESTS` — 38 tests, including threshold-boundary pinning (exact inclusive/exclusive edges of every cutoff constant) and target-column-exclusion coverage.
+
+## Sub-project D — Additional data source connectors
+
+- `ADDED` — **Nine new `DataSource`/`Connection` driver kinds** (`services/api/pycaret_server/datasources/{excel,parquet,mysql,mssql,oracle,redshift,bigquery,snowflake,http}_driver.py`): Excel and Parquet as local uploads (two new upload routes); MySQL, SQL Server, Oracle, Redshift (a `PostgresDriver` subclass — wire-compatible, no new dependency), BigQuery, Snowflake, and a generic HTTP JSON-API connector as credentialed `Connection` kinds. The existing Phase-4 generic `Connection` → test → list-tables → register-as-DataSource dispatch (built anticipating exactly these kinds, but only ever exercised against Postgres) needed **zero new API routes** for the six credentialed kinds.
+- `FIXED` — **URL-encode SQL driver credentials** (`services/api/pycaret_server/datasources/_sql_common.py`'s new `quote_userinfo()`, applied in `postgres_driver.py` — pre-existing bug — plus the new `mysql`/`mssql`/`oracle` drivers, inherited by `redshift`) — a username/password containing `@`, `:`, `/`, or `%` previously corrupted the SQLAlchemy connection URL.
+- `DEPS` — see `DECISIONS.md` (2026-07-18) for the six new optional-extra dependencies (`openpyxl`, `pyarrow`, `pyodbc`, `oracledb`, `google-cloud-bigquery`+`db-dtypes`, `snowflake-connector-python`), each lazy-imported.
+- `TESTS` — ~112 new tests; Excel/Parquet/HTTP fully verified end-to-end, MySQL/SQL Server/Oracle/Redshift/BigQuery/Snowflake verified at the query/URL-construction/DataFrame-shaping boundary (no live external database/warehouse available in this environment).
+
+---
+
 # Session — 2026-07-18 — Additional export formats (PORPUSE.md §12, sub-project E)
 
 Maintainer goal: give every trained trial pipeline five more export formats

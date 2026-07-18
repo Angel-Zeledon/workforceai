@@ -4,6 +4,38 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-07-18 · New optional dependencies for additional export formats (sub-project E, PORPUSE.md §12)
+
+- **Decision:** Add `skl2onnx>=1.16` and `onnx>=1.16` as a new `pycaret-server[export]` optional extra, lazy-imported inside `services/api/pycaret_server/exports/onnx_export.py` only. `mlflow` is deliberately **NOT** added as a dependency, despite PORPUSE.md asking for an "MLflow" export format — `mlflow` is already kill-listed (see `KILL_LIST.md`, "No re-litigation"). The MLflow export instead hand-builds MLflow's documented model-directory file contract (`MLmodel` YAML + pickled model + `conda.yaml`/`python_env.yaml`/`requirements.txt`, zipped) using only `yaml`/`cloudpickle` (both already available), with zero import of the `mlflow` package anywhere, including tests. Verified against a real, current MLflow (3.14.0) install: the generated bundle loads correctly via both `mlflow.pyfunc.load_model()` and `mlflow.sklearn.load_model()` and produces correct predictions.
+- **Alternatives considered:**
+  - **Add `mlflow` as a dependency and re-litigate the kill-list** (rejected for this change — the kill-list's "no re-litigation" clause reserves that call for the maintainer; the hand-built format achieves the same PORPUSE.md requirement — a loadable MLflow-shaped artifact — without adding the dependency this repo already decided against).
+  - **Skip MLflow export entirely** (rejected — PORPUSE.md explicitly lists it as a required export format, and the hand-built approach delivers real, verified interoperability at zero dependency cost).
+  - **`onnxmltools`/model-specific converters for XGBoost/LightGBM/CatBoost** (deferred, not rejected — out of scope for this cut; the ONNX export detects these families up front by module path and returns a clean 422 instead of attempting an unsupported conversion).
+- **Why:**
+  - `skl2onnx`/`onnx` are lightweight, narrowly-scoped, optional (lazy-imported), and not on the kill list — a reasonable dependency addition for a single, opt-in export format.
+  - The MLflow decision honors the letter of the kill-list (zero `mlflow` import, zero runtime dependency, zero tracking/logging system running inside the server) while still meeting the PORPUSE.md requirement. This is flagged here for the maintainer's awareness per the kill-list's own review expectations, not as a unilateral override.
+
+---
+
+## 2026-07-18 · New optional dependencies for additional data source connectors (sub-project D, PORPUSE.md §1)
+
+- **Decision:** Add six new optional dependency extras to `services/api/pyproject.toml`, each lazy-imported inside the driver file that needs it (never at module top level):
+  - `openpyxl>=3.1` (`excel` extra) — `pandas.read_excel` engine for `.xlsx`.
+  - `pyarrow>=17` (`parquet` extra) — `pandas.read_parquet` engine.
+  - `pyodbc>=5.1` (`sqlserver` extra) — SQLAlchemy `mssql+pyodbc` dialect. Requires a system ODBC driver manager + "ODBC Driver 18 for SQL Server" at deploy time (not `pip install`-able — an operational note for self-hosters, not a Python packaging concern).
+  - `oracledb>=2.4` (`oracle` extra) — SQLAlchemy `oracle+oracledb` dialect, chosen over legacy `cx_Oracle` for its thin mode (no Oracle Instant Client install required).
+  - `google-cloud-bigquery>=3.25` + `db-dtypes>=1.3` (`bigquery` extra) — official BigQuery client; `db-dtypes` needed for `.to_dataframe()`.
+  - `snowflake-connector-python[pandas]>=3.12` (`snowflake` extra) — official Snowflake client; the `[pandas]` extra pulls in `pyarrow` for `cursor.fetch_pandas_all()`.
+  - No new dependency needed for `redshift` (wire-compatible with Postgres; `RedshiftDriver` subclasses `PostgresDriver` and reuses its `psycopg` dependency) or the generic `http` connector (reuses `requests`, already transitively available via `pycaret`).
+- **Alternatives considered:**
+  - **A single mega-extra with every DB client always installed** (rejected — violates this repo's lazy-optional-dependency convention; a deployment that never configures a Snowflake connection shouldn't need `snowflake-connector-python` installed to start the server).
+  - **Defer non-Postgres SQL connectors to a future phase** (rejected — PORPUSE.md §1 explicitly lists MySQL/SQL Server/Oracle/BigQuery/Snowflake/Redshift as required data sources, and the existing `Connection`/`Secret` model + generic driver-dispatch architecture (Phase 4) was already built anticipating exactly these kinds — implementing the drivers is completing an already-committed design, not new scope).
+- **Why:**
+  - Each dependency is scoped to exactly one connector kind and lazy-imported, so installed footprint matches configured usage.
+  - The existing `Connection` → test → list-tables → register-as-DataSource flow already dispatched generically by `kind` (built in Phase 4 but only ever exercised against Postgres) — these drivers complete that design rather than introducing a new one; zero new API routes were needed for any of the six credentialed connector kinds.
+
+---
+
 ## 2026-05-15 (session 56 · decision 1) · One promote, two writes — unify Pipeline + RegisteredModelVersion
 
 - **Decision:** A single endpoint, `POST /runs/{run_id}/trials/{trial_id}/promote`, writes BOTH a `Pipeline` row AND a `RegisteredModelVersion` in one atomic transaction. The `RegisteredModel` parent is found-or-created by `(workspace_id, name)`. `Pipeline.version` and `RegisteredModelVersion.version` are kept in lock-step. The standalone `POST /registered-models/{model_id}/versions` endpoint is removed; the FE's "Promote (legacy)" / "Promote to registry" duo collapses to one "Promote" button.
