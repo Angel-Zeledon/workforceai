@@ -6,6 +6,12 @@
 
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 
+/** `dataTransfer` MIME key used to drag a catalog step card onto the
+ *  canvas. Shared between `StepCatalogPanel` (drag source) and
+ *  `PipelineStudioCanvas` (drop target) so they don't need to import
+ *  each other. */
+export const STEP_DND_MIME = 'application/x-pipeline-step';
+
 /** Client-generated id for a new step instance. Distinct from `type`
  *  (the catalog step id this instance is of) — a pipeline may contain
  *  the same step type more than once. */
