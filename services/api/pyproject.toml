@@ -48,6 +48,13 @@ mysql = ["pymysql>=1.1", "cryptography>=43"]
 # S3 data-source connector + object storage for artifacts.
 s3 = ["boto3>=1.35"]
 
+# ONNX pipeline export (GET .../trials/{id}/export/onnx). Not required for
+# any other export format — nbformat/joblib/cloudpickle are already core
+# deps. `mlflow` is deliberately NOT a dependency here: it's on
+# docs/revamp/KILL_LIST.md, so the MLflow export format hand-builds the
+# MLmodel directory contract instead of importing the `mlflow` package.
+export = ["skl2onnx>=1.16", "onnx>=1.16"]
+
 # Notebook-artifact rendering (HTML preview of Run notebooks).
 notebook = ["nbformat>=5.10", "nbconvert>=7.16", "jupyter-client>=8.6"]
 
