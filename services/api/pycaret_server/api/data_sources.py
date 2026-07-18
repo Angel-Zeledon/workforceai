@@ -1,13 +1,18 @@
-"""Data-source CRUD + CSV upload route.
+"""Data-source CRUD + file-upload routes.
 
 Mounted under ``/api/v1/workspaces/{workspace_id}/data-sources`` for listing
-and creation; ``/api/v1/data-sources/{id}`` for fetch + delete. CSV uploads
-land in ``${PYCARET_ARTIFACT_DIR}/data-sources/<uuid>.csv`` and the resulting
-``DataSource`` row carries ``kind="csv_upload"`` with ``config={"path": …,
-"sha256": …, "size_bytes": …, "rows": …, "columns": [...]}``.
+and creation; ``/api/v1/data-sources/{id}`` for fetch + delete. CSV/Excel/
+Parquet uploads land in ``${PYCARET_ARTIFACT_DIR}/data-sources/<uuid>.<ext>``
+and the resulting ``DataSource`` row carries ``kind="csv_upload"`` /
+``"excel_upload"`` / ``"parquet_upload"`` with a driver-specific ``config``
+(path, sha256, size_bytes, columns, …) — see
+``pycaret_server/datasources/{csv,excel,parquet}_driver.py``.
 
-S3 + Postgres connectors register a config dict without uploading anything
-— their data is pulled lazily by the orchestrator at run time.
+Every other kind (``postgres``, ``mysql``, ``sqlserver``, ``oracle``,
+``redshift``, ``bigquery``, ``snowflake``, ``http``, ``s3``) registers a
+config dict without uploading anything — their data is pulled lazily by
+the registered ``DatasourceDriver`` (credentialed ones go through a
+``Connection`` + ``Secret`` — see ``api/connections.py``).
 """
 
 from __future__ import annotations
@@ -41,8 +46,10 @@ router = APIRouter(tags=["data-sources"])
 
 # Hard guardrails. Tests deliberately push small files; production ops can bump
 # these via config later. We keep the value in Python so schema changes don't
-# force a migration — the cap is policy, not durable state.
-_MAX_CSV_BYTES = 64 * 1024 * 1024  # 64 MB
+# force a migration — the cap is policy, not durable state. Shared across every
+# file-upload kind (CSV, Excel, Parquet) — same physical risk (disk + memory),
+# same knob.
+_MAX_UPLOAD_BYTES = 64 * 1024 * 1024  # 64 MB
 _ALLOWED_KINDS = {"csv_upload", "s3", "postgres"}
 
 # Profile cache: ``{data_source_id: (mtime_ns, size, sample_rows, payload)}``.
@@ -93,6 +100,53 @@ def list_data_sources(
     return [_serialise(r) for r in rows]
 
 
+# ------------------------------------------------------------------- upload (shared)
+
+
+async def _stream_upload_to_disk(
+    file: UploadFile, target: Path, *, max_bytes: int = _MAX_UPLOAD_BYTES
+) -> tuple[str, int]:
+    """Stream ``file`` to ``target`` in 1 MB chunks, enforcing ``max_bytes``.
+
+    Returns ``(sha256_hex, total_bytes)``. On any failure (including the
+    size cap), best-effort deletes the partial file before re-raising so a
+    rejected upload doesn't leave orphaned bytes on disk.
+    """
+    hasher = hashlib.sha256()
+    total = 0
+    try:
+        with target.open("wb") as f:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(
+                        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+                    )
+                hasher.update(chunk)
+                f.write(chunk)
+    except Exception:
+        # Best-effort cleanup; propagate the original error.
+        target.unlink(missing_ok=True)
+        raise
+    return hasher.hexdigest(), total
+
+
+def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
+    if (
+        db.scalar(
+            select(DataSource).where(
+                DataSource.workspace_id == workspace_id, DataSource.name == name
+            )
+        )
+        is not None
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"data source {name!r} already exists")
+
+
 # ------------------------------------------------------------------- upload CSV
 
 
@@ -110,52 +164,24 @@ async def upload_csv(
 ) -> dict:
     """Upload a CSV and register it as a ``csv_upload`` DataSource.
 
-    The file is read in chunks; we reject anything over `_MAX_CSV_BYTES` before
-    it hits disk. A SHA-256 checksum and a quick `pd.read_csv` sample are
-    recorded in ``config`` so the UI can preview columns without re-uploading.
+    The file is read in chunks; we reject anything over `_MAX_UPLOAD_BYTES`
+    before it hits disk. A SHA-256 checksum and a quick `pd.read_csv` sample
+    are recorded in ``config`` so the UI can preview columns without
+    re-uploading.
     """
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, ws.id)
-
-    if (
-        db.scalar(
-            select(DataSource).where(
-                DataSource.workspace_id == workspace_id, DataSource.name == name
-            )
-        )
-        is not None
-    ):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"data source {name!r} already exists")
+    _check_name_available(db, workspace_id, name)
 
     settings = get_settings()
     uploads_dir: Path = settings.artifact_dir / "data-sources"
     uploads_dir.mkdir(parents=True, exist_ok=True)
 
-    # Stream to disk with size enforcement + SHA running in parallel.
     file_id = str(uuid.uuid4())
     target = uploads_dir / f"{file_id}.csv"
-    hasher = hashlib.sha256()
-    total = 0
-    try:
-        with target.open("wb") as f:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > _MAX_CSV_BYTES:
-                    raise HTTPException(
-                        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        f"upload exceeds {_MAX_CSV_BYTES // (1024 * 1024)} MB cap",
-                    )
-                hasher.update(chunk)
-                f.write(chunk)
-    except Exception:
-        # Best-effort cleanup; propagate the original error.
-        target.unlink(missing_ok=True)
-        raise
+    sha256_hex, total = await _stream_upload_to_disk(file, target)
 
     # Sample the file with pandas so the UI has column metadata immediately.
     try:
@@ -173,9 +199,146 @@ async def upload_csv(
         description=description,
         config={
             "path": str(target.resolve()),
-            "sha256": hasher.hexdigest(),
+            "sha256": sha256_hex,
             "size_bytes": total,
             "rows": max(0, rows_est),
+            "columns": columns,
+            "uploaded_at": datetime.now(UTC).isoformat(),
+        },
+        created_by=user.id,
+    )
+    db.add(ds)
+    db.commit()
+    db.refresh(ds)
+    return _serialise(ds)
+
+
+# ------------------------------------------------------------------- upload Excel
+
+
+@router.post(
+    "/workspaces/{workspace_id}/data-sources/upload-excel",
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_excel(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    description: Annotated[str | None, Form()] = None,
+    sheet_name: Annotated[str | None, Form()] = None,
+) -> dict:
+    """Upload an ``.xlsx``/``.xls`` workbook and register it as an
+    ``excel_upload`` DataSource.
+
+    Needs the optional ``pycaret-server[excel]`` extra (``openpyxl``) to
+    parse ``.xlsx``. ``sheet_name`` picks which sheet ``introspect``/
+    ``read_full`` use later; when omitted, the first sheet is used and every
+    sheet name is still recorded in ``config['sheet_names']`` so the UI can
+    offer a sheet picker without re-uploading.
+    """
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, ws.id)
+    _check_name_available(db, workspace_id, name)
+
+    settings = get_settings()
+    uploads_dir: Path = settings.artifact_dir / "data-sources"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+
+    suffix = Path(file.filename or "").suffix.lower() or ".xlsx"
+    file_id = str(uuid.uuid4())
+    target = uploads_dir / f"{file_id}{suffix}"
+    sha256_hex, total = await _stream_upload_to_disk(file, target)
+
+    try:
+        with pd.ExcelFile(target) as xls:
+            sheet_names = [str(s) for s in xls.sheet_names]
+            chosen = sheet_name if sheet_name else 0
+            sample = pd.read_excel(xls, sheet_name=chosen, nrows=5)
+        columns = [str(c) for c in sample.columns]
+    except Exception as exc:  # noqa: BLE001
+        target.unlink(missing_ok=True)
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
+        ) from exc
+
+    ds = DataSource(
+        workspace_id=workspace_id,
+        name=name,
+        kind="excel_upload",
+        description=description,
+        config={
+            "path": str(target.resolve()),
+            "sha256": sha256_hex,
+            "size_bytes": total,
+            "sheet_name": sheet_name or sheet_names[0],
+            "sheet_names": sheet_names,
+            "columns": columns,
+            "uploaded_at": datetime.now(UTC).isoformat(),
+        },
+        created_by=user.id,
+    )
+    db.add(ds)
+    db.commit()
+    db.refresh(ds)
+    return _serialise(ds)
+
+
+# ------------------------------------------------------------------- upload Parquet
+
+
+@router.post(
+    "/workspaces/{workspace_id}/data-sources/upload-parquet",
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_parquet(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File()],
+    name: Annotated[str, Form()],
+    description: Annotated[str | None, Form()] = None,
+) -> dict:
+    """Upload a ``.parquet`` file and register it as a ``parquet_upload``
+    DataSource. Needs the optional ``pycaret-server[parquet]`` extra
+    (``pyarrow``)."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, ws.id)
+    _check_name_available(db, workspace_id, name)
+
+    settings = get_settings()
+    uploads_dir: Path = settings.artifact_dir / "data-sources"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+
+    file_id = str(uuid.uuid4())
+    target = uploads_dir / f"{file_id}.parquet"
+    sha256_hex, total = await _stream_upload_to_disk(file, target)
+
+    try:
+        sample = pd.read_parquet(target)
+        columns = [str(c) for c in sample.columns]
+        rows_est = len(sample)
+    except Exception as exc:  # noqa: BLE001
+        target.unlink(missing_ok=True)
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
+        ) from exc
+
+    ds = DataSource(
+        workspace_id=workspace_id,
+        name=name,
+        kind="parquet_upload",
+        description=description,
+        config={
+            "path": str(target.resolve()),
+            "sha256": sha256_hex,
+            "size_bytes": total,
+            "rows": rows_est,
             "columns": columns,
             "uploaded_at": datetime.now(UTC).isoformat(),
         },
@@ -646,8 +809,9 @@ def delete_data_source(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
     _require_access(user, db, ds.workspace_id)
 
-    # Clean up the uploaded file if any.
-    if ds.kind == "csv_upload":
+    # Clean up the uploaded file if any — every local-file upload kind
+    # stashes it under ``config['path']``.
+    if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
         p = (ds.config or {}).get("path")
         if p:
             Path(p).unlink(missing_ok=True)

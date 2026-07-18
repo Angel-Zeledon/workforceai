@@ -1,0 +1,166 @@
+"""Snowflake datasource driver.
+
+Uses the official ``snowflake-connector-python`` client (needs the
+optional ``snowflake`` extra — ``pycaret-server[snowflake]``, installed
+with its ``[pandas]`` extra so ``cursor.fetch_pandas_all()`` — which
+needs ``pyarrow`` under the hood — works out of the box). Like BigQuery,
+this doesn't go through SQLAlchemy; the connector owns the whole
+query → DataFrame path.
+
+Auth: password auth only for v1 (matching the single-secret-value model
+every other driver in this package uses) — ``secret_value`` is the
+Snowflake password. Key-pair / OAuth auth would need a richer secret
+shape and is explicitly deferred (see the design doc's non-goals).
+
+``_connect()`` is factored out (like BigQuery's ``_client()``)
+specifically so tests can monkeypatch it with a fake connection/cursor,
+without requiring the real ``snowflake-connector-python`` package.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pycaret_server.datasources.base import (
+    DatasourceDriver,
+    DatasourceDriverError,
+    SchemaDescription,
+)
+
+
+def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
+    import snowflake.connector
+
+    account = config.get("account")
+    user = config.get("user")
+    if not (account and user):
+        raise DatasourceDriverError("snowflake config needs 'account' + 'user'")
+    kwargs: dict[str, Any] = {
+        "account": account,
+        "user": user,
+        "password": secret_value,
+    }
+    for key in ("warehouse", "database", "schema", "role"):
+        if config.get(key):
+            kwargs[key] = config[key]
+    return snowflake.connector.connect(**kwargs)
+
+
+def _quote_ident(name: str) -> str:
+    """Quote a Snowflake identifier with double-quotes.
+
+    Refuses anything with an embedded double-quote or NUL byte."""
+    if '"' in name or "\x00" in name:
+        raise DatasourceDriverError(f"invalid identifier {name!r}")
+    return '"' + name + '"'
+
+
+def _resolve_query(config: dict[str, Any]) -> str:
+    q = config.get("query")
+    if q:
+        return q
+    table = config.get("table")
+    if not table:
+        raise DatasourceDriverError("snowflake config needs 'table' or 'query'")
+    schema = config.get("schema")
+    if schema:
+        return f"SELECT * FROM {_quote_ident(schema)}.{_quote_ident(table)}"
+    return f"SELECT * FROM {_quote_ident(table)}"
+
+
+class SnowflakeDriver(DatasourceDriver):
+    kind = "snowflake"
+
+    def test_connection(
+        self, *, config: dict[str, Any], secret_value: str | None
+    ) -> tuple[bool, str | None]:
+        conn = None
+        try:
+            conn = _connect(config, secret_value)
+            cur = conn.cursor()
+            try:
+                cur.execute("SELECT 1")
+            finally:
+                cur.close()
+            return True, None
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{type(exc).__name__}: {exc}"
+        finally:
+            if conn is not None:
+                conn.close()
+
+    def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
+        database = config.get("database")
+        if not database:
+            raise DatasourceDriverError("snowflake config missing 'database'")
+        conn = _connect(config, secret_value)
+        try:
+            cur = conn.cursor()
+            try:
+                scope = (
+                    f'"{database}"."{config["schema"]}"'
+                    if config.get("schema")
+                    else f'"{database}"'
+                )
+                cur.execute(f"SHOW TABLES IN {scope}")
+                rows = cur.fetchall()
+                # SHOW TABLES columns: (created_on, name, database_name,
+                # schema_name, kind, ...) — indices 1 (name) and 3 (schema).
+                cols = [c[0].lower() for c in cur.description]
+                name_idx = cols.index("name")
+                schema_idx = cols.index("schema_name")
+                return [f"{r[schema_idx]}.{r[name_idx]}" for r in rows]
+            finally:
+                cur.close()
+        finally:
+            conn.close()
+
+    def introspect(
+        self,
+        *,
+        config: dict[str, Any],
+        secret_value: str | None,
+        sample_rows: int = 20,
+    ) -> SchemaDescription:
+        from pycaret_server.datasources._sql_common import (
+            columns_from_dataframe,
+            sample_rows_from_dataframe,
+        )
+
+        conn = _connect(config, secret_value)
+        try:
+            query = _resolve_query(config)
+            cur = conn.cursor()
+            try:
+                cur.execute(f"{query} LIMIT {int(sample_rows)}")
+                df = cur.fetch_pandas_all()
+                cur.execute(f"SELECT COUNT(*) AS c FROM ({query})")
+                count_row = cur.fetchone()
+                row_count = int(count_row[0]) if count_row else None
+            finally:
+                cur.close()
+        finally:
+            conn.close()
+        return SchemaDescription(
+            columns=columns_from_dataframe(df),
+            row_count=row_count,
+            byte_count=None,
+            sample_rows=sample_rows_from_dataframe(df),
+        )
+
+    def read_full(
+        self,
+        *,
+        config: dict[str, Any],
+        secret_value: str | None,
+    ) -> Any:
+        conn = _connect(config, secret_value)
+        try:
+            cur = conn.cursor()
+            try:
+                cur.execute(_resolve_query(config))
+                return cur.fetch_pandas_all()
+            finally:
+                cur.close()
+        finally:
+            conn.close()
