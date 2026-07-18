@@ -23,9 +23,17 @@ from pycaret_server.datasources.base import (
 )
 
 
-def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+def _build_url(
+    config: dict[str, Any], secret_value: str | None, *, default_port: int = 5432
+) -> str:
+    """Build the ``postgresql+psycopg://`` SQLAlchemy URL.
+
+    ``default_port`` lets :class:`~pycaret_server.datasources.redshift_driver.RedshiftDriver`
+    reuse this exact function at 5439 instead of duplicating the driver —
+    Redshift speaks the Postgres wire protocol for ordinary SQL.
+    """
     host = config.get("host", "localhost")
-    port = config.get("port", 5432)
+    port = config.get("port", default_port)
     db = config.get("database")
     user = config.get("user", "postgres")
     if not db:
@@ -65,25 +73,30 @@ def _resolve_query(config: dict[str, Any]) -> str:
 class PostgresDriver(DatasourceDriver):
     kind = "postgres"
 
+    # Overridden by ``RedshiftDriver`` (5439) — Redshift is wire-compatible
+    # with Postgres so it reuses this whole class rather than duplicating it.
+    DEFAULT_PORT: int = 5432
+
+    def _url(self, config: dict[str, Any], secret_value: str | None) -> str:
+        return _build_url(config, secret_value, default_port=self.DEFAULT_PORT)
+
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
         from sqlalchemy import create_engine, text
 
         try:
-            eng = create_engine(_build_url(config, secret_value))
+            eng = create_engine(self._url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return True, None
         except Exception as exc:  # noqa: BLE001
             return False, f"{type(exc).__name__}: {exc}"
 
-    def list_tables(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> list[str]:
+    def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         from sqlalchemy import create_engine, text
 
-        eng = create_engine(_build_url(config, secret_value))
+        eng = create_engine(self._url(config, secret_value))
         schema = config.get("schema") or "public"
         with eng.connect() as conn:
             rows = conn.execute(
@@ -107,16 +120,14 @@ class PostgresDriver(DatasourceDriver):
         import pandas as pd
         from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
+        eng = create_engine(self._url(config, secret_value))
         query = _resolve_query(config)
         # LIMIT only the sample; row_count is a separate cheap query.
         with eng.connect() as conn:
             df = pd.read_sql(f"{query} LIMIT {int(sample_rows)}", conn)
             # ``SELECT COUNT(*)`` against the same source — wrap in a
             # subquery so it works for both raw tables and user queries.
-            count = pd.read_sql(
-                f"SELECT COUNT(*) AS c FROM ({query}) AS src", conn
-            )
+            count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) AS src", conn)
         columns = []
         for col in df.columns:
             s = df[col]
@@ -134,8 +145,7 @@ class PostgresDriver(DatasourceDriver):
             row_count=int(count.iloc[0, 0]) if len(count) else None,
             byte_count=None,
             sample_rows=[
-                {k: _jsonable(v) for k, v in row.items()}
-                for row in df.to_dict(orient="records")
+                {k: _jsonable(v) for k, v in row.items()} for row in df.to_dict(orient="records")
             ],
         )
 
@@ -148,7 +158,7 @@ class PostgresDriver(DatasourceDriver):
         import pandas as pd
         from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
+        eng = create_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)
 
