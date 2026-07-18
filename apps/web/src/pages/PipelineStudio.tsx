@@ -339,6 +339,19 @@ export function PipelineStudio() {
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
+        {dataSourceIdQuery.error && (
+          <p className="error">
+            {errorMessage(dataSourceIdQuery.error) ||
+              'Could not resolve the data source backing this pipeline’s dataset.'}
+          </p>
+        )}
+        {dataSourceIdQuery.isSuccess && dataSourceIdQuery.data === null && (
+          <p className="error">
+            No data source in this workspace owns this pipeline’s dataset anymore — it may have
+            been deleted, or the mapping wasn’t cached on this device. Validate and Execute will
+            not work until the dataset is reconnected.
+          </p>
+        )}
         {validation && (
           <p
             className={`text-xs px-3 py-1.5 rounded-md inline-block ${

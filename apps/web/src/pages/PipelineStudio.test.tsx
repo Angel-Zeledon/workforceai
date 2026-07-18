@@ -270,4 +270,67 @@ describe('<PipelineStudio>', () => {
     expect(executeSpecMock).toHaveBeenCalledWith('spec-2', { data_source_id: 'src-1' });
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/runs/run-1'));
   });
+
+  it('renders an error banner when Save fails', async () => {
+    updateSpecMock.mockRejectedValue(new Error('save exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+    expect(await screen.findByText('save exploded')).toBeInTheDocument();
+    // Navigation must not have happened on failure.
+    expect(navigateMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/pipeline-studio/'),
+      expect.anything(),
+    );
+  });
+
+  it('renders an error banner when Validate fails', async () => {
+    validateSpecMock.mockRejectedValue(new Error('validate exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /^validate$/i }));
+
+    expect(await screen.findByText('validate exploded')).toBeInTheDocument();
+  });
+
+  it('renders an error banner when Execute fails', async () => {
+    updateSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      id: 'spec-2',
+      version: 2,
+      model_selection: { mode: 'single', model_id: 'lr' },
+    });
+    executeSpecMock.mockRejectedValue(new Error('execute exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.selectOptions(screen.getByRole('combobox'), 'lr');
+    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+
+    expect(await screen.findByText('execute exploded')).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/runs/'));
+  });
+
+  it('surfaces a clear error when the dataset resolver rejects, instead of failing silently', async () => {
+    resolveDataSourceMock.mockRejectedValue(new Error('resolver network error'));
+    render(wrap());
+
+    expect(await screen.findByText('resolver network error')).toBeInTheDocument();
+  });
+
+  it('surfaces a clear error when the dataset resolver finds no owning data source', async () => {
+    resolveDataSourceMock.mockResolvedValue(null);
+    render(wrap());
+
+    expect(
+      await screen.findByText(/no data source in this workspace owns this pipeline.s dataset/i),
+    ).toBeInTheDocument();
+    // Since resolution failed, the profile is never fetched.
+    expect(profileMock).not.toHaveBeenCalled();
+  });
 });
