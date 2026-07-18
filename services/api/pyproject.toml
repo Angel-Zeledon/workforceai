@@ -73,11 +73,13 @@ parquet = ["pyarrow>=17"]
 s3 = ["boto3>=1.35"]
 
 # Convenience bundle pulling in every optional data-source connector at
-# once — mirrors the `llm = [...]` bundling pattern below. Redshift and
-# HTTP need no new dependency (Redshift reuses `postgres`'s psycopg;
-# HTTP reuses `requests`, already transitively available via `pycaret`).
+# once — mirrors the `llm = [...]` bundling pattern below. HTTP needs no
+# new dependency (reuses `requests`, already transitively available via
+# `pycaret`). Redshift needs `postgres`'s psycopg (RedshiftDriver
+# subclasses PostgresDriver) — included explicitly below so `redshift`
+# isn't silently broken in a `[connectors]`-only install.
 connectors = [
-  "pycaret-server[mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]",
+  "pycaret-server[postgres,mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]",
 ]
 
 # Notebook-artifact rendering (HTML preview of Run notebooks).
