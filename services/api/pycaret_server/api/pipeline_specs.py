@@ -18,17 +18,22 @@ from pycaret.steps.compiler import StepValidationError, simulate_schema
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.runs import _serialise_run
 from pycaret_server.api.schemas import (
     PipelineSpecCreate,
+    PipelineSpecExecuteRequest,
     PipelineSpecResponse,
     PipelineSpecUpdate,
     PipelineSpecValidateRequest,
     PipelineSpecValidateResponse,
     PipelineSpecValidationError,
+    RunCreate,
+    RunResponse,
 )
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Experiment, PipelineSpec, Project, get_db
+from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
 
@@ -239,3 +244,47 @@ def validate_pipeline_spec(
             errors=[PipelineSpecValidationError(step_id=e.step_id, message=e.message)],
         )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/execute",
+    response_model=RunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def execute_pipeline_spec(
+    spec_id: str,
+    payload: PipelineSpecExecuteRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> RunResponse:
+    """Dispatch a Run from a ``PipelineSpec``'s steps + model selection.
+
+    Reuses the existing Run/Trial dispatch machinery — ``dispatch_run``
+    decomposes ``plan="create"``/``"compare"`` into Trial-Jobs exactly as
+    it does for classic experiments. The only PipelineSpec-specific bit
+    is passing ``pipeline_spec=spec`` through so its ``steps_json`` rides
+    on the Run snapshot and every Trial-Job's payload, letting
+    ``_build_experiment`` compile it into a ``custom_preprocessing``
+    sklearn Pipeline at fit time.
+    """
+    spec = db.get(PipelineSpec, spec_id)
+    if spec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+    experiment = db.get(Experiment, spec.experiment_id)
+    proj = db.get(Project, experiment.project_id)
+    _require_access(user, db, proj.workspace_id)
+
+    model_selection = dict(spec.model_selection_json or {})
+    mode = model_selection.get("mode", "single")
+    run_payload = RunCreate(
+        plan="compare" if mode == "compare" else "create",
+        model_id=model_selection.get("model_id"),
+        plan_params={
+            k: v for k, v in model_selection.items() if k not in ("mode", "model_id")
+        },
+        sklearn_dataset=payload.sklearn_dataset,
+        data_inline=payload.data_inline,
+        data_source_id=payload.data_source_id,
+    )
+    run = dispatch_run(db, experiment, run_payload, user_id=user.id, pipeline_spec=spec)
+    return _serialise_run(run, db)

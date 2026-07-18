@@ -69,6 +69,12 @@ class RunSpec:
     plan: PlanName = "setup"
     model_id: str | None = None
     plan_params: dict[str, Any] | None = None
+    # Pipeline Studio: when set, ``_build_experiment`` compiles these into a
+    # ``custom_preprocessing`` sklearn Pipeline instead of using the
+    # normalize/transformation/... built-in flags. ``None`` (the default)
+    # means "not a PipelineSpec run" — classic setup_params-driven runs are
+    # unaffected.
+    pipeline_spec_steps: list[dict[str, Any]] | None = None
 
     # Exactly one of these must be set.
     sklearn_dataset: str | None = None
@@ -142,6 +148,23 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     kwargs: dict[str, Any] = dict(setup_params)
     # Pop any server-only keys we might sneak in later (none today, but reserved).
     kwargs.pop("_server", None)
+
+    # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
+    # the PipelineSpec's steps + the dataset's initial column list through
+    # ``setup_params`` under these two reserved keys. Compile them into a
+    # ``custom_preprocessing`` sklearn Pipeline here so the rest of the
+    # engine never needs to know about ``PipelineSpec`` at all.
+    pipeline_spec_steps = kwargs.pop("_pipeline_spec_steps", None)
+    if pipeline_spec_steps is not None:
+        from pycaret.steps.compiler import compile_pipeline_spec
+
+        initial_columns = kwargs.pop("_pipeline_spec_columns", [])
+        kwargs["custom_preprocessing"] = compile_pipeline_spec(
+            pipeline_spec_steps, initial_columns=initial_columns
+        )
+    else:
+        kwargs.pop("_pipeline_spec_columns", None)
+
     if target is not None and cls in (ClassificationExperiment, RegressionExperiment):
         kwargs.setdefault("target", target)
     return cls(**kwargs)
@@ -297,8 +320,12 @@ class RunOrchestrator:
                     checkpoint=_checkpoint,
                 )
             else:
+                effective_setup_params = dict(spec.setup_params)
+                if spec.pipeline_spec_steps is not None:
+                    effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+                    effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
                 exp = _build_experiment(
-                    spec.task, target or spec.target, spec.setup_params
+                    spec.task, target or spec.target, effective_setup_params
                 )
                 exp.logger = DBEventLogger(
                     run_id=spec.run_id, experiment_id=spec.experiment_id
@@ -852,12 +879,17 @@ def execute_trial_job(job_id: str) -> None:
             data_inline=payload.get("data_inline"),
             data_source_path=payload.get("data_source_path"),
             target_override=payload.get("target_override"),
+            pipeline_spec_steps=payload.get("pipeline_spec_steps"),
         )
         orchestrator = get_orchestrator()
         try:
             df, target = orchestrator._load_data(spec)  # noqa: SLF001
+            effective_setup_params = dict(spec.setup_params)
+            if spec.pipeline_spec_steps is not None:
+                effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+                effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
             exp = _build_experiment(
-                spec.task, target or spec.target, spec.setup_params
+                spec.task, target or spec.target, effective_setup_params
             )
             exp.logger = DBEventLogger(
                 run_id=run_id, experiment_id=spec.experiment_id
@@ -1028,7 +1060,7 @@ def reconcile_run_status(session, run_id: str) -> None:
         pass
 
 
-def _enqueue_auto_publish(session, run: "Run") -> None:
+def _enqueue_auto_publish(session, run: Run) -> None:
     """Look up every enabled, auto-publish-on GitRepository linked to
     this Run's project and enqueue a ``git_publish`` Job for each.
 
@@ -1036,7 +1068,6 @@ def _enqueue_auto_publish(session, run: "Run") -> None:
     calls ``publish_project`` against the same row. No new code in the
     publish service itself.
     """
-    from pycaret_server.config import get_settings
     from pycaret_server.db import Experiment, GitRepository, Job, Project
 
     exp = session.get(Experiment, run.experiment_id)

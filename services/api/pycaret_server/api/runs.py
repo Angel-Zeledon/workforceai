@@ -14,6 +14,7 @@ event fan-out.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -34,8 +35,6 @@ from pycaret_server.api.schemas import EventResponse, RunCreate, RunResponse
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.tokens import decode_token
-from datetime import UTC, datetime
-
 from pycaret_server.db import (
     DataSource,
     Event,
@@ -51,7 +50,7 @@ from pycaret_server.db import (
 )
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
-from pycaret_server.runs.orchestrator import RunSpec, get_orchestrator
+from pycaret_server.runs.orchestrator import get_orchestrator
 
 router = APIRouter(tags=["runs"])
 
@@ -91,6 +90,8 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         snapshot=r.snapshot,
         created_at=r.created_at,
         created_by=r.created_by,
+        pipeline_spec_id=r.pipeline_spec_id,
+        pipeline_spec_version=r.pipeline_spec_version,
     )
 
 
@@ -451,7 +452,7 @@ def _serialise_estimator(name: str, est, *, is_root: bool = False) -> dict:
     }
 
     # sklearn.pipeline.Pipeline (and FeatureUnion uses transformer_list).
-    if hasattr(est, "steps") and isinstance(getattr(est, "steps"), list):
+    if hasattr(est, "steps") and isinstance(est.steps, list):
         children = [_serialise_estimator(n, sub) for n, sub in est.steps]
         if children:
             children[-1]["is_estimator"] = True
@@ -957,7 +958,7 @@ def _build_action_spec_from_trial(
     action: str,
     action_params: dict,
     db: Session,
-) -> "TrialActionSpec":  # noqa: F821  — string forward ref for late import
+) -> TrialActionSpec:  # noqa: F821  — string forward ref for late import
     from pycaret_server.runs.orchestrator import TrialActionSpec
 
     stored = _trial_stored_path(trial)
@@ -990,7 +991,7 @@ def _build_action_spec_from_run(
     action: str,
     action_params: dict,
     db: Session,
-) -> "TrialActionSpec":  # noqa: F821
+) -> TrialActionSpec:  # noqa: F821
     from pycaret_server.runs.orchestrator import TrialActionSpec
 
     paths: list[str] = []

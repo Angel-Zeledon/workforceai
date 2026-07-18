@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import RunCreate
 from pycaret_server.config import get_settings
-from pycaret_server.db import DataSource, Experiment, Job, Project, Run, Trial
+from pycaret_server.db import DataSource, Experiment, Job, PipelineSpec, Project, Run, Trial
 from pycaret_server.runs.decompose import model_ids_for_compare
 
 _log = logging.getLogger(__name__)
@@ -44,6 +44,7 @@ def dispatch_run(
     user_id: str,
     triggered_by: str | None = None,
     triggered_by_id: str | None = None,
+    pipeline_spec: PipelineSpec | None = None,
 ) -> Run:
     """Validate ``payload``, persist a queued ``Run`` + its Trials +
     their Jobs, and submit. Returns the Run row.
@@ -107,12 +108,16 @@ def dispatch_run(
         "triggered_by": triggered_by or "user",
         "triggered_by_id": triggered_by_id,
     }
+    if pipeline_spec is not None:
+        snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
 
     r = Run(
         experiment_id=experiment.id,
         status="queued",
         created_by=user_id,
         snapshot=snapshot,
+        pipeline_spec_id=pipeline_spec.id if pipeline_spec else None,
+        pipeline_spec_version=pipeline_spec.version if pipeline_spec else None,
     )
     db.add(r)
     db.commit()

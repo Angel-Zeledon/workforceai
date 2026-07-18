@@ -159,6 +159,18 @@ class PipelineSpecValidationError(BaseModel):
     message: str
 
 
+class PipelineSpecExecuteRequest(BaseModel):
+    """Request body for ``POST /api/v1/pipeline-specs/{id}/execute``.
+
+    Same data-source shape as ``RunCreate`` — exactly one of these three
+    should be provided; ``dispatch_run`` validates that.
+    """
+
+    sklearn_dataset: str | None = None
+    data_inline: list[dict[str, Any]] | None = None
+    data_source_id: str | None = None
+
+
 class PipelineSpecValidateResponse(BaseModel):
     valid: bool
     errors: list[PipelineSpecValidationError] = Field(default_factory=list)
@@ -216,6 +228,8 @@ class RunResponse(BaseModel):
     snapshot: dict | None
     created_at: datetime
     created_by: str
+    pipeline_spec_id: str | None = None
+    pipeline_spec_version: int | None = None
 
 
 class EventResponse(BaseModel):
