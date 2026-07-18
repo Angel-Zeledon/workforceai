@@ -1,0 +1,360 @@
+"""Deterministic (rule-based, no LLM) recommendation engine.
+
+Sub-project C of PORPUSE.md's "visual ML platform" vision (§6). Takes
+a dataset profile — the exact JSON-safe shape produced by
+``services/api/pycaret_server/api/data_sources.py::_compute_dataset_profile``
+— and returns an ordered list of recommended transform steps, each in
+the same ``{id, type, columns, params, enabled}`` shape
+``PipelineSpec.steps_json`` already uses, annotated with a
+human-readable ``reasoning`` string.
+
+Pure functions only: no I/O, no database, no HTTP. See
+``docs/superpowers/specs/2026-07-18-recommendation-engine-design.md``
+for the full rule table and the rationale for keeping this engine-side
+rather than in the server package.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+# ---------------------------------------------------------------- thresholds
+#
+# Kept as named module-level constants so the rule bodies below read as
+# policy, not magic numbers. See the design doc §3 for the rationale
+# behind each value.
+
+NORMAL_SKEW_MAX = 0.5
+"""abs(skew) at or below this is treated as "approximately normal"."""
+
+NORMAL_KURTOSIS_MAX = 1.0
+"""abs(excess kurtosis) at or below this is treated as "approximately normal"."""
+
+MANY_OUTLIERS_PCT = 0.05
+"""IQR-outlier fraction of rows strictly above this is "many outliers"."""
+
+LOW_CARDINALITY_MAX_UNIQUE = 10
+"""Categorical ``unique`` at or below this is "low cardinality"."""
+
+HIGH_CARDINALITY_MIN_UNIQUE = 20
+"""Categorical ``unique`` strictly above this is "high cardinality".
+
+Columns with ``unique`` strictly between ``LOW_CARDINALITY_MAX_UNIQUE``
+and this value get no encoding recommendation at all — a deliberate gap
+rather than an arbitrary tie-break.
+"""
+
+HIGH_CORRELATION_THRESHOLD = 0.95
+"""abs(Pearson r) strictly above this is "highly correlated"."""
+
+MANY_VARIABLES_THRESHOLD = 100
+"""Total column count at/above this triggers the PCA recommendation."""
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _excluded(column: dict[str, Any]) -> bool:
+    """True if ``column`` is constant or ID-like — already recommended for
+    removal, so it's excluded from every other rule to avoid noise like
+    "scale this column we also told you to drop"."""
+    return bool(column.get("is_constant")) or bool(column.get("is_id_like"))
+
+
+def _new_step(
+    step_type: str, columns: list[str], params: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    return {
+        "id": str(uuid.uuid4()),
+        "type": step_type,
+        "columns": list(columns),
+        "params": dict(params or {}),
+        "enabled": True,
+    }
+
+
+def _recommendation(rule: str, step: dict[str, Any], reasoning: str) -> dict[str, Any]:
+    return {"step": step, "rule": rule, "reasoning": reasoning}
+
+
+# --------------------------------------------------------------------- rules
+
+
+def _drop_constant_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    names = [c["name"] for c in columns if c.get("is_constant")]
+    if not names:
+        return None
+    cols_str = ", ".join(names)
+    verb = "es constante" if len(names) == 1 else "son constantes"
+    reasoning = (
+        f"{cols_str} {verb} (1 solo valor único) — no aportan señal predictiva; "
+        "se recomienda eliminarla(s) antes de entrenar."
+    )
+    return _recommendation("drop_constant_columns", _new_step("drop_columns", names), reasoning)
+
+
+def _drop_id_like_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    # Excludes anything already claimed by the constant-drop rule above so
+    # a column that is both constant and ID-like (degenerate single-row
+    # case) is only ever recommended once.
+    names = [c["name"] for c in columns if c.get("is_id_like") and not c.get("is_constant")]
+    if not names:
+        return None
+    cols_str = ", ".join(names)
+    verb = "tiene" if len(names) == 1 else "tienen"
+    reasoning = (
+        f"{cols_str} {verb} un valor único por fila (posible columna ID) — "
+        "no generaliza; se recomienda eliminarla(s) antes de entrenar."
+    )
+    return _recommendation("drop_id_like_columns", _new_step("drop_columns", names), reasoning)
+
+
+def _drop_highly_correlated_columns(
+    columns: list[dict[str, Any]], correlations: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    if not correlations:
+        return None
+    names = list(correlations.get("columns") or [])
+    matrix = correlations.get("matrix") or []
+    excluded = {c["name"] for c in columns if _excluded(c)}
+
+    pairs: list[tuple[str, str, float]] = []
+    for i in range(len(names)):
+        if names[i] in excluded:
+            continue
+        row = matrix[i] if i < len(matrix) else []
+        for j in range(i + 1, len(names)):
+            if names[j] in excluded:
+                continue
+            try:
+                r = row[j]
+            except (IndexError, TypeError):
+                continue
+            if r is None:
+                continue
+            if abs(float(r)) > HIGH_CORRELATION_THRESHOLD:
+                pairs.append((names[i], names[j], float(r)))
+
+    if not pairs:
+        return None
+
+    involved = sorted({name for a, b, _ in pairs for name in (a, b)})
+    pair_str = ", ".join(f"{a}~{b} (r={r:.2f})" for a, b, r in pairs)
+    reasoning = (
+        f"Columnas altamente correlacionadas: {pair_str} "
+        f"(umbral {HIGH_CORRELATION_THRESHOLD}) — se recomienda eliminar una de "
+        "cada par para reducir redundancia."
+    )
+    step = _new_step("correlation_removal", involved, {"threshold": HIGH_CORRELATION_THRESHOLD})
+    return _recommendation("drop_highly_correlated_columns", step, reasoning)
+
+
+def _impute_numeric(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    matches = [
+        c
+        for c in columns
+        if c.get("kind") == "numeric" and not _excluded(c) and c.get("missing", 0) > 0
+    ]
+    if not matches:
+        return None
+    names = [c["name"] for c in matches]
+    details = ", ".join(
+        f"{c['name']} ({c['missing']} faltantes, {c['missing_pct'] * 100:.1f}%)" for c in matches
+    )
+    reasoning = (
+        f"{details} — imputación con la mediana (robusta a outliers y asimetría) "
+        "recomendada para columnas numéricas con datos faltantes."
+    )
+    step = _new_step("imputation", names, {"strategy": "median"})
+    return _recommendation("impute_numeric", step, reasoning)
+
+
+def _impute_categorical(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    matches = [
+        c
+        for c in columns
+        if c.get("kind") in ("categorical", "text", "boolean")
+        and not _excluded(c)
+        and c.get("missing", 0) > 0
+    ]
+    if not matches:
+        return None
+    names = [c["name"] for c in matches]
+    details = ", ".join(
+        f"{c['name']} ({c['missing']} faltantes, {c['missing_pct'] * 100:.1f}%)" for c in matches
+    )
+    reasoning = (
+        f"{details} — imputación con el valor más frecuente recomendada para "
+        "columnas categóricas con datos faltantes."
+    )
+    step = _new_step("imputation", names, {"strategy": "most_frequent"})
+    return _recommendation("impute_categorical", step, reasoning)
+
+
+def _one_hot_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    matches = [
+        c
+        for c in columns
+        if c.get("kind") == "categorical"
+        and not _excluded(c)
+        and c.get("unique", 0) <= LOW_CARDINALITY_MAX_UNIQUE
+    ]
+    if not matches:
+        return None
+    names = [c["name"] for c in matches]
+    details = ", ".join(f"{c['name']} ({c['unique']} categorías)" for c in matches)
+    reasoning = (
+        f"{details} — baja cardinalidad (<= {LOW_CARDINALITY_MAX_UNIQUE} categorías); "
+        "One-Hot Encoding recomendado."
+    )
+    step = _new_step("one_hot_encoding", names)
+    return _recommendation("one_hot_low_cardinality", step, reasoning)
+
+
+def _frequency_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
+    matches = [
+        c
+        for c in columns
+        if c.get("kind") == "categorical"
+        and not _excluded(c)
+        and c.get("unique", 0) > HIGH_CARDINALITY_MIN_UNIQUE
+    ]
+    if not matches:
+        return None
+    names = [c["name"] for c in matches]
+    details = ", ".join(f"{c['name']} ({c['unique']} valores únicos)" for c in matches)
+    reasoning = (
+        f"{details} — alta cardinalidad (> {HIGH_CARDINALITY_MIN_UNIQUE} valores únicos); "
+        "One-Hot Encoding explotaría el número de columnas, Frequency Encoding recomendado."
+    )
+    step = _new_step("frequency_encoding", names)
+    return _recommendation("frequency_high_cardinality", step, reasoning)
+
+
+def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]:
+    """Robust-vs-standard scaler picks in a single pass.
+
+    A column can only land in one bucket: outlier-heavy columns are
+    checked first and, if claimed, never re-considered for the
+    normality check — an outlier-heavy column never gets both
+    recommendations.
+    """
+    robust: list[tuple[str, int, float]] = []
+    standard: list[tuple[str, float, float]] = []
+
+    for c in columns:
+        if c.get("kind") != "numeric" or _excluded(c):
+            continue
+        stats = c.get("stats")
+        if not stats:
+            continue
+        outliers = stats.get("outliers_iqr") or 0
+        pct = (outliers / n_rows) if n_rows else 0.0
+        if pct > MANY_OUTLIERS_PCT:
+            robust.append((c["name"], outliers, pct))
+            continue
+        skew, kurtosis = stats.get("skew"), stats.get("kurtosis")
+        if (
+            skew is not None
+            and kurtosis is not None
+            and abs(skew) <= NORMAL_SKEW_MAX
+            and abs(kurtosis) <= NORMAL_KURTOSIS_MAX
+        ):
+            standard.append((c["name"], skew, kurtosis))
+
+    recs: list[dict[str, Any]] = []
+    if robust:
+        names = [name for name, _, _ in robust]
+        details = ", ".join(
+            f"{name} ({outliers} outliers, {pct * 100:.1f}% de las filas)"
+            for name, outliers, pct in robust
+        )
+        reasoning = (
+            f"{details} — muchos outliers (umbral {MANY_OUTLIERS_PCT * 100:.0f}% de las filas); "
+            "RobustScaler recomendado en vez de StandardScaler."
+        )
+        recs.append(
+            _recommendation("robust_scaler_outliers", _new_step("robust_scaler", names), reasoning)
+        )
+    if standard:
+        names = [name for name, _, _ in standard]
+        details = ", ".join(
+            f"{name} (skew={skew:.2f}, kurtosis={kurtosis:.2f})"
+            for name, skew, kurtosis in standard
+        )
+        reasoning = (
+            f"{details} — distribución aproximadamente normal (skew y curtosis "
+            "cercanos a 0); StandardScaler recomendado."
+        )
+        recs.append(
+            _recommendation(
+                "standard_scaler_normal", _new_step("standard_scaler", names), reasoning
+            )
+        )
+    return recs
+
+
+def _pca(columns: list[dict[str, Any]], total_cols: int) -> dict[str, Any] | None:
+    if total_cols < MANY_VARIABLES_THRESHOLD:
+        return None
+    numeric = [c for c in columns if c.get("kind") == "numeric" and not _excluded(c)]
+    if not numeric:
+        return None
+    names = [c["name"] for c in numeric]
+    # No eigenvalues are available from the profile, so this is a
+    # deliberately conservative heuristic: keep ~a fifth of the numeric
+    # features, floored at 2 and capped at 50.
+    n_components = min(50, max(2, len(names) // 5))
+    reasoning = (
+        f"El dataset tiene {total_cols} columnas ({len(names)} numéricas) — "
+        f"PCA recomendado para reducir dimensionalidad a {n_components} componentes."
+    )
+    step = _new_step("pca", names, {"n_components": n_components})
+    return _recommendation("pca_many_variables", step, reasoning)
+
+
+# --------------------------------------------------------------------- entry
+
+
+def recommend_steps(profile: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return an ordered list of recommended transform steps for ``profile``.
+
+    ``profile`` is the exact JSON-safe shape produced by
+    ``_compute_dataset_profile`` (``services/api/pycaret_server/api/
+    data_sources.py``): ``{"shape": {"rows", "cols"}, "columns": [...],
+    "correlations": {...} | None, ...}``.
+
+    Each returned item is
+    ``{"step": {"id", "type", "columns", "params", "enabled"}, "rule": str,
+    "reasoning": str}``. Order is pipeline-shaped: structural drops →
+    imputation → encoding → scaling → dimensionality reduction, so a
+    naive "accept everything" produces a runnable pipeline.
+    """
+    columns = list(profile.get("columns") or [])
+    shape = profile.get("shape") or {}
+    n_rows = int(shape.get("rows") or 0)
+    total_cols = int(shape.get("cols") or len(columns))
+    correlations = profile.get("correlations")
+
+    recs: list[dict[str, Any]] = []
+
+    for rec in (
+        _drop_constant_columns(columns),
+        _drop_id_like_columns(columns),
+        _drop_highly_correlated_columns(columns, correlations),
+        _impute_numeric(columns),
+        _impute_categorical(columns),
+        _one_hot_encoding(columns),
+        _frequency_encoding(columns),
+    ):
+        if rec is not None:
+            recs.append(rec)
+
+    recs.extend(_scalers(columns, n_rows))
+
+    pca_rec = _pca(columns, total_cols)
+    if pca_rec is not None:
+        recs.append(pca_rec)
+
+    return recs
