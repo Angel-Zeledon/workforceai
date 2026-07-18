@@ -1,0 +1,455 @@
+/**
+ * /workspaces/:wsId/projects/:projectId/pipeline-studio/:specId — the
+ * visual drag & drop editor itself.
+ *
+ * Loads everything the canvas + side panels need, holds the in-progress
+ * edit as local state (`steps` / `modelSelection`), and wires up the
+ * three actions from the sub-project brief:
+ *
+ *   - Save — PATCH's the current version, which creates the *next*
+ *     version and navigates to it (versioning never mutates in place).
+ *   - Validate — always operates on a persisted version, so it saves
+ *     first if there are unsaved local edits, then calls `/validate`
+ *     and surfaces per-block errors + the remaining-columns count.
+ *   - Execute — same "save first if dirty" rule, then dispatches a Run
+ *     and hands off to the existing `/runs/:runId` page for polling —
+ *     see design doc §2.3 for why per-block execution status isn't
+ *     fabricated here.
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  describeApi,
+  experimentsApi,
+  pipelineSpecsApi,
+  pipelineStepsApi,
+  dataSourcesApi,
+  runsApi,
+} from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { resolveDataSourceForDataset } from '@/api/pipelineDatasetResolver';
+import { BackButton } from '@/components/BackButton';
+import { StepCatalogPanel } from '@/components/StepCatalogPanel';
+import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
+import { StepConfigPanel } from '@/components/StepConfigPanel';
+import { ModelSelectionPanel } from '@/components/ModelSelectionPanel';
+import {
+  addStep,
+  duplicateStep,
+  moveStep,
+  removeStep,
+  toggleEnabled,
+  updateStepColumns,
+  updateStepParams,
+} from '@/components/PipelineStudio.helpers';
+import type {
+  ModelSelection,
+  PipelineSpecStep,
+  PipelineSpecValidateResponse,
+  StepCard,
+} from '@/api/types';
+
+function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
+  return { mode: 'single', ...(sel ?? {}) };
+}
+
+export function PipelineStudio() {
+  const { wsId = '', projectId = '', specId = '' } = useParams<{
+    wsId: string;
+    projectId: string;
+    specId: string;
+  }>();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+
+  const spec = useQuery({
+    queryKey: ['pipeline-specs', specId],
+    queryFn: () => pipelineSpecsApi.get(specId),
+    enabled: !!specId,
+  });
+  const experiment = useQuery({
+    queryKey: ['experiments', projectId, spec.data?.experiment_id],
+    queryFn: () => experimentsApi.get(projectId, spec.data!.experiment_id),
+    enabled: !!projectId && !!spec.data,
+  });
+  const dataSourceIdQuery = useQuery({
+    queryKey: ['pipeline-studio', 'resolve-data-source', spec.data?.dataset_id],
+    queryFn: () => resolveDataSourceForDataset(spec.data!.dataset_id!, wsId),
+    enabled: !!spec.data?.dataset_id && !!wsId,
+  });
+  const profile = useQuery({
+    queryKey: ['data-sources', dataSourceIdQuery.data, 'profile'],
+    queryFn: () => dataSourcesApi.profile(dataSourceIdQuery.data!),
+    enabled: !!dataSourceIdQuery.data,
+  });
+  const catalog = useQuery({
+    queryKey: ['pipeline-steps-catalog'],
+    queryFn: () => pipelineStepsApi.catalog(),
+    staleTime: 10 * 60 * 1000,
+  });
+  const models = useQuery({
+    queryKey: ['describe', 'models', experiment.data?.task],
+    queryFn: () => describeApi.models(experiment.data!.task),
+    enabled: !!experiment.data?.task,
+  });
+  const metrics = useQuery({
+    queryKey: ['describe', 'metrics', experiment.data?.task],
+    queryFn: () => describeApi.metrics(experiment.data!.task),
+    enabled: !!experiment.data?.task,
+  });
+  const versions = useQuery({
+    queryKey: ['pipeline-specs', 'versions', spec.data?.family_id],
+    queryFn: () => pipelineSpecsApi.versions(spec.data!.family_id),
+    enabled: !!spec.data?.family_id,
+  });
+  const runs = useQuery({
+    queryKey: ['runs', 'for-experiment', spec.data?.experiment_id],
+    queryFn: () => runsApi.listForExperiment(spec.data!.experiment_id),
+    enabled: !!spec.data?.experiment_id,
+  });
+
+  const catalogById = useMemo(
+    () => new Map<string, StepCard>((catalog.data ?? []).map((c) => [c.id, c])),
+    [catalog.data],
+  );
+
+  // ── Local edit state — re-synced whenever a *different* spec version
+  //    loads (initial open, or navigating between versions), but left
+  //    alone on background refetches of the same version so in-progress
+  //    edits are never clobbered.
+  const [steps, setSteps] = useState<PipelineSpecStep[]>([]);
+  const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
+  const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (spec.data && loadedForSpecId !== spec.data.id) {
+      setSteps(spec.data.steps);
+      setModelSelection(normalizeModelSelection(spec.data.model_selection));
+      setSelectedBlockId(null);
+      setValidation(null);
+      setLoadedForSpecId(spec.data.id);
+    }
+  }, [spec.data, loadedForSpecId]);
+
+  const dirty = useMemo(() => {
+    if (!spec.data || loadedForSpecId !== spec.data.id) return false;
+    return (
+      JSON.stringify(steps) !== JSON.stringify(spec.data.steps) ||
+      JSON.stringify(modelSelection) !==
+        JSON.stringify(normalizeModelSelection(spec.data.model_selection))
+    );
+  }, [steps, modelSelection, spec.data, loadedForSpecId]);
+
+  const target = experiment.data?.target ?? null;
+  const datasetColumns = useMemo(
+    () => (profile.data?.columns ?? []).filter((c) => c.name !== target),
+    [profile.data, target],
+  );
+
+  // ── Block operations ──────────────────────────────────────────────
+
+  function handleAddStep(card: StepCard, atIndex?: number) {
+    const { steps: next, newStepId } = addStep(steps, card, atIndex);
+    setSteps(next);
+    setSelectedBlockId(newStepId);
+  }
+
+  function handleDropNewStep(stepTypeId: string, atIndex: number) {
+    const card = catalogById.get(stepTypeId);
+    if (card) handleAddStep(card, atIndex);
+  }
+
+  function handleReorder(fromIndex: number, toIndex: number) {
+    setSteps((prev) => moveStep(prev, fromIndex, toIndex));
+  }
+
+  function handleDuplicate(stepId: string) {
+    const { steps: next, newStepId } = duplicateStep(steps, stepId);
+    setSteps(next);
+    if (newStepId) setSelectedBlockId(newStepId);
+  }
+
+  function handleDelete(stepId: string) {
+    setSteps((prev) => removeStep(prev, stepId));
+    setSelectedBlockId((prev) => (prev === stepId ? null : prev));
+  }
+
+  function handleToggleEnabled(stepId: string) {
+    setSteps((prev) => toggleEnabled(prev, stepId));
+  }
+
+  function handleChangeParams(params: Record<string, unknown>) {
+    if (!selectedBlockId || selectedBlockId === 'model') return;
+    setSteps((prev) => updateStepParams(prev, selectedBlockId, params));
+  }
+
+  function handleChangeColumns(columns: string[]) {
+    if (!selectedBlockId || selectedBlockId === 'model') return;
+    setSteps((prev) => updateStepColumns(prev, selectedBlockId, columns));
+  }
+
+  // ── Save / Validate / Execute ────────────────────────────────────
+
+  const save = useMutation({
+    mutationFn: () =>
+      pipelineSpecsApi.update(specId, {
+        name: spec.data?.name,
+        steps,
+        model_selection: modelSelection,
+      }),
+    onSuccess: (updated) => {
+      qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
+      nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}`, {
+        replace: true,
+      });
+    },
+  });
+
+  /** Every Validate/Execute call must act on a *persisted* version — save
+   *  first if there are local edits, otherwise reuse the current id. */
+  async function ensureSaved(): Promise<{ id: string }> {
+    if (!dirty) return { id: specId };
+    const updated = await save.mutateAsync();
+    return { id: updated.id };
+  }
+
+  const validateAction = useMutation({
+    mutationFn: async () => {
+      const { id } = await ensureSaved();
+      const available_columns: Record<string, string> = {};
+      for (const col of datasetColumns) available_columns[col.name] = col.kind;
+      return pipelineSpecsApi.validate(id, available_columns);
+    },
+    onSuccess: setValidation,
+  });
+
+  const executeAction = useMutation({
+    mutationFn: async () => {
+      const { id } = await ensureSaved();
+      if (!dataSourceIdQuery.data) {
+        throw new Error(
+          'Could not resolve the data source backing this pipeline’s dataset.',
+        );
+      }
+      return pipelineSpecsApi.execute(id, { data_source_id: dataSourceIdQuery.data });
+    },
+    onSuccess: (run) => nav(`/runs/${run.id}`),
+  });
+
+  const canExecute =
+    modelSelection.mode === 'compare'
+      ? (modelSelection.include?.length ?? 0) > 0
+      : !!modelSelection.model_id;
+
+  const errorsByStepId = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const e of validation?.errors ?? []) m[e.step_id] = e.message;
+    return m;
+  }, [validation]);
+
+  const modelSelectionSummary = useMemo(
+    () => summarizeModelSelection(modelSelection, models.data ?? []),
+    [modelSelection, models.data],
+  );
+
+  const selectedStep = steps.find((s) => s.id === selectedBlockId);
+
+  if (spec.isLoading) {
+    return <p className="text-sm text-ink-500">Loading pipeline…</p>;
+  }
+  if (spec.error || !spec.data) {
+    return <p className="error">{errorMessage(spec.error) || 'Pipeline not found.'}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <BackButton />
+        <nav className="text-xs text-ink-500">
+          <Link
+            to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
+            className="hover:text-ink-900 dark:hover:text-ink-50"
+          >
+            Pipeline Studio
+          </Link>
+          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+          <span className="text-ink-700 dark:text-ink-300">{spec.data.name}</span>
+        </nav>
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-3">
+            <h1 className="h-page">{spec.data.name}</h1>
+            {versions.data && versions.data.length > 1 ? (
+              <select
+                aria-label="Version"
+                className="input text-xs w-auto"
+                value={spec.data.id}
+                onChange={(e) => {
+                  nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
+                }}
+              >
+                {versions.data.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.version}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="pill-accent text-[10px] uppercase tracking-wide">
+                v{spec.data.version}
+              </span>
+            )}
+            {dirty && (
+              <span className="pill-neutral text-[10px] uppercase tracking-wide">
+                unsaved changes
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={!dirty || save.isPending}
+              onClick={() => save.mutate()}
+            >
+              {save.isPending ? 'Saving…' : 'Save'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={validateAction.isPending}
+              onClick={() => validateAction.mutate()}
+            >
+              {validateAction.isPending ? 'Validating…' : 'Validate'}
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!canExecute || executeAction.isPending}
+              onClick={() => executeAction.mutate()}
+              title={!canExecute ? 'Pick at least one algorithm first' : undefined}
+            >
+              {executeAction.isPending ? 'Starting…' : 'Execute'}
+            </button>
+          </div>
+        </div>
+        {save.error && <p className="error">{errorMessage(save.error)}</p>}
+        {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
+        {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
+        {validation && (
+          <p
+            className={`text-xs px-3 py-1.5 rounded-md inline-block ${
+              validation.valid
+                ? 'bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500'
+                : 'bg-danger-50 text-danger-600 dark:bg-danger-500/15 dark:text-danger-500'
+            }`}
+          >
+            {validation.valid
+              ? `Valid — ${validation.remaining_columns.length} column${validation.remaining_columns.length === 1 ? '' : 's'} remain after this pipeline.`
+              : `${validation.errors.length} error${validation.errors.length === 1 ? '' : 's'} found — see the flagged block${validation.errors.length === 1 ? '' : 's'} below.`}
+          </p>
+        )}
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 items-start">
+        <StepCatalogPanel
+          catalog={catalog.data ?? []}
+          onAddStep={(card) => handleAddStep(card)}
+          disabled={save.isPending}
+        />
+
+        <PipelineStudioCanvas
+          steps={steps}
+          catalogById={catalogById}
+          dataset={
+            profile.data
+              ? { name: profile.data.name ?? 'Dataset', rows: profile.data.shape.rows, cols: profile.data.shape.cols }
+              : null
+          }
+          modelSelectionSummary={modelSelectionSummary}
+          selectedBlockId={selectedBlockId}
+          errorsByStepId={errorsByStepId}
+          onSelectBlock={setSelectedBlockId}
+          onReorder={handleReorder}
+          onDuplicate={handleDuplicate}
+          onDelete={handleDelete}
+          onToggleEnabled={handleToggleEnabled}
+          onDropNewStep={handleDropNewStep}
+        />
+
+        <div className="xl:sticky xl:top-4">
+          {selectedBlockId === 'model' ? (
+            <ModelSelectionPanel
+              modelSelection={modelSelection}
+              models={models.data ?? []}
+              metrics={metrics.data ?? []}
+              onChange={setModelSelection}
+              onClose={() => setSelectedBlockId(null)}
+            />
+          ) : selectedStep ? (
+            <StepConfigPanel
+              step={selectedStep}
+              card={catalogById.get(selectedStep.type)}
+              datasetColumns={datasetColumns}
+              modelIds={(models.data ?? []).map((m) => m.id)}
+              metricIds={(metrics.data ?? []).map((m) => m.id)}
+              onChangeParams={handleChangeParams}
+              onChangeColumns={handleChangeColumns}
+              onClose={() => setSelectedBlockId(null)}
+            />
+          ) : (
+            <div className="hidden xl:block rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center text-xs text-ink-500">
+              Select a block on the canvas to configure it.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ────────── Runs launched from this pipeline (any version) */}
+      <section>
+        <h2 className="h-section mb-3">
+          Runs{' '}
+          <span className="text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
+        </h2>
+        {(runs.data?.length ?? 0) === 0 ? (
+          <p className="text-sm text-ink-500">
+            No runs yet — click Execute above to dispatch one.
+          </p>
+        ) : (
+          <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
+            {runs.data!.map((r) => (
+              <li key={r.id}>
+                <Link
+                  to={`/runs/${r.id}`}
+                  className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-ink-50 dark:hover:bg-ink-950/40 transition-colors"
+                >
+                  <span className="text-sm font-mono text-ink-700 dark:text-ink-300">
+                    {r.id.slice(0, 8)}
+                  </span>
+                  <span className="pill-neutral capitalize text-[10px]">{r.status}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function summarizeModelSelection(
+  sel: ModelSelection,
+  models: { id: string; name: string }[],
+): string {
+  if (sel.mode === 'compare') {
+    const n = sel.include?.length ?? 0;
+    return n > 0 ? `Compare ${n} algorithm${n === 1 ? '' : 's'}` : 'Compare algorithms — none picked yet';
+  }
+  if (sel.model_id) {
+    return models.find((m) => m.id === sel.model_id)?.name ?? sel.model_id;
+  }
+  return 'Pick an algorithm';
+}
