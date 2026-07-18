@@ -136,4 +136,23 @@ describe('<PipelineStudioCanvas>', () => {
     render(<PipelineStudioCanvas {...baseProps()} steps={[]} />);
     expect(screen.getByText(/drag a step here/i)).toBeInTheDocument();
   });
+
+  it('Move up/Move down buttons give a keyboard-accessible reorder path that calls onReorder', async () => {
+    const props = baseProps();
+    render(<PipelineStudioCanvas {...props} />);
+
+    // First block: "Move up" is disabled (already at the top), "Move
+    // down" is enabled and reorders it against its successor (0 -> 1).
+    const moveUpButtons = screen.getAllByRole('button', { name: 'Move up' });
+    const moveDownButtons = screen.getAllByRole('button', { name: 'Move down' });
+    expect(moveUpButtons[0]).toBeDisabled();
+    expect(moveDownButtons[1]).toBeDisabled();
+
+    await userEvent.click(moveDownButtons[0]);
+    expect(props.onReorder).toHaveBeenCalledWith(0, 1);
+    expect(props.onSelectBlock).not.toHaveBeenCalled();
+
+    await userEvent.click(moveUpButtons[1]);
+    expect(props.onReorder).toHaveBeenCalledWith(1, 0);
+  });
 });

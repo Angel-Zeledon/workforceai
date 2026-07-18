@@ -120,6 +120,10 @@ export function PipelineStudioCanvas({
             onDuplicate={() => onDuplicate(step.id)}
             onDelete={() => onDelete(step.id)}
             onToggleEnabled={() => onToggleEnabled(step.id)}
+            onMoveUp={() => onReorder(index, index - 1)}
+            onMoveDown={() => onReorder(index, index + 1)}
+            canMoveUp={!disabled && index > 0}
+            canMoveDown={!disabled && index < steps.length - 1}
             draggable={!disabled}
             onDragStart={(e) => {
               e.dataTransfer.setData(REORDER_MIME, String(index));

@@ -24,6 +24,14 @@ export interface PipelineStepBlockProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onToggleEnabled: () => void;
+  /** Keyboard-accessible alternative to HTML5 drag-and-drop reordering.
+   *  Both call back into the same `onReorder`/`moveStep` path the drag
+   *  handlers use — see `PipelineStudioCanvas` — so there is only one
+   *  reorder algorithm, reached from two input modalities. */
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   draggable?: boolean;
   onDragStart?: (e: DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: DragEvent<HTMLDivElement>) => void;
@@ -41,6 +49,10 @@ export function PipelineStepBlock({
   onDuplicate,
   onDelete,
   onToggleEnabled,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
   draggable,
   onDragStart,
   onDragOver,
@@ -103,6 +115,20 @@ export function PipelineStepBlock({
               )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              {(onMoveUp || onMoveDown) && (
+                <>
+                  <IconButton label="Move up" onClick={onMoveUp ?? (() => {})} disabled={!canMoveUp}>
+                    <MoveUpIcon />
+                  </IconButton>
+                  <IconButton
+                    label="Move down"
+                    onClick={onMoveDown ?? (() => {})}
+                    disabled={!canMoveDown}
+                  >
+                    <MoveDownIcon />
+                  </IconButton>
+                </>
+              )}
               <IconButton label="Duplicate" onClick={onDuplicate}>
                 <DuplicateIcon />
               </IconButton>
@@ -156,11 +182,13 @@ function IconButton({
   label,
   onClick,
   danger,
+  disabled,
   children,
 }: {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -168,14 +196,17 @@ function IconButton({
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
       className={`h-6 w-6 rounded flex items-center justify-center transition-colors ${
-        danger
-          ? 'text-ink-400 hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10'
-          : 'text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800'
+        disabled
+          ? 'text-ink-300 dark:text-ink-700 cursor-not-allowed'
+          : danger
+            ? 'text-ink-400 hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10'
+            : 'text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800'
       }`}
     >
       {children}
@@ -195,6 +226,20 @@ const sx = {
   'aria-hidden': true,
 };
 
+function MoveUpIcon() {
+  return (
+    <svg {...sx}>
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+  );
+}
+function MoveDownIcon() {
+  return (
+    <svg {...sx}>
+      <path d="M12 5v14M5 12l7 7 7-7" />
+    </svg>
+  );
+}
 function DuplicateIcon() {
   return (
     <svg {...sx}>
