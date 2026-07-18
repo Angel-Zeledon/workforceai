@@ -266,6 +266,10 @@ class Experiment(BaseEstimator):
     feature_selection : bool, default=False
     n_jobs : int, default=-1
     use_gpu : bool, default=False
+    custom_preprocessing : sklearn transformer, optional
+        Pre-built preprocessing pipeline (e.g. from
+        `pycaret.steps.compiler.compile_pipeline_spec`). When set, overrides
+        normalize/transformation/remove_outliers/feature_selection.
     logger : BaseLogger, optional
         Event-stream logger. Default `NullLogger()` (silent).
     log_experiment : bool, default=False
@@ -299,6 +303,7 @@ class Experiment(BaseEstimator):
         feature_selection: bool = False,
         n_jobs: int = -1,
         use_gpu: bool = False,
+        custom_preprocessing: Any | None = None,
         logger: BaseLogger | None = None,
         log_experiment: bool = False,
         verbose: bool = False,
@@ -316,6 +321,7 @@ class Experiment(BaseEstimator):
         self.feature_selection = feature_selection
         self.n_jobs = n_jobs
         self.use_gpu = use_gpu
+        self.custom_preprocessing = custom_preprocessing
         self.logger = logger
         self.log_experiment = log_experiment
         self.verbose = verbose
@@ -546,6 +552,16 @@ class Experiment(BaseEstimator):
         numeric_cols = X.select_dtypes(include=["number", "bool"]).columns.tolist()
         categorical_cols = [c for c in X.columns if c not in numeric_cols]
 
+        if self.custom_preprocessing is not None and (
+            self.normalize or self.transformation or self.remove_outliers or self.feature_selection
+        ):
+            raise ConfigurationError(
+                "custom_preprocessing cannot be combined with normalize / "
+                "transformation / remove_outliers / feature_selection — those "
+                "flags describe the built-in preprocessing path; a custom "
+                "pipeline replaces it entirely."
+            )
+
         # Train/test split. Stratify on y for classification.
         seed = self.session_id if self.session_id is not None else 0
         is_clf = self.task == TaskType.CLASSIFICATION
@@ -562,61 +578,81 @@ class Experiment(BaseEstimator):
         # Phase 1: imputation + ordinal encoding.
         # Phase 2: optional StandardScaler (normalize) + PowerTransformer
         #          (transformation) chained inside the numeric branch.
-        transformers: list = []
-        if numeric_cols:
-            num_steps: list = [("imputer", SimpleImputer(strategy="mean"))]
-            if self.transformation:
-                from sklearn.preprocessing import PowerTransformer
-
-                # Yeo-Johnson: handles negatives. Same default as legacy
-                # `transformation_method='yeo-johnson'`.
-                num_steps.append(
-                    ("transformer", PowerTransformer(method="yeo-johnson", standardize=False))
-                )
-            if self.normalize:
-                from sklearn.preprocessing import StandardScaler
-
-                # Z-score by default — same as legacy `normalize_method='zscore'`.
-                num_steps.append(("scaler", StandardScaler()))
-            num_pipe = SkPipeline(num_steps) if len(num_steps) > 1 else num_steps[0][1]
-            transformers.append(("numerical_pipeline", num_pipe, numeric_cols))
-        if categorical_cols:
-            cat_pipe = SkPipeline(
-                [
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    (
-                        "encoder",
-                        OrdinalEncoder(
-                            handle_unknown="use_encoded_value",
-                            unknown_value=-1,
-                        ),
-                    ),
-                ]
+        # Task 11: when `custom_preprocessing` is set, it replaces this
+        # entire built-in path (guarded above against combining with the
+        # normalize/transformation/remove_outliers/feature_selection flags).
+        if self.custom_preprocessing is not None:
+            preprocess_pipeline = self.custom_preprocessing
+            preprocess_pipeline.fit(X_train)
+            ordered_cols = list(
+                preprocess_pipeline.get_feature_names_out()
+                if hasattr(preprocess_pipeline, "get_feature_names_out")
+                else X_train.columns
             )
-            transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
-
-        # Edge case: no columns at all (defensive — train_test_split would've
-        # already failed). Fall through with an identity transform.
-        if not transformers:
-            preprocess_pipeline = SkPipeline([("preprocess", "passthrough")])
-            X_train_transformed = X_train.copy()
-            X_test_transformed = X_test.copy()
-        else:
-            ct = ColumnTransformer(transformers, remainder="drop", verbose_feature_names_out=False)
-            ct.fit(X_train)
-            preprocess_pipeline = SkPipeline([("preprocess", ct)])
-
-            ordered_cols = numeric_cols + categorical_cols
             X_train_transformed = _pd.DataFrame(
-                ct.transform(X_train),
-                columns=ordered_cols,
-                index=X_train.index,
+                preprocess_pipeline.transform(X_train), columns=ordered_cols, index=X_train.index
             )
             X_test_transformed = _pd.DataFrame(
-                ct.transform(X_test),
-                columns=ordered_cols,
-                index=X_test.index,
+                preprocess_pipeline.transform(X_test), columns=ordered_cols, index=X_test.index
             )
+        else:
+            transformers: list = []
+            if numeric_cols:
+                num_steps: list = [("imputer", SimpleImputer(strategy="mean"))]
+                if self.transformation:
+                    from sklearn.preprocessing import PowerTransformer
+
+                    # Yeo-Johnson: handles negatives. Same default as legacy
+                    # `transformation_method='yeo-johnson'`.
+                    num_steps.append(
+                        ("transformer", PowerTransformer(method="yeo-johnson", standardize=False))
+                    )
+                if self.normalize:
+                    from sklearn.preprocessing import StandardScaler
+
+                    # Z-score by default — same as legacy `normalize_method='zscore'`.
+                    num_steps.append(("scaler", StandardScaler()))
+                num_pipe = SkPipeline(num_steps) if len(num_steps) > 1 else num_steps[0][1]
+                transformers.append(("numerical_pipeline", num_pipe, numeric_cols))
+            if categorical_cols:
+                cat_pipe = SkPipeline(
+                    [
+                        ("imputer", SimpleImputer(strategy="most_frequent")),
+                        (
+                            "encoder",
+                            OrdinalEncoder(
+                                handle_unknown="use_encoded_value",
+                                unknown_value=-1,
+                            ),
+                        ),
+                    ]
+                )
+                transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
+
+            # Edge case: no columns at all (defensive — train_test_split would've
+            # already failed). Fall through with an identity transform.
+            if not transformers:
+                preprocess_pipeline = SkPipeline([("preprocess", "passthrough")])
+                X_train_transformed = X_train.copy()
+                X_test_transformed = X_test.copy()
+            else:
+                ct = ColumnTransformer(
+                    transformers, remainder="drop", verbose_feature_names_out=False
+                )
+                ct.fit(X_train)
+                preprocess_pipeline = SkPipeline([("preprocess", ct)])
+
+                ordered_cols = numeric_cols + categorical_cols
+                X_train_transformed = _pd.DataFrame(
+                    ct.transform(X_train),
+                    columns=ordered_cols,
+                    index=X_train.index,
+                )
+                X_test_transformed = _pd.DataFrame(
+                    ct.transform(X_test),
+                    columns=ordered_cols,
+                    index=X_test.index,
+                )
 
         X_transformed = _pd.concat([X_train_transformed, X_test_transformed]).sort_index()
 
