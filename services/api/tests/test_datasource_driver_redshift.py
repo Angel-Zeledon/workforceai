@@ -33,9 +33,7 @@ def test_url_uses_redshift_default_port():
 
 def test_url_explicit_port_overrides_default():
     driver = RedshiftDriver()
-    url = driver._url(
-        {"database": "analytics", "user": "app", "port": 5555}, "pw"
-    )
+    url = driver._url({"database": "analytics", "user": "app", "port": 5555}, "pw")
     assert ":5555/" in url
 
 

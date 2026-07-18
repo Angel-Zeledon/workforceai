@@ -72,18 +72,14 @@ class TestExcelUploadDriver:
             pd.DataFrame({"c": [9, 8]}).to_excel(writer, sheet_name="Sheet2", index=False)
 
         driver = ExcelUploadDriver()
-        df = driver.read_full(
-            config={"path": str(path), "sheet_name": "Sheet2"}, secret_value=None
-        )
+        df = driver.read_full(config={"path": str(path), "sheet_name": "Sheet2"}, secret_value=None)
         assert list(df.columns) == ["c"]
 
     def test_test_connection_reports_missing_file(self):
         from pycaret_server.datasources.excel_driver import ExcelUploadDriver
 
         driver = ExcelUploadDriver()
-        ok, err = driver.test_connection(
-            config={"path": "does-not-exist.xlsx"}, secret_value=None
-        )
+        ok, err = driver.test_connection(config={"path": "does-not-exist.xlsx"}, secret_value=None)
         assert not ok
         assert err
 

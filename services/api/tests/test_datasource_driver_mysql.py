@@ -93,9 +93,7 @@ def test_list_tables_queries_information_schema(monkeypatch):
     monkeypatch.setattr(sqlalchemy, "create_engine", lambda *_a, **_kw: fake_engine)
 
     driver = MySQLDriver()
-    tables = driver.list_tables(
-        config={"database": "orders", "host": "h"}, secret_value="pw"
-    )
+    tables = driver.list_tables(config={"database": "orders", "host": "h"}, secret_value="pw")
 
     assert tables == ["orders.line_items", "orders.customers"]
     sql_text, params = fake_engine._conn.calls[0]
