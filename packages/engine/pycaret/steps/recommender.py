@@ -56,10 +56,21 @@ MANY_VARIABLES_THRESHOLD = 100
 
 
 def _excluded(column: dict[str, Any]) -> bool:
-    """True if ``column`` is constant or ID-like — already recommended for
-    removal, so it's excluded from every other rule to avoid noise like
-    "scale this column we also told you to drop"."""
-    return bool(column.get("is_constant")) or bool(column.get("is_id_like"))
+    """True if ``column`` is constant, ID-like, or the designated
+    supervised target.
+
+    Constant/ID-like columns are already recommended for removal, so
+    excluding them from every other rule avoids noise like "scale this
+    column we also told you to drop". The target column is never
+    dropped nor transformed as a feature, so it gets the same
+    treatment: excluding it here keeps it out of imputation, encoding,
+    scaling, PCA, and correlation-based removal alike.
+    """
+    return (
+        bool(column.get("is_constant"))
+        or bool(column.get("is_id_like"))
+        or bool(column.get("_is_target"))
+    )
 
 
 def _new_step(
@@ -82,7 +93,7 @@ def _recommendation(rule: str, step: dict[str, Any], reasoning: str) -> dict[str
 
 
 def _drop_constant_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
-    names = [c["name"] for c in columns if c.get("is_constant")]
+    names = [c["name"] for c in columns if c.get("is_constant") and not c.get("_is_target")]
     if not names:
         return None
     cols_str = ", ".join(names)
@@ -98,7 +109,11 @@ def _drop_id_like_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | Non
     # Excludes anything already claimed by the constant-drop rule above so
     # a column that is both constant and ID-like (degenerate single-row
     # case) is only ever recommended once.
-    names = [c["name"] for c in columns if c.get("is_id_like") and not c.get("is_constant")]
+    names = [
+        c["name"]
+        for c in columns
+        if c.get("is_id_like") and not c.get("is_constant") and not c.get("_is_target")
+    ]
     if not names:
         return None
     cols_str = ", ".join(names)
@@ -317,13 +332,25 @@ def _pca(columns: list[dict[str, Any]], total_cols: int) -> dict[str, Any] | Non
 # --------------------------------------------------------------------- entry
 
 
-def recommend_steps(profile: dict[str, Any]) -> list[dict[str, Any]]:
+def recommend_steps(
+    profile: dict[str, Any], target_column: str | None = None
+) -> list[dict[str, Any]]:
     """Return an ordered list of recommended transform steps for ``profile``.
 
     ``profile`` is the exact JSON-safe shape produced by
     ``_compute_dataset_profile`` (``services/api/pycaret_server/api/
     data_sources.py``): ``{"shape": {"rows", "cols"}, "columns": [...],
     "correlations": {...} | None, ...}``.
+
+    ``target_column``, when given, names the supervised label column.
+    It is excluded from every rule (imputation, encoding, scaling,
+    PCA, correlation-based removal, and the constant/ID-like drop
+    rules) via the same ``_excluded()`` mechanism used for
+    constant/ID-like columns — otherwise a near-normal numeric target
+    would get StandardScaler/imputation/PCA recommended on it, and a
+    categorical target would get One-Hot/Frequency-encoding
+    recommended, neither of which makes sense for a label. Omitting it
+    preserves the previous (pre-target-awareness) behavior exactly.
 
     Each returned item is
     ``{"step": {"id", "type", "columns", "params", "enabled"}, "rule": str,
@@ -332,6 +359,10 @@ def recommend_steps(profile: dict[str, Any]) -> list[dict[str, Any]]:
     naive "accept everything" produces a runnable pipeline.
     """
     columns = list(profile.get("columns") or [])
+    if target_column is not None:
+        columns = [
+            {**c, "_is_target": True} if c.get("name") == target_column else c for c in columns
+        ]
     shape = profile.get("shape") or {}
     n_rows = int(shape.get("rows") or 0)
     total_cols = int(shape.get("cols") or len(columns))

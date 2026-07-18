@@ -35,6 +35,7 @@ def get_recommendations(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     sample_rows: int = 10,
+    target_column: str | None = None,
 ) -> RecommendationResponse:
     """Recommend Pipeline Studio steps for a dataset, with reasoning.
 
@@ -44,7 +45,14 @@ def get_recommendations(
     so calling it in-process is safe and avoids duplicating any of its
     I/O logic) and to the engine's deterministic
     ``recommend_steps(profile)`` for the rule evaluation.
+
+    ``target_column``, when supplied, names the supervised label
+    column and is forwarded to ``recommend_steps`` so the target is
+    excluded from every rule (imputation, encoding, scaling, PCA,
+    correlation-based removal) instead of being recommended for
+    transformation like any other feature. Omitting it preserves the
+    previous behavior exactly.
     """
     profile = data_sources.dataset_profile(data_source_id, user, db, sample_rows=sample_rows)
-    recommendations = recommend_steps(profile)
+    recommendations = recommend_steps(profile, target_column=target_column)
     return RecommendationResponse(data_source_id=data_source_id, recommendations=recommendations)
