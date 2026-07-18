@@ -441,6 +441,14 @@ class Pipeline(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Pipeline Studio linkage (additive, both nullable — a Pipeline
+    # promoted from a classic Experiment/setup_params-driven Run leaves
+    # these unset). Copied from the origin Run's own pair at promotion
+    # time so a deployed model traces back to its recipe (Finding 4).
+    pipeline_spec_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipeline_specs.id", ondelete="SET NULL"), index=True
+    )
+    pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
 
     workspace: Mapped[Workspace] = relationship(back_populates="pipelines")
     origin_run: Mapped[Run | None] = relationship(back_populates="produced_pipelines")

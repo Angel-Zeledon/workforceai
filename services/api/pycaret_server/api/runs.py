@@ -698,6 +698,12 @@ def promote_trial(
         family_id=family_id,
         version=version,
         created_by=user.id,
+        # Finding 4: carry the origin Run's PipelineSpec linkage (if any)
+        # onto the promoted artifact so a deployed model traces back to
+        # its recipe. Both stay None for promotions that didn't originate
+        # from a PipelineSpec execution.
+        pipeline_spec_id=r.pipeline_spec_id,
+        pipeline_spec_version=r.pipeline_spec_version,
     )
     db.add(pipe)
     # Flush so SQLAlchemy generates ``pipe.id`` — the UUID default fires at
@@ -776,6 +782,9 @@ def promote_trial(
         "sha256": pipe.sha256,
         "params": dict(pipe.params or {}),
         "created_at": pipe.created_at,
+        # Finding 4: same PipelineSpec linkage as the origin Run, if any.
+        "pipeline_spec_id": pipe.pipeline_spec_id,
+        "pipeline_spec_version": pipe.pipeline_spec_version,
         # New: registry IDs are surfaced so the UI doesn't need a follow-up call
         # to know where to send the user next ("View on Model registry →").
         "registered_model_id": rm.id,
