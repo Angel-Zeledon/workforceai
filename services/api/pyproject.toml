@@ -45,8 +45,40 @@ postgres = ["psycopg[binary]>=3.2"]
 # MySQL backend.
 mysql = ["pymysql>=1.1", "cryptography>=43"]
 
+# SQL Server backend. Needs a system ODBC driver manager + the
+# "ODBC Driver 18 for SQL Server" package installed at deploy time
+# (can't be pip-installed) in addition to this extra.
+sqlserver = ["pyodbc>=5.1"]
+
+# Oracle backend. `oracledb` (the modern, python-oracledb project) is used
+# instead of the legacy `cx_Oracle` specifically for its "thin mode" —
+# no Oracle Instant Client install required on the server host.
+oracle = ["oracledb>=2.4"]
+
+# BigQuery backend. `db-dtypes` is required for `QueryJob.to_dataframe()`
+# to map BigQuery DATE/TIME columns into pandas.
+bigquery = ["google-cloud-bigquery>=3.25", "db-dtypes>=1.3"]
+
+# Snowflake backend. The `[pandas]` extra pulls in `pyarrow` so
+# `cursor.fetch_pandas_all()` works out of the box.
+snowflake = ["snowflake-connector-python[pandas]>=3.12"]
+
+# Excel data-source uploads (`pandas.read_excel` needs an engine for .xlsx).
+excel = ["openpyxl>=3.1"]
+
+# Parquet data-source uploads (`pandas.read_parquet` needs an engine).
+parquet = ["pyarrow>=17"]
+
 # S3 data-source connector + object storage for artifacts.
 s3 = ["boto3>=1.35"]
+
+# Convenience bundle pulling in every optional data-source connector at
+# once — mirrors the `llm = [...]` bundling pattern below. Redshift and
+# HTTP need no new dependency (Redshift reuses `postgres`'s psycopg;
+# HTTP reuses `requests`, already transitively available via `pycaret`).
+connectors = [
+  "pycaret-server[mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]",
+]
 
 # Notebook-artifact rendering (HTML preview of Run notebooks).
 notebook = ["nbformat>=5.10", "nbconvert>=7.16", "jupyter-client>=8.6"]
