@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from pycaret.steps.compiler import StepValidationError, compile_pipeline_spec, simulate_schema
+from pycaret.steps.compiler import (
+    StepValidationError,
+    _TextColumnAdapter,
+    compile_pipeline_spec,
+    simulate_schema,
+)
 
 
 def test_simulate_schema_tracks_drop_and_encode():
@@ -106,3 +111,106 @@ def test_compile_pipeline_spec_pipeline_c_no_scaling_passthrough():
     pipeline = compile_pipeline_spec([], initial_columns=["x"])
     out = pipeline.fit_transform(df)
     assert out.shape == (3, 1)
+
+
+def test_compile_pipeline_spec_tfidf_text_step_fits_and_transforms():
+    """Regression test: compiling any text-category step used to crash in
+    ``pipeline.set_output(transform="pandas")`` because ``_TextColumnAdapter``
+    had no ``set_output`` method, so sklearn's recursive set_output-config
+    could not reach the wrapped vectorizer."""
+    df = pd.DataFrame(
+        {
+            "review": [
+                "great product loved it",
+                "terrible would not buy again",
+                "average experience nothing special",
+                "excellent quality highly recommend",
+            ],
+            "other": [1, 2, 3, 4],
+        }
+    )
+    steps = [
+        {
+            "id": "s1",
+            "type": "tfidf",
+            "columns": ["review"],
+            "params": {"max_features": 20},
+            "enabled": True,
+        },
+    ]
+    pipeline = compile_pipeline_spec(steps, initial_columns=["review", "other"])
+    out = pipeline.fit_transform(df)
+    assert out.shape[0] == 4
+
+
+def test_compile_pipeline_spec_bag_of_words_text_step_fits_and_transforms():
+    df = pd.DataFrame(
+        {
+            "review": [
+                "great product loved it",
+                "terrible would not buy again",
+                "average experience nothing special",
+            ],
+        }
+    )
+    steps = [
+        {
+            "id": "s1",
+            "type": "bag_of_words",
+            "columns": ["review"],
+            "params": {"max_features": 10},
+            "enabled": True,
+        },
+    ]
+    pipeline = compile_pipeline_spec(steps, initial_columns=["review"])
+    out = pipeline.fit_transform(df)
+    assert out.shape[0] == 3
+
+
+def test_simulate_schema_rename_columns_scoped_to_step_columns():
+    """``rename_columns``'s schema simulation must only apply mapping
+    entries for names within the step's own ``columns`` list, matching the
+    real ``ColumnTransformer`` which only ever hands the selected
+    sub-frame to ``_RenameColumnsTransformer``."""
+    steps = [
+        {
+            "id": "s1",
+            "type": "rename_columns",
+            "columns": ["Edad"],
+            # "Ciudad" -> "City" mapping entry should be ignored: "Ciudad"
+            # is not in this step's `columns`.
+            "params": {"mapping": {"Edad": "Age", "Ciudad": "City"}},
+            "enabled": True,
+        },
+    ]
+    remaining = simulate_schema(steps, initial_columns=["Edad", "Ciudad"])
+    assert remaining == ["Age", "Ciudad"]
+
+
+def test_rename_columns_simulate_schema_matches_actual_execution():
+    """The columns ``simulate_schema`` predicts for a ``rename_columns``
+    step must match what ``compile_pipeline_spec``'s real pipeline
+    actually produces on ``fit_transform``."""
+    df = pd.DataFrame({"Edad": [25, 30], "Ciudad": ["A", "B"]})
+    steps = [
+        {
+            "id": "s1",
+            "type": "rename_columns",
+            "columns": ["Edad"],
+            "params": {"mapping": {"Edad": "Age", "Ciudad": "City"}},
+            "enabled": True,
+        },
+    ]
+    predicted = simulate_schema(steps, initial_columns=["Edad", "Ciudad"])
+    pipeline = compile_pipeline_spec(steps, initial_columns=["Edad", "Ciudad"])
+    out = pipeline.fit_transform(df)
+    assert set(out.columns) == set(predicted)
+
+
+def test_text_column_adapter_squeeze_raises_on_multiple_columns():
+    """``_TextColumnAdapter`` is built for exactly one text column; if a
+    text-category step is ever misconfigured with >1 column, it must raise
+    a clear error rather than silently dropping data via ``iloc[:, 0]``."""
+    df = pd.DataFrame({"a": ["x", "y"], "b": ["z", "w"]})
+    with pytest.raises(ValueError, match="exactly one column"):
+        _TextColumnAdapter._squeeze(df)

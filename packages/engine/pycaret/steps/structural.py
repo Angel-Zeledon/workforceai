@@ -33,13 +33,23 @@ class _RenameColumnsTransformer(BaseEstimator, TransformerMixin):
         self.mapping = mapping
 
     def fit(self, X, y=None):  # noqa: N803
+        # Record the fitted-on column names (sklearn convention) so
+        # ``get_feature_names_out`` has something to fall back on when
+        # called with no arguments — which is exactly how sklearn's
+        # ``set_output(transform="pandas")`` machinery calls it (see
+        # ``sklearn.utils._set_output.get_columns``).
+        if hasattr(X, "columns"):
+            self.feature_names_in_ = list(X.columns)
         return self
 
     def transform(self, X):  # noqa: N803
         return X.rename(columns=self.mapping)
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        cols = list(input_features) if input_features is not None else []
+        if input_features is not None:
+            cols = list(input_features)
+        else:
+            cols = list(getattr(self, "feature_names_in_", []))
         return [self.mapping.get(c, c) for c in cols]
 
 

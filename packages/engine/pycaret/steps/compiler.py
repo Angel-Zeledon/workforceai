@@ -8,6 +8,8 @@ from __future__ import annotations
 from typing import Any
 
 import pandas as pd
+from scipy import sparse as sp
+from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
@@ -58,7 +60,12 @@ def simulate_schema(steps: list[dict[str, Any]], initial_columns: list[str]) -> 
             schema = [c for c in schema if c not in columns]
         elif step_type == "rename_columns":
             mapping = dict((step.get("params") or {}).get("mapping") or {})
-            schema = [mapping.get(c, c) for c in schema]
+            # Mirrors the real ColumnTransformer: only the step's selected
+            # ``columns`` are ever handed to the rename transformer, so only
+            # mapping entries for those columns may take effect. Entries for
+            # names outside ``columns`` (even if a coincidental schema match
+            # exists) must not rename anything.
+            schema = [mapping.get(c, c) if c in columns else c for c in schema]
         else:
             # Opaque block: original columns consumed, replaced by one
             # placeholder name. See module docstring.
@@ -108,10 +115,16 @@ def compile_pipeline_spec(steps: list[dict[str, Any]], initial_columns: list[str
     return pipeline
 
 
-class _TextColumnAdapter:
+class _TextColumnAdapter(BaseEstimator):
     """Squeezes a single-column DataFrame slice to a 1-D Series before
     handing it to a text vectorizer, which expects an iterable of
-    strings rather than a 2-D array."""
+    strings rather than a 2-D array.
+
+    Inherits ``BaseEstimator`` (rather than being a plain object) so it
+    exposes ``get_params``/``set_params`` and is therefore ``clone()``-able
+    — ``ColumnTransformer.fit_transform`` clones each unfitted transformer
+    before use, which requires this.
+    """
 
     def __init__(self, inner: Any) -> None:
         self.inner = inner
@@ -121,10 +134,10 @@ class _TextColumnAdapter:
         return self
 
     def transform(self, X: Any) -> Any:  # noqa: N803
-        return self.inner.transform(self._squeeze(X))
+        return self._densify(self.inner.transform(self._squeeze(X)))
 
     def fit_transform(self, X: Any, y: Any = None) -> Any:  # noqa: N803
-        return self.inner.fit_transform(self._squeeze(X), y)
+        return self._densify(self.inner.fit_transform(self._squeeze(X), y))
 
     def get_feature_names_out(self, input_features: Any = None) -> Any:
         try:
@@ -132,7 +145,33 @@ class _TextColumnAdapter:
         except (AttributeError, TypeError):
             return getattr(self.inner, "get_feature_names_out", lambda: [])()
 
+    def set_output(self, *, transform: str | None = None) -> _TextColumnAdapter:
+        """Intentionally does *not* forward to ``self.inner.set_output``.
+
+        This method's mere existence is what fixes the original crash:
+        ``ColumnTransformer.set_output`` calls ``set_output`` on every
+        wrapped transformer via ``_safe_set_output``, and raises
+        ``ValueError`` if the transformer doesn't define the method at
+        all. But text vectorizers (``TfidfVectorizer``/``CountVectorizer``)
+        produce a sparse matrix, and sklearn's own pandas-output wrapping
+        raises on sparse data regardless of density — so configuring
+        ``self.inner`` for `"pandas"` output would just move the crash one
+        level down. Instead we leave ``self.inner``'s output config alone
+        (it stays sparse/default) and manually densify the result in
+        ``transform``/``fit_transform`` below, which is safe independent
+        of how sparse the fitted vocabulary happens to be.
+        """
+        return self
+
+    @staticmethod
+    def _densify(X: Any) -> Any:  # noqa: N803
+        return X.toarray() if sp.issparse(X) else X
+
     @staticmethod
     def _squeeze(X: Any) -> pd.Series:  # noqa: N803
         df = pd.DataFrame(X)
+        if df.shape[1] != 1:
+            raise ValueError(
+                f"_TextColumnAdapter expects exactly one column, got {df.shape[1]} columns."
+            )
         return df.iloc[:, 0]
