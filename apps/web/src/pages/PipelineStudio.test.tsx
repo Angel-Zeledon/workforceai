@@ -1,0 +1,336 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PipelineStudio } from './PipelineStudio';
+import type { PipelineSpecRead } from '@/api/types';
+
+const getSpecMock = vi.fn();
+const getExperimentMock = vi.fn();
+const updateSpecMock = vi.fn();
+const validateSpecMock = vi.fn();
+const executeSpecMock = vi.fn();
+const versionsMock = vi.fn();
+const catalogMock = vi.fn();
+const modelsMock = vi.fn();
+const metricsMock = vi.fn();
+const profileMock = vi.fn();
+const listForExperimentMock = vi.fn();
+const resolveDataSourceMock = vi.fn();
+
+vi.mock('@/api/endpoints', () => ({
+  pipelineSpecsApi: {
+    get: (id: string) => getSpecMock(id),
+    update: (id: string, body: unknown) => updateSpecMock(id, body),
+    validate: (id: string, cols: unknown) => validateSpecMock(id, cols),
+    execute: (id: string, body: unknown) => executeSpecMock(id, body),
+    versions: (familyId: string) => versionsMock(familyId),
+  },
+  experimentsApi: { get: (projectId: string, id: string) => getExperimentMock(projectId, id) },
+  pipelineStepsApi: { catalog: () => catalogMock() },
+  describeApi: {
+    models: (task: string) => modelsMock(task),
+    metrics: (task: string) => metricsMock(task),
+  },
+  dataSourcesApi: { profile: (id: string) => profileMock(id) },
+  runsApi: { listForExperiment: (id: string) => listForExperimentMock(id) },
+}));
+
+vi.mock('@/api/pipelineDatasetResolver', () => ({
+  resolveDataSourceForDataset: (datasetId: string, wsId: string) =>
+    resolveDataSourceMock(datasetId, wsId),
+}));
+
+const navigateMock = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return { ...actual, useNavigate: () => navigateMock };
+});
+
+function wrap() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={qc}>
+      <MemoryRouter
+        initialEntries={['/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-1']}
+      >
+        <Routes>
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId"
+            element={<PipelineStudio />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+const BASE_SPEC: PipelineSpecRead = {
+  id: 'spec-1',
+  experiment_id: 'exp-1',
+  dataset_id: 'ds-1',
+  name: 'My pipeline',
+  family_id: 'fam-1',
+  version: 1,
+  steps: [],
+  model_selection: { mode: 'single' },
+  created_at: new Date().toISOString(),
+  created_by: 'u',
+};
+
+const RUN_STATS = {
+  total: 0,
+  succeeded: 0,
+  failed: 0,
+  cancelled: 0,
+  running: 0,
+  queued: 0,
+  last_status: null,
+  last_finished_at: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  getSpecMock.mockResolvedValue(BASE_SPEC);
+  getExperimentMock.mockResolvedValue({
+    id: 'exp-1',
+    project_id: 'proj-1',
+    name: 'pipeline-studio:My pipeline',
+    task: 'classification',
+    target: 'target',
+    setup_params: {},
+    data_source_id: null,
+    created_at: '',
+    created_by: 'u',
+    run_stats: RUN_STATS,
+  });
+  resolveDataSourceMock.mockResolvedValue('src-1');
+  profileMock.mockResolvedValue({
+    name: 'iris.csv',
+    shape: { rows: 150, cols: 3 },
+    memory_bytes: 0,
+    duplicates: 0,
+    missing_total: 0,
+    missing_pct: 0,
+    type_counts: {},
+    columns: [
+      {
+        name: 'age',
+        dtype: 'int64',
+        kind: 'numeric',
+        missing: 0,
+        missing_pct: 0,
+        unique: 40,
+        cardinality_pct: 0.4,
+        is_constant: false,
+        is_id_like: false,
+        stats: null,
+        histogram: [],
+        top_values: [],
+        sample_values: [],
+      },
+      {
+        name: 'target',
+        dtype: 'int64',
+        kind: 'numeric',
+        missing: 0,
+        missing_pct: 0,
+        unique: 2,
+        cardinality_pct: 0.02,
+        is_constant: false,
+        is_id_like: false,
+        stats: null,
+        histogram: [],
+        top_values: [],
+        sample_values: [],
+      },
+    ],
+    correlations: null,
+    warnings: [],
+    sample: [],
+  });
+  catalogMock.mockResolvedValue([
+    {
+      id: 'standard_scaler',
+      name: 'Standard scaler',
+      category: 'scaling',
+      description: 'Z-score scale numeric columns.',
+      applicable_dtypes: ['numeric'],
+      param_schema: [],
+      changes_columns: false,
+    },
+  ]);
+  modelsMock.mockResolvedValue([
+    {
+      id: 'lr',
+      name: 'Logistic Regression',
+      task: 'classification',
+      description: '',
+      library: 'sklearn',
+      gpu_enabled: false,
+      is_turbo: true,
+      is_available: true,
+      hyperparameters: [],
+      tags: [],
+    },
+  ]);
+  metricsMock.mockResolvedValue([
+    {
+      id: 'Accuracy',
+      name: 'Accuracy',
+      task: 'classification',
+      greater_is_better: true,
+      description: '',
+      is_default: true,
+      is_available: true,
+    },
+  ]);
+  versionsMock.mockResolvedValue([BASE_SPEC]);
+  listForExperimentMock.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('<PipelineStudio>', () => {
+  it('renders the dataset, catalog, and model-selection summary', async () => {
+    render(wrap());
+    expect(await screen.findByText('iris.csv')).toBeInTheDocument();
+    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.getByText('Pick an algorithm')).toBeInTheDocument();
+    // Execute is disabled until a model is picked.
+    expect(screen.getByRole('button', { name: /^execute$/i })).toBeDisabled();
+  });
+
+  it('adding a step marks the pipeline dirty; Save persists it and navigates to the new version', async () => {
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+
+    const saveBtn = screen.getByRole('button', { name: /^save$/i });
+    expect(saveBtn).not.toBeDisabled();
+    await user.click(saveBtn);
+
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    const [id, body] = updateSpecMock.mock.calls[0];
+    expect(id).toBe('spec-1');
+    expect(body.steps).toHaveLength(1);
+    expect(body.steps[0].type).toBe('standard_scaler');
+
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith(
+        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2',
+        { replace: true },
+      ),
+    );
+  });
+
+  it('Validate saves unsaved edits first, then calls /validate excluding the target column', async () => {
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await user.click(screen.getByRole('button', { name: /^validate$/i }));
+
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
+    const [validatedId, availableColumns] = validateSpecMock.mock.calls[0];
+    expect(validatedId).toBe('spec-2');
+    expect(availableColumns).toEqual({ age: 'numeric' });
+    expect(await screen.findByText(/valid — 1 column remain/i)).toBeInTheDocument();
+  });
+
+  it('Execute requires a model, then saves and dispatches a Run, navigating to it', async () => {
+    updateSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      id: 'spec-2',
+      version: 2,
+      model_selection: { mode: 'single', model_id: 'lr' },
+    });
+    executeSpecMock.mockResolvedValue({ id: 'run-1', status: 'queued' });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.selectOptions(screen.getByRole('combobox'), 'lr');
+
+    const executeBtn = screen.getByRole('button', { name: /^execute$/i });
+    expect(executeBtn).not.toBeDisabled();
+    await user.click(executeBtn);
+
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    await waitFor(() => expect(executeSpecMock).toHaveBeenCalled());
+    expect(executeSpecMock).toHaveBeenCalledWith('spec-2', { data_source_id: 'src-1' });
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/runs/run-1'));
+  });
+
+  it('renders an error banner when Save fails', async () => {
+    updateSpecMock.mockRejectedValue(new Error('save exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /add standard scaler/i }));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+    expect(await screen.findByText('save exploded')).toBeInTheDocument();
+    // Navigation must not have happened on failure.
+    expect(navigateMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/pipeline-studio/'),
+      expect.anything(),
+    );
+  });
+
+  it('renders an error banner when Validate fails', async () => {
+    validateSpecMock.mockRejectedValue(new Error('validate exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /^validate$/i }));
+
+    expect(await screen.findByText('validate exploded')).toBeInTheDocument();
+  });
+
+  it('renders an error banner when Execute fails', async () => {
+    updateSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      id: 'spec-2',
+      version: 2,
+      model_selection: { mode: 'single', model_id: 'lr' },
+    });
+    executeSpecMock.mockRejectedValue(new Error('execute exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.selectOptions(screen.getByRole('combobox'), 'lr');
+    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+
+    expect(await screen.findByText('execute exploded')).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/runs/'));
+  });
+
+  it('surfaces a clear error when the dataset resolver rejects, instead of failing silently', async () => {
+    resolveDataSourceMock.mockRejectedValue(new Error('resolver network error'));
+    render(wrap());
+
+    expect(await screen.findByText('resolver network error')).toBeInTheDocument();
+  });
+
+  it('surfaces a clear error when the dataset resolver finds no owning data source', async () => {
+    resolveDataSourceMock.mockResolvedValue(null);
+    render(wrap());
+
+    expect(
+      await screen.findByText(/no data source in this workspace owns this pipeline.s dataset/i),
+    ).toBeInTheDocument();
+    // Since resolution failed, the profile is never fetched.
+    expect(profileMock).not.toHaveBeenCalled();
+  });
+});

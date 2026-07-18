@@ -29,6 +29,10 @@ import type {
   PatchRoleRequest,
   Pipeline,
   PipelineNode,
+  PipelineSpecCreate,
+  PipelineSpecRead,
+  PipelineSpecUpdate,
+  PipelineSpecValidateResponse,
   PlotEnvelope,
   Project,
   Run,
@@ -36,6 +40,7 @@ import type {
   RunEvent,
   SetupParamSchema,
   SetupStatus,
+  StepCard,
   TaskType,
   TestConnectionResponse,
   TokenPair,
@@ -903,6 +908,51 @@ export const pipelinesApi = {
       .then((r) => r.data),
   remove: (pipeline_id: string) =>
     api.delete<void>(`/pipelines/${pipeline_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── Pipeline Studio (sub-project B)
+
+export const pipelineStepsApi = {
+  /** Every registered transform-step type. Fully data-driven — never
+   *  hardcode a step id/category/param name against this response. */
+  catalog: () => api.get<StepCard[]>('/pipeline-steps/catalog').then((r) => r.data),
+};
+
+export const pipelineSpecsApi = {
+  listForProject: (project_id: string, dataset_id?: string) =>
+    api
+      .get<PipelineSpecRead[]>(`/projects/${project_id}/pipeline-specs`, {
+        params: dataset_id ? { dataset_id } : undefined,
+      })
+      .then((r) => r.data),
+  create: (project_id: string, body: PipelineSpecCreate) =>
+    api
+      .post<PipelineSpecRead>(`/projects/${project_id}/pipeline-specs`, body)
+      .then((r) => r.data),
+  get: (spec_id: string) =>
+    api.get<PipelineSpecRead>(`/pipeline-specs/${spec_id}`).then((r) => r.data),
+  /** Every version in this spec's family, oldest first. */
+  versions: (family_id: string) =>
+    api
+      .get<PipelineSpecRead[]>(`/pipeline-specs/family/${family_id}/versions`)
+      .then((r) => r.data),
+  /** Editing never mutates — the response is the *next* version's row. */
+  update: (spec_id: string, body: PipelineSpecUpdate) =>
+    api.patch<PipelineSpecRead>(`/pipeline-specs/${spec_id}`, body).then((r) => r.data),
+  validate: (spec_id: string, available_columns: Record<string, string>) =>
+    api
+      .post<PipelineSpecValidateResponse>(`/pipeline-specs/${spec_id}/validate`, {
+        available_columns,
+      })
+      .then((r) => r.data),
+  execute: (
+    spec_id: string,
+    body: {
+      sklearn_dataset?: string | null;
+      data_inline?: Record<string, unknown>[] | null;
+      data_source_id?: string | null;
+    },
+  ) => api.post<Run>(`/pipeline-specs/${spec_id}/execute`, body).then((r) => r.data),
 };
 
 // ───────────────────────────── deployments (in-house serving)

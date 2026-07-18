@@ -852,6 +852,141 @@ export interface PlotEnvelope {
   generated_at: string;
 }
 
+// ──────────────────────────────────────────────────── Pipeline Studio
+
+/** Render hint for a `StepCard.param_schema` entry — mirrors the engine's
+ *  `pycaret.api.cards.ParameterKind`. Kept separate from `ParamKind`
+ *  (setup-params) since the vocabularies differ (step params add
+ *  `list`, `columns`, `model_id`, `metric_id`, `unknown`). */
+export type StepParamKind =
+  | 'bool'
+  | 'int'
+  | 'float'
+  | 'string'
+  | 'enum'
+  | 'list'
+  | 'column'
+  | 'columns'
+  | 'model_id'
+  | 'metric_id'
+  | 'unknown';
+
+/** One parameter a step's `build()` accepts. Matches the engine's
+ *  `ParameterCard.to_dict()`. */
+export interface StepParameterCard {
+  name: string;
+  kind: StepParamKind;
+  default: unknown;
+  description: string;
+  choices: string[] | null;
+  minimum: number | null;
+  maximum: number | null;
+  required: boolean;
+  group: string;
+}
+
+/** Column-kind vocabulary shared by `StepCard.applicable_dtypes` and
+ *  `PipelineSpecValidateRequest.available_columns`. `'any'` only ever
+ *  appears on the step side (a real dataset column is never "any"). */
+export type StepColumnDtype =
+  | 'numeric'
+  | 'categorical'
+  | 'datetime'
+  | 'text'
+  | 'boolean'
+  | 'any';
+
+/** One registered Pipeline Studio transform-step type, as returned by
+ *  `GET /pipeline-steps/catalog`. Matches the engine's `StepCard.to_dict()`. */
+export interface StepCard {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  applicable_dtypes: StepColumnDtype[];
+  param_schema: StepParameterCard[];
+  changes_columns: boolean;
+}
+
+/** One step instance inside a `PipelineSpec.steps` array. `id` here is a
+ *  per-instance identifier (assigned client-side when the block is
+ *  added), distinct from `type` (the `StepCard.id` this instance is of). */
+export interface PipelineSpecStep {
+  id: string;
+  type: string;
+  columns: string[];
+  params: Record<string, unknown>;
+  enabled: boolean;
+}
+
+/** `PipelineSpec.model_selection`. `mode: 'single'` uses `model_id`;
+ *  `mode: 'compare'` uses `include` (+ optional `n_select`/`sort`). Kept
+ *  as an open record so engine-side additions don't require a frontend
+ *  type change (same "don't hardcode the contract" principle as
+ *  `SetupParam`). */
+export interface ModelSelection {
+  mode: 'single' | 'compare';
+  model_id?: string | null;
+  include?: string[];
+  n_select?: number;
+  sort?: string | null;
+  [key: string]: unknown;
+}
+
+/** Payload for `POST /projects/:id/pipeline-specs`. */
+export interface PipelineSpecCreate {
+  name: string;
+  task: TaskType;
+  target_column?: string | null;
+  dataset_id?: string | null;
+  steps?: PipelineSpecStep[];
+  model_selection?: ModelSelection;
+}
+
+/** Payload for `PATCH /pipeline-specs/:id` — editing always creates the
+ *  next version in the family; never mutates the row being patched. */
+export interface PipelineSpecUpdate {
+  name?: string | null;
+  steps?: PipelineSpecStep[] | null;
+  model_selection?: ModelSelection | null;
+}
+
+/** `GET/POST /pipeline-specs/...` response shape. Note: task/target live
+ *  on the backing `Experiment` (`experiment_id`), not here — the editor
+ *  fetches that separately (see design doc §2.2 for the analogous
+ *  `dataset_id` → `DataSource` resolution). */
+export interface PipelineSpecRead {
+  id: string;
+  experiment_id: string;
+  dataset_id: string | null;
+  name: string;
+  family_id: string;
+  version: number;
+  steps: PipelineSpecStep[];
+  model_selection: ModelSelection;
+  created_at: string;
+  created_by: string;
+}
+
+export interface PipelineSpecValidationError {
+  step_id: string;
+  message: string;
+}
+
+export interface PipelineSpecValidateResponse {
+  valid: boolean;
+  errors: PipelineSpecValidationError[];
+  remaining_columns: string[];
+}
+
+/** Payload for `POST /pipeline-specs/:id/execute` — same data-source
+ *  shape as `RunCreate`; exactly one of the three should be set. */
+export interface PipelineSpecExecuteRequest {
+  sklearn_dataset?: string | null;
+  data_inline?: Record<string, unknown>[] | null;
+  data_source_id?: string | null;
+}
+
 export interface PlotKindDetail {
   requires: string[];
   binary_only?: boolean;
