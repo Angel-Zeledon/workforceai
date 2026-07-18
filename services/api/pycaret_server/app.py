@@ -37,6 +37,8 @@ from pycaret_server.api import (
     model_library,
     monitoring,
     notebooks,
+    pipeline_specs,
+    pipeline_steps,
     plots,
     projects,
     queue_admin,
@@ -176,6 +178,9 @@ def create_app() -> FastAPI:
         analyses.router,
         # Bundled sample datasets (browse + register-as-DataSource).
         sample_data.router,
+        # Pipeline Studio — pipeline spec CRUD/validate/execute + step catalog.
+        pipeline_specs.router,
+        pipeline_steps.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

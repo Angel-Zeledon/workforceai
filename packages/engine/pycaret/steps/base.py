@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 from pycaret.api.cards import ParameterCard, StepCard
 
-STEP_REGISTRY: dict[str, type["TransformStep"]] = {}
+STEP_REGISTRY: dict[str, type[TransformStep]] = {}
 
 
 class TransformStep(ABC):

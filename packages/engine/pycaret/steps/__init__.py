@@ -10,13 +10,13 @@ them directly; use ``pycaret.steps.base.get_step`` /
 from __future__ import annotations
 
 from pycaret.steps import (  # noqa: F401
-    structural,
-    imputation,
-    scaling,
-    encoding,
-    dimensionality,
-    outliers,
     datetime_features,
+    dimensionality,
+    encoding,
+    imputation,
+    outliers,
+    scaling,
+    structural,
     text,
 )
 from pycaret.steps.base import STEP_REGISTRY, TransformStep, get_step, register_step

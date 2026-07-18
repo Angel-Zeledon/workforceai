@@ -68,7 +68,7 @@ class _CorrelationRemovalTransformer(BaseEstimator, TransformerMixin):
     def __init__(self, threshold: float = 0.95) -> None:
         self.threshold = threshold
 
-    def fit(self, X: Any, y: Any = None) -> "_CorrelationRemovalTransformer":  # noqa: N803
+    def fit(self, X: Any, y: Any = None) -> _CorrelationRemovalTransformer:  # noqa: N803
         df = pd.DataFrame(X)
         corr = df.corr().abs()
         upper = corr.where(np.triu(np.ones(corr.shape), k=1).astype(bool))
