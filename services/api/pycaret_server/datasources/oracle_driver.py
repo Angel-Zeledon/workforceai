@@ -74,6 +74,18 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(table)}"
 
 
+def _paginate(query: str, n: int) -> str:
+    """Append Oracle's row-limiting clause to ``query``.
+
+    Oracle 12c+ supports ``FETCH FIRST``; older releases would need
+    ``ROWNUM`` instead, but 12c is EOL-adjacent enough that this is the
+    reasonable modern default. Factored out (like the SQL Server
+    driver's ``_inject_top``) so tests can substitute a portable
+    pagination clause without needing a real Oracle-dialect backend.
+    """
+    return f"{query} FETCH FIRST {int(n)} ROWS ONLY"
+
+
 def _owner(config: dict[str, Any]) -> str:
     schema = config.get("schema")
     if schema:
@@ -128,10 +140,7 @@ class OracleDriver(DatasourceDriver):
         eng = create_engine(_build_url(config, secret_value))
         query = _resolve_query(config)
         with eng.connect() as conn:
-            # Oracle 12c+ supports FETCH FIRST; older releases would need
-            # ROWNUM instead, but 12c is EOL-adjacent enough that this is
-            # the reasonable modern default.
-            df = pd.read_sql(f"{query} FETCH FIRST {int(sample_rows)} ROWS ONLY", conn)
+            df = pd.read_sql(_paginate(query, sample_rows), conn)
             count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) src", conn)
         return SchemaDescription(
             columns=columns_from_dataframe(df),
