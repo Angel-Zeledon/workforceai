@@ -349,6 +349,241 @@ def test_every_recommendation_has_reasoning_and_step_shape():
         assert isinstance(rec["reasoning"], str) and rec["reasoning"]
 
 
+# --------------------------------------------------------------- target column
+
+
+def test_target_column_excluded_from_standard_scaler_recommendation():
+    # A near-normal numeric target would otherwise get StandardScaler
+    # recommended on it, which makes no sense for a supervised label.
+    profile = _profile(
+        [_col("price", stats=_numeric_stats(skew=0.1, kurtosis=-0.2, outliers_iqr=0))],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile, target_column="price")
+    assert "standard_scaler_normal" not in _rules(recs)
+
+
+def test_target_column_still_recommended_against_when_omitted():
+    # Backward compatibility: omitting target_column changes nothing.
+    profile = _profile(
+        [_col("price", stats=_numeric_stats(skew=0.1, kurtosis=-0.2, outliers_iqr=0))],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile)
+    assert "standard_scaler_normal" in _rules(recs)
+
+
+def test_target_column_excluded_from_encoding_recommendations():
+    # A categorical target should not get One-Hot/Frequency-encoding
+    # recommended on it.
+    profile = _profile(
+        [
+            _col("label", kind="categorical", unique=3),
+            _col("wide_label", kind="categorical", unique=500, n_rows=1000),
+        ],
+        n_rows=1000,
+    )
+    recs = recommend_steps(profile, target_column="label")
+    assert "one_hot_low_cardinality" not in _rules(recs)
+    # wide_label is untouched and still recommended.
+    assert "frequency_high_cardinality" in _rules(recs)
+
+    recs_omitted = recommend_steps(profile)
+    assert "one_hot_low_cardinality" in _rules(recs_omitted)
+
+
+def test_target_column_excluded_from_imputation_and_pca():
+    columns = [_col(f"f{i}", stats=_numeric_stats()) for i in range(119)]
+    columns.append(_col("feature_with_missing", missing=10, stats=_numeric_stats()))
+    columns.append(_col("target", missing=10, stats=_numeric_stats()))
+    profile = _profile(columns, n_rows=500)
+
+    recs = recommend_steps(profile, target_column="target")
+    impute_rec = _find(recs, "impute_numeric")
+    assert impute_rec["step"]["columns"] == ["feature_with_missing"]
+    assert "target" not in impute_rec["step"]["columns"]
+    pca_rec = _find(recs, "pca_many_variables")
+    assert "target" not in pca_rec["step"]["columns"]
+
+
+def test_target_column_excluded_from_correlation_removal():
+    profile = _profile(
+        [
+            _col("a", stats=_numeric_stats()),
+            _col("target", stats=_numeric_stats()),
+        ],
+        correlations={
+            "columns": ["a", "target"],
+            "matrix": [
+                [1.0, 0.98],
+                [0.98, 1.0],
+            ],
+        },
+    )
+    recs = recommend_steps(profile, target_column="target")
+    assert "drop_highly_correlated_columns" not in _rules(recs)
+
+
+def test_target_column_excluded_from_constant_and_id_like_drop():
+    # Even if the target happens to look constant or ID-like, it must
+    # never be recommended for removal — it's the label, not a feature.
+    profile = _profile(
+        [
+            _col("target", kind="categorical", is_constant=True),
+            _col("other_id", kind="categorical", is_id_like=True, unique=100),
+            _col("age", stats=_numeric_stats()),
+        ],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile, target_column="target")
+    assert "drop_constant_columns" not in _rules(recs)
+    rec = _find(recs, "drop_id_like_columns")
+    assert rec["step"]["columns"] == ["other_id"]
+
+
+def test_unknown_target_column_name_is_a_no_op():
+    # If target_column doesn't match any column name, nothing changes.
+    profile = _profile(
+        [_col("age", stats=_numeric_stats(skew=0.1, kurtosis=-0.2))],
+        n_rows=100,
+    )
+    recs_with = recommend_steps(profile, target_column="does_not_exist")
+    recs_without = recommend_steps(profile)
+    assert _rules(recs_with) == _rules(recs_without)
+
+
+# ------------------------------------------------------------- threshold edges
+
+
+def test_cardinality_threshold_boundaries():
+    # LOW_CARDINALITY_MAX_UNIQUE = 10 (inclusive upper bound for one-hot).
+    # HIGH_CARDINALITY_MIN_UNIQUE = 20 (exclusive lower bound for frequency).
+    profile = _profile(
+        [
+            _col("u10", kind="categorical", unique=10),
+            _col("u11", kind="categorical", unique=11),
+            _col("u20", kind="categorical", unique=20),
+            _col("u21", kind="categorical", unique=21, n_rows=1000),
+        ],
+        n_rows=1000,
+    )
+    recs = recommend_steps(profile)
+    one_hot_cols = set(_find(recs, "one_hot_low_cardinality")["step"]["columns"])
+    freq_cols = set(_find(recs, "frequency_high_cardinality")["step"]["columns"])
+
+    # unique=10 -> one-hot (at the inclusive boundary).
+    assert "u10" in one_hot_cols
+    # unique=11 -> neither (the deliberate gap between the two cutoffs).
+    assert "u11" not in one_hot_cols and "u11" not in freq_cols
+    # unique=20 -> neither (not <= 10, not > 20).
+    assert "u20" not in one_hot_cols and "u20" not in freq_cols
+    # unique=21 -> frequency encoding (strictly above 20).
+    assert "u21" in freq_cols
+
+
+def test_normality_skew_threshold_boundaries():
+    # NORMAL_SKEW_MAX = 0.5 (inclusive), kurtosis held at 0 (well within
+    # its own cutoff) so only the skew boundary is exercised.
+    profile = _profile(
+        [
+            _col("skew_050", stats=_numeric_stats(skew=0.5, kurtosis=0.0)),
+            _col("skew_051", stats=_numeric_stats(skew=0.51, kurtosis=0.0)),
+            _col("skew_neg050", stats=_numeric_stats(skew=-0.5, kurtosis=0.0)),
+            _col("skew_neg051", stats=_numeric_stats(skew=-0.51, kurtosis=0.0)),
+        ],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile)
+    standard_cols = set(_find(recs, "standard_scaler_normal")["step"]["columns"])
+    assert "skew_050" in standard_cols
+    assert "skew_051" not in standard_cols
+    assert "skew_neg050" in standard_cols
+    assert "skew_neg051" not in standard_cols
+
+
+def test_normality_kurtosis_threshold_boundaries():
+    # NORMAL_KURTOSIS_MAX = 1.0 (inclusive), skew held at 0.
+    profile = _profile(
+        [
+            _col("kurt_100", stats=_numeric_stats(skew=0.0, kurtosis=1.0)),
+            _col("kurt_101", stats=_numeric_stats(skew=0.0, kurtosis=1.01)),
+            _col("kurt_neg100", stats=_numeric_stats(skew=0.0, kurtosis=-1.0)),
+            _col("kurt_neg101", stats=_numeric_stats(skew=0.0, kurtosis=-1.01)),
+        ],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile)
+    standard_cols = set(_find(recs, "standard_scaler_normal")["step"]["columns"])
+    assert "kurt_100" in standard_cols
+    assert "kurt_101" not in standard_cols
+    assert "kurt_neg100" in standard_cols
+    assert "kurt_neg101" not in standard_cols
+
+
+def test_outliers_pct_threshold_boundaries():
+    # MANY_OUTLIERS_PCT = 0.05, strictly-above triggers RobustScaler.
+    # n_rows=100 so outliers_iqr counts map 1:1 onto percentage points.
+    profile = _profile(
+        [
+            _col("out_05", stats=_numeric_stats(outliers_iqr=5, skew=0.0, kurtosis=0.0)),
+            _col("out_06", stats=_numeric_stats(outliers_iqr=6, skew=0.0, kurtosis=0.0)),
+        ],
+        n_rows=100,
+    )
+    recs = recommend_steps(profile)
+    robust_cols = set(_find(recs, "robust_scaler_outliers")["step"]["columns"])
+    standard_cols = set(_find(recs, "standard_scaler_normal")["step"]["columns"])
+
+    # Exactly at 5% -> not "many outliers" -> falls through to normality
+    # check (skew/kurtosis both 0) -> StandardScaler.
+    assert "out_05" not in robust_cols
+    assert "out_05" in standard_cols
+    # Strictly above 5% -> RobustScaler, never StandardScaler.
+    assert "out_06" in robust_cols
+    assert "out_06" not in standard_cols
+
+
+def test_correlation_threshold_boundaries():
+    # HIGH_CORRELATION_THRESHOLD = 0.95, strictly-above triggers removal.
+    profile = _profile(
+        [
+            _col("a", stats=_numeric_stats()),
+            _col("b", stats=_numeric_stats()),
+            _col("c", stats=_numeric_stats()),
+            _col("d", stats=_numeric_stats()),
+        ],
+        correlations={
+            "columns": ["a", "b", "c", "d"],
+            "matrix": [
+                [1.0, 0.95, 0.0, 0.0],
+                [0.95, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.96],
+                [0.0, 0.0, 0.96, 1.0],
+            ],
+        },
+    )
+    recs = recommend_steps(profile)
+    rec = _find(recs, "drop_highly_correlated_columns")
+    involved = set(rec["step"]["columns"])
+    # r=0.95 exactly -> not "highly correlated" -> a/b excluded.
+    assert "a" not in involved and "b" not in involved
+    # r=0.96 -> strictly above threshold -> c/d included.
+    assert "c" in involved and "d" in involved
+
+
+def test_many_variables_pca_threshold_boundary():
+    # MANY_VARIABLES_THRESHOLD = 100, at/above triggers PCA.
+    cols_99 = [_col(f"f{i}", stats=_numeric_stats()) for i in range(99)]
+    profile_99 = _profile(cols_99, n_rows=500)
+    recs_99 = recommend_steps(profile_99)
+    assert "pca_many_variables" not in _rules(recs_99)
+
+    cols_100 = [_col(f"f{i}", stats=_numeric_stats()) for i in range(100)]
+    profile_100 = _profile(cols_100, n_rows=500)
+    recs_100 = recommend_steps(profile_100)
+    assert "pca_many_variables" in _rules(recs_100)
+
+
 def test_pipeline_order_drops_before_impute_before_encode_before_scale_before_pca():
     columns = [_col(f"f{i}", stats=_numeric_stats()) for i in range(120)]
     columns += [

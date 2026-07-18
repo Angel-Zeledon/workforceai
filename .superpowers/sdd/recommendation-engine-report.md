@@ -125,3 +125,100 @@ No merge/rebase onto `main`, nothing pushed.
 - `docs/revamp/` was not touched (explicit constraint).
 - No `version =` or `LICENSE` changes.
 - No new dependencies.
+
+## Fix round 1
+
+Addressed two independent code-review findings, both scoped to the
+existing recommender files (no new files).
+
+### 1. Target-column exclusion
+
+`recommend_steps()` had no way to know which column was the
+supervised label, so a near-normal numeric target could get
+StandardScaler/imputation/PCA recommended on it, and a categorical
+target could get One-Hot/Frequency-encoding recommended.
+
+- `packages/engine/pycaret/steps/recommender.py`:
+  - `recommend_steps(profile, target_column: str | None = None)` — new
+    optional parameter, default `None` preserves prior behavior
+    exactly.
+  - When given, the matching column is tagged with an internal
+    `_is_target` marker (via a shallow dict copy — the caller's
+    profile is never mutated) before the rules run.
+  - `_excluded()` now also returns `True` for `_is_target` columns, so
+    the target is skipped by every rule that already routes through
+    it: imputation, one-hot/frequency encoding, both scalers,
+    correlation-based removal, and PCA.
+  - `_drop_constant_columns()` / `_drop_id_like_columns()` don't call
+    `_excluded()` (they define their own inclusion predicate), so each
+    got an explicit `and not c.get("_is_target")` guard — the target is
+    never recommended for removal even if it happens to look constant
+    or ID-like.
+- `services/api/pycaret_server/api/recommendations.py`: `GET
+  /api/v1/data-sources/{data_source_id}/recommendations` gained an
+  optional `target_column: str | None = None` query parameter,
+  forwarded straight through to `recommend_steps(profile,
+  target_column=target_column)`.
+- Tests added in `packages/engine/tests/test_recommender.py`: target
+  exclusion from the standard-scaler, encoding, imputation, PCA, and
+  correlation-removal rules; target exclusion from the constant/ID-like
+  drop rules; an unknown-target-name no-op case; and a
+  backward-compatibility check that omitting `target_column` still
+  triggers the same recommendation as before.
+- Test added in `services/api/tests/test_recommendations_api.py`:
+  hits the live endpoint with and without `?target_column=color`,
+  confirming the encoding recommendation for that column disappears
+  only when it's named as the target, and unrelated recommendations
+  are unaffected.
+
+### 2. Threshold boundary tests
+
+Added dedicated boundary tests pinning every documented cutoff
+constant in `recommender.py`, both sides of each edge, in
+`packages/engine/tests/test_recommender.py`:
+
+- `LOW_CARDINALITY_MAX_UNIQUE` (10, inclusive) /
+  `HIGH_CARDINALITY_MIN_UNIQUE` (20, exclusive) —
+  `test_cardinality_threshold_boundaries` covers `unique` = 10, 11, 20,
+  21, including the deliberate no-recommendation gap between them.
+- `NORMAL_SKEW_MAX` (0.5, inclusive, both signs) —
+  `test_normality_skew_threshold_boundaries` covers skew = 0.5, 0.51,
+  -0.5, -0.51 with kurtosis held at 0.
+- `NORMAL_KURTOSIS_MAX` (1.0, inclusive, both signs) —
+  `test_normality_kurtosis_threshold_boundaries` covers kurtosis = 1.0,
+  1.01, -1.0, -1.01 with skew held at 0.
+- `MANY_OUTLIERS_PCT` (0.05, exclusive) —
+  `test_outliers_pct_threshold_boundaries` covers outliers = 5% (falls
+  through to the normality check → StandardScaler) and 6% (→
+  RobustScaler) of 100 rows.
+- `HIGH_CORRELATION_THRESHOLD` (0.95, exclusive) —
+  `test_correlation_threshold_boundaries` covers r = 0.95 (excluded)
+  and r = 0.96 (included) in the same correlation matrix.
+- `MANY_VARIABLES_THRESHOLD` (100, inclusive) —
+  `test_many_variables_pca_threshold_boundary` covers 99 columns (no
+  PCA) and 100 columns (PCA recommended).
+
+### Test results
+
+`uv run pytest packages/engine/tests/test_recommender.py
+services/api/tests/test_recommendations_api.py -v` — **38 passed**
+(34 engine + 4 API), 111.29s. No regressions in the existing 21 engine
+/ 4 API tests (one new API test added: `test_recommendations_endpoint_
+excludes_target_column`; the other three server tests are unchanged
+from the original implementation).
+
+### Lint
+
+`uv run ruff check` and `uv run ruff format --check` — clean on all
+four touched files:
+`packages/engine/pycaret/steps/recommender.py`,
+`packages/engine/tests/test_recommender.py`,
+`services/api/pycaret_server/api/recommendations.py`,
+`services/api/tests/test_recommendations_api.py`.
+
+### Commits
+
+- `fix(engine): exclude target column from recommendation rules`
+- `test(engine): pin recommender threshold boundaries`
+
+No merge/rebase onto `main`, nothing pushed.

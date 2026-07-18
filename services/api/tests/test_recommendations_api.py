@@ -167,6 +167,33 @@ def test_recommendations_endpoint_returns_expected_rules(client: TestClient) -> 
         assert step["enabled"] is True
 
 
+def test_recommendations_endpoint_excludes_target_column(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "recs3.csv")
+
+    # Without target_column: color (low-cardinality categorical) is
+    # recommended for One-Hot Encoding as usual.
+    r = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers)
+    assert r.status_code == 200, r.text
+    by_rule = {rec["rule"]: rec for rec in r.json()["recommendations"]}
+    assert by_rule["one_hot_low_cardinality"]["step"]["columns"] == ["color"]
+
+    # With target_column=color: it must be excluded from the encoding
+    # recommendation entirely (it's the label, not a feature).
+    r = client.get(
+        f"/api/v1/data-sources/{ds_id}/recommendations",
+        params={"target_column": "color"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    by_rule_target = {rec["rule"]: rec for rec in r.json()["recommendations"]}
+    assert "one_hot_low_cardinality" not in by_rule_target
+    # Everything else (unrelated to the target) is unaffected.
+    assert by_rule_target["drop_constant_columns"]["step"]["columns"] == ["region"]
+    assert by_rule_target["drop_id_like_columns"]["step"]["columns"] == ["customer_id"]
+
+
 def test_recommendations_404_for_unknown_data_source(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     r = client.get(
