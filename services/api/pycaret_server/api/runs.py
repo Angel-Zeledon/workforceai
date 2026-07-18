@@ -623,6 +623,109 @@ def download_trial(
     )
 
 
+_EXPORT_FORMATS = (
+    "python_script",
+    "notebook",
+    "joblib",
+    "onnx",
+    "mlflow",
+)
+
+_EXPORT_MEDIA_TYPES = {
+    "python_script": "text/x-python",
+    "notebook": "application/x-ipynb+json",
+    "joblib": "application/octet-stream",
+    "onnx": "application/octet-stream",
+    "mlflow": "application/zip",
+}
+
+
+def _export_filename(export_format: str, safe_model_id: str) -> str:
+    """Per-format download filename (matches the design doc's §6 contract)."""
+    return {
+        "python_script": f"{safe_model_id}_export.py",
+        "notebook": f"{safe_model_id}_export.ipynb",
+        "joblib": f"{safe_model_id}.joblib",
+        "onnx": f"{safe_model_id}.onnx",
+        "mlflow": f"{safe_model_id}_mlflow_model.zip",
+    }[export_format]
+
+
+@router.get("/runs/{run_id}/trials/{trial_id}/export/{export_format}")
+def export_trial(
+    run_id: str,
+    trial_id: str,
+    export_format: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Export a trial's fitted pipeline in one of five additional formats.
+
+    Additive alongside the pre-existing ``.../download`` endpoint (which
+    keeps serving the raw cloudpickle artifact unchanged). ``export_format``:
+
+    - ``python_script`` — standalone runnable inference script (``.py``)
+    - ``notebook``      — Jupyter notebook with narrated cells (``.ipynb``)
+    - ``joblib``        — canonical ``joblib.dump`` bytes (``.joblib``)
+    - ``onnx``          — best-effort ONNX conversion (422 if the model
+      family isn't convertible, e.g. XGBoost/LightGBM/CatBoost/PyOD/sktime)
+    - ``mlflow``        — MLflow model-directory format, zipped (see
+      ``pycaret_server.exports.mlflow_export`` for why this doesn't import
+      the ``mlflow`` package — it's on ``docs/revamp/KILL_LIST.md``)
+    """
+    from fastapi import Response
+
+    from pycaret_server.exports import OnnxNotSupportedError, build_export_context
+
+    if export_format not in _EXPORT_FORMATS:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"unknown export_format {export_format!r}; must be one of {_EXPORT_FORMATS}",
+        )
+
+    r, t = _trial_access(run_id, trial_id, user, db)
+    if not t.stored_path:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "trial has no stored pipeline (older runs predate trial-level artifacts)",
+        )
+
+    ctx = build_export_context(r, t, db)
+
+    if export_format == "python_script":
+        from pycaret_server.exports import python_script
+
+        content: bytes | str = python_script.render(ctx)
+    elif export_format == "notebook":
+        from pycaret_server.exports import notebook
+
+        content = notebook.render(ctx)
+    elif export_format == "joblib":
+        from pycaret_server.exports import joblib_export
+
+        content = joblib_export.render(ctx)
+    elif export_format == "onnx":
+        from pycaret_server.exports import onnx_export
+
+        try:
+            content = onnx_export.render(ctx)
+        except OnnxNotSupportedError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    else:  # "mlflow"
+        from pycaret_server.exports import mlflow_export
+
+        content = mlflow_export.render(ctx)
+
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
+    filename = _export_filename(export_format, safe)
+    body = content.encode("utf-8") if isinstance(content, str) else content
+    return Response(
+        content=body,
+        media_type=_EXPORT_MEDIA_TYPES[export_format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/promote",
     status_code=status.HTTP_201_CREATED,

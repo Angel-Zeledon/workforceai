@@ -1,0 +1,143 @@
+"""Shared context-building for the trial export formats.
+
+Deliberately does **not** import from ``pycaret_server.api.runs`` (which
+mounts the same route family this package's generators are called from) to
+avoid a circular import — ``runs.py`` imports the ``render`` functions from
+this package's siblings, so those siblings (and this module) must not import
+anything back from ``runs.py``. The small pieces of logic that would
+otherwise be shared (URI → local path, input-schema resolution) are
+duplicated here in miniature; both copies are short, read-only, and unlikely
+to drift.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from pycaret_server.db import Run, Trial
+
+
+@dataclass
+class ExportContext:
+    """Everything a format generator needs, resolved once per request."""
+
+    run_id: str
+    trial_id: str
+    model_id: str
+    task: str | None
+    target: str | None
+    metrics: dict[str, Any]
+    params: dict[str, Any]
+    pipeline: Any
+    """The loaded fitted estimator/Pipeline (via joblib)."""
+    columns: list[dict[str, str]] = field(default_factory=list)
+    """``[{"name": ..., "dtype": ...}, ...]`` for the feature columns."""
+    sample_row: dict[str, Any] = field(default_factory=dict)
+    """One real feature row from the holdout dataset, JSON-safe."""
+
+
+def uri_to_local_path(uri: str) -> str:
+    """Turn a ``stored_path`` URI into a filesystem path.
+
+    Accepts ``file://`` URIs and bare absolute paths (pre-Phase-2 rows).
+    Mirrors ``pycaret_server.api.runs._uri_to_local_path``.
+    """
+    if uri.startswith("file://"):
+        from urllib.parse import urlparse
+
+        raw = urlparse(uri).path
+        if raw.startswith("/") and len(raw) > 3 and raw[2] == ":":
+            # Windows: ``file:///C:/foo`` → urlparse path is ``/C:/foo``
+            raw = raw[1:]
+        return raw
+    return uri
+
+
+def load_pipeline(stored_path: str) -> Any:
+    """Load a trial's fitted pipeline from its stored artifact URI."""
+    import joblib
+
+    return joblib.load(uri_to_local_path(stored_path))
+
+
+def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str, Any]]:
+    """Resolve ``(columns, sample_row)`` for the run's feature schema.
+
+    Mirrors ``pycaret_server.api.runs._input_schema_for_run`` closely enough
+    to serve the same purpose (prefilling a working example), without
+    importing that module.
+    """
+    from pycaret_server.api.plots import _load_dataset_frame
+
+    snap = run.snapshot or {}
+    df = _load_dataset_frame(snap, db)
+    if df is None:
+        return [], {}
+    target = snap.get("target")
+    if not target and snap.get("sklearn_dataset"):
+        try:
+            from pycaret_server.runs.plans import load_sklearn_dataset
+
+            _, target = load_sklearn_dataset(snap["sklearn_dataset"])
+        except Exception:  # noqa: BLE001
+            pass
+    feature_df = df.drop(columns=[target]) if target and target in df.columns else df
+
+    columns: list[dict[str, str]] = []
+    sample_row: dict[str, Any] = {}
+    for col in feature_df.columns:
+        s = feature_df[col]
+        columns.append({"name": str(col), "dtype": str(s.dtype)})
+        if len(s) > 0:
+            v = s.dropna().iloc[0] if s.dropna().shape[0] else s.iloc[0]
+            sample_row[str(col)] = _jsonable(v)
+    return columns, sample_row
+
+
+def _jsonable(v: Any) -> Any:
+    """Coerce a single value to a JSON-safe primitive (mirrors runs.py)."""
+    try:
+        import numpy as np
+
+        if isinstance(v, np.generic):
+            return v.item()
+        if isinstance(v, np.ndarray):
+            return v.tolist()
+    except Exception:  # noqa: BLE001
+        pass
+    if isinstance(v, (str, int, float, bool)) or v is None:
+        return v
+    return str(v)
+
+
+def build_export_context(run: Run, trial: Trial, db: Session) -> ExportContext:
+    """Assemble an :class:`ExportContext` for one trial."""
+    snap = run.snapshot or {}
+    task = (snap.get("task") or snap.get("task_type") or "").lower() or None
+    target = snap.get("target")
+    if not target and snap.get("sklearn_dataset"):
+        try:
+            from pycaret_server.runs.plans import load_sklearn_dataset
+
+            _, target = load_sklearn_dataset(snap["sklearn_dataset"])
+        except Exception:  # noqa: BLE001
+            pass
+
+    columns, sample_row = _input_schema(run, db)
+
+    return ExportContext(
+        run_id=run.id,
+        trial_id=trial.id,
+        model_id=trial.model_id,
+        task=task,
+        target=target,
+        metrics=dict(trial.metrics or {}),
+        params=dict(trial.params or {}),
+        pipeline=load_pipeline(trial.stored_path),
+        columns=columns,
+        sample_row=sample_row,
+    )
