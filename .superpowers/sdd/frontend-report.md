@@ -208,3 +208,62 @@ b47e12fb Add PipelineStudio editor page: canvas + panels + save/validate/execute
 ```
 
 Not merged/rebased onto `main`, not pushed anywhere, per instructions.
+
+## Fix round 1
+
+Two findings from an independent code review, fixed on this branch:
+
+1. **Execute-path failure modes were under-tested.**
+   `PipelineStudio.tsx` already rendered `save.error` / `validateAction.error`
+   / `executeAction.error` banners, but `PipelineStudio.test.tsx` only had
+   happy-path coverage — nothing exercised `updateSpecMock` / `validateSpecMock`
+   / `executeSpecMock` rejecting. Separately, `resolveDataSourceForDataset()`
+   (in `pipelineDatasetResolver.ts`) — the fragile localStorage-cache-miss +
+   workspace-scan fallback most likely to fail in real usage (cross-device,
+   cleared cache, deleted data source) — had **no user-visible error at all**
+   on failure: the dataset node just quietly rendered "No dataset selected"
+   with no explanation.
+
+   Fix: added an error banner in `PipelineStudio.tsx`'s header for both
+   failure modes of the `dataSourceIdQuery` (the query wrapping the
+   resolver) — a rejected promise, and a resolved `null` (no `DataSource`
+   in the workspace owns the dataset). Added five new tests to
+   `PipelineStudio.test.tsx`: Save/Validate/Execute each rejecting and
+   rendering its error text, the resolver rejecting, and the resolver
+   resolving to `null`.
+
+2. **No keyboard-accessible way to reorder pipeline blocks.**
+   `PipelineStepBlock.tsx` only supported reordering via native HTML5
+   `draggable` drag-and-drop — no keyboard equivalent existed, so a
+   keyboard-only user could add/configure/duplicate/delete/disable a step
+   but never reorder one.
+
+   Fix: added "Move up" / "Move down" icon buttons to `PipelineStepBlock`
+   (disabled at the first/last position), wired in `PipelineStudioCanvas.tsx`
+   to call the *same* `onReorder(fromIndex, toIndex)` callback the drag
+   handlers already use — which in turn calls the existing `moveStep()`
+   helper in `PipelineStudio.helpers.ts`. No new reorder algorithm was
+   written; this is a second input path into the one that already existed.
+   Added a test in `PipelineStudioCanvas.test.tsx` exercising click-driven
+   (keyboard-operable, since these are real `<button>` elements) reorder
+   in both directions, including the disabled-at-the-edges behavior.
+
+### Verification (all green)
+
+```
+cd apps/web
+npm run typecheck   # tsc -b --noEmit — clean
+npm run lint        # eslint --max-warnings 0 — clean
+npm test            # vitest run — 26 files / 121 tests passing (6 new)
+npm run build       # tsc -b && vite build — succeeds in ~4m; same
+                     # pre-existing single-bundle-size warning, unrelated
+```
+
+### Commits
+
+```
+a11fd77d Test execute-path failures and surface dataset-resolver error to the user
+a80d75fa Add keyboard-accessible Move up/down controls to PipelineStepBlock
+```
+
+Not merged/rebased onto `main`, not pushed anywhere.
