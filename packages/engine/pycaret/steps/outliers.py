@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 
@@ -16,7 +15,7 @@ class _WinsorizationTransformer(BaseEstimator, TransformerMixin):
     def __init__(self, limits: float = 0.05) -> None:
         self.limits = limits
 
-    def fit(self, X: Any, y: Any = None) -> "_WinsorizationTransformer":  # noqa: N803
+    def fit(self, X: Any, y: Any = None) -> _WinsorizationTransformer:  # noqa: N803
         df = pd.DataFrame(X)
         self.lower_ = df.quantile(self.limits)
         self.upper_ = df.quantile(1 - self.limits)
@@ -61,7 +60,7 @@ class _OutlierTreatmentTransformer(BaseEstimator, TransformerMixin):
     this step only supports clipping.
     """
 
-    def fit(self, X: Any, y: Any = None) -> "_OutlierTreatmentTransformer":  # noqa: N803
+    def fit(self, X: Any, y: Any = None) -> _OutlierTreatmentTransformer:  # noqa: N803
         df = pd.DataFrame(X)
         q1 = df.quantile(0.25)
         q3 = df.quantile(0.75)
