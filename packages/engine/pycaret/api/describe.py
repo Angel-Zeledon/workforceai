@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
+from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind, StepCard
 from pycaret.api.schemas import SetupParamSchema
 from pycaret.core.errors import ConfigurationError, UnknownModelError
 from pycaret.core.tasks import TaskType
@@ -751,3 +751,23 @@ def _available_libraries() -> set[str]:
         if find_spec(name) is not None:
             libs.add(name)
     return libs
+
+
+def list_steps() -> list[StepCard]:
+    """Every registered Pipeline Studio transform-step type.
+
+    Importing ``pycaret.steps`` registers the full built-in catalog as a
+    side effect (see ``pycaret/steps/__init__.py``).
+    """
+    import pycaret.steps  # noqa: F401 — registers built-in steps
+    from pycaret.steps.base import STEP_REGISTRY
+
+    return [step_cls.to_card() for step_cls in STEP_REGISTRY.values()]
+
+
+def describe_step(step_id: str) -> StepCard:
+    """Describe one registered step type. Raises ``KeyError`` if unknown."""
+    import pycaret.steps  # noqa: F401 — registers built-in steps
+    from pycaret.steps.base import get_step
+
+    return get_step(step_id).to_card()
