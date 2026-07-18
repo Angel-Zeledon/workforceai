@@ -38,6 +38,36 @@ def test_build_url_defaults_port_and_user():
     assert url == "mysql+pymysql://root@localhost:3306/orders"
 
 
+def test_build_url_encodes_reserved_characters_in_password():
+    """A password containing URL-reserved characters (``@``, ``:``,
+    ``/``, ``%``) must not corrupt the connection URL -- it needs to be
+    percent-encoded before interpolation, otherwise ``make_url`` misparses
+    the host/port (or worse, silently connects with the wrong password)."""
+    from sqlalchemy.engine import make_url
+
+    url = _build_url(
+        {"host": "db.internal", "port": 3306, "database": "orders", "user": "app"},
+        "p@ss:word/x%y",
+    )
+    parsed = make_url(url)
+    assert parsed.password == "p@ss:word/x%y"
+    assert parsed.username == "app"
+    assert parsed.host == "db.internal"
+    assert parsed.port == 3306
+    assert parsed.database == "orders"
+
+
+def test_build_url_encodes_reserved_characters_in_username():
+    from sqlalchemy.engine import make_url
+
+    url = _build_url(
+        {"host": "db.internal", "database": "orders", "user": "a@b:c/d"},
+        "pw",
+    )
+    parsed = make_url(url)
+    assert parsed.username == "a@b:c/d"
+
+
 def test_build_url_missing_database_raises():
     from pycaret_server.datasources.base import DatasourceDriverError
 

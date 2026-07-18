@@ -27,6 +27,7 @@ from typing import Any
 
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
+    quote_userinfo,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -37,12 +38,19 @@ from pycaret_server.datasources.base import (
 
 
 def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+    """Build the ``oracle+oracledb://`` SQLAlchemy URL.
+
+    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
+    since either can contain reserved characters (``@``, ``:``, ``/``,
+    ``%``, ...) that would otherwise corrupt the connection URL.
+    """
     host = config.get("host", "localhost")
     port = config.get("port", 1521)
-    user = config.get("user")
-    if not user:
+    raw_user = config.get("user")
+    if not raw_user:
         raise DatasourceDriverError("oracle config missing 'user'")
-    pw_part = f":{secret_value}" if secret_value else ""
+    user = quote_userinfo(raw_user)
+    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     service_name = config.get("service_name")
     sid = config.get("sid")
     if service_name:

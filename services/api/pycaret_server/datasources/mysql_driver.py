@@ -25,6 +25,7 @@ from typing import Any
 
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
+    quote_userinfo,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -35,13 +36,19 @@ from pycaret_server.datasources.base import (
 
 
 def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+    """Build the ``mysql+pymysql://`` SQLAlchemy URL.
+
+    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
+    since either can contain reserved characters (``@``, ``:``, ``/``,
+    ``%``, ...) that would otherwise corrupt the connection URL.
+    """
     host = config.get("host", "localhost")
     port = config.get("port", 3306)
     db = config.get("database")
-    user = config.get("user", "root")
+    user = quote_userinfo(config.get("user", "root"))
     if not db:
         raise DatasourceDriverError("mysql config missing 'database'")
-    pw_part = f":{secret_value}" if secret_value else ""
+    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     return f"mysql+pymysql://{user}{pw_part}@{host}:{port}/{db}"
 
 

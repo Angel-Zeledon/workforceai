@@ -21,6 +21,7 @@ from urllib.parse import quote_plus
 
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
+    quote_userinfo,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -33,13 +34,19 @@ _DEFAULT_ODBC_DRIVER = "ODBC Driver 18 for SQL Server"
 
 
 def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+    """Build the ``mssql+pyodbc://`` SQLAlchemy URL.
+
+    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
+    since either can contain reserved characters (``@``, ``:``, ``/``,
+    ``%``, ...) that would otherwise corrupt the connection URL.
+    """
     host = config.get("host", "localhost")
     port = config.get("port", 1433)
     db = config.get("database")
-    user = config.get("user", "sa")
+    user = quote_userinfo(config.get("user", "sa"))
     if not db:
         raise DatasourceDriverError("sqlserver config missing 'database'")
-    pw_part = f":{secret_value}" if secret_value else ""
+    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     driver = str(config.get("driver") or _DEFAULT_ODBC_DRIVER)
     encrypt = "yes" if config.get("encrypt", True) else "no"
     trust = "yes" if config.get("trust_server_certificate", False) else "no"

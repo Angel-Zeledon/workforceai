@@ -10,6 +10,30 @@ fourth copy.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote_plus
+
+
+def quote_userinfo(value: str | None) -> str | None:
+    """URL-encode a username or password for safe interpolation into the
+    "userinfo" component (``user:password@``) of a SQLAlchemy connection
+    URL.
+
+    Every SQL-flavoured driver builds its connection URL via f-string
+    interpolation rather than ``sqlalchemy.engine.URL.create`` (so the
+    URL stays human-readable in error messages / logs). That means a
+    password or username containing a URL-reserved character (``@``,
+    ``:``, ``/``, ``%``, ...) silently corrupts the URL -- e.g. a
+    password of ``p@ss:word/x`` gets parsed as if ``:word/x`` were a
+    second ``host:port``. Every driver's ``_build_url`` must route
+    ``config['user']`` and ``secret_value`` through this helper before
+    interpolating them.
+
+    Returns ``None`` unchanged so callers can keep their existing
+    "falsy secret means no password segment" branching.
+    """
+    if value is None:
+        return None
+    return quote_plus(value)
 
 
 def jsonable(v: Any) -> Any:

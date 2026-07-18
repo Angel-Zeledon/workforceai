@@ -36,6 +36,35 @@ def test_build_url_service_name_wins_over_sid():
     assert "service_name=SVC" in url
 
 
+def test_build_url_encodes_reserved_characters_in_password():
+    """A password containing URL-reserved characters (``@``, ``:``,
+    ``/``, ``%``) must not corrupt the connection URL -- it needs to be
+    percent-encoded before interpolation, otherwise ``make_url`` misparses
+    the host/port (or worse, silently connects with the wrong password)."""
+    from sqlalchemy.engine import make_url
+
+    url = _build_url(
+        {"host": "ora.internal", "port": 1521, "user": "app", "service_name": "ORCLPDB1"},
+        "p@ss:word/x%y",
+    )
+    parsed = make_url(url)
+    assert parsed.password == "p@ss:word/x%y"
+    assert parsed.username == "app"
+    assert parsed.host == "ora.internal"
+    assert parsed.port == 1521
+
+
+def test_build_url_encodes_reserved_characters_in_username():
+    from sqlalchemy.engine import make_url
+
+    url = _build_url(
+        {"host": "ora.internal", "user": "a@b:c/d", "service_name": "ORCLPDB1"},
+        "pw",
+    )
+    parsed = make_url(url)
+    assert parsed.username == "a@b:c/d"
+
+
 def test_build_url_missing_both_raises():
     from pycaret_server.datasources.base import DatasourceDriverError
 

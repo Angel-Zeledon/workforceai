@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources._sql_common import quote_userinfo
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -31,14 +32,18 @@ def _build_url(
     ``default_port`` lets :class:`~pycaret_server.datasources.redshift_driver.RedshiftDriver`
     reuse this exact function at 5439 instead of duplicating the driver —
     Redshift speaks the Postgres wire protocol for ordinary SQL.
+
+    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
+    since either can contain reserved characters (``@``, ``:``, ``/``,
+    ``%``, ...) that would otherwise corrupt the connection URL.
     """
     host = config.get("host", "localhost")
     port = config.get("port", default_port)
     db = config.get("database")
-    user = config.get("user", "postgres")
+    user = quote_userinfo(config.get("user", "postgres"))
     if not db:
         raise DatasourceDriverError("postgres config missing 'database'")
-    pw_part = f":{secret_value}" if secret_value else ""
+    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     return f"postgresql+psycopg://{user}{pw_part}@{host}:{port}/{db}"
 
 
