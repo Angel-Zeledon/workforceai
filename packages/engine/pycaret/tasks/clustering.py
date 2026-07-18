@@ -22,6 +22,8 @@ Example
 
 from __future__ import annotations
 
+from typing import Any
+
 from pycaret.core.tasks import TaskType
 from pycaret.core.unsupervised import UnsupervisedExperiment
 from pycaret.logging.base import BaseLogger
@@ -40,6 +42,7 @@ class ClusteringExperiment(UnsupervisedExperiment):
         feature_selection: bool = False,
         n_jobs: int = -1,
         use_gpu: bool = False,
+        custom_preprocessing: Any | None = None,
         logger: BaseLogger | None = None,
         log_experiment: bool = False,
         verbose: bool = False,
@@ -54,6 +57,7 @@ class ClusteringExperiment(UnsupervisedExperiment):
             feature_selection=feature_selection,
             n_jobs=n_jobs,
             use_gpu=use_gpu,
+            custom_preprocessing=custom_preprocessing,
             logger=logger,
             log_experiment=log_experiment,
             verbose=verbose,

@@ -592,10 +592,20 @@ class Experiment(BaseEstimator):
                 else SkPipeline([("preprocess", self.custom_preprocessing)])
             )
             preprocess_pipeline.fit(X_train)
-            ordered_cols = list(
+            # Post-review fix: a Pipeline whose only step is the
+            # ``"passthrough"`` sentinel (e.g. `compile_pipeline_spec([], ...)`
+            # — a PipelineSpec with zero enabled steps) *has*
+            # `get_feature_names_out`, but calling it returns `None` rather
+            # than raising, so `list(None)` used to crash here. Fall back to
+            # the original column names whenever the call doesn't produce a
+            # usable feature-name list.
+            feature_names_out = (
                 preprocess_pipeline.get_feature_names_out()
                 if hasattr(preprocess_pipeline, "get_feature_names_out")
-                else X_train.columns
+                else None
+            )
+            ordered_cols = list(
+                feature_names_out if feature_names_out is not None else X_train.columns
             )
             X_train_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X_train), columns=ordered_cols, index=X_train.index
@@ -849,47 +859,86 @@ class Experiment(BaseEstimator):
 
         seed = self.session_id if self.session_id is not None else 0
 
+        if self.custom_preprocessing is not None and (self.normalize or self.transformation):
+            raise ConfigurationError(
+                "custom_preprocessing cannot be combined with normalize / "
+                "transformation — those flags describe the built-in "
+                "preprocessing path; a custom pipeline replaces it entirely."
+            )
+
         # Build the ColumnTransformer — same shape as supervised but
         # without label encoding and without train/test splitting.
-        transformers: list = []
-        if numeric_cols:
-            num_steps: list = [("imputer", SimpleImputer(strategy="mean"))]
-            if self.transformation:
-                from sklearn.preprocessing import PowerTransformer
-
-                num_steps.append(
-                    ("transformer", PowerTransformer(method="yeo-johnson", standardize=False))
-                )
-            if self.normalize:
-                from sklearn.preprocessing import StandardScaler
-
-                num_steps.append(("scaler", StandardScaler()))
-            num_pipe = SkPipeline(num_steps) if len(num_steps) > 1 else num_steps[0][1]
-            transformers.append(("numerical_pipeline", num_pipe, numeric_cols))
-        if categorical_cols:
-            cat_pipe = SkPipeline(
-                [
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    (
-                        "encoder",
-                        OrdinalEncoder(
-                            handle_unknown="use_encoded_value",
-                            unknown_value=-1,
-                        ),
-                    ),
-                ]
+        # Task (post-review fix): when `custom_preprocessing` is set, it
+        # replaces this entire built-in path (guarded above against
+        # combining with the normalize/transformation flags), exactly
+        # mirroring `_native_setup_supervised`'s custom_preprocessing split.
+        if self.custom_preprocessing is not None:
+            # Wrap a bare transformer so downstream code can always assume
+            # a Pipeline, regardless of whether the caller passed one
+            # already-built (as `compile_pipeline_spec` does) or a single
+            # sklearn transformer.
+            preprocess_pipeline = (
+                self.custom_preprocessing
+                if isinstance(self.custom_preprocessing, SkPipeline)
+                else SkPipeline([("preprocess", self.custom_preprocessing)])
             )
-            transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
-
-        if not transformers:
-            preprocess_pipeline = SkPipeline([("preprocess", "passthrough")])
-            X_transformed = X.copy()
+            preprocess_pipeline.fit(X)
+            # Post-review fix: mirrors the same `get_feature_names_out()`
+            # returns-None-rather-than-raises fallback in
+            # `_native_setup_supervised` (a bare-``"passthrough"`` Pipeline,
+            # e.g. from `compile_pipeline_spec([], ...)`, has the method but
+            # calling it yields ``None``).
+            feature_names_out = (
+                preprocess_pipeline.get_feature_names_out()
+                if hasattr(preprocess_pipeline, "get_feature_names_out")
+                else None
+            )
+            ordered_cols = list(feature_names_out if feature_names_out is not None else X.columns)
+            X_transformed = _pd.DataFrame(
+                preprocess_pipeline.transform(X), columns=ordered_cols, index=X.index
+            )
         else:
-            ct = ColumnTransformer(transformers, remainder="drop", verbose_feature_names_out=False)
-            ct.fit(X)
-            preprocess_pipeline = SkPipeline([("preprocess", ct)])
-            ordered_cols = numeric_cols + categorical_cols
-            X_transformed = _pd.DataFrame(ct.transform(X), columns=ordered_cols, index=X.index)
+            transformers: list = []
+            if numeric_cols:
+                num_steps: list = [("imputer", SimpleImputer(strategy="mean"))]
+                if self.transformation:
+                    from sklearn.preprocessing import PowerTransformer
+
+                    num_steps.append(
+                        ("transformer", PowerTransformer(method="yeo-johnson", standardize=False))
+                    )
+                if self.normalize:
+                    from sklearn.preprocessing import StandardScaler
+
+                    num_steps.append(("scaler", StandardScaler()))
+                num_pipe = SkPipeline(num_steps) if len(num_steps) > 1 else num_steps[0][1]
+                transformers.append(("numerical_pipeline", num_pipe, numeric_cols))
+            if categorical_cols:
+                cat_pipe = SkPipeline(
+                    [
+                        ("imputer", SimpleImputer(strategy="most_frequent")),
+                        (
+                            "encoder",
+                            OrdinalEncoder(
+                                handle_unknown="use_encoded_value",
+                                unknown_value=-1,
+                            ),
+                        ),
+                    ]
+                )
+                transformers.append(("categorical_pipeline", cat_pipe, categorical_cols))
+
+            if not transformers:
+                preprocess_pipeline = SkPipeline([("preprocess", "passthrough")])
+                X_transformed = X.copy()
+            else:
+                ct = ColumnTransformer(
+                    transformers, remainder="drop", verbose_feature_names_out=False
+                )
+                ct.fit(X)
+                preprocess_pipeline = SkPipeline([("preprocess", ct)])
+                ordered_cols = numeric_cols + categorical_cols
+                X_transformed = _pd.DataFrame(ct.transform(X), columns=ordered_cols, index=X.index)
 
         # Model registry via the same proxy used in the supervised path.
         proxy = _ModelRegistryContext(

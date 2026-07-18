@@ -31,12 +31,31 @@ def _opaque_name(step: dict[str, Any]) -> str:
     return f"<{step['type']}:{step['id']}>"
 
 
-def simulate_schema(steps: list[dict[str, Any]], initial_columns: list[str]) -> list[str]:
+def simulate_schema(
+    steps: list[dict[str, Any]],
+    initial_columns: list[str],
+    column_dtypes: dict[str, str] | None = None,
+) -> list[str]:
     """Return the column list surviving after applying every enabled step,
     in order. Raises ``StepValidationError`` on a bad column reference.
 
     See ``pycaret/steps/compiler.py`` module docstring / the design spec
     for the per-step-type schema-evolution rules.
+
+    Parameters
+    ----------
+    column_dtypes : dict[str, str], optional
+        Maps a column name to a dtype-kind string (one of the
+        ``StepCard.applicable_dtypes`` vocabulary: "numeric",
+        "categorical", "datetime", "text", "boolean", "any"). When
+        provided, each step's selected ``columns`` are also checked
+        against its ``StepCard.applicable_dtypes`` — a mismatch raises
+        ``StepValidationError`` the same way a missing-column reference
+        does. Columns absent from this mapping (e.g. a name derived by
+        an earlier opaque step, whose dtype isn't tracked) are skipped.
+        ``None`` (the default) disables dtype checking entirely, so
+        existing callers that only pass ``initial_columns`` keep their
+        original existence-only validation behavior.
     """
     schema = list(initial_columns)
     for step in steps:
@@ -52,6 +71,18 @@ def simulate_schema(steps: list[dict[str, Any]], initial_columns: list[str]) -> 
             raise StepValidationError(
                 step_id, f"columns {missing} do not exist at this point in the pipeline"
             )
+
+        if column_dtypes is not None:
+            applicable = list(step_cls.applicable_dtypes)
+            if applicable and applicable != ["any"]:
+                for c in columns:
+                    dtype = column_dtypes.get(c)
+                    if dtype is not None and dtype not in applicable:
+                        raise StepValidationError(
+                            step_id,
+                            f"column {c!r} has dtype {dtype!r}, but step "
+                            f"{step_type!r} only applies to {applicable}",
+                        )
 
         if not step_cls.changes_columns:
             continue  # values change, column set doesn't
