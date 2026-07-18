@@ -94,6 +94,13 @@ export function ProjectDetail() {
               Notebooks
             </Link>
             <Link
+              to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
+              className="btn-secondary"
+              title="Visual drag & drop pipeline editor"
+            >
+              Pipeline Studio
+            </Link>
+            <Link
               to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
               className="btn-primary"
             >

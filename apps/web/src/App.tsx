@@ -42,6 +42,8 @@ import { Connections } from '@/pages/Connections';
 import { GitRepositories } from '@/pages/GitRepositories';
 import { Datasets } from '@/pages/Datasets';
 import { AllDatasets } from '@/pages/AllDatasets';
+import { PipelineStudioList } from '@/pages/PipelineStudioList';
+import { PipelineStudio } from '@/pages/PipelineStudio';
 
 export default function App() {
   return (
@@ -64,6 +66,15 @@ export default function App() {
         <Route
           path="/workspaces/:wsId/projects/:projectId/experiments/new"
           element={<NewExperiment />}
+        />
+        {/* Sub-project B — Pipeline Studio visual drag & drop editor. */}
+        <Route
+          path="/workspaces/:wsId/projects/:projectId/pipeline-studio"
+          element={<PipelineStudioList />}
+        />
+        <Route
+          path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId"
+          element={<PipelineStudio />}
         />
         <Route
           path="/workspaces/:wsId/projects/:projectId/experiments/:experimentId"
