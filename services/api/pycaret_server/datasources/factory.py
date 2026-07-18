@@ -38,11 +38,29 @@ def list_kinds() -> list[str]:
 
 # Built-in drivers register on import.
 def _bootstrap() -> None:
+    from pycaret_server.datasources.bigquery_driver import BigQueryDriver
     from pycaret_server.datasources.csv_driver import CsvUploadDriver
+    from pycaret_server.datasources.excel_driver import ExcelUploadDriver
+    from pycaret_server.datasources.http_driver import HttpApiDriver
+    from pycaret_server.datasources.mssql_driver import SqlServerDriver
+    from pycaret_server.datasources.mysql_driver import MySQLDriver
+    from pycaret_server.datasources.oracle_driver import OracleDriver
+    from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
     from pycaret_server.datasources.postgres_driver import PostgresDriver
+    from pycaret_server.datasources.redshift_driver import RedshiftDriver
+    from pycaret_server.datasources.snowflake_driver import SnowflakeDriver
 
     register("csv_upload", CsvUploadDriver())
     register("postgres", PostgresDriver())
+    register("excel_upload", ExcelUploadDriver())
+    register("parquet_upload", ParquetUploadDriver())
+    register("mysql", MySQLDriver())
+    register("sqlserver", SqlServerDriver())
+    register("oracle", OracleDriver())
+    register("redshift", RedshiftDriver())
+    register("bigquery", BigQueryDriver())
+    register("snowflake", SnowflakeDriver())
+    register("http", HttpApiDriver())
 
 
 _bootstrap()
