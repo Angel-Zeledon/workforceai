@@ -19,6 +19,7 @@ Tables (v1):
 - fold_metrics              per-fold × per-model × per-metric
 - pipelines                 workspace-scoped fitted sklearn Pipeline registry
 - pipeline_project_links    many-to-many: pipelines ↔ projects
+- pipeline_specs            Pipeline Studio visual recipe (steps + model selection)
 - deployments               in-house serving record
 - api_keys                  programmatic-access tokens
 - sessions                  refresh-token storage for auth
@@ -233,6 +234,39 @@ class Experiment(UUIDMixin, TimestampMixin, Base):
     )
 
 
+class PipelineSpec(UUIDMixin, TimestampMixin, Base):
+    """Pipeline Studio visual recipe: ordered, column-scoped transform
+    steps + model selection. Additive alongside ``Experiment`` — every
+    ``PipelineSpec`` is attached to a backing ``Experiment`` (created via
+    the existing experiment-creation service) whose ``setup_params``
+    stays ``{}``, since preprocessing comes from ``steps_json`` instead.
+
+    Versioned like the ``Pipeline`` artifact table: edits create a new
+    row (same ``family_id``, ``version + 1``) rather than mutating.
+    Named ``PipelineSpec`` (not ``Pipeline``) to avoid colliding with
+    the existing fitted-artifact table.
+    """
+
+    __tablename__ = "pipeline_specs"
+
+    experiment_id: Mapped[str] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dataset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    steps_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    model_selection_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+    experiment: Mapped[Experiment] = relationship()
+
+
 # -----------------------------------------------------------------------------
 # Phase 0 model:
 #   Experiment ──► Trial (logical pipeline candidate)
@@ -292,6 +326,12 @@ class Run(UUIDMixin, TimestampMixin, Base):
     # Inputs captured at dispatch time (immutable snapshot of the
     # experiment config that the per-Trial workers all share).
     snapshot: Mapped[dict | None] = mapped_column(JSON)
+    # Pipeline Studio linkage (additive, both nullable — a Run created
+    # from the classic Experiment/setup_params flow leaves these unset).
+    pipeline_spec_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipeline_specs.id", ondelete="SET NULL"), index=True
+    )
+    pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
 
     experiment: Mapped[Experiment] = relationship(back_populates="runs")
     trials: Mapped[list[Trial]] = relationship(
