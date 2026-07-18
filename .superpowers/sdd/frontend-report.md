@@ -86,7 +86,8 @@ Plan: `docs/superpowers/plans/2026-07-18-pipeline-studio-frontend.md`
 
 ## What's tested
 
-129 total tests across 8 new test files (all passing), following the
+60 new tests across 9 new test files (all passing, part of the full
+suite's 115 tests / 26 files), following the
 codebase's existing Vitest + Testing Library conventions
 (`vi.mock('@/api/endpoints', ...)`, `QueryClientProvider` +
 `MemoryRouter` wrap helpers, matching `DynamicForm.test.tsx` /
@@ -155,8 +156,8 @@ Verification commands (all green as of this report):
 cd apps/web
 npm run typecheck   # tsc -b --noEmit — clean
 npm run lint        # eslint --max-warnings 0 — clean
-npm test            # vitest run — 26 files / 115 tests passing (pre-existing
-                     # suite) — new files add 8 more test files / ~60 more tests
+npm test            # vitest run — 26 files / 115 tests passing total
+                     # (9 of those files / 60 of those tests are new)
 npm run build       # tsc -b && vite build — succeeds (single-bundle size
                      # warning is pre-existing, unrelated to this change)
 ```
