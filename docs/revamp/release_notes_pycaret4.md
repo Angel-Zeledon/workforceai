@@ -42,6 +42,32 @@
 
 ---
 
+# Session — 2026-07-18 — Additional export formats (PORPUSE.md §12, sub-project E)
+
+Maintainer goal: give every trained trial pipeline five more export formats
+beyond the existing "download as pickle" route, per PORPUSE.md §12. Built on
+branch `feature/export-formats` in an isolated worktree alongside three other
+independent sub-projects.
+
+## ADDED — `GET /api/v1/runs/{run_id}/trials/{trial_id}/export/{export_format}`
+
+- `ADDED` — **New export endpoint**, additive alongside the pre-existing `.../download` route (untouched). `export_format` ∈ `python_script | notebook | joblib | onnx | mlflow`. `services/api/pycaret_server/api/runs.py`.
+- `ADDED` — **`services/api/pycaret_server/exports/` package** — one generator module per format (`python_script.py`, `notebook.py`, `joblib_export.py`, `onnx_export.py`, `mlflow_export.py`) plus `common.py` (`ExportContext` + context builder). Each generator is a pure `render(ctx) -> bytes|str` function, unit-testable without the FastAPI app.
+- `ADDED` — **Python-script export** — a standalone, runnable inference script that `joblib.load()`s the trial's fitted artifact and predicts on an embedded sample row from the run's holdout schema. Deliberately does *not* re-emit constructor calls to "rebuild" the pipeline — a fitted model's learned parameters can't be recovered from hyperparameters alone, so doing that would produce a different, unfitted look-alike rather than the actual trained model. Reasoning documented in the script's own header comment and in the design doc.
+- `ADDED` — **Jupyter notebook export** — same content as the script, built programmatically with `nbformat` (never hand-templated JSON) with markdown cells narrating each section, styled after `notebooks/01_classification.ipynb`–`05_time_series.ipynb`.
+- `ADDED` — **Joblib export** — canonical `joblib.dump()` bytes, distinct from the pre-existing `/download` route's cloudpickle stream (PORPUSE.md lists "Joblib" and "Pickle" as separate bullets).
+- `ADDED` — **ONNX export (best-effort)** — converts via `skl2onnx`, with one typed input tensor per feature column (mixed numeric/categorical schemas supported). Known-incompatible model families (XGBoost/LightGBM/CatBoost/PyOD/sktime) are detected up front by module path and rejected with a clean `422` instead of an opaque internal error; any other conversion failure is also caught and reported as `422`, never a `500`. Validated against a real fitted `LogisticRegression` (iris) with `onnx.checker.check_model()`.
+- `ADDED` — **MLflow export** — hand-built MLflow model-directory contract (`MLmodel` YAML + pickled model + `conda.yaml`/`python_env.yaml`/`requirements.txt`, zipped), loadable by a real `mlflow` install (`mlflow models serve` / `mlflow.pyfunc.load_model`) without this repo ever importing the `mlflow` package — see `DEPS` below and the design doc §3.
+- `TESTS` — **`services/api/tests/test_exports.py`** — all five formats exercised end-to-end against a real fitted trial (iris + LogisticRegression via the existing `create`-run flow), including a real (non-mocked) `skl2onnx` conversion and a real MLflow-directory zip inspection. Plus 404/400 error-path coverage and a unit test of the ONNX family-detection guard.
+
+## DEPS
+
+- `DEPS` — **`skl2onnx>=1.16`, `onnx>=1.16`** added to `services/api/pyproject.toml` as a new `[export]` optional extra (`pycaret-server[export]`), lazy-imported inside `exports/onnx_export.py` only. Neither is on `docs/revamp/KILL_LIST.md`.
+- `DEPS` — **`mlflow` was deliberately NOT added**, despite PORPUSE.md asking for an "MLflow" export format. `mlflow` is explicitly kill-listed in `docs/revamp/KILL_LIST.md` ("No re-litigation; this file is the record."). The MLflow export instead hand-builds MLflow's documented model-directory file contract using only `yaml`/`cloudpickle` (both already available), with zero import of the `mlflow` package anywhere, including tests. Full reasoning + a flag for maintainer review in `docs/superpowers/specs/2026-07-18-export-formats-design.md` §3 — this agent could not edit `docs/revamp/DECISIONS.md` directly to record the ADR, so it's surfaced here instead.
+- `DEPS` — `nbformat` (5.10.4) / `nbconvert` (7.17.1) / `joblib` (1.5.3) were already resolvable via existing `[notebook]` extras / core deps — no new dependency needed for the notebook or joblib export formats.
+
+---
+
 # Session 57 — 2026-05-16 — Phase 0: publishable foundation (secrets lockdown + docker compose polish + README + vision doc)
 
 Maintainer goal: get the repo into a state where `git clone && docker compose up` works for a brand-new contributor, with categorical guarantees that no secrets can leak via git. Phase 0 of the long roadmap toward a Databricks/Snowflake-style self-hosted ML platform.
