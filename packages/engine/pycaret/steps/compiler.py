@@ -56,6 +56,15 @@ def simulate_schema(
         ``None`` (the default) disables dtype checking entirely, so
         existing callers that only pass ``initial_columns`` keep their
         original existence-only validation behavior.
+
+        Known limitation: this mapping is not re-derived as steps run.
+        A ``changes_columns=False`` encoder (e.g. ``target_encoding``)
+        that turns a categorical column numeric in place, under the same
+        name, leaves that name recorded at its original dtype for every
+        later step. A spec that then applies a numeric-only step (e.g.
+        ``standard_scaler``) to that same column will be rejected here
+        even though ``compile_pipeline_spec`` would run it correctly.
+        Only matters for same-column encode-then-scale chains.
     """
     schema = list(initial_columns)
     for step in steps:
