@@ -74,12 +74,23 @@ def create_pipeline_spec(
 ) -> PipelineSpecResponse:
     _project_for(db, project_id, user)
     try:
-        TaskType(payload.task)
+        task = TaskType(payload.task)
     except ValueError as e:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
         ) from e
+    if task == TaskType.TIME_SERIES:
+        # Post-review fix (Finding 1): TimeSeriesExperiment routes through a
+        # structurally different native setup that doesn't accept
+        # `custom_preprocessing` at all — supporting it would require much
+        # larger engine changes that are out of scope here. Reject at
+        # creation time so the user gets a clean error immediately rather
+        # than a crash at execute time.
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
+        )
 
     # Reuse the existing Experiment-creation path as the backing container
     # (Run.experiment_id is NOT NULL, so every PipelineSpec needs one).
@@ -110,13 +121,12 @@ def create_pipeline_spec(
     return _serialize(spec)
 
 
-@router.get(
-    "/projects/{project_id}/pipeline-specs", response_model=list[PipelineSpecResponse]
-)
+@router.get("/projects/{project_id}/pipeline-specs", response_model=list[PipelineSpecResponse])
 def list_pipeline_specs(
     project_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    dataset_id: str | None = None,
 ) -> list[PipelineSpecResponse]:
     _project_for(db, project_id, user)
     # Latest version per family: fetch all for this project's experiments,
@@ -126,9 +136,13 @@ def list_pipeline_specs(
     )
     if not exp_ids:
         return []
-    rows = db.scalars(
-        select(PipelineSpec).where(PipelineSpec.experiment_id.in_(exp_ids))
-    ).all()
+    stmt = select(PipelineSpec).where(PipelineSpec.experiment_id.in_(exp_ids))
+    if dataset_id is not None:
+        # Finding 3: the design spec says this list must be filterable by
+        # dataset_id — PipelineSpec.dataset_id already exists as a column,
+        # it just wasn't exposed as a query param.
+        stmt = stmt.where(PipelineSpec.dataset_id == dataset_id)
+    rows = db.scalars(stmt).all()
     latest: dict[str, PipelineSpec] = {}
     for row in rows:
         current = latest.get(row.family_id)
@@ -220,9 +234,7 @@ def update_pipeline_spec(
     return _serialize(new_spec)
 
 
-@router.post(
-    "/pipeline-specs/{spec_id}/validate", response_model=PipelineSpecValidateResponse
-)
+@router.post("/pipeline-specs/{spec_id}/validate", response_model=PipelineSpecValidateResponse)
 def validate_pipeline_spec(
     spec_id: str,
     payload: PipelineSpecValidateRequest,
@@ -237,7 +249,11 @@ def validate_pipeline_spec(
     _require_access(user, db, proj.workspace_id)
 
     try:
-        remaining = simulate_schema(list(spec.steps_json or []), payload.available_columns)
+        remaining = simulate_schema(
+            list(spec.steps_json or []),
+            list(payload.available_columns.keys()),
+            column_dtypes=dict(payload.available_columns),
+        )
     except StepValidationError as e:
         return PipelineSpecValidateResponse(
             valid=False,
@@ -273,15 +289,20 @@ def execute_pipeline_spec(
     experiment = db.get(Experiment, spec.experiment_id)
     proj = db.get(Project, experiment.project_id)
     _require_access(user, db, proj.workspace_id)
+    if experiment.task == TaskType.TIME_SERIES.value:
+        # Defensive: creation already rejects time_series specs (Finding 1),
+        # but guard execute too in case a spec predates that check.
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
+        )
 
     model_selection = dict(spec.model_selection_json or {})
     mode = model_selection.get("mode", "single")
     run_payload = RunCreate(
         plan="compare" if mode == "compare" else "create",
         model_id=model_selection.get("model_id"),
-        plan_params={
-            k: v for k, v in model_selection.items() if k not in ("mode", "model_id")
-        },
+        plan_params={k: v for k, v in model_selection.items() if k not in ("mode", "model_id")},
         sklearn_dataset=payload.sklearn_dataset,
         data_inline=payload.data_inline,
         data_source_id=payload.data_source_id,

@@ -151,7 +151,13 @@ class PipelineSpecResponse(BaseModel):
 
 
 class PipelineSpecValidateRequest(BaseModel):
-    available_columns: list[str]
+    """``available_columns`` maps each column name to a dtype-kind string
+    drawn from the same vocabulary as ``StepCard.applicable_dtypes``:
+    "numeric", "categorical", "datetime", "text", "boolean", or "any".
+    ``/validate`` uses this to flag a step whose ``applicable_dtypes``
+    don't match the actual type of the column(s) it targets."""
+
+    available_columns: dict[str, str]
 
 
 class PipelineSpecValidationError(BaseModel):
