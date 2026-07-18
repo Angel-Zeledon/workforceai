@@ -183,6 +183,23 @@ class PipelineSpecValidateResponse(BaseModel):
     remaining_columns: list[str] = Field(default_factory=list)
 
 
+# --------------------------------------------------------- recommendations
+
+
+class RecommendationResponse(BaseModel):
+    """Response envelope for ``GET /data-sources/{id}/recommendations``.
+
+    ``recommendations`` items come straight out of
+    ``pycaret.steps.recommender.recommend_steps`` — kept as plain
+    ``dict`` (not a nested Pydantic model) for the same reason
+    ``PipelineSpecResponse.steps`` is: the step shape is engine-owned
+    (``{id, type, columns, params, enabled}``) and already JSON-safe.
+    """
+
+    data_source_id: str
+    recommendations: list[dict[str, Any]] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------- runs
 
 
