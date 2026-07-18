@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -116,6 +117,52 @@ class ExperimentResponse(BaseModel):
     created_at: datetime
     created_by: str
     run_stats: RunStats = Field(default_factory=RunStats)
+
+
+# ---------------------------------------------------------------- pipeline specs
+
+
+class PipelineSpecCreate(BaseModel):
+    name: str
+    task: str
+    target_column: str | None = None
+    dataset_id: str | None = None
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    model_selection: dict[str, Any] = Field(default_factory=dict)
+
+
+class PipelineSpecUpdate(BaseModel):
+    name: str | None = None
+    steps: list[dict[str, Any]] | None = None
+    model_selection: dict[str, Any] | None = None
+
+
+class PipelineSpecResponse(BaseModel):
+    id: str
+    experiment_id: str
+    dataset_id: str | None
+    name: str
+    family_id: str
+    version: int
+    steps: list[dict[str, Any]]
+    model_selection: dict[str, Any]
+    created_at: datetime
+    created_by: str
+
+
+class PipelineSpecValidateRequest(BaseModel):
+    available_columns: list[str]
+
+
+class PipelineSpecValidationError(BaseModel):
+    step_id: str
+    message: str
+
+
+class PipelineSpecValidateResponse(BaseModel):
+    valid: bool
+    errors: list[PipelineSpecValidationError] = Field(default_factory=list)
+    remaining_columns: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------- runs

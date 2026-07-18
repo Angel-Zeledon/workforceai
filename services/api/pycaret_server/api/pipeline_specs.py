@@ -1,0 +1,241 @@
+"""Pipeline Studio: PipelineSpec CRUD + validate (Sub-project A).
+
+Execution (``/pipeline-specs/{id}/execute``) is added in Task 14 once
+the dispatch-path wiring exists — this file only covers the design-time
+surface: create, read, version, validate.
+
+Not yet mounted in ``app.py`` (Task 15 wires it into the router list).
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pycaret.core.tasks import TaskType
+from pycaret.steps.compiler import StepValidationError, simulate_schema
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from pycaret_server.api.schemas import (
+    PipelineSpecCreate,
+    PipelineSpecResponse,
+    PipelineSpecUpdate,
+    PipelineSpecValidateRequest,
+    PipelineSpecValidateResponse,
+    PipelineSpecValidationError,
+)
+from pycaret_server.api.workspaces import _require_access
+from pycaret_server.auth import CurrentUser
+from pycaret_server.db import Experiment, PipelineSpec, Project, get_db
+
+router = APIRouter(tags=["pipeline-specs"])
+
+
+def _serialize(spec: PipelineSpec) -> PipelineSpecResponse:
+    return PipelineSpecResponse(
+        id=spec.id,
+        experiment_id=spec.experiment_id,
+        dataset_id=spec.dataset_id,
+        name=spec.name,
+        family_id=spec.family_id,
+        version=spec.version,
+        steps=list(spec.steps_json or []),
+        model_selection=dict(spec.model_selection_json or {}),
+        created_at=spec.created_at,
+        created_by=spec.created_by,
+    )
+
+
+def _project_for(db: Session, project_id: str, user: CurrentUser) -> Project:
+    p = db.get(Project, project_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    _require_access(user, db, p.workspace_id)
+    return p
+
+
+@router.post(
+    "/projects/{project_id}/pipeline-specs",
+    response_model=PipelineSpecResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_pipeline_spec(
+    project_id: str,
+    payload: PipelineSpecCreate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecResponse:
+    _project_for(db, project_id, user)
+    try:
+        TaskType(payload.task)
+    except ValueError as e:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
+        ) from e
+
+    # Reuse the existing Experiment-creation path as the backing container
+    # (Run.experiment_id is NOT NULL, so every PipelineSpec needs one).
+    experiment = Experiment(
+        project_id=project_id,
+        name=f"pipeline-studio:{payload.name}",
+        task=payload.task,
+        target=payload.target_column,
+        setup_params={},
+        created_by=user.id,
+    )
+    db.add(experiment)
+    db.flush()
+
+    spec = PipelineSpec(
+        experiment_id=experiment.id,
+        dataset_id=payload.dataset_id,
+        name=payload.name,
+        family_id=str(uuid.uuid4()),
+        version=1,
+        steps_json=list(payload.steps),
+        model_selection_json=dict(payload.model_selection),
+        created_by=user.id,
+    )
+    db.add(spec)
+    db.commit()
+    db.refresh(spec)
+    return _serialize(spec)
+
+
+@router.get(
+    "/projects/{project_id}/pipeline-specs", response_model=list[PipelineSpecResponse]
+)
+def list_pipeline_specs(
+    project_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[PipelineSpecResponse]:
+    _project_for(db, project_id, user)
+    # Latest version per family: fetch all for this project's experiments,
+    # keep the max version seen per family_id.
+    exp_ids = list(
+        db.scalars(select(Experiment.id).where(Experiment.project_id == project_id)).all()
+    )
+    if not exp_ids:
+        return []
+    rows = db.scalars(
+        select(PipelineSpec).where(PipelineSpec.experiment_id.in_(exp_ids))
+    ).all()
+    latest: dict[str, PipelineSpec] = {}
+    for row in rows:
+        current = latest.get(row.family_id)
+        if current is None or row.version > current.version:
+            latest[row.family_id] = row
+    return [_serialize(s) for s in latest.values()]
+
+
+@router.get("/pipeline-specs/{spec_id}", response_model=PipelineSpecResponse)
+def get_pipeline_spec(
+    spec_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecResponse:
+    spec = db.get(PipelineSpec, spec_id)
+    if spec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+    exp = db.get(Experiment, spec.experiment_id)
+    proj = db.get(Project, exp.project_id)
+    _require_access(user, db, proj.workspace_id)
+    return _serialize(spec)
+
+
+@router.get(
+    "/pipeline-specs/family/{family_id}/versions",
+    response_model=list[PipelineSpecResponse],
+)
+def list_pipeline_spec_versions(
+    family_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[PipelineSpecResponse]:
+    rows = db.scalars(
+        select(PipelineSpec)
+        .where(PipelineSpec.family_id == family_id)
+        .order_by(PipelineSpec.version)
+    ).all()
+    if not rows:
+        return []
+    exp = db.get(Experiment, rows[0].experiment_id)
+    proj = db.get(Project, exp.project_id)
+    _require_access(user, db, proj.workspace_id)
+    return [_serialize(s) for s in rows]
+
+
+@router.patch(
+    "/pipeline-specs/{spec_id}",
+    response_model=PipelineSpecResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def update_pipeline_spec(
+    spec_id: str,
+    payload: PipelineSpecUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecResponse:
+    """Editing never mutates — it inserts the next version in the family."""
+    current = db.get(PipelineSpec, spec_id)
+    if current is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+    exp = db.get(Experiment, current.experiment_id)
+    proj = db.get(Project, exp.project_id)
+    _require_access(user, db, proj.workspace_id)
+
+    latest_version = db.scalar(
+        select(PipelineSpec.version)
+        .where(PipelineSpec.family_id == current.family_id)
+        .order_by(PipelineSpec.version.desc())
+        .limit(1)
+    )
+
+    new_spec = PipelineSpec(
+        experiment_id=current.experiment_id,
+        dataset_id=current.dataset_id,
+        name=payload.name if payload.name is not None else current.name,
+        family_id=current.family_id,
+        version=(latest_version or current.version) + 1,
+        steps_json=payload.steps if payload.steps is not None else list(current.steps_json or []),
+        model_selection_json=(
+            payload.model_selection
+            if payload.model_selection is not None
+            else dict(current.model_selection_json or {})
+        ),
+        created_by=user.id,
+    )
+    db.add(new_spec)
+    db.commit()
+    db.refresh(new_spec)
+    return _serialize(new_spec)
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/validate", response_model=PipelineSpecValidateResponse
+)
+def validate_pipeline_spec(
+    spec_id: str,
+    payload: PipelineSpecValidateRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecValidateResponse:
+    spec = db.get(PipelineSpec, spec_id)
+    if spec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+    exp = db.get(Experiment, spec.experiment_id)
+    proj = db.get(Project, exp.project_id)
+    _require_access(user, db, proj.workspace_id)
+
+    try:
+        remaining = simulate_schema(list(spec.steps_json or []), payload.available_columns)
+    except StepValidationError as e:
+        return PipelineSpecValidateResponse(
+            valid=False,
+            errors=[PipelineSpecValidationError(step_id=e.step_id, message=e.message)],
+        )
+    return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
