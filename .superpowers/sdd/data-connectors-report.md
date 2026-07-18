@@ -191,3 +191,72 @@ the file-format drivers; monkeypatched `_client`/`_connect`/
 12. `style(server): ruff format fixes for three driver test files`
 
 No merge/rebase onto `main`. Nothing pushed anywhere.
+
+## Fix round 1 (2026-07-18) — code-review findings
+
+Two findings from an independent code review, both reproduced live
+before fixing:
+
+1. **Unencoded username/password broke URL construction.** Every SQL
+   driver (`postgres_driver.py` -- pre-existing bug, plus the new
+   `mysql_driver.py` / `mssql_driver.py` / `oracle_driver.py`, and
+   `redshift_driver.py` by inheritance) built its connection URL via
+   raw f-string interpolation of `config['user']` / `secret_value`. A
+   password containing `@`, `:`, `/`, or `%` corrupted the URL --
+   e.g. `_build_url({...}, "p@ss:word/x")` for MySQL produced
+   `mysql+pymysql://app:p@ss:word/x@db:3306/orders`, which
+   `sqlalchemy.engine.make_url` misparses (`invalid literal for int()
+   with base 10: 'word'`).
+
+   Fixed by adding `quote_userinfo()` (wraps
+   `urllib.parse.quote_plus`) to `datasources/_sql_common.py` and
+   routing every affected driver's `_build_url` through it for both
+   `user` and the password/secret segment -- one shared helper instead
+   of four inline fixes, so `redshift` gets the fix for free via
+   `PostgresDriver` inheritance.
+
+2. **`connectors` extras bundle omitted `postgres`.**
+   `services/api/pyproject.toml`'s `connectors` convenience bundle
+   listed `pycaret-server[mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]`
+   without `postgres`. Since `RedshiftDriver` subclasses
+   `PostgresDriver` and needs `psycopg`, a
+   `pip install pycaret-server[connectors]` deploy had `redshift`
+   silently broken (`ImportError` at connection time). Fixed by adding
+   `postgres` to the bundle's dependency list and re-running `uv lock`.
+
+### Tests added
+
+- `test_datasource_driver_mysql.py`,
+  `test_datasource_driver_mssql.py`,
+  `test_datasource_driver_oracle.py` -- each gained
+  `test_build_url_encodes_reserved_characters_in_password` and
+  `..._in_username`, asserting a password/username containing
+  `@`, `:`, `/`, `%` round-trips through `_build_url` +
+  `sqlalchemy.engine.make_url` back to the original string.
+- `test_datasource_driver_postgres.py` -- new file (postgres had no
+  dedicated driver test file before this round); covers the same
+  encoding round-trip plus the existing default-port/missing-database
+  cases. `redshift` inherits `_build_url` unchanged, already covered
+  by `test_datasource_driver_redshift.py`, so no separate redshift
+  encoding test was added.
+
+### Test results
+
+- `pytest services/api/tests/test_datasource_driver_*.py
+  services/api/tests/test_connections_new_kinds_api.py -v`: 88 passed
+  (up from the prior 76 -- 12 new encoding tests across mysql/mssql/
+  oracle/postgres).
+- `pytest services/api/tests/ -q -n 4`: 274 passed, 1 skipped (up from
+  the prior baseline of 262 passed, 1 skipped -- the same +12 new
+  tests; zero new failures).
+- `ruff check` / `ruff format --check` on every touched file: clean.
+- `uv lock`: re-resolved cleanly after the `pyproject.toml` change
+  (`uv.lock` diff is a 2-line dependency-list update, no version
+  churn).
+
+### Commits (this round, newest last)
+
+1. `fix(server): URL-encode SQL driver username/password to survive reserved chars`
+2. `build(server): include postgres in the connectors optional-extras bundle`
+
+No merge/rebase onto `main`. Nothing pushed anywhere.
