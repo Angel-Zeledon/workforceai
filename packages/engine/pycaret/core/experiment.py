@@ -582,7 +582,15 @@ class Experiment(BaseEstimator):
         # entire built-in path (guarded above against combining with the
         # normalize/transformation/remove_outliers/feature_selection flags).
         if self.custom_preprocessing is not None:
-            preprocess_pipeline = self.custom_preprocessing
+            # Wrap a bare transformer so downstream code (e.g. create_model's
+            # `pipeline.steps.append(...)`) can always assume a Pipeline,
+            # regardless of whether the caller passed one already-built (as
+            # `compile_pipeline_spec` does) or a single sklearn transformer.
+            preprocess_pipeline = (
+                self.custom_preprocessing
+                if isinstance(self.custom_preprocessing, SkPipeline)
+                else SkPipeline([("preprocess", self.custom_preprocessing)])
+            )
             preprocess_pipeline.fit(X_train)
             ordered_cols = list(
                 preprocess_pipeline.get_feature_names_out()
