@@ -138,9 +138,15 @@ class PipelineSpecUpdate(BaseModel):
 
 
 class PipelineSpecResponse(BaseModel):
+    """``dataset_id`` points at a ``Dataset`` snapshot; ``data_source_id`` is
+    the ``DataSource`` that snapshot was cut from (``Dataset.data_source_id``),
+    resolved here so clients don't have to scan the workspace for it. ``None``
+    when the spec has no dataset, or its ``Dataset`` row no longer exists."""
+
     id: str
     experiment_id: str
     dataset_id: str | None
+    data_source_id: str | None = None
     name: str
     family_id: str
     version: int

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -36,6 +38,11 @@ def client(tmp_path, monkeypatch):
 
 
 def _bootstrap_and_project(client: TestClient) -> tuple[dict, str]:
+    headers, _ws_id, project_id = _bootstrap_workspace_and_project(client)
+    return headers, project_id
+
+
+def _bootstrap_workspace_and_project(client: TestClient) -> tuple[dict, str, str]:
     r = client.post(
         "/api/v1/setup/bootstrap",
         json={
@@ -50,7 +57,31 @@ def _bootstrap_and_project(client: TestClient) -> tuple[dict, str]:
     ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
     r = client.post(f"/api/v1/workspaces/{ws_id}/projects", json={"name": "P1"}, headers=headers)
     project_id = r.json()["id"]
-    return headers, project_id
+    return headers, ws_id, project_id
+
+
+def _upload_csv_and_snapshot(client: TestClient, headers: dict, ws_id: str) -> tuple[str, str]:
+    """Create a real ``DataSource`` + ``Dataset`` pair, returning both ids.
+
+    ``PipelineSpec.dataset_id`` is a FK to ``datasets``; the ``DataSource``
+    it belongs to is ``Dataset.data_source_id``. Building both here is the
+    only way to exercise the real resolution the API now does server-side.
+    """
+    csv = b"amount,city,y\n1.0,paris,0\n2.0,berlin,1\n3.0,paris,0\n"
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/upload",
+        files={"file": ("pipeline.csv", BytesIO(csv), "text/csv")},
+        data={"name": "pipeline.csv"},
+        headers=headers,
+    )
+    assert r.status_code in (200, 201), r.text
+    data_source_id = r.json()["id"]
+
+    r = client.post(f"/api/v1/data-sources/{data_source_id}/refresh", headers=headers)
+    assert r.status_code == 201, r.text
+    dataset = r.json()
+    assert dataset["data_source_id"] == data_source_id
+    return data_source_id, dataset["id"]
 
 
 def test_create_pipeline_spec_creates_backing_experiment(client: TestClient):
@@ -278,3 +309,96 @@ def test_create_pipeline_spec_rejects_time_series_task(client: TestClient):
     )
     assert r.status_code == 400
     assert "time_series" in r.json()["detail"]
+
+
+def test_pipeline_spec_response_exposes_data_source_id(client: TestClient):
+    """``dataset_id`` alone forced the web client to scan every DataSource in
+    the workspace to find the owning one. ``Dataset.data_source_id`` already
+    holds the answer, so every route returning a ``PipelineSpecResponse``
+    resolves it server-side."""
+    headers, ws_id, project_id = _bootstrap_workspace_and_project(client)
+    data_source_id, dataset_id = _upload_csv_and_snapshot(client, headers, ws_id)
+
+    created = client.post(
+        f"/api/v1/projects/{project_id}/pipeline-specs",
+        json={
+            "name": "P",
+            "task": "classification",
+            "target_column": "y",
+            "dataset_id": dataset_id,
+            "steps": [],
+            "model_selection": {"mode": "single", "model_id": "lr"},
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["dataset_id"] == dataset_id
+    assert created.json()["data_source_id"] == data_source_id
+    spec_id = created.json()["id"]
+    family_id = created.json()["family_id"]
+
+    # GET /pipeline-specs/{id}
+    got = client.get(f"/api/v1/pipeline-specs/{spec_id}", headers=headers)
+    assert got.status_code == 200, got.text
+    assert got.json()["data_source_id"] == data_source_id
+
+    # GET /projects/{id}/pipeline-specs
+    listed = client.get(f"/api/v1/projects/{project_id}/pipeline-specs", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert [s["data_source_id"] for s in listed.json()] == [data_source_id]
+
+    # PATCH /pipeline-specs/{id} — the new version inherits the dataset.
+    patched = client.patch(
+        f"/api/v1/pipeline-specs/{spec_id}",
+        json={"name": "P2"},
+        headers=headers,
+    )
+    assert patched.status_code == 201, patched.text
+    assert patched.json()["version"] == 2
+    assert patched.json()["data_source_id"] == data_source_id
+
+    # GET /pipeline-specs/family/{id}/versions
+    versions = client.get(f"/api/v1/pipeline-specs/family/{family_id}/versions", headers=headers)
+    assert versions.status_code == 200, versions.text
+    assert [v["data_source_id"] for v in versions.json()] == [data_source_id, data_source_id]
+
+
+def test_data_source_id_is_null_without_a_resolvable_dataset(client: TestClient):
+    """No ``dataset_id`` at all, or one whose ``Dataset`` row is gone, must
+    serialise as ``data_source_id: null`` rather than blowing up."""
+    headers, project_id = _bootstrap_and_project(client)
+
+    no_dataset = client.post(
+        f"/api/v1/projects/{project_id}/pipeline-specs",
+        json={
+            "name": "no-dataset",
+            "task": "classification",
+            "target_column": "y",
+            "steps": [],
+            "model_selection": {"mode": "single", "model_id": "lr"},
+        },
+        headers=headers,
+    )
+    assert no_dataset.status_code == 201, no_dataset.text
+    assert no_dataset.json()["dataset_id"] is None
+    assert no_dataset.json()["data_source_id"] is None
+
+    dangling = client.post(
+        f"/api/v1/projects/{project_id}/pipeline-specs",
+        json={
+            "name": "dangling-dataset",
+            "task": "classification",
+            "target_column": "y",
+            "dataset_id": "does-not-exist",
+            "steps": [],
+            "model_selection": {"mode": "single", "model_id": "lr"},
+        },
+        headers=headers,
+    )
+    assert dangling.status_code == 201, dangling.text
+    assert dangling.json()["dataset_id"] == "does-not-exist"
+    assert dangling.json()["data_source_id"] is None
+
+    listed = client.get(f"/api/v1/projects/{project_id}/pipeline-specs", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert {s["data_source_id"] for s in listed.json()} == {None}
