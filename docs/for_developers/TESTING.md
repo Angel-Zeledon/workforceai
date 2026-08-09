@@ -45,6 +45,23 @@ regression — it is never "you forgot an extra". If you see
 `ModuleNotFoundError` reported as a *failure* rather than a skip, that is
 a bug in the test, not in your environment: guard it (see below).
 
+### Run them in parallel — it is roughly 3× faster
+
+`pytest-xdist` is already in the `test` dependency group. Serially each
+full suite takes ~18–20 min on a developer laptop, which is long enough
+that people stop running them. With `-n auto`:
+
+```bash
+uv run pytest packages/engine/tests/ -q -n auto                  # ~7 min
+uv run --package pycaret-server pytest services/api/tests/ -q \
+    -n auto -p no:cacheprovider                                  # ~6.5 min
+```
+
+Both suites are xdist-safe and produce the counts above unchanged
+(verified 2026-08-09 on the merge of that day's six branches). Pass
+`-p no:cacheprovider` when running two suites concurrently so they don't
+contend on `.pytest_cache`.
+
 The one remaining skip on a full install is the docker-backed notebook
 smoke test, which needs `PYCARET_NB_DOCKER_SMOKE=1` and a running Docker
 daemon. The 12 skips on a core-only install are that one plus, one per
