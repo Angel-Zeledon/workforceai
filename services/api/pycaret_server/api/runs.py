@@ -50,7 +50,7 @@ from pycaret_server.db import (
 )
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
-from pycaret_server.runs.orchestrator import get_orchestrator
+from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 
 router = APIRouter(tags=["runs"])
 
@@ -1070,9 +1070,7 @@ def _build_action_spec_from_trial(
     action: str,
     action_params: dict,
     db: Session,
-) -> TrialActionSpec:  # noqa: F821  — string forward ref for late import
-    from pycaret_server.runs.orchestrator import TrialActionSpec
-
+) -> TrialActionSpec:
     stored = _trial_stored_path(trial)
     if not stored:
         raise HTTPException(
@@ -1103,9 +1101,7 @@ def _build_action_spec_from_run(
     action: str,
     action_params: dict,
     db: Session,
-) -> TrialActionSpec:  # noqa: F821
-    from pycaret_server.runs.orchestrator import TrialActionSpec
-
+) -> TrialActionSpec:
     paths: list[str] = []
     missing: list[str] = []
     for t in source_trials:

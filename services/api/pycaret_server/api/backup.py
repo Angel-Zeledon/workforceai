@@ -195,6 +195,5 @@ def _has_real_data(db: Session) -> bool:
 
     "Fresh" = exactly one user (the bootstrap superuser) and one workspace.
     """
-    user_count = int(db.scalar(select(User).limit(2)) is not None)  # noqa: F841 — quick existence
     n_users = int(db.scalar(select(__import__("sqlalchemy").func.count()).select_from(User)) or 0)
     return n_users > 1
