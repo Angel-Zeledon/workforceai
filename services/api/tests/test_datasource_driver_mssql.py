@@ -1,7 +1,8 @@
 """SQL Server driver tests.
 
-``pyodbc`` is installed (new `sqlserver` extra), so URL-building is
-tested with the real dialect. ``list_tables``/``introspect``/
+When ``pyodbc`` is installed (the `sqlserver` extra), URL-building is
+also tested against the real dialect; that one test skips when the extra
+is absent. ``list_tables``/``introspect``/
 ``read_full`` are tested by monkeypatching ``sqlalchemy.create_engine``
 — same technique as the MySQL tests — so no live SQL Server instance or
 system ODBC driver manager is needed.
@@ -9,6 +10,7 @@ system ODBC driver manager is needed.
 
 from __future__ import annotations
 
+import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
@@ -87,6 +89,10 @@ def test_build_url_missing_database_raises():
 
 
 def test_real_dialect_parses_the_url():
+    """Needs the `sqlserver` extra: SQLAlchemy imports the DBAPI module
+    while resolving the dialect."""
+    pytest.importorskip("pyodbc")
+
     eng = real_create_engine(_build_url({"database": "orders"}, "pw"))
     assert eng.dialect.name == "mssql"
     eng.dispose()

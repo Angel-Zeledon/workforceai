@@ -183,5 +183,9 @@ def test_client_uses_service_account_json_from_secret(monkeypatch):
 
 
 def test_client_rejects_non_json_secret():
+    # `_client()` imports `google.cloud.bigquery` before it validates the
+    # secret, so this needs the `bigquery` extra to reach the assertion.
+    pytest.importorskip("google.cloud.bigquery")
+
     with pytest.raises(DatasourceDriverError):
         bigquery_driver._client({"project_id": "proj"}, "not-json")

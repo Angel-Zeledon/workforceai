@@ -13,6 +13,7 @@ this coverage protects both drivers.
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy.engine import make_url
 
 from pycaret_server.datasources.postgres_driver import _build_url
@@ -69,7 +70,10 @@ def test_build_url_encodes_reserved_characters_in_username():
 
 def test_real_dialect_parses_the_url():
     """Sanity check: the real psycopg dialect accepts the URL we build
-    (no network I/O -- create_engine is lazy)."""
+    (no network I/O -- create_engine is lazy). Needs the `postgres` extra:
+    SQLAlchemy imports the DBAPI module while resolving the dialect."""
+    pytest.importorskip("psycopg")
+
     from sqlalchemy import create_engine
 
     eng = create_engine(_build_url({"database": "orders"}, "pw"))

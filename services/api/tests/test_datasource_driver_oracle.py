@@ -1,13 +1,15 @@
 """Oracle driver tests.
 
-``oracledb`` is installed (new `oracle` extra), so URL-building is
-tested with the real dialect. ``list_tables``/``introspect``/
+When ``oracledb`` is installed (the `oracle` extra), URL-building is also
+tested against the real dialect; that one test skips when the extra is
+absent. ``list_tables``/``introspect``/
 ``read_full`` use the same monkeypatched-``create_engine`` technique as
 the other SQL drivers — no live Oracle instance needed.
 """
 
 from __future__ import annotations
 
+import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
@@ -91,6 +93,10 @@ def test_owner_defaults_to_upper_user():
 
 
 def test_real_dialect_parses_the_url():
+    """Needs the `oracle` extra: SQLAlchemy imports the DBAPI module while
+    resolving the dialect."""
+    pytest.importorskip("oracledb")
+
     eng = real_create_engine(_build_url({"user": "app", "service_name": "ORCLPDB1"}, "pw"))
     assert eng.dialect.name == "oracle"
     eng.dispose()

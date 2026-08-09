@@ -1,8 +1,10 @@
 """MySQL driver tests.
 
-``pymysql`` is installed (existing `mysql` extra), so URL-building is
-tested with the real dialect (``create_engine`` parses the URL without
-opening a network connection). ``list_tables``/``introspect``/
+When ``pymysql`` is installed (the `mysql` extra), URL-building is also
+tested against the real dialect (``create_engine`` parses the URL without
+opening a network connection); that one test skips when the extra is
+absent, since it's the only thing here that needs it.
+``list_tables``/``introspect``/
 ``read_full`` are tested by monkeypatching ``sqlalchemy.create_engine``
 — the driver's lazy ``from sqlalchemy import create_engine`` re-resolves
 the patched attribute at call time, so no live MySQL server is needed:
@@ -19,6 +21,7 @@ which this repo's test suite deliberately never uses.
 
 from __future__ import annotations
 
+import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
@@ -80,7 +83,10 @@ def test_build_url_missing_database_raises():
 
 def test_real_dialect_parses_the_url():
     """Sanity check: the real pymysql dialect accepts the URL we build
-    (no network I/O — create_engine is lazy)."""
+    (no network I/O — create_engine is lazy). Needs the `mysql` extra:
+    SQLAlchemy imports the DBAPI module while resolving the dialect."""
+    pytest.importorskip("pymysql")
+
     eng = real_create_engine(_build_url({"database": "orders"}, "pw"))
     assert eng.dialect.name == "mysql"
     eng.dispose()

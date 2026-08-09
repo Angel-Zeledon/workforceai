@@ -294,7 +294,15 @@ def test_export_joblib_roundtrips(client: TestClient) -> None:
 
 
 def test_export_onnx_real_logistic_regression(client: TestClient) -> None:
-    """Real skl2onnx conversion (not mocked) against a real fitted LR."""
+    """Real skl2onnx conversion (not mocked) against a real fitted LR.
+
+    Needs the `export` extra (`pycaret-server[export]`) — ONNX is the one
+    export format with an optional dependency, so this skips without it.
+    The other four formats are exercised on a core-only install.
+    """
+    pytest.importorskip("skl2onnx")
+    pytest.importorskip("onnx")
+
     tokens = _bootstrap(client)
     headers = _headers(tokens)
     run_id, trial_id = _create_fitted_trial(client, headers)

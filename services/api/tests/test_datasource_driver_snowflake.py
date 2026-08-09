@@ -164,6 +164,10 @@ def test_test_connection_ok_and_error(monkeypatch):
 
 
 def test_connect_requires_account_and_user():
+    # `_connect()` imports `snowflake.connector` before it validates the
+    # config, so this needs the `snowflake` extra to reach the assertion.
+    pytest.importorskip("snowflake.connector")
+
     try:
         snowflake_driver._connect({}, "pw")
         raise AssertionError("expected DatasourceDriverError")

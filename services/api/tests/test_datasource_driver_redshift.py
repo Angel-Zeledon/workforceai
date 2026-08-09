@@ -10,6 +10,7 @@ technique as the Postgres/MySQL/SQL-Server driver tests.
 
 from __future__ import annotations
 
+import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
@@ -38,6 +39,10 @@ def test_url_explicit_port_overrides_default():
 
 
 def test_real_dialect_parses_the_url():
+    """Needs the `postgres` extra (Redshift reuses psycopg): SQLAlchemy
+    imports the DBAPI module while resolving the dialect."""
+    pytest.importorskip("psycopg")
+
     driver = RedshiftDriver()
     eng = real_create_engine(driver._url({"database": "analytics"}, "pw"))
     assert eng.dialect.name == "postgresql"
