@@ -200,7 +200,7 @@ export function RunDetail() {
       {/* ────────── Live worker load — per-trial status grid + ETA.
            Renders while trials are in flight AND after they finish so
            the user has a summary of per-trial timings. */}
-      {runId && <WorkerLoadCard runId={runId} />}
+      {runId && <WorkerLoadCard runId={runId} runIsTerminal={!!r && !isPending(r)} />}
 
       {/* ────────── Live training chart — per-trial primary metric
            as the engine emits ``model.created`` events. */}

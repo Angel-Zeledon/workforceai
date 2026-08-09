@@ -132,6 +132,27 @@ describe('<PipelineStudioCanvas>', () => {
     expect(props.onReorder).toHaveBeenCalledWith(0, 1);
   });
 
+  it('renders modelStatusSlot inside the model block, outside the selector button', async () => {
+    const props = baseProps();
+    render(
+      <PipelineStudioCanvas
+        {...props}
+        modelStatusSlot={<button type="button">Open full run</button>}
+      />,
+    );
+    const slotButton = screen.getByRole('button', { name: 'Open full run' });
+    expect(slotButton).toBeInTheDocument();
+    // Nesting it inside the model-selection <button> would be invalid HTML
+    // and would make its clicks select the block instead.
+    await userEvent.click(slotButton);
+    expect(props.onSelectBlock).not.toHaveBeenCalled();
+  });
+
+  it('omits the model status area entirely when no slot is given', () => {
+    render(<PipelineStudioCanvas {...baseProps()} />);
+    expect(screen.queryByText('Open full run')).not.toBeInTheDocument();
+  });
+
   it('shows an empty-state drop zone when there are no steps', () => {
     render(<PipelineStudioCanvas {...baseProps()} steps={[]} />);
     expect(screen.getByText(/drag a step here/i)).toBeInTheDocument();

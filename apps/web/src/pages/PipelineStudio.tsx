@@ -12,9 +12,12 @@
  *     first if there are unsaved local edits, then calls `/validate`
  *     and surfaces per-block errors + the remaining-columns count.
  *   - Execute — same "save first if dirty" rule, then dispatches a Run
- *     and hands off to the existing `/runs/:runId` page for polling —
- *     see design doc §2.3 for why per-block execution status isn't
- *     fabricated here.
+ *     and keeps the user on the canvas: the model-selection block picks
+ *     the run up and reports it (and every trial under it) live via
+ *     `<PipelineStudioRunStatus>`, which still links out to the full
+ *     `/runs/:runId` page for the event log, leaderboard and promote
+ *     actions. Nothing is fabricated — every status shown is a real
+ *     `Run.status` / `Trial.status` read back from the API.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +37,7 @@ import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { ModelSelectionPanel } from '@/components/ModelSelectionPanel';
+import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
   duplicateStep,
@@ -121,6 +125,9 @@ export function PipelineStudio() {
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
+  /** The Run this session's Execute dispatched. Watched live on the
+   *  model-selection block instead of navigating away. */
+  const [executedRunId, setExecutedRunId] = useState<string | null>(null);
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
@@ -234,8 +241,23 @@ export function PipelineStudio() {
       }
       return pipelineSpecsApi.execute(id, { data_source_id: dataSourceId });
     },
-    onSuccess: (run) => nav(`/runs/${run.id}`),
+    onSuccess: (run) => {
+      // Stay on the canvas — the model-selection block takes it from
+      // here. The run list below refreshes so the new run appears there
+      // too, and `<PipelineStudioRunStatus>` keeps the deep link out to
+      // /runs/:id available.
+      setExecutedRunId(run.id);
+      qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
+    },
   });
+
+  /** Prefer the run this session launched; otherwise adopt whichever run
+   *  of this pipeline's experiment is still in flight, so reopening the
+   *  Studio mid-run still shows live status instead of a dead block. */
+  const watchedRunId =
+    executedRunId ??
+    (runs.data ?? []).find((r) => r.status === 'queued' || r.status === 'running')?.id ??
+    null;
 
   const canExecute =
     modelSelection.mode === 'compare'
@@ -381,6 +403,9 @@ export function PipelineStudio() {
           onDelete={handleDelete}
           onToggleEnabled={handleToggleEnabled}
           onDropNewStep={handleDropNewStep}
+          modelStatusSlot={
+            watchedRunId ? <PipelineStudioRunStatus runId={watchedRunId} /> : undefined
+          }
         />
 
         <div className="xl:sticky xl:top-4">

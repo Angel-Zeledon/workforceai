@@ -27,6 +27,17 @@ interface TrialLite {
   duration_ms: number | null;
   rank: number | null;
   metrics: Record<string, number>;
+  error: string | null;
+}
+
+export interface WorkerLoadCardProps {
+  runId: string;
+  /** Whether the parent Run has already reached a terminal state. A Run
+   *  that fails before it ever writes a Trial row leaves this card with
+   *  an empty list forever — without this flag the "no trials yet, keep
+   *  polling" branch below would never stop. Optional so existing
+   *  callers keep their old behaviour. */
+  runIsTerminal?: boolean;
 }
 
 const STATUS_DOT: Record<TrialStatus, string> = {
@@ -55,7 +66,7 @@ function fmtMs(ms: number | null | undefined): string {
   return `${m}m ${(s - m * 60).toFixed(0)}s`;
 }
 
-export function WorkerLoadCard({ runId }: { runId: string }) {
+export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
   // Poll while anything's still in flight; stop polling once all
   // trials are terminal (saves bandwidth + DB hits).
   const trials = useQuery({
@@ -63,7 +74,10 @@ export function WorkerLoadCard({ runId }: { runId: string }) {
     queryFn: () => runsApi.trials(runId),
     refetchInterval: (q) => {
       const items = (q.state.data?.items ?? []) as TrialLite[];
-      if (items.length === 0) return 1500;
+      // No trials yet: keep waiting for the first one to be scheduled —
+      // unless the Run itself is already finished, in which case none is
+      // ever coming and polling here would never stop.
+      if (items.length === 0) return runIsTerminal ? false : 1500;
       const stillRunning = items.some(
         (t) => t.status === 'queued' || t.status === 'running',
       );
@@ -115,6 +129,7 @@ export function WorkerLoadCard({ runId }: { runId: string }) {
   if (items.length === 0) return null;
 
   const allTerminal = stats.queued === 0 && stats.running === 0;
+  const failedTrials = items.filter((t) => t.status === 'failed');
 
   return (
     <section className="card space-y-4">
@@ -161,6 +176,33 @@ export function WorkerLoadCard({ runId }: { runId: string }) {
           <TrialChip key={t.id} trial={t} />
         ))}
       </div>
+
+      {/* Failures, spelled out. The chip above only has room for the word
+          "failed"; a trial that died must not do so silently, so the
+          engine's error text is reproduced in full here. */}
+      {failedTrials.length > 0 && (
+        <div className="rounded-md border border-danger-200 dark:border-danger-500/30 bg-danger-50/60 dark:bg-danger-500/5 px-3 py-2.5 space-y-1.5">
+          <p className="text-xs font-medium text-danger-700 dark:text-danger-400">
+            {failedTrials.length} trial{failedTrials.length === 1 ? '' : 's'} failed
+          </p>
+          <ul className="space-y-1">
+            {failedTrials.map((t) => (
+              <li
+                key={t.id}
+                className="text-[11px] text-danger-700 dark:text-danger-400"
+              >
+                <span className="font-mono font-medium">{t.model_id}</span>
+                <span className="mx-1.5 text-danger-400" aria-hidden>
+                  ·
+                </span>
+                <span className="break-words whitespace-pre-wrap">
+                  {t.error || 'The engine recorded no error detail for this trial.'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
