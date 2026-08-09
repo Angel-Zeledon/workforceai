@@ -72,6 +72,15 @@ Maintainer goal: turn PyCaret into a visual, no-code-required ML platform per `P
 - `DEPS` — see `DECISIONS.md` (2026-07-18) for the six new optional-extra dependencies (`openpyxl`, `pyarrow`, `pyodbc`, `oracledb`, `google-cloud-bigquery`+`db-dtypes`, `snowflake-connector-python`), each lazy-imported.
 - `TESTS` — ~112 new tests; Excel/Parquet/HTTP fully verified end-to-end, MySQL/SQL Server/Oracle/Redshift/BigQuery/Snowflake verified at the query/URL-construction/DataFrame-shaping boundary (no live external database/warehouse available in this environment).
 
+## Sub-project B follow-up — `dataset_id` → `DataSource.id` resolved server-side
+
+Closes the acknowledged sub-project B workaround recorded in `STATUS.md` (2026-07-18): "client-side `dataset_id` → `DataSource.id` resolution (should move server-side — `PipelineSpecResponse` should expose `data_source_id` directly)".
+
+- `ADDED` — **`PipelineSpecResponse.data_source_id`** (`services/api/pycaret_server/api/schemas.py`, `services/api/pycaret_server/api/pipeline_specs.py`) — every route returning a `PipelineSpecResponse` (create, get, list-for-project, patch/new-version, family versions) now resolves `PipelineSpec.dataset_id` → `Dataset.data_source_id` server-side in one batched query and returns it alongside the existing `dataset_id`. `null` when the spec has no dataset or its `Dataset` row is gone. Purely additive — `dataset_id` is unchanged, so no existing consumer breaks.
+- `REMOVED` — **`apps/web/src/api/pipelineDatasetResolver.ts`** (+ its test) — the client-side workaround that resolved a `dataset_id` by reading a `localStorage` cache and, on a miss, listing every `DataSource` in the workspace and then every `Dataset` of each one until it found the owner. The `localStorage` cache and the O(data sources) fallback scan are both gone.
+- `CHANGED` — **Pipeline Studio pages read `data_source_id` straight off the spec** (`apps/web/src/pages/PipelineStudio.tsx`, `PipelineStudioList.tsx`, `apps/web/src/api/types.ts`) — `PipelineStudio` drops a whole `useQuery` (the resolver round-trip) plus its two error banners in favour of `spec.data.data_source_id`, and the profile query now keys off it directly; `PipelineStudioList` no longer has to remember the mapping at creation time. The "dataset no longer resolves" banner now reflects real server state rather than a cold local cache, so it can't false-positive in a different browser.
+- `TESTS` — 2 new backend tests (`services/api/tests/test_pipeline_specs_api.py`) covering `data_source_id` on all five `PipelineSpecResponse` routes against a real uploaded `DataSource` + `Dataset` pair, plus the `None` cases (no `dataset_id`, and a `dataset_id` with no surviving `Dataset` row); frontend tests rewired off the deleted resolver mock, with one asserting the profile fetch uses the id off the response with no extra round-trip.
+
 ---
 
 # Session — 2026-07-18 — Additional export formats (PORPUSE.md §12, sub-project E)
