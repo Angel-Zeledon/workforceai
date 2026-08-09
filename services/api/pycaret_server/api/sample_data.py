@@ -55,9 +55,7 @@ def _datasets_dir() -> Path:
         p = Path(env).expanduser().resolve()
         if (p / "index.csv").is_file():
             return p
-        raise RuntimeError(
-            f"PYCARET_SAMPLE_DATASETS_DIR={env!r} does not contain index.csv"
-        )
+        raise RuntimeError(f"PYCARET_SAMPLE_DATASETS_DIR={env!r} does not contain index.csv")
     here = Path(__file__).resolve()
     for parent in here.parents:
         cand = parent / "datasets" / "index.csv"

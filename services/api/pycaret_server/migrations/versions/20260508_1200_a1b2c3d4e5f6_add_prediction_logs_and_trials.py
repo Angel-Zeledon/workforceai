@@ -58,12 +58,8 @@ def upgrade() -> None:
         batch_op.create_index(
             batch_op.f("ix_prediction_logs_request_id"), ["request_id"], unique=False
         )
-        batch_op.create_index(
-            batch_op.f("ix_prediction_logs_status"), ["status"], unique=False
-        )
-        batch_op.create_index(
-            batch_op.f("ix_prediction_logs_user_id"), ["user_id"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_prediction_logs_status"), ["status"], unique=False)
+        batch_op.create_index(batch_op.f("ix_prediction_logs_user_id"), ["user_id"], unique=False)
         batch_op.create_index(
             batch_op.f("ix_prediction_logs_created_at"), ["created_at"], unique=False
         )
@@ -87,9 +83,7 @@ def upgrade() -> None:
     )
     with op.batch_alter_table("trials", schema=None) as batch_op:
         batch_op.create_index(batch_op.f("ix_trials_run_id"), ["run_id"], unique=False)
-        batch_op.create_index(
-            batch_op.f("ix_trials_workspace_id"), ["workspace_id"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_trials_workspace_id"), ["workspace_id"], unique=False)
         batch_op.create_index(batch_op.f("ix_trials_model_id"), ["model_id"], unique=False)
         batch_op.create_index(batch_op.f("ix_trials_rank"), ["rank"], unique=False)
         batch_op.create_index(
@@ -119,12 +113,8 @@ def upgrade() -> None:
         batch_op.create_index(
             batch_op.f("ix_model_library_workspace_id"), ["workspace_id"], unique=False
         )
-        batch_op.create_index(
-            batch_op.f("ix_model_library_task_type"), ["task_type"], unique=False
-        )
-        batch_op.create_index(
-            batch_op.f("ix_model_library_model_id"), ["model_id"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_model_library_task_type"), ["task_type"], unique=False)
+        batch_op.create_index(batch_op.f("ix_model_library_model_id"), ["model_id"], unique=False)
         batch_op.create_index(
             batch_op.f("ix_model_library_created_by"), ["created_by"], unique=False
         )

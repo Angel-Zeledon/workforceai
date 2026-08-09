@@ -309,9 +309,7 @@ class Run(UUIDMixin, TimestampMixin, Base):
     # ``queued`` while every trial is queued, ``running`` once any is
     # running, ``succeeded`` when all are terminal-OK, ``failed`` /
     # ``cancelled`` when any are in those states.
-    status: Mapped[str] = mapped_column(
-        String(32), default="queued", nullable=False, index=True
-    )
+    status: Mapped[str] = mapped_column(String(32), default="queued", nullable=False, index=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     duration_ms: Mapped[float | None] = mapped_column(Float)
@@ -334,9 +332,7 @@ class Run(UUIDMixin, TimestampMixin, Base):
     pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
 
     experiment: Mapped[Experiment] = relationship(back_populates="runs")
-    trials: Mapped[list[Trial]] = relationship(
-        back_populates="run", cascade="all, delete-orphan"
-    )
+    trials: Mapped[list[Trial]] = relationship(back_populates="run", cascade="all, delete-orphan")
     events: Mapped[list[Event]] = relationship(back_populates="run", cascade="all, delete-orphan")
     artifacts: Mapped[list[Artifact]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
@@ -867,18 +863,12 @@ class Notebook(UUIDMixin, TimestampMixin, Base):
     # Path inside the project's repo (drives Git sync layout). Defaults
     # to ``notebooks/<name>.ipynb`` when not provided.
     path: Mapped[str | None] = mapped_column(String(512))
-    kernel: Mapped[str] = mapped_column(
-        String(64), default="python3", nullable=False
-    )
+    kernel: Mapped[str] = mapped_column(String(64), default="python3", nullable=False)
     # ``file://`` or ``s3://`` URI pointing at the saved .ipynb bytes.
     object_uri: Mapped[str | None] = mapped_column(String(1024))
     description: Mapped[str | None] = mapped_column(Text)
-    last_executed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True)
-    )
-    last_modified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True)
-    )
+    last_executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_modified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     tags: Mapped[list[str] | None] = mapped_column(JSON)
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
@@ -918,9 +908,7 @@ class NotebookSession(UUIDMixin, TimestampMixin, Base):
         index=True,
     )
     # ``starting`` | ``running`` | ``stopping`` | ``stopped`` | ``failed``.
-    status: Mapped[str] = mapped_column(
-        String(16), default="starting", nullable=False, index=True
-    )
+    status: Mapped[str] = mapped_column(String(16), default="starting", nullable=False, index=True)
     # Container handle from the Docker / Kubernetes manager — opaque
     # string the manager understands. Empty for the in-memory test
     # backend used in CI.
@@ -929,13 +917,9 @@ class NotebookSession(UUIDMixin, TimestampMixin, Base):
     port: Mapped[int | None] = mapped_column(Integer)
     token: Mapped[str | None] = mapped_column(String(128))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    last_active_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True)
-    )
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    idle_timeout_seconds: Mapped[int] = mapped_column(
-        Integer, default=1800, nullable=False
-    )
+    idle_timeout_seconds: Mapped[int] = mapped_column(Integer, default=1800, nullable=False)
     # Resource caps the manager applies to the container.
     cpu_limit: Mapped[float | None] = mapped_column(Float)
     memory_mb_limit: Mapped[int | None] = mapped_column(Integer)
@@ -1017,9 +1001,7 @@ class AlertRule(UUIDMixin, TimestampMixin, Base):
     # ``metric <comparator> threshold`` over ``window_seconds``.
     comparator: Mapped[str] = mapped_column(String(8), nullable=False)
     threshold: Mapped[float] = mapped_column(Float, nullable=False)
-    window_seconds: Mapped[int] = mapped_column(
-        Integer, default=300, nullable=False
-    )
+    window_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
     # ``slack`` | ``email`` | ``webhook`` (free-form for future
     # destinations: PagerDuty, MS Teams, …).
     destination_kind: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -1058,9 +1040,7 @@ class MetricPoint(UUIDMixin, TimestampMixin, Base):
         ForeignKey("deployments.id", ondelete="CASCADE"), index=True
     )
     metric: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    ts_bucket: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
-    )
+    ts_bucket: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     value: Mapped[float] = mapped_column(Float, nullable=False)
     count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     extra: Mapped[dict | None] = mapped_column(JSON)
@@ -1091,9 +1071,7 @@ class ApprovalWorkflow(UUIDMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(16), default="pending", nullable=False, index=True
     )  # pending | approved | rejected | executed | cancelled
-    required_approvals: Mapped[int] = mapped_column(
-        Integer, default=1, nullable=False
-    )
+    required_approvals: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     # ``[{"user_id": "...", "approved_at": "...", "comment": "..."}, ...]``
     approvals: Mapped[list | None] = mapped_column(JSON)
     request_payload: Mapped[dict | None] = mapped_column(JSON)
@@ -1118,9 +1096,7 @@ class RegisteredModel(UUIDMixin, TimestampMixin, Base):
     """
 
     __tablename__ = "registered_models"
-    __table_args__ = (
-        UniqueConstraint("workspace_id", "name", name="uq_registered_model_name"),
-    )
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_registered_model_name"),)
 
     workspace_id: Mapped[str] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"),
@@ -1188,9 +1164,7 @@ class RegisteredModelVersion(UUIDMixin, TimestampMixin, Base):
     params: Mapped[dict | None] = mapped_column(JSON)
     metrics: Mapped[dict | None] = mapped_column(JSON)
     # ``staging`` | ``production`` | ``archived``.
-    status: Mapped[str] = mapped_column(
-        String(16), default="staging", nullable=False, index=True
-    )
+    status: Mapped[str] = mapped_column(String(16), default="staging", nullable=False, index=True)
     promoted_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -1221,9 +1195,7 @@ class GitRepository(UUIDMixin, TimestampMixin, Base):
     provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     # The clone URL the worker uses (``https://github.com/owner/repo``).
     url: Mapped[str] = mapped_column(String(512), nullable=False)
-    default_branch: Mapped[str] = mapped_column(
-        String(128), default="main", nullable=False
-    )
+    default_branch: Mapped[str] = mapped_column(String(128), default="main", nullable=False)
     # Subdir under which exported YAML lands (default repo root).
     path_prefix: Mapped[str | None] = mapped_column(String(256))
     # PAT or app-install credential (encrypted at rest via Secret).
@@ -1301,9 +1273,7 @@ class Secret(UUIDMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     # Discriminator so we can list "all DB passwords" or "all API keys"
     # in the secret picker. ``opaque`` covers everything else.
-    kind: Mapped[str] = mapped_column(
-        String(32), default="opaque", nullable=False, index=True
-    )
+    kind: Mapped[str] = mapped_column(String(32), default="opaque", nullable=False, index=True)
     value_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     # Stable hint for the UI ("**********xyz") without ever decrypting.
     last4: Mapped[str | None] = mapped_column(String(8))
@@ -1404,9 +1374,7 @@ class Job(UUIDMixin, TimestampMixin, Base):
     # ``dataset_refresh``, ``drift_check``, ``batch_predict`` land in
     # later phases without schema changes.
     kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
-    status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="queued", index=True
-    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued", index=True)
     # Optional FK back to the Run this Job executes. Nullable because
     # future Job kinds (drift, batch-predict) don't necessarily map 1:1
     # to a Run row.
@@ -1432,9 +1400,7 @@ class Job(UUIDMixin, TimestampMixin, Base):
     # Which queue this Job belongs to. Phase 14 uses this to route to
     # worker classes (cpu-heavy / gpu / inference); Phase 1 default is
     # always ``default``.
-    queue: Mapped[str] = mapped_column(
-        String(32), default="default", nullable=False, index=True
-    )
+    queue: Mapped[str] = mapped_column(String(32), default="default", nullable=False, index=True)
     # Optional grouping key — multiple Jobs belonging to one user click
     # share a ``correlation_id`` so logs/audits can join them.
     correlation_id: Mapped[str | None] = mapped_column(String(36), index=True)
@@ -1535,9 +1501,7 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     # Leaderboard position within the parent Run (1 = best). Cached by
     # the orchestrator after all trials in the Run finish.
     rank: Mapped[int | None] = mapped_column(Integer, index=True)
-    is_best: Mapped[bool] = mapped_column(
-        Boolean, default=False, nullable=False
-    )
+    is_best: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Per-Trial metrics + fitted-artifact pointer. Workers stamp these
     # when they finish ``create_model``.
     metrics: Mapped[dict | None] = mapped_column(JSON)

@@ -88,9 +88,7 @@ def create_rule(
     _require_access(user, db, workspace_id)
     for key in ("name", "metric", "comparator", "threshold", "destination_kind"):
         if key not in payload:
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"{key} is required"
-            )
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{key} is required")
     if payload["comparator"] not in _VALID_COMPARATORS:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -234,18 +232,14 @@ def ingest_metric(
     metric = payload.get("metric")
     value = payload.get("value")
     if not metric or value is None:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "metric + value required"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "metric + value required")
     ts = payload.get("ts")
     ts_bucket: datetime
     if ts:
         try:
             ts_bucket = datetime.fromisoformat(ts.replace("Z", "+00:00"))
         except Exception:  # noqa: BLE001
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"invalid ts {ts!r}"
-            ) from None
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid ts {ts!r}") from None
     else:
         ts_bucket = datetime.now(UTC).replace(microsecond=0, second=0)
     p = MetricPoint(
@@ -266,9 +260,7 @@ def ingest_metric(
 # ─────────────────────────────────────────────── evaluator (worker callable)
 
 
-def evaluate_rules_for_workspace(
-    db: Session, workspace_id: str
-) -> list[dict[str, Any]]:
+def evaluate_rules_for_workspace(db: Session, workspace_id: str) -> list[dict[str, Any]]:
     """Evaluate every enabled rule in a workspace; return ones that fired.
 
     Walked by the worker's ``alert_evaluate`` handler. For each rule:
@@ -297,9 +289,7 @@ def evaluate_rules_for_workspace(
         points = list(db.scalars(q).all())
         if not points:
             continue
-        agg = sum(p.value * p.count for p in points) / max(
-            sum(p.count for p in points), 1
-        )
+        agg = sum(p.value * p.count for p in points) / max(sum(p.count for p in points), 1)
         if _comparator_trips(agg, r.comparator, r.threshold):
             # Dedup: if last_fired_at is within the same window, skip.
             if r.last_fired_at and r.last_fired_at >= window_start:

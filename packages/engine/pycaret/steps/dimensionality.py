@@ -53,11 +53,7 @@ class LowVarianceRemovalStep(TransformStep):
 
     @classmethod
     def param_schema(cls) -> list[ParameterCard]:
-        return [
-            ParameterCard(
-                name="threshold", kind=ParameterKind.FLOAT, default=0.0, minimum=0.0
-            )
-        ]
+        return [ParameterCard(name="threshold", kind=ParameterKind.FLOAT, default=0.0, minimum=0.0)]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> VarianceThreshold:

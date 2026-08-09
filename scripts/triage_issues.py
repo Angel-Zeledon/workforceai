@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 IN_PATH = ROOT / "docs" / "revamp" / "github_issues" / "open_issues_raw.json"
@@ -41,29 +41,68 @@ OUT_JSON = ROOT / "docs" / "revamp" / "github_issues" / "triage.json"
 # Any issue mentioning these features is "out_of_scope" — we deliberately
 # removed the feature in 4.0, so the issue is no longer actionable.
 OUT_OF_SCOPE_KEYWORDS = [
-    r"\bmlflow\b", r"\bcomet\b", r"\bwandb\b", r"\bdagshub\b",
-    r"\bfugue\b", r"\bdask\b", r"\bray[\s_/-]+tune\b", r"\bray\s*\[tune\]", r"\btune[_-]sklearn\b",
-    r"\byellowbrick\b", r"\bmljar\b", r"\bscikit[_-]plot\b", r"\bschemdraw\b",
+    r"\bmlflow\b",
+    r"\bcomet\b",
+    r"\bwandb\b",
+    r"\bdagshub\b",
+    r"\bfugue\b",
+    r"\bdask\b",
+    r"\bray[\s_/-]+tune\b",
+    r"\bray\s*\[tune\]",
+    r"\btune[_-]sklearn\b",
+    r"\byellowbrick\b",
+    r"\bmljar\b",
+    r"\bscikit[_-]plot\b",
+    r"\bschemdraw\b",
     r"\bplotly[_-]resampler\b",
     r"\bevidently\b",
-    r"\bfairlearn\b", r"\bcheck_fairness\b", r"\bcheck_drift\b",
-    r"\bydata[_-]profiling\b", r"\beda\b.*profile", r"pandas[_-]profiling",
-    r"\bexplainerdashboard\b", r"\bdashboard\(\)", r"\.dashboard\b",
-    r"\bgradio\b", r"\bcreate_app\b", r"\bcreate_api\b", r"\bcreate_docker\b",
-    r"\bboto3\b", r"\baws[_\s]s3\b", r"deploy_model.*s3",
-    r"\bm2cgen\b", r"\bconvert_model\b",
-    r"scikit[_-]learn[_-]intelex\b", r"\bsklearnex\b", r"\bdaal4py\b",
+    r"\bfairlearn\b",
+    r"\bcheck_fairness\b",
+    r"\bcheck_drift\b",
+    r"\bydata[_-]profiling\b",
+    r"\beda\b.*profile",
+    r"pandas[_-]profiling",
+    r"\bexplainerdashboard\b",
+    r"\bdashboard\(\)",
+    r"\.dashboard\b",
+    r"\bgradio\b",
+    r"\bcreate_app\b",
+    r"\bcreate_api\b",
+    r"\bcreate_docker\b",
+    r"\bboto3\b",
+    r"\baws[_\s]s3\b",
+    r"deploy_model.*s3",
+    r"\bm2cgen\b",
+    r"\bconvert_model\b",
+    r"scikit[_-]learn[_-]intelex\b",
+    r"\bsklearnex\b",
+    r"\bdaal4py\b",
 ]
 
 # Features that are KEPT in 4.0 — but the area name correlates with "still relevant"
 KEPT_AREAS = [
-    r"\bsetup\b", r"\bcompare_models\b", r"\bcreate_model\b", r"\btune_model\b",
-    r"\bensemble_model\b", r"\bblend_models\b", r"\bstack_models\b",
-    r"\bcalibrate_model\b", r"\bpredict_model\b", r"\bsave_model\b",
-    r"\bload_model\b", r"\bfinalize_model\b",
-    r"\bpreprocess\b", r"\bencoding\b", r"\bimputation\b",
-    r"\bpipeline\b", r"\bmodel registry\b",
-    r"\bclassification\b", r"\bregression\b", r"\bclustering\b", r"\banomaly\b", r"\btime[_-]series\b",
+    r"\bsetup\b",
+    r"\bcompare_models\b",
+    r"\bcreate_model\b",
+    r"\btune_model\b",
+    r"\bensemble_model\b",
+    r"\bblend_models\b",
+    r"\bstack_models\b",
+    r"\bcalibrate_model\b",
+    r"\bpredict_model\b",
+    r"\bsave_model\b",
+    r"\bload_model\b",
+    r"\bfinalize_model\b",
+    r"\bpreprocess\b",
+    r"\bencoding\b",
+    r"\bimputation\b",
+    r"\bpipeline\b",
+    r"\bmodel registry\b",
+    r"\bclassification\b",
+    r"\bregression\b",
+    r"\bclustering\b",
+    r"\banomaly\b",
+    r"\btime[_-]series\b",
 ]
 
 FIXED_IN_4_HINTS = [
@@ -74,15 +113,18 @@ FIXED_IN_4_HINTS = [
     r"pandas\s*2\.[2-9]",
     r"python\s*3\.1[2-9]",
     r"distutils",
-    r"np\.NaN", r"np\.product",
+    r"np\.NaN",
+    r"np\.product",
     r"ValueError:.*_check_reg_targets",
     # Tech-debt problems the revamp resolved
-    r"bulky", r"too many dependencies", r"installation size",
+    r"bulky",
+    r"too many dependencies",
+    r"installation size",
     r"takes forever to install",
 ]
 
 # Older than this and no update since this date → stale
-STALE_DATE_CUTOFF = datetime(2023, 1, 1, tzinfo=timezone.utc)
+STALE_DATE_CUTOFF = datetime(2023, 1, 1, tzinfo=UTC)
 
 
 # -----------------------------------------------------------------------------
@@ -92,19 +134,19 @@ def _parse_iso(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def _labels(issue: Dict[str, Any]) -> List[str]:
-    return [l["name"] for l in issue.get("labels", [])]
+def _labels(issue: dict[str, Any]) -> list[str]:
+    return [label["name"] for label in issue.get("labels", [])]
 
 
-def _title(issue: Dict[str, Any]) -> str:
+def _title(issue: dict[str, Any]) -> str:
     return (issue.get("title") or "").lower()
 
 
-def _body(issue: Dict[str, Any]) -> str:
+def _body(issue: dict[str, Any]) -> str:
     return (issue.get("body") or "").lower()
 
 
-def _regex_any(patterns: List[str], text: str) -> List[str]:
+def _regex_any(patterns: list[str], text: str) -> list[str]:
     hits = []
     for p in patterns:
         if re.search(p, text, flags=re.IGNORECASE):
@@ -118,7 +160,7 @@ def _looks_like_pip_dump(body: str) -> bool:
     return len(re.findall(r"^\s*[a-zA-Z0-9_\-\.]+\s*==\s*[0-9]", body, re.M)) >= 5
 
 
-def classify(issue: Dict[str, Any]) -> Dict[str, Any]:
+def classify(issue: dict[str, Any]) -> dict[str, Any]:
     labels = _labels(issue)
     title = _title(issue)
     body = _body(issue)
@@ -171,7 +213,7 @@ def main() -> None:
         raw = json.load(f)
 
     triaged = [classify(i) for i in raw]
-    buckets: Dict[str, List[Dict[str, Any]]] = {}
+    buckets: dict[str, list[dict[str, Any]]] = {}
     for t in triaged:
         buckets.setdefault(t["bucket"], []).append(t)
 
@@ -181,7 +223,9 @@ def main() -> None:
 
     # Write JSON (full)
     with OUT_JSON.open("w", encoding="utf-8") as f:
-        json.dump({"counts": {k: len(v) for k, v in buckets.items()}, "buckets": buckets}, f, indent=2)
+        json.dump(
+            {"counts": {k: len(v) for k, v in buckets.items()}, "buckets": buckets}, f, indent=2
+        )
 
     # Write human-readable MD summary
     order = [
@@ -193,21 +237,21 @@ def main() -> None:
     ]
     total = len(triaged)
     with OUT_MD.open("w", encoding="utf-8") as f:
-        f.write(f"# PyCaret 4.0 — Open-issue triage\n\n")
-        f.write(f"*Auto-generated from `open_issues_raw.json` by `scripts/triage_issues.py`.*\n\n")
+        f.write("# PyCaret 4.0 — Open-issue triage\n\n")
+        f.write("*Auto-generated from `open_issues_raw.json` by `scripts/triage_issues.py`.*\n\n")
         f.write(f"Total open issues: **{total}**. Triage buckets:\n\n")
         f.write("| Bucket | Count | % | Suggested action |\n")
         f.write("|---|---:|---:|---|\n")
         actions = {
             "fixed_in_4_0": "Close with pointer to `release_notes_pycaret4.md` and the 4.0 release announcement.",
             "out_of_scope": "Close with pointer to `KILL_LIST.md`. Optionally tag `wontfix-in-core` and leave for a community-maintained `pycaret-extras` repo.",
-            "stale": "Reopener ping: \"Does this still reproduce on PyCaret 4.0?\" Auto-close after 30 days of silence.",
+            "stale": 'Reopener ping: "Does this still reproduce on PyCaret 4.0?" Auto-close after 30 days of silence.',
             "still_relevant_bug": "Label `4.0-candidate`. Triage into Phase 5 repair queue.",
             "still_relevant_enhancement": "Label `4.0-candidate`. Decide per-issue whether to accept, defer to 4.1+, or close.",
         }
         for b in order:
             c = len(buckets.get(b, []))
-            f.write(f"| `{b}` | {c} | {c/total:.0%} | {actions[b]} |\n")
+            f.write(f"| `{b}` | {c} | {c / total:.0%} | {actions[b]} |\n")
         f.write("\n---\n\n")
 
         for b in order:
@@ -222,8 +266,10 @@ def main() -> None:
             for t in items:
                 title = t["title"].replace("|", "\\|")
                 lbl = ", ".join(t["labels"]) if t["labels"] else ""
-                f.write(f"| [#{t['number']}](https://github.com/pycaret/pycaret/issues/{t['number']}) "
-                        f"| {title} | {lbl} | {t['updated']} | {t['reason']} |\n")
+                f.write(
+                    f"| [#{t['number']}](https://github.com/pycaret/pycaret/issues/{t['number']}) "
+                    f"| {title} | {lbl} | {t['updated']} | {t['reason']} |\n"
+                )
             f.write("\n")
 
     print(f"wrote {OUT_JSON}")
@@ -231,7 +277,7 @@ def main() -> None:
     print()
     for b in order:
         c = len(buckets.get(b, []))
-        print(f"  {b:32s} {c:4d}  ({c/total:.0%})")
+        print(f"  {b:32s} {c:4d}  ({c / total:.0%})")
 
 
 if __name__ == "__main__":

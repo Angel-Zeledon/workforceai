@@ -13,7 +13,6 @@ Three concerns wired in this slice:
 
 from __future__ import annotations
 
-import io
 from collections.abc import Generator
 
 import pytest
@@ -21,7 +20,6 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
 
 # ---------------------------------------------------------------- fixtures
 
@@ -213,9 +211,7 @@ def test_llm_settings_api_key_stored_encrypted(client: TestClient) -> None:
 # ====================================================== prediction logs
 
 
-def _full_compare_promote_deploy(
-    client: TestClient, headers: dict
-) -> tuple[str, str, str, str]:
+def _full_compare_promote_deploy(client: TestClient, headers: dict) -> tuple[str, str, str, str]:
     """Train on iris → promote → deploy. Returns (ws_id, deployment_id, slug, run_id)."""
     ws_id, exp_id = _make_classification_experiment(client, headers)
 
@@ -253,7 +249,12 @@ def test_prediction_log_written_on_success(client: TestClient) -> None:
     ws_id, dep_id, slug, _ = _full_compare_promote_deploy(client, headers)
 
     rows = [
-        {"sepal length (cm)": 5.1, "sepal width (cm)": 3.5, "petal length (cm)": 1.4, "petal width (cm)": 0.2}
+        {
+            "sepal length (cm)": 5.1,
+            "sepal width (cm)": 3.5,
+            "petal length (cm)": 1.4,
+            "petal width (cm)": 0.2,
+        }
     ]
     r = client.post(
         f"/api/v1/deployments/{slug}/predict",
@@ -310,7 +311,12 @@ def test_prediction_logs_pagination(client: TestClient) -> None:
     _, dep_id, slug, _ = _full_compare_promote_deploy(client, headers)
 
     rows = [
-        {"sepal length (cm)": 5.0, "sepal width (cm)": 3.5, "petal length (cm)": 1.3, "petal width (cm)": 0.2}
+        {
+            "sepal length (cm)": 5.0,
+            "sepal width (cm)": 3.5,
+            "petal length (cm)": 1.3,
+            "petal width (cm)": 0.2,
+        }
     ]
     for _ in range(3):
         r = client.post(

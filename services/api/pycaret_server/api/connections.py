@@ -16,8 +16,6 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-_log = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,12 +26,14 @@ from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import get_driver, list_kinds
 from pycaret_server.db import (
     Connection,
-    DataSource,
     Dataset,
+    DataSource,
     Lineage,
     Secret,
     get_db,
 )
+
+_log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["data-catalog"])
 
@@ -61,9 +61,7 @@ def list_secrets(
 ) -> list[dict]:
     _require_access(user, db, workspace_id)
     rows = db.scalars(
-        select(Secret)
-        .where(Secret.workspace_id == workspace_id)
-        .order_by(Secret.created_at.desc())
+        select(Secret).where(Secret.workspace_id == workspace_id).order_by(Secret.created_at.desc())
     ).all()
     return [_serialise_secret(s) for s in rows]
 
@@ -220,9 +218,7 @@ def list_connection_tables(
                 secret_value = None
     driver = get_driver(c.kind)
     try:
-        tables = driver.list_tables(
-            config=dict(c.config or {}), secret_value=secret_value
-        )
+        tables = driver.list_tables(config=dict(c.config or {}), secret_value=secret_value)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -518,9 +514,7 @@ def list_lineage(
     by_id = {e.id: e for e in edges}
     return {
         "edges": [_serialise_edge(e) for e in by_id.values()],
-        "nodes": [
-            {"kind": kind, "id": ident} for kind, ident in sorted(seen_nodes)
-        ],
+        "nodes": [{"kind": kind, "id": ident} for kind, ident in sorted(seen_nodes)],
     }
 
 
@@ -600,8 +594,7 @@ def record_lineage(
     except Exception as exc:  # noqa: BLE001
         db.rollback()
         _log.warning(
-            "lineage write failed (swallowed): "
-            "workspace_id=%s edge=%s:%s -[%s]-> %s:%s err=%s: %s",
+            "lineage write failed (swallowed): workspace_id=%s edge=%s:%s -[%s]-> %s:%s err=%s: %s",
             workspace_id,
             source_kind,
             source_id,

@@ -18,10 +18,10 @@ if TYPE_CHECKING:
 
 
 _lock = threading.Lock()
-_singleton: "ObjectStore | None" = None
+_singleton: ObjectStore | None = None
 
 
-def get_object_store() -> "ObjectStore":
+def get_object_store() -> ObjectStore:
     """Return the process-wide ObjectStore singleton.
 
     Resolved from ``PYCARET_STORAGE_BACKEND`` on first call. Subsequent
@@ -47,8 +47,7 @@ def get_object_store() -> "ObjectStore":
             )
         else:
             raise RuntimeError(
-                f"unknown PYCARET_STORAGE_BACKEND={backend!r}; "
-                "expected 'local' | 's3' | 'minio'"
+                f"unknown PYCARET_STORAGE_BACKEND={backend!r}; expected 'local' | 's3' | 'minio'"
             )
         return _singleton
 

@@ -22,7 +22,6 @@ migration. Existing deployments keep working via the legacy
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -35,8 +34,6 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
     RegisteredModel,
     RegisteredModelVersion,
-    Run,
-    Trial,
     get_db,
 )
 
@@ -122,12 +119,15 @@ def create_model(
     name = payload.get("name")
     if not name or not isinstance(name, str):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
-    if db.scalar(
-        select(RegisteredModel).where(
-            RegisteredModel.workspace_id == workspace_id,
-            RegisteredModel.name == name,
+    if (
+        db.scalar(
+            select(RegisteredModel).where(
+                RegisteredModel.workspace_id == workspace_id,
+                RegisteredModel.name == name,
+            )
         )
-    ) is not None:
+        is not None
+    ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"registered model {name!r} already exists in workspace",
@@ -213,9 +213,7 @@ def list_versions(
 #
 
 
-@router.post(
-    "/registered-models/{model_id}/versions/{version_id}/promote"
-)
+@router.post("/registered-models/{model_id}/versions/{version_id}/promote")
 def set_version_status(
     model_id: str,
     version_id: str,
@@ -334,9 +332,7 @@ def request_promotion(
     }
 
 
-@router.post(
-    "/registered-models/{model_id}/versions/{version_id}/rollback"
-)
+@router.post("/registered-models/{model_id}/versions/{version_id}/rollback")
 def rollback_to_version(
     model_id: str,
     version_id: str,

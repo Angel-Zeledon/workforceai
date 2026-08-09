@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
 _log = logging.getLogger(__name__)
@@ -64,9 +64,7 @@ def ensure_schema(engine: Engine, *, dev_auto_migrate: bool = True) -> None:
         # created.
         revision, is_head = _detect_revision(insp)
         if is_head:
-            _log.info(
-                "Legacy DB schema already matches alembic head — stamping head."
-            )
+            _log.info("Legacy DB schema already matches alembic head — stamping head.")
             _run_alembic("stamp", "head", url=str(engine.url))
             return
         _log.warning(
@@ -112,9 +110,7 @@ def _detect_revision(insp) -> tuple[str, bool]:
             trial_cols = set()
         try:
             run_cols = (
-                {c["name"] for c in insp.get_columns("runs")}
-                if insp.has_table("runs")
-                else set()
+                {c["name"] for c in insp.get_columns("runs")} if insp.has_table("runs") else set()
             )
         except Exception:  # noqa: BLE001
             run_cols = set()

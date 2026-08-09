@@ -9,9 +9,6 @@ should we fan out to" decision.
 
 from __future__ import annotations
 
-from typing import Any
-
-
 # Default model lists per task. Mirrors the engine's compare_models
 # defaults, trimmed to algorithms that are guaranteed to work without
 # optional packages (no xgboost / lightgbm / catboost unless the user

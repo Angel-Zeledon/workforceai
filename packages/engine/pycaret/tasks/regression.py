@@ -100,12 +100,8 @@ class RegressionExperiment(SupervisedExperiment):
             "prediction_error": lambda **kw: rp.prediction_error(
                 estimator, self.X_test, self.y_test, **kw
             ),
-            "error": lambda **kw: rp.prediction_error(
-                estimator, self.X_test, self.y_test, **kw
-            ),
-            "learning": lambda **kw: rp.learning_curve(
-                estimator, self.X_train, self.y_train, **kw
-            ),
+            "error": lambda **kw: rp.prediction_error(estimator, self.X_test, self.y_test, **kw),
+            "learning": lambda **kw: rp.learning_curve(estimator, self.X_train, self.y_train, **kw),
             "learning_curve": lambda **kw: rp.learning_curve(
                 estimator, self.X_train, self.y_train, **kw
             ),

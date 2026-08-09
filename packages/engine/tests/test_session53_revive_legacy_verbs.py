@@ -22,7 +22,6 @@ import importlib.util
 import pandas as pd
 import pytest
 
-
 _HAS_SHAP = importlib.util.find_spec("shap") is not None
 _HAS_STATSMODELS = importlib.util.find_spec("statsmodels") is not None
 _HAS_SKTIME = importlib.util.find_spec("sktime") is not None
@@ -87,10 +86,9 @@ def test_get_leaderboard_raises_before_compare_models():
 @pytest.mark.slow
 def test_automl_returns_tuned_pipeline():
     """``automl()`` runs compare → tune and returns a fitted Pipeline."""
-    from sklearn.pipeline import Pipeline
-
     import pycaret.datasets
     from pycaret.tasks import ClassificationExperiment
+    from sklearn.pipeline import Pipeline
 
     df = pycaret.datasets.get_data("juice", verbose=False)
     exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
@@ -140,9 +138,8 @@ def test_automl_respects_optimize_metric():
 @pytest.mark.skipif(not _HAS_SHAP, reason="shap not installed (optional extra)")
 def test_interpret_model_returns_shap_explanation():
     """With shap installed, ``interpret_model`` returns a shap.Explanation."""
-    import shap
-
     import pycaret.datasets
+    import shap
     from pycaret.tasks import ClassificationExperiment
 
     df = pycaret.datasets.get_data("juice", verbose=False)

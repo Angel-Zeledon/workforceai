@@ -84,9 +84,10 @@ Universal rules (from [`AGENTS.md`](AGENTS.md)):
 
 ### 4. Code style
 
-- **Python:** `ruff` enforces formatting + import order. Run `uv run --with ruff ruff check packages/engine services/api --fix` before committing.
+- **Python:** `ruff` enforces formatting + import order. `uv run ruff check . && uv run ruff format --check .` is green repo-wide — keep it that way. Run `uv run ruff check . --fix && uv run ruff format .` before committing.
 - **TypeScript:** ESLint flat config, `--max-warnings 0`. Run `cd apps/web && npm run lint` before committing.
 - **No upper-bound version pins** on NumPy, pandas, scipy, sklearn, joblib.
+- **Skip the format-only commits in blame:** run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone. Add a revision to that file only if it is a whole-tree mechanical reformat.
 
 ### 5. Tests
 

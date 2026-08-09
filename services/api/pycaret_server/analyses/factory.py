@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import pandas as pd
 
@@ -24,7 +25,6 @@ from pycaret_server.analyses.procedures import (
     run_prophet,
     run_ttest,
 )
-
 
 ProcedureFn = Callable[[pd.DataFrame, dict[str, Any]], AnalysisResult]
 
@@ -50,12 +50,8 @@ def list_kinds() -> list[str]:
     return sorted(_PROCEDURES)
 
 
-def run_analysis(
-    kind: str, df: pd.DataFrame, params: dict[str, Any]
-) -> AnalysisResult:
+def run_analysis(kind: str, df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     fn = _PROCEDURES.get(kind)
     if fn is None:
-        raise AnalysisProcedureError(
-            f"unknown analysis kind {kind!r}; available: {list_kinds()}"
-        )
+        raise AnalysisProcedureError(f"unknown analysis kind {kind!r}; available: {list_kinds()}")
     return fn(df, params)

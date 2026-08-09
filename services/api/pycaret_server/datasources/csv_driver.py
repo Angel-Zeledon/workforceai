@@ -28,14 +28,15 @@ class CsvUploadDriver(DatasourceDriver):
 
         uri = config.get("path") or config.get("stored_path") or config.get("uri")
         if not uri:
-            raise DatasourceDriverError(
-                "csv_upload config missing 'path' / 'stored_path' / 'uri'"
-            )
+            raise DatasourceDriverError("csv_upload config missing 'path' / 'stored_path' / 'uri'")
         store = get_object_store()
         return store.get_bytes(uri)
 
     def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None  # noqa: ARG002
+        self,
+        *,
+        config: dict[str, Any],
+        secret_value: str | None,  # noqa: ARG002
     ) -> tuple[bool, str | None]:
         try:
             self._read_bytes(config)
@@ -44,7 +45,10 @@ class CsvUploadDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(
-        self, *, config: dict[str, Any], secret_value: str | None  # noqa: ARG002
+        self,
+        *,
+        config: dict[str, Any],
+        secret_value: str | None,  # noqa: ARG002
     ) -> list[str]:
         # A CSV upload is one logical "table" — the file itself.
         return [str(config.get("name") or config.get("path") or "csv")]
@@ -77,9 +81,7 @@ class CsvUploadDriver(DatasourceDriver):
             columns=columns,
             row_count=int(len(df)),
             byte_count=len(blob),
-            sample_rows=[
-                {k: _jsonable(v) for k, v in row.items()} for row in sample_df
-            ],
+            sample_rows=[{k: _jsonable(v) for k, v in row.items()} for row in sample_df],
         )
 
     def read_full(

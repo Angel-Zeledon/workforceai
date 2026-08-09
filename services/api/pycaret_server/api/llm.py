@@ -210,9 +210,7 @@ def clear_settings(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_admin(user, db, workspace_id)
     rows = db.scalars(
-        select(LLMProviderSetting).where(
-            LLMProviderSetting.workspace_id == workspace_id
-        )
+        select(LLMProviderSetting).where(LLMProviderSetting.workspace_id == workspace_id)
     ).all()
     for row in rows:
         db.delete(row)

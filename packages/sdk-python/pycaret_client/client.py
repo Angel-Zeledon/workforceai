@@ -36,7 +36,7 @@ class ControlPlaneError(RuntimeError):
 class _Endpoint:
     """Helper base — owns a back-reference to the ControlPlane parent."""
 
-    def __init__(self, cp: "ControlPlane") -> None:
+    def __init__(self, cp: ControlPlane) -> None:
         self._cp = cp
 
 
@@ -178,9 +178,7 @@ class _Deployments(_Endpoint):
             json={"endpoint_slug": endpoint_slug, "auth_mode": auth_mode},
         )
 
-    def predict(
-        self, *, endpoint_slug: str, rows: list[dict]
-    ) -> dict:
+    def predict(self, *, endpoint_slug: str, rows: list[dict]) -> dict:
         return self._cp._post(
             f"/deployments/{endpoint_slug}/predict",
             json={"rows": rows},
@@ -203,9 +201,7 @@ class _Deployments(_Endpoint):
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if status_filter:
             params["status_filter"] = status_filter
-        return self._cp._get(
-            f"/deployments/{deployment_id}/prediction-logs", params=params
-        )
+        return self._cp._get(f"/deployments/{deployment_id}/prediction-logs", params=params)
 
 
 class _Schedules(_Endpoint):
@@ -271,9 +267,7 @@ class _Webhooks(_Endpoint):
 class _Templates(_Endpoint):
     def list(self, workspace_id: str, *, task: str | None = None) -> dict:
         params = {"task": task} if task else None
-        return self._cp._get(
-            f"/workspaces/{workspace_id}/experiment-templates", params=params
-        )
+        return self._cp._get(f"/workspaces/{workspace_id}/experiment-templates", params=params)
 
     def create(
         self,
@@ -292,17 +286,13 @@ class _Templates(_Endpoint):
             "description": description,
             "plan_params": plan_params,
         }
-        return self._cp._post(
-            f"/workspaces/{workspace_id}/experiment-templates", json=body
-        )
+        return self._cp._post(f"/workspaces/{workspace_id}/experiment-templates", json=body)
 
 
 class _ModelLibrary(_Endpoint):
     def list(self, workspace_id: str, *, task: str | None = None) -> dict:
         params = {"task": task} if task else None
-        return self._cp._get(
-            f"/workspaces/{workspace_id}/model-library", params=params
-        )
+        return self._cp._get(f"/workspaces/{workspace_id}/model-library", params=params)
 
     def patch(
         self,
@@ -317,9 +307,7 @@ class _ModelLibrary(_Endpoint):
             body["enabled"] = enabled
         if custom_params is not None:
             body["custom_params"] = custom_params
-        return self._cp._patch(
-            f"/workspaces/{workspace_id}/model-library/{row_id}", json=body
-        )
+        return self._cp._patch(f"/workspaces/{workspace_id}/model-library/{row_id}", json=body)
 
 
 class ControlPlane:
@@ -362,7 +350,7 @@ class ControlPlane:
         email: str,
         password: str,
         timeout: float = 30.0,
-    ) -> "ControlPlane":
+    ) -> ControlPlane:
         """Construct + log in via /auth/login. Returns an authed client."""
         cp = cls(base_url, timeout=timeout)
         tokens = cp.auth.login(email=email, password=password)
@@ -408,9 +396,7 @@ class ControlPlane:
             )
         )
 
-    def _post(
-        self, path: str, *, json: Any = None, authed: bool = True
-    ) -> Any:
+    def _post(self, path: str, *, json: Any = None, authed: bool = True) -> Any:
         return self._check(
             self._session.post(
                 self.base_url + path,

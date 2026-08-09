@@ -69,6 +69,7 @@ def _migrate(args: argparse.Namespace) -> int:
             )
             return 2
         from pathlib import Path
+
         from sqlalchemy.engine import make_url
 
         sa_url = make_url(url)

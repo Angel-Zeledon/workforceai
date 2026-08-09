@@ -93,7 +93,8 @@ def _headers(tok: dict) -> dict:
 
 
 def test_gpu_detection_via_env_override(monkeypatch) -> None:
-    from pycaret_server.runtime import detect_gpus, reset_for_tests as reset
+    from pycaret_server.runtime import detect_gpus
+    from pycaret_server.runtime import reset_for_tests as reset
 
     reset()
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0,1")
@@ -105,7 +106,8 @@ def test_gpu_detection_via_env_override(monkeypatch) -> None:
 
 
 def test_gpu_detection_env_empty_means_none(monkeypatch) -> None:
-    from pycaret_server.runtime import detect_gpus, reset_for_tests as reset
+    from pycaret_server.runtime import detect_gpus
+    from pycaret_server.runtime import reset_for_tests as reset
 
     reset()
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
@@ -133,9 +135,7 @@ def _stub_executor(monkeypatch) -> None:
     monkeypatch.setattr(_dispatch_mod, "get_orchestrator", lambda: _StubOrch(), raising=False)
 
 
-def test_dispatcher_routes_use_gpu_to_gpu_queue(
-    client: TestClient, _stub_executor: None
-) -> None:
+def test_dispatcher_routes_use_gpu_to_gpu_queue(client: TestClient, _stub_executor: None) -> None:
     """A compare Run with ``use_gpu=True`` lands every Trial-Job on the
     ``gpu`` queue + stamps ``requested_resources.gpu=1``."""
     from pycaret_server.db import Job, get_session
@@ -180,18 +180,14 @@ def test_dispatcher_routes_use_gpu_to_gpu_queue(
     # Don't wait_for — the workers might or might not actually run on
     # this CI box. We only care about *dispatch-time* routing.
     with get_session() as s:
-        jobs = s.scalars(
-            select(Job).where(Job.run_id == run_id, Job.kind == "trial")
-        ).all()
+        jobs = s.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
     assert len(jobs) == 2
     for j in jobs:
         assert j.queue == "gpu", f"expected gpu queue, got {j.queue!r}"
         assert (j.requested_resources or {}).get("gpu") == 1
 
 
-def test_dispatcher_defaults_to_default_queue(
-    client: TestClient, _stub_executor: None
-) -> None:
+def test_dispatcher_defaults_to_default_queue(client: TestClient, _stub_executor: None) -> None:
     """Without ``use_gpu`` Trial-Jobs land on the default queue."""
     from pycaret_server.db import Job, get_session
 
@@ -225,9 +221,7 @@ def test_dispatcher_defaults_to_default_queue(
     )
     run_id = submit.json()["id"]
     with get_session() as s:
-        jobs = s.scalars(
-            select(Job).where(Job.run_id == run_id, Job.kind == "trial")
-        ).all()
+        jobs = s.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
     for j in jobs:
         assert j.queue == "default"
         # No resource ask on default queue.

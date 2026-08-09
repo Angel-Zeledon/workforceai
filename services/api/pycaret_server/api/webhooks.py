@@ -31,7 +31,6 @@ from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.db import WebhookSubscription, get_db
-from pycaret_server.webhooks import fire_event
 
 router = APIRouter(tags=["webhooks"])
 
@@ -127,9 +126,7 @@ def create_webhook(
 ) -> WebhookRead:
     _require_admin(user, db, workspace_id)
     if not payload.event_types:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "event_types must be non-empty"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "event_types must be non-empty")
     _validate_events(payload.event_types)
 
     row = WebhookSubscription(
@@ -189,9 +186,7 @@ def patch_webhook(
     return _serialise(row)
 
 
-@router.delete(
-    "/webhooks/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/webhooks/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_webhook(
     webhook_id: str,
     user: CurrentUser,

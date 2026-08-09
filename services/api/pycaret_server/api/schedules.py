@@ -50,9 +50,7 @@ class ScheduleCreate(BaseModel):
     kind: str
     target_id: str
     schedule: dict[str, Any] = Field(
-        description=(
-            'One of: {"interval_seconds": int} or {"cron": "0 */6 * * *"} (UTC).'
-        )
+        description=('One of: {"interval_seconds": int} or {"cron": "0 */6 * * *"} (UTC).')
     )
     spec: dict[str, Any] | None = None
     enabled: bool = True
@@ -94,9 +92,7 @@ def _serialise(row: ScheduledJob) -> ScheduleRead:
     )
 
 
-def _validate_target(
-    db: Session, kind: str, target_id: str, workspace_id: str
-) -> None:
+def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) -> None:
     if kind == "drift_monitor":
         d = db.get(Deployment, target_id)
         if d is None or d.workspace_id != workspace_id:
@@ -150,9 +146,7 @@ def _validate_target(
 
 def _validate_schedule(schedule: dict[str, Any]) -> None:
     if not isinstance(schedule, dict):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "schedule must be an object"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "schedule must be an object")
     if "interval_seconds" in schedule:
         try:
             n = int(schedule["interval_seconds"])
@@ -269,9 +263,7 @@ def patch_schedule(
     return _serialise(row)
 
 
-@router.delete(
-    "/schedules/{job_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/schedules/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_schedule(
     job_id: str,
     user: CurrentUser,

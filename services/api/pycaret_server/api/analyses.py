@@ -69,9 +69,7 @@ def _analysis_access(analysis_id: str, user, db: Session) -> Analysis:
     return a
 
 
-def _resolve_df(
-    db: Session, data_source_id: str | None, inline_csv: str | None
-) -> pd.DataFrame:
+def _resolve_df(db: Session, data_source_id: str | None, inline_csv: str | None) -> pd.DataFrame:
     """Load the DataFrame for an analysis run.
 
     Prefers ``inline_csv`` (raw CSV text in the request) for quick
@@ -149,9 +147,7 @@ def create_analysis(
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "name + kind required"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name + kind required")
     if kind not in list_kinds():
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -201,9 +197,7 @@ def patch_analysis(
     return _serialise(a)
 
 
-@router.delete(
-    "/analyses/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/analyses/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_analysis(
     analysis_id: str,
     user: CurrentUser,

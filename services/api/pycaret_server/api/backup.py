@@ -82,9 +82,7 @@ def create_backup(
     return StreamingResponse(
         buf,
         media_type="application/gzip",
-        headers={
-            "Content-Disposition": 'attachment; filename="pycaret-backup.tar.gz"'
-        },
+        headers={"Content-Disposition": 'attachment; filename="pycaret-backup.tar.gz"'},
     )
 
 
@@ -92,8 +90,8 @@ def create_backup(
 def restore_backup(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-    file: UploadFile = File(...),
-    confirm: bool = Form(False),
+    file: Annotated[UploadFile, File()],
+    confirm: Annotated[bool, Form()] = False,
 ) -> dict:
     """Wipe the DB + artifact dir and reload from the uploaded tarball."""
     _require_superuser(user)
@@ -195,6 +193,5 @@ def _has_real_data(db: Session) -> bool:
 
     "Fresh" = exactly one user (the bootstrap superuser) and one workspace.
     """
-    user_count = int(db.scalar(select(User).limit(2)) is not None)  # noqa: F841 — quick existence
     n_users = int(db.scalar(select(__import__("sqlalchemy").func.count()).select_from(User)) or 0)
     return n_users > 1

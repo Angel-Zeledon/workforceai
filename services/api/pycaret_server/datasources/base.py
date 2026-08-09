@@ -43,9 +43,7 @@ class DatasourceDriver(Protocol):
     ) -> tuple[bool, str | None]:
         """Return (ok, error_message)."""
 
-    def list_tables(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> list[str]:
+    def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         """List addressable objects (tables, views, files) for the connection.
 
         CSV drivers return a single-item list (the file). DB drivers return

@@ -27,7 +27,6 @@ from pycaret_server.analyses.base import (
     AnalysisResult,
 )
 
-
 # ─────────────────────────────────────────── helpers
 
 
@@ -40,9 +39,7 @@ def _require_column(df: pd.DataFrame, col: str, role: str) -> pd.Series:
 def _coerce_numeric(s: pd.Series, col: str) -> pd.Series:
     out = pd.to_numeric(s, errors="coerce").dropna()
     if out.empty:
-        raise AnalysisProcedureError(
-            f"column {col!r} has no numeric values after coercion"
-        )
+        raise AnalysisProcedureError(f"column {col!r} has no numeric values after coercion")
     return out
 
 
@@ -122,8 +119,18 @@ def run_ttest(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
         ci_low=diff - z * se,
         ci_high=diff + z * se,
         table=[
-            {"group": str(groups[0]), "n": int(len(a)), "mean": float(a.mean()), "std": float(a.std(ddof=1))},
-            {"group": str(groups[1]), "n": int(len(b)), "mean": float(b.mean()), "std": float(b.std(ddof=1))},
+            {
+                "group": str(groups[0]),
+                "n": int(len(a)),
+                "mean": float(a.mean()),
+                "std": float(a.std(ddof=1)),
+            },
+            {
+                "group": str(groups[1]),
+                "n": int(len(b)),
+                "mean": float(b.mean()),
+                "std": float(b.std(ddof=1)),
+            },
         ],
         interpretation=_interpret_pvalue(res.pvalue, alpha)
         + f" Mean difference = {diff:.4g} (Cohen's d = {d:.3g})."
@@ -163,8 +170,7 @@ def run_paired_ttest(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
             {"column": a_col, "n": int(len(a)), "mean": float(a.mean())},
             {"column": b_col, "n": int(len(b)), "mean": float(b.mean())},
         ],
-        interpretation=_interpret_pvalue(res.pvalue)
-        + f" Paired mean diff = {diff:.4g}.",
+        interpretation=_interpret_pvalue(res.pvalue) + f" Paired mean diff = {diff:.4g}.",
         figure=_bar_figure([a_col, b_col], [float(a.mean()), float(b.mean())], "mean"),
     )
 
@@ -215,19 +221,14 @@ def run_anova_oneway(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
     measure_col = params["measure_column"]
     grp = _require_column(df, group_col, "grouping")
     msr = _require_column(df, measure_col, "measure")
-    groups = [
-        _coerce_numeric(msr[grp == lvl], measure_col)
-        for lvl in grp.dropna().unique()
-    ]
+    groups = [_coerce_numeric(msr[grp == lvl], measure_col) for lvl in grp.dropna().unique()]
     if len(groups) < 2:
         raise AnalysisProcedureError("ANOVA needs at least 2 groups")
     res = stats.f_oneway(*groups)
     # Omega² = (SS_between - df_between * MS_within) / (SS_total + MS_within).
     grand = pd.concat(groups)
     ss_total = float(((grand - grand.mean()) ** 2).sum())
-    ss_between = float(
-        sum(len(g) * (g.mean() - grand.mean()) ** 2 for g in groups)
-    )
+    ss_between = float(sum(len(g) * (g.mean() - grand.mean()) ** 2 for g in groups))
     ss_within = ss_total - ss_between
     df_between = len(groups) - 1
     df_within = sum(len(g) - 1 for g in groups)
@@ -270,10 +271,7 @@ def run_kruskal(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     measure_col = params["measure_column"]
     grp = _require_column(df, group_col, "grouping")
     msr = _require_column(df, measure_col, "measure")
-    groups = [
-        _coerce_numeric(msr[grp == lvl], measure_col)
-        for lvl in grp.dropna().unique()
-    ]
+    groups = [_coerce_numeric(msr[grp == lvl], measure_col) for lvl in grp.dropna().unique()]
     res = stats.kruskal(*groups)
     levels = list(grp.dropna().unique())
     return AnalysisResult(
@@ -338,7 +336,9 @@ def run_ols(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     """
     import numpy as np
     import statsmodels.api as sm  # type: ignore[import-untyped]
-    from statsmodels.stats.outliers_influence import variance_inflation_factor  # type: ignore[import-untyped]
+    from statsmodels.stats.outliers_influence import (  # type: ignore[import-untyped]
+        variance_inflation_factor,
+    )
     from statsmodels.stats.stattools import durbin_watson  # type: ignore[import-untyped]
 
     response = params["response"]
@@ -625,9 +625,7 @@ def run_arima(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             }
             for i in range(horizon)
         ],
-        interpretation=(
-            f"ARIMA{order} fit. AIC = {model.aic:.4g}, BIC = {model.bic:.4g}."
-        ),
+        interpretation=(f"ARIMA{order} fit. AIC = {model.aic:.4g}, BIC = {model.bic:.4g}."),
         figure={
             "data": [
                 {

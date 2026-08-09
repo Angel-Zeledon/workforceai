@@ -5,11 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import smtplib
+import urllib.error
+import urllib.request
 from email.message import EmailMessage
 from typing import Any
-
-import urllib.request
-import urllib.error
 
 from pycaret_server.config import get_settings
 
@@ -47,8 +46,7 @@ def _format_message(fired: dict[str, Any]) -> str:
     comp = fired.get("comparator")
     thr = fired.get("threshold")
     return (
-        f":rotating_light: PyCaret alert *{name}* fired — "
-        f"`{metric}` {val:.4g} {comp} {thr}"
+        f":rotating_light: PyCaret alert *{name}* fired — `{metric}` {val:.4g} {comp} {thr}"
         if isinstance(val, (int, float))
         else f":rotating_light: PyCaret alert *{name}* fired — {metric} {comp} {thr}"
     )

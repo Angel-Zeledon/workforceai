@@ -136,9 +136,7 @@ def approve(
         )
     existing = list(w.approvals or [])
     if any((a or {}).get("user_id") == user.id for a in existing):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "user has already approved"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "user has already approved")
     existing.append(
         {
             "user_id": user.id,
@@ -228,14 +226,10 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
     if w.target_kind == "registered_model_version" and w.action == "promote_to_production":
         v = db.get(RegisteredModelVersion, w.target_id) if w.target_id else None
         if v is None:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "target version not found"
-            )
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
         m = db.get(RegisteredModel, v.registered_model_id)
         if m is None:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "target model not found"
-            )
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "target model not found")
         # Archive any current production version, then flip.
         others = db.scalars(
             select(RegisteredModelVersion).where(

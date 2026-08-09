@@ -232,11 +232,7 @@ class SupervisedExperiment(Experiment):
             # render "✓ {Model} ({i}/{n}) — {sort_metric} {value}" without
             # waiting for MODEL_COMPARE_FINISHED.
             primary = row.get(sort)
-            metric_str = (
-                f" — {sort} {primary:.4f}"
-                if isinstance(primary, (int, float))
-                else ""
-            )
+            metric_str = f" — {sort} {primary:.4f}" if isinstance(primary, (int, float)) else ""
             self.logger.log(
                 EventKind.MODEL_COMPARED,
                 message=f"✓ {mid} ({idx + 1}/{len(candidates)}){metric_str}",
@@ -1134,7 +1130,9 @@ class SupervisedExperiment(Experiment):
 
         # Background for explainers that need one (Kernel / Permutation).
         # Use training data when available, sampled down for speed.
-        background = self._fit_state.get("X_train_transformed") if hasattr(self, "_fit_state") else None
+        background = (
+            self._fit_state.get("X_train_transformed") if hasattr(self, "_fit_state") else None
+        )
         if background is None or len(background) == 0:
             background = X_transformed
         if len(background) > background_size:

@@ -44,12 +44,8 @@ def _serialise_notebook(n: Notebook) -> dict:
         "kernel": n.kernel,
         "object_uri": n.object_uri,
         "description": n.description,
-        "last_executed_at": (
-            n.last_executed_at.isoformat() if n.last_executed_at else None
-        ),
-        "last_modified_at": (
-            n.last_modified_at.isoformat() if n.last_modified_at else None
-        ),
+        "last_executed_at": (n.last_executed_at.isoformat() if n.last_executed_at else None),
+        "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
         "tags": list(n.tags or []),
         "created_at": n.created_at.isoformat() if n.created_at else None,
         "created_by": n.created_by,
@@ -160,9 +156,7 @@ def patch_notebook(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
     _require_access(user, db, n.workspace_id)
     for key in ("name", "description", "kernel", "path"):
-        if key in payload and (
-            payload[key] is None or isinstance(payload[key], str)
-        ):
+        if key in payload and (payload[key] is None or isinstance(payload[key], str)):
             setattr(n, key, payload[key])
     if "tags" in payload and isinstance(payload["tags"], list):
         n.tags = [str(t) for t in payload["tags"]]
@@ -171,9 +165,7 @@ def patch_notebook(
     return _serialise_notebook(n)
 
 
-@router.delete(
-    "/notebooks/{notebook_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/notebooks/{notebook_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_notebook(
     notebook_id: str,
     user: CurrentUser,
@@ -275,9 +267,7 @@ def start_session(
             float(body["cpu_limit"]) if isinstance(body.get("cpu_limit"), (int, float)) else None
         ),
         memory_mb_limit=(
-            int(body["memory_mb_limit"])
-            if isinstance(body.get("memory_mb_limit"), int)
-            else None
+            int(body["memory_mb_limit"]) if isinstance(body.get("memory_mb_limit"), int) else None
         ),
     )
     db.add(s)
@@ -353,9 +343,7 @@ def heartbeat(
     return {"ok": True, "last_active_at": s.last_active_at.isoformat()}
 
 
-@router.delete(
-    "/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def stop_session(
     session_id: str,
     user: CurrentUser,
@@ -385,7 +373,7 @@ _DEFAULT_NB_BYTES = (
     b'    "# pycaret-server scratch\\n",\n'
     b'    "from pycaret_client import client\\n",\n'
     b'    "client.ping()\\n"\n'
-    b'   ]\n  }\n ],\n'
+    b"   ]\n  }\n ],\n"
     b' "metadata": {\n  "kernelspec": {\n   "name": "python3",\n'
     b'   "display_name": "Python 3"\n  }\n },\n'
     b' "nbformat": 4,\n "nbformat_minor": 5\n}\n'
@@ -418,9 +406,7 @@ def get_notebook_content(
             "notebook_id": notebook_id,
             "object_uri": None,
             "content": json.loads(_DEFAULT_NB_BYTES.decode("utf-8")),
-            "last_modified_at": (
-                n.last_modified_at.isoformat() if n.last_modified_at else None
-            ),
+            "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
         }
     from pycaret_server.storage import get_object_store
 
@@ -443,9 +429,7 @@ def get_notebook_content(
         "notebook_id": notebook_id,
         "object_uri": n.object_uri,
         "content": content,
-        "last_modified_at": (
-            n.last_modified_at.isoformat() if n.last_modified_at else None
-        ),
+        "last_modified_at": (n.last_modified_at.isoformat() if n.last_modified_at else None),
     }
 
 
@@ -476,9 +460,7 @@ def save_notebook_content(
     _require_access(user, db, n.workspace_id)
     content = payload.get("content")
     if not isinstance(content, dict):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "content must be a JSON object"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "content must be a JSON object")
     # Light-weight ipynb shape check: nbformat + cells.
     if "nbformat" not in content or "cells" not in content:
         raise HTTPException(

@@ -35,10 +35,13 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
+      # Repo-wide, not just packages/engine + services/api: scripts/,
+      # apps/site/scripts/, packages/sdk-python/ and notebooks/ are now
+      # clean too, and narrowing the paths is how they drifted red.
       - name: ruff check
-        run: uv run --with ruff ruff check packages/engine services/api
+        run: uv run --with ruff ruff check .
       - name: ruff format --check
-        run: uv run --with ruff ruff format --check packages/engine services/api
+        run: uv run --with ruff ruff format --check .
 
   # --------------------------------------------------------------- test
 

@@ -175,14 +175,10 @@ def test_notebook_content_round_trip(client: TestClient) -> None:
                     "source": ["print('hello pycaret')\n"],
                 }
             ],
-            "metadata": {
-                "kernelspec": {"name": "python3", "display_name": "Python 3"}
-            },
+            "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3"}},
         }
     }
-    r1 = client.put(
-        f"/api/v1/notebooks/{nb_id}/content", json=payload, headers=headers
-    )
+    r1 = client.put(f"/api/v1/notebooks/{nb_id}/content", json=payload, headers=headers)
     assert r1.status_code == 200, r1.text
     body1 = r1.json()
     assert body1["object_uri"] is not None

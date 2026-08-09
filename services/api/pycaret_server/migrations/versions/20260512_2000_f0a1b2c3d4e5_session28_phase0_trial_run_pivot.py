@@ -79,9 +79,7 @@ def upgrade() -> None:
             ["id"],
             ondelete="CASCADE",
         )
-        batch_op.create_index(
-            "ix_trials_experiment_id", ["experiment_id"], unique=False
-        )
+        batch_op.create_index("ix_trials_experiment_id", ["experiment_id"], unique=False)
         batch_op.add_column(sa.Column("name", sa.String(length=128), nullable=True))
         batch_op.add_column(
             sa.Column(
@@ -125,19 +123,13 @@ def upgrade() -> None:
         batch_op.create_index("ix_runs_trial_id", ["trial_id"], unique=False)
         batch_op.add_column(sa.Column("sequence", sa.Integer(), nullable=True))
         batch_op.add_column(sa.Column("metrics", sa.JSON(), nullable=True))
-        batch_op.add_column(
-            sa.Column("stored_path", sa.String(length=1024), nullable=True)
-        )
+        batch_op.add_column(sa.Column("stored_path", sa.String(length=1024), nullable=True))
         batch_op.add_column(sa.Column("sha256", sa.String(length=64), nullable=True))
         batch_op.create_index("ix_runs_sha256", ["sha256"], unique=False)
         batch_op.add_column(sa.Column("size_bytes", sa.Integer(), nullable=True))
         batch_op.add_column(sa.Column("params", sa.JSON(), nullable=True))
-        batch_op.add_column(
-            sa.Column("triggered_by", sa.String(length=32), nullable=True)
-        )
-        batch_op.add_column(
-            sa.Column("triggered_by_id", sa.String(length=36), nullable=True)
-        )
+        batch_op.add_column(sa.Column("triggered_by", sa.String(length=32), nullable=True))
+        batch_op.add_column(sa.Column("triggered_by_id", sa.String(length=36), nullable=True))
 
     # ─── deployments ───────────────────────────────────────────────
     with op.batch_alter_table("deployments", schema=None) as batch_op:
@@ -149,9 +141,7 @@ def upgrade() -> None:
             ["id"],
             ondelete="SET NULL",
         )
-        batch_op.create_index(
-            "ix_deployments_trial_id", ["trial_id"], unique=False
-        )
+        batch_op.create_index("ix_deployments_trial_id", ["trial_id"], unique=False)
         batch_op.add_column(sa.Column("run_id", sa.String(length=36), nullable=True))
         batch_op.create_foreign_key(
             "fk_deployments_run_id",
@@ -160,9 +150,7 @@ def upgrade() -> None:
             ["id"],
             ondelete="SET NULL",
         )
-        batch_op.create_index(
-            "ix_deployments_run_id", ["run_id"], unique=False
-        )
+        batch_op.create_index("ix_deployments_run_id", ["run_id"], unique=False)
 
 
 def downgrade() -> None:
@@ -206,9 +194,7 @@ def downgrade() -> None:
                 server_default=sa.text("0"),
             )
         )
-        batch_op.add_column(
-            sa.Column("stored_path", sa.String(length=1024), nullable=True)
-        )
+        batch_op.add_column(sa.Column("stored_path", sa.String(length=1024), nullable=True))
         batch_op.add_column(sa.Column("sha256", sa.String(length=64), nullable=True))
         batch_op.create_index("ix_trials_sha256", ["sha256"], unique=False)
         batch_op.add_column(sa.Column("size_bytes", sa.Integer(), nullable=True))

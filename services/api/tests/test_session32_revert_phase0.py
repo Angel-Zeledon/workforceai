@@ -143,9 +143,7 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
 
     # Poll the trials endpoint — even before the Run is done, Trial
     # rows should already exist (they're created at dispatch).
-    trials_before = client.get(
-        f"/api/v1/runs/{run_id}/trials", headers=headers
-    ).json()["items"]
+    trials_before = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     assert len(trials_before) == 3
     # Status should be queued or running at this point.
     statuses_before = {t["status"] for t in trials_before}
@@ -154,9 +152,7 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
     out = _wait_for_run(client, headers, run_id)
     assert out["status"] == "succeeded", out.get("error")
 
-    trials = client.get(
-        f"/api/v1/runs/{run_id}/trials", headers=headers
-    ).json()["items"]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     assert len(trials) == 3
     for t in trials:
         assert t["run_id"] == run_id
@@ -176,8 +172,9 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
 def test_compare_decomposes_into_multiple_jobs(client: TestClient) -> None:
     """Each Trial gets its own kind='trial' Job — that's how
     parallelism falls out under Redis mode."""
-    from pycaret_server.db import Job, Trial, get_session
     from sqlalchemy import select
+
+    from pycaret_server.db import Job, Trial, get_session
 
     tokens = _bootstrap(client)
     headers = _headers(tokens)
@@ -197,9 +194,7 @@ def test_compare_decomposes_into_multiple_jobs(client: TestClient) -> None:
 
     # Confirm in the DB that N Trial-Jobs exist for this Run.
     with get_session() as s:
-        trial_jobs = s.scalars(
-            select(Job).where(Job.run_id == run_id, Job.kind == "trial")
-        ).all()
+        trial_jobs = s.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
         trials = s.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     assert len(trial_jobs) == 3
     assert len(trials) == 3
@@ -272,9 +267,7 @@ def test_trial_promote_uses_trial_artifact_directly(client: TestClient) -> None:
     )
     run_id = submit.json()["id"]
     _wait_for_run(client, headers, run_id)
-    items = client.get(
-        f"/api/v1/runs/{run_id}/trials", headers=headers
-    ).json()["items"]
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     best = next(t for t in items if t["is_best"])
     p = client.post(
         f"/api/v1/runs/{run_id}/trials/{best['id']}/promote",
@@ -302,9 +295,7 @@ def test_direct_trial_endpoints(client: TestClient) -> None:
     )
     run_id = submit.json()["id"]
     _wait_for_run(client, headers, run_id)
-    items = client.get(
-        f"/api/v1/runs/{run_id}/trials", headers=headers
-    ).json()["items"]
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     trial_id = items[0]["id"]
 
     fetch = client.get(f"/api/v1/trials/{trial_id}", headers=headers)

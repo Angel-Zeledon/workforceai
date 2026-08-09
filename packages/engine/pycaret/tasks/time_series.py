@@ -217,19 +217,13 @@ class TimeSeriesExperiment(SupervisedExperiment):
         elif split == "test":
             y = self._fit_state.get("y_test")
         else:
-            raise ValueError(
-                f"Unknown split={split!r}. Valid: 'all', 'train', 'test'."
-            )
+            raise ValueError(f"Unknown split={split!r}. Valid: 'all', 'train', 'test'.")
         if y is None or len(y) == 0:
-            raise RuntimeError(
-                f"check_stats(): no time-series data for split={split!r}."
-            )
+            raise RuntimeError(f"check_stats(): no time-series data for split={split!r}.")
 
         valid = {"summary", "white_noise", "stationarity", "normality", "all"}
         if test not in valid:
-            raise ValueError(
-                f"Unknown test={test!r}. Valid: {sorted(valid)}."
-            )
+            raise ValueError(f"Unknown test={test!r}. Valid: {sorted(valid)}.")
 
         rows: list[dict[str, Any]] = []
 
@@ -243,16 +237,12 @@ class TimeSeriesExperiment(SupervisedExperiment):
                 "Value": value,
             }
 
-        y_series = (
-            _pd.Series(y).dropna() if not isinstance(y, _pd.Series) else y.dropna()
-        )
+        y_series = _pd.Series(y).dropna() if not isinstance(y, _pd.Series) else y.dropna()
 
         if test in ("summary", "all"):
             desc = y_series.describe()
             for stat, val in desc.items():
-                rows.append(
-                    _row("Summary Statistics", "Descriptive", str(stat), float(val))
-                )
+                rows.append(_row("Summary Statistics", "Descriptive", str(stat), float(val)))
 
         if test in ("white_noise", "all"):
             from statsmodels.stats.diagnostic import acorr_ljungbox
@@ -261,9 +251,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
                 lb = acorr_ljungbox(y_series, lags=[10], return_df=True)
                 pval = float(lb["lb_pvalue"].iloc[0])
                 rows.append(_row("White Noise", "Ljung-Box", "p-value (lag=10)", pval))
-                rows.append(
-                    _row("White Noise", "Ljung-Box", "White Noise?", bool(pval >= alpha))
-                )
+                rows.append(_row("White Noise", "Ljung-Box", "White Noise?", bool(pval >= alpha)))
             except Exception as e:  # noqa: BLE001
                 rows.append(_row("White Noise", "Ljung-Box", "error", str(e)))
 
@@ -301,9 +289,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
                 )
                 _, sw_p = _sp_stats.shapiro(sample)
                 rows.append(_row("Normality", "Shapiro-Wilk", "p-value", float(sw_p)))
-                rows.append(
-                    _row("Normality", "Shapiro-Wilk", "Normal?", bool(sw_p >= alpha))
-                )
+                rows.append(_row("Normality", "Shapiro-Wilk", "Normal?", bool(sw_p >= alpha)))
             except Exception as e:  # noqa: BLE001
                 rows.append(_row("Normality", "Shapiro-Wilk", "error", str(e)))
 

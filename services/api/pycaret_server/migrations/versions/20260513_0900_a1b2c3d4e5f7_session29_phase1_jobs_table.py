@@ -60,9 +60,7 @@ def upgrade() -> None:
     op.create_index("ix_jobs_run_id", "jobs", ["run_id"], unique=False)
     op.create_index("ix_jobs_locked_by", "jobs", ["locked_by"], unique=False)
     op.create_index("ix_jobs_queue", "jobs", ["queue"], unique=False)
-    op.create_index(
-        "ix_jobs_correlation_id", "jobs", ["correlation_id"], unique=False
-    )
+    op.create_index("ix_jobs_correlation_id", "jobs", ["correlation_id"], unique=False)
 
 
 def downgrade() -> None:

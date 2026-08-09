@@ -121,16 +121,18 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
     new Dataset version row."""
     import pandas as pd
 
-    from pycaret_server.db import DataSource, Dataset, Job, ScheduledJob, get_session
+    from pycaret_server.db import Dataset, DataSource, Job, ScheduledJob, get_session
 
     headers, ws_id = _bootstrap(client)
 
-    # Create a project + drop a CSV on disk + register a DataSource.
-    p_id = client.post(
+    # Create a project + drop a CSV on disk + register a DataSource. The
+    # project id is never referenced below — a DataSource is workspace-scoped,
+    # not project-scoped — but the workspace should look like a real one.
+    client.post(
         f"/api/v1/workspaces/{ws_id}/projects",
         json={"name": "DS"},
         headers=headers,
-    ).json()["id"]
+    )
 
     csv_path = tmp_path / "small.csv"
     pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}).to_csv(csv_path, index=False)
@@ -168,13 +170,9 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
     with get_session() as s:
         sj = s.get(ScheduledJob, sched_id)
         jobs = s.scalars(
-            select(Job).where(
-                Job.kind == "dataset_refresh", Job.correlation_id == sched_id
-            )
+            select(Job).where(Job.kind == "dataset_refresh", Job.correlation_id == sched_id)
         ).all()
-        datasets = s.scalars(
-            select(Dataset).where(Dataset.data_source_id == ds_id)
-        ).all()
+        datasets = s.scalars(select(Dataset).where(Dataset.data_source_id == ds_id)).all()
     assert sj is not None and sj.last_status == "ok"
     assert len(jobs) == 1
     assert len(datasets) == 1, "expected dataset_refresh to produce a version row"

@@ -69,9 +69,7 @@ def list_experiments(
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     _require_access(user, db, p.workspace_id)
-    items = db.scalars(
-        select(Experiment).where(Experiment.project_id == project_id)
-    ).all()
+    items = db.scalars(select(Experiment).where(Experiment.project_id == project_id)).all()
     if not items:
         return []
 
@@ -93,7 +91,9 @@ def list_experiments(
     # walk it client-side — cheap, since runs-per-experiment is bounded by
     # what a single user submits.
     latest: dict[str, tuple] = {}
-    for exp_id, run_status, finished_at, created_at in db.execute(
+    # ``created_at`` is selected only to drive the ORDER BY that makes the
+    # first row per experiment the most recent one; the body never reads it.
+    for exp_id, run_status, finished_at, _created_at in db.execute(
         select(Run.experiment_id, Run.status, Run.finished_at, Run.created_at)
         .where(Run.experiment_id.in_(exp_ids))
         .order_by(Run.experiment_id, Run.created_at.desc())

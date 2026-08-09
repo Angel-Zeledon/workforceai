@@ -14,7 +14,6 @@ from typing import Any
 
 from pycaret_server.notebooks.base import NotebookManager, SessionDescriptor
 
-
 _state_lock = threading.Lock()
 _state: dict[str, dict[str, Any]] = {}
 

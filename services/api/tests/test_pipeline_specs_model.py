@@ -47,7 +47,9 @@ def test_pipeline_spec_round_trips_and_versions(db_session):
         name="My Pipeline",
         family_id="fam-1",
         version=1,
-        steps_json=[{"id": "s1", "type": "drop_columns", "columns": ["id"], "params": {}, "enabled": True}],
+        steps_json=[
+            {"id": "s1", "type": "drop_columns", "columns": ["id"], "params": {}, "enabled": True}
+        ],
         model_selection_json={"mode": "single", "model_id": "rf"},
         created_by=user.id,
     )
@@ -71,9 +73,7 @@ def test_pipeline_spec_round_trips_and_versions(db_session):
     from sqlalchemy import select
 
     versions = db_session.scalars(
-        select(PipelineSpec)
-        .where(PipelineSpec.family_id == "fam-1")
-        .order_by(PipelineSpec.version)
+        select(PipelineSpec).where(PipelineSpec.family_id == "fam-1").order_by(PipelineSpec.version)
     ).all()
     assert [v.version for v in versions] == [1, 2]
 
@@ -94,7 +94,9 @@ def test_run_carries_optional_pipeline_spec_link(db_session):
     db_session.add(spec)
     db_session.flush()
 
-    run = Run(experiment_id=exp.id, created_by=user.id, pipeline_spec_id=spec.id, pipeline_spec_version=1)
+    run = Run(
+        experiment_id=exp.id, created_by=user.id, pipeline_spec_id=spec.id, pipeline_spec_version=1
+    )
     db_session.add(run)
     db_session.commit()
     db_session.refresh(run)

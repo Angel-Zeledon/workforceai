@@ -586,9 +586,7 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
                 minimum=2,
                 maximum=100,
                 group="Cross-validation",
-                description=(
-                    "Number of CV folds. Higher = more stable metrics, slower runs."
-                ),
+                description=("Number of CV folds. Higher = more stable metrics, slower runs."),
             )
         )
         params.append(

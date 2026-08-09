@@ -160,9 +160,7 @@ def dispatch_run(
         plan_params = dict(payload.plan_params or {})
         include = plan_params.get("include_models") or plan_params.get("include")
         exclude = plan_params.get("exclude_models") or plan_params.get("exclude")
-        model_ids = model_ids_for_compare(
-            experiment.task, include=include, exclude=exclude
-        )
+        model_ids = model_ids_for_compare(experiment.task, include=include, exclude=exclude)
         if not model_ids:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
@@ -233,15 +231,11 @@ def _spawn_trials(
     # just a hint so the dispatch path doesn't need to know.
     explicit_queue = plan_params.get("queue") or setup_params.get("queue")
     use_gpu = bool(
-        snapshot.get("use_gpu")
-        or setup_params.get("use_gpu")
-        or plan_params.get("use_gpu")
+        snapshot.get("use_gpu") or setup_params.get("use_gpu") or plan_params.get("use_gpu")
     )
     queue_hint = explicit_queue or ("gpu" if use_gpu else "default")
     queue_name = (
-        str(queue_hint)
-        if queue_hint in ("default", "cpu-heavy", "gpu", "inference")
-        else "default"
+        str(queue_hint) if queue_hint in ("default", "cpu-heavy", "gpu", "inference") else "default"
     )
     requested_resources = {"gpu": 1} if queue_name == "gpu" else None
 
@@ -390,9 +384,7 @@ def _spawn_search_trials(
     )
     queue_hint = explicit_queue or ("gpu" if use_gpu else "default")
     search_queue = (
-        str(queue_hint)
-        if queue_hint in ("default", "cpu-heavy", "gpu", "inference")
-        else "default"
+        str(queue_hint) if queue_hint in ("default", "cpu-heavy", "gpu", "inference") else "default"
     )
     search_requested_resources = {"gpu": 1} if search_queue == "gpu" else None
 
@@ -452,7 +444,14 @@ def _spawn_search_trials(
         # Strip compare-only knobs from the per-Trial plan_params.
         if "plan_params" in p_stamped:
             pp = dict(p_stamped["plan_params"])
-            for k in ("variants", "compare_params", "include_models", "exclude_models", "include", "exclude"):
+            for k in (
+                "variants",
+                "compare_params",
+                "include_models",
+                "exclude_models",
+                "include",
+                "exclude",
+            ):
                 pp.pop(k, None)
             p_stamped["plan_params"] = pp
         job = Job(
@@ -516,4 +515,3 @@ def _submit_legacy_setup(
     # Best-effort: drop a Job row so the audit trail in inprocess mode
     # mirrors the redis-mode shape.
     _ = snapshot  # accepted for symmetry with the trial path
-

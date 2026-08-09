@@ -40,9 +40,7 @@ def enqueue_job(job_id: str, *, queue: str = "default", redis_url: str) -> None:
     client.lpush(_queue_key(queue), job_id)
 
 
-def dequeue_job(
-    queues: list[str], *, redis_url: str, timeout: float = 5.0
-) -> str | None:
+def dequeue_job(queues: list[str], *, redis_url: str, timeout: float = 5.0) -> str | None:
     """BRPOP across ``queues``; return the job id or None on timeout.
 
     Order matters: when multiple queues have work, the first one in the

@@ -130,9 +130,7 @@ def _deliver(
         headers["X-PyCaret-Signature"] = sig
 
     try:
-        resp = requests.post(
-            row.url, data=body, headers=headers, timeout=_DEFAULT_TIMEOUT
-        )
+        resp = requests.post(row.url, data=body, headers=headers, timeout=_DEFAULT_TIMEOUT)
         row.last_status_code = resp.status_code
         row.last_error = None if resp.ok else f"HTTP {resp.status_code}"
     except Exception as exc:  # noqa: BLE001

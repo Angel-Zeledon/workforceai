@@ -13,7 +13,6 @@ Covers the V2 surfaces wired this session:
 
 from __future__ import annotations
 
-import io
 from collections.abc import Generator
 
 import pytest
@@ -94,9 +93,7 @@ def _headers(tok: dict) -> dict:
     return {"Authorization": f"Bearer {tok['access_token']}"}
 
 
-def _make_classification_experiment(
-    client: TestClient, headers: dict
-) -> tuple[str, str]:
+def _make_classification_experiment(client: TestClient, headers: dict) -> tuple[str, str]:
     ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
     p_id = client.post(
         f"/api/v1/workspaces/{ws_id}/projects",

@@ -268,9 +268,7 @@ class RunOrchestrator:
 
         with get_session() as s:
             job_ids = list(
-                s.scalars(
-                    select(Job.id).where(Job.run_id == run_id, Job.kind == "trial")
-                ).all()
+                s.scalars(select(Job.id).where(Job.run_id == run_id, Job.kind == "trial")).all()
             )
         for jid in job_ids:
             with self._lock:
@@ -324,12 +322,8 @@ class RunOrchestrator:
                 if spec.pipeline_spec_steps is not None:
                     effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
                     effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
-                exp = _build_experiment(
-                    spec.task, target or spec.target, effective_setup_params
-                )
-                exp.logger = DBEventLogger(
-                    run_id=spec.run_id, experiment_id=spec.experiment_id
-                )
+                exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
+                exp.logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
                 exp.fit(df)
                 _checkpoint()
                 outcome = execute_plan(
@@ -420,12 +414,8 @@ class RunOrchestrator:
                 data_source_path=spec.data_source_path,
             )
             df, resolved_target = self._load_data(data_spec)
-            exp = _build_experiment(
-                spec.task, resolved_target or spec.target, spec.setup_params
-            )
-            exp.logger = DBEventLogger(
-                run_id=run_id, experiment_id=spec.experiment_id
-            )
+            exp = _build_experiment(spec.task, resolved_target or spec.target, spec.setup_params)
+            exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
             exp.fit(df)
 
             # Load the source pickle(s) and hand them to the engine verb.
@@ -456,16 +446,12 @@ class RunOrchestrator:
             if action == "tune":
                 result = exp.tune_model(sources[0], **params)
                 output_kind = "tuned"
-                output_model_id = (
-                    spec.source_model_id or "tuned"
-                )
+                output_model_id = spec.source_model_id or "tuned"
             elif action == "ensemble":
                 result = exp.ensemble_model(sources[0], **params)
                 output_kind = "ensembled"
                 method = params.get("method", "Bagging")
-                output_model_id = (
-                    f"{spec.source_model_id or 'model'}_{str(method).lower()}"
-                )
+                output_model_id = f"{spec.source_model_id or 'model'}_{str(method).lower()}"
             elif action == "blend":
                 result = exp.blend_models(sources, **params)
                 output_kind = "blended"
@@ -480,14 +466,10 @@ class RunOrchestrator:
             pipeline = getattr(result, "pipeline", None)
             metrics_df = getattr(result, "metrics", None)
             if pipeline is None:
-                raise RuntimeError(
-                    f"{action} returned no pipeline — engine misbehaved"
-                )
+                raise RuntimeError(f"{action} returned no pipeline — engine misbehaved")
 
             # Pickle + insert Trial row in the source run.
-            artifact = self._save_trial_artifact(
-                run_id, output_model_id, pipeline
-            )
+            artifact = self._save_trial_artifact(run_id, output_model_id, pipeline)
 
             metrics_payload: dict[str, Any] = {}
             if metrics_df is not None and hasattr(metrics_df, "loc"):
@@ -536,22 +518,16 @@ class RunOrchestrator:
                 flush=True,
             )
             _tb.print_exc()
-            _log.exception(
-                "trial action %s on run %s failed", spec.action, run_id
-            )
+            _log.exception("trial action %s on run %s failed", spec.action, run_id)
             # Surface the failure as a single event on the run's stream so
             # the user sees it in their drawer; no Run.status flip.
             try:
-                logger = DBEventLogger(
-                    run_id=run_id, experiment_id=spec.experiment_id
-                )
+                logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
                 from pycaret.logging.events import EventKind  # late import
 
                 logger.log(
                     EventKind.ERROR,
-                    message=(
-                        f"{spec.action} failed: {type(exc).__name__}: {exc}"
-                    ),
+                    message=(f"{spec.action} failed: {type(exc).__name__}: {exc}"),
                     payload={"action": spec.action, "error": str(exc)},
                 )
             except Exception as inner:  # noqa: BLE001
@@ -585,9 +561,7 @@ class RunOrchestrator:
         session = get_session()
         try:
             umbrella: Run | None = session.get(Run, run_id)
-            experiment_id = (
-                umbrella.experiment_id if umbrella is not None else None
-            )
+            experiment_id = umbrella.experiment_id if umbrella is not None else None
             # Find the source trial's run (the new follow-on Trial
             # lands in that same Run so the leaderboard groups them).
             source_run_id: str | None = run_id  # default to the umbrella
@@ -665,9 +639,7 @@ class RunOrchestrator:
             "content_type": "application/octet-stream",
         }
 
-    def _save_trial_artifact(
-        self, run_id: str, model_id: str, model: Any
-    ) -> dict[str, Any]:
+    def _save_trial_artifact(self, run_id: str, model_id: str, model: Any) -> dict[str, Any]:
         """Pickle one trial's fitted pipeline via the ObjectStore.
 
         Each trial's bytes live at ``runs/<run_id>/trials/<safe_id>.pkl``
@@ -682,9 +654,7 @@ class RunOrchestrator:
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in model_id) or "trial"
         blob = cloudpickle.dumps(model)
         sha = hashlib.sha256(blob).hexdigest()
-        uri = get_object_store().put_bytes(
-            f"runs/{run_id}/trials/{safe}.pkl", blob
-        )
+        uri = get_object_store().put_bytes(f"runs/{run_id}/trials/{safe}.pkl", blob)
         return {
             "stored_path": uri,
             "sha256": sha,
@@ -888,12 +858,8 @@ def execute_trial_job(job_id: str) -> None:
             if spec.pipeline_spec_steps is not None:
                 effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
                 effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
-            exp = _build_experiment(
-                spec.task, target or spec.target, effective_setup_params
-            )
-            exp.logger = DBEventLogger(
-                run_id=run_id, experiment_id=spec.experiment_id
-            )
+            exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
+            exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
             exp.fit(df)
             outcome = execute_plan(
                 exp,
@@ -921,9 +887,7 @@ def execute_trial_job(job_id: str) -> None:
             if lb_records:
                 first = lb_records[0]
                 if isinstance(first, dict):
-                    metrics_dict = {
-                        k: v for k, v in first.items() if k not in ("Model", "index")
-                    }
+                    metrics_dict = {k: v for k, v in first.items() if k not in ("Model", "index")}
 
             finished = datetime.now(UTC)
             trial.metrics = metrics_dict
@@ -977,9 +941,7 @@ def reconcile_run_status(session, run_id: str) -> None:
         return
     if run.status in ("succeeded", "failed", "cancelled"):
         return
-    trials = session.scalars(
-        select(Trial).where(Trial.run_id == run_id)
-    ).all()
+    trials = session.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     if not trials:
         return
     statuses = {t.status for t in trials}
@@ -998,7 +960,9 @@ def reconcile_run_status(session, run_id: str) -> None:
         # ``succeeded`` so the user can still promote winners, but the
         # error column carries the failed-trial count for visibility.
         run.status = "succeeded"
-        run.error = f"{sum(1 for t in trials if t.status == 'failed')} of {len(trials)} trials failed"
+        run.error = (
+            f"{sum(1 for t in trials if t.status == 'failed')} of {len(trials)} trials failed"
+        )
     else:
         run.status = "succeeded"
     run.finished_at = datetime.now(UTC)
@@ -1018,6 +982,7 @@ def reconcile_run_status(session, run_id: str) -> None:
                 row["Variant"] = int(parts[1])
         row.update(t.metrics or {})
         leaderboard.append(row)
+
     # Sort by Accuracy / AUC / R2 / Score if present (higher = better),
     # else by MAE / RMSE (lower = better). This is the same heuristic
     # the API's primary-metric picker uses.
@@ -1031,6 +996,7 @@ def reconcile_run_status(session, run_id: str) -> None:
             if isinstance(v, (int, float)):
                 return float(v)
         return 0.0
+
     leaderboard.sort(key=_sort_key)
     run.leaderboard = leaderboard
     # Stamp ranks back on the Trial rows.
@@ -1109,9 +1075,7 @@ def _enqueue_auto_publish(session, run: Run) -> None:
 
                 enqueue_job(job.id, queue=job.queue, redis_url=settings.redis_url)
             except Exception:  # noqa: BLE001
-                _log.exception(
-                    "git_publish: redis enqueue failed for job %s", job.id
-                )
+                _log.exception("git_publish: redis enqueue failed for job %s", job.id)
         else:
             # Inprocess: run synchronously via the worker handler
             # registry so the user sees the result without standing up
@@ -1196,12 +1160,8 @@ def _shrink_cv_history(cv_results: Any) -> dict[str, list]:
     except Exception:  # noqa: BLE001
         return {}
     return {
-        "mean_test_score": [
-            float(x) if isinstance(x, (int, float)) else None for x in mean
-        ],
-        "std_test_score": [
-            float(x) if isinstance(x, (int, float)) else None for x in std
-        ],
+        "mean_test_score": [float(x) if isinstance(x, (int, float)) else None for x in mean],
+        "std_test_score": [float(x) if isinstance(x, (int, float)) else None for x in std],
         "params": params,
     }
 

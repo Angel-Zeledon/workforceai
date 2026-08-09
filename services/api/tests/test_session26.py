@@ -113,17 +113,13 @@ def _classification_run(client: TestClient, headers: dict) -> str:
         json={"plan": "compare", "sklearn_dataset": "iris"},
         headers=headers,
     ).json()["id"]
-    body = client.post(
-        f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers
-    ).json()
+    body = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
     assert body["status"] == "succeeded", body.get("error")
     return run_id
 
 
 def _first_trial(client: TestClient, headers: dict, run_id: str) -> dict:
-    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     return items[0]
 
 
@@ -134,9 +130,7 @@ def test_detail_returns_recursive_pipeline_tree(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id = _classification_run(client, headers)
     t = _first_trial(client, headers, run_id)
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers).json()
     tree = detail["pipeline_tree"]
     assert isinstance(tree, dict) and tree["type"] == "pipeline"
     assert isinstance(tree["children"], list) and tree["children"]
@@ -153,9 +147,7 @@ def test_patch_notes_round_trip(client: TestClient) -> None:
     t = _first_trial(client, headers, run_id)
 
     # Initial: no notes.
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers).json()
     assert detail["notes"] in (None, "")
 
     r = client.patch(
@@ -167,9 +159,7 @@ def test_patch_notes_round_trip(client: TestClient) -> None:
     assert r.json()["notes"] == "Worth tuning, check on cohort=A"
 
     # Read-back picks up the change.
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers).json()
     assert detail["notes"] == "Worth tuning, check on cohort=A"
 
     # Empty string clears it.
@@ -203,8 +193,18 @@ def test_predict_runs_inference(client: TestClient) -> None:
     t = _first_trial(client, headers, run_id)
 
     rows = [
-        {"sepal length (cm)": 5.1, "sepal width (cm)": 3.5, "petal length (cm)": 1.4, "petal width (cm)": 0.2},
-        {"sepal length (cm)": 6.7, "sepal width (cm)": 3.0, "petal length (cm)": 5.2, "petal width (cm)": 2.3},
+        {
+            "sepal length (cm)": 5.1,
+            "sepal width (cm)": 3.5,
+            "petal length (cm)": 1.4,
+            "petal width (cm)": 0.2,
+        },
+        {
+            "sepal length (cm)": 6.7,
+            "sepal width (cm)": 3.0,
+            "petal length (cm)": 5.2,
+            "petal width (cm)": 2.3,
+        },
     ]
     r = client.post(
         f"/api/v1/runs/{run_id}/trials/{t['id']}/predict",
@@ -283,9 +283,9 @@ def test_cohorts_slices_holdout_metrics(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id = _classification_run(client, headers)
     t = _first_trial(client, headers, run_id)
-    cols = client.get(
-        f"/api/v1/runs/{run_id}/trials/{t['id']}/cohorts", headers=headers
-    ).json()["available_columns"]
+    cols = client.get(f"/api/v1/runs/{run_id}/trials/{t['id']}/cohorts", headers=headers).json()[
+        "available_columns"
+    ]
     column = cols[0]
 
     r = client.get(
@@ -325,9 +325,7 @@ def test_detail_includes_input_schema(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id = _classification_run(client, headers)
     t = _first_trial(client, headers, run_id)
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{t['id']}", headers=headers).json()
 
     schema = detail["input_schema"]
     assert isinstance(schema, dict) and schema
@@ -393,9 +391,7 @@ def test_dataset_profile_returns_rich_json(client: TestClient) -> None:
 
     # Type counts: id (int) + age (int) + score (float) numeric, group / note text/cat.
     assert body["type_counts"]["numeric"] >= 2
-    assert (
-        body["type_counts"]["categorical"] + body["type_counts"]["text"] >= 2
-    )
+    assert body["type_counts"]["categorical"] + body["type_counts"]["text"] >= 2
 
     # Per-column profile shape.
     by_name = {c["name"]: c for c in body["columns"]}
@@ -404,9 +400,7 @@ def test_dataset_profile_returns_rich_json(client: TestClient) -> None:
     assert by_name["score"]["kind"] == "numeric"
     assert by_name["score"]["stats"] is not None
     assert by_name["score"]["stats"]["min"] == 0.2
-    assert isinstance(by_name["score"]["histogram"], list) and by_name["score"][
-        "histogram"
-    ]
+    assert isinstance(by_name["score"]["histogram"], list) and by_name["score"]["histogram"]
     assert by_name["group"]["kind"] == "categorical"
     assert by_name["group"]["top_values"], "categorical column should have top_values"
 
@@ -437,8 +431,6 @@ def test_dataset_profile_warns_on_constant_column(client: TestClient) -> None:
     ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
     csv = b"const,value\nx,1\nx,2\nx,3\nx,4\n"
     ds_id = _upload_csv(client, headers, ws_id, csv, "const.csv")
-    body = client.get(
-        f"/api/v1/data-sources/{ds_id}/profile", headers=headers
-    ).json()
+    body = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers).json()
     kinds = {w["kind"] for w in body["warnings"]}
     assert "constant" in kinds

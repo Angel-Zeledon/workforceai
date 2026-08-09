@@ -149,9 +149,7 @@ def execute_search_plan(
             continue
         score = float(first_row[sort_col])
         lower_is_better = sort_col.lower() in {"mae", "mse", "rmse", "rmsle", "mape"}
-        if best_overall is None or _is_better(
-            score, best_score, lower_is_better
-        ):
+        if best_overall is None or _is_better(score, best_score, lower_is_better):
             best_overall = candidate
             best_score = score
             best_lower_is_better = lower_is_better
@@ -162,9 +160,9 @@ def execute_search_plan(
     final = pd.concat(aggregated, ignore_index=True)
     sort_col = compare_params.get("sort") or _first_metric_col(final)
     if sort_col in final.columns:
-        final = final.sort_values(
-            by=sort_col, ascending=best_lower_is_better
-        ).reset_index(drop=True)
+        final = final.sort_values(by=sort_col, ascending=best_lower_is_better).reset_index(
+            drop=True
+        )
 
     return PlanOutcome(
         leaderboard=final,
