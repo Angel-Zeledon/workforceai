@@ -38,9 +38,7 @@ def classification_setup():
     from pycaret.tasks import ClassificationExperiment
 
     df = pycaret.datasets.get_data("juice", verbose=False)
-    exp = ClassificationExperiment(
-        target="Purchase", session_id=42, n_jobs=1, fold=3
-    ).fit(df)
+    exp = ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
     res = exp.create_model("lr", verbose=False)
     return exp, res.pipeline
 

@@ -32,8 +32,7 @@ class S3ObjectStore(ObjectStore):
     ) -> None:
         if not bucket:
             raise ObjectStoreError(
-                "S3ObjectStore requires a bucket name "
-                "(set PYCARET_STORAGE_BUCKET)"
+                "S3ObjectStore requires a bucket name (set PYCARET_STORAGE_BUCKET)"
             )
         try:
             import boto3  # type: ignore[import-not-found]
@@ -95,17 +94,13 @@ class S3ObjectStore(ObjectStore):
 
     def delete(self, uri: str) -> None:
         try:
-            self._client.delete_object(
-                Bucket=self._bucket, Key=self._key_for(uri)
-            )
+            self._client.delete_object(Bucket=self._bucket, Key=self._key_for(uri))
         except Exception:  # noqa: BLE001
             pass  # idempotent
 
     def size(self, uri: str) -> int | None:
         try:
-            resp = self._client.head_object(
-                Bucket=self._bucket, Key=self._key_for(uri)
-            )
+            resp = self._client.head_object(Bucket=self._bucket, Key=self._key_for(uri))
             return int(resp["ContentLength"])
         except Exception:  # noqa: BLE001
             return None

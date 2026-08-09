@@ -111,9 +111,7 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
     elif schedule.get("cron"):
         trigger = CronTrigger.from_crontab(schedule["cron"], timezone="UTC")
     else:
-        raise ValueError(
-            f"scheduled job {row.id} has no interval_seconds or cron in schedule"
-        )
+        raise ValueError(f"scheduled job {row.id} has no interval_seconds or cron in schedule")
 
     sched.add_job(
         handler,

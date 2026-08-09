@@ -103,12 +103,8 @@ def upgrade() -> None:
     op.create_index(
         "ix_notebook_sessions_notebook_id", "notebook_sessions", ["notebook_id"], unique=False
     )
-    op.create_index(
-        "ix_notebook_sessions_user_id", "notebook_sessions", ["user_id"], unique=False
-    )
-    op.create_index(
-        "ix_notebook_sessions_status", "notebook_sessions", ["status"], unique=False
-    )
+    op.create_index("ix_notebook_sessions_user_id", "notebook_sessions", ["user_id"], unique=False)
+    op.create_index("ix_notebook_sessions_status", "notebook_sessions", ["status"], unique=False)
 
     # ─── Phase 11: analyses ───────────────────────────────────────
     op.create_table(
@@ -148,9 +144,7 @@ def upgrade() -> None:
     op.create_index("ix_analyses_workspace_id", "analyses", ["workspace_id"], unique=False)
     op.create_index("ix_analyses_project_id", "analyses", ["project_id"], unique=False)
     op.create_index("ix_analyses_kind", "analyses", ["kind"], unique=False)
-    op.create_index(
-        "ix_analyses_data_source_id", "analyses", ["data_source_id"], unique=False
-    )
+    op.create_index("ix_analyses_data_source_id", "analyses", ["data_source_id"], unique=False)
 
 
 def downgrade() -> None:

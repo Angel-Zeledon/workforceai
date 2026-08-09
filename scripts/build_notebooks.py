@@ -82,7 +82,9 @@ def _write(name: str, cells: Iterable) -> Path:
 
 # Kept byte-for-byte in sync with cell 2 of every generated notebook, so
 # `ruff check` / `ruff format` see the same text here and in the .ipynb.
-PREAMBLE = ("code", """# PyCaret 4.0 — OOP-only engine
+PREAMBLE = (
+    "code",
+    """# PyCaret 4.0 — OOP-only engine
 # https://github.com/pycaret/pycaret
 import warnings
 
@@ -95,7 +97,8 @@ warnings.filterwarnings("ignore")
 import pycaret  # noqa: E402
 
 print("PyCaret", pycaret.__version__)
-""")
+""",
+)
 
 
 # -----------------------------------------------------------------------------
@@ -105,7 +108,9 @@ print("PyCaret", pycaret.__version__)
 
 def classification_notebook() -> list:
     return _cells(
-        ("md", """# Classification — PyCaret 4.0
+        (
+            "md",
+            """# Classification — PyCaret 4.0
 
 Predict a binary / multi-class label. This notebook shows the canonical
 4.0 OOP pattern end-to-end:
@@ -119,15 +124,24 @@ Predict a binary / multi-class label. This notebook shows the canonical
 
 Every verb returns a typed dataclass with fitted pipeline, metrics, and an
 event trace. Nothing is implicit / global / stateful.
-"""),
+""",
+        ),
         PREAMBLE,
         ("md", "## 1. Load data"),
-        ("code", """from pycaret.datasets import get_data
+        (
+            "code",
+            """from pycaret.datasets import get_data
 data = get_data("juice")
 data.head()
-"""),
-        ("md", "## 2. Fit an experiment\n\nThe `ClassificationExperiment` is a `sklearn.base.BaseEstimator` subclass.\n`fit(data)` runs the full preprocessing pipeline and train/test split."),
-        ("code", """from pycaret.tasks import ClassificationExperiment
+""",
+        ),
+        (
+            "md",
+            "## 2. Fit an experiment\n\nThe `ClassificationExperiment` is a `sklearn.base.BaseEstimator` subclass.\n`fit(data)` runs the full preprocessing pipeline and train/test split.",
+        ),
+        (
+            "code",
+            """from pycaret.tasks import ClassificationExperiment
 
 exp = ClassificationExperiment(
     target="Purchase",
@@ -138,26 +152,53 @@ exp = ClassificationExperiment(
 
 print("is_fitted:", exp.__sklearn_is_fitted__())
 print("train size:", exp.X_train.shape, "test size:", exp.X_test.shape)
-"""),
-        ("md", "## 3. Compare models\n\nReturns a `CompareResult` dataclass: `.best`, `.models`, `.leaderboard`, `.ranked_ids`, `.events`."),
-        ("code", """result = exp.compare_models(include=["lr", "dt", "rf"])
+""",
+        ),
+        (
+            "md",
+            "## 3. Compare models\n\nReturns a `CompareResult` dataclass: `.best`, `.models`, `.leaderboard`, `.ranked_ids`, `.events`.",
+        ),
+        (
+            "code",
+            """result = exp.compare_models(include=["lr", "dt", "rf"])
 print(type(result).__name__)
 result.leaderboard
-"""),
-        ("code", """best = result.best
+""",
+        ),
+        (
+            "code",
+            """best = result.best
 type(best).__name__
-"""),
-        ("md", "## 4. Tune the best model\n\nReturns a `TuneResult` with `.pipeline`, `.best_params`, `.cv_results`."),
-        ("code", """tuned_result = exp.tune_model(best, n_iter=5)
+""",
+        ),
+        (
+            "md",
+            "## 4. Tune the best model\n\nReturns a `TuneResult` with `.pipeline`, `.best_params`, `.cv_results`.",
+        ),
+        (
+            "code",
+            """tuned_result = exp.tune_model(best, n_iter=5)
 tuned = tuned_result.pipeline
 tuned_result.cv_results
-"""),
-        ("md", "## 5. Predict on the held-out test set\n\n`predict_model` returns a `PredictResult` with `.predictions` (DataFrame) and `.metrics` (DataFrame)."),
-        ("code", """preds = exp.predict_model(tuned)
+""",
+        ),
+        (
+            "md",
+            "## 5. Predict on the held-out test set\n\n`predict_model` returns a `PredictResult` with `.predictions` (DataFrame) and `.metrics` (DataFrame).",
+        ),
+        (
+            "code",
+            """preds = exp.predict_model(tuned)
 preds.predictions.head()
-"""),
-        ("md", "## 6. Persist the fitted pipeline\n\n`save_model` / `load_model` are stateless top-level utilities — no Experiment required to load."),
-        ("code", """from pycaret import save_model, load_model
+""",
+        ),
+        (
+            "md",
+            "## 6. Persist the fitted pipeline\n\n`save_model` / `load_model` are stateless top-level utilities — no Experiment required to load.",
+        ),
+        (
+            "code",
+            """from pycaret import save_model, load_model
 from pathlib import Path
 
 out = save_model(tuned, Path("artifacts") / "juice_classifier")
@@ -165,13 +206,20 @@ print("saved to:", out)
 
 restored = load_model(out)
 print("restored:", type(restored).__name__)
-"""),
-        ("md", "## 7. Inspect the event stream\n\nThis is what a React UI / LLM agent subscribes to."),
-        ("code", """events = exp.events
+""",
+        ),
+        (
+            "md",
+            "## 7. Inspect the event stream\n\nThis is what a React UI / LLM agent subscribes to.",
+        ),
+        (
+            "code",
+            """events = exp.events
 for e in events:
     dur = f"{e.duration_ms:7.1f} ms" if e.duration_ms else " " * 10
     print(f"{e.kind.value:30s} {dur}  {e.message}")
-"""),
+""",
+        ),
     )
 
 
@@ -182,31 +230,49 @@ for e in events:
 
 def regression_notebook() -> list:
     return _cells(
-        ("md", "# Regression — PyCaret 4.0\n\nPredict a continuous target. Same shape as the classification notebook, different `Experiment` subclass."),
+        (
+            "md",
+            "# Regression — PyCaret 4.0\n\nPredict a continuous target. Same shape as the classification notebook, different `Experiment` subclass.",
+        ),
         PREAMBLE,
         ("md", "## 1. Load data"),
-        ("code", """from pycaret.datasets import get_data
+        (
+            "code",
+            """from pycaret.datasets import get_data
 data = get_data("boston")
 data.head()
-"""),
+""",
+        ),
         ("md", "## 2. Fit an experiment"),
-        ("code", """from pycaret.tasks import RegressionExperiment
+        (
+            "code",
+            """from pycaret.tasks import RegressionExperiment
 
 exp = RegressionExperiment(target="medv", session_id=42, n_jobs=1).fit(data)
 exp.X_train.shape, exp.X_test.shape
-"""),
+""",
+        ),
         ("md", "## 3. Compare models"),
-        ("code", """result = exp.compare_models(include=["lr", "ridge", "rf"])
+        (
+            "code",
+            """result = exp.compare_models(include=["lr", "ridge", "rf"])
 result.leaderboard
-"""),
+""",
+        ),
         ("md", "## 4. Predict on the test set"),
-        ("code", """preds = exp.predict_model(result.best)
+        (
+            "code",
+            """preds = exp.predict_model(result.best)
 preds.predictions.head()
-"""),
+""",
+        ),
         ("md", "## 5. Persist"),
-        ("code", """from pycaret import save_model
+        (
+            "code",
+            """from pycaret import save_model
 save_model(result.best, "artifacts/boston_regressor")
-"""),
+""",
+        ),
     )
 
 
@@ -217,31 +283,52 @@ save_model(result.best, "artifacts/boston_regressor")
 
 def clustering_notebook() -> list:
     return _cells(
-        ("md", "# Clustering — PyCaret 4.0\n\nUnsupervised: no `target`, no `compare_models` / `tune_model`. You pick an algorithm with `create_model`, then call `assign_model` to label every row."),
+        (
+            "md",
+            "# Clustering — PyCaret 4.0\n\nUnsupervised: no `target`, no `compare_models` / `tune_model`. You pick an algorithm with `create_model`, then call `assign_model` to label every row.",
+        ),
         PREAMBLE,
         ("md", "## 1. Load data"),
-        ("code", """from pycaret.datasets import get_data
+        (
+            "code",
+            """from pycaret.datasets import get_data
 data = get_data("jewellery")
 data.head()
-"""),
+""",
+        ),
         ("md", "## 2. Fit the experiment"),
-        ("code", """from pycaret.tasks import ClusteringExperiment
+        (
+            "code",
+            """from pycaret.tasks import ClusteringExperiment
 
 exp = ClusteringExperiment(session_id=42, n_jobs=1).fit(data)
 exp.X.shape
-"""),
-        ("md", "## 3. Create a clustering model\n\n`create_model` returns a `CreateResult` with the fitted `.pipeline` and CV metrics."),
-        ("code", """km = exp.create_model("kmeans", num_clusters=4)
+""",
+        ),
+        (
+            "md",
+            "## 3. Create a clustering model\n\n`create_model` returns a `CreateResult` with the fitted `.pipeline` and CV metrics.",
+        ),
+        (
+            "code",
+            """km = exp.create_model("kmeans", num_clusters=4)
 km.metrics
-"""),
+""",
+        ),
         ("md", "## 4. Assign cluster labels to every row"),
-        ("code", """labelled = exp.assign_model(km.pipeline)
+        (
+            "code",
+            """labelled = exp.assign_model(km.pipeline)
 labelled.head()
-"""),
+""",
+        ),
         ("md", "## 5. Predict clusters on new data"),
-        ("code", """new_data = data.sample(5, random_state=42)
+        (
+            "code",
+            """new_data = data.sample(5, random_state=42)
 exp.predict_model(km.pipeline, data=new_data).predictions
-"""),
+""",
+        ),
     )
 
 
@@ -252,27 +339,42 @@ exp.predict_model(km.pipeline, data=new_data).predictions
 
 def anomaly_notebook() -> list:
     return _cells(
-        ("md", "# Anomaly detection — PyCaret 4.0\n\nUnsupervised: `create_model` picks the algorithm, `assign_model` labels every row with an anomaly score."),
+        (
+            "md",
+            "# Anomaly detection — PyCaret 4.0\n\nUnsupervised: `create_model` picks the algorithm, `assign_model` labels every row with an anomaly score.",
+        ),
         PREAMBLE,
         ("md", "## 1. Load data"),
-        ("code", """from pycaret.datasets import get_data
+        (
+            "code",
+            """from pycaret.datasets import get_data
 data = get_data("anomaly")
 data.head()
-"""),
+""",
+        ),
         ("md", "## 2. Fit the experiment"),
-        ("code", """from pycaret.tasks import AnomalyExperiment
+        (
+            "code",
+            """from pycaret.tasks import AnomalyExperiment
 
 exp = AnomalyExperiment(session_id=42, n_jobs=1).fit(data)
 exp.X.shape
-"""),
+""",
+        ),
         ("md", "## 3. Create an anomaly-detection model"),
-        ("code", """iforest = exp.create_model("iforest")
+        (
+            "code",
+            """iforest = exp.create_model("iforest")
 iforest.params
-"""),
+""",
+        ),
         ("md", "## 4. Label every row"),
-        ("code", """labelled = exp.assign_model(iforest.pipeline)
+        (
+            "code",
+            """labelled = exp.assign_model(iforest.pipeline)
 labelled.head()
-"""),
+""",
+        ),
         ("md", "Rows with `Anomaly == 1` are flagged; `Anomaly_Score` is the raw score."),
     )
 
@@ -284,27 +386,42 @@ labelled.head()
 
 def time_series_notebook() -> list:
     return _cells(
-        ("md", "# Time-series forecasting — PyCaret 4.0\n\nInput is a univariate `pandas.Series` (or a DataFrame with a named target column). `fh` is the forecast horizon."),
+        (
+            "md",
+            "# Time-series forecasting — PyCaret 4.0\n\nInput is a univariate `pandas.Series` (or a DataFrame with a named target column). `fh` is the forecast horizon.",
+        ),
         PREAMBLE,
         ("md", "## 1. Load data"),
-        ("code", """from pycaret.datasets import get_data
+        (
+            "code",
+            """from pycaret.datasets import get_data
 y = get_data("airline")
 y.head()
-"""),
+""",
+        ),
         ("md", "## 2. Fit the experiment\n\n`fh=12` means forecast 12 steps ahead."),
-        ("code", """from pycaret.tasks import TimeSeriesExperiment
+        (
+            "code",
+            """from pycaret.tasks import TimeSeriesExperiment
 
 exp = TimeSeriesExperiment(fh=12, session_id=42, n_jobs=1).fit(y)
-"""),
+""",
+        ),
         ("md", "## 3. Compare forecasters"),
-        ("code", """result = exp.compare_models(include=["naive", "arima", "exp_smooth"])
+        (
+            "code",
+            """result = exp.compare_models(include=["naive", "arima", "exp_smooth"])
 result.leaderboard
-"""),
+""",
+        ),
         ("md", "## 4. Forecast"),
-        ("code", """best = result.best
+        (
+            "code",
+            """best = result.best
 forecast = exp.predict_model(best)
 forecast.predictions
-"""),
+""",
+        ),
     )
 
 

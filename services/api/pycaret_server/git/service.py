@@ -53,9 +53,7 @@ def _auth_url(repo: GitRepository, pat: str | None) -> str:
     if not pat:
         return repo.url
     if repo.url.startswith("https://"):
-        return repo.url.replace(
-            "https://", f"https://x-access-token:{pat}@", 1
-        )
+        return repo.url.replace("https://", f"https://x-access-token:{pat}@", 1)
     return repo.url
 
 
@@ -86,13 +84,9 @@ def publish_project(
     """
     pat = _resolve_pat(db, repo)
     if pat is None and repo.url.startswith("https://"):
-        return _record_result(
-            db, repo, ok=False, error="no PAT secret configured for this repo"
-        )
+        return _record_result(db, repo, ok=False, error="no PAT secret configured for this repo")
 
-    experiments = db.scalars(
-        select(Experiment).where(Experiment.project_id == project_id)
-    ).all()
+    experiments = db.scalars(select(Experiment).where(Experiment.project_id == project_id)).all()
 
     with tempfile.TemporaryDirectory(prefix="pyc-git-") as tmp:
         clone_dir = Path(tmp) / "repo"
@@ -115,7 +109,10 @@ def publish_project(
         # Stage + commit + push. ``git commit`` returns non-zero on
         # "nothing to commit" which we treat as success.
         _git(["add", "-A"], cwd=str(clone_dir))
-        msg = commit_message or f"pycaret: publish project {project_id} @ {datetime.now(UTC).isoformat()}"
+        msg = (
+            commit_message
+            or f"pycaret: publish project {project_id} @ {datetime.now(UTC).isoformat()}"
+        )
         # Set a stable identity so commits land cleanly even when
         # ``user.email`` isn't configured globally on the runner.
         _git(["config", "user.email", "bot@pycaret.local"], cwd=str(clone_dir))
@@ -132,9 +129,7 @@ def publish_project(
             return _record_result(db, repo, ok=False, error=f"push failed: {se}")
 
         rc, sha, _se = _git(["rev-parse", "HEAD"], cwd=str(clone_dir))
-        return _record_result(
-            db, repo, ok=True, sha=sha.strip() if rc == 0 else None
-        )
+        return _record_result(db, repo, ok=True, sha=sha.strip() if rc == 0 else None)
 
 
 def _resolve_pat(db: Session, repo: GitRepository) -> str | None:
@@ -176,27 +171,19 @@ def _write_layout(base: Path, db: Session, experiments: list[Experiment]) -> Non
         )
         runs_dir = exp_dir / "runs"
         runs_dir.mkdir(exist_ok=True)
-        runs = db.scalars(
-            select(Run).where(Run.experiment_id == exp.id)
-        ).all()
+        runs = db.scalars(select(Run).where(Run.experiment_id == exp.id)).all()
         for run in runs:
             r_dir = runs_dir / run.id
             r_dir.mkdir(parents=True, exist_ok=True)
-            (r_dir / "run.yaml").write_text(
-                yaml.safe_dump(serialise_run(run), sort_keys=False)
-            )
+            (r_dir / "run.yaml").write_text(yaml.safe_dump(serialise_run(run), sort_keys=False))
             (r_dir / "leaderboard.json").write_text(
                 json.dumps(run.leaderboard or [], indent=2, default=str)
             )
             trials_dir = r_dir / "trials"
             trials_dir.mkdir(exist_ok=True)
-            trials = db.scalars(
-                select(Trial).where(Trial.run_id == run.id)
-            ).all()
+            trials = db.scalars(select(Trial).where(Trial.run_id == run.id)).all()
             for trial in trials:
-                t_dir = trials_dir / _safe_dir_name(
-                    trial.name or trial.model_id or trial.id
-                )
+                t_dir = trials_dir / _safe_dir_name(trial.name or trial.model_id or trial.id)
                 t_dir.mkdir(parents=True, exist_ok=True)
                 payload = serialise_trial(trial)
                 (t_dir / "trial.yaml").write_text(

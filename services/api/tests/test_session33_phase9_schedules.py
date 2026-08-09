@@ -170,13 +170,9 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
     with get_session() as s:
         sj = s.get(ScheduledJob, sched_id)
         jobs = s.scalars(
-            select(Job).where(
-                Job.kind == "dataset_refresh", Job.correlation_id == sched_id
-            )
+            select(Job).where(Job.kind == "dataset_refresh", Job.correlation_id == sched_id)
         ).all()
-        datasets = s.scalars(
-            select(Dataset).where(Dataset.data_source_id == ds_id)
-        ).all()
+        datasets = s.scalars(select(Dataset).where(Dataset.data_source_id == ds_id)).all()
     assert sj is not None and sj.last_status == "ok"
     assert len(jobs) == 1
     assert len(datasets) == 1, "expected dataset_refresh to produce a version row"

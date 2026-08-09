@@ -82,9 +82,7 @@ def _serialise(row: ModelLibrary) -> ModelLibraryRowRead:
     )
 
 
-def _sync_task(
-    db: Session, workspace_id: str, task_type: str, user_id: str | None
-) -> None:
+def _sync_task(db: Session, workspace_id: str, task_type: str, user_id: str | None) -> None:
     """Insert ModelLibrary rows for any engine model_id missing in this workspace."""
     try:
         engine_cards = list_models(task_type)
@@ -212,9 +210,7 @@ def sync_library(
         )
     tasks = [task] if task else sorted(_VALID_TASKS)
     before = db.scalar(
-        select(ModelLibrary.id)
-        .where(ModelLibrary.workspace_id == workspace_id)
-        .limit(1)
+        select(ModelLibrary.id).where(ModelLibrary.workspace_id == workspace_id).limit(1)
     )
     for t in tasks:
         _sync_task(db, workspace_id, t, user.id)

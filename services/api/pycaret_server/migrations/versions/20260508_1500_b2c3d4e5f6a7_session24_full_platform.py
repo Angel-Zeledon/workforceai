@@ -52,9 +52,7 @@ def upgrade() -> None:
             ["workspace_id"],
             unique=False,
         )
-        batch_op.create_index(
-            batch_op.f("ix_scheduled_jobs_kind"), ["kind"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_scheduled_jobs_kind"), ["kind"], unique=False)
         batch_op.create_index(
             batch_op.f("ix_scheduled_jobs_target_id"), ["target_id"], unique=False
         )
@@ -115,9 +113,7 @@ def upgrade() -> None:
             ["workspace_id"],
             unique=False,
         )
-        batch_op.create_index(
-            batch_op.f("ix_experiment_templates_task"), ["task"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_experiment_templates_task"), ["task"], unique=False)
         batch_op.create_index(
             batch_op.f("ix_experiment_templates_created_by"),
             ["created_by"],
@@ -127,12 +123,8 @@ def upgrade() -> None:
     # pipelines.family_id + pipelines.version (deployment rollback)
     with op.batch_alter_table("pipelines", schema=None) as batch_op:
         batch_op.add_column(sa.Column("family_id", sa.String(length=36), nullable=True))
-        batch_op.add_column(
-            sa.Column("version", sa.Integer(), nullable=False, server_default="1")
-        )
-        batch_op.create_index(
-            batch_op.f("ix_pipelines_family_id"), ["family_id"], unique=False
-        )
+        batch_op.add_column(sa.Column("version", sa.Integer(), nullable=False, server_default="1"))
+        batch_op.create_index(batch_op.f("ix_pipelines_family_id"), ["family_id"], unique=False)
 
 
 def downgrade() -> None:

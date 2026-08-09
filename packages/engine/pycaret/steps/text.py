@@ -29,9 +29,7 @@ class TfidfStep(TransformStep):
 
     @classmethod
     def param_schema(cls) -> list[ParameterCard]:
-        return [
-            ParameterCard(name="max_features", kind=ParameterKind.INT, default=200, minimum=1)
-        ]
+        return [ParameterCard(name="max_features", kind=ParameterKind.INT, default=200, minimum=1)]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> TfidfVectorizer:
@@ -49,9 +47,7 @@ class BagOfWordsStep(TransformStep):
 
     @classmethod
     def param_schema(cls) -> list[ParameterCard]:
-        return [
-            ParameterCard(name="max_features", kind=ParameterKind.INT, default=200, minimum=1)
-        ]
+        return [ParameterCard(name="max_features", kind=ParameterKind.INT, default=200, minimum=1)]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> CountVectorizer:
@@ -72,9 +68,7 @@ class EmbeddingsStep(TransformStep):
 
     @classmethod
     def param_schema(cls) -> list[ParameterCard]:
-        return [
-            ParameterCard(name="n_components", kind=ParameterKind.INT, default=50, minimum=1)
-        ]
+        return [ParameterCard(name="n_components", kind=ParameterKind.INT, default=50, minimum=1)]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> SkPipeline:

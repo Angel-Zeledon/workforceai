@@ -39,8 +39,7 @@ def list_queues(
     now = datetime.now(UTC)
     cutoff = now - timedelta(hours=1)
     rows = db.execute(
-        select(Job.queue, Job.status, func.count(Job.id))
-        .group_by(Job.queue, Job.status)
+        select(Job.queue, Job.status, func.count(Job.id)).group_by(Job.queue, Job.status)
     ).all()
     queues: dict[str, dict[str, int]] = {}
     for queue, st, cnt in rows:
@@ -139,8 +138,6 @@ def system_info(
             "error": inv.error,
         },
         "worker_queues": [
-            q.strip()
-            for q in (settings.worker_queues or "default").split(",")
-            if q.strip()
+            q.strip() for q in (settings.worker_queues or "default").split(",") if q.strip()
         ],
     }

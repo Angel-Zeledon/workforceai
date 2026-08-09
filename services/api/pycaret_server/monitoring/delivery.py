@@ -46,8 +46,7 @@ def _format_message(fired: dict[str, Any]) -> str:
     comp = fired.get("comparator")
     thr = fired.get("threshold")
     return (
-        f":rotating_light: PyCaret alert *{name}* fired — "
-        f"`{metric}` {val:.4g} {comp} {thr}"
+        f":rotating_light: PyCaret alert *{name}* fired — `{metric}` {val:.4g} {comp} {thr}"
         if isinstance(val, (int, float))
         else f":rotating_light: PyCaret alert *{name}* fired — {metric} {comp} {thr}"
     )

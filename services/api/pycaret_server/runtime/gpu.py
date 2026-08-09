@@ -70,9 +70,7 @@ def _from_pynvml() -> GpuInventory | None:
     try:
         pynvml.nvmlInit()
     except Exception as exc:  # noqa: BLE001
-        return GpuInventory(
-            available=False, source="pynvml", error=f"nvmlInit: {exc}"
-        )
+        return GpuInventory(available=False, source="pynvml", error=f"nvmlInit: {exc}")
     try:
         n = int(pynvml.nvmlDeviceGetCount())
         names: list[str] = []
@@ -80,13 +78,9 @@ def _from_pynvml() -> GpuInventory | None:
             h = pynvml.nvmlDeviceGetHandleByIndex(i)
             raw = pynvml.nvmlDeviceGetName(h)
             names.append(raw.decode() if isinstance(raw, bytes) else str(raw))
-        return GpuInventory(
-            available=n > 0, count=n, devices=names, source="pynvml"
-        )
+        return GpuInventory(available=n > 0, count=n, devices=names, source="pynvml")
     except Exception as exc:  # noqa: BLE001
-        return GpuInventory(
-            available=False, source="pynvml", error=f"nvml query: {exc}"
-        )
+        return GpuInventory(available=False, source="pynvml", error=f"nvml query: {exc}")
     finally:
         try:
             pynvml.nvmlShutdown()
@@ -105,9 +99,7 @@ def _from_nvidia_smi() -> GpuInventory | None:
             timeout=5,
         )
     except Exception as exc:  # noqa: BLE001
-        return GpuInventory(
-            available=False, source="nvidia-smi", error=str(exc)
-        )
+        return GpuInventory(available=False, source="nvidia-smi", error=str(exc))
     if res.returncode != 0:
         return GpuInventory(
             available=False,

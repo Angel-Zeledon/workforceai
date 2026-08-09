@@ -82,9 +82,7 @@ def create_backup(
     return StreamingResponse(
         buf,
         media_type="application/gzip",
-        headers={
-            "Content-Disposition": 'attachment; filename="pycaret-backup.tar.gz"'
-        },
+        headers={"Content-Disposition": 'attachment; filename="pycaret-backup.tar.gz"'},
     )
 
 

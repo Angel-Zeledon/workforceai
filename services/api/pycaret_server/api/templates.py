@@ -80,9 +80,7 @@ def list_templates(
     task: str | None = None,
 ) -> dict:
     _require_access(user, db, workspace_id)
-    stmt = select(ExperimentTemplate).where(
-        ExperimentTemplate.workspace_id == workspace_id
-    )
+    stmt = select(ExperimentTemplate).where(ExperimentTemplate.workspace_id == workspace_id)
     if task:
         stmt = stmt.where(ExperimentTemplate.task == task)
     stmt = stmt.order_by(ExperimentTemplate.created_at.desc())

@@ -126,9 +126,7 @@ def patch_user(
             )
 
     if payload.is_active is False and target.id == user.id:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "cannot deactivate yourself"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, "cannot deactivate yourself")
 
     if payload.is_superuser is not None:
         target.is_superuser = payload.is_superuser
@@ -138,9 +136,12 @@ def patch_user(
     db.commit()
     db.refresh(target)
 
-    ws_count = db.scalar(
-        select(func.count(WorkspaceMember.id)).where(WorkspaceMember.user_id == target.id)
-    ) or 0
+    ws_count = (
+        db.scalar(
+            select(func.count(WorkspaceMember.id)).where(WorkspaceMember.user_id == target.id)
+        )
+        or 0
+    )
     return UserAdminRead(
         id=target.id,
         email=target.email,

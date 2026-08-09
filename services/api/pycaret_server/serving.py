@@ -132,9 +132,7 @@ class DeploymentRegistry:
             try:
                 return cloudpickle.loads(get_object_store().get_bytes(path))
             except Exception as exc:  # noqa: BLE001
-                raise FileNotFoundError(
-                    f"pipeline artifact not found: {path}"
-                ) from exc
+                raise FileNotFoundError(f"pipeline artifact not found: {path}") from exc
         p = Path(path)
         if not p.is_file():
             raise FileNotFoundError(f"pipeline artifact not found: {path}")

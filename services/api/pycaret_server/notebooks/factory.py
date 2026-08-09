@@ -27,8 +27,7 @@ def get_notebook_manager() -> NotebookManager:
             from pycaret_server.notebooks.docker import DockerManager
 
             _singleton = DockerManager(
-                image=settings.notebook_image
-                or "quay.io/jupyter/scipy-notebook:latest",
+                image=settings.notebook_image or "quay.io/jupyter/scipy-notebook:latest",
                 data_dir=settings.notebook_data_dir,
                 network=settings.notebook_network,
             )

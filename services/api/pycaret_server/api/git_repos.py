@@ -79,9 +79,7 @@ def create_repo(
     provider = payload.get("provider")
     url = payload.get("url")
     if not provider or not url:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "provider + url are required"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "provider + url are required")
     if provider not in ("github", "gitlab", "gitea", "bitbucket"):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -188,9 +186,7 @@ def publish_repo(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
     _require_access(user, db, r.workspace_id)
     if not r.enabled:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "repo is disabled — enable it first"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "repo is disabled — enable it first")
     project_id = (payload or {}).get("project_id") or r.project_id
     if not project_id:
         raise HTTPException(

@@ -104,9 +104,7 @@ class ClassificationExperiment(SupervisedExperiment):
             "calibration": lambda **kw: cp.calibration_curve(
                 estimator, self.X_test, self.y_test, **kw
             ),
-            "threshold": lambda **kw: cp.threshold_curve(
-                estimator, self.X_test, self.y_test, **kw
-            ),
+            "threshold": lambda **kw: cp.threshold_curve(estimator, self.X_test, self.y_test, **kw),
             "lift": lambda **kw: cp.lift_curve(estimator, self.X_test, self.y_test, **kw),
             "gain": lambda **kw: cp.gain_curve(estimator, self.X_test, self.y_test, **kw),
             "class_distribution": lambda **kw: cp.class_distribution(self.y, **kw),

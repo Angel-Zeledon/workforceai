@@ -75,15 +75,11 @@ def _serialise_pipeline(p: Pipeline, db: Session | None = None) -> dict:
     rmv_id: str | None = None
     rm_id: str | None = None
     if db is not None:
-        src_trial = db.scalar(
-            select(Trial).where(Trial.fitted_pipeline_id == p.id)
-        )
+        src_trial = db.scalar(select(Trial).where(Trial.fitted_pipeline_id == p.id))
         if src_trial is not None:
             from pycaret_server.db import RegisteredModelVersion as _RMV
 
-            rmv = db.scalar(
-                select(_RMV).where(_RMV.trial_id == src_trial.id)
-            )
+            rmv = db.scalar(select(_RMV).where(_RMV.trial_id == src_trial.id))
             if rmv is not None:
                 rmv_id = rmv.id
                 rm_id = rmv.registered_model_id
@@ -215,9 +211,7 @@ def promote_run(
         select(Artifact).where(Artifact.run_id == run_id, Artifact.kind == "pipeline_pickle")
     )
     best_trial = db.scalar(
-        select(Trial)
-        .where(Trial.run_id == run_id, Trial.is_best.is_(True))
-        .limit(1)
+        select(Trial).where(Trial.run_id == run_id, Trial.is_best.is_(True)).limit(1)
     )
     if art is None and (best_trial is None or not best_trial.stored_path):
         raise HTTPException(
@@ -448,14 +442,10 @@ def create_deployment(
     # correct (the old Pipeline never had a governance row).
     rmv_id: str | None = None
     rm_id: str | None = None
-    src_trial = db.scalar(
-        select(Trial).where(Trial.fitted_pipeline_id == p.id)
-    )
+    src_trial = db.scalar(select(Trial).where(Trial.fitted_pipeline_id == p.id))
     if src_trial is not None:
         rmv = db.scalar(
-            select(RegisteredModelVersion).where(
-                RegisteredModelVersion.trial_id == src_trial.id
-            )
+            select(RegisteredModelVersion).where(RegisteredModelVersion.trial_id == src_trial.id)
         )
         if rmv is not None:
             rmv_id = rmv.id
@@ -500,9 +490,7 @@ def create_deployment_from_version(
     """
     m = db.get(RegisteredModel, model_id)
     if m is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "registered model not found"
-        )
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
     _require_access(user, db, m.workspace_id)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
@@ -520,9 +508,7 @@ def create_deployment_from_version(
             "auth_mode must be one of workspace | api-key | public",
         )
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use")
 
     # Session-56 unification: every promote also creates a Pipeline that the
     # predict path keys off (deployments.py:get_predict reads .pkl from
@@ -655,13 +641,8 @@ def rollback_deployment(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
             "underlying pipeline row missing",
         )
-    same_family = (
-        current.family_id is not None
-        and current.family_id == target.family_id
-    )
-    same_name_fallback = (
-        current.family_id is None and current.name == target.name
-    )
+    same_family = current.family_id is not None and current.family_id == target.family_id
+    same_name_fallback = current.family_id is None and current.name == target.name
     if not (same_family or same_name_fallback):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

@@ -124,7 +124,16 @@ ADMIN_ROLES = frozenset({"owner", "admin", "project_admin"})
 
 # All recognised roles. Used to validate writes via the members API.
 VALID_ROLES = frozenset(
-    {"owner", "admin", "project_admin", "ml_engineer", "data_scientist", "viewer", "service_account", "member"}
+    {
+        "owner",
+        "admin",
+        "project_admin",
+        "ml_engineer",
+        "data_scientist",
+        "viewer",
+        "service_account",
+        "member",
+    }
 )
 
 

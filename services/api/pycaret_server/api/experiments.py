@@ -69,9 +69,7 @@ def list_experiments(
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     _require_access(user, db, p.workspace_id)
-    items = db.scalars(
-        select(Experiment).where(Experiment.project_id == project_id)
-    ).all()
+    items = db.scalars(select(Experiment).where(Experiment.project_id == project_id)).all()
     if not items:
         return []
 

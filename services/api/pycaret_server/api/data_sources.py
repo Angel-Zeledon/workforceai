@@ -487,13 +487,9 @@ def dataset_profile(
 
             df = pd.read_csv(str(csv_path))
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}"
-            ) from exc
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
 
-        payload = _compute_dataset_profile(
-            df, sample_rows=sample_rows, name=ds.name
-        )
+        payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name)
         with _PROFILE_CACHE_LOCK:
             _PROFILE_CACHE[data_source_id] = (mtime_ns, size, sample_rows, payload)
         return payload
@@ -507,11 +503,7 @@ def dataset_profile(
 
     with _PROFILE_CACHE_LOCK:
         cached = _PROFILE_CACHE.get(data_source_id)
-    if (
-        cached is not None
-        and cached[0] == "remote"
-        and cached[1] == sample_rows
-    ):
+    if cached is not None and cached[0] == "remote" and cached[1] == sample_rows:
         return cached[3]
 
     try:
@@ -542,9 +534,7 @@ def dataset_profile(
             "data source returned no rows — nothing to profile",
         )
 
-    payload = _compute_dataset_profile(
-        df, sample_rows=sample_rows, name=ds.name
-    )
+    payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name)
     with _PROFILE_CACHE_LOCK:
         # ("remote", sample_rows) sentinel keeps remote entries from
         # being invalidated by a CSV upload's mtime check.
@@ -552,9 +542,7 @@ def dataset_profile(
     return payload
 
 
-def _compute_dataset_profile(
-    df, *, sample_rows: int = 10, name: str | None = None
-) -> dict:
+def _compute_dataset_profile(df, *, sample_rows: int = 10, name: str | None = None) -> dict:
     """Pure pandas profile — no engine deps so unit tests can hit it cheap.
 
     Kept intentionally JSON-safe; numpy scalars are coerced to floats and
@@ -699,9 +687,7 @@ def _compute_dataset_profile(
 
         # First five distinct non-null values for the sidebar preview.
         try:
-            col_info["sample_values"] = [
-                _safe(v) for v in clean.drop_duplicates().head(5).tolist()
-            ]
+            col_info["sample_values"] = [_safe(v) for v in clean.drop_duplicates().head(5).tolist()]
         except Exception:  # noqa: BLE001
             pass
 
@@ -726,11 +712,7 @@ def _compute_dataset_profile(
                     "message": "Every row has a unique value — looks like an ID column.",
                 }
             )
-        if (
-            kind in ("categorical", "text")
-            and col_info["cardinality_pct"] > 0.5
-            and unique > 50
-        ):
+        if kind in ("categorical", "text") and col_info["cardinality_pct"] > 0.5 and unique > 50:
             warnings.append(
                 {
                     "kind": "high_cardinality",
@@ -757,9 +739,7 @@ def _compute_dataset_profile(
             corr = df[numeric_names].corr().fillna(0).round(4)
             correlations = {
                 "columns": numeric_names,
-                "matrix": [
-                    [float(v) for v in row] for row in corr.values.tolist()
-                ],
+                "matrix": [[float(v) for v in row] for row in corr.values.tolist()],
             }
         except Exception:  # noqa: BLE001
             correlations = None

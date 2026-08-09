@@ -465,9 +465,7 @@ def _serialise_estimator(name: str, est, *, is_root: bool = False) -> dict:
 
     # sklearn.compose.ColumnTransformer — fitted has ``transformers_``;
     # unfitted falls back to ``transformers``.
-    transformers = (
-        getattr(est, "transformers_", None) or getattr(est, "transformers", None)
-    )
+    transformers = getattr(est, "transformers_", None) or getattr(est, "transformers", None)
     if transformers and isinstance(transformers, list):
         branches: list[dict] = []
         for entry in transformers:
@@ -612,9 +610,7 @@ def download_trial(
     else:
         p = Path(stored_uri)
     if not p.is_file():
-        raise HTTPException(
-            status.HTTP_410_GONE, "trial pipeline file no longer exists on disk"
-        )
+        raise HTTPException(status.HTTP_410_GONE, "trial pipeline file no longer exists on disk")
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
     return FileResponse(
         path=str(p),
@@ -928,27 +924,20 @@ def unpromote_trial(
 
     pipe = db.get(Pipeline, pipe_id)
     if pipe is not None:
-        in_use = db.scalar(
-            select(Deployment).where(Deployment.pipeline_id == pipe_id)
-        )
+        in_use = db.scalar(select(Deployment).where(Deployment.pipeline_id == pipe_id))
         if in_use is not None:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
-                "pipeline has active deployments — delete those first, "
-                "then withdraw the promotion",
+                "pipeline has active deployments — delete those first, then withdraw the promotion",
             )
 
     # Matching RegisteredModelVersion was created off this same Trial.
     rmv = db.scalar(
-        select(RegisteredModelVersion).where(
-            RegisteredModelVersion.trial_id == trial_id
-        )
+        select(RegisteredModelVersion).where(RegisteredModelVersion.trial_id == trial_id)
     )
     if rmv is not None:
         in_use_rmv = db.scalar(
-            select(Deployment).where(
-                Deployment.registered_model_version_id == rmv.id
-            )
+            select(Deployment).where(Deployment.registered_model_version_id == rmv.id)
         )
         if in_use_rmv is not None:
             raise HTTPException(
@@ -1030,14 +1019,10 @@ def _experiment_setup(run: Run, db: Session) -> dict:
 def _workspace_id_for_run(run: Run, db: Session) -> str:
     exp = db.get(Experiment, run.experiment_id)
     if exp is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "experiment row missing for run"
-        )
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment row missing for run")
     proj = db.get(Project, exp.project_id)
     if proj is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "project row missing for experiment"
-        )
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "project row missing for experiment")
     return proj.workspace_id
 
 
@@ -1158,14 +1143,8 @@ def tune_trial(
             status.HTTP_400_BAD_REQUEST,
             f"run status is {r.status!r}; only succeeded runs can be tuned against",
         )
-    action_params = {
-        k: payload[k]
-        for k in ("n_iter", "optimize", "fold", "round")
-        if k in payload
-    }
-    spec = _build_action_spec_from_trial(
-        r, t, action="tune", action_params=action_params, db=db
-    )
+    action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
+    spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
     get_orchestrator().submit_trial_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
@@ -1211,9 +1190,7 @@ def ensemble_trial(
     }
 
 
-def _resolve_source_trials(
-    run_id: str, source_trial_ids: list[str], db: Session
-) -> list[Trial]:
+def _resolve_source_trials(run_id: str, source_trial_ids: list[str], db: Session) -> list[Trial]:
     if not isinstance(source_trial_ids, list) or len(source_trial_ids) < 2:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1225,9 +1202,7 @@ def _resolve_source_trials(
         # Phase 0: trials are grouped under the umbrella Run via
         # created_by_action_id, not via the old ``run_id`` FK.
         if t is None or t.created_by_action_id != run_id:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND, f"trial {tid!r} not found in run"
-            )
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"trial {tid!r} not found in run")
         rows.append(t)
     return rows
 
@@ -1326,9 +1301,7 @@ def patch_trial(
     if "notes" in payload:
         notes = payload["notes"]
         if notes is not None and not isinstance(notes, str):
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "notes must be a string or null"
-            )
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "notes must be a string or null")
         t.notes = notes if notes else None
     db.commit()
     db.refresh(t)
@@ -1363,9 +1336,7 @@ def predict_trial(
 
     rows = payload.get("rows")
     if not isinstance(rows, list) or not rows:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "rows must be a non-empty list of dicts"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "rows must be a non-empty list of dicts")
 
     try:
         import joblib
@@ -1391,9 +1362,7 @@ def predict_trial(
     if hasattr(pipe, "predict_proba"):
         try:
             proba = pipe.predict_proba(frame)
-            out["probabilities"] = [
-                [float(p) for p in row] for row in list(proba)
-            ]
+            out["probabilities"] = [[float(p) for p in row] for row in list(proba)]
             classes = getattr(pipe, "classes_", None)
             if classes is not None:
                 out["classes"] = [_jsonable(c) for c in list(classes)]
@@ -1504,9 +1473,7 @@ def trial_cv(
     try:
         result = cross_validate(pipe, X, y, cv=cv, scoring=scoring, n_jobs=1)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"cross_validate failed: {exc}"
-        ) from exc
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"cross_validate failed: {exc}") from exc
 
     folds_out = []
     for i in range(folds):
@@ -1606,13 +1573,9 @@ def trial_cohorts(
             "available_columns": available,
         }
     if column == target:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "cohort column cannot be the target"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cohort column cannot be the target")
     if column not in df.columns:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"unknown column {column!r}"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"unknown column {column!r}")
 
     try:
         import joblib

@@ -143,9 +143,7 @@ def test_compare_run_persists_per_trial_artifacts(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
 
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     assert len(trials) >= 2
     for t in trials:
         assert t["has_artifact"] is True, t
@@ -156,14 +154,10 @@ def test_trial_detail_returns_params_and_metadata(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
 
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers
-    )
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers)
     assert detail.status_code == 200, detail.text
     body = detail.json()
     assert body["id"] == tid
@@ -181,9 +175,7 @@ def test_trial_detail_404_for_wrong_run(client: TestClient) -> None:
     """A trial id that exists but under a different run must 404."""
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
     bogus = "00000000-0000-0000-0000-000000000000"
@@ -196,14 +188,10 @@ def test_trial_download_streams_pickle(client: TestClient) -> None:
     """The download endpoint returns a real pickle that round-trips."""
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
-    r = client.get(
-        f"/api/v1/runs/{run_id}/trials/{tid}/download", headers=headers
-    )
+    r = client.get(f"/api/v1/runs/{run_id}/trials/{tid}/download", headers=headers)
     assert r.status_code == 200, r.text
     assert r.headers["content-type"] == "application/octet-stream"
     cd = r.headers.get("content-disposition", "")
@@ -217,9 +205,7 @@ def test_trial_promote_creates_pipeline(client: TestClient) -> None:
     """Promoting a trial creates a workspace Pipeline + back-links it on the trial."""
     headers = _headers(_bootstrap(client))
     run_id, ws_id = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     # Pick the second-best to prove "any candidate can be promoted".
     target = trials[1] if len(trials) > 1 else trials[0]
     tid = target["id"]
@@ -244,17 +230,13 @@ def test_trial_promote_creates_pipeline(client: TestClient) -> None:
 
     # Trial back-link must be populated so the UI can light up the
     # "Promoted" pill without waiting for a deploy.
-    refreshed = client.get(
-        f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers
-    ).json()
+    refreshed = client.get(f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers).json()
     assert refreshed["fitted_pipeline_id"] == pipe["id"], (
         "Trial.fitted_pipeline_id should be set to the promoted Pipeline id"
     )
 
     # The registered model should be queryable by the same workspace.
-    rm_list = client.get(
-        f"/api/v1/workspaces/{ws_id}/registered-models", headers=headers
-    ).json()
+    rm_list = client.get(f"/api/v1/workspaces/{ws_id}/registered-models", headers=headers).json()
     rm_names = [m["name"] for m in rm_list]
     assert "iris-runner-up" in rm_names, (
         "RegisteredModel should be visible on the workspace Registry list"
@@ -277,17 +259,13 @@ def test_trial_promote_creates_pipeline(client: TestClient) -> None:
     assert second["registered_model_version_id"] != pipe["registered_model_version_id"]
 
     rm_id = pipe["registered_model_id"]
-    versions = client.get(
-        f"/api/v1/registered-models/{rm_id}/versions", headers=headers
-    ).json()
+    versions = client.get(f"/api/v1/registered-models/{rm_id}/versions", headers=headers).json()
     assert {v["version"] for v in versions} == {1, 2}, (
         "Both versions should be visible on the RegisteredModel"
     )
 
     # Listing pipelines for the workspace should now include both versions.
-    listed = client.get(
-        f"/api/v1/workspaces/{ws_id}/pipelines", headers=headers
-    ).json()
+    listed = client.get(f"/api/v1/workspaces/{ws_id}/pipelines", headers=headers).json()
     names = [p["name"] for p in listed]
     assert names.count("iris-runner-up") == 2
 
@@ -298,14 +276,10 @@ def test_trial_detail_includes_pipeline_steps_and_plots(client: TestClient) -> N
     pipeline diagram and plots grid without follow-up calls."""
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers).json()
     assert detail["task"] == "classification"
 
     steps = detail["pipeline_steps"]
@@ -337,9 +311,7 @@ def test_trial_detail_includes_pipeline_steps_and_plots(client: TestClient) -> N
     assert last.get("is_estimator") is True
     # And our preprocessor is a ColumnTransformer (which has branches with
     # column lists — the discriminated union the React diagram switches on).
-    preprocess = next(
-        (c for c in children if c.get("type") == "column_transformer"), None
-    )
+    preprocess = next((c for c in children if c.get("type") == "column_transformer"), None)
     if preprocess is not None:
         assert isinstance(preprocess.get("branches"), list)
 
@@ -355,9 +327,7 @@ def test_trial_plot_renders_without_promote(client: TestClient) -> None:
     promotion required. This is the conceptual win of session 25."""
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
     r = client.get(
@@ -375,9 +345,7 @@ def test_trial_plot_renders_without_promote(client: TestClient) -> None:
 def test_trial_plot_400_for_unknown_kind(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
     r = client.get(
@@ -394,9 +362,7 @@ def test_trial_unpromote_clears_back_link_and_deletes_pipeline(
     is removed (since no deployments reference it)."""
     headers = _headers(_bootstrap(client))
     run_id, ws_id = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
     pipe = client.post(
@@ -407,27 +373,19 @@ def test_trial_unpromote_clears_back_link_and_deletes_pipeline(
     pipe_id = pipe["id"]
 
     # Withdraw: 204.
-    r = client.delete(
-        f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers
-    )
+    r = client.delete(f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers)
     assert r.status_code == 204
 
     # Trial back-link cleared.
-    detail = client.get(
-        f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers
-    ).json()
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{tid}", headers=headers).json()
     assert detail["fitted_pipeline_id"] is None
 
     # Pipeline row gone.
-    listed = client.get(
-        f"/api/v1/workspaces/{ws_id}/pipelines", headers=headers
-    ).json()
+    listed = client.get(f"/api/v1/workspaces/{ws_id}/pipelines", headers=headers).json()
     assert all(p["id"] != pipe_id for p in listed)
 
     # Idempotent: second withdraw is also 204.
-    r2 = client.delete(
-        f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers
-    )
+    r2 = client.delete(f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers)
     assert r2.status_code == 204
 
 
@@ -436,9 +394,7 @@ def test_trial_unpromote_409_when_deployment_exists(client: TestClient) -> None:
     instead of leaving an orphan deployment."""
     headers = _headers(_bootstrap(client))
     run_id, _ws_id = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
 
     pipe = client.post(
@@ -453,18 +409,14 @@ def test_trial_unpromote_409_when_deployment_exists(client: TestClient) -> None:
     )
     assert dep.status_code == 201, dep.text
 
-    r = client.delete(
-        f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers
-    )
+    r = client.delete(f"/api/v1/runs/{run_id}/trials/{tid}/promote", headers=headers)
     assert r.status_code == 409
 
 
 def test_trial_promote_requires_name(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     run_id, _ = _classification_run(client, headers)
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()[
-        "items"
-    ]
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     tid = trials[0]["id"]
     r = client.post(
         f"/api/v1/runs/{run_id}/trials/{tid}/promote",

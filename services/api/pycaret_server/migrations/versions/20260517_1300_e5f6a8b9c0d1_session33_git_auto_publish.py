@@ -46,9 +46,7 @@ def upgrade() -> None:
     # Job.requested_resources — opaque JSON so we don't have to pick a
     # vocabulary up-front. The dispatcher writes; the worker reads.
     with op.batch_alter_table("jobs") as batch:
-        batch.add_column(
-            sa.Column("requested_resources", sa.JSON(), nullable=True)
-        )
+        batch.add_column(sa.Column("requested_resources", sa.JSON(), nullable=True))
 
 
 def downgrade() -> None:

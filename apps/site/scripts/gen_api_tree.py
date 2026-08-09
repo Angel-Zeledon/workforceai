@@ -131,9 +131,7 @@ def _serialize_class(obj: griffe.Class, parent: str) -> dict[str, Any]:
                 {
                     "name": member.name,
                     "annotation": _stringify(member.annotation),
-                    "value": _stringify(member.value)[:200]
-                    if member.value is not None
-                    else None,
+                    "value": _stringify(member.value)[:200] if member.value is not None else None,
                     "docstring": member.docstring.value if member.docstring else None,
                 }
             )

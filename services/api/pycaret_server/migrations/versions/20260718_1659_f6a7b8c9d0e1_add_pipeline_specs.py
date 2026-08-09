@@ -51,9 +51,7 @@ def upgrade() -> None:
             nullable=False,
         ),
     )
-    op.create_index(
-        "ix_pipeline_specs_experiment_id", "pipeline_specs", ["experiment_id"]
-    )
+    op.create_index("ix_pipeline_specs_experiment_id", "pipeline_specs", ["experiment_id"])
     op.create_index("ix_pipeline_specs_dataset_id", "pipeline_specs", ["dataset_id"])
     op.create_index("ix_pipeline_specs_family_id", "pipeline_specs", ["family_id"])
 

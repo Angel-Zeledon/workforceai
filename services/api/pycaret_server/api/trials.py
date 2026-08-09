@@ -135,16 +135,12 @@ def patch_trial_direct(
     if "name" in payload:
         name = payload["name"]
         if name is not None and not isinstance(name, str):
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "name must be a string or null"
-            )
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must be a string or null")
         t.name = name if name else None
     if "notes" in payload:
         notes = payload["notes"]
         if notes is not None and not isinstance(notes, str):
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "notes must be a string or null"
-            )
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "notes must be a string or null")
         t.notes = notes if notes else None
     db.commit()
     db.refresh(t)

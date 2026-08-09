@@ -127,7 +127,7 @@ class DockerManager(NotebookManager):
                 "docker",
                 "inspect",
                 "--format",
-                "{{ (index (index .NetworkSettings.Ports \"8888/tcp\") 0).HostPort }}",
+                '{{ (index (index .NetworkSettings.Ports "8888/tcp") 0).HostPort }}',
                 container_id,
             ]
         )
@@ -143,9 +143,7 @@ class DockerManager(NotebookManager):
         _run(["docker", "rm", "-f", container_id])
 
     def is_alive(self, container_id: str) -> bool:
-        rc, out, _err = _run(
-            ["docker", "inspect", "-f", "{{.State.Running}}", container_id]
-        )
+        rc, out, _err = _run(["docker", "inspect", "-f", "{{.State.Running}}", container_id])
         return rc == 0 and out.strip().lower() == "true"
 
     def proxy_url(self, descriptor: SessionDescriptor) -> str:

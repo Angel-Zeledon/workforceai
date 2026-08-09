@@ -50,12 +50,8 @@ def list_kinds() -> list[str]:
     return sorted(_PROCEDURES)
 
 
-def run_analysis(
-    kind: str, df: pd.DataFrame, params: dict[str, Any]
-) -> AnalysisResult:
+def run_analysis(kind: str, df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     fn = _PROCEDURES.get(kind)
     if fn is None:
-        raise AnalysisProcedureError(
-            f"unknown analysis kind {kind!r}; available: {list_kinds()}"
-        )
+        raise AnalysisProcedureError(f"unknown analysis kind {kind!r}; available: {list_kinds()}")
     return fn(df, params)

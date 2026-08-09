@@ -47,8 +47,7 @@ def get_object_store() -> ObjectStore:
             )
         else:
             raise RuntimeError(
-                f"unknown PYCARET_STORAGE_BACKEND={backend!r}; "
-                "expected 'local' | 's3' | 'minio'"
+                f"unknown PYCARET_STORAGE_BACKEND={backend!r}; expected 'local' | 's3' | 'minio'"
             )
         return _singleton
 

@@ -41,29 +41,68 @@ OUT_JSON = ROOT / "docs" / "revamp" / "github_issues" / "triage.json"
 # Any issue mentioning these features is "out_of_scope" — we deliberately
 # removed the feature in 4.0, so the issue is no longer actionable.
 OUT_OF_SCOPE_KEYWORDS = [
-    r"\bmlflow\b", r"\bcomet\b", r"\bwandb\b", r"\bdagshub\b",
-    r"\bfugue\b", r"\bdask\b", r"\bray[\s_/-]+tune\b", r"\bray\s*\[tune\]", r"\btune[_-]sklearn\b",
-    r"\byellowbrick\b", r"\bmljar\b", r"\bscikit[_-]plot\b", r"\bschemdraw\b",
+    r"\bmlflow\b",
+    r"\bcomet\b",
+    r"\bwandb\b",
+    r"\bdagshub\b",
+    r"\bfugue\b",
+    r"\bdask\b",
+    r"\bray[\s_/-]+tune\b",
+    r"\bray\s*\[tune\]",
+    r"\btune[_-]sklearn\b",
+    r"\byellowbrick\b",
+    r"\bmljar\b",
+    r"\bscikit[_-]plot\b",
+    r"\bschemdraw\b",
     r"\bplotly[_-]resampler\b",
     r"\bevidently\b",
-    r"\bfairlearn\b", r"\bcheck_fairness\b", r"\bcheck_drift\b",
-    r"\bydata[_-]profiling\b", r"\beda\b.*profile", r"pandas[_-]profiling",
-    r"\bexplainerdashboard\b", r"\bdashboard\(\)", r"\.dashboard\b",
-    r"\bgradio\b", r"\bcreate_app\b", r"\bcreate_api\b", r"\bcreate_docker\b",
-    r"\bboto3\b", r"\baws[_\s]s3\b", r"deploy_model.*s3",
-    r"\bm2cgen\b", r"\bconvert_model\b",
-    r"scikit[_-]learn[_-]intelex\b", r"\bsklearnex\b", r"\bdaal4py\b",
+    r"\bfairlearn\b",
+    r"\bcheck_fairness\b",
+    r"\bcheck_drift\b",
+    r"\bydata[_-]profiling\b",
+    r"\beda\b.*profile",
+    r"pandas[_-]profiling",
+    r"\bexplainerdashboard\b",
+    r"\bdashboard\(\)",
+    r"\.dashboard\b",
+    r"\bgradio\b",
+    r"\bcreate_app\b",
+    r"\bcreate_api\b",
+    r"\bcreate_docker\b",
+    r"\bboto3\b",
+    r"\baws[_\s]s3\b",
+    r"deploy_model.*s3",
+    r"\bm2cgen\b",
+    r"\bconvert_model\b",
+    r"scikit[_-]learn[_-]intelex\b",
+    r"\bsklearnex\b",
+    r"\bdaal4py\b",
 ]
 
 # Features that are KEPT in 4.0 — but the area name correlates with "still relevant"
 KEPT_AREAS = [
-    r"\bsetup\b", r"\bcompare_models\b", r"\bcreate_model\b", r"\btune_model\b",
-    r"\bensemble_model\b", r"\bblend_models\b", r"\bstack_models\b",
-    r"\bcalibrate_model\b", r"\bpredict_model\b", r"\bsave_model\b",
-    r"\bload_model\b", r"\bfinalize_model\b",
-    r"\bpreprocess\b", r"\bencoding\b", r"\bimputation\b",
-    r"\bpipeline\b", r"\bmodel registry\b",
-    r"\bclassification\b", r"\bregression\b", r"\bclustering\b", r"\banomaly\b", r"\btime[_-]series\b",
+    r"\bsetup\b",
+    r"\bcompare_models\b",
+    r"\bcreate_model\b",
+    r"\btune_model\b",
+    r"\bensemble_model\b",
+    r"\bblend_models\b",
+    r"\bstack_models\b",
+    r"\bcalibrate_model\b",
+    r"\bpredict_model\b",
+    r"\bsave_model\b",
+    r"\bload_model\b",
+    r"\bfinalize_model\b",
+    r"\bpreprocess\b",
+    r"\bencoding\b",
+    r"\bimputation\b",
+    r"\bpipeline\b",
+    r"\bmodel registry\b",
+    r"\bclassification\b",
+    r"\bregression\b",
+    r"\bclustering\b",
+    r"\banomaly\b",
+    r"\btime[_-]series\b",
 ]
 
 FIXED_IN_4_HINTS = [
@@ -74,10 +113,13 @@ FIXED_IN_4_HINTS = [
     r"pandas\s*2\.[2-9]",
     r"python\s*3\.1[2-9]",
     r"distutils",
-    r"np\.NaN", r"np\.product",
+    r"np\.NaN",
+    r"np\.product",
     r"ValueError:.*_check_reg_targets",
     # Tech-debt problems the revamp resolved
-    r"bulky", r"too many dependencies", r"installation size",
+    r"bulky",
+    r"too many dependencies",
+    r"installation size",
     r"takes forever to install",
 ]
 
@@ -181,7 +223,9 @@ def main() -> None:
 
     # Write JSON (full)
     with OUT_JSON.open("w", encoding="utf-8") as f:
-        json.dump({"counts": {k: len(v) for k, v in buckets.items()}, "buckets": buckets}, f, indent=2)
+        json.dump(
+            {"counts": {k: len(v) for k, v in buckets.items()}, "buckets": buckets}, f, indent=2
+        )
 
     # Write human-readable MD summary
     order = [
@@ -201,13 +245,13 @@ def main() -> None:
         actions = {
             "fixed_in_4_0": "Close with pointer to `release_notes_pycaret4.md` and the 4.0 release announcement.",
             "out_of_scope": "Close with pointer to `KILL_LIST.md`. Optionally tag `wontfix-in-core` and leave for a community-maintained `pycaret-extras` repo.",
-            "stale": "Reopener ping: \"Does this still reproduce on PyCaret 4.0?\" Auto-close after 30 days of silence.",
+            "stale": 'Reopener ping: "Does this still reproduce on PyCaret 4.0?" Auto-close after 30 days of silence.',
             "still_relevant_bug": "Label `4.0-candidate`. Triage into Phase 5 repair queue.",
             "still_relevant_enhancement": "Label `4.0-candidate`. Decide per-issue whether to accept, defer to 4.1+, or close.",
         }
         for b in order:
             c = len(buckets.get(b, []))
-            f.write(f"| `{b}` | {c} | {c/total:.0%} | {actions[b]} |\n")
+            f.write(f"| `{b}` | {c} | {c / total:.0%} | {actions[b]} |\n")
         f.write("\n---\n\n")
 
         for b in order:
@@ -222,8 +266,10 @@ def main() -> None:
             for t in items:
                 title = t["title"].replace("|", "\\|")
                 lbl = ", ".join(t["labels"]) if t["labels"] else ""
-                f.write(f"| [#{t['number']}](https://github.com/pycaret/pycaret/issues/{t['number']}) "
-                        f"| {title} | {lbl} | {t['updated']} | {t['reason']} |\n")
+                f.write(
+                    f"| [#{t['number']}](https://github.com/pycaret/pycaret/issues/{t['number']}) "
+                    f"| {title} | {lbl} | {t['updated']} | {t['reason']} |\n"
+                )
             f.write("\n")
 
     print(f"wrote {OUT_JSON}")
@@ -231,7 +277,7 @@ def main() -> None:
     print()
     for b in order:
         c = len(buckets.get(b, []))
-        print(f"  {b:32s} {c:4d}  ({c/total:.0%})")
+        print(f"  {b:32s} {c:4d}  ({c / total:.0%})")
 
 
 if __name__ == "__main__":

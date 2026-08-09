@@ -228,9 +228,7 @@ def _handle_batch_predict(job: Job, session) -> None:
     deployment_id = p.get("deployment_id")
     input_ds_id = p.get("input_dataset_id") or p.get("input_data_source_id")
     if not deployment_id or not input_ds_id:
-        raise ValueError(
-            "batch_predict payload requires deployment_id + input_data_source_id"
-        )
+        raise ValueError("batch_predict payload requires deployment_id + input_data_source_id")
     d = session.get(Deployment, deployment_id)
     if d is None:
         raise ValueError(f"deployment {deployment_id} not found")
@@ -248,9 +246,7 @@ def _handle_batch_predict(job: Job, session) -> None:
         pipe = session.get(Pipeline, d.pipeline_id)
         artifact_uri = pipe.stored_path if pipe else None
     if artifact_uri is None:
-        raise ValueError(
-            f"deployment {deployment_id} has no resolvable artifact"
-        )
+        raise ValueError(f"deployment {deployment_id} has no resolvable artifact")
 
     # Load the model into memory.
     store = get_object_store()
@@ -389,9 +385,7 @@ def _handle_git_publish(job: Job, session) -> None:
     repo_id = p.get("git_repository_id")
     project_id = p.get("project_id")
     if not repo_id or not project_id:
-        raise ValueError(
-            "git_publish payload requires git_repository_id + project_id"
-        )
+        raise ValueError("git_publish payload requires git_repository_id + project_id")
     repo = session.get(GitRepository, repo_id)
     if repo is None:
         raise ValueError(f"git repository {repo_id!r} not found")
@@ -447,9 +441,7 @@ def serve(
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
 
-    _log.info(
-        "worker %s starting; queues=%s redis=%s", worker_id, queues, redis_url
-    )
+    _log.info("worker %s starting; queues=%s redis=%s", worker_id, queues, redis_url)
 
     from pycaret_server.runs import queue_redis
 
@@ -459,9 +451,7 @@ def serve(
 
     while not stop_event.is_set():
         try:
-            job_id = queue_redis.dequeue_job(
-                queues, redis_url=redis_url, timeout=poll_interval
-            )
+            job_id = queue_redis.dequeue_job(queues, redis_url=redis_url, timeout=poll_interval)
             if job_id is None:
                 # Idle tick — surface a heartbeat in the DB so an admin
                 # page can render "worker X last seen N seconds ago".
@@ -486,17 +476,14 @@ def _can_run_job(job: Job) -> tuple[bool, str | None]:
     """
     from pycaret_server.runtime import detect_gpus
 
-    needs_gpu = (
-        (job.requested_resources or {}).get("gpu", 0) or 0
-    ) >= 1 or job.queue == "gpu"
+    needs_gpu = ((job.requested_resources or {}).get("gpu", 0) or 0) >= 1 or job.queue == "gpu"
     if not needs_gpu:
         return True, None
     inv = detect_gpus()
     if inv.available:
         return True, None
     return False, (
-        "worker has no GPU available "
-        f"(probe={inv.source}, error={inv.error or 'no device'})"
+        f"worker has no GPU available (probe={inv.source}, error={inv.error or 'no device'})"
     )
 
 
@@ -542,9 +529,7 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
             job.locked_at = None
             job.started_at = None
             job.attempts = max(0, job.attempts - 1)
-            _log.info(
-                "worker %s released job %s (%s)", worker_id, job.id, reason
-            )
+            _log.info("worker %s released job %s (%s)", worker_id, job.id, reason)
             session.commit()
             # Best-effort: put it back on the queue so a different
             # worker picks it up. Inprocess mode skips this — no queue.

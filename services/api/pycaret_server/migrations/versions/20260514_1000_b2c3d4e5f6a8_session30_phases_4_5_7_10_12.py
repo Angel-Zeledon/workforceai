@@ -206,9 +206,7 @@ def upgrade() -> None:
     op.create_index(
         "ix_git_repositories_project_id", "git_repositories", ["project_id"], unique=False
     )
-    op.create_index(
-        "ix_git_repositories_provider", "git_repositories", ["provider"], unique=False
-    )
+    op.create_index("ix_git_repositories_provider", "git_repositories", ["provider"], unique=False)
     op.create_index(
         "ix_git_repositories_secret_id", "git_repositories", ["secret_id"], unique=False
     )
@@ -305,9 +303,7 @@ def upgrade() -> None:
         unique=False,
     )
     op.create_index("ix_rmv_run_id", "registered_model_versions", ["run_id"], unique=False)
-    op.create_index(
-        "ix_rmv_trial_id", "registered_model_versions", ["trial_id"], unique=False
-    )
+    op.create_index("ix_rmv_trial_id", "registered_model_versions", ["trial_id"], unique=False)
     op.create_index("ix_rmv_sha256", "registered_model_versions", ["sha256"], unique=False)
     op.create_index("ix_rmv_status", "registered_model_versions", ["status"], unique=False)
     op.create_index(
@@ -316,9 +312,7 @@ def upgrade() -> None:
 
     # ─── Phase 7: deployments — new FKs + relax pipeline_id ───────
     with op.batch_alter_table("deployments", schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column("registered_model_id", sa.String(length=36), nullable=True)
-        )
+        batch_op.add_column(sa.Column("registered_model_id", sa.String(length=36), nullable=True))
         batch_op.add_column(
             sa.Column("registered_model_version_id", sa.String(length=36), nullable=True)
         )
@@ -348,9 +342,7 @@ def upgrade() -> None:
         )
         # Relax pipeline_id from NOT NULL to NULL so new Phase 7
         # Deployments can skip the legacy column.
-        batch_op.alter_column(
-            "pipeline_id", existing_type=sa.String(length=36), nullable=True
-        )
+        batch_op.alter_column("pipeline_id", existing_type=sa.String(length=36), nullable=True)
 
     # ─── Phase 10: alert_rules ────────────────────────────────────
     op.create_table(
@@ -389,9 +381,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index("ix_alert_rules_workspace_id", "alert_rules", ["workspace_id"], unique=False)
-    op.create_index(
-        "ix_alert_rules_deployment_id", "alert_rules", ["deployment_id"], unique=False
-    )
+    op.create_index("ix_alert_rules_deployment_id", "alert_rules", ["deployment_id"], unique=False)
 
     # ─── Phase 10: metric_points ──────────────────────────────────
     op.create_table(
@@ -424,9 +414,7 @@ def upgrade() -> None:
         "ix_metric_points_deployment_id", "metric_points", ["deployment_id"], unique=False
     )
     op.create_index("ix_metric_points_metric", "metric_points", ["metric"], unique=False)
-    op.create_index(
-        "ix_metric_points_ts_bucket", "metric_points", ["ts_bucket"], unique=False
-    )
+    op.create_index("ix_metric_points_ts_bucket", "metric_points", ["ts_bucket"], unique=False)
 
     # ─── Phase 12: approval_workflows ─────────────────────────────
     op.create_table(
@@ -472,9 +460,7 @@ def upgrade() -> None:
         ["target_id"],
         unique=False,
     )
-    op.create_index(
-        "ix_approval_workflows_status", "approval_workflows", ["status"], unique=False
-    )
+    op.create_index("ix_approval_workflows_status", "approval_workflows", ["status"], unique=False)
 
 
 def downgrade() -> None:
@@ -495,17 +481,11 @@ def downgrade() -> None:
     op.drop_table("alert_rules")
 
     with op.batch_alter_table("deployments", schema=None) as batch_op:
-        batch_op.alter_column(
-            "pipeline_id", existing_type=sa.String(length=36), nullable=False
-        )
+        batch_op.alter_column("pipeline_id", existing_type=sa.String(length=36), nullable=False)
         batch_op.drop_index("ix_deployments_registered_model_version_id")
         batch_op.drop_index("ix_deployments_registered_model_id")
-        batch_op.drop_constraint(
-            "fk_deployments_registered_model_version_id", type_="foreignkey"
-        )
-        batch_op.drop_constraint(
-            "fk_deployments_registered_model_id", type_="foreignkey"
-        )
+        batch_op.drop_constraint("fk_deployments_registered_model_version_id", type_="foreignkey")
+        batch_op.drop_constraint("fk_deployments_registered_model_id", type_="foreignkey")
         batch_op.drop_column("registered_model_version_id")
         batch_op.drop_column("registered_model_id")
 

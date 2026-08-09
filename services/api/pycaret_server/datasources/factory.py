@@ -25,8 +25,7 @@ def get_driver(kind: str) -> DatasourceDriver:
     """Return the driver for a kind. Raises if no driver is registered."""
     if kind not in _REGISTRY:
         raise KeyError(
-            f"no datasource driver registered for kind={kind!r}; "
-            f"available: {sorted(_REGISTRY)}"
+            f"no datasource driver registered for kind={kind!r}; available: {sorted(_REGISTRY)}"
         )
     return _REGISTRY[kind]
 
