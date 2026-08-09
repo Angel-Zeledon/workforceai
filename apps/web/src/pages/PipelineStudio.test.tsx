@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -18,6 +18,8 @@ const metricsMock = vi.fn();
 const profileMock = vi.fn();
 const listForExperimentMock = vi.fn();
 const resolveDataSourceMock = vi.fn();
+const getRunMock = vi.fn();
+const runTrialsMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   pipelineSpecsApi: {
@@ -34,7 +36,11 @@ vi.mock('@/api/endpoints', () => ({
     metrics: (task: string) => metricsMock(task),
   },
   dataSourcesApi: { profile: (id: string) => profileMock(id) },
-  runsApi: { listForExperiment: (id: string) => listForExperimentMock(id) },
+  runsApi: {
+    listForExperiment: (id: string) => listForExperimentMock(id),
+    get: (id: string) => getRunMock(id),
+    trials: (id: string) => runTrialsMock(id),
+  },
 }));
 
 vi.mock('@/api/pipelineDatasetResolver', () => ({
@@ -78,6 +84,53 @@ const BASE_SPEC: PipelineSpecRead = {
   created_at: new Date().toISOString(),
   created_by: 'u',
 };
+
+function makeRun(id: string, status: string, error: string | null = null) {
+  return {
+    id,
+    experiment_id: 'exp-1',
+    project_id: 'proj-1',
+    workspace_id: 'ws-1',
+    status,
+    started_at: null,
+    finished_at: null,
+    duration_ms: null,
+    error,
+    leaderboard: null,
+    metrics_summary: null,
+    snapshot: { task: 'classification' },
+    created_at: new Date().toISOString(),
+    created_by: 'u',
+  };
+}
+
+function makeTrial(
+  id: string,
+  model_id: string,
+  status: string,
+  error: string | null = null,
+) {
+  return {
+    id,
+    run_id: 'run-1',
+    model_id,
+    name: null,
+    rank: null,
+    metrics: {},
+    is_best: false,
+    status,
+    started_at: null,
+    finished_at: null,
+    duration_ms: null,
+    error,
+    fitted_pipeline_id: null,
+    has_artifact: false,
+    size_bytes: null,
+    kind: 'compare',
+    parent_trial_ids: [],
+    created_at: null,
+  };
+}
 
 const RUN_STATS = {
   total: 0,
@@ -188,6 +241,8 @@ beforeEach(() => {
   ]);
   versionsMock.mockResolvedValue([BASE_SPEC]);
   listForExperimentMock.mockResolvedValue([]);
+  getRunMock.mockResolvedValue(makeRun('run-1', 'running'));
+  runTrialsMock.mockResolvedValue({ run_id: 'run-1', items: [] });
 });
 
 afterEach(() => {
@@ -247,7 +302,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText(/valid — 1 column remain/i)).toBeInTheDocument();
   });
 
-  it('Execute requires a model, then saves and dispatches a Run, navigating to it', async () => {
+  it('Execute requires a model, then saves and dispatches a Run, staying on the canvas', async () => {
     updateSpecMock.mockResolvedValue({
       ...BASE_SPEC,
       id: 'spec-2',
@@ -268,7 +323,102 @@ describe('<PipelineStudio>', () => {
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     await waitFor(() => expect(executeSpecMock).toHaveBeenCalled());
     expect(executeSpecMock).toHaveBeenCalledWith('spec-2', { data_source_id: 'src-1' });
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/runs/run-1'));
+
+    // The whole point of the polling work: we do NOT navigate away.
+    expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1');
+    // The live status attaches itself to the model-selection block…
+    expect(await screen.findByTestId('pipeline-run-status')).toBeInTheDocument();
+    // …and the full run page stays one click away.
+    expect(screen.getByRole('link', { name: /open full run/i })).toHaveAttribute(
+      'href',
+      '/runs/run-1',
+    );
+  });
+
+  it('shows every trial’s live status on the model-selection block once a run is in flight', async () => {
+    updateSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      id: 'spec-2',
+      version: 2,
+      model_selection: { mode: 'single', model_id: 'lr' },
+    });
+    executeSpecMock.mockResolvedValue({ id: 'run-1', status: 'queued' });
+    runTrialsMock.mockResolvedValue({
+      run_id: 'run-1',
+      items: [
+        makeTrial('t1', 'lr', 'succeeded'),
+        makeTrial('t2', 'rf', 'running'),
+        makeTrial('t3', 'dt', 'queued'),
+      ],
+    });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.selectOptions(screen.getByRole('combobox'), 'lr');
+    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+
+    const panel = await screen.findByTestId('pipeline-run-status');
+    await waitFor(() => expect(within(panel).getByText('rf')).toBeInTheDocument());
+    expect(within(panel).getByText('training…')).toBeInTheDocument();
+    expect(within(panel).getByText('waiting')).toBeInTheDocument();
+    expect(within(panel).getByText(/1 running · 1 queued · 1\/3 done/)).toBeInTheDocument();
+  });
+
+  it('surfaces a failed trial’s error instead of failing silently', async () => {
+    updateSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      id: 'spec-2',
+      version: 2,
+      model_selection: { mode: 'single', model_id: 'lr' },
+    });
+    executeSpecMock.mockResolvedValue({ id: 'run-1', status: 'queued' });
+    getRunMock.mockResolvedValue(makeRun('run-1', 'failed', 'run blew up'));
+    runTrialsMock.mockResolvedValue({
+      run_id: 'run-1',
+      items: [
+        makeTrial('t1', 'lr', 'succeeded'),
+        makeTrial('t2', 'rf', 'failed', 'ValueError: y contains NaN'),
+      ],
+    });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.selectOptions(screen.getByRole('combobox'), 'lr');
+    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+
+    const panel = await screen.findByTestId('pipeline-run-status');
+    // Trial-level failure detail…
+    await waitFor(() =>
+      expect(within(panel).getByText('ValueError: y contains NaN')).toBeInTheDocument(),
+    );
+    expect(within(panel).getByText(/1 trial failed/)).toBeInTheDocument();
+    // …and the run-level error, which is the only signal available when a
+    // run dies before scheduling any trial at all.
+    expect(within(panel).getByText('run blew up')).toBeInTheDocument();
+  });
+
+  it('adopts an already in-flight run when the Studio is reopened mid-execution', async () => {
+    listForExperimentMock.mockResolvedValue([makeRun('run-9', 'running')]);
+    getRunMock.mockResolvedValue(makeRun('run-9', 'running'));
+    runTrialsMock.mockResolvedValue({ run_id: 'run-9', items: [] });
+    render(wrap());
+
+    expect(await screen.findByTestId('pipeline-run-status')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /open full run/i })).toHaveAttribute(
+      'href',
+      '/runs/run-9',
+    );
+  });
+
+  it('shows no live-status block when no run of this pipeline is in flight', async () => {
+    listForExperimentMock.mockResolvedValue([makeRun('run-8', 'succeeded')]);
+    render(wrap());
+
+    expect(await screen.findByText('iris.csv')).toBeInTheDocument();
+    expect(screen.queryByTestId('pipeline-run-status')).not.toBeInTheDocument();
+    expect(getRunMock).not.toHaveBeenCalled();
   });
 
   it('renders an error banner when Save fails', async () => {

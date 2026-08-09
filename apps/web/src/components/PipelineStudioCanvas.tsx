@@ -13,7 +13,7 @@
  * key so the two interactions can share one drop handler.
  */
 
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { PipelineStepBlock } from './PipelineStepBlock';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
@@ -41,6 +41,12 @@ export interface PipelineStudioCanvasProps {
   onDelete: (stepId: string) => void;
   onToggleEnabled: (stepId: string) => void;
   onDropNewStep: (stepTypeId: string, atIndex: number) => void;
+  /** Rendered inside the model-selection block, directly under the
+   *  selector. The Pipeline Studio page fills it with the live
+   *  execution status of the run it launched. It's a slot rather than a
+   *  `runId` prop so this canvas stays purely presentational — the data
+   *  fetching stays with the caller, as it is for every other prop here. */
+  modelStatusSlot?: ReactNode;
   disabled?: boolean;
 }
 
@@ -57,6 +63,7 @@ export function PipelineStudioCanvas({
   onDelete,
   onToggleEnabled,
   onDropNewStep,
+  modelStatusSlot,
   disabled,
 }: PipelineStudioCanvasProps) {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -154,6 +161,7 @@ export function PipelineStudioCanvas({
         summary={modelSelectionSummary}
         selected={selectedBlockId === 'model'}
         onSelect={() => onSelectBlock('model')}
+        statusSlot={modelStatusSlot}
       />
       <Connector />
       <ResultNode />
@@ -207,25 +215,33 @@ function ModelNode({
   summary,
   selected,
   onSelect,
+  statusSlot,
 }: {
   summary: string;
   selected: boolean;
   onSelect: () => void;
+  statusSlot?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={`w-full text-left rounded-lg border-2 px-4 py-3 transition-colors ${
-        selected
-          ? 'border-accent-500 bg-accent-50 dark:bg-accent-500/10'
-          : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 hover:border-ink-300 dark:hover:border-ink-700'
-      }`}
-    >
-      <p className="text-[10px] uppercase tracking-wider text-ink-500">Model selection</p>
-      <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">{summary}</p>
-    </button>
+    // The status slot sits *outside* the button — it carries its own
+    // links and must not become part of the selector's hit area (nor
+    // nest interactive elements inside a <button>).
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className={`w-full text-left rounded-lg border-2 px-4 py-3 transition-colors ${
+          selected
+            ? 'border-accent-500 bg-accent-50 dark:bg-accent-500/10'
+            : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 hover:border-ink-300 dark:hover:border-ink-700'
+        }`}
+      >
+        <p className="text-[10px] uppercase tracking-wider text-ink-500">Model selection</p>
+        <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">{summary}</p>
+      </button>
+      {statusSlot}
+    </div>
   );
 }
 
