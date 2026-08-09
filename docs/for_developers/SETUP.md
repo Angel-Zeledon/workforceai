@@ -18,8 +18,11 @@ cd pycaret
 # Install Python 3.13 if you don't have it yet (uv manages it):
 uv python install 3.13
 
-# Create a venv and install all deps including extras + dev/test groups:
-uv sync --all-extras
+# Create a venv and install every workspace member (engine + control plane),
+# all their extras, and the dev/test groups. `--all-packages` is not
+# optional: without it you get the engine only, and the backend suite
+# reports skips for every optional connector. See TESTING.md.
+uv sync --all-packages --all-extras
 
 # Verify:
 uv run python -c "import pycaret; print(pycaret.__version__)"

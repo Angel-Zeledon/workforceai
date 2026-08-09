@@ -1,5 +1,94 @@
 # Testing
 
+## The two suites, and the install each one needs
+
+The monorepo has two Python suites. They are run with different commands
+and they do **not** share an install scope:
+
+| Suite | Command | Install it needs |
+|---|---|---|
+| Engine (`pycaret`) | `uv run pytest packages/engine/tests/ -q` | `uv sync --all-packages --all-extras` |
+| Backend (`pycaret-server`) | `uv run --package pycaret-server pytest services/api/tests/ -q` | `uv sync --all-packages --all-extras` |
+
+**Install everything before you measure anything:**
+
+```bash
+uv sync --all-packages --all-extras
+```
+
+`--all-packages` is the part people miss. Without it `uv` syncs one
+workspace member, and the backend suite silently reports a pile of skips
+for connectors that are perfectly healthy — just not installed. This is
+also exactly what CI runs (`.github/workflows/ci.yml`), so it is the
+number a green build has to match.
+
+### Expected engine baseline (2026-08-09, Windows 11 / Python 3.12)
+
+`uv run pytest packages/engine/tests/ -q` → **419 passed, 1 skipped, 0
+failed** (420 collected, ~13 min). The one skip is a test that is only
+meaningful when `shap` is *missing*, so it skips on a full install by
+design.
+
+### Expected backend baseline (2026-08-09, Windows 11 / Python 3.12)
+
+| Install | Collected | Result |
+|---|---|---|
+| `uv sync --all-packages --all-extras` | 298 | **297 passed, 1 skipped, 0 failed** |
+| Core only (`uv run --package pycaret-server …` on a fresh venv) | 289 | **277 passed, 12 skipped, 0 failed** |
+
+The two totals differ because two whole modules
+(`test_data_sources_uploads_api.py`, `test_datasource_driver_excel_parquet.py`)
+guard at module level and don't collect at all without `openpyxl`/`pyarrow`.
+
+**Zero failures either way.** A `failed` in the backend suite is a real
+regression — it is never "you forgot an extra". If you see
+`ModuleNotFoundError` reported as a *failure* rather than a skip, that is
+a bug in the test, not in your environment: guard it (see below).
+
+The one remaining skip on a full install is the docker-backed notebook
+smoke test, which needs `PYCARET_NB_DOCKER_SMOKE=1` and a running Docker
+daemon. The 12 skips on a core-only install are that one plus, one per
+optional extra:
+`openpyxl` (`excel`, ×2 files), `google-cloud-bigquery` (`bigquery`, ×2),
+`pyodbc` (`sqlserver`), `pymysql` (`mysql`), `oracledb` (`oracle`),
+`psycopg` (`postgres`, ×2 — Redshift reuses it),
+`snowflake-connector-python` (`snowflake`), `skl2onnx` (`export`).
+
+All of those extras — including `pyodbc` and `oracledb` — **do install on
+Windows from wheels**; neither needs a system driver to be *imported*.
+`pyodbc` only needs the "ODBC Driver 18 for SQL Server" system package to
+actually *connect* to a server, which no test in this repo does.
+
+### Tests that need an optional extra
+
+Guard them so a missing extra reports as a **skip**, never a failure.
+Follow whichever scope is narrower:
+
+```python
+# Whole module needs it (test_datasource_driver_excel_parquet.py):
+openpyxl = pytest.importorskip("openpyxl")
+
+# Only one test in the file needs it (test_datasource_driver_mysql.py):
+def test_real_dialect_parses_the_url():
+    pytest.importorskip("pymysql")
+    ...
+```
+
+Prefer the per-test form when the rest of the file runs fine without the
+extra — a module-level guard throws away that coverage too.
+
+Note that "the driver module lazy-imports its DBAPI" is *not* enough on
+its own: `sqlalchemy.create_engine("mysql+pymysql://…")` imports the DBAPI
+while resolving the dialect, and a driver helper that imports its client
+before validating its config will raise `ModuleNotFoundError` in place of
+the `DatasourceDriverError` the test asserts. Those are the two shapes
+that need guarding.
+
+Anything imported *unconditionally* by shipped code is a different
+problem: it is a missing declaration in `pyproject.toml`, and the fix is
+to declare it (with a `docs/revamp/DECISIONS.md` entry), not to skip the
+test.
+
 ## Test layout
 
 ```
