@@ -22,7 +22,7 @@ Closed the three acknowledged gaps left open when sub-projects A–E landed, plu
 Neither is a regression from this work — both were verified present on `6a1d2e09` — but neither was written down before:
 
 - **9 backend tests fail on a clean checkout**, all `ModuleNotFoundError` from uninstalled optional extras: the 7 DB drivers (`bigquery`, `mssql`, `mysql`, `oracle`, `postgres`, `redshift`, `snowflake`) plus `test_exports.py`'s ONNX and MLflow cases. There is currently no green backend baseline to compare against.
-- **`ruff` is red repo-wide**: 106 errors across 36 files, 79 files needing reformat.
+- ~~**`ruff` is red repo-wide**: 106 errors across 36 files, 79 files needing reformat.~~ **Fixed on `chore/ruff-green`** — `uv run ruff check . && uv run ruff format --check .` now exits 0 for the first time, without loosening `[tool.ruff]` or adding a rule to an ignore list. 92 autofixes, 18 hand fixes, then a format-only sweep (`30360fcc`, in the new `.git-blame-ignore-revs`). Three of the hand fixes were real defects rather than style: `_execute_prediction()` in `api/deployments.py` was annotated with an undefined `User`, and `_build_action_spec_from_{trial,run}()` in `api/runs.py` with an undefined `TrialActionSpec` behind a `# noqa: F821` whose stated rationale didn't hold — all three raise `NameError` under `typing.get_type_hints()`; and `_has_real_data()` in `api/backup.py` ran a `SELECT` whose result was discarded on every `POST /admin/restore`. CI's `lint` job was widened from `packages/engine services/api` to `.` — the narrow paths are how `scripts/`, `apps/site/scripts/`, `packages/sdk-python/` and `notebooks/` drifted red unseen.
 
 ### Still open
 
