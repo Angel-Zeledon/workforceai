@@ -93,7 +93,8 @@ def _headers(tok: dict) -> dict:
 
 
 def test_gpu_detection_via_env_override(monkeypatch) -> None:
-    from pycaret_server.runtime import detect_gpus, reset_for_tests as reset
+    from pycaret_server.runtime import detect_gpus
+    from pycaret_server.runtime import reset_for_tests as reset
 
     reset()
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0,1")
@@ -105,7 +106,8 @@ def test_gpu_detection_via_env_override(monkeypatch) -> None:
 
 
 def test_gpu_detection_env_empty_means_none(monkeypatch) -> None:
-    from pycaret_server.runtime import detect_gpus, reset_for_tests as reset
+    from pycaret_server.runtime import detect_gpus
+    from pycaret_server.runtime import reset_for_tests as reset
 
     reset()
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")

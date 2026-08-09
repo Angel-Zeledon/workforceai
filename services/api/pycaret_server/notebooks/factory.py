@@ -12,10 +12,10 @@ if TYPE_CHECKING:
 
 
 _lock = threading.Lock()
-_singleton: "NotebookManager | None" = None
+_singleton: NotebookManager | None = None
 
 
-def get_notebook_manager() -> "NotebookManager":
+def get_notebook_manager() -> NotebookManager:
     """Return the process-wide NotebookManager singleton."""
     global _singleton
     with _lock:

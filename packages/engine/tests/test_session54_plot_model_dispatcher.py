@@ -23,7 +23,6 @@ import importlib.util
 import plotly.graph_objects as go
 import pytest
 
-
 _HAS_SHAP = importlib.util.find_spec("shap") is not None
 
 
@@ -224,9 +223,8 @@ def test_evaluate_model_regression_returns_dict(regression_setup):
 def test_evaluate_model_skips_failing_plots(regression_setup):
     """A linear estimator without ``feature_importances_`` shouldn't crash
     evaluate_model; the feature plot should just be missing from the dict."""
-    from pycaret.tasks import RegressionExperiment
-
     import pycaret.datasets
+    from pycaret.tasks import RegressionExperiment
 
     df = pycaret.datasets.get_data("boston", verbose=False)
     exp = RegressionExperiment(target="medv", session_id=42, n_jobs=1, fold=3).fit(df)

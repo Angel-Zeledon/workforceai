@@ -176,8 +176,9 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
 def test_compare_decomposes_into_multiple_jobs(client: TestClient) -> None:
     """Each Trial gets its own kind='trial' Job — that's how
     parallelism falls out under Redis mode."""
-    from pycaret_server.db import Job, Trial, get_session
     from sqlalchemy import select
+
+    from pycaret_server.db import Job, Trial, get_session
 
     tokens = _bootstrap(client)
     headers = _headers(tokens)

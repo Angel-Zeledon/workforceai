@@ -143,8 +143,9 @@ def _load_pipeline_artifact(stored_path: str) -> Any:
     GCS/Azure backends, callers fetch via the ObjectStore and write to
     a temp file first (left for the cloud-storage cut).
     """
-    import joblib
     from urllib.parse import urlparse
+
+    import joblib
 
     path = stored_path
     if path.startswith("file://"):
@@ -154,8 +155,9 @@ def _load_pipeline_artifact(stored_path: str) -> Any:
         path = raw
     elif "://" in path:
         # Non-local URI — pull through the ObjectStore into a tempfile.
-        from pycaret_server.storage import get_object_store
         import tempfile
+
+        from pycaret_server.storage import get_object_store
 
         blob = get_object_store().get_bytes(stored_path)
         tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pkl")

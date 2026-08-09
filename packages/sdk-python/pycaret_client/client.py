@@ -36,7 +36,7 @@ class ControlPlaneError(RuntimeError):
 class _Endpoint:
     """Helper base — owns a back-reference to the ControlPlane parent."""
 
-    def __init__(self, cp: "ControlPlane") -> None:
+    def __init__(self, cp: ControlPlane) -> None:
         self._cp = cp
 
 
@@ -362,7 +362,7 @@ class ControlPlane:
         email: str,
         password: str,
         timeout: float = 30.0,
-    ) -> "ControlPlane":
+    ) -> ControlPlane:
         """Construct + log in via /auth/login. Returns an authed client."""
         cp = cls(base_url, timeout=timeout)
         tokens = cp.auth.login(email=email, password=password)

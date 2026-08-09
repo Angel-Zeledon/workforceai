@@ -31,7 +31,6 @@ from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.db import WebhookSubscription, get_db
-from pycaret_server.webhooks import fire_event
 
 router = APIRouter(tags=["webhooks"])
 

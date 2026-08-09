@@ -13,7 +13,6 @@ Covers the V2 surfaces wired this session:
 
 from __future__ import annotations
 
-import io
 from collections.abc import Generator
 
 import pytest

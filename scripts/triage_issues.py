@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 IN_PATH = ROOT / "docs" / "revamp" / "github_issues" / "open_issues_raw.json"
@@ -82,7 +82,7 @@ FIXED_IN_4_HINTS = [
 ]
 
 # Older than this and no update since this date → stale
-STALE_DATE_CUTOFF = datetime(2023, 1, 1, tzinfo=timezone.utc)
+STALE_DATE_CUTOFF = datetime(2023, 1, 1, tzinfo=UTC)
 
 
 # -----------------------------------------------------------------------------
@@ -92,19 +92,19 @@ def _parse_iso(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def _labels(issue: Dict[str, Any]) -> List[str]:
+def _labels(issue: dict[str, Any]) -> list[str]:
     return [l["name"] for l in issue.get("labels", [])]
 
 
-def _title(issue: Dict[str, Any]) -> str:
+def _title(issue: dict[str, Any]) -> str:
     return (issue.get("title") or "").lower()
 
 
-def _body(issue: Dict[str, Any]) -> str:
+def _body(issue: dict[str, Any]) -> str:
     return (issue.get("body") or "").lower()
 
 
-def _regex_any(patterns: List[str], text: str) -> List[str]:
+def _regex_any(patterns: list[str], text: str) -> list[str]:
     hits = []
     for p in patterns:
         if re.search(p, text, flags=re.IGNORECASE):
@@ -118,7 +118,7 @@ def _looks_like_pip_dump(body: str) -> bool:
     return len(re.findall(r"^\s*[a-zA-Z0-9_\-\.]+\s*==\s*[0-9]", body, re.M)) >= 5
 
 
-def classify(issue: Dict[str, Any]) -> Dict[str, Any]:
+def classify(issue: dict[str, Any]) -> dict[str, Any]:
     labels = _labels(issue)
     title = _title(issue)
     body = _body(issue)
@@ -171,7 +171,7 @@ def main() -> None:
         raw = json.load(f)
 
     triaged = [classify(i) for i in raw]
-    buckets: Dict[str, List[Dict[str, Any]]] = {}
+    buckets: dict[str, list[dict[str, Any]]] = {}
     for t in triaged:
         buckets.setdefault(t["bucket"], []).append(t)
 
@@ -193,8 +193,8 @@ def main() -> None:
     ]
     total = len(triaged)
     with OUT_MD.open("w", encoding="utf-8") as f:
-        f.write(f"# PyCaret 4.0 — Open-issue triage\n\n")
-        f.write(f"*Auto-generated from `open_issues_raw.json` by `scripts/triage_issues.py`.*\n\n")
+        f.write("# PyCaret 4.0 — Open-issue triage\n\n")
+        f.write("*Auto-generated from `open_issues_raw.json` by `scripts/triage_issues.py`.*\n\n")
         f.write(f"Total open issues: **{total}**. Triage buckets:\n\n")
         f.write("| Bucket | Count | % | Suggested action |\n")
         f.write("|---|---:|---:|---|\n")

@@ -21,12 +21,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import nbformat
 from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
-
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTEBOOK_DIR = ROOT / "notebooks"
@@ -327,7 +327,7 @@ def execute(paths: list[Path]) -> None:
         client.execute()
         with p.open("w", encoding="utf-8") as f:
             nbformat.write(nb, f)
-        print(f"  done")
+        print("  done")
 
 
 if __name__ == "__main__":

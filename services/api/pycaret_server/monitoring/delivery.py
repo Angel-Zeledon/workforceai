@@ -5,11 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import smtplib
+import urllib.error
+import urllib.request
 from email.message import EmailMessage
 from typing import Any
-
-import urllib.request
-import urllib.error
 
 from pycaret_server.config import get_settings
 

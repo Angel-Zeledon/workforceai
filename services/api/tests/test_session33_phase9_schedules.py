@@ -121,7 +121,7 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
     new Dataset version row."""
     import pandas as pd
 
-    from pycaret_server.db import DataSource, Dataset, Job, ScheduledJob, get_session
+    from pycaret_server.db import Dataset, DataSource, Job, ScheduledJob, get_session
 
     headers, ws_id = _bootstrap(client)
 

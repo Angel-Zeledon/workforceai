@@ -17,7 +17,6 @@ import logging
 import secrets
 import socket
 import subprocess
-from typing import Any
 
 from pycaret_server.notebooks.base import (
     NotebookManager,

@@ -13,7 +13,6 @@ Three concerns wired in this slice:
 
 from __future__ import annotations
 
-import io
 from collections.abc import Generator
 
 import pytest
@@ -21,7 +20,6 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-
 
 # ---------------------------------------------------------------- fixtures
 

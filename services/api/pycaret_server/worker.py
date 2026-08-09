@@ -23,8 +23,8 @@ import signal
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Callable
 
 from sqlalchemy import select
 
@@ -55,6 +55,7 @@ def _handle_run(job: Job, session) -> None:
     worker's job is just to wait + reflect status on the Job row.
     """
     from pycaret.core.tasks import TaskType
+
     from pycaret_server.runs.orchestrator import RunSpec, get_orchestrator
 
     if not job.run_id:
@@ -107,7 +108,6 @@ def _handle_drift_check(job: Job, session) -> None:
     ``payload`` carries ``{workspace_id}``. Optionally
     ``{auto_retrain_trial_ids: [...]}`` to chain into Phase 9 retrains.
     """
-    from sqlalchemy import select
     from pycaret_server.api.monitoring import evaluate_rules_for_workspace
     from pycaret_server.db import AlertRule
     from pycaret_server.monitoring import deliver_fired_rule
@@ -331,8 +331,7 @@ def _handle_dataset_refresh(job: Job, session) -> None:
     yields the same artifacts the manual button does.
     """
     from pycaret_server.datasources import get_driver
-    from pycaret_server.db import DataSource, Dataset
-    from sqlalchemy import select
+    from pycaret_server.db import Dataset, DataSource
 
     p = job.payload or {}
     ds_id = p.get("data_source_id")
@@ -509,6 +508,7 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
     another worker beat us — return silently.
     """
     from sqlalchemy import update
+
     from pycaret_server.runs import queue_redis as _q
 
     session = get_session()

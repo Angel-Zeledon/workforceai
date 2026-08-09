@@ -13,15 +13,15 @@ if TYPE_CHECKING:
     from pycaret_server.datasources.base import DatasourceDriver
 
 
-_REGISTRY: dict[str, "DatasourceDriver"] = {}
+_REGISTRY: dict[str, DatasourceDriver] = {}
 
 
-def register(kind: str, driver: "DatasourceDriver") -> None:
+def register(kind: str, driver: DatasourceDriver) -> None:
     """Register a driver under its kind discriminator."""
     _REGISTRY[kind] = driver
 
 
-def get_driver(kind: str) -> "DatasourceDriver":
+def get_driver(kind: str) -> DatasourceDriver:
     """Return the driver for a kind. Raises if no driver is registered."""
     if kind not in _REGISTRY:
         raise KeyError(

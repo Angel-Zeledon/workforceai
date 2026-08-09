@@ -28,8 +28,8 @@ from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import get_driver, list_kinds
 from pycaret_server.db import (
     Connection,
-    DataSource,
     Dataset,
+    DataSource,
     Lineage,
     Secret,
     get_db,

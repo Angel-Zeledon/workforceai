@@ -22,7 +22,6 @@ migration. Existing deployments keep working via the legacy
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -35,8 +34,6 @@ from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
     RegisteredModel,
     RegisteredModelVersion,
-    Run,
-    Trial,
     get_db,
 )
 

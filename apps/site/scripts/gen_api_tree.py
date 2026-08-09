@@ -27,7 +27,6 @@ from typing import Any
 
 import griffe
 
-
 SITE_ROOT = Path(__file__).resolve().parent.parent
 ENGINE_SRC = SITE_ROOT.parent.parent / "packages" / "engine"
 OUTPUT_PATH = SITE_ROOT / "content" / "api-tree.json"
