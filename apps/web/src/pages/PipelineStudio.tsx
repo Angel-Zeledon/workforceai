@@ -29,7 +29,6 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { resolveDataSourceForDataset } from '@/api/pipelineDatasetResolver';
 import { BackButton } from '@/components/BackButton';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
@@ -74,15 +73,13 @@ export function PipelineStudio() {
     queryFn: () => experimentsApi.get(projectId, spec.data!.experiment_id),
     enabled: !!projectId && !!spec.data,
   });
-  const dataSourceIdQuery = useQuery({
-    queryKey: ['pipeline-studio', 'resolve-data-source', spec.data?.dataset_id],
-    queryFn: () => resolveDataSourceForDataset(spec.data!.dataset_id!, wsId),
-    enabled: !!spec.data?.dataset_id && !!wsId,
-  });
+  // The backing `DataSource` comes straight off the spec — the server
+  // resolves `dataset_id` → `DataSource.id` for us.
+  const dataSourceId = spec.data?.data_source_id ?? null;
   const profile = useQuery({
-    queryKey: ['data-sources', dataSourceIdQuery.data, 'profile'],
-    queryFn: () => dataSourcesApi.profile(dataSourceIdQuery.data!),
-    enabled: !!dataSourceIdQuery.data,
+    queryKey: ['data-sources', dataSourceId, 'profile'],
+    queryFn: () => dataSourcesApi.profile(dataSourceId!),
+    enabled: !!dataSourceId,
   });
   const catalog = useQuery({
     queryKey: ['pipeline-steps-catalog'],
@@ -230,12 +227,12 @@ export function PipelineStudio() {
   const executeAction = useMutation({
     mutationFn: async () => {
       const { id } = await ensureSaved();
-      if (!dataSourceIdQuery.data) {
+      if (!dataSourceId) {
         throw new Error(
           'Could not resolve the data source backing this pipeline’s dataset.',
         );
       }
-      return pipelineSpecsApi.execute(id, { data_source_id: dataSourceIdQuery.data });
+      return pipelineSpecsApi.execute(id, { data_source_id: dataSourceId });
     },
     onSuccess: (run) => nav(`/runs/${run.id}`),
   });
@@ -339,17 +336,10 @@ export function PipelineStudio() {
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
-        {dataSourceIdQuery.error && (
+        {!dataSourceId && (
           <p className="error">
-            {errorMessage(dataSourceIdQuery.error) ||
-              'Could not resolve the data source backing this pipeline’s dataset.'}
-          </p>
-        )}
-        {dataSourceIdQuery.isSuccess && dataSourceIdQuery.data === null && (
-          <p className="error">
-            No data source in this workspace owns this pipeline’s dataset anymore — it may have
-            been deleted, or the mapping wasn’t cached on this device. Validate and Execute will
-            not work until the dataset is reconnected.
+            No data source backs this pipeline’s dataset anymore — it may have been deleted.
+            Validate and Execute will not work until the dataset is reconnected.
           </p>
         )}
         {validation && (

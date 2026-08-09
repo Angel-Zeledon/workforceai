@@ -953,12 +953,16 @@ export interface PipelineSpecUpdate {
 
 /** `GET/POST /pipeline-specs/...` response shape. Note: task/target live
  *  on the backing `Experiment` (`experiment_id`), not here — the editor
- *  fetches that separately (see design doc §2.2 for the analogous
- *  `dataset_id` → `DataSource` resolution). */
+ *  fetches that separately.
+ *
+ *  `dataset_id` identifies the `Dataset` snapshot; `data_source_id` is the
+ *  `DataSource` that snapshot was cut from, resolved server-side. It is
+ *  `null` when the spec has no dataset or the `Dataset` row is gone. */
 export interface PipelineSpecRead {
   id: string;
   experiment_id: string;
   dataset_id: string | null;
+  data_source_id: string | null;
   name: string;
   family_id: string;
   version: number;

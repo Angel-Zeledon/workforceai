@@ -33,10 +33,6 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 
-vi.mock('@/api/pipelineDatasetResolver', () => ({
-  rememberDataSourceForDataset: vi.fn(),
-}));
-
 const navigateMock = vi.fn();
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -92,6 +88,7 @@ describe('<PipelineStudioList>', () => {
         id: 'spec-1',
         experiment_id: 'exp-1',
         dataset_id: 'ds-1',
+        data_source_id: 'src-1',
         name: 'Churn recipe',
         family_id: 'fam-1',
         version: 2,
@@ -183,6 +180,7 @@ describe('<PipelineStudioList>', () => {
       id: 'spec-new',
       experiment_id: 'exp-new',
       dataset_id: 'dataset-1',
+      data_source_id: 'src-1',
       name: 'My pipeline',
       family_id: 'fam-new',
       version: 1,

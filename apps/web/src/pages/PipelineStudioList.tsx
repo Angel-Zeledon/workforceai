@@ -21,7 +21,6 @@ import {
   workspacesApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { rememberDataSourceForDataset } from '@/api/pipelineDatasetResolver';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import type { TaskType } from '@/api/types';
@@ -236,7 +235,8 @@ function CreatePipelineDialog({
   const create = useMutation({
     mutationFn: async () => {
       // Ensure a Dataset snapshot exists — PipelineSpec.dataset_id is a FK
-      // to `datasets`, not `data_sources`.
+      // to `datasets`, not `data_sources`. The API resolves it back to this
+      // DataSource on every read, so nothing needs remembering client-side.
       let datasets = await datasetsApi.list(dataSourceId);
       if (datasets.length === 0) {
         await datasetsApi.refresh(dataSourceId);
@@ -245,7 +245,7 @@ function CreatePipelineDialog({
       const dataset = datasets[datasets.length - 1];
       if (!dataset) throw new Error('Could not snapshot this data source.');
 
-      const spec = await pipelineSpecsApi.create(projectId, {
+      return pipelineSpecsApi.create(projectId, {
         name: name.trim(),
         task,
         target_column: taskCfg.needsTarget ? target.trim() || null : null,
@@ -253,8 +253,6 @@ function CreatePipelineDialog({
         steps: [],
         model_selection: { mode: 'single' },
       });
-      rememberDataSourceForDataset(dataset.id, dataSourceId);
-      return spec;
     },
     onSuccess: (spec) => {
       setName('');

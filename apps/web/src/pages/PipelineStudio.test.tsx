@@ -17,7 +17,6 @@ const modelsMock = vi.fn();
 const metricsMock = vi.fn();
 const profileMock = vi.fn();
 const listForExperimentMock = vi.fn();
-const resolveDataSourceMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   pipelineSpecsApi: {
@@ -35,11 +34,6 @@ vi.mock('@/api/endpoints', () => ({
   },
   dataSourcesApi: { profile: (id: string) => profileMock(id) },
   runsApi: { listForExperiment: (id: string) => listForExperimentMock(id) },
-}));
-
-vi.mock('@/api/pipelineDatasetResolver', () => ({
-  resolveDataSourceForDataset: (datasetId: string, wsId: string) =>
-    resolveDataSourceMock(datasetId, wsId),
 }));
 
 const navigateMock = vi.fn();
@@ -70,6 +64,7 @@ const BASE_SPEC: PipelineSpecRead = {
   id: 'spec-1',
   experiment_id: 'exp-1',
   dataset_id: 'ds-1',
+  data_source_id: 'src-1',
   name: 'My pipeline',
   family_id: 'fam-1',
   version: 1,
@@ -105,7 +100,6 @@ beforeEach(() => {
     created_by: 'u',
     run_stats: RUN_STATS,
   });
-  resolveDataSourceMock.mockResolvedValue('src-1');
   profileMock.mockResolvedValue({
     name: 'iris.csv',
     shape: { rows: 150, cols: 3 },
@@ -316,21 +310,20 @@ describe('<PipelineStudio>', () => {
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/runs/'));
   });
 
-  it('surfaces a clear error when the dataset resolver rejects, instead of failing silently', async () => {
-    resolveDataSourceMock.mockRejectedValue(new Error('resolver network error'));
-    render(wrap());
-
-    expect(await screen.findByText('resolver network error')).toBeInTheDocument();
-  });
-
-  it('surfaces a clear error when the dataset resolver finds no owning data source', async () => {
-    resolveDataSourceMock.mockResolvedValue(null);
+  it('surfaces a clear error when the spec carries no resolvable data source', async () => {
+    getSpecMock.mockResolvedValue({ ...BASE_SPEC, data_source_id: null });
     render(wrap());
 
     expect(
-      await screen.findByText(/no data source in this workspace owns this pipeline.s dataset/i),
+      await screen.findByText(/no data source backs this pipeline.s dataset anymore/i),
     ).toBeInTheDocument();
-    // Since resolution failed, the profile is never fetched.
+    // Without a data source there is nothing to profile.
     expect(profileMock).not.toHaveBeenCalled();
+  });
+
+  it('uses the data_source_id off the spec response — no extra resolution round-trip', async () => {
+    render(wrap());
+
+    await waitFor(() => expect(profileMock).toHaveBeenCalledWith('src-1'));
   });
 });
