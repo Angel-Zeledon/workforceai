@@ -178,7 +178,9 @@ def test_describe_setup_params_feeds_a_react_form():
 
     # Groups exist and a React form could iterate them.
     assert "Preprocessing" in schema.groups
-    assert "Cross-Validation" in schema.groups
+    # Group label is "Cross-validation" (lowercase v) — see the canonical
+    # group order documented in pycaret/api/describe.py.
+    assert "Cross-validation" in schema.groups
 
 
 # ---------------------------------------------------------------- Experiment
