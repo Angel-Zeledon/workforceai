@@ -125,12 +125,14 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
 
     headers, ws_id = _bootstrap(client)
 
-    # Create a project + drop a CSV on disk + register a DataSource.
-    p_id = client.post(
+    # Create a project + drop a CSV on disk + register a DataSource. The
+    # project id is never referenced below — a DataSource is workspace-scoped,
+    # not project-scoped — but the workspace should look like a real one.
+    client.post(
         f"/api/v1/workspaces/{ws_id}/projects",
         json={"name": "DS"},
         headers=headers,
-    ).json()["id"]
+    )
 
     csv_path = tmp_path / "small.csv"
     pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}).to_csv(csv_path, index=False)

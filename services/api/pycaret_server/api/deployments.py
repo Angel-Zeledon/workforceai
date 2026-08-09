@@ -49,6 +49,7 @@ from pycaret_server.db import (
     RegisteredModelVersion,
     Run,
     Trial,
+    User,
     get_db,
 )
 from pycaret_server.serving import get_registry

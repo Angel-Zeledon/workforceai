@@ -93,7 +93,7 @@ def _parse_iso(s: str) -> datetime:
 
 
 def _labels(issue: dict[str, Any]) -> list[str]:
-    return [l["name"] for l in issue.get("labels", [])]
+    return [label["name"] for label in issue.get("labels", [])]
 
 
 def _title(issue: dict[str, Any]) -> str:

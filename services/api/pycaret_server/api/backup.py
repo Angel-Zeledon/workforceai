@@ -92,8 +92,8 @@ def create_backup(
 def restore_backup(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-    file: UploadFile = File(...),
-    confirm: bool = Form(False),
+    file: Annotated[UploadFile, File()],
+    confirm: Annotated[bool, Form()] = False,
 ) -> dict:
     """Wipe the DB + artifact dir and reload from the uploaded tarball."""
     _require_superuser(user)

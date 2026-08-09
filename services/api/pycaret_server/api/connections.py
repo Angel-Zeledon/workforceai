@@ -16,8 +16,6 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-_log = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,6 +32,8 @@ from pycaret_server.db import (
     Secret,
     get_db,
 )
+
+_log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["data-catalog"])
 

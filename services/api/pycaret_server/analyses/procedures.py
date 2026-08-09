@@ -337,8 +337,8 @@ def run_ols(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     """
     import numpy as np
     import statsmodels.api as sm  # type: ignore[import-untyped]
-    from statsmodels.stats.outliers_influence import (
-        variance_inflation_factor,  # type: ignore[import-untyped]
+    from statsmodels.stats.outliers_influence import (  # type: ignore[import-untyped]
+        variance_inflation_factor,
     )
     from statsmodels.stats.stattools import durbin_watson  # type: ignore[import-untyped]
 

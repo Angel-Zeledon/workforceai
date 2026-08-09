@@ -80,11 +80,20 @@ def _write(name: str, cells: Iterable) -> Path:
 # -----------------------------------------------------------------------------
 
 
+# Kept byte-for-byte in sync with cell 2 of every generated notebook, so
+# `ruff check` / `ruff format` see the same text here and in the .ipynb.
 PREAMBLE = ("code", """# PyCaret 4.0 — OOP-only engine
 # https://github.com/pycaret/pycaret
 import warnings
+
 warnings.filterwarnings("ignore")
-import pycaret
+
+# The filter above has to be installed *before* pycaret is imported: the import
+# itself emits third-party deprecation warnings that would otherwise be the
+# first thing a reader sees. Ordering is the entire point of this cell, so the
+# E402 here is deliberate rather than an oversight.
+import pycaret  # noqa: E402
+
 print("PyCaret", pycaret.__version__)
 """)
 
