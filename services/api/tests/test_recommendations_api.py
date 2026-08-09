@@ -124,6 +124,117 @@ def _build_csv() -> bytes:
     return ("\n".join(lines) + "\n").encode()
 
 
+def _create_project(client: TestClient, headers: dict, ws_id: str, name: str) -> str:
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/projects",
+        json={"name": name},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def _create_experiment(
+    client: TestClient,
+    headers: dict,
+    project_id: str,
+    *,
+    name: str,
+    target: str | None,
+    data_source_id: str | None,
+    task: str = "classification",
+) -> str:
+    r = client.post(
+        f"/api/v1/projects/{project_id}/experiments",
+        json={
+            "name": name,
+            "task": task,
+            "target": target,
+            "data_source_id": data_source_id,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+# A symmetric, bell-shaped multiset of exactly 60 values: skew 0 and
+# excess kurtosis well inside the engine's NORMAL_* thresholds, so any
+# column built from it earns a StandardScaler recommendation.
+_BELL = [-3] + [-2] * 4 + [-1] * 11 + [0] * 28 + [1] * 11 + [2] * 4 + [3]
+_WIDE_ROWS = len(_BELL)
+# Four values dropped at the mode (0), so the column also carries missing
+# data while staying symmetric and keeping its quartiles at ±1 — i.e. it
+# still reads as "approximately normal, no outliers" to the engine.
+_BELL_MISSING_AT = {16, 17, 18, 19}
+# Filler numeric columns padding the frame out to MANY_VARIABLES_THRESHOLD
+# (100) so the PCA rule fires.
+_WIDE_FILLERS = 90
+
+
+def _build_wide_csv() -> bytes:
+    """A 100-column CSV engineered to fire *every* rule family at once.
+
+    Columns of interest:
+
+    - ``label_num``: near-normal (StandardScaler) *and* missing values
+      (median imputation) *and* near-perfectly correlated with
+      ``label_num_twin`` — i.e. a numeric target that would otherwise be
+      claimed by imputation, scaling, PCA, and correlation removal.
+    - ``label_cat``: 4-value categorical — a categorical target that
+      would otherwise be claimed by One-Hot encoding.
+    - ``miss_num`` / ``miss_cat``: missing data in a non-target column so
+      the imputation rules still fire once the target is excluded.
+    - ``out_num``: outlier-heavy so RobustScaler still fires.
+    - ``corr_a`` / ``corr_b``: a perfectly correlated non-target pair so
+      correlation removal still fires.
+    - ``color`` (3 uniques) / ``zip_code`` (30 uniques): One-Hot and
+      Frequency encoding on non-target columns.
+    - ``f0``..``f89``: numeric filler padding the column count to 100.
+    """
+    names = [
+        "label_num",
+        "label_num_twin",
+        "label_cat",
+        "miss_num",
+        "miss_cat",
+        "out_num",
+        "corr_a",
+        "corr_b",
+        "color",
+        "zip_code",
+        *[f"f{k}" for k in range(_WIDE_FILLERS)],
+    ]
+    colors = ["red", "green", "blue"]
+    lines = [",".join(names)]
+    for i in range(_WIDE_ROWS):
+        bell = _BELL[i]
+        row = [
+            "" if i in _BELL_MISSING_AT else str(bell),
+            # Twin: r ≈ 1 against label_num, so the pair only survives
+            # correlation removal while label_num is *not* the target.
+            f"{bell * 2 + (i % 2) * 0.01:.2f}",
+            f"c{i % 4}",
+            "" if i % 15 == 0 else str(i % 7),
+            "" if i % 15 == 0 else f"m{i % 3}",
+            # ~12% of rows are extreme outliers (> the 5% threshold).
+            str(5000 if i % 8 == 0 else 50 + (i % 5)),
+            str(i % 30),
+            str(2 * (i % 30) + 1),
+            colors[i % 3],
+            f"z{i % 30}",
+            # Deterministic, non-constant, roughly uniform filler.
+            *[str((i * ((k % 9) + 2)) % 11) for k in range(_WIDE_FILLERS)],
+        ]
+        lines.append(",".join(row))
+    return ("\n".join(lines) + "\n").encode()
+
+
+def _columns_of(by_rule: dict, rule: str) -> list[str]:
+    assert rule in by_rule, f"expected rule {rule!r} in {sorted(by_rule)}"
+    return by_rule[rule]["step"]["columns"]
+
+
 def test_recommendations_endpoint_returns_expected_rules(client: TestClient) -> None:
     headers = _headers(_bootstrap(client))
     ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
@@ -192,6 +303,226 @@ def test_recommendations_endpoint_excludes_target_column(client: TestClient) -> 
     # Everything else (unrelated to the target) is unaffected.
     assert by_rule_target["drop_constant_columns"]["step"]["columns"] == ["region"]
     assert by_rule_target["drop_id_like_columns"]["step"]["columns"] == ["customer_id"]
+
+
+# ------------------------------------------- server-side target resolution
+
+
+def test_target_resolved_from_experiment_without_query_param(client: TestClient) -> None:
+    """The server knows the target on its own: an Experiment bound to this
+    DataSource already records it, so no query param is needed."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "resolve.csv")
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(client, headers, proj_id, name="E", target="color", data_source_id=ds_id)
+
+    r = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["target_column"] == "color"
+
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    # ``color`` is the label, so it is no longer One-Hot encoded — and
+    # since it was the only low-cardinality categorical, the rule is gone.
+    assert "one_hot_low_cardinality" not in by_rule
+    # Everything unrelated to the target is untouched.
+    assert _columns_of(by_rule, "drop_constant_columns") == ["region"]
+    assert _columns_of(by_rule, "drop_id_like_columns") == ["customer_id"]
+    assert _columns_of(by_rule, "frequency_high_cardinality") == ["zip_code"]
+    assert _columns_of(by_rule, "robust_scaler_outliers") == ["income"]
+
+
+def test_explicit_target_column_overrides_resolved_target(client: TestClient) -> None:
+    """An explicitly-passed ``target_column`` always wins over resolution."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "override.csv")
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(client, headers, proj_id, name="E", target="color", data_source_id=ds_id)
+
+    r = client.get(
+        f"/api/v1/data-sources/{ds_id}/recommendations",
+        params={"target_column": "income"},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["target_column"] == "income"
+
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    # ``income`` (the caller's target) is excluded from scaling …
+    assert "robust_scaler_outliers" not in by_rule
+    # … and ``color`` (the recorded one) is back to being a plain feature.
+    assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
+
+
+def test_no_experiment_means_no_resolved_target(client: TestClient) -> None:
+    """With nothing recorded, behavior is exactly what it was before."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "noexp.csv")
+
+    r = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["target_column"] is None
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
+
+
+def test_unsupervised_experiment_leaves_target_unresolved(client: TestClient) -> None:
+    """A clustering Experiment has no target — nothing to resolve."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "unsup.csv")
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(
+        client,
+        headers,
+        proj_id,
+        name="E",
+        target=None,
+        data_source_id=ds_id,
+        task="clustering",
+    )
+
+    body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
+    assert body["target_column"] is None
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
+
+
+def test_conflicting_experiment_targets_leave_target_unresolved(client: TestClient) -> None:
+    """Two experiments disagreeing on the label is legal — resolving it
+    would mean guessing, so we fall back to the previous behavior."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "conflict.csv")
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(client, headers, proj_id, name="E1", target="color", data_source_id=ds_id)
+    _create_experiment(
+        client,
+        headers,
+        proj_id,
+        name="E2",
+        target="income",
+        data_source_id=ds_id,
+        task="regression",
+    )
+
+    body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
+    assert body["target_column"] is None
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
+    assert _columns_of(by_rule, "robust_scaler_outliers") == ["income"]
+
+
+def test_target_of_another_data_source_is_not_borrowed(client: TestClient) -> None:
+    """An Experiment on a *different* DataSource must not leak its target."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "mine.csv")
+    other_ds_id = _upload_csv(client, headers, ws_id, _build_csv(), "theirs.csv")
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(
+        client, headers, proj_id, name="E", target="color", data_source_id=other_ds_id
+    )
+
+    body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
+    assert body["target_column"] is None
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+    assert _columns_of(by_rule, "one_hot_low_cardinality") == ["color"]
+
+
+def test_resolved_numeric_target_excluded_from_every_rule_family(client: TestClient) -> None:
+    """imputation / scaling / PCA / correlation removal all skip the
+    server-resolved target, while still firing for real features."""
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_wide_csv(), "wide_num.csv")
+
+    # Baseline: with no target recorded, ``label_num`` is claimed by
+    # imputation, scaling, PCA and correlation removal like any feature.
+    base = {
+        rec["rule"]: rec
+        for rec in client.get(
+            f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers
+        ).json()["recommendations"]
+    }
+    assert "label_num" in _columns_of(base, "impute_numeric")
+    assert "label_num" in _columns_of(base, "standard_scaler_normal")
+    assert "label_num" in _columns_of(base, "pca_many_variables")
+    assert "label_num" in _columns_of(base, "drop_highly_correlated_columns")
+
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(
+        client,
+        headers,
+        proj_id,
+        name="E",
+        target="label_num",
+        data_source_id=ds_id,
+        task="regression",
+    )
+
+    body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
+    assert body["target_column"] == "label_num"
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+
+    # Imputation — still fires for the non-target column with gaps.
+    assert "label_num" not in _columns_of(by_rule, "impute_numeric")
+    assert "miss_num" in _columns_of(by_rule, "impute_numeric")
+    assert "miss_cat" in _columns_of(by_rule, "impute_categorical")
+    # Scaling — both scaler rules still fire for real features.
+    assert "label_num" not in _columns_of(by_rule, "standard_scaler_normal")
+    assert "label_num" not in _columns_of(by_rule, "robust_scaler_outliers")
+    assert "out_num" in _columns_of(by_rule, "robust_scaler_outliers")
+    # Dimensionality reduction.
+    assert "label_num" not in _columns_of(by_rule, "pca_many_variables")
+    assert "corr_a" in _columns_of(by_rule, "pca_many_variables")
+    # Correlation removal — the ``label_num``/``label_num_twin`` pair is
+    # skipped outright; the non-target pair survives.
+    corr_cols = _columns_of(by_rule, "drop_highly_correlated_columns")
+    assert "label_num" not in corr_cols
+    assert "label_num_twin" not in corr_cols
+    assert {"corr_a", "corr_b"} <= set(corr_cols)
+    # Encoding is unaffected by a numeric target.
+    assert "color" in _columns_of(by_rule, "one_hot_low_cardinality")
+    assert "zip_code" in _columns_of(by_rule, "frequency_high_cardinality")
+
+    # Blanket: the target appears in no recommended step whatsoever.
+    for rec in body["recommendations"]:
+        assert "label_num" not in rec["step"]["columns"], rec["rule"]
+
+
+def test_resolved_categorical_target_excluded_from_encoding_rules(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, _build_wide_csv(), "wide_cat.csv")
+
+    base = {
+        rec["rule"]: rec
+        for rec in client.get(
+            f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers
+        ).json()["recommendations"]
+    }
+    assert "label_cat" in _columns_of(base, "one_hot_low_cardinality")
+
+    proj_id = _create_project(client, headers, ws_id, "P")
+    _create_experiment(client, headers, proj_id, name="E", target="label_cat", data_source_id=ds_id)
+
+    body = client.get(f"/api/v1/data-sources/{ds_id}/recommendations", headers=headers).json()
+    assert body["target_column"] == "label_cat"
+    by_rule = {rec["rule"]: rec for rec in body["recommendations"]}
+
+    one_hot = _columns_of(by_rule, "one_hot_low_cardinality")
+    assert "label_cat" not in one_hot
+    assert "color" in one_hot
+    assert "zip_code" in _columns_of(by_rule, "frequency_high_cardinality")
+
+    for rec in body["recommendations"]:
+        assert "label_cat" not in rec["step"]["columns"], rec["rule"]
 
 
 def test_recommendations_404_for_unknown_data_source(client: TestClient) -> None:

@@ -16,7 +16,7 @@ Built in parallel across four isolated git worktrees/branches, each independentl
 
 ### What's still pending from this vision (PORPUSE.md)
 
-- The recommendation engine (C) has no target-column-aware exclusion yet at the `DataSource` layer (flagged, tracked) — it currently accepts an optional `target_column` param when the caller knows it.
+- ~~The recommendation engine (C) has no target-column-aware exclusion yet at the `DataSource` layer (flagged, tracked) — it currently accepts an optional `target_column` param when the caller knows it.~~ **Closed 2026-08-09** — the endpoint now resolves the target from `Experiment.target` when the caller omits it (no schema change; see `DECISIONS.md` · 2026-08-09).
 - Frontend (B) has two acknowledged workarounds: client-side `dataset_id → DataSource.id` resolution (should move server-side — `PipelineSpecResponse` should expose `data_source_id` directly), and no live per-trial execution-status polling on the model-selection block yet.
 - Connectors (D): several DB drivers (MySQL/SQL Server/Oracle/BigQuery/Snowflake) are verified at the query/URL-construction boundary only — no live external system was available in this environment to verify end-to-end against a real server/warehouse.
 
