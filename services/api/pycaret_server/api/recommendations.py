@@ -16,14 +16,44 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pycaret.steps.recommender import recommend_steps
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api import data_sources
 from pycaret_server.api.schemas import RecommendationResponse
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import get_db
+from pycaret_server.db import Experiment, get_db
 
 router = APIRouter(tags=["recommendations"])
+
+
+def _resolve_target_column(db: Session, data_source_id: str) -> str | None:
+    """Return the supervised label recorded for ``data_source_id``, or ``None``.
+
+    The platform already stores the label on ``Experiment.target``, and
+    ``Experiment.data_source_id`` points back at the DataSource — so the
+    target is *derivable* from existing rows and needs no new column on
+    ``DataSource`` (and therefore no migration).
+
+    Deliberately conservative: a name is returned only when every
+    supervised Experiment bound to this DataSource agrees on it. One
+    dataset legitimately backing two experiments with different labels
+    is not an error, and picking one of them would be a guess — exactly
+    the kind of guess the deterministic engine must never make. In that
+    case, and when nothing is recorded at all, the caller gets the
+    pre-existing no-target behavior. The target is never inferred from
+    column names.
+    """
+    targets = db.scalars(
+        select(Experiment.target)
+        .where(
+            Experiment.data_source_id == data_source_id,
+            Experiment.target.is_not(None),
+            Experiment.target != "",
+        )
+        .distinct()
+    ).all()
+    return targets[0] if len(targets) == 1 else None
 
 
 @router.get(
@@ -50,9 +80,25 @@ def get_recommendations(
     column and is forwarded to ``recommend_steps`` so the target is
     excluded from every rule (imputation, encoding, scaling, PCA,
     correlation-based removal) instead of being recommended for
-    transformation like any other feature. Omitting it preserves the
-    previous behavior exactly.
+    transformation like any other feature.
+
+    When it is *not* supplied the server resolves the label itself from
+    the Experiments already bound to this DataSource (see
+    ``_resolve_target_column``) — previously the target was silently
+    treated as a feature whenever the caller happened not to know it,
+    which is a data-leakage-shaped footgun. An explicit
+    ``target_column`` always wins over the resolved one; when nothing
+    resolves, behavior is exactly what it was before.
     """
     profile = data_sources.dataset_profile(data_source_id, user, db, sample_rows=sample_rows)
-    recommendations = recommend_steps(profile, target_column=target_column)
-    return RecommendationResponse(data_source_id=data_source_id, recommendations=recommendations)
+    # ``is not None`` (not truthiness): an explicit empty string stays a
+    # caller-chosen no-op rather than silently opting into resolution.
+    effective_target = (
+        target_column if target_column is not None else _resolve_target_column(db, data_source_id)
+    )
+    recommendations = recommend_steps(profile, target_column=effective_target)
+    return RecommendationResponse(
+        data_source_id=data_source_id,
+        target_column=effective_target,
+        recommendations=recommendations,
+    )

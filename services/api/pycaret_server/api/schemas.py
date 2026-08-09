@@ -197,6 +197,12 @@ class RecommendationResponse(BaseModel):
     """
 
     data_source_id: str
+    # The target actually applied to the rules — either the caller's
+    # ``target_column`` query param or the one resolved server-side from
+    # the Experiments bound to this DataSource. Echoed back so the UI can
+    # say *which* column was held out instead of silently differing from
+    # a previous response ("no mystery meat").
+    target_column: str | None = None
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 
