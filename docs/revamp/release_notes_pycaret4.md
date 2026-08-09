@@ -42,6 +42,17 @@
 
 ---
 
+# Session — 2026-08-09 — Target-aware recommendations at the `DataSource` layer (PORPUSE.md §6, sub-project C follow-up)
+
+Closes the gap flagged at the top of `STATUS.md` (2026-07-18): *"The recommendation engine (C) has no target-column-aware exclusion yet at the `DataSource` layer (flagged, tracked) — it currently accepts an optional `target_column` param when the caller knows it."*
+
+- `ADDED` — **Server-side target resolution for `GET /api/v1/data-sources/{id}/recommendations`** (`services/api/pycaret_server/api/recommendations.py`'s new `_resolve_target_column()`). Before: if the caller omitted `target_column`, the supervised label was profiled and recommended for scaling / encoding / imputation / PCA / correlation removal like any other feature — a silent, data-leakage-shaped footgun that only callers who already knew the target could avoid. After: the server derives the label itself from `Experiment.target` on the Experiments whose `Experiment.data_source_id` points at this DataSource. No schema change and no migration — the target was already recorded, just never read from here (see `DECISIONS.md` · 2026-08-09).
+- `ADDED` — **`RecommendationResponse.target_column`** (`services/api/pycaret_server/api/schemas.py`) — echoes back the target actually applied (explicit param or resolved), so the UI can name the held-out column instead of two responses differing for invisible reasons. Additive field; existing clients are unaffected.
+- `CHANGED` — **Precedence and fallback are explicit.** An explicitly-passed `target_column` always wins over resolution (compared with `is not None`, so `?target_column=` stays a caller-chosen no-op). Resolution is deliberately conservative: it returns a name only when every supervised Experiment bound to the DataSource agrees on one. Nothing recorded, an unsupervised-only Experiment, or two Experiments disagreeing on the label all leave the target unresolved and reproduce the previous behavior byte-for-byte. The target is never guessed from column names — that would violate PORPUSE.md §6's deterministic, rule-based contract.
+- `TESTS` — 8 new integration tests in `services/api/tests/test_recommendations_api.py`: resolution with no query param, explicit override of the resolved value, no-Experiment / unsupervised-Experiment / conflicting-targets / other-DataSource fallbacks, and a new 100-column fixture (`_build_wide_csv()`) that fires every rule family at once so both a numeric and a categorical resolved target can be shown excluded from imputation, encoding, scaling, PCA, and correlation-based removal while those rules still fire for real features.
+
+---
+
 # Session — 2026-07-18 — Pipeline Studio engine, visual editor, recommendation engine, data connectors (PORPUSE.md §1/§3/§6, sub-projects A/B/C/D)
 
 Maintainer goal: turn PyCaret into a visual, no-code-required ML platform per `PORPUSE.md`, decomposed into five independent sub-projects (A–E). This entry covers A–D; sub-project E (additional export formats) has its own entry directly below, written by that sub-project's own agent.

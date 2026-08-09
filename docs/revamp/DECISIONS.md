@@ -4,6 +4,22 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-08-09 · Resolve the recommendation target from `Experiment`, don't store it on `DataSource`
+
+- **Decision:** `GET /data-sources/{id}/recommendations` resolves the supervised label server-side by reading `Experiment.target` across the Experiments whose `Experiment.data_source_id` points at that DataSource. **No new column on `DataSource`, no Alembic migration.** Resolution is deterministic and conservative: a name is returned only when every supervised Experiment bound to the DataSource agrees on one; zero recorded targets, or two or more distinct ones, leaves it unresolved. An explicitly-passed `target_column` query param always takes precedence, and an unresolved target reproduces the pre-change behavior exactly.
+- **Alternatives considered:**
+  - **Add `DataSource.target_column` (new column + migration)** (rejected — the target is already recorded on `Experiment`, and `Experiment.data_source_id` already links the two. A second home for the same fact invites the two copies to disagree, and this repo's conventions are emphatic about reusing existing structures over adding parallel ones. It is also the wrong cardinality: one dataset legitimately backs several experiments with different labels, which a single column on the DataSource cannot express).
+  - **Stash the target inside the existing `DataSource.config` JSON** (rejected for the same duplication reason — `config` is *driver* configuration (path, sha256, bucket, DSN), not modelling intent. Overloading it would make "which target applies" depend on which of two places was written last).
+  - **Pick a target when experiments disagree — e.g. most recent, or most frequent** (rejected — a tie-break is a guess dressed as a rule. Silently holding out the wrong column is worse than the status quo, because the caller cannot see it happened. Unresolved is the honest answer, and the caller can always pass `target_column` explicitly).
+  - **Infer the target from column names** (rejected outright — PORPUSE.md §6 requires the recommendation engine to be deterministic and rule-based; name-sniffing is heuristic guessing and is exactly what that section forbids).
+- **Why:**
+  - Zero schema change, zero migration, zero new state to keep in sync — the fix is entirely "read what we already wrote down".
+  - It closes a real footgun: before this, omitting `target_column` meant the label got scaled/encoded/imputed like a feature, and nothing in the response revealed it.
+  - The response now carries `target_column` (the target actually applied), so the behavior is visible rather than implicit — consistent with the UI's "no mystery meat" rule.
+  - Conservative resolution means the change can only ever *improve* on the old behavior or exactly reproduce it; it can never surprise a caller by holding out a column nobody recorded.
+
+---
+
 ## 2026-07-18 · New optional dependencies for additional export formats (sub-project E, PORPUSE.md §12)
 
 - **Decision:** Add `skl2onnx>=1.16` and `onnx>=1.16` as a new `pycaret-server[export]` optional extra, lazy-imported inside `services/api/pycaret_server/exports/onnx_export.py` only. `mlflow` is deliberately **NOT** added as a dependency, despite PORPUSE.md asking for an "MLflow" export format — `mlflow` is already kill-listed (see `KILL_LIST.md`, "No re-litigation"). The MLflow export instead hand-builds MLflow's documented model-directory file contract (`MLmodel` YAML + pickled model + `conda.yaml`/`python_env.yaml`/`requirements.txt`, zipped) using only `yaml`/`cloudpickle` (both already available), with zero import of the `mlflow` package anywhere, including tests. Verified against a real, current MLflow (3.14.0) install: the generated bundle loads correctly via both `mlflow.pyfunc.load_model()` and `mlflow.sklearn.load_model()` and produces correct predictions.
