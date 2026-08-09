@@ -16,6 +16,7 @@ COPY apps/web/package.json apps/web/package-lock.json* ./
 RUN npm ci --include=dev 2>/dev/null || npm install
 # Now the source.
 COPY apps/web/ .
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
 # ───────────────────────────────────────── runtime stage
