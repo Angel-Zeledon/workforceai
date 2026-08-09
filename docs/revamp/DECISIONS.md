@@ -4,6 +4,23 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-08-09 · Declare `cloudpickle` + `pyyaml` as `pycaret-server` core dependencies
+
+- **Decision:** Add `cloudpickle>=3.0` and `pyyaml>=6.0` to `services/api/pyproject.toml`'s core `dependencies`. Both were already imported unconditionally by shipped server code and neither was declared by *any* package in the workspace:
+  - `cloudpickle` — `pycaret_server/exports/mlflow_export.py:render()` imports it unguarded and calls `cloudpickle.dumps(ctx.pipeline)`; `pycaret_server/runs/orchestrator.py` imports it in three places to serialize and reload every fitted pipeline artifact.
+  - `pyyaml` — `pycaret_server/git/service.py` imports `yaml` at module top level (not lazily), and `mlflow_export.py` uses it to emit `MLmodel` / `conda.yaml` / `python_env.yaml`.
+  This is a **bug fix, not a new capability**: no import was added, only the declaration that was already required. The two comments that asserted otherwise (`orchestrator.py`'s "cloudpickle is a PyCaret core dep" and the `export` extra's "nbformat/joblib/cloudpickle are already core deps") were corrected in the same change.
+- **Alternatives considered:**
+  - **Put `cloudpickle` back on the engine (`pycaret`) instead** (rejected — the engine imports it nowhere; `packages/engine/` mentions it only in a docstring. `STATUS.md`'s "Core (30 → 19)" table still lists it, but that table records a historical prune, and the engine's `pyproject.toml` is the live contract. Re-adding it to the engine would push a dependency onto every `pip install pycaret` user for code that only `pycaret-server` runs).
+  - **Keep relying on the transitive resolution that happened to work** (rejected — `pyyaml` only arrives via `uvicorn[standard]`'s extras, and `cloudpickle` arrived via nothing at all in a clean `pycaret-server` install, which is precisely why `test_export_mlflow` failed on a fresh checkout. A dependency you import unconditionally is a dependency you declare).
+  - **Make `mlflow_export.py` fall back to stdlib `pickle`, like `orchestrator.py` does** (rejected — the emitted `MLmodel` manifest advertises `serialization_format: cloudpickle`, so a silent fallback would ship a manifest that lies about its own payload. The existing fallback in `orchestrator.py` has the same latent problem and is left in place only as an unreachable safety net now that the dependency is declared).
+  - **Add `mlflow`** (never on the table — it is kill-listed, and `test_export_mlflow` exists specifically to prove the export works without it. The test's `import cloudpickle` is reading back a bundle the *server* wrote; it is not an MLflow runtime).
+- **Why:**
+  - Both are small, pure-Python, ubiquitous, and already present in every environment that ran this code — declaring them changes install size by ~nothing and makes a green backend suite reproducible from a clean checkout.
+  - It removes the last non-optional `ModuleNotFoundError` from `services/api/tests/`. Everything still failing on a minimal install is a genuinely optional extra, and those now `pytest.importorskip` instead.
+
+---
+
 ## 2026-08-09 · Resolve the recommendation target from `Experiment`, don't store it on `DataSource`
 
 - **Decision:** `GET /data-sources/{id}/recommendations` resolves the supervised label server-side by reading `Experiment.target` across the Experiments whose `Experiment.data_source_id` points at that DataSource. **No new column on `DataSource`, no Alembic migration.** Resolution is deterministic and conservative: a name is returned only when every supervised Experiment bound to the DataSource agrees on one; zero recorded targets, or two or more distinct ones, leaves it unresolved. An explicitly-passed `target_column` query param always takes precedence, and an unresolved target reproduces the pre-change behavior exactly.

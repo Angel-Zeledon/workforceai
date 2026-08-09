@@ -649,7 +649,7 @@ class RunOrchestrator:
         """
         try:
             import cloudpickle
-        except ImportError:  # cloudpickle is a PyCaret core dep; safety net only
+        except ImportError:  # cloudpickle is a pycaret-server core dep; safety net only
             import pickle as cloudpickle  # type: ignore[no-redef]
         from pycaret_server.storage import get_object_store
 

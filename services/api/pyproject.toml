@@ -35,6 +35,8 @@ dependencies = [
   "python-dateutil>=2.9",            # date parsing
   "cryptography>=43",                # Fernet for at-rest secret encryption
   "apscheduler>=3.10",               # in-process scheduler for drift + retraining
+  "cloudpickle>=3.0",                # fitted-pipeline serialization (runs/orchestrator.py, exports/mlflow_export.py)
+  "pyyaml>=6.0",                     # git/service.py manifests + the MLflow export's MLmodel/conda YAML
 ]
 
 [project.optional-dependencies]
@@ -83,8 +85,9 @@ connectors = [
 ]
 
 # ONNX pipeline export (GET .../trials/{id}/export/onnx). Not required for
-# any other export format — nbformat/joblib/cloudpickle are already core
-# deps. `mlflow` is deliberately NOT a dependency here: it's on
+# any other export format — joblib (via `pycaret`), cloudpickle and pyyaml
+# are core deps above, and the notebook export needs the `notebook` extra.
+# `mlflow` is deliberately NOT a dependency here: it's on
 # docs/revamp/KILL_LIST.md, so the MLflow export format hand-builds the
 # MLmodel directory contract instead of importing the `mlflow` package.
 export = ["skl2onnx>=1.16", "onnx>=1.16"]
