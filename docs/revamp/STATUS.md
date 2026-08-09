@@ -1,6 +1,35 @@
 # PyCaret 4.0 Revamp — Status
 
-*Updated: 2026-07-18*
+*Updated: 2026-08-09*
+
+## 2026-08-09 — Pipeline Studio follow-ups + Docker UI build — ✅
+
+Closed the three acknowledged gaps left open when sub-projects A–E landed, plus the interrupted Docker UI image build. Four independent worktrees off `6a1d2e09`, merged to `main`.
+
+- **`data_source_id` server-side.** `PipelineSpecResponse` now exposes it, resolved in one batched hop (`PipelineSpec.dataset_id → Dataset.data_source_id`). `apps/web/src/api/pipelineDatasetResolver.ts` — a `localStorage` cache that on a miss walked every workspace DataSource looking for the dataset — is deleted. One fewer round-trip per Studio open, and the "can't resolve the dataset" banner now reflects server state instead of a cold cache on another device.
+- **Live per-trial status in the Studio.** The model-selection block polls run + trial status in place (TanStack Query `refetchInterval` returning `false` on terminal, the pattern `RunDetail` already used) and reuses `<WorkerLoadCard>` for the trial grid. Executing no longer navigates away. **Also fixed a pre-existing leak on `main`:** `WorkerLoadCard`'s `refetchInterval` had no terminal condition for an empty trial list, so a run that failed during setup — which never writes a Trial row — polled `/runs/:id/trials` forever on `RunDetail`.
+- **Target-aware recommendations at the `DataSource` layer.** `GET /data-sources/{id}/recommendations` resolves the label from `Experiment.target` when the caller omits `target_column`. No schema change, no migration — the edge already existed (`Experiment.data_source_id`). Conservative by design: resolves only when every supervised Experiment on the DataSource agrees, and never guesses from column names (PORPUSE.md §6). See `DECISIONS.md` · 2026-08-09.
+- **Docker UI image builds again.** The Vite build OOMs below ~4 GB heap (measured at 512/1024/2048 MB) because `plotly.js-basic-dist` puts 5.67 MB through one Rollup chunk — `NODE_OPTIONS=--max-old-space-size=4096` in `Dockerfile.ui`. A new repo-root `.dockerignore` cuts the build context from "still transferring after 13 minutes" to **1.54 MB in 0.7 s**, and fixes a correctness bug: `Dockerfile.ui` runs `npm ci` then `COPY apps/web/ .`, which was overwriting the Linux dependency tree with the host's Windows binaries. An uncommitted `package-lock.json` rewrite was discarded — 503 changed lines, zero dependency changes, pure npm 11 `peer`-annotation churn.
+
+### Verification
+
+- UI: **26 files / 130 tests** green (was 121 on `main`; −4 from the deleted resolver tests, +13 new). `typecheck` and `lint` clean.
+- Backend, affected files: **24 passed** (`test_pipeline_specs_api.py`, `test_recommendations_api.py`, `test_pipeline_specs_execute.py`).
+- Docker image built and its bundled asset hash verified against the local build. **Built, not served** — `nginx.ui.conf` resolves `upstream api:8020` at startup, so the image needs compose.
+
+### Two things this surfaced about `main` itself
+
+Neither is a regression from this work — both were verified present on `6a1d2e09` — but neither was written down before:
+
+- **9 backend tests fail on a clean checkout**, all `ModuleNotFoundError` from uninstalled optional extras: the 7 DB drivers (`bigquery`, `mssql`, `mysql`, `oracle`, `postgres`, `redshift`, `snowflake`) plus `test_exports.py`'s ONNX and MLflow cases. There is currently no green backend baseline to compare against.
+- **`ruff` is red repo-wide**: 106 errors across 36 files, 79 files needing reformat.
+
+### Still open
+
+- Connectors (D): the DB drivers remain verified at the query/URL-construction boundary only. No live external server or warehouse is reachable from this environment.
+- Production infra — deliberately last, per the maintainer.
+
+---
 
 ## 2026-07-18 — Pipeline Studio visual ML platform, sub-projects A–E — ✅
 
@@ -17,7 +46,7 @@ Built in parallel across four isolated git worktrees/branches, each independentl
 ### What's still pending from this vision (PORPUSE.md)
 
 - ~~The recommendation engine (C) has no target-column-aware exclusion yet at the `DataSource` layer (flagged, tracked) — it currently accepts an optional `target_column` param when the caller knows it.~~ **Closed 2026-08-09** — the endpoint now resolves the target from `Experiment.target` when the caller omits it (no schema change; see `DECISIONS.md` · 2026-08-09).
-- Frontend (B) has two acknowledged workarounds: client-side `dataset_id → DataSource.id` resolution (should move server-side — `PipelineSpecResponse` should expose `data_source_id` directly), and no live per-trial execution-status polling on the model-selection block yet.
+- ~~Frontend (B) has two acknowledged workarounds: client-side `dataset_id → DataSource.id` resolution (should move server-side — `PipelineSpecResponse` should expose `data_source_id` directly), and no live per-trial execution-status polling on the model-selection block yet.~~ **Both closed 2026-08-09** — `PipelineSpecResponse` now carries `data_source_id` (resolved server-side via `PipelineSpec.dataset_id → Dataset.data_source_id`) and the client-side resolver is deleted; the model-selection block polls run + trial status in place, terminal-aware.
 - Connectors (D): several DB drivers (MySQL/SQL Server/Oracle/BigQuery/Snowflake) are verified at the query/URL-construction boundary only — no live external system was available in this environment to verify end-to-end against a real server/warehouse.
 
 ---
