@@ -10,6 +10,7 @@ Not yet mounted in ``app.py`` (Task 15 wires it into the router list).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -32,17 +33,34 @@ from pycaret_server.api.schemas import (
 )
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Experiment, PipelineSpec, Project, get_db
+from pycaret_server.db import Dataset, Experiment, PipelineSpec, Project, get_db
 from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
 
 
-def _serialize(spec: PipelineSpec) -> PipelineSpecResponse:
+def _data_source_ids(db: Session, specs: Sequence[PipelineSpec]) -> dict[str, str]:
+    """Map ``Dataset.id`` → ``DataSource.id`` for every dataset these specs use.
+
+    ``PipelineSpec.dataset_id`` is a FK to ``datasets``, but the editor needs
+    the raw ``DataSource`` to profile columns and to execute. One batched
+    lookup keeps the list routes at a single extra query.
+    """
+    dataset_ids = {s.dataset_id for s in specs if s.dataset_id}
+    if not dataset_ids:
+        return {}
+    rows = db.execute(
+        select(Dataset.id, Dataset.data_source_id).where(Dataset.id.in_(dataset_ids))
+    ).all()
+    return {dataset_id: data_source_id for dataset_id, data_source_id in rows}
+
+
+def _serialize(spec: PipelineSpec, data_source_id: str | None) -> PipelineSpecResponse:
     return PipelineSpecResponse(
         id=spec.id,
         experiment_id=spec.experiment_id,
         dataset_id=spec.dataset_id,
+        data_source_id=data_source_id,
         name=spec.name,
         family_id=spec.family_id,
         version=spec.version,
@@ -51,6 +69,15 @@ def _serialize(spec: PipelineSpec) -> PipelineSpecResponse:
         created_at=spec.created_at,
         created_by=spec.created_by,
     )
+
+
+def _serialize_one(db: Session, spec: PipelineSpec) -> PipelineSpecResponse:
+    return _serialize(spec, _data_source_ids(db, [spec]).get(spec.dataset_id or ""))
+
+
+def _serialize_many(db: Session, specs: Sequence[PipelineSpec]) -> list[PipelineSpecResponse]:
+    by_dataset = _data_source_ids(db, specs)
+    return [_serialize(s, by_dataset.get(s.dataset_id or "")) for s in specs]
 
 
 def _project_for(db: Session, project_id: str, user: CurrentUser) -> Project:
@@ -118,7 +145,7 @@ def create_pipeline_spec(
     db.add(spec)
     db.commit()
     db.refresh(spec)
-    return _serialize(spec)
+    return _serialize_one(db, spec)
 
 
 @router.get("/projects/{project_id}/pipeline-specs", response_model=list[PipelineSpecResponse])
@@ -148,7 +175,7 @@ def list_pipeline_specs(
         current = latest.get(row.family_id)
         if current is None or row.version > current.version:
             latest[row.family_id] = row
-    return [_serialize(s) for s in latest.values()]
+    return _serialize_many(db, list(latest.values()))
 
 
 @router.get("/pipeline-specs/{spec_id}", response_model=PipelineSpecResponse)
@@ -163,7 +190,7 @@ def get_pipeline_spec(
     exp = db.get(Experiment, spec.experiment_id)
     proj = db.get(Project, exp.project_id)
     _require_access(user, db, proj.workspace_id)
-    return _serialize(spec)
+    return _serialize_one(db, spec)
 
 
 @router.get(
@@ -185,7 +212,7 @@ def list_pipeline_spec_versions(
     exp = db.get(Experiment, rows[0].experiment_id)
     proj = db.get(Project, exp.project_id)
     _require_access(user, db, proj.workspace_id)
-    return [_serialize(s) for s in rows]
+    return _serialize_many(db, list(rows))
 
 
 @router.patch(
@@ -231,7 +258,7 @@ def update_pipeline_spec(
     db.add(new_spec)
     db.commit()
     db.refresh(new_spec)
-    return _serialize(new_spec)
+    return _serialize_one(db, new_spec)
 
 
 @router.post("/pipeline-specs/{spec_id}/validate", response_model=PipelineSpecValidateResponse)
