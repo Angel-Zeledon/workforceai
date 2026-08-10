@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The shipped dev JWT secret. Public knowledge — anyone can mint a token
@@ -121,6 +121,20 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
+
+    @field_validator("environment", mode="after")
+    @classmethod
+    def _normalize_environment(cls, v: str) -> str:
+        """Fold case and strip whitespace on the environment name.
+
+        ``PYCARET_ENVIRONMENT`` is an operator-facing knob that compose files
+        and ``.env`` templates set by hand, so ``PROD`` and ``" prod"`` are
+        realistic typos. Matching it exactly would let either one skip
+        ``_guard_production`` entirely and boot a production deploy on the
+        dev JWT secret with no Fernet key — a security guard that silently
+        does not fire is worse than no guard, so normalize before comparing.
+        """
+        return v.strip().lower()
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:

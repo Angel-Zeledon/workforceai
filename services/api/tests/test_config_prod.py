@@ -41,3 +41,25 @@ def test_dev_stays_permissive() -> None:
 def test_staging_is_not_prod() -> None:
     """Only `prod` is guarded; staging keeps the dev ergonomics."""
     assert Settings(environment="staging").environment == "staging"
+
+
+def test_prod_guard_is_not_case_sensitive() -> None:
+    """`PROD` must not slip past the guard.
+
+    An exact-match comparison would let a capitalised env var boot a real
+    deploy on the dev secrets — the exact failure this module exists to stop.
+    """
+    with pytest.raises(ValidationError, match="PYCARET_JWT_SECRET"):
+        Settings(environment="PROD")
+
+
+def test_prod_guard_ignores_surrounding_whitespace() -> None:
+    """A stray space in a compose file or `.env` must not disarm the guard."""
+    with pytest.raises(ValidationError, match="PYCARET_SECRETS_KEY"):
+        Settings(environment=" prod ", jwt_secret="a-real-secret")
+
+
+def test_environment_is_normalized() -> None:
+    """The stored value is folded, so downstream reads compare against `prod`."""
+    s = Settings(environment="  PROD  ", jwt_secret="a-real-secret", secrets_key=_GOOD_KEY)
+    assert s.environment == "prod"
