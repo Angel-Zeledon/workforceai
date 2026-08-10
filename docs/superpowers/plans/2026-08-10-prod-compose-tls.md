@@ -17,7 +17,8 @@
 - Absolute imports only inside `pycaret_server/`. Lazy-import heavy optional deps inside the function that needs them.
 - Type hints on all new Python. numpydoc docstrings, short and truthful, describing *why*.
 - `uv run ruff check . && uv run ruff format --check .` must exit 0 — it does today, keep it that way.
-- Server tests: `uv run --package pycaret-server pytest services/api/tests/ -q`. Baseline is **297 passed / 1 skipped / 0 failed** with all extras. A `failed` is always a real regression.
+- Server tests: `uv run --package pycaret-server pytest services/api/tests/ -q`. Baseline is **297 passed / 1 skipped / 0 failed**. A `failed` is always a real regression.
+- **The baseline only holds in a full environment.** `uv sync` *replaces* the environment, so a scoped sync (`--package pycaret-server --extra prod`) uninstalls the other extras and the suite reports ~279 passed / 10 skipped — skips, not failures, because `fd751e04` made a missing extra skip rather than fail. That is not a regression. Before running the suite for a baseline comparison, restore the full env: `uv sync --all-packages --all-extras` (the CI target, per `docs/for_developers/TESTING.md`). Leave the environment in that state when you finish. *(Discovered during Task 1 — the trap is silent, since the numbers merely shift between passed and skipped.)*
 - Out of scope: Helm, Terraform, resource limits, replicas, multi-host.
 
 ---
