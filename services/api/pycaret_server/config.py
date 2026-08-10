@@ -5,8 +5,12 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The shipped dev JWT secret. Public knowledge — anyone can mint a token
+# with it, so prod must not boot on it.
+_DEV_JWT_SECRET = "dev-only-jwt-secret-do-not-use-in-prod"
 
 
 class Settings(BaseSettings):
@@ -37,7 +41,7 @@ class Settings(BaseSettings):
     # --- authentication ---
     # JWT secret — override in prod via PYCARET_JWT_SECRET env var. Dev default
     # is deliberately weak and shows up in logs so it never ships accidentally.
-    jwt_secret: str = "dev-only-jwt-secret-do-not-use-in-prod"
+    jwt_secret: str = _DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 60
     refresh_token_ttl_days: int = 30
@@ -117,6 +121,34 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
+
+    @model_validator(mode="after")
+    def _guard_production(self) -> Settings:
+        """Refuse to boot a prod deploy on dev-grade secrets.
+
+        Both failures are silent in production otherwise: the default JWT
+        secret is in the published source, and an unset Fernet key makes
+        the server mint an ephemeral one per process — so every encrypted
+        credential in the DB becomes unreadable on the next restart, and
+        two processes sharing a database disagree about what they can read.
+        """
+        if self.environment != "prod":
+            return self
+        problems: list[str] = []
+        if self.jwt_secret == _DEV_JWT_SECRET:
+            problems.append(
+                "PYCARET_JWT_SECRET is still the shipped dev default; generate one with "
+                '`python -c "import secrets; print(secrets.token_hex(32))"`'
+            )
+        if not self.secrets_key:
+            problems.append(
+                "PYCARET_SECRETS_KEY is unset; generate one with "
+                '`python -c "from cryptography.fernet import Fernet; '
+                'print(Fernet.generate_key().decode())"`'
+            )
+        if problems:
+            raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))
+        return self
 
 
 @lru_cache(maxsize=1)
