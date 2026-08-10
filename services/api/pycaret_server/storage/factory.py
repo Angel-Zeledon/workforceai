@@ -42,6 +42,7 @@ def get_object_store() -> ObjectStore:
                 bucket=settings.storage_bucket or "",
                 region=settings.storage_region,
                 endpoint_url=settings.storage_endpoint_url,
+                public_endpoint_url=settings.storage_public_endpoint_url,
                 access_key=settings.storage_access_key,
                 secret_key=settings.storage_secret_key,
             )

@@ -83,3 +83,42 @@ def test_factory_unknown_backend_raises(monkeypatch) -> None:
     reset_for_tests()
     with pytest.raises(RuntimeError, match="unknown PYCARET_STORAGE_BACKEND"):
         get_object_store()
+
+
+def test_signing_against_real_aws_is_allowed() -> None:
+    """No custom endpoint means real AWS S3 — presigned URLs are publicly resolvable."""
+    from pycaret_server.storage.s3 import resolve_signing_endpoint
+
+    assert resolve_signing_endpoint(public_endpoint_url=None, endpoint_url=None) == (
+        True,
+        None,
+    )
+
+
+def test_signing_against_a_custom_endpoint_is_refused() -> None:
+    """`http://minio:9000` only resolves inside the compose network."""
+    from pycaret_server.storage.s3 import resolve_signing_endpoint
+
+    can_sign, endpoint = resolve_signing_endpoint(
+        public_endpoint_url=None, endpoint_url="http://minio:9000"
+    )
+    assert can_sign is False
+    assert endpoint is None
+
+
+def test_an_explicit_public_endpoint_re_enables_signing() -> None:
+    """The operator asserts reachability; we sign against what they gave us."""
+    from pycaret_server.storage.s3 import resolve_signing_endpoint
+
+    assert resolve_signing_endpoint(
+        public_endpoint_url="https://cdn.example.com",
+        endpoint_url="http://minio:9000",
+    ) == (True, "https://cdn.example.com")
+
+
+def test_public_endpoint_wins_even_without_a_custom_endpoint() -> None:
+    from pycaret_server.storage.s3 import resolve_signing_endpoint
+
+    assert resolve_signing_endpoint(
+        public_endpoint_url="https://cdn.example.com", endpoint_url=None
+    ) == (True, "https://cdn.example.com")

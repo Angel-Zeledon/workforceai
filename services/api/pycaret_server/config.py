@@ -95,6 +95,12 @@ class Settings(BaseSettings):
     storage_backend: str = "local"
     storage_bucket: str | None = None
     storage_endpoint_url: str | None = None  # MinIO: http://localhost:9000
+    # Where a browser can reach the object store, when that differs from
+    # the address the server uses. MinIO behind a proxy is the common case:
+    # the server talks to `http://minio:9000` over the compose network,
+    # which no browser can resolve. Leave unset and the API streams
+    # artifacts itself instead of emitting an unreachable redirect.
+    storage_public_endpoint_url: str | None = None
     storage_region: str = "us-east-1"
     storage_access_key: str | None = None
     storage_secret_key: str | None = None
