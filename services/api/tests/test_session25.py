@@ -201,6 +201,98 @@ def test_trial_download_streams_pickle(client: TestClient) -> None:
     assert hasattr(obj, "predict")
 
 
+class _FakeObjectStore:
+    """Stand-in for an S3/MinIO store.
+
+    ``boto3`` is not in the ``test`` extra, so a real ``S3ObjectStore``
+    can't be built here. Only the three members the download handler
+    touches are needed to pin its object-store branch.
+    """
+
+    scheme = "s3"
+
+    def __init__(self, blob: bytes, presigned: str | None = None) -> None:
+        self._blob = blob
+        self._presigned = presigned
+
+    def presigned_url(self, uri: str, *, expires_in: int = 3600) -> str | None:  # noqa: ARG002
+        return self._presigned
+
+    def open(self, uri: str) -> io.BytesIO:  # noqa: ARG002
+        return io.BytesIO(self._blob)
+
+
+def _repoint_trial_at_s3(trial_id: str) -> None:
+    """Rewrite a Trial's ``stored_path`` to an ``s3://`` URI.
+
+    Reproduces a MinIO deploy, where ``stored_path`` is not a filesystem
+    path at all — the condition under which the old fall-through 410'd.
+    """
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.db.models import Trial
+
+    with sess_mod.session_factory() as db:
+        t = db.get(Trial, trial_id)
+        assert t is not None
+        t.stored_path = f"s3://pycaret/runs/{trial_id}/pipeline.pkl"
+        db.commit()
+
+
+def test_trial_download_streams_from_object_store_when_not_presignable(
+    client: TestClient, monkeypatch
+) -> None:
+    """An unpresignable object store must be proxied, not 410'd.
+
+    Under MinIO ``presigned_url`` returns ``None`` (the endpoint is only
+    reachable inside the compose network). The handler used to fall
+    through to the local-fs branch, and ``Path("s3://…").is_file()`` is
+    False, so a perfectly good artifact came back as 410 GONE.
+    """
+    headers = _headers(_bootstrap(client))
+    run_id, _ = _classification_run(client, headers)
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    tid = trials[0]["id"]
+    _repoint_trial_at_s3(tid)
+
+    import pycaret_server.storage as storage_mod
+
+    blob = b"\x80\x05not-really-a-pickle-but-exact-bytes-matter"
+    monkeypatch.setattr(storage_mod, "get_object_store", lambda: _FakeObjectStore(blob))
+
+    r = client.get(f"/api/v1/runs/{run_id}/trials/{tid}/download", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.content == blob
+    assert r.headers["content-type"] == "application/octet-stream"
+    cd = r.headers.get("content-disposition", "")
+    assert "attachment" in cd and ".pkl" in cd
+
+
+def test_trial_download_still_redirects_when_presigning_works(
+    client: TestClient, monkeypatch
+) -> None:
+    """A reachable object store keeps the 302 — the proxy is only a fallback."""
+    headers = _headers(_bootstrap(client))
+    run_id, _ = _classification_run(client, headers)
+    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    tid = trials[0]["id"]
+    _repoint_trial_at_s3(tid)
+
+    import pycaret_server.storage as storage_mod
+
+    url = "https://cdn.example.com/bucket/key?sig=abc"
+    monkeypatch.setattr(
+        storage_mod, "get_object_store", lambda: _FakeObjectStore(b"unused", presigned=url)
+    )
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{tid}/download",
+        headers=headers,
+        follow_redirects=False,
+    )
+    assert r.status_code == 307
+    assert r.headers["location"] == url
+
+
 def test_trial_promote_creates_pipeline(client: TestClient) -> None:
     """Promoting a trial creates a workspace Pipeline + back-links it on the trial."""
     headers = _headers(_bootstrap(client))
