@@ -34,9 +34,13 @@ COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
 COPY services/api/pyproject.toml ./services/api/pyproject.toml
 COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
 
-# Install only the runtime deps into a system Python (no venv inside container).
+# Install the runtime deps into a system Python (no venv inside container).
+# `--extra prod` pulls psycopg + boto3 + redis: the Postgres, MinIO and
+# Redis backends that infra/docker/docker-compose.prod.yml selects. Without
+# it the image cannot run the stack it ships with.
 RUN uv sync \
     --package pycaret-server \
+    --extra prod \
     --no-dev \
     --frozen \
     --no-install-project
