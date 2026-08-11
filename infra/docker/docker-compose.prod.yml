@@ -12,10 +12,18 @@
 # Run from the repo root:
 #   docker compose -f infra/docker/docker-compose.prod.yml up --build
 #
-# Required in a sibling .env (see .env.example):
-#   PYCARET_DOMAIN, PYCARET_ACME_EMAIL, PYCARET_JWT_SECRET,
-#   PYCARET_SECRETS_KEY, PYCARET_PG_PASSWORD,
-#   PYCARET_S3_ACCESS_KEY, PYCARET_S3_SECRET_KEY
+# Compose reads `.env` from THIS directory, not the repo root. Copy the
+# template next to this file and fill it in:
+#   cp infra/docker/.env.example infra/docker/.env
+#
+# Required there (the rest have defaults):
+#   PYCARET_PG_PASSWORD, PYCARET_S3_ACCESS_KEY, PYCARET_S3_SECRET_KEY,
+#   PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY
+#
+# Those are host-side substitution names and several differ from the
+# application setting they end up as — PYCARET_S3_ACCESS_KEY becomes both
+# MINIO_ROOT_USER and PYCARET_STORAGE_ACCESS_KEY below. The repo-root
+# .env.example documents the application surface and does NOT work here.
 #
 # The API refuses to start if PYCARET_JWT_SECRET or PYCARET_SECRETS_KEY is
 # missing or left at its dev default — see pycaret_server/config.py.

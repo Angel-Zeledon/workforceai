@@ -4,6 +4,69 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-08-10 · Declare `redis>=5.0` as an optional dependency, and add a `prod` bundle extra
+
+- **Decision:** Add `redis = ["redis>=5.0"]` to `services/api/pyproject.toml`'s `[project.optional-dependencies]`, and a self-referential bundle `prod = ["pycaret-server[postgres,s3,redis]"]`. `infra/docker/Dockerfile.api` installs the bundle with `uv sync --package pycaret-server --extra prod`.
+  - `redis` was imported by shipped code (`pycaret_server/runs/queue_redis.py`, reached whenever `PYCARET_RUNS_BACKEND=redis`, and by `pycaret-server worker`) and **declared in no `pyproject.toml` anywhere in the workspace** — the same class of defect as the `cloudpickle` entry below, found the same way.
+  - It is an *extra*, not a core dependency, because the import is deliberately late (inside `_client()`), and the default runs backend is the in-process executor over SQLite. A notebook user installing `pycaret-server` to poke at the API should not pay for a queue they never start.
+  - The image needs an extra at all because it previously installed none. `docker-compose.prod.yml` selects Postgres, MinIO and Redis; the image it builds from had `psycopg`, `boto3` and `redis` all absent. Three of the stack's four backends could not have run.
+- **Alternatives considered:**
+  - **Make `redis` a core dependency of `pycaret-server`** (rejected — it is genuinely optional. The zero-dependency default path stays zero-dependency, and the extra is exactly the mechanism this repo already uses for `postgres`, `s3`, `bigquery`, and the rest).
+  - **List the three extras directly in `Dockerfile.api`** (`--extra postgres --extra s3 --extra redis`, rejected — the Dockerfile would then own a copy of the deployment's dependency set, and the compose file that actually chooses those backends sits in the same directory with no link between them. The bundle puts the list in the packaging metadata, where `pip install 'pycaret-server[prod]'` gets the same answer as the image. It also mirrors the existing `connectors` and `llm` bundles rather than inventing a second idiom).
+  - **`--all-extras` in the image** (rejected — that drags in `oracledb`, `pyodbc`, ONNX, the LLM SDKs and every warehouse client for a stack that uses none of them; the image is already 855 MB).
+- **Why:**
+  - A dependency imported unconditionally on a supported code path is a dependency you declare. Nothing here adds a capability — it declares what was already required, which is why the fix is invisible in behaviour and total in effect.
+  - Naming the bundle `prod` gives self-hosters a single documented install (`pip install 'pycaret-server[prod]'`) that matches what the reference deployment runs, instead of asking them to reverse-engineer it from a compose file.
+
+---
+
+## 2026-08-10 · Presign object-store URLs only against an endpoint a browser can reach
+
+- **Decision:** `S3ObjectStore.presigned_url()` returns `None` — declining to sign — whenever a custom `PYCARET_STORAGE_ENDPOINT_URL` is configured and `PYCARET_STORAGE_PUBLIC_ENDPOINT_URL` (new setting) is not. `api/runs.py` treats `None` as "stream the object through the API" rather than as an error. The rule lives in a standalone `resolve_signing_endpoint(*, public_endpoint_url, endpoint_url) -> tuple[bool, str | None]` so it is testable without boto3, and when a public endpoint *is* configured the presign is issued from a second boto3 client bound to it (SigV4 signs the Host header, so one client cannot sign for two hosts).
+
+  | `storage_endpoint_url` | `storage_public_endpoint_url` | behaviour |
+  |---|---|---|
+  | unset (real AWS S3) | unset | presign against AWS — always browser-reachable |
+  | set (MinIO, internal) | unset | **do not presign; stream through the API** |
+  | set (MinIO, internal) | set | presign against the public endpoint |
+
+- **Alternatives considered:**
+  - **Key the rule off the backend name (`s3` vs `minio`)** (rejected — `storage/factory.py` resolves both through the same branch, so the driver never learns which word the operator wrote. And the name is the wrong signal anyway: a MinIO deployment published on a public hostname should presign, and an S3-compatible service on a private VPC endpoint should not. The presence of a custom endpoint is the fact that actually predicts reachability).
+  - **Always presign and let the browser fail** (rejected — that is the pre-existing behaviour and it is a dead redirect to `http://minio:9000`, a hostname only the compose network resolves. The user sees a connection error with no indication that the artifact exists and is fine).
+  - **Always stream, drop presigning entirely** (rejected — on real S3 the redirect is the whole point: the bytes never touch the API process. Throwing that away to fix MinIO would be a regression for the deployment that scales).
+  - **Default the public endpoint to the private one** (rejected — it makes the broken case silent again. Refusing to sign is the safe direction to be wrong in: the fallback is a slower download, not a failed one).
+- **Why:**
+  - The failure it removes was total and silent: with MinIO behind the compose network, `GET /runs/{id}/trials/{id}/download` produced **HTTP 410 Gone** for an artifact that existed, because the `s3://` URI fell through to a `Path("s3://…")` existence check. Verified fixed end to end — the same request now returns `200` with a body whose sha256 matches the `trials` row byte for byte.
+  - Streaming has real costs and they are recorded rather than hidden: the artifact transits the API process (a bandwidth bottleneck under MinIO), and `StreamingResponse` sends no `Content-Length`, so browser progress bars are indeterminate. `PYCARET_STORAGE_PUBLIC_ENDPOINT_URL` is the documented escape hatch for anyone who cares.
+
+---
+
+## 2026-08-10 · `PYCARET_SECRETS_KEY` is mandatory under `PYCARET_ENVIRONMENT=prod`
+
+- **Decision:** `Settings` grows a `model_validator` that refuses to construct when `environment == "prod"` and either (a) `jwt_secret` is still the shipped dev default, or (b) `secrets_key` is unset. The error names the offending variable and includes the exact command to generate a value. A `field_validator` strips and lower-cases `environment` first, so `PROD` and `" prod"` are guarded too. The production compose file hard-codes `PYCARET_ENVIRONMENT: prod` and declares both secrets as `${VAR:?...}`, so the failure surfaces at `docker compose config` time rather than at boot.
+- **Alternatives considered:**
+  - **Auto-generate the Fernet key in prod as well, on a `/data` volume shared by `api` and `worker`** (rejected, and this is the alternative worth writing down because it looks obvious. Two problems. First, `api` and `worker` are separate containers that start concurrently — both would run the entrypoint's "generate if absent" branch and race to create the file, and the loser encrypts with a key the winner will overwrite. Second, and worse even if the race is fixed: the key would live in a Docker volume that no database backup covers. Restore the Postgres dump onto a fresh host and every encrypted LLM key and data-source password in it is permanently unreadable. A required environment variable is a secret an operator has to put in their secret store, which is precisely where it belongs. The dev stack keeps auto-generation — one container, one volume, and losing a dev key costs nothing).
+  - **Warn instead of refusing** (rejected — both failures are silent in production. The dev JWT secret is in the published source, so anyone can mint a token for any user; an ephemeral Fernet key means the server can decrypt its own writes until it restarts, at which point every stored credential becomes garbage. A warning in a log nobody reads does not stop either).
+  - **Match `environment` exactly, no normalization** (rejected after review — a guard that `PROD` silently skips is worse than no guard, because it produces a deploy that looks configured. Considered and deferred: making `environment` a `Literal["dev", "staging", "prod"]`, which would also catch `producton`. Still open).
+- **Why:**
+  - It converts two unbounded, silent, security-relevant failures into one loud startup error with the fix in the message.
+  - It costs the dev path nothing: the guard is inert unless `environment == "prod"`, and `staging` is deliberately not guarded.
+
+---
+
+## 2026-08-10 · The worker healthcheck asserts Redis + DB directly — not `pgrep`, and not `pycaret-server doctor`
+
+- **Decision:** The `worker` service's healthcheck is an inline `python -c` that does two things and nothing else: `redis.Redis.from_url(PYCARET_REDIS_URL, socket_timeout=3).ping()` and `create_engine(PYCARET_DATABASE_URL).connect().execute(text("SELECT 1"))`. It reads the same environment variables the worker process reads, so the probe cannot drift from the service's real configuration. It deliberately says nothing about MinIO.
+- **Alternatives considered:**
+  - **`pgrep -f 'pycaret-server worker'`** (what shipped first; removed. `pgrep` lives in `procps`, which `python:3.13-slim` does not install — the check exited **127 every 30 s forever** and the worker sat permanently `unhealthy` while executing jobs correctly. That is worse than no healthcheck: `unhealthy` is the one signal an operator pages on, and a genuinely dead worker looked identical to a healthy one. It also asserted only that a process existed, not that it could reach anything).
+  - **`pycaret-server doctor`** (rejected, and the compose file carries a comment saying so, because it is the obvious "simplification" of the line above and asserts exactly the same two things. `doctor` reaches `queue_redis` through the `pycaret_server.runs` package, whose `__init__` imports the orchestrator and with it the whole engine — sklearn included. Measured **~17 s per invocation** in this image against **~2.7 s** for the direct probe. On a 30 s interval that is a ~57 % duty cycle per worker, permanently, for no extra assertion. Importing the submodule directly does not help: Python still executes the package `__init__`. The durable fix is slimming `pycaret_server/runs/__init__.py` so `doctor` is cheap for every caller; it is not done).
+  - **An HTTP readiness endpoint on the worker** (rejected as out of scope — the worker exposes no HTTP surface, and adding one to satisfy a healthcheck is a larger change than the problem justifies. Noted as the shape a real readiness probe would take).
+- **Why:**
+  - A healthcheck should assert the dependencies whose absence stops the service. The worker pops job ids from Redis and claims `Job` rows in Postgres; without either it cannot work, and with both it can. MinIO is excluded on purpose — a healthy worker is not evidence that object storage is reachable, and pretending otherwise would repeat the mistake `pycaret-server doctor` already makes (it reports `storage OK` by stat-ing the local filesystem regardless of `storage_backend`, and would say the same with MinIO down).
+  - A probe built from the service's own environment variables cannot silently test a different Redis than the one the worker uses.
+
+---
+
 ## 2026-08-09 · Declare `cloudpickle` + `pyyaml` as `pycaret-server` core dependencies
 
 - **Decision:** Add `cloudpickle>=3.0` and `pyyaml>=6.0` to `services/api/pyproject.toml`'s core `dependencies`. Both were already imported unconditionally by shipped server code and neither was declared by *any* package in the workspace:
