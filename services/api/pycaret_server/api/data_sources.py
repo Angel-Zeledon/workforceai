@@ -824,7 +824,11 @@ def delete_data_source(
     _require_access(user, db, ds.workspace_id)
 
     # Clean up the uploaded object if any — every upload kind stashes its
-    # object-store URI under ``config['path']``.
+    # object-store URI under ``config['path']``. ``delete_upload`` declines
+    # to unlink anything outside the artifact root, which is what keeps a
+    # sample-derived row (it points at the shared, bundled CSV) from taking
+    # the whole deployment's copy of the dataset with it. The row below goes
+    # either way: removing a sample from your workspace must always work.
     if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
         delete_upload(ds.config)
 

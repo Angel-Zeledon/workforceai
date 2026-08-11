@@ -22,6 +22,11 @@ second*:
   the bucket, so a MinIO deploy must keep reading them off the local
   disk; going to the object store first would break the one upload-kind
   path that currently works there.
+
+Deletion is asymmetric to reading, and deliberately so: this module will
+read a file from anywhere it can find one, but :func:`delete_upload` only
+unlinks files under the artifact root. See
+:func:`owned_by_this_deployment`.
 """
 
 from __future__ import annotations
@@ -171,19 +176,66 @@ def upload_stamp(config: Mapping[str, Any] | None) -> tuple[int, int] | None:
     return None if size is None else (0, int(size))
 
 
+def _artifact_root() -> Path | None:
+    """Resolved ``settings.artifact_dir``, or ``None`` if it can't be read.
+
+    ``None`` makes :func:`owned_by_this_deployment` answer "no", so a
+    config-resolution failure suppresses a delete rather than widening one.
+    """
+    try:
+        from pycaret_server.config import get_settings
+
+        return Path(get_settings().artifact_dir).resolve()
+    except Exception:  # noqa: BLE001 — settings can raise on a broken env
+        return None
+
+
+def owned_by_this_deployment(p: Path) -> bool:
+    """Is ``p`` a file this deployment created and may therefore destroy?
+
+    Ownership is decided by *location*, not by the shape of the URI. The
+    alternative — "a bare path is not ours, a ``file://``/``s3://`` URI
+    is" — reads the wrong signal: bundled samples and pre-Phase-2 uploads
+    are spelled identically, so it would either orphan every legacy upload
+    or keep deleting the shipped datasets. Everything this deployment
+    writes goes through ``LocalFsObjectStore``, which is rooted at
+    ``artifact_dir``, and legacy uploads landed under
+    ``artifact_dir/data-sources/`` too — so containment separates the two
+    populations exactly, and keeps separating them for any future file
+    that arrives by a route nobody has thought of yet.
+    """
+    root = _artifact_root()
+    if root is None:
+        return False
+    try:
+        p.resolve().relative_to(root)
+    except (OSError, ValueError):
+        # ValueError = not under root (or a different Windows drive).
+        return False
+    return True
+
+
 def delete_upload(config: Mapping[str, Any] | None) -> None:
     """Best-effort removal of an uploaded file. Idempotent.
 
     Deleting a DataSource row must not 500 because the bucket is briefly
     unreachable — the row is the source of truth and an orphaned object
     is recoverable, an undeletable DataSource is not.
+
+    Files outside the artifact root are left alone entirely. The bundled
+    sample CSVs under ``<image>/datasets`` are registered as DataSource
+    rows pointing at read-only, shared-by-every-user files: unlinking one
+    because a single user tidied up their workspace destroys the sample
+    for the whole deployment, including everybody who signs up later. The
+    caller still deletes the row — only the file survives.
     """
     uri = upload_uri(config)
     if not uri:
         return
     p = local_file(uri)
     if p is not None:
-        p.unlink(missing_ok=True)
+        if owned_by_this_deployment(p):
+            p.unlink(missing_ok=True)
         return
 
     from pycaret_server.storage import get_object_store

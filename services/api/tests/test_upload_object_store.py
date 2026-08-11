@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Generator
+from pathlib import Path
 from typing import BinaryIO
 
 import pandas as pd
@@ -238,6 +239,134 @@ def test_delete_removes_the_object_from_s3(client: TestClient, s3_store) -> None
     r = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
     assert r.status_code == 204
     assert not s3_store.objects
+
+
+# ───────────────────────────────────────────── delete containment
+
+
+def _sample_tree(tmp_path) -> Path:
+    """Build a throwaway stand-in for the bundled ``datasets/`` tree.
+
+    Deliberately *not* the repo's real ``datasets/`` dir: the regression
+    under test is a file deletion, and a test that regresses should not be
+    able to delete a shipped dataset while proving it.
+    """
+    root = tmp_path / "bundled-datasets"
+    root.mkdir()
+    (root / "index.csv").write_text(
+        "Dataset,Data Types,Default Task,Target Variable 1,Target Variable 2,"
+        "# Instances,# Attributes,Missing Values\n"
+        "tinysample,Multivariate,Classification,b,None,3,2,N\n",
+        encoding="utf-8",
+    )
+    (root / "tinysample.csv").write_bytes(_CSV)
+    return root
+
+
+def _register_sample(client: TestClient, headers: dict) -> dict:
+    ws_id = _workspace_id(client, headers)
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-sample",
+        headers=headers,
+        json={"sample_name": "tinysample"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.fixture
+def bundled_samples(tmp_path, monkeypatch) -> Generator[Path]:
+    """Point ``api/sample_data.py`` at the throwaway tree for one test.
+
+    The catalog is ``lru_cache``d, so it has to be cleared on both sides —
+    otherwise this tree leaks into the next test, or the previous test's
+    tree (already deleted by the tmp_path cleanup) leaks into this one.
+    """
+    from pycaret_server.api import sample_data
+
+    root = _sample_tree(tmp_path)
+    monkeypatch.setenv("PYCARET_SAMPLE_DATASETS_DIR", str(root))
+    sample_data._read_catalog.cache_clear()
+    yield root
+    sample_data._read_catalog.cache_clear()
+
+
+def test_deleting_a_sample_data_source_keeps_the_bundled_csv(
+    client: TestClient, bundled_samples
+) -> None:
+    """The bug: one user's tidy-up deleted the dataset for everyone.
+
+    ``from-sample`` rows point at a read-only CSV baked into the image and
+    shared by every workspace in the deployment, so the unlink in
+    ``DELETE /data-sources/{id}`` was destroying state that was never the
+    deleting user's to destroy — silently, and for all future users too.
+    """
+    headers = _headers(client)
+    ds = _register_sample(client, headers)
+    csv = bundled_samples / "tinysample.csv"
+    assert Path(ds["config"]["path"]) == csv.resolve()
+
+    r = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
+    assert r.status_code == 204, r.text
+
+    # The row goes; the shared file stays, byte-for-byte.
+    assert client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).status_code == 404
+    assert csv.is_file()
+    assert csv.read_bytes() == _CSV
+
+
+def test_deleting_a_real_upload_removes_both_row_and_file(client: TestClient) -> None:
+    """The behaviour the containment check must not cost us."""
+    from pycaret_server.datasources.uploads import local_file
+
+    headers = _headers(client)
+    ds = _upload_csv(client, headers)
+    on_disk = local_file(ds["config"]["path"])
+    assert on_disk is not None and on_disk.is_file()
+
+    r = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
+    assert r.status_code == 204, r.text
+
+    assert not on_disk.exists()
+    assert client.get(f"/api/v1/data-sources/{ds['id']}", headers=headers).status_code == 404
+
+
+def test_legacy_bare_path_under_the_artifact_root_is_still_deleted(
+    client: TestClient,  # noqa: ARG001 — for the monkeypatched artifact_dir
+    tmp_path,
+) -> None:
+    """Location decides ownership, not the URI's shape.
+
+    Pre-Phase-2 uploads recorded a bare absolute path under
+    ``artifact_dir/data-sources/``, exactly like a bundled sample records a
+    bare absolute path under ``datasets/``. Discriminating on "has a
+    scheme" would therefore lump the two together and orphan every legacy
+    upload; containment tells them apart.
+    """
+    from pycaret_server.datasources.uploads import delete_upload
+
+    legacy = tmp_path / "artifacts" / "data-sources" / "legacy.csv"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(_CSV)
+
+    delete_upload({"path": str(legacy)})
+    assert not legacy.exists()
+
+
+def test_delete_upload_leaves_files_outside_the_artifact_root_alone(
+    client: TestClient,  # noqa: ARG001 — for the monkeypatched artifact_dir
+    tmp_path,
+) -> None:
+    """The guard itself, independent of any route."""
+    from pycaret_server.datasources.uploads import delete_upload
+
+    outsider = tmp_path / "elsewhere" / "shared.csv"
+    outsider.parent.mkdir(parents=True, exist_ok=True)
+    outsider.write_bytes(_CSV)
+
+    delete_upload({"path": str(outsider)})
+    delete_upload({"path": outsider.resolve().as_uri()})  # same call, file:// spelling
+    assert outsider.is_file()
 
 
 def test_bare_absolute_path_is_dead_under_s3_without_a_local_file(s3_store) -> None:
