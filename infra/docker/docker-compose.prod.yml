@@ -201,7 +201,14 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/ | head -c 50 >/dev/null"]
+      # No pipeline here, and do not reintroduce one. A shell pipeline exits
+      # with its LAST command's status, and `| head -c 50` always exits 0 —
+      # so the previous `wget ... | head -c 50` reported healthy whether wget
+      # got the page, got a 404, or found nothing listening at all. caddy
+      # gates on `web: service_healthy`, so the ingress came up green over a
+      # UI that never served. busybox wget exits non-zero on a non-2xx and on
+      # a refused connection, which is the whole assertion.
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 3s
       retries: 3
