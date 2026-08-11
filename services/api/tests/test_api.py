@@ -6,11 +6,14 @@ Fresh DB per test — no state leakage.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
 
@@ -81,13 +84,23 @@ def test_healthz_stays_dependency_free(client: TestClient, monkeypatch) -> None:
     assert client.get("/healthz").status_code == 200
 
 
-def _broken_engine():
-    """An engine whose ``connect()`` raises, standing in for a dead Postgres."""
+def _broken_engine() -> Engine:
+    """An engine whose ``connect()`` raises, standing in for a dead Postgres.
+
+    Deliberately SQLite. What these tests need is a ``connect()`` that fails
+    at the driver — the shape of the failure ``/readyz`` exists to catch —
+    not Postgres specifically. Spelling it ``postgresql+psycopg://`` pulled
+    ``psycopg`` (the optional ``postgres`` extra) into the *core* test run,
+    where it errored; CI syncs ``--all-extras`` and so never saw it. Only
+    the stdlib ``sqlite3`` driver is involved now.
+    """
     from sqlalchemy import create_engine
 
-    # A TCP port nothing listens on: connect() fails at the driver, which is
-    # the shape of the failure /readyz exists to catch.
-    return create_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
+    # The temp *directory* itself as the database file: sqlite3 raises
+    # "unable to open database file" on every platform, with no reliance on
+    # a path happening not to exist.
+    unopenable = Path(tempfile.gettempdir()).as_posix()
+    return create_engine(f"sqlite:///{unopenable}")
 
 
 def test_readyz_reports_ok_when_the_database_answers(client: TestClient) -> None:
