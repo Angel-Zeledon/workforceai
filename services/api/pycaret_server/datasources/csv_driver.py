@@ -15,22 +15,16 @@ from typing import Any
 
 from pycaret_server.datasources.base import (
     DatasourceDriver,
-    DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.uploads import read_upload_bytes
 
 
 class CsvUploadDriver(DatasourceDriver):
     kind = "csv_upload"
 
     def _read_bytes(self, config: dict[str, Any]) -> bytes:
-        from pycaret_server.storage import get_object_store
-
-        uri = config.get("path") or config.get("stored_path") or config.get("uri")
-        if not uri:
-            raise DatasourceDriverError("csv_upload config missing 'path' / 'stored_path' / 'uri'")
-        store = get_object_store()
-        return store.get_bytes(uri)
+        return read_upload_bytes(config)
 
     def test_connection(
         self,

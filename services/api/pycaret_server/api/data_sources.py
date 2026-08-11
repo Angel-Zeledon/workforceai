@@ -2,10 +2,13 @@
 
 Mounted under ``/api/v1/workspaces/{workspace_id}/data-sources`` for listing
 and creation; ``/api/v1/data-sources/{id}`` for fetch + delete. CSV/Excel/
-Parquet uploads land in ``${PYCARET_ARTIFACT_DIR}/data-sources/<uuid>.<ext>``
-and the resulting ``DataSource`` row carries ``kind="csv_upload"`` /
-``"excel_upload"`` / ``"parquet_upload"`` with a driver-specific ``config``
-(path, sha256, size_bytes, columns, …) — see
+Parquet uploads go through the configured ``ObjectStore`` under the key
+``data-sources/<uuid>.<ext>`` — ``file://…`` on the local backend,
+``s3://…`` on S3/MinIO — and the resulting ``DataSource`` row carries
+``kind="csv_upload"`` / ``"excel_upload"`` / ``"parquet_upload"`` with a
+driver-specific ``config`` (path, sha256, size_bytes, columns, …). Every
+reader resolves ``config['path']`` through
+``pycaret_server/datasources/uploads.py``; see also
 ``pycaret_server/datasources/{csv,excel,parquet}_driver.py``.
 
 Every other kind (``postgres``, ``mysql``, ``sqlserver``, ``oracle``,
@@ -18,8 +21,12 @@ the registered ``DatasourceDriver`` (credentialed ones go through a
 from __future__ import annotations
 
 import hashlib
+import io
+import tempfile
 import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -39,7 +46,12 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.config import get_settings
+from pycaret_server.datasources.uploads import (
+    delete_upload,
+    read_upload_bytes,
+    upload_key,
+    upload_stamp,
+)
 from pycaret_server.db import DataSource, Workspace, get_db
 
 router = APIRouter(tags=["data-sources"])
@@ -101,6 +113,39 @@ def list_data_sources(
 
 
 # ------------------------------------------------------------------- upload (shared)
+
+
+@contextmanager
+def _staging_dir() -> Iterator[Path]:
+    """Yield a private temp dir that is removed however the request exits.
+
+    Uploads are staged on local disk before they reach the object store so
+    the size cap, the checksum and the pandas parse all run against bytes
+    that never entered the bucket. A rejected upload therefore needs no
+    remote cleanup — which matters because deleting from a remote store is
+    a network call that can itself fail and leave the orphan behind.
+    """
+    tmp = tempfile.mkdtemp(prefix="pycaret-upload-")
+    try:
+        yield Path(tmp)
+    finally:
+        import shutil
+
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _store_upload(key: str, staged: Path) -> str:
+    """Stream the staged file into the object store; return its URI.
+
+    The URI (``file://…`` locally, ``s3://…`` on MinIO/S3) is what lands in
+    ``config['path']``. Recording the bare local path instead — which is
+    what this route used to do — produced a value ``S3ObjectStore`` refuses
+    to parse, so every later read of the upload failed on a MinIO deploy.
+    """
+    from pycaret_server.storage import get_object_store
+
+    with staged.open("rb") as fp:
+        return get_object_store().put_file(key, fp)
 
 
 async def _stream_upload_to_disk(
@@ -175,22 +220,20 @@ async def upload_csv(
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
 
-    settings = get_settings()
-    uploads_dir: Path = settings.artifact_dir / "data-sources"
-    uploads_dir.mkdir(parents=True, exist_ok=True)
-
     file_id = str(uuid.uuid4())
-    target = uploads_dir / f"{file_id}.csv"
-    sha256_hex, total = await _stream_upload_to_disk(file, target)
+    with _staging_dir() as staging:
+        target = staging / f"{file_id}.csv"
+        sha256_hex, total = await _stream_upload_to_disk(file, target)
 
-    # Sample the file with pandas so the UI has column metadata immediately.
-    try:
-        sample = pd.read_csv(target, nrows=5)
-        columns = [str(c) for c in sample.columns]
-        rows_est = sum(1 for _ in open(target, encoding="utf-8")) - 1
-    except Exception as exc:  # noqa: BLE001
-        target.unlink(missing_ok=True)
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
+        # Sample the file with pandas so the UI has column metadata immediately.
+        try:
+            sample = pd.read_csv(target, nrows=5)
+            columns = [str(c) for c in sample.columns]
+            rows_est = sum(1 for _ in open(target, encoding="utf-8")) - 1
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
+
+        uri = _store_upload(upload_key(file_id, ".csv"), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -198,7 +241,7 @@ async def upload_csv(
         kind="csv_upload",
         description=description,
         config={
-            "path": str(target.resolve()),
+            "path": uri,
             "sha256": sha256_hex,
             "size_bytes": total,
             "rows": max(0, rows_est),
@@ -244,26 +287,24 @@ async def upload_excel(
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
 
-    settings = get_settings()
-    uploads_dir: Path = settings.artifact_dir / "data-sources"
-    uploads_dir.mkdir(parents=True, exist_ok=True)
-
     suffix = Path(file.filename or "").suffix.lower() or ".xlsx"
     file_id = str(uuid.uuid4())
-    target = uploads_dir / f"{file_id}{suffix}"
-    sha256_hex, total = await _stream_upload_to_disk(file, target)
+    with _staging_dir() as staging:
+        target = staging / f"{file_id}{suffix}"
+        sha256_hex, total = await _stream_upload_to_disk(file, target)
 
-    try:
-        with pd.ExcelFile(target) as xls:
-            sheet_names = [str(s) for s in xls.sheet_names]
-            chosen = sheet_name if sheet_name else 0
-            sample = pd.read_excel(xls, sheet_name=chosen, nrows=5)
-        columns = [str(c) for c in sample.columns]
-    except Exception as exc:  # noqa: BLE001
-        target.unlink(missing_ok=True)
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
-        ) from exc
+        try:
+            with pd.ExcelFile(target) as xls:
+                sheet_names = [str(s) for s in xls.sheet_names]
+                chosen = sheet_name if sheet_name else 0
+                sample = pd.read_excel(xls, sheet_name=chosen, nrows=5)
+            columns = [str(c) for c in sample.columns]
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
+            ) from exc
+
+        uri = _store_upload(upload_key(file_id, suffix), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -271,7 +312,7 @@ async def upload_excel(
         kind="excel_upload",
         description=description,
         config={
-            "path": str(target.resolve()),
+            "path": uri,
             "sha256": sha256_hex,
             "size_bytes": total,
             "sheet_name": sheet_name or sheet_names[0],
@@ -311,23 +352,21 @@ async def upload_parquet(
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
 
-    settings = get_settings()
-    uploads_dir: Path = settings.artifact_dir / "data-sources"
-    uploads_dir.mkdir(parents=True, exist_ok=True)
-
     file_id = str(uuid.uuid4())
-    target = uploads_dir / f"{file_id}.parquet"
-    sha256_hex, total = await _stream_upload_to_disk(file, target)
+    with _staging_dir() as staging:
+        target = staging / f"{file_id}.parquet"
+        sha256_hex, total = await _stream_upload_to_disk(file, target)
 
-    try:
-        sample = pd.read_parquet(target)
-        columns = [str(c) for c in sample.columns]
-        rows_est = len(sample)
-    except Exception as exc:  # noqa: BLE001
-        target.unlink(missing_ok=True)
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
-        ) from exc
+        try:
+            sample = pd.read_parquet(target)
+            columns = [str(c) for c in sample.columns]
+            rows_est = len(sample)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
+            ) from exc
+
+        uri = _store_upload(upload_key(file_id, ".parquet"), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -335,7 +374,7 @@ async def upload_parquet(
         kind="parquet_upload",
         description=description,
         config={
-            "path": str(target.resolve()),
+            "path": uri,
             "sha256": sha256_hex,
             "size_bytes": total,
             "rows": rows_est,
@@ -455,23 +494,18 @@ def dataset_profile(
     sample_rows = max(1, min(sample_rows, 50))
     cfg = ds.config or {}
 
-    # CSV upload path keeps its fast file-stat cache; remote drivers
+    # CSV upload path keeps its fast stat cache; remote drivers
     # fall back to a (data_source_id, sample_rows) cache that the user
     # can bust with the "Refresh" button on the Data screen (it calls
     # POST /data-sources/{id}/refresh which clears this entry).
     if ds.kind == "csv_upload":
-        csv_path = cfg.get("path") or cfg.get("stored_path")
-        if not csv_path or not Path(str(csv_path)).is_file():
+        stamp = upload_stamp(cfg)
+        if stamp is None:
             raise HTTPException(
                 status.HTTP_410_GONE,
-                "uploaded file no longer exists on disk",
+                "uploaded file no longer exists in storage",
             )
-        p = Path(str(csv_path))
-        try:
-            st = p.stat()
-            mtime_ns, size = int(st.st_mtime_ns), int(st.st_size)
-        except OSError:
-            mtime_ns, size = 0, 0
+        mtime_ns, size = stamp
         with _PROFILE_CACHE_LOCK:
             cached = _PROFILE_CACHE.get(data_source_id)
         if (
@@ -485,7 +519,7 @@ def dataset_profile(
         try:
             import pandas as pd
 
-            df = pd.read_csv(str(csv_path))
+            df = pd.read_csv(io.BytesIO(read_upload_bytes(cfg)))
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
 
@@ -789,12 +823,10 @@ def delete_data_source(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
     _require_access(user, db, ds.workspace_id)
 
-    # Clean up the uploaded file if any — every local-file upload kind
-    # stashes it under ``config['path']``.
+    # Clean up the uploaded object if any — every upload kind stashes its
+    # object-store URI under ``config['path']``.
     if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
-        p = (ds.config or {}).get("path")
-        if p:
-            Path(p).unlink(missing_ok=True)
+        delete_upload(ds.config)
 
     db.delete(ds)
     db.commit()

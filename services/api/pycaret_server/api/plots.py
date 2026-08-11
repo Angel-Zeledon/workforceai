@@ -27,6 +27,7 @@ Both render styles return an envelope::
 
 from __future__ import annotations
 
+import io
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -195,19 +196,23 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
     """
     import pandas as pd
 
-    # Path 1: CSV upload via DataSource row.
+    # Path 1: CSV upload via DataSource row. Resolved through the object
+    # store, not the filesystem — on a MinIO deploy the upload has no local
+    # path at all.
     data_source_id = snap.get("data_source_id")
     if data_source_id:
         ds = db.get(DataSource, data_source_id)
         if ds is not None:
+            from pycaret_server.datasources.uploads import read_upload_bytes, upload_uri
+
             cfg = ds.config or {}
-            path = cfg.get("path") or cfg.get("stored_path")
-            if path:
+            uri = upload_uri(cfg)
+            if uri:
                 try:
-                    path_str = str(path)
-                    if path_str.endswith(".parquet"):
-                        return pd.read_parquet(path_str)
-                    return pd.read_csv(path_str)
+                    blob = read_upload_bytes(cfg)
+                    if uri.endswith(".parquet"):
+                        return pd.read_parquet(io.BytesIO(blob))
+                    return pd.read_csv(io.BytesIO(blob))
                 except Exception:
                     pass
 

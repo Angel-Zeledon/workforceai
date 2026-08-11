@@ -25,6 +25,8 @@ from pycaret_server.api.schemas import SetupStatusResponse  # noqa: F401 — kee
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
+from pycaret_server.datasources.base import DatasourceDriverError
+from pycaret_server.datasources.uploads import read_upload_bytes
 from pycaret_server.db import (
     DataSource,
     Deployment,
@@ -270,17 +272,15 @@ def analyze_dataset(
             status.HTTP_400_BAD_REQUEST,
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
         )
-    csv_path = (ds.config or {}).get("path")
-    if not csv_path:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "data source missing 'path' in config",
-        )
+    try:
+        csv_bytes = read_upload_bytes(ds.config)
+    except DatasourceDriverError as exc:
+        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
 
     try:
-        system, user_prompt = dataset_analysis.build_prompt(csv_path, payload.task_type_hint)
-    except FileNotFoundError as exc:
-        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+        system, user_prompt = dataset_analysis.build_prompt(csv_bytes, payload.task_type_hint)
+    except Exception as exc:  # noqa: BLE001 — a corrupt CSV is a client problem
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
 
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,
@@ -332,16 +332,15 @@ def design_experiment(
             status.HTTP_400_BAD_REQUEST,
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
         )
-    csv_path = (ds.config or {}).get("path")
-    if not csv_path:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "data source missing 'path' in config"
-        )
+    try:
+        csv_bytes = read_upload_bytes(ds.config)
+    except DatasourceDriverError as exc:
+        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
 
     try:
-        system, user_prompt = experiment_design.build_prompt(csv_path, payload.goal)
-    except FileNotFoundError as exc:
-        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+        system, user_prompt = experiment_design.build_prompt(csv_bytes, payload.goal)
+    except Exception as exc:  # noqa: BLE001 — a corrupt CSV is a client problem
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
 
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,

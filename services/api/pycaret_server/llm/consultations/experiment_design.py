@@ -15,11 +15,12 @@ in the UI for v1; the user reads + copies into the New Experiment wizard.
 
 from __future__ import annotations
 
+import io
 import json
-from pathlib import Path
 
 import pandas as pd
 
+from pycaret_server.llm.consultations.dataset_analysis import _count_data_rows
 from pycaret_server.llm.schemas import LLMAdvice
 
 SYSTEM = (
@@ -75,14 +76,14 @@ OUTPUT_SCHEMA: dict = {
 }
 
 
-def build_prompt(csv_path: str, goal: str) -> tuple[str, str]:
-    """Serialise the dataset profile + user goal into (system, user) prompts."""
-    p = Path(csv_path)
-    if not p.is_file():
-        raise FileNotFoundError(f"CSV not found at {csv_path!r}")
+def build_prompt(csv_bytes: bytes, goal: str) -> tuple[str, str]:
+    """Serialise the dataset profile + user goal into (system, user) prompts.
 
-    head = pd.read_csv(p, nrows=200)
-    total_rows = sum(1 for _ in p.open(encoding="utf-8")) - 1
+    Takes bytes rather than a path so the caller can resolve the DataSource
+    through the object store — an upload on a MinIO deploy has no local path.
+    """
+    head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
+    total_rows = _count_data_rows(csv_bytes)
 
     columns = []
     for c in head.columns:

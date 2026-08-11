@@ -200,11 +200,14 @@ def test_delete_data_source_removes_uploaded_file(client: TestClient) -> None:
         data={"name": "to-delete"},
     )
     ds = r.json()
-    path = ds["config"]["path"]
-    from pathlib import Path
+    from pycaret_server.datasources.uploads import local_file
 
-    assert Path(path).is_file()
+    # ``config['path']`` is an object-store URI now, not a bare path — on the
+    # local backend it still resolves to a real file.
+    uri = ds["config"]["path"]
+    assert uri.startswith("file://")
+    assert local_file(uri) is not None
 
     r2 = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
     assert r2.status_code == 204
-    assert not Path(path).is_file()
+    assert local_file(uri) is None

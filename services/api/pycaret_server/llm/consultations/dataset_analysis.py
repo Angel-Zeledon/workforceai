@@ -8,12 +8,27 @@ cardinality-of-target are what matters for task inference).
 
 from __future__ import annotations
 
+import io
 import json
-from pathlib import Path
 
 import pandas as pd
 
 from pycaret_server.llm.schemas import LLMAdvice
+
+
+def _count_data_rows(csv_bytes: bytes) -> int:
+    """Count data rows (lines minus the header) without parsing the whole CSV.
+
+    Line-counting, not ``len(pd.read_csv(...))``: the point is to report the
+    real dataset size to the LLM while only ever materialising the 200-row
+    sample. Embedded newlines inside quoted fields inflate the count — the
+    same approximation the file-based version made.
+    """
+    if not csv_bytes:
+        return 0
+    lines = csv_bytes.count(b"\n") + (0 if csv_bytes.endswith(b"\n") else 1)
+    return max(0, lines - 1)
+
 
 # System prompt — keeps the LLM inside its lane.
 SYSTEM = (
@@ -66,20 +81,20 @@ OUTPUT_SCHEMA: dict = {
 }
 
 
-def build_prompt(csv_path: str, task_type_hint: str | None = None) -> tuple[str, str]:
+def build_prompt(csv_bytes: bytes, task_type_hint: str | None = None) -> tuple[str, str]:
     """Return (system_prompt, user_prompt) for the LLM.
+
+    Takes the CSV *bytes* rather than a path: the caller resolves the
+    DataSource through the object store, so this works identically whether
+    the upload lives on local disk or in a MinIO bucket.
 
     Reads the CSV header + a 200-row sample to compute type hints + cardinality.
     Everything the LLM sees is captured in the `prompt` column of the
     `llm_consultations` row for auditability.
     """
-    p = Path(csv_path)
-    if not p.is_file():
-        raise FileNotFoundError(f"CSV not found at {csv_path!r}")
-
     # Tiny sample — enough to compute types + cardinality without shipping PII-heavy data.
-    head = pd.read_csv(p, nrows=200)
-    total_rows = sum(1 for _ in p.open(encoding="utf-8")) - 1
+    head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
+    total_rows = _count_data_rows(csv_bytes)
 
     columns_profile = []
     for c in head.columns:

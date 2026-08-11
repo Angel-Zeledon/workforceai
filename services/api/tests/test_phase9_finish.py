@@ -218,14 +218,14 @@ def test_data_source_delete_cleans_file(client: TestClient) -> None:
         files={"file": ("tiny.csv", io.BytesIO(csv_bytes), "text/csv")},
     )
     ds = up.json()
-    path = ds["config"]["path"]
+    uri = ds["config"]["path"]
 
-    from pathlib import Path
+    from pycaret_server.datasources.uploads import local_file
 
-    assert Path(path).exists()
+    assert local_file(uri) is not None
     r = client.delete(f"/api/v1/data-sources/{ds['id']}", headers=headers)
     assert r.status_code == 204
-    assert not Path(path).exists()
+    assert local_file(uri) is None
 
 
 # ============================================================ run cancel
