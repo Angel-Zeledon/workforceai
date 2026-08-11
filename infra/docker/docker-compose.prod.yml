@@ -156,26 +156,31 @@ services:
       api:
         condition: service_healthy
     environment: *backend-env
-    # Verifies the two dependencies a worker cannot run without: the Postgres
-    # it claims Jobs in, and the Redis it pops them from. `doctor` also prints
-    # a storage line, but that probe only writes to the LOCAL artifact dir —
-    # it says nothing about MinIO, so do not read a passing worker as proof
-    # that object storage is reachable.
+    # Asserts exactly two things, and nothing else: Redis answers PING, and the
+    # database answers SELECT 1. Those are the only two dependencies a worker
+    # cannot run without — it pops job ids from one and claims the Job rows in
+    # the other. Both read the same env vars the worker process itself reads,
+    # so the probe cannot drift away from the service's real configuration.
+    # It says nothing about MinIO; a healthy worker is not evidence that object
+    # storage is reachable.
     #
-    # The previous probe was `pgrep -f 'pycaret-server worker'`. pgrep lives in
-    # procps, which python:3.13-slim does not ship, so it exited 127 forever
-    # and the worker sat permanently unhealthy while running fine.
+    # Two things it is deliberately NOT:
     #
-    # Timings are sized off the measured cost of the command: `doctor` imports
-    # the engine (sklearn et al.) on every invocation and takes ~17s in this
-    # image, so the 5s timeout used elsewhere would fail it unconditionally,
-    # and a 30s interval would leave the probe running most of the time.
+    # - Not `pgrep -f 'pycaret-server worker'` (the original). pgrep ships in
+    #   procps, which python:3.13-slim does not install, so it exited 127
+    #   forever and the worker sat permanently unhealthy while running fine.
+    # - Not `pycaret-server doctor`, which asserts the same two things and is
+    #   the obvious "simplification" of the line below. Do not make it. `doctor`
+    #   reaches queue_redis through the `pycaret_server.runs` package, whose
+    #   __init__ imports the orchestrator and with it the whole engine —
+    #   measured at ~17s per invocation in this image, versus ~2.7s here. On a
+    #   healthcheck that is a permanent per-worker cost for no extra assertion.
     healthcheck:
-      test: ["CMD", "pycaret-server", "doctor"]
-      interval: 60s
-      timeout: 45s
+      test: ["CMD", "python", "-c", "import os, redis; from sqlalchemy import create_engine, text; redis.Redis.from_url(os.environ['PYCARET_REDIS_URL'], socket_timeout=3).ping(); create_engine(os.environ['PYCARET_DATABASE_URL']).connect().execute(text('SELECT 1'))"]
+      interval: 30s
+      timeout: 10s
       retries: 3
-      start_period: 120s
+      start_period: 30s
     restart: unless-stopped
     logging: *default-logging
 
