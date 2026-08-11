@@ -66,15 +66,23 @@ spec:
             {{- end }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
+          # Liveness stays on /healthz: it asserts only that the process
+          # answers HTTP, which is the right question for "should kubelet
+          # restart this container". Restarting on a database blip would
+          # kill a pod that was serving fine.
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
             initialDelaySeconds: 15
             periodSeconds: 30
+          # Readiness must be /readyz, not /healthz. /healthz returns
+          # {"ok": true} unconditionally, so a pod that could not reach
+          # Postgres was still added to the Service endpoints and took
+          # traffic it could only 500 on. /readyz runs SELECT 1.
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /readyz
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10

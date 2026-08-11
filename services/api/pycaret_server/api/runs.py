@@ -14,9 +14,10 @@ event fan-out.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, BinaryIO
 
 from fastapi import (
     APIRouter,
@@ -26,7 +27,7 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -570,18 +571,43 @@ def _extract_pipeline_steps(stored_path: str) -> list[dict]:
     return out
 
 
+# Read size for proxying an object-store artifact back to the client. Big
+# enough that a multi-MB pickle isn't chopped into thousands of writes,
+# small enough that concurrent downloads don't each pin a huge buffer.
+_STREAM_CHUNK_BYTES = 1024 * 1024
+
+
+def _stream_object(fp: BinaryIO) -> Iterator[bytes]:
+    """Yield an ObjectStore file-like in bounded chunks, closing it at the end.
+
+    Iterating the file-like directly would split on newlines, which is
+    meaningless for a pickle and yields unbounded chunk sizes.
+    """
+    try:
+        while chunk := fp.read(_STREAM_CHUNK_BYTES):
+            yield chunk
+    finally:
+        close = getattr(fp, "close", None)
+        if close is not None:
+            close()
+
+
 @router.get("/runs/{run_id}/trials/{trial_id}/download")
 def download_trial(
     run_id: str,
     trial_id: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
-) -> FileResponse:
+) -> Response:
     """Stream the trial's pickled fitted Pipeline as ``<model_id>.pkl``.
 
-    Phase 2: stored_path is a URI (``file://`` or ``s3://``). For local-fs
-    we serve via FileResponse to keep auth + range-request behavior; for
-    cloud back-ends we'd 302 to a presigned URL (left for a future cut).
+    ``stored_path`` is a URI (``file://`` or ``s3://``). Local-fs is served
+    via FileResponse to keep auth + range-request behavior. For an object
+    store we 302 to a presigned URL when one is available, and otherwise
+    proxy the bytes ourselves — see ``storage.s3.resolve_signing_endpoint``
+    for when presigning is refused. The proxy path is why this must not
+    fall through to the filesystem branch: an ``s3://`` URI is not a path,
+    so doing so would 410 an artifact that exists.
     """
     from pycaret_server.storage import get_object_store
 
@@ -593,12 +619,25 @@ def download_trial(
         )
     store = get_object_store()
     stored_uri = t.stored_path
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
     if store.scheme != "file":
         presigned = store.presigned_url(stored_uri)
         if presigned:
             from fastapi.responses import RedirectResponse
 
-            return RedirectResponse(presigned)  # type: ignore[return-value]
+            return RedirectResponse(presigned)
+        try:
+            fp = store.open(stored_uri)
+        except Exception as exc:  # noqa: BLE001 — driver-specific "no such key"
+            raise HTTPException(
+                status.HTTP_410_GONE,
+                "trial pipeline object no longer exists in the object store",
+            ) from exc
+        return StreamingResponse(
+            _stream_object(fp),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{safe}.pkl"'},
+        )
     # Local-fs path — resolve URI to filesystem path and stream.
     if stored_uri.startswith("file://"):
         from urllib.parse import urlparse as _up
@@ -611,7 +650,6 @@ def download_trial(
         p = Path(stored_uri)
     if not p.is_file():
         raise HTTPException(status.HTTP_410_GONE, "trial pipeline file no longer exists on disk")
-    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
     return FileResponse(
         path=str(p),
         media_type="application/octet-stream",

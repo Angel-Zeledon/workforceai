@@ -1,30 +1,65 @@
-# PyCaret Platform — production-shaped Compose stack.
+# PyCaret Control Plane — production Compose stack.
 #
-# Layout matches the Phase 1/2/3 architectural targets:
-#   - api      FastAPI backend
-#   - worker   long-running RQ worker (Phase 1)
-#   - postgres Phase 3 production DB
-#   - redis    Phase 1 job queue + Phase 6 pub/sub bus
-#   - minio    Phase 2 S3-compatible object storage
-#   - web      React UI behind nginx
+#   caddy     TLS termination, the only service publishing ports
+#   web       React UI behind nginx (also routes /api + /ws to api)
+#   api       FastAPI backend
+#   worker    picks Jobs off the Redis queue
+#   migrate   one-shot `alembic upgrade head`, gates api + worker
+#   postgres  production database
+#   redis     job queue
+#   minio     S3-compatible artifact storage
 #
 # Run from the repo root:
 #   docker compose -f infra/docker/docker-compose.prod.yml up --build
 #
-# Then open http://localhost:3020. MinIO admin UI lives at http://localhost:9001
-# (login: minioadmin / minioadmin — change for any real deploy).
+# Compose reads `.env` from THIS directory, not the repo root. Copy the
+# template next to this file and fill it in:
+#   cp infra/docker/.env.example infra/docker/.env
 #
-# Override secrets via a sibling .env file or your orchestrator's secret store.
-# Nothing here is production-grade as-is; this is the "self-host an OSS
-# install" reference. Helm chart ships in Phase 13.
+# Required there (the rest have defaults):
+#   PYCARET_PG_PASSWORD, PYCARET_S3_ACCESS_KEY, PYCARET_S3_SECRET_KEY,
+#   PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY
+#
+# Those are host-side substitution names and several differ from the
+# application setting they end up as — PYCARET_S3_ACCESS_KEY becomes both
+# MINIO_ROOT_USER and PYCARET_STORAGE_ACCESS_KEY below. The repo-root
+# .env.example documents the application surface and does NOT work here.
+#
+# The API refuses to start if PYCARET_JWT_SECRET or PYCARET_SECRETS_KEY is
+# missing or left at its dev default — see pycaret_server/config.py.
+#
+# MinIO's console is deliberately not published. Reach it over an SSH
+# tunnel: ssh -L 9001:localhost:9001 <host>, then `docker compose exec`.
+
+name: pycaret-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Every process that touches the DB, the queue or the object store shares
+# these. Defined once so api and worker cannot drift apart.
+x-backend-env: &backend-env
+  PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:?set PYCARET_PG_PASSWORD}@postgres:5432/${PYCARET_PG_DB:-pycaret}
+  PYCARET_RUNS_BACKEND: redis
+  PYCARET_REDIS_URL: redis://redis:6379/0
+  PYCARET_STORAGE_BACKEND: minio
+  PYCARET_STORAGE_ENDPOINT_URL: http://minio:9000
+  PYCARET_STORAGE_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
+  PYCARET_STORAGE_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
+  PYCARET_STORAGE_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
+  PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:?set PYCARET_JWT_SECRET}
+  PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:?set PYCARET_SECRETS_KEY}
+  PYCARET_ENVIRONMENT: prod
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: pycaret-postgres
     environment:
       POSTGRES_USER: ${PYCARET_PG_USER:-pycaret}
-      POSTGRES_PASSWORD: ${PYCARET_PG_PASSWORD:-pycaret-dev-only}
+      POSTGRES_PASSWORD: ${PYCARET_PG_PASSWORD:?set PYCARET_PG_PASSWORD}
       POSTGRES_DB: ${PYCARET_PG_DB:-pycaret}
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -34,10 +69,10 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
-    container_name: pycaret-redis
     command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
     volumes:
       - redis-data:/data
@@ -47,17 +82,14 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+    logging: *default-logging
 
   minio:
     image: minio/minio:latest
-    container_name: pycaret-minio
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: ${PYCARET_S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${PYCARET_S3_SECRET_KEY:-minioadmin}
-    ports:
-      - "9000:9000"  # S3 API
-      - "9001:9001"  # admin UI
+      MINIO_ROOT_USER: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
     volumes:
       - minio-data:/data
     healthcheck:
@@ -66,96 +98,184 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+    logging: *default-logging
 
-  # One-shot bucket bootstrap. Keeps the compose-up experience zero-touch.
+  # One-shot bucket bootstrap so `up` is zero-touch.
+  #
+  # The credentials are passed as environment variables and expanded by the
+  # CONTAINER's shell (`$$VAR` — Compose collapses `$$` to a literal `$`
+  # instead of substituting host-side). Do not inline `${PYCARET_S3_*}` into
+  # the script again. Compose substitutes those before the string is ever a
+  # command, which put the plaintext secret on a command line: readable in
+  # `ps` by anything sharing the container's PID namespace, and in
+  # `docker compose config` output. Unquoted, it was also a parse hazard —
+  # a secret containing a space, `$`, backtick or `;` either broke the
+  # bootstrap or ran as shell. Hence the double quotes as well.
+  #
+  # The exec-form list matters: Compose shell-splits a string `entrypoint`
+  # and would eat the inner quotes.
   minio-bootstrap:
     image: minio/mc:latest
     depends_on:
       minio:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-        mc alias set local http://minio:9000 ${PYCARET_S3_ACCESS_KEY:-minioadmin} ${PYCARET_S3_SECRET_KEY:-minioadmin} &&
-        mc mb --ignore-existing local/${PYCARET_S3_BUCKET:-pycaret-artifacts} &&
-        echo 'bucket ready' &&
-        exit 0
-      "
+    environment:
+      PYCARET_MC_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
+      PYCARET_MC_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
+      PYCARET_MC_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        mc alias set local http://minio:9000 "$$PYCARET_MC_ACCESS_KEY" "$$PYCARET_MC_SECRET_KEY"
+        mc mb --ignore-existing "local/$$PYCARET_MC_BUCKET"
+        echo 'bucket ready'
+    restart: "no"
+    logging: *default-logging
+
+  # One-shot schema migration. api and worker wait for this to exit 0 —
+  # without it Postgres starts empty and every request 500s.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    image: pycaret-api:${PYCARET_VERSION:-local}
+    command: ["pycaret-server", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *backend-env
+    restart: "no"
+    logging: *default-logging
 
   api:
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.api
-    image: pycaret-api:dev
-    container_name: pycaret-api
+    image: pycaret-api:${PYCARET_VERSION:-local}
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
-    ports:
-      - "8020:8020"
+      minio-bootstrap:
+        condition: service_completed_successfully
     environment:
-      # Phase 3 — Postgres production path.
-      PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:-pycaret-dev-only}@postgres:5432/${PYCARET_PG_DB:-pycaret}
-      # Phase 1 — queue/worker backend.
-      PYCARET_RUNS_BACKEND: redis
-      PYCARET_REDIS_URL: redis://redis:6379/0
-      # Phase 2 — object storage.
-      PYCARET_STORAGE_BACKEND: minio
-      PYCARET_STORAGE_ENDPOINT_URL: http://minio:9000
-      PYCARET_STORAGE_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
-      PYCARET_STORAGE_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:-minioadmin}
-      PYCARET_STORAGE_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:-minioadmin}
-      # Misc.
-      PYCARET_CORS_ORIGINS: '["http://localhost:3020","http://127.0.0.1:3020"]'
-      PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:-prod-please-override}
-      PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:-}
-      PYCARET_ENVIRONMENT: prod
+      <<: *backend-env
+      PYCARET_CORS_ORIGINS: '["https://${PYCARET_DOMAIN:-localhost}"]'
+    healthcheck:
+      # /readyz, not /healthz. /healthz returns {"ok": true} unconditionally
+      # — no database, no queue — so this probe passed for an API that could
+      # not reach Postgres, and since web gates on `api: service_healthy` and
+      # caddy gates on web, the entire ingress came up green over a backend
+      # that 500'd every request. /readyz runs SELECT 1 and returns 503 when
+      # it fails; urlopen raises on 503, so python exits non-zero.
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
+    logging: *default-logging
 
   worker:
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.api
-    image: pycaret-api:dev  # same image; different entrypoint
-    container_name: pycaret-worker
+    image: pycaret-api:${PYCARET_VERSION:-local}
     command: ["pycaret-server", "worker", "--queues", "default"]
     depends_on:
       api:
-        condition: service_started
-      redis:
         condition: service_healthy
-      postgres:
-        condition: service_healthy
-    environment:
-      # Worker uses the same connection strings the API does.
-      PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:-pycaret-dev-only}@postgres:5432/${PYCARET_PG_DB:-pycaret}
-      PYCARET_RUNS_BACKEND: redis
-      PYCARET_REDIS_URL: redis://redis:6379/0
-      PYCARET_STORAGE_BACKEND: minio
-      PYCARET_STORAGE_ENDPOINT_URL: http://minio:9000
-      PYCARET_STORAGE_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
-      PYCARET_STORAGE_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:-minioadmin}
-      PYCARET_STORAGE_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:-minioadmin}
-      PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:-}
+    environment: *backend-env
+    # Asserts exactly two things, and nothing else: Redis answers PING, and the
+    # database answers SELECT 1. Those are the only two dependencies a worker
+    # cannot run without — it pops job ids from one and claims the Job rows in
+    # the other. Both read the same env vars the worker process itself reads,
+    # so the probe cannot drift away from the service's real configuration.
+    # It says nothing about MinIO; a healthy worker is not evidence that object
+    # storage is reachable.
+    #
+    # Two things it is deliberately NOT:
+    #
+    # - Not `pgrep -f 'pycaret-server worker'` (the original). pgrep ships in
+    #   procps, which python:3.13-slim does not install, so it exited 127
+    #   forever and the worker sat permanently unhealthy while running fine.
+    # - Not `pycaret-server doctor`, which asserts the same two things and is
+    #   the obvious "simplification" of the line below. Do not make it. `doctor`
+    #   reaches queue_redis through the `pycaret_server.runs` package, whose
+    #   __init__ imports the orchestrator and with it the whole engine —
+    #   measured at ~17s per invocation in this image, versus ~2.7s here. On a
+    #   healthcheck that is a permanent per-worker cost for no extra assertion.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, redis; from sqlalchemy import create_engine, text; redis.Redis.from_url(os.environ['PYCARET_REDIS_URL'], socket_timeout=3).ping(); create_engine(os.environ['PYCARET_DATABASE_URL']).connect().execute(text('SELECT 1'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
+    logging: *default-logging
 
   web:
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.ui
-    image: pycaret-web:dev
-    container_name: pycaret-web
-    ports:
-      - "3020:8080"
+    image: pycaret-web:${PYCARET_VERSION:-local}
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      # No pipeline here, and do not reintroduce one. A shell pipeline exits
+      # with its LAST command's status, and `| head -c 50` always exits 0 —
+      # so the previous `wget ... | head -c 50` reported healthy whether wget
+      # got the page, got a 404, or found nothing listening at all. caddy
+      # gates on `web: service_healthy`, so the ingress came up green over a
+      # UI that never served. busybox wget exits non-zero on a non-2xx and on
+      # a refused connection, which is the whole assertion.
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     restart: unless-stopped
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PYCARET_DOMAIN: ${PYCARET_DOMAIN:-localhost}
+      PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Issued certificates. Without this volume Caddy re-issues on every
+      # `up` and burns the Let's Encrypt rate limit.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's
+      # site block is keyed on PYCARET_DOMAIN, so a request whose Host header
+      # is an IP matches no site and can never pass. --resolve connects to
+      # loopback while still presenting the real hostname in SNI and in Host.
+      # -k because PYCARET_DOMAIN=localhost is served by Caddy's internal CA;
+      # -f so a non-2xx fails instead of passing silently.
+      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${PYCARET_DOMAIN:-localhost}:443:127.0.0.1\" \"https://${PYCARET_DOMAIN:-localhost}/healthz\" >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   postgres-data:
   redis-data:
   minio-data:
+  caddy-data:
+  caddy-config:

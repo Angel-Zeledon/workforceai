@@ -74,6 +74,11 @@ parquet = ["pyarrow>=17"]
 # S3 data-source connector + object storage for artifacts.
 s3 = ["boto3>=1.35"]
 
+# Redis-backed job queue (PYCARET_RUNS_BACKEND=redis) + the worker process.
+# Late-imported by runs/queue_redis.py so the SQLite + in-process dev path
+# doesn't pull it in.
+redis = ["redis>=5.0"]
+
 # Convenience bundle pulling in every optional data-source connector at
 # once — mirrors the `llm = [...]` bundling pattern below. HTTP needs no
 # new dependency (reuses `requests`, already transitively available via
@@ -83,6 +88,11 @@ s3 = ["boto3>=1.35"]
 connectors = [
   "pycaret-server[postgres,mysql,sqlserver,oracle,bigquery,snowflake,excel,parquet,s3]",
 ]
+
+# The deployment bundle: what infra/docker/docker-compose.prod.yml needs to
+# boot. Postgres for the DB, s3 for MinIO artifact storage, redis for the
+# job queue. Mirrors the `connectors` / `llm` self-referential bundling.
+prod = ["pycaret-server[postgres,s3,redis]"]
 
 # ONNX pipeline export (GET .../trials/{id}/export/onnx). Not required for
 # any other export format — joblib (via `pycaret`), cloudpickle and pyyaml

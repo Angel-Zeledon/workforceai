@@ -75,7 +75,7 @@ def upgrade() -> None:
                 "is_best",
                 sa.Boolean(),
                 nullable=False,
-                server_default=sa.text("0"),
+                server_default=sa.false(),
             )
         )
         batch_op.add_column(sa.Column("metrics", sa.JSON(), nullable=True))
@@ -92,7 +92,6 @@ def upgrade() -> None:
                 sa.String(length=16),
                 nullable=False,
                 server_default="succeeded",
-                index=True,
             )
         )
         batch_op.add_column(sa.Column("started_at", sa.DateTime(timezone=True), nullable=True))

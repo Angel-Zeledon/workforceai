@@ -225,10 +225,20 @@ def load_inline(rows: list[dict]) -> pd.DataFrame:
 
 
 def load_csv(path: str) -> pd.DataFrame:
-    """Load a CSV uploaded via a DataSource. Path comes from DataSource.config."""
-    import pathlib
+    """Load a CSV uploaded via a DataSource.
 
-    p = pathlib.Path(path)
-    if not p.is_file():
-        raise ValueError(f"uploaded CSV no longer exists at {path!r}")
-    return pd.read_csv(p)
+    ``path`` is ``DataSource.config['path']`` — an object-store URI since
+    the upload routes started recording one, but still a bare filesystem
+    path for rows written earlier and for the bundled samples baked into
+    the image. ``read_upload_bytes`` handles all three, so a worker on a
+    MinIO deploy can run against an uploaded CSV it has no local copy of.
+    """
+    import io
+
+    from pycaret_server.datasources.uploads import read_upload_bytes
+
+    try:
+        blob = read_upload_bytes({"path": path})
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"uploaded CSV could not be read from {path!r}: {exc}") from exc
+    return pd.read_csv(io.BytesIO(blob))

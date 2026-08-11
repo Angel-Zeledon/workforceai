@@ -34,9 +34,13 @@ COPY packages/engine/pycaret/__init__.py ./packages/engine/pycaret/__init__.py
 COPY services/api/pyproject.toml ./services/api/pyproject.toml
 COPY services/api/pycaret_server/__init__.py ./services/api/pycaret_server/__init__.py
 
-# Install only the runtime deps into a system Python (no venv inside container).
+# Install the runtime deps into a system Python (no venv inside container).
+# `--extra prod` pulls psycopg + boto3 + redis: the Postgres, MinIO and
+# Redis backends that infra/docker/docker-compose.prod.yml selects. Without
+# it the image cannot run the stack it ships with.
 RUN uv sync \
     --package pycaret-server \
+    --extra prod \
     --no-dev \
     --frozen \
     --no-install-project
@@ -90,9 +94,12 @@ VOLUME ["/data"]
 # locally. Containers can still publish whatever host port they want.
 EXPOSE 8020
 
+# /readyz, not /healthz — /healthz returns {"ok": true} with no database
+# check at all, so this reported healthy for a container that could not
+# reach Postgres. urlopen raises on /readyz's 503, so python exits non-zero.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request, sys; \
-                   sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/healthz').status == 200 else 1)"
+                   sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["uvicorn", "pycaret_server.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8020"]

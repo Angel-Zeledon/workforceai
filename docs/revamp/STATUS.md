@@ -1,6 +1,68 @@
 # PyCaret 4.0 Revamp — Status
 
-*Updated: 2026-08-09*
+*Updated: 2026-08-10*
+
+## 2026-08-10 — Production compose stack: TLS, real backends, first end-to-end run — ⚠️ shipped with known gaps
+
+Branch `feat/prod-compose-tls`, off `6545d13b`.
+
+**Start here, because it reframes everything below: `infra/docker/docker-compose.prod.yml` had never been executed.** Not "was lightly tested" — never run, not once. It selected four backends (Postgres, Redis, MinIO, a standalone worker) and **three of them could not have started**, for two reasons that took two minutes to find and had been true for months:
+
+- `redis` was declared in **no `pyproject.toml` in the workspace**, while `pycaret_server/runs/queue_redis.py` and `pycaret-server worker` import it.
+- `infra/docker/Dockerfile.api` ran `uv sync --package pycaret-server --no-dev` with **no extras at all**, so the image had no `psycopg` and no `boto3` either.
+
+The stack now boots and has been driven end to end. Getting there surfaced four defects that had nothing to do with this branch's own changes.
+
+### The one that matters most: the control plane had never run on PostgreSQL
+
+PostgreSQL is the documented production database. `alembic upgrade head` against a real `postgres:16-alpine` failed, and the test suite could not have caught it because **the suite is SQLite-only**. Two independent defects, both the same shape — a migration that is correct for SQLite and wrong for PostgreSQL:
+
+- **Integer `server_default`s on `sa.Boolean()` columns.** `column "enabled" is of type boolean but default expression is of type integer`. SQLite has no boolean type and accepts `DEFAULT 1`. Four sites: `session30:189` (`git_repositories.enabled`), `session30:370` (`alert_rules.enabled`), `session32:78` (`trials.is_best`), and one in a `session28:194` `downgrade()` body that had never fired. Fixed with dialect-neutral `sa.true()`/`sa.false()` (`b49348ef`).
+- **A duplicate index creation**, structurally different and hidden behind the first. `session32` creates `ix_trials_status` twice — `index=True` on the column *plus* an explicit `create_index`. SQLite masks it; PostgreSQL raises `DuplicateTable`. Fixed in `5aeb4d0a`.
+
+Because **PostgreSQL DDL is transactional**, each failure rolled back the entire chain and left the database with no tables at all — not even `alembic_version` — after which the API died with "Database is empty and dev_auto_migrate=False". Both defects shipped months earlier.
+
+### The other three
+
+- **Trial artifact download returned HTTP 410 for artifacts that existed.** The design assumed `presigned_url() == None` fell through to streaming; it does not — the `s3://` URI reached a `Path("s3://…")` existence check and 410'd. Fixed by streaming non-`file://` schemes through `store.open()` (`14169c9a`). The fix is also what makes the new "don't presign an unreachable endpoint" rule usable rather than a regression.
+- **The worker's healthcheck could never pass.** It used `pgrep`, which is in `procps`, which `python:3.13-slim` does not install: exit **127 every 30 s forever**, worker permanently `unhealthy` while running jobs correctly.
+- **`dequeue_job` raised on every idle poll.** redis-py 8.1.0's `DEFAULT_SOCKET_TIMEOUT` is 5 s — *identical* to the `BRPOP` timeout it was waiting on — so the client's socket read deadline and the server's blocking timeout expired on the same tick and the read was torn down at the instant the server was about to answer `nil`. **70 tracebacks in ~450 s of idle uptime.** The documented `None`-on-timeout return never happened. Fixed by deriving the socket deadline from the caller's timeout plus a 5 s margin, and folding `redis.exceptions.TimeoutError` into `None` (`ConnectionError` is a sibling class, not a subclass, so an unreachable Redis still propagates).
+
+### What this branch actually added
+
+- **TLS.** `infra/docker/Caddyfile` + a `caddy` service — the only one publishing ports. `PYCARET_DOMAIN` drives issuance and keys Caddy's site block; its healthcheck uses `curl --resolve` for exactly that reason (a request with an IP `Host` header matches no site and can never pass).
+- **A prod stack that can boot.** `migrate` as a one-shot gating `api` and `worker` on `service_completed_successfully`, a `minio-bootstrap` one-shot creating the bucket, health gates throughout, `x-backend-env` so `api` and `worker` cannot drift, 10 MB × 3 log rotation, and `pycaret-api:${PYCARET_VERSION:-local}` so a rollback has a tag to point at.
+- **`pycaret-server[prod]`** — the `postgres,s3,redis` bundle the image installs.
+- **A prod configuration guard.** `PYCARET_ENVIRONMENT=prod` now refuses to boot on the shipped dev JWT secret or without `PYCARET_SECRETS_KEY`, with the generation command in the error. The value is normalized first, so `PROD` and `" prod"` are guarded too.
+- **`PYCARET_STORAGE_PUBLIC_ENDPOINT_URL`** and the presigning rule around it (see `DECISIONS.md` · 2026-08-10, four entries).
+- **Docs.** `infra/README.md` pointed at `infra/docker/docker-compose.yml`, which does not exist (the dev stack is `compose.yml` at the repo root), and called the Helm chart a stub although `infra/helm/pycaret/` has five templates. Both corrected. New `infra/docker/.env.example`: the compose file's header told operators to consult `.env.example` for `PYCARET_S3_ACCESS_KEY`, `PYCARET_PG_PASSWORD`, `PYCARET_DOMAIN` and `PYCARET_ACME_EMAIL`, and the repo-root file documented none of them — it documents the *application* settings surface, which uses different names (`PYCARET_STORAGE_ACCESS_KEY`). The two surfaces are now separate files that each say which one they are.
+
+### Verification
+
+- **Backend suite: 323 passed / 1 skipped / 0 failed** (from 297/1 at the branch point; +26 tests across config, storage, queue timeouts, presigning).
+- **Migrations against real PostgreSQL:** `migrate` exits 0, `alembic_version` holds exactly one row at head, **41 tables** in `public`, and a `downgrade base → upgrade head` round-trip is clean.
+- **End-to-end, `PYCARET_DOMAIN=localhost`:** HTTPS `/healthz` → 200; bootstrap → 201 (and 409 on repeat); a `plan=create` run on the bundled `iris` sample → `succeeded` in 4.6 s; **executed by the standalone `worker` through Redis**, proven by a `pycaret:job:<id>:heartbeat` key that only `worker._claim_and_run` writes, with no in-process-fallback line in the API log; artifact at `runs/<run>/trials/dt.pkl` in MinIO (3.6 KiB); trial download **200, 3647 bytes, sha256 byte-identical to the `trials` row**. Full log: `docs/superpowers/plans/2026-08-10-prod-compose-smoke-results.md`.
+
+### Not verified — say this out loud
+
+**Let's Encrypt issuance has never been exercised.** Local verification used Caddy's *internal* CA via `PYCARET_DOMAIN=localhost`. The public-domain path — ACME challenge over ports 80/443, the `caddy-data` volume preserving certificates across `up` — is verified by **configuration review only**. Nobody has watched this stack obtain a real certificate.
+
+The stack has also only ever run on one machine, on Docker 28.5.1 with 8 GB of memory, for a single run of a 150-row dataset. It is "proven to work once", not "proven under load".
+
+### Residual risks — open, unowned
+
+1. **`BRPOP` job-loss window.** `BRPOP` is destructive server-side. If a job is pushed inside the window where the client has already abandoned the read, Redis has removed the element and the reply lands on a connection being discarded. The timeout fix makes the window far narrower; it does not close it. The durable fix is `BRPOPLPUSH` onto a processing list plus a recovery sweep.
+2. **The connect-timeout seam is now folded into a `None` return.** `dequeue_job` catches `redis.exceptions.TimeoutError` and reports "no work". A connect timeout raises the same class as an idle read timeout, so a Redis that is up but pathologically slow to accept connections now looks like an empty queue instead of an error.
+3. **`pycaret_server/runs/__init__.py` drags the engine into every importer.** It imports the orchestrator, and with it sklearn — measured at ~17 s per `pycaret-server doctor` invocation inside the API image, which is why the worker healthcheck probes Redis and Postgres directly (~2.7 s) instead. Importing a submodule does not skip the package `__init__`; slimming it is a real refactor and is not scheduled.
+4. **`db/session.py` binds its engine at import time** to the repo-root SQLite file shared by the whole suite. A module-scope `runs` import added in one test broke **195 unrelated tests** under `pytest -n auto`. Worked around locally by keeping the import function-scoped; the durable `conftest` fix is unowned.
+
+### The CI gap this session proved exists, and did not close
+
+**A SQLite-only suite structurally cannot catch the PostgreSQL migration class above.** Both defects were correct SQLite and invalid PostgreSQL, both shipped months ago, and both were found by running a container — not by 323 passing tests. The recommendation is a CI job that runs the migration chain (`upgrade head`, then `downgrade base`, then `upgrade head` again) against a Postgres service container. **It was recommended and deliberately not implemented** — the session's scope was fix-only. Until it exists, the next migration to make the same mistake will ship green.
+
+Also open, from the smoke run and not fixed: the worker emits no INFO-level logs in the container (no logging level is configured, so Python's default `WARNING` drops the claim/release lines, and a correctly executed job leaves no positive trace in `docker compose logs worker`); `/openapi.json` and `/docs` return the SPA's `index.html` with a `200` through the prod ingress, because nginx's fallback catches anything outside `/api/`, `/api/v1/runs/` and `/healthz`; `pycaret-server doctor` reports `storage OK` from the local filesystem regardless of `storage_backend`, and would say the same with MinIO down; `GET /runs/{id}/trials` serialises `stored_path: null` although the column holds the `s3://` URI; and every containerised `pycaret-server` invocation prints a `PermissionError: '/app/logs.log'` traceback from the engine's logging setup before degrading to a warning.
+
+---
 
 ## 2026-08-09 — Pipeline Studio follow-ups + Docker UI build — ✅
 
@@ -32,7 +94,7 @@ Neither is a regression from this work — both were verified present on `6a1d2e
 ### Still open
 
 - Connectors (D): the DB drivers remain verified at the query/URL-construction boundary only. No live external server or warehouse is reachable from this environment.
-- Production infra — deliberately last, per the maintainer.
+- ~~Production infra — deliberately last, per the maintainer.~~ **Started 2026-08-10** — see the entry at the top of this file. The production compose stack now boots and has been exercised end to end locally; Kubernetes (`infra/helm/`) and Terraform remain untouched.
 
 ---
 
