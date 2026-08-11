@@ -200,7 +200,13 @@ services:
       web:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O-", "--no-check-certificate", "https://127.0.0.1/healthz"]
+      # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's
+      # site block is keyed on PYCARET_DOMAIN, so a request whose Host header
+      # is an IP matches no site and can never pass. --resolve connects to
+      # loopback while still presenting the real hostname in SNI and in Host.
+      # -k because PYCARET_DOMAIN=localhost is served by Caddy's internal CA;
+      # -f so a non-2xx fails instead of passing silently.
+      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${PYCARET_DOMAIN:-localhost}:443:127.0.0.1\" \"https://${PYCARET_DOMAIN:-localhost}/healthz\" >/dev/null"]
       interval: 30s
       timeout: 5s
       retries: 3
