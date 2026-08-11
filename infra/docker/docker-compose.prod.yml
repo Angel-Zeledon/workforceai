@@ -165,7 +165,13 @@ services:
       <<: *backend-env
       PYCARET_CORS_ORIGINS: '["https://${PYCARET_DOMAIN:-localhost}"]'
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/healthz').status == 200 else 1)"]
+      # /readyz, not /healthz. /healthz returns {"ok": true} unconditionally
+      # — no database, no queue — so this probe passed for an API that could
+      # not reach Postgres, and since web gates on `api: service_healthy` and
+      # caddy gates on web, the entire ingress came up green over a backend
+      # that 500'd every request. /readyz runs SELECT 1 and returns 503 when
+      # it fails; urlopen raises on 503, so python exits non-zero.
+      test: ["CMD", "python", "-c", "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/readyz', timeout=4).status == 200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3

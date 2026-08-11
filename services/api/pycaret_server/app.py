@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from pycaret_server import __version__
@@ -199,7 +199,42 @@ def create_app() -> FastAPI:
 
     @app.get("/healthz", tags=["meta"])
     def healthz() -> dict:
+        """Liveness. Asserts only that the process is answering HTTP.
+
+        Deliberately dependency-free and deliberately unchanged:
+        ``nginx.ui.conf`` proxies this path, so it is a published surface.
+        Use ``/readyz`` for anything that gates traffic.
+        """
         return {"ok": True}
+
+    @app.get("/readyz", tags=["meta"])
+    def readyz(response: Response) -> dict:
+        """Readiness. Asserts the database is actually reachable.
+
+        ``/healthz`` returns ``{"ok": True}`` unconditionally, so an API
+        that could not reach Postgres still reported healthy — and because
+        ``web`` gates on ``api: service_healthy`` and ``caddy`` gates on
+        ``web``, the whole ingress came up green over a dead backend.
+
+        ``SELECT 1`` and nothing more: a readiness probe that checks every
+        subsystem turns any one dependency's blip into a rolling restart of
+        a service that was serving fine. The database is the one thing no
+        request can survive without.
+
+        Returns 503 rather than raising, so the body always carries the
+        reason — that is what an operator reads out of `docker inspect`.
+        """
+        from sqlalchemy import text
+
+        from pycaret_server.db.session import engine
+
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+        except Exception as exc:  # noqa: BLE001 — any driver error means not ready
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return {"ok": False, "database": "unavailable", "detail": str(exc)[:200]}
+        return {"ok": True, "database": "ok"}
 
     return app
 

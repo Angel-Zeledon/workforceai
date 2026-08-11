@@ -68,6 +68,55 @@ def test_healthz(client: TestClient) -> None:
     assert r.json() == {"ok": True}
 
 
+def test_healthz_stays_dependency_free(client: TestClient, monkeypatch) -> None:
+    """Liveness must not start asserting on the database.
+
+    nginx.ui.conf proxies /healthz, so it is a published surface — and a
+    liveness probe that fails on a database blip restarts a process that
+    was serving fine. /readyz is where dependency checks belong.
+    """
+    from pycaret_server.db import session as sess_mod
+
+    monkeypatch.setattr(sess_mod, "engine", _broken_engine())
+    assert client.get("/healthz").status_code == 200
+
+
+def _broken_engine():
+    """An engine whose ``connect()`` raises, standing in for a dead Postgres."""
+    from sqlalchemy import create_engine
+
+    # A TCP port nothing listens on: connect() fails at the driver, which is
+    # the shape of the failure /readyz exists to catch.
+    return create_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
+
+
+def test_readyz_reports_ok_when_the_database_answers(client: TestClient) -> None:
+    r = client.get("/readyz")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True, "database": "ok"}
+
+
+def test_readyz_returns_503_when_the_database_is_unreachable(
+    client: TestClient, monkeypatch
+) -> None:
+    """The whole point: the api healthcheck must fail when Postgres is gone.
+
+    web gates on `api: service_healthy` and caddy gates on web, so before
+    /readyz existed the ingress came up green over an API that could not
+    reach its database.
+    """
+    from pycaret_server.db import session as sess_mod
+
+    monkeypatch.setattr(sess_mod, "engine", _broken_engine())
+
+    r = client.get("/readyz")
+    assert r.status_code == 503
+    body = r.json()
+    assert body["ok"] is False
+    assert body["database"] == "unavailable"
+    assert body["detail"]
+
+
 def test_openapi_schema(client: TestClient) -> None:
     r = client.get("/openapi.json")
     assert r.status_code == 200
