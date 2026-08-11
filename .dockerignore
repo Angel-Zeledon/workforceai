@@ -53,9 +53,18 @@ htmlcov
 coverage
 
 # ── Local runtime state / secrets (never bake these into an image)
-.env
-.env.*
-!.env.example
+# `**/` is load-bearing: Docker matches a bare `.env` against the context
+# ROOT only, so the root-anchored form did not exclude infra/docker/.env —
+# the file infra/docker/.env.example tells operators to create and fill with
+# PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY, PYCARET_PG_PASSWORD and
+# PYCARET_S3_SECRET_KEY — nor apps/web/.env, nor services/api/.env.
+# apps/web/.env is the worst of the three: Dockerfile.ui does
+# `COPY apps/web/ .` into the Vite build stage, and Vite inlines every
+# VITE_* value into the shipped bundle, so it would be served to every
+# browser that loads the UI.
+**/.env
+**/.env.*
+!**/.env.example
 *.db
 *.sqlite
 *.sqlite3
