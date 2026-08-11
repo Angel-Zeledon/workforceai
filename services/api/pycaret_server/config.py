@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,6 +12,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # The shipped dev JWT secret. Public knowledge — anyone can mint a token
 # with it, so prod must not boot on it.
 _DEV_JWT_SECRET = "dev-only-jwt-secret-do-not-use-in-prod"
+
+# Minimum acceptable prod JWT secret length. HS256 is an HMAC over
+# SHA-256, whose block size is 32 bytes; a shorter key is zero-padded to
+# that width, so anything under it buys no additional security and a
+# handful of characters is brute-forceable offline against any single
+# captured token. `secrets.token_hex(32)` — what the error message tells
+# operators to run — yields 64.
+_MIN_JWT_SECRET_LENGTH = 32
+
+# The environments the guard understands. A free-form string here meant
+# `PYCARET_ENVIRONMENT=production` — a likelier spelling than the `PROD`
+# case already handled — silently skipped `_guard_production` entirely.
+Environment = Literal["dev", "staging", "prod"]
 
 
 class Settings(BaseSettings):
@@ -32,7 +46,7 @@ class Settings(BaseSettings):
 
     # --- app identity ---
     app_name: str = "PyCaret Server"
-    environment: str = Field(default="dev", description="dev | staging | prod")
+    environment: Environment = Field(default="dev", description="dev | staging | prod")
     debug: bool = False
 
     # --- database ---
@@ -128,10 +142,10 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str | None = None
 
-    @field_validator("environment", mode="after")
+    @field_validator("environment", mode="before")
     @classmethod
-    def _normalize_environment(cls, v: str) -> str:
-        """Fold case and strip whitespace on the environment name.
+    def _normalize_environment(cls, v: object) -> object:
+        """Fold case and strip whitespace before the ``Literal`` check runs.
 
         ``PYCARET_ENVIRONMENT`` is an operator-facing knob that compose files
         and ``.env`` templates set by hand, so ``PROD`` and ``" prod"`` are
@@ -139,8 +153,13 @@ class Settings(BaseSettings):
         ``_guard_production`` entirely and boot a production deploy on the
         dev JWT secret with no Fernet key — a security guard that silently
         does not fire is worse than no guard, so normalize before comparing.
+
+        ``mode="before"`` because the field is now a ``Literal``: normalizing
+        afterwards would mean ``PROD`` had to survive the membership check
+        first, which it cannot. Anything outside the three known names is
+        rejected by that check rather than quietly disarming the guard.
         """
-        return v.strip().lower()
+        return v.strip().lower() if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
@@ -155,9 +174,20 @@ class Settings(BaseSettings):
         if self.environment != "prod":
             return self
         problems: list[str] = []
-        if self.jwt_secret == _DEV_JWT_SECRET:
+        secret = (self.jwt_secret or "").strip()
+        if not secret or secret == _DEV_JWT_SECRET:
+            # Empty is checked separately from the dev default because it is
+            # the *worse* failure: an unset PYCARET_JWT_SECRET used to
+            # construct cleanly and the server then signed every token with
+            # an empty HMAC key, which anyone can forge against.
             problems.append(
-                "PYCARET_JWT_SECRET is still the shipped dev default; generate one with "
+                "PYCARET_JWT_SECRET is unset or still the shipped dev default; generate one with "
+                '`python -c "import secrets; print(secrets.token_hex(32))"`'
+            )
+        elif len(secret) < _MIN_JWT_SECRET_LENGTH:
+            problems.append(
+                f"PYCARET_JWT_SECRET is only {len(secret)} characters; "
+                f"HS256 needs at least {_MIN_JWT_SECRET_LENGTH} — generate one with "
                 '`python -c "import secrets; print(secrets.token_hex(32))"`'
             )
         if not self.secrets_key:
