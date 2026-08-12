@@ -1,6 +1,34 @@
 # PyCaret 4.0 Revamp — Status
 
-*Updated: 2026-08-10*
+*Updated: 2026-08-12*
+
+## 2026-08-11 — Three fixes off the residual list, and an evidence-based product audit — ✅
+
+Branch `fix/ci-migrations-sample-deletion`, off `d2517852`. One commit per fix, never pushed.
+
+Two of the three close items the 2026-08-10 session named and deliberately left open; the third is a data-loss bug found while reading.
+
+- **CI runs the Alembic chain both directions against real PostgreSQL 16.** New `migrations` job in `.github/workflows/test.yml`, in `ci-status`'s `needs` so branch protection gates on it. `upgrade head` → `downgrade base` → assert `public` holds exactly `['alembic_version']` → `upgrade head` → assert one `alembic_version` row and ≥ 40 tables. This closes "The CI gap this session proved exists, and did not close" below. Verified by extracting the job's literal `run:` strings from the committed YAML and executing them in order against a throwaway `postgres:16-alpine` (41 tables at head), plus a teeth check confirming the mid-chain assertion fails when the schema is left populated.
+- **The core-only install has a zero-failure suite again** — closes residual risk 5. `test_api.py`'s `_broken_engine()` no longer builds a `postgresql+psycopg://` engine (SQLAlchemy imports the DBAPI eagerly inside `create_engine`, so it pulled `psycopg` out of an optional extra). Verified by simulating a core-only install with a `sys.meta_path` blocker rather than by reading the code.
+- **Deleting a sample DataSource no longer destroys the shipped dataset for the whole deployment.** `delete_upload()` now unlinks only inside `settings.artifact_dir`. The discriminator is **containment, not URI shape** — legacy uploads and bundled samples both record bare absolute paths, so a scheme test has no correct setting. Fails closed. The `DataSource` row is still deleted, so a user can still remove a sample from their own workspace.
+
+### The audit, and why it changes what comes next
+
+`docs/superpowers/specs/2026-08-11-product-gap-analysis.md` (1,396 lines) assesses all 15 `PORPUSE.md` sections against **recorded evidence** — a test that exercises real data, or a logged execution — rather than against this file. Nine places where `STATUS.md` or a docstring disagrees with the code are listed in its section 5; they are worth reading, because the pattern behind them is the point.
+
+**The recurring failure mode is not bad code. It is code that was built and never connected, or connected and never exercised:**
+
+- the deterministic recommendation engine is finished, tested and target-aware, and has **no UI at all** — zero occurrences of `recommend` in `apps/web/src`;
+- `list_models()` returns `[]` for **clustering, anomaly and time series**, so those algorithm dropdowns are empty and the product is in practice classification-and-regression only;
+- `ModelCard.hyperparameters` is never populated, so there is no manual hyperparameter mode;
+- the ONNX export has never been executed — only graph-validated;
+- the frontend's leakage badge compares a fraction against `80` and can never render.
+
+It also records a **scope correction from the maintainer**: the target user is a developer who does not know ML, not a non-programmer. That re-ranks the roadmap — ML judgement and guardrails become the core value; plain-language error rewriting becomes low-value.
+
+### Follow-on work started 2026-08-12
+
+Five parallel worktrees off `main`, per the audit's ordered plan: recommendations wired into the Studio; the model and metric catalogues derived from the engine registries plus real hyperparameters; the export paths actually executed and a portable model bundle; deterministic leakage / class-balance / duplicate-column / quality signals and task-type suggestion; and **Keras + PyTorch estimators** via `scikeras`/`skorch` so neural networks compete in the same leaderboard as the classical models (ADR pending in `DECISIONS.md`; optional extras only, never core).
 
 ## 2026-08-10 — Production compose stack: TLS, real backends, first end-to-end run — ⚠️ shipped with known gaps
 
