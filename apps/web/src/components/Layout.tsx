@@ -13,10 +13,15 @@ import {
   Boxes,
   Check,
   ChevronDown,
+  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   CircleCheck,
   Clock,
   Database,
   Folder,
+  Settings,
+  Puzzle,
   GitBranch,
   House,
   Key,
@@ -34,7 +39,6 @@ import {
   Rocket,
   ScrollText,
   Search,
-  ShieldCheck,
   Sparkles,
   Sun,
   TrendingUp,
@@ -53,11 +57,13 @@ const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
 
 /**
- * Authenticated app shell — slim 56px icon rail + content pane.
+ * Authenticated app shell: labeled 232px sidebar (collapsible to a 56px
+ * icon rail) + content pane.
  *
- * Every destination is an icon with its label as a tooltip (and aria-label);
- * groups are separated by hairlines. Light/dark/system theme picker and the
- * legal links live in the user menu at the bottom of the rail.
+ * Destinations are grouped under small section headers (Build, Models,
+ * Automation, Workspace, Admin). Collapsed, every item is an icon with its
+ * label as tooltip and aria-label. The light/dark/system theme picker and the
+ * legal links live in the user menu at the bottom of the sidebar.
  */
 export function Layout() {
   const nav = useNavigate();
@@ -132,63 +138,119 @@ export function Layout() {
   }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const navGroups = buildNavGroups(activeWsId, !!user?.is_superuser);
+  const collapsed = useSidebarCollapsed();
+  const setSidebar = useUIPrefs((s) => s.setSidebar);
+  const [closedGroups, toggleGroup] = useClosedGroups();
 
   return (
     <div className="min-h-screen flex bg-[#f7f7f8] dark:bg-ink-950">
-      {/* ─── Icon rail ───────────────────────────────────────────── */}
-      {/* h-screen sticky top-0 keeps the rail exactly viewport-high so the
+      {/* ─── Sidebar ─────────────────────────────────────────────── */}
+      {/* h-screen sticky top-0 keeps the sidebar exactly viewport-high so the
           bottom-pinned user menu never scrolls away with long pages. */}
-      <aside className="hidden md:flex md:h-screen md:sticky md:top-0 w-14 shrink-0 flex-col items-center border-r border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900">
+      <aside
+        data-collapsed={collapsed}
+        className={`hidden md:flex md:h-screen md:sticky md:top-0 shrink-0 flex-col border-r border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 transition-[width] duration-150 ${
+          collapsed ? 'w-14 items-center' : 'w-[232px]'
+        }`}
+      >
         <Link
           to="/"
           title="PyCaret home"
           aria-label="PyCaret home"
-          className="mt-3.5 mb-3 shrink-0"
+          className={`shrink-0 flex items-center gap-2.5 mt-3.5 mb-3 ${collapsed ? '' : 'px-4'}`}
         >
           <span
             aria-hidden
-            className="block h-[30px] w-[30px] rounded-[9px]"
+            className="block h-[30px] w-[30px] rounded-[9px] shrink-0"
             style={{ background: 'linear-gradient(135deg, #2563eb, #06b6d4)' }}
           />
+          {!collapsed && (
+            <span className="text-[15px] font-semibold text-ink-900 dark:text-ink-50 truncate">
+              PyCaret Studio
+            </span>
+          )}
         </Link>
 
         <nav
           aria-label="Main"
-          className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover-only flex flex-col items-center gap-1.5 pb-3"
+          className={`flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover-only pb-3 ${
+            collapsed ? 'flex flex-col items-center gap-1.5' : 'px-2.5'
+          }`}
         >
-          {navGroups.map((g, gi) => (
-            <RailGroup key={gi} last={gi === navGroups.length - 1}>
-              {g.map((d) => (
-                <RailLink key={d.to} {...d} />
-              ))}
-            </RailGroup>
-          ))}
+          {navGroups.map((g, gi) =>
+            collapsed ? (
+              <RailGroup key={g.id} last={gi === navGroups.length - 1}>
+                {g.items.map((d) => (
+                  <RailLink key={d.to} {...d} />
+                ))}
+              </RailGroup>
+            ) : (
+              <SidebarGroup
+                key={g.id}
+                group={g}
+                open={!closedGroups.includes(g.id)}
+                onToggle={() => toggleGroup(g.id)}
+              />
+            ),
+          )}
         </nav>
 
-        {/* User menu — bottom anchor */}
-        <div className="relative w-full flex justify-center border-t border-[#ececef] dark:border-ink-800 py-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setUserMenuOpen((v) => !v)}
-            ref={userBtnRef}
-            className={`h-9 w-9 rounded-[10px] flex items-center justify-center hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${FOCUS_RING}`}
-            title={user?.email ?? 'Account'}
-            aria-label="Account menu"
-            aria-haspopup="true"
-            aria-expanded={userMenuOpen}
-          >
-            <span className="h-7 w-7 rounded-full bg-accent-600 text-white text-xs font-semibold flex items-center justify-center">
-              {(user?.display_name ?? user?.email ?? '?').slice(0, 1).toUpperCase()}
-            </span>
-          </button>
+        <div className="shrink-0 border-t border-[#ececef] dark:border-ink-800 w-full">
+          <div className={collapsed ? 'flex justify-center pt-2' : 'px-2.5 pt-2'}>
+            <button
+              type="button"
+              onClick={() => setSidebar(!collapsed)}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className={`h-8 rounded-[10px] flex items-center gap-2.5 text-[13px] text-ink-500 dark:text-ink-400 hover:bg-ink-100 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-ink-50 transition-colors ${FOCUS_RING} ${
+                collapsed ? 'w-9 justify-center' : 'w-full px-2.5'
+              }`}
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={16} strokeWidth={1.75} aria-hidden />
+              ) : (
+                <>
+                  <PanelLeftClose size={16} strokeWidth={1.75} aria-hidden />
+                  <span>Collapse</span>
+                </>
+              )}
+            </button>
+          </div>
 
-          {userMenuOpen && (
-            <UserMenu
-              user={user}
-              onClose={closeUserMenu}
-              onLogout={logout}
-            />
-          )}
+          {/* User menu — bottom anchor */}
+          <div
+            className={`relative py-2 ${collapsed ? 'flex justify-center' : 'px-2.5'}`}
+          >
+            <button
+              type="button"
+              onClick={() => setUserMenuOpen((v) => !v)}
+              ref={userBtnRef}
+              className={`h-9 rounded-[10px] flex items-center gap-2.5 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${FOCUS_RING} ${
+                collapsed ? 'w-9 justify-center' : 'w-full px-1.5 text-left'
+              }`}
+              title={user?.email ?? 'Account'}
+              aria-label="Account menu"
+              aria-haspopup="true"
+              aria-expanded={userMenuOpen}
+            >
+              <span className="h-7 w-7 shrink-0 rounded-full bg-accent-600 text-white text-xs font-semibold flex items-center justify-center">
+                {(user?.display_name ?? user?.email ?? '?').slice(0, 1).toUpperCase()}
+              </span>
+              {!collapsed && (
+                <span className="min-w-0 flex-1 truncate text-[13px] text-ink-700 dark:text-ink-200">
+                  {user?.display_name ?? user?.email ?? 'Account'}
+                </span>
+              )}
+            </button>
+
+            {userMenuOpen && (
+              <UserMenu
+                user={user}
+                onClose={closeUserMenu}
+                onLogout={logout}
+              />
+            )}
+          </div>
         </div>
       </aside>
 
@@ -262,58 +324,142 @@ interface Destination {
   label: string;
 }
 
-/** Single source of truth for the rail and the mobile drawer. */
+interface NavGroup {
+  id: string;
+  title: string;
+  items: Destination[];
+}
+
+/** Single source of truth for the sidebar, the icon rail and the mobile drawer. */
 function buildNavGroups(
   ws: string | undefined,
   isSuperuser: boolean,
-): Destination[][] {
-  const groups: Destination[][] = [];
+): NavGroup[] {
+  const groups: NavGroup[] = [];
   if (!ws) {
-    groups.push([{ to: '/', exact: true, icon: House, label: 'Workspaces' }]);
+    groups.push({
+      id: 'build',
+      title: 'Build',
+      items: [{ to: '/', exact: true, icon: House, label: 'Workspaces' }],
+    });
   } else {
     const w = `/workspaces/${ws}`;
-    groups.push([
-      { to: `${w}/home`, icon: LayoutDashboard, label: 'Dashboard' },
-      { to: w, exact: true, icon: Folder, label: 'Projects' },
-      { to: `${w}/datasets`, icon: Database, label: 'Datasets' },
-    ]);
+    groups.push({
+      id: 'build',
+      title: 'Build',
+      items: [
+        { to: `${w}/home`, icon: LayoutDashboard, label: 'Dashboard' },
+        { to: w, exact: true, icon: Folder, label: 'Projects' },
+        { to: `${w}/datasets`, icon: Database, label: 'Datasets' },
+      ],
+    });
     // Models: registry -> deployment -> post-deploy ops.
-    groups.push([
-      { to: `${w}/models`, icon: Boxes, label: 'Model registry' },
-      { to: `${w}/deployments`, icon: Rocket, label: 'Deployments' },
-      { to: `${w}/monitoring`, icon: Activity, label: 'Monitoring' },
-      { to: `${w}/drift`, icon: TrendingUp, label: 'Drift' },
-      { to: `${w}/lineage`, icon: Network, label: 'Lineage' },
-    ]);
-    // Automation: recurring jobs, gates, notifications, recipes.
-    groups.push([
-      { to: `${w}/approvals`, icon: CircleCheck, label: 'Approvals' },
-      { to: `${w}/schedules`, icon: Clock, label: 'Schedules' },
-      { to: `${w}/templates`, icon: LayoutTemplate, label: 'Templates' },
-      { to: `${w}/webhooks`, icon: Webhook, label: 'Webhooks' },
-    ]);
-    // Settings: workspace configuration.
-    groups.push([
-      { to: `${w}/connections`, icon: Plug, label: 'Connections' },
-      { to: `${w}/secrets`, icon: KeyRound, label: 'Secrets' },
-      { to: `${w}/git`, icon: GitBranch, label: 'Git' },
-      { to: `${w}/llm`, icon: Sparkles, label: 'LLM' },
-      { to: `${w}/members`, icon: Users, label: 'Members' },
-      { to: `${w}/admin`, icon: ShieldCheck, label: 'Admin' },
-    ]);
+    groups.push({
+      id: 'models',
+      title: 'Models',
+      items: [
+        { to: `${w}/models`, icon: Boxes, label: 'Model registry' },
+        { to: `${w}/deployments`, icon: Rocket, label: 'Deployments' },
+        { to: `${w}/monitoring`, icon: Activity, label: 'Monitoring' },
+        { to: `${w}/drift`, icon: TrendingUp, label: 'Drift' },
+      ],
+    });
+    // Automation: recurring jobs, gates, notifications, recipes, provenance.
+    groups.push({
+      id: 'automation',
+      title: 'Automation',
+      items: [
+        { to: `${w}/schedules`, icon: Clock, label: 'Schedules' },
+        { to: `${w}/templates`, icon: LayoutTemplate, label: 'Templates' },
+        { to: `${w}/webhooks`, icon: Webhook, label: 'Webhooks' },
+        { to: `${w}/approvals`, icon: CircleCheck, label: 'Approvals' },
+        { to: `${w}/lineage`, icon: Network, label: 'Lineage' },
+        { to: `${w}/git`, icon: GitBranch, label: 'Git' },
+      ],
+    });
   }
-  const account: Destination[] = [
-    { to: '/account/api-keys', icon: Key, label: 'API keys' },
-  ];
+  const workspace: Destination[] = ws
+    ? [
+        { to: `/workspaces/${ws}/members`, icon: Users, label: 'Members' },
+        { to: `/workspaces/${ws}/connections`, icon: Plug, label: 'Connections' },
+        { to: `/workspaces/${ws}/secrets`, icon: KeyRound, label: 'Secrets' },
+        { to: `/workspaces/${ws}/llm`, icon: Sparkles, label: 'LLM settings' },
+        {
+          to: `/workspaces/${ws}/admin/integrations`,
+          icon: Puzzle,
+          label: 'Integrations',
+        },
+        { to: `/workspaces/${ws}/admin`, exact: true, icon: Settings, label: 'Settings' },
+      ]
+    : [];
+  workspace.push({ to: '/account/api-keys', icon: Key, label: 'API keys' });
+  groups.push({ id: 'workspace', title: 'Workspace', items: workspace });
   if (isSuperuser) {
-    account.push(
-      { to: '/admin/users', icon: UserCog, label: 'Platform users' },
-      { to: '/admin/audit', icon: ScrollText, label: 'Audit log' },
-      { to: '/admin/queues', icon: Layers, label: 'Queues & workers' },
-    );
+    groups.push({
+      id: 'admin',
+      title: 'Admin',
+      items: [
+        { to: '/admin/users', icon: UserCog, label: 'Platform users' },
+        { to: '/admin/audit', icon: ScrollText, label: 'Audit log' },
+        { to: '/admin/queues', icon: Layers, label: 'Queues & workers' },
+      ],
+    });
   }
-  groups.push(account);
   return groups;
+}
+
+// ─── Sidebar state hooks ──────────────────────────────────────────
+
+const GROUPS_KEY = 'pycaret-nav-closed-groups';
+
+function readClosedGroups(): string[] {
+  try {
+    const raw = localStorage.getItem(GROUPS_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Collapsed nav group ids, remembered in localStorage. */
+function useClosedGroups(): [string[], (id: string) => void] {
+  const [closed, setClosed] = useState<string[]>(readClosedGroups);
+  const toggle = useCallback((id: string) => {
+    setClosed((prev) => {
+      const next = prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id];
+      try {
+        localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* storage unavailable: state still works for this session */
+      }
+      return next;
+    });
+  }, []);
+  return [closed, toggle];
+}
+
+const XL_QUERY = '(min-width: 1280px)';
+
+function isWide(): boolean {
+  return typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+    ? true
+    : window.matchMedia(XL_QUERY).matches;
+}
+
+/** An explicit user choice wins; otherwise collapse below 1280px. */
+function useSidebarCollapsed(): boolean {
+  const pref = useUIPrefs((s) => s.sidebarCollapsed);
+  const [wide, setWide] = useState(isWide);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(XL_QUERY);
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return pref ?? !wide;
 }
 
 // ─── Workspace switcher ───────────────────────────────────────────
@@ -546,6 +692,54 @@ function UserMenu({
   );
 }
 
+// ─── Sidebar primitives ────────────────────────────────────────────
+
+const NAV_ITEM_CLASS = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-2.5 rounded-[10px] px-2.5 py-[7px] text-[13.5px] font-medium transition-colors ${FOCUS_RING} ${
+    isActive
+      ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
+      : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50'
+  }`;
+
+function SidebarGroup({
+  group,
+  open,
+  onToggle,
+}: {
+  group: NavGroup;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const panelId = `nav-group-${group.id}`;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className={`w-full flex items-center justify-between rounded-md px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400 hover:text-ink-600 dark:hover:text-ink-200 ${FOCUS_RING}`}
+      >
+        <span>{group.title}</span>
+        <Chevron size={12} aria-hidden />
+      </button>
+      {open && (
+        <ul id={panelId} className="space-y-0.5">
+          {group.items.map((d) => (
+            <li key={d.to}>
+              <NavLink to={d.to} end={d.exact} className={NAV_ITEM_CLASS}>
+                <d.icon size={17} strokeWidth={1.75} aria-hidden className="shrink-0" />
+                <span className="truncate">{d.label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ─── Rail primitives ───────────────────────────────────────────────
 
 function RailGroup({ children, last = false }: { children: ReactNode; last?: boolean }) {
@@ -580,7 +774,7 @@ function RailLink({
       className={({ isActive }) =>
         `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${FOCUS_RING} ${
           isActive
-            ? 'bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400'
+            ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
             : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50'
         }`
       }
@@ -596,7 +790,7 @@ function MobileDrawer({
   groups,
   onClose,
 }: {
-  groups: Destination[][];
+  groups: NavGroup[];
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -664,7 +858,7 @@ function MobileDrawer({
         className="absolute inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col bg-white dark:bg-ink-900 border-r border-[#ececef] dark:border-ink-800 shadow-soft-3"
       >
         <div className="flex h-14 items-center justify-between px-4 border-b border-[#ececef] dark:border-ink-800 shrink-0">
-          <span className="font-semibold text-ink-900 dark:text-ink-50">PyCaret</span>
+          <span className="font-semibold text-ink-900 dark:text-ink-50">PyCaret Studio</span>
           <button
             type="button"
             onClick={onClose}
@@ -674,33 +868,20 @@ function MobileDrawer({
             <X size={18} aria-hidden />
           </button>
         </div>
-        <nav aria-label="Mobile" className="flex-1 overflow-y-auto p-2 space-y-2">
-          {groups.map((g, gi) => (
-            <div
-              key={gi}
-              className={`space-y-0.5 ${
-                gi < groups.length - 1
-                  ? 'pb-2 border-b border-ink-100 dark:border-ink-800/70'
-                  : ''
-              }`}
-            >
-              {g.map((d) => (
-                <NavLink
-                  key={d.to}
-                  to={d.to}
-                  end={d.exact}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${FOCUS_RING} ${
-                      isActive
-                        ? 'bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400'
-                        : 'text-ink-600 hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-ink-800'
-                    }`
-                  }
-                >
-                  <d.icon size={18} strokeWidth={1.75} aria-hidden />
-                  <span className="truncate">{d.label}</span>
-                </NavLink>
-              ))}
+        <nav aria-label="Mobile" className="flex-1 overflow-y-auto p-2">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <div className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+                {g.title}
+              </div>
+              <div className="space-y-0.5">
+                {g.items.map((d) => (
+                  <NavLink key={d.to} to={d.to} end={d.exact} className={NAV_ITEM_CLASS}>
+                    <d.icon size={18} strokeWidth={1.75} aria-hidden />
+                    <span className="truncate">{d.label}</span>
+                  </NavLink>
+                ))}
+              </div>
             </div>
           ))}
         </nav>
