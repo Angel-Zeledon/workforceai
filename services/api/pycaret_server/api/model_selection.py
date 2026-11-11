@@ -1,0 +1,117 @@
+"""Validation and run-plan mapping for ``PipelineSpec.model_selection``.
+
+The selection may carry ``models: [{id, mode, params}]`` — several algorithms,
+each either ``auto`` (engine defaults) or ``manual`` (user-chosen
+hyperparameters). Manual params are checked against the engine catalogue so a
+typo fails at save time instead of inside a worker.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from fastapi import HTTPException
+from pycaret.api.cards import ParameterCard, ParameterKind
+from pycaret.api.catalogue import model_card
+from pycaret.core.tasks import TaskType
+
+_MODES = ("auto", "manual")
+
+
+def _unprocessable(detail: str) -> HTTPException:
+    return HTTPException(422, detail)
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
+    """Raise 422 when ``value`` cannot be a legal setting for ``card``.
+
+    Min/max are search-space hints in the catalogue, not hard limits, so they
+    are deliberately not enforced. Kinds outside the rules accept anything.
+    """
+    # The catalogue's own default is always legal, even where its inferred
+    # kind disagrees with it (e.g. max_features="sqrt" typed as float).
+    if value == card.default and type(value) is type(card.default):
+        return
+    where = f"model {model_id!r} parameter {card.name!r}"
+    kind = card.kind
+    if kind == ParameterKind.ENUM:
+        if value not in (card.choices or []):
+            raise _unprocessable(f"{where}: {value!r} is not one of {list(card.choices or [])}")
+    elif kind == ParameterKind.INT:
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise _unprocessable(f"{where}: expected an integer, got {value!r}")
+    elif kind == ParameterKind.FLOAT:
+        if not _is_number(value) or (isinstance(value, float) and not math.isfinite(value)):
+            raise _unprocessable(f"{where}: expected a number, got {value!r}")
+    elif kind == ParameterKind.BOOL and not isinstance(value, bool):
+        raise _unprocessable(f"{where}: expected a boolean, got {value!r}")
+
+
+def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
+    """Validate the optional ``models`` list of a model selection (422 on error)."""
+    models = (selection or {}).get("models")
+    if not models:
+        return
+    if not isinstance(models, list):
+        raise _unprocessable("model_selection.models must be a list")
+    try:
+        task_type = TaskType(task)
+    except ValueError:
+        return  # the caller reports invalid tasks itself
+    seen: set[str] = set()
+    for i, entry in enumerate(models):
+        if not isinstance(entry, dict):
+            raise _unprocessable(f"model_selection.models[{i}] must be an object")
+        model_id = entry.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            raise _unprocessable(f"model_selection.models[{i}].id must be a non-empty string")
+        if model_id in seen:
+            raise _unprocessable(f"model {model_id!r} is listed more than once")
+        seen.add(model_id)
+        mode = entry.get("mode", "auto")
+        if mode not in _MODES:
+            raise _unprocessable(f"model {model_id!r}: mode must be one of {list(_MODES)}")
+        params = entry.get("params") or {}
+        if not isinstance(params, dict):
+            raise _unprocessable(f"model {model_id!r}: params must be an object")
+        card = model_card(task_type, model_id)
+        if card is None:
+            raise _unprocessable(f"unknown model {model_id!r} for task {task!r}")
+        if mode != "manual":
+            continue
+        by_name = {p.name: p for p in card.hyperparameters}
+        for name, value in params.items():
+            param = by_name.get(name)
+            if param is None:
+                raise _unprocessable(f"model {model_id!r} has no parameter {name!r}")
+            _check_value(model_id, param, value)
+
+
+def run_plan_from_selection(
+    selection: dict[str, Any],
+) -> tuple[str, str | None, dict[str, Any]]:
+    """Map a model selection to ``(plan, model_id, plan_params)`` for ``RunCreate``.
+
+    A non-empty ``models`` list is authoritative: it runs as a compare over
+    those ids, in order, with ``model_params`` carrying only manual entries.
+    """
+    models = selection.get("models")
+    if models:
+        plan_params = {
+            k: v for k, v in selection.items() if k not in ("mode", "model_id", "models")
+        }
+        plan_params["include"] = [m["id"] for m in models]
+        model_params = {
+            m["id"]: dict(m.get("params") or {}) for m in models if m.get("mode") == "manual"
+        }
+        if model_params:
+            plan_params["model_params"] = model_params
+        return "compare", None, plan_params
+    mode = selection.get("mode", "single")
+    plan_params = {k: v for k, v in selection.items() if k not in ("mode", "model_id")}
+    return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params

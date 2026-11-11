@@ -291,16 +291,22 @@ def _spawn_trials(
             "exclude",
             "n_select",
             "queue",
+            "model_params",
         }
     }
+    # Per-algorithm hyperparameters (manual mode) ride only on that
+    # algorithm's own Trial-Job.
+    model_params = plan_params.get("model_params") or {}
     trial_snapshot = {**snapshot, "plan_params": trial_plan_params}
 
     # One Job per Trial. Payload mirrors the snapshot but stamps the
     # specific model_id this Trial is responsible for.
     jobs: list[Job] = []
     for t in trials:
+        own_params = model_params.get(t.model_id) or {}
         job_payload = {
             **trial_snapshot,
+            "plan_params": {**trial_plan_params, **own_params},
             "run_id": run.id,
             "trial_id": t.id,
             "experiment_id": experiment.id,
