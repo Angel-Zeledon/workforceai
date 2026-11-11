@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { MaturityBadge } from '@/pages/Connections';
+import { MaturityBadge } from '@/components/ConnectionForm';
 
 describe('MaturityBadge', () => {
   it('labels experimental connectors', () => {

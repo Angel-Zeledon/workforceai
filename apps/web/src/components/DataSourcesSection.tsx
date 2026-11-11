@@ -1,18 +1,20 @@
 /**
  * Workspace-scoped data-sources section. Replaces the legacy
  * "DataSourcesCard" sidebar widget — now a full-width section with
- * a primary CTA that opens an upload modal, plus a clean list of
- * existing CSVs.
+ * a single "Add data" CTA (upload a file or connect a database), plus a
+ * clean list of existing data sources.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BarChart3, Database, History, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { BarChart3, Database, History, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { AddDataDialog } from './AddDataDialog';
+import { kindLabel } from './connectionForm.helpers';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
@@ -46,7 +48,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] }),
   });
 
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [sampleBrowserOpen, setSampleBrowserOpen] = useState(false);
   const [analyzing, setAnalyzing] = useState<{ id: string; name: string } | null>(
     null,
@@ -55,7 +58,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     null,
   );
 
-  const csvs = (list.data ?? []).filter((d) => d.kind === 'csv_upload');
+  const csvs = list.data ?? [];
 
   return (
     <section>
@@ -63,7 +66,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         <div>
           <h2 className="h-section">Data sources</h2>
           <p className="mt-0.5 text-sm text-ink-500">
-            CSV uploads available to experiments in this workspace.
+            Files and database tables available to experiments in this workspace.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -75,8 +78,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             Browse samples
           </Button>
           {csvs.length > 0 && (
-            <Button variant="primary" icon={Upload} onClick={() => setUploadOpen(true)}>
-              Upload CSV
+            <Button variant="primary" icon={Plus} onClick={() => setAddOpen(true)}>
+              Add data
             </Button>
           )}
         </div>
@@ -97,8 +100,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         <EmptyState
           icon={Database}
           title="No data sources yet"
-          description="Upload a CSV — experiments can then reference it from the data-source picker. 64 MB cap; parsed + SHA-256-checksummed on upload."
-          cta={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
+          description="Upload a CSV, Excel or Parquet file, or connect a database. Experiments can then reference it from the data-source picker."
+          cta={{ label: 'Add data', onClick: () => setAddOpen(true) }}
         />
       )}
 
@@ -132,7 +135,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                       {cfg.rows != null && (
                         <>{cfg.rows.toLocaleString()} rows · </>
                       )}
-                      {fmtBytes(cfg.size_bytes)}
+                      {cfg.size_bytes != null ? fmtBytes(cfg.size_bytes) : kindLabel(d.kind)}
                       {cfg.columns?.length != null && (
                         <> · {cfg.columns.length} columns</>
                       )}
@@ -168,15 +171,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                   <button
                     type="button"
                     className={`${ROW_ACTION} hover:!text-red-600`}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Delete "${d.name}"? The uploaded file is removed from disk.`,
-                        )
-                      ) {
-                        remove.mutate(d.id);
-                      }
-                    }}
+                    onClick={() => setDeleting({ id: d.id, name: d.name })}
                     disabled={remove.isPending}
                     title="Delete"
                     aria-label={`Delete ${d.name}`}
@@ -190,11 +185,41 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         </ul>
       )}
 
-      <UploadDialog
+      <AddDataDialog
         workspaceId={workspaceId}
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
       />
+
+      <Dialog
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title="Delete data source"
+        description={
+          deleting
+            ? `Delete "${deleting.name}"? Uploaded files are removed from disk; database tables are not touched.`
+            : undefined
+        }
+        size="sm"
+      >
+        {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="ghost" onClick={() => setDeleting(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (deleting) {
+                remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) });
+              }
+            }}
+          >
+            {remove.isPending ? 'Deleting...' : 'Delete'}
+          </Button>
+        </div>
+      </Dialog>
 
       {analyzing && (
         <AnalyzeDatasetModal
@@ -221,103 +246,6 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         onClose={() => setSampleBrowserOpen(false)}
       />
     </section>
-  );
-}
-
-// ─── Upload modal ──────────────────────────────────────────────────
-
-function UploadDialog({
-  workspaceId,
-  open,
-  onClose,
-}: {
-  workspaceId: string;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const qc = useQueryClient();
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState('');
-
-  // Reset state on close.
-  useEffect(() => {
-    if (!open) {
-      setFile(null);
-      setName('');
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  }, [open]);
-
-  const upload = useMutation({
-    mutationFn: () => {
-      if (!file) throw new Error('Pick a CSV file first.');
-      return dataSourcesApi.uploadCsv(
-        workspaceId,
-        file,
-        name.trim() || file.name,
-      );
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['data-sources', workspaceId] });
-      onClose();
-    },
-  });
-
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Upload CSV"
-      description="Pick a CSV file from disk. 64 MB cap; the upload is parsed + SHA-256-checksummed."
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (file) upload.mutate();
-        }}
-        className="space-y-4"
-      >
-        <div>
-          <label className="field" htmlFor="csv-file">
-            File
-          </label>
-          <input
-            id="csv-file"
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setFile(f);
-              if (f && !name) setName(f.name);
-            }}
-            className="text-sm text-ink-700 dark:text-ink-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-ink-200 file:bg-white dark:bg-ink-900 file:text-ink-800 dark:text-ink-100 file:cursor-pointer file:font-medium hover:file:bg-ink-50 dark:bg-ink-950"
-          />
-        </div>
-        <div>
-          <label className="field" htmlFor="ds-name">
-            Name
-          </label>
-          <input
-            id="ds-name"
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={file?.name ?? 'my-dataset'}
-          />
-        </div>
-        {upload.error && <p className="error">{errorMessage(upload.error)}</p>}
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={!file || upload.isPending}>
-            {upload.isPending ? 'Uploading...' : 'Upload'}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 

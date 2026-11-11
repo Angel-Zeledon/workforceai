@@ -560,7 +560,13 @@ export interface ExperimentCreate {
 
 // ───────────────────────────────────────────────────────────── data sources
 
-export type DataSourceKind = 'csv_upload' | 's3' | 'postgres';
+export type DataSourceKind =
+  | 'csv_upload'
+  | 'excel_upload'
+  | 'parquet_upload'
+  | 's3'
+  | 'postgres'
+  | (string & Record<never, never>);
 
 export interface DataSource {
   id: string;
