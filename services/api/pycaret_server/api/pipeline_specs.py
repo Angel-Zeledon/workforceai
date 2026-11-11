@@ -19,6 +19,7 @@ from pycaret.steps.compiler import StepValidationError, simulate_schema
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.model_selection import run_plan_from_selection, validate_model_selection
 from pycaret_server.api.runs import _serialise_run
 from pycaret_server.api.schemas import (
     PipelineSpecCreate,
@@ -118,6 +119,8 @@ def create_pipeline_spec(
             status.HTTP_400_BAD_REQUEST,
             "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
         )
+
+    validate_model_selection(payload.task, payload.model_selection)
 
     # Reuse the existing Experiment-creation path as the backing container
     # (Run.experiment_id is NOT NULL, so every PipelineSpec needs one).
@@ -234,6 +237,9 @@ def update_pipeline_spec(
     proj = db.get(Project, exp.project_id)
     _require_access(user, db, proj.workspace_id)
 
+    if payload.model_selection is not None:
+        validate_model_selection(exp.task, payload.model_selection)
+
     latest_version = db.scalar(
         select(PipelineSpec.version)
         .where(PipelineSpec.family_id == current.family_id)
@@ -325,11 +331,12 @@ def execute_pipeline_spec(
         )
 
     model_selection = dict(spec.model_selection_json or {})
-    mode = model_selection.get("mode", "single")
+    validate_model_selection(experiment.task, model_selection)
+    plan, model_id, plan_params = run_plan_from_selection(model_selection)
     run_payload = RunCreate(
-        plan="compare" if mode == "compare" else "create",
-        model_id=model_selection.get("model_id"),
-        plan_params={k: v for k, v in model_selection.items() if k not in ("mode", "model_id")},
+        plan=plan,
+        model_id=model_id,
+        plan_params=plan_params,
         sklearn_dataset=payload.sklearn_dataset,
         data_inline=payload.data_inline,
         data_source_id=payload.data_source_id,

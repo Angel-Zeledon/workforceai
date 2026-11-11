@@ -626,6 +626,21 @@ def _docstring_param_help(class_def: type | None) -> dict[str, str]:
     return out
 
 
+def _default_contradicts_kind(kind: ParameterKind, choices: list[Any] | None, default: Any) -> bool:
+    """True when ``default``'s type cannot belong to the ``kind`` inferred from a search space."""
+    if default is None:
+        return False
+    is_number = isinstance(default, (int, float)) and not isinstance(default, bool)
+    if kind in (ParameterKind.INT, ParameterKind.FLOAT):
+        return not is_number
+    if kind == ParameterKind.ENUM and choices:
+        if all(isinstance(c, str) for c in choices):
+            return not isinstance(default, str)
+        if all(isinstance(c, (int, float)) and not isinstance(c, bool) for c in choices):
+            return not is_number
+    return False
+
+
 def hyperparameter_cards(container: Any) -> list[ParameterCard]:
     """Derive the manual-mode form schema for one model container.
 
@@ -693,6 +708,12 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
         # coerces to ints under some numpy grids.
         if isinstance(default_value, bool) and kind in (ParameterKind.INT, ParameterKind.FLOAT):
             kind, choices, minimum, maximum = ParameterKind.BOOL, None, None, None
+        # A default whose type contradicts the search-space kind (e.g.
+        # ``max_features="sqrt"`` beside a float range) means the space only
+        # covers part of the legal values. Fall back to ``unknown`` so the
+        # UI/validators accept anything; min/max/choices stay as hints.
+        if _default_contradicts_kind(kind, choices, default_value):
+            kind = ParameterKind.UNKNOWN
 
         cards.append(
             ParameterCard(

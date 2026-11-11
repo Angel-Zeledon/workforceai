@@ -16,6 +16,7 @@ const models: ModelCard[] = [
     is_available: true,
     hyperparameters: [],
     tags: [],
+    family: 'Other',
   },
   {
     id: 'rf',
@@ -28,6 +29,7 @@ const models: ModelCard[] = [
     is_available: true,
     hyperparameters: [],
     tags: [],
+    family: 'Other',
   },
 ];
 
