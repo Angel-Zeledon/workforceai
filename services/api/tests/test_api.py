@@ -367,3 +367,18 @@ def test_unauthenticated_routes_reject(client: TestClient) -> None:
     assert r.status_code == 401
     r = client.get("/api/v1/auth/me")
     assert r.status_code == 401
+
+
+def test_describe_models_list_has_family(client: TestClient) -> None:
+    r = client.get("/api/v1/describe/models?task=classification")
+    assert r.status_code == 200
+    assert all(c["family"] for c in r.json())
+
+
+def test_describe_model_returns_hyperparameters(client: TestClient) -> None:
+    r = client.get("/api/v1/describe/models/rf?task=classification")
+    assert r.status_code == 200
+    card = r.json()
+    assert card["family"] == "Trees & ensembles"
+    names = {p["name"] for p in card["hyperparameters"]}
+    assert {"n_estimators", "criterion"} <= names

@@ -47,7 +47,7 @@ from __future__ import annotations
 import inspect
 import re
 import warnings
-from functools import lru_cache
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
@@ -253,7 +253,7 @@ def _metric_module(task: TaskType) -> Any:
     return module
 
 
-@lru_cache(maxsize=None)
+@cache
 def model_containers(task: TaskType) -> dict[str, Any]:
     """Return ``{model_id: container}`` for ``task``, built once per process.
 
@@ -290,7 +290,7 @@ def model_containers(task: TaskType) -> dict[str, Any]:
     return {k: c for k, c in containers.items() if not getattr(c, "is_special", False)}
 
 
-@lru_cache(maxsize=None)
+@cache
 def metric_containers(task: TaskType) -> dict[str, Any]:
     """Return ``{metric_id: container}`` for ``task``. Cached, same rationale."""
     module = _metric_module(task)
@@ -338,6 +338,37 @@ def _model_description(task: TaskType, model_id: str, class_def: type | None) ->
         return ""
 
 
+# (family, module-path fragments); first match wins.
+_FAMILY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Trees & ensembles", ("sklearn.ensemble", "sklearn.tree", "xgboost", "lightgbm", "catboost")),
+    ("Linear models", ("sklearn.linear_model", "sklearn.discriminant_analysis")),
+    ("Neighbors", ("sklearn.neighbors",)),
+    ("Support vector machines", ("sklearn.svm",)),
+    ("Naive Bayes", ("sklearn.naive_bayes",)),
+    ("Neural networks", ("sklearn.neural_network",)),
+    ("Clustering", ("sklearn.cluster", "kmodes")),
+    ("Anomaly detection", ("pyod",)),
+    ("Forecasting", ("sktime", "statsmodels", "prophet")),
+)
+
+
+def model_family(task: TaskType, class_def: type | None) -> str:
+    """Deterministic algorithm family from the estimator's module path.
+
+    Module path first (first rule wins), then the task as a fallback for
+    anomaly / time-series, else ``"Other"``.
+    """
+    module = str(getattr(class_def, "__module__", "") or "")
+    for family, fragments in _FAMILY_RULES:
+        if any(f in module for f in fragments):
+            return family
+    if task == TaskType.ANOMALY:
+        return "Anomaly detection"
+    if task == TaskType.TIME_SERIES:
+        return "Forecasting"
+    return "Other"
+
+
 def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -> ModelCard:
     """Map one registry container onto the ``ModelCard`` UI contract."""
     class_def = getattr(container, "class_def", None)
@@ -359,6 +390,7 @@ def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -
         is_available=True,
         hyperparameters=(hyperparameter_cards(container) if with_hyperparameters else []),
         tags=list(_MODEL_TAGS.get((task, model_id), [])),
+        family=model_family(task, class_def),
     )
 
 

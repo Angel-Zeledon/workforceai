@@ -102,6 +102,9 @@ class ModelCard:
     tags : list[str]
         Free-form labels for filtering (e.g. "linear", "tree", "boosted",
         "probabilistic").
+    family : str
+        Coarse algorithm family used to group models in a UI (e.g.
+        "Trees & ensembles", "Linear models"). Never empty.
     """
 
     id: str
@@ -114,6 +117,7 @@ class ModelCard:
     is_available: bool = True
     hyperparameters: list[ParameterCard] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    family: str = "Other"
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
