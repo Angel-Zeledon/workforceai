@@ -1,0 +1,296 @@
+"""File-based batch predictions: execution side.
+
+The HTTP surface lives in ``api/batch_predictions.py``; this module owns
+reading the uploaded file, validating its columns against the deployed
+model's input schema, predicting, and writing the result file to the
+object store. It runs either on the in-process executor or as a
+``kind="batch_predict_file"`` Job on a Redis worker.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import PurePosixPath
+
+import pandas as pd
+from sqlalchemy.orm import Session
+
+from pycaret_server.config import get_settings
+from pycaret_server.db import (
+    BatchPrediction,
+    Deployment,
+    Job,
+    Pipeline,
+    RegisteredModelVersion,
+    get_session,
+)
+from pycaret_server.serving import get_registry
+
+_log = logging.getLogger("pycaret.batch")
+
+JOB_KIND = "batch_predict_file"
+
+# extension -> (format, output media type)
+FORMATS: dict[str, tuple[str, str]] = {
+    ".csv": ("csv", "text/csv"),
+    ".xlsx": ("excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ".parquet": ("parquet", "application/vnd.apache.parquet"),
+}
+_OUTPUT_SUFFIX = {"csv": ".csv", "excel": ".xlsx", "parquet": ".parquet"}
+
+
+class BatchError(Exception):
+    """A user-facing failure; ``details`` is stored on the row as JSON."""
+
+    def __init__(self, message: str, details: dict | None = None) -> None:
+        super().__init__(message)
+        self.details = details
+
+
+def detect_format(filename: str | None) -> tuple[str, str] | None:
+    """Return ``(format, media_type)`` for a filename, or ``None`` if unsupported."""
+    suffix = PurePosixPath((filename or "").lower()).suffix
+    return FORMATS.get(suffix)
+
+
+def media_type_for(fmt: str) -> str:
+    return {v[0]: v[1] for v in FORMATS.values()}[fmt]
+
+
+def output_suffix(fmt: str) -> str:
+    return _OUTPUT_SUFFIX[fmt]
+
+
+def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
+    try:
+        if fmt == "csv":
+            return pd.read_csv(io.BytesIO(blob))
+        if fmt == "excel":
+            return pd.read_excel(io.BytesIO(blob))
+        return pd.read_parquet(io.BytesIO(blob))
+    except Exception as exc:  # noqa: BLE001
+        raise BatchError(f"could not parse the uploaded {fmt} file: {exc}") from exc
+
+
+def write_frame(df: pd.DataFrame, fmt: str) -> bytes:
+    buf = io.BytesIO()
+    if fmt == "csv":
+        df.to_csv(buf, index=False)
+    elif fmt == "excel":
+        df.to_excel(buf, index=False)
+    else:
+        df.to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+def validate_columns(
+    df: pd.DataFrame, expected: list[str] | None, *, ignore_extra: bool
+) -> pd.DataFrame:
+    """Check ``df`` against the model's input columns.
+
+    Raises :class:`BatchError` listing missing and (unless ``ignore_extra``)
+    unexpected columns. With ``ignore_extra`` the extras are dropped from the
+    frame fed to the model but stay in the output file.
+    """
+    if expected is None:
+        return df
+    have = [str(c) for c in df.columns]
+    missing = [c for c in expected if c not in have]
+    extra = [c for c in have if c not in expected]
+    if missing or (extra and not ignore_extra):
+        parts = []
+        if missing:
+            parts.append(f"missing required columns: {', '.join(missing)}")
+        if extra and not ignore_extra:
+            parts.append(
+                f"unexpected columns: {', '.join(extra)} "
+                "(remove them or pass ignore_extra_columns=true)"
+            )
+        raise BatchError(
+            "input does not match the model's schema - " + "; ".join(parts),
+            {"missing_columns": missing, "extra_columns": extra, "expected_columns": expected},
+        )
+    return df[expected]
+
+
+def _artifact_uri(db: Session, d: Deployment) -> str:
+    if d.pipeline_id:
+        pipe = db.get(Pipeline, d.pipeline_id)
+        if pipe is not None and pipe.stored_path:
+            return pipe.stored_path
+    if d.registered_model_version_id:
+        v = db.get(RegisteredModelVersion, d.registered_model_version_id)
+        if v is not None and v.stored_path:
+            return v.stored_path
+    raise BatchError("deployment has no resolvable model artifact")
+
+
+def _fallback_columns(db: Session, d: Deployment) -> list[str] | None:
+    """Training-dataset feature columns from the deployment's origin run, if any."""
+    from pycaret_server.api.runs import _input_schema_for_run
+    from pycaret_server.db import Run
+
+    run_id = d.run_id
+    if run_id is None and d.pipeline_id:
+        pipe = db.get(Pipeline, d.pipeline_id)
+        run_id = pipe.origin_run_id if pipe else None
+    run = db.get(Run, run_id) if run_id else None
+    schema = _input_schema_for_run(run, db) if run else None
+    if schema and schema.get("columns"):
+        return [c["name"] for c in schema["columns"]]
+    return None
+
+
+def _expected_columns(db: Session, d: Deployment, uri: str) -> tuple[list[str] | None, list[str]]:
+    """Return ``(columns, warnings)``; ``columns is None`` means validation is skipped.
+
+    Every reason validation is skipped is surfaced as a warning on the job
+    (and logged), never swallowed silently.
+    """
+    names = get_registry().input_columns(d.endpoint_slug, uri)
+    if names is not None:
+        return names, []
+    reason = "the model does not record its input columns"
+    # Fall back to the training dataset's columns recorded on the origin run.
+    try:
+        cols = _fallback_columns(db, d)
+        if cols:
+            return cols, []
+        reason += " and no training dataset schema is available"
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("input schema fallback failed for deployment %s", d.id, exc_info=True)
+        reason += (
+            f" and the training dataset schema could not be read ({type(exc).__name__}: {exc})"
+        )
+    msg = f"input columns could not be determined: {reason}; column validation was skipped"
+    _log.warning("batch prediction on deployment %s: %s", d.id, msg)
+    return None, [msg]
+
+
+def execute_batch(batch_id: str) -> tuple[str, str | None]:
+    """Run one batch prediction end to end.
+
+    Never raises: failures land on the row. Returns ``(status, error)`` so the
+    queue ``Job`` row can mirror the outcome.
+    """
+    from pycaret_server.storage import get_object_store
+
+    session = get_session()
+    try:
+        b = session.get(BatchPrediction, batch_id)
+        if b is None:
+            return "failed", "batch prediction row not found"
+        b.status = "running"
+        b.started_at = datetime.now(UTC)
+        session.commit()
+        try:
+            d = session.get(Deployment, b.deployment_id)
+            if d is None:
+                raise BatchError("deployment no longer exists")
+            store = get_object_store()
+            df = read_frame(store.get_bytes(b.input_uri), b.input_format)
+            if df.empty:
+                raise BatchError("the uploaded file has no rows")
+            uri = _artifact_uri(session, d)
+            expected, warnings = _expected_columns(session, d, uri)
+            b.warnings = warnings or None
+            model_input = validate_columns(
+                df, expected, ignore_extra=bool((b.options or {}).get("ignore_extra_columns"))
+            )
+            try:
+                preds, _latency = get_registry().predict_frame(d.endpoint_slug, uri, model_input)
+            except Exception as exc:  # noqa: BLE001
+                raise BatchError(f"prediction failed: {type(exc).__name__}: {exc}") from exc
+            out = df.copy()
+            for col in preds.columns:
+                name = col
+                while name in out.columns:
+                    name = f"{name}_predicted"
+                out[name] = preds[col].to_numpy()
+            fmt = b.input_format
+            stem = PurePosixPath(b.input_filename or "input").stem or "input"
+            b.output_filename = f"{stem}_predictions{output_suffix(fmt)}"
+            b.output_uri = store.put_bytes(
+                f"batch-predictions/{b.id}/output{output_suffix(fmt)}", write_frame(out, fmt)
+            )
+            b.n_rows = int(len(df))
+            b.status = "succeeded"
+            d.inference_count += int(len(df))
+            d.last_inference_at = datetime.now(UTC)
+        except BatchError as exc:
+            b.status = "failed"
+            b.error = str(exc)
+            b.error_details = exc.details
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("batch prediction %s failed", batch_id)
+            b.status = "failed"
+            b.error = f"{type(exc).__name__}: {exc}"
+        b.finished_at = datetime.now(UTC)
+        session.commit()
+        return b.status, b.error
+    finally:
+        session.close()
+
+
+# ------------------------------------------------------------------ dispatch
+
+_executor: ThreadPoolExecutor | None = None
+
+
+def _get_executor() -> ThreadPoolExecutor:
+    global _executor
+    if _executor is None:
+        _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pyc-batch")
+    return _executor
+
+
+def _run_inprocess(batch_id: str, job_id: str | None) -> None:
+    session = get_session()
+    try:
+        job = session.get(Job, job_id) if job_id else None
+        if job is not None:
+            job.status = "running"
+            job.started_at = datetime.now(UTC)
+            job.attempts += 1
+            session.commit()
+        try:
+            status, error = execute_batch(batch_id)
+        except Exception as exc:  # noqa: BLE001 - execute_batch should not raise
+            _log.exception("batch prediction %s crashed", batch_id)
+            status, error = "failed", f"{type(exc).__name__}: {exc}"
+        if job is not None:
+            job.status = "succeeded" if status == "succeeded" else "failed"
+            job.error = None if status == "succeeded" else error
+            job.finished_at = datetime.now(UTC)
+            session.commit()
+    finally:
+        session.close()
+
+
+def submit(batch_id: str, job_id: str | None) -> Future | None:
+    """Hand the batch to the Redis queue, or the in-process executor as fallback."""
+    settings = get_settings()
+    if settings.runs_backend == "redis" and job_id:
+        try:
+            from pycaret_server.runs.queue_redis import enqueue_job
+
+            enqueue_job(job_id, queue="default", redis_url=settings.redis_url)
+            return None
+        except Exception:  # noqa: BLE001
+            _log.warning("redis backend selected but enqueue failed; running in-process")
+    return _get_executor().submit(_run_inprocess, batch_id, job_id)
+
+
+def handle_job(job: Job, session: Session) -> None:
+    """Worker handler for ``kind="batch_predict_file"``."""
+    del session
+    batch_id = (job.payload or {}).get("batch_prediction_id")
+    if not batch_id:
+        raise ValueError("batch_predict_file payload missing batch_prediction_id")
+    status, error = execute_batch(batch_id)
+    if status != "succeeded":
+        # max_attempts=1, so the worker marks the Job failed (no retry).
+        raise RuntimeError(error or "batch prediction failed")

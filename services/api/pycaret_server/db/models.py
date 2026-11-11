@@ -1526,3 +1526,47 @@ class Trial(UUIDMixin, TimestampMixin, Base):
 
     run: Mapped[Run | None] = relationship(back_populates="trials")
     experiment: Mapped[Experiment | None] = relationship(back_populates="trials")
+
+
+class BatchPrediction(UUIDMixin, TimestampMixin, Base):
+    """File-based batch prediction against a Deployment.
+
+    The caller uploads a CSV / Excel / Parquet file; a background job
+    validates its columns against the deployed model's input schema,
+    appends predictions (plus class probabilities for classifiers) and
+    stores the result file in the object store. ``job_id`` links the
+    queue row (``kind="batch_predict_file"``) that executes it.
+    """
+
+    __tablename__ = "batch_predictions"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        ForeignKey("jobs.id", ondelete="SET NULL"), index=True
+    )
+    # queued | running | succeeded | failed
+    status: Mapped[str] = mapped_column(String(16), default="queued", nullable=False, index=True)
+    # csv | excel | parquet
+    input_format: Mapped[str] = mapped_column(String(16), nullable=False)
+    input_filename: Mapped[str | None] = mapped_column(String(255))
+    input_uri: Mapped[str] = mapped_column(String(1024), nullable=False)
+    input_bytes: Mapped[int | None] = mapped_column(Integer)
+    output_uri: Mapped[str | None] = mapped_column(String(1024))
+    output_filename: Mapped[str | None] = mapped_column(String(255))
+    n_rows: Mapped[int | None] = mapped_column(Integer)
+    options: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text)
+    # Structured validation detail, e.g. {"missing_columns": [...], "extra_columns": [...]}.
+    error_details: Mapped[dict | None] = mapped_column(JSON)
+    # Non-fatal notices, e.g. column validation skipped (list of strings).
+    warnings: Mapped[list | None] = mapped_column(JSON)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )

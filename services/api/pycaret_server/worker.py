@@ -319,6 +319,16 @@ def _handle_batch_predict(job: Job, session) -> None:
 register_handler("batch_predict", _handle_batch_predict)
 
 
+def _handle_batch_predict_file(job: Job, session) -> None:
+    """File-upload batch predictions (``POST /deployments/{id}/batch``)."""
+    from pycaret_server.batch_predictions import handle_job
+
+    handle_job(job, session)
+
+
+register_handler("batch_predict_file", _handle_batch_predict_file)
+
+
 def _handle_dataset_refresh(job: Job, session) -> None:
     """Phase 9: dataset refresh Job — re-runs the DataSource driver's
     introspect + writes a new Dataset version row.
