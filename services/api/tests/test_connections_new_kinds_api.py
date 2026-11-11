@@ -222,3 +222,60 @@ def test_refresh_busts_the_remote_profile_cache(client: TestClient, monkeypatch)
     after = client.get(profile, headers=headers).json()
     assert calls["n"] == 2  # refresh dropped the cached entry
     assert after["shape"]["rows"] == 4
+
+
+class _FakeDriver:
+    """Records the config it was handed and returns a canned sample."""
+
+    kind = "fake"
+    last_config: dict | None = None
+
+    def introspect(self, *, config, secret_value, sample_rows=20):
+        from pycaret_server.datasources.base import SchemaDescription
+
+        _FakeDriver.last_config = dict(config)
+        rows = [{"a": i} for i in range(sample_rows)]
+        return SchemaDescription(
+            columns=[{"name": "a", "dtype": "int64", "nullable": True, "sample": 0}],
+            row_count=100,
+            byte_count=None,
+            sample_rows=rows,
+        )
+
+
+def test_preview_and_register_by_query(client: TestClient, monkeypatch) -> None:
+    from pycaret_server.api import connections as conn_mod
+
+    tokens = _bootstrap(client)
+    headers = _auth(tokens)
+    ws_id = _workspace_id(client, headers)
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections",
+        headers=headers,
+        json={"name": "pg", "kind": "postgres", "config": {"host": "h", "database": "d"}},
+    )
+    cid = r.json()["id"]
+    monkeypatch.setattr(conn_mod, "get_driver", lambda kind: _FakeDriver())
+
+    base = f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview"
+    r = client.post(base, headers=headers, json={"table": "public.orders", "limit": 3})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["row_count"] == 100 and len(body["sample_rows"]) == 3
+    assert _FakeDriver.last_config["schema"] == "public"
+    assert _FakeDriver.last_config["table"] == "orders"
+
+    r = client.post(base, headers=headers, json={"query": "SELECT 1"})
+    assert r.status_code == 200
+    assert _FakeDriver.last_config["query"] == "SELECT 1"
+
+    assert client.post(base, headers=headers, json={}).status_code == 400
+
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "query": "SELECT 1", "name": "q1"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["config"]["query"] == "SELECT 1"
+    assert "table" not in r.json()["config"]

@@ -252,21 +252,25 @@ def register_datasource_from_connection(
     _require_access(user, db, workspace_id)
     connection_id = payload.get("connection_id")
     table = payload.get("table")
-    if not connection_id or not table:
+    query = str(payload.get("query") or "").strip()
+    if not connection_id or not (table or query):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "connection_id + table are required",
+            "connection_id + table (or query) are required",
         )
     c = db.get(Connection, str(connection_id))
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
-    name = payload.get("name") or f"{c.name}:{table}"
+    name = payload.get("name") or f"{c.name}:{table or 'query'}"
 
     # Build the DataSource config from the Connection's params + the
-    # picked table. For postgres, split the ``schema.table`` form
-    # back into separate fields so the driver doesn't need to parse.
+    # picked table (or SQL query). For postgres, split the
+    # ``schema.table`` form back into separate fields so the driver
+    # doesn't need to parse.
     config = dict(c.config or {})
-    if "." in str(table):
+    if query and not table:
+        config["query"] = query
+    elif "." in str(table):
         schema, tbl = str(table).split(".", 1)
         config["schema"] = schema
         config["table"] = tbl
@@ -295,6 +299,61 @@ def register_datasource_from_connection(
         "config": dict(ds.config or {}),
         "created_at": ds.created_at.isoformat() if ds.created_at else None,
         "created_by": ds.created_by,
+    }
+
+
+@router.post("/workspaces/{workspace_id}/connections/{connection_id}/preview")
+def preview_connection(
+    workspace_id: str,
+    connection_id: str,
+    payload: dict[str, Any],
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Read the first rows of a table / SQL query without registering it.
+
+    Body: ``{table}`` or ``{query}`` plus optional ``limit`` (1-50,
+    default 10). Driver failures surface as 400 with the driver message.
+    """
+    _require_access(user, db, workspace_id)
+    c = db.get(Connection, connection_id)
+    if c is None or c.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    table = payload.get("table")
+    query = str(payload.get("query") or "").strip()
+    if not table and not query:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "table or query is required")
+    try:
+        limit = max(1, min(int(payload.get("limit") or 10), 50))
+    except (TypeError, ValueError):
+        limit = 10
+    config = dict(c.config or {})
+    if query and not table:
+        config["query"] = query
+    elif "." in str(table):
+        config["schema"], config["table"] = str(table).split(".", 1)
+    else:
+        config["table"] = str(table)
+    secret_value: str | None = None
+    if c.secret_id:
+        s = db.get(Secret, c.secret_id)
+        if s is not None:
+            try:
+                secret_value = decrypt(s.value_encrypted)
+            except Exception:  # noqa: BLE001
+                secret_value = None
+    driver = get_driver(c.kind)
+    try:
+        desc = driver.introspect(config=config, secret_value=secret_value, sample_rows=limit)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"could not preview: {type(exc).__name__}: {exc}",
+        ) from exc
+    return {
+        "columns": desc.columns,
+        "row_count": desc.row_count,
+        "sample_rows": desc.sample_rows or [],
     }
 
 
