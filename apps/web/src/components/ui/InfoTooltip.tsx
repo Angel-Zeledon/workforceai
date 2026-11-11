@@ -117,7 +117,20 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
           // only keyboard focus opens it here.
           if (pressType.current === null) show();
         }}
-        onBlur={hide}
+        onBlur={() => {
+          pressType.current = null;
+          hide();
+        }}
+        onPointerCancel={() => {
+          pressType.current = null;
+        }}
+        onPointerUp={() => {
+          // click follows pointerup in the same turn; clear afterwards so a
+          // press that never becomes a click (dragged off) cannot linger.
+          setTimeout(() => {
+            pressType.current = null;
+          }, 0);
+        }}
         onPointerDown={(e) => {
           pressType.current = e.pointerType || 'mouse';
         }}

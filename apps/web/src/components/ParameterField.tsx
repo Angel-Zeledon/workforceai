@@ -151,6 +151,17 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
 }
 
 function EffectSection({ effect }: { effect: ParameterEffect }) {
+  return (
+    <>
+      <EffectBody effect={effect} />
+      {effect.condition && (
+        <p className="mt-2 text-ink-500 dark:text-ink-400">Only used when {effect.condition}.</p>
+      )}
+    </>
+  );
+}
+
+function EffectBody({ effect }: { effect: ParameterEffect }) {
   switch (effect.kind) {
     case 'numeric':
       return (

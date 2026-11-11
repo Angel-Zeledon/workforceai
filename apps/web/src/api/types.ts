@@ -525,11 +525,15 @@ export interface ModelCard {
 }
 
 /** Plain-English note on a hyperparameter; the shape depends on `kind`. */
-export type ParameterEffect =
+export type ParameterEffect = (
   | { kind: 'numeric'; increase: string; decrease: string }
   | { kind: 'choice'; options: Record<string, string> }
   | { kind: 'toggle'; on: string; off: string }
-  | { kind: 'note'; text: string };
+  | { kind: 'note'; text: string }
+) & {
+  /** When the parameter applies at all, e.g. "solver is sgd". */
+  condition?: string;
+};
 
 /** One estimator hyperparameter, as `ParameterCard.to_dict()` emits it. */
 export interface ModelParameterCard {

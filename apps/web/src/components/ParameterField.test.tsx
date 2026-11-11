@@ -158,4 +158,38 @@ describe('ParameterField help tooltip', () => {
     fireEvent.click(btn);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
+
+  it('shows a muted "Only used when" line for conditional parameters', async () => {
+    const user = userEvent.setup();
+    setup(
+      param({
+        name: 'learning_rate',
+        effect: {
+          kind: 'numeric',
+          increase: 'Bigger steps.',
+          decrease: 'Smaller steps.',
+          condition: 'solver is sgd',
+        },
+      }),
+    );
+    await user.hover(screen.getByRole('button', { name: 'About learning_rate' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Only used when solver is sgd.');
+  });
+
+  it('omits the condition line when there is none', async () => {
+    const user = userEvent.setup();
+    setup(param());
+    await user.hover(screen.getByRole('button', { name: 'About n_estimators' }));
+    expect(await screen.findByRole('tooltip')).not.toHaveTextContent('Only used when');
+  });
+
+  it('a stray press that never clicks does not block later keyboard focus', async () => {
+    const user = userEvent.setup();
+    setup(param());
+    const btn = screen.getByRole('button', { name: 'About n_estimators' });
+    fireEvent.pointerDown(btn);
+    fireEvent.pointerCancel(btn);
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+  });
 });
