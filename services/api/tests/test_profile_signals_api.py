@@ -136,7 +136,9 @@ def _build_leaky_csv() -> bytes:
     - ``plan_currency``: constant.
     """
     rng = _Lcg()
-    header = "churn,refund_amount,tenure_months,tenure_months_copy,monthly_charge,region,plan_currency"
+    header = (
+        "churn,refund_amount,tenure_months,tenure_months_copy,monthly_charge,region,plan_currency"
+    )
     lines = [header]
     regions = ["north", "south", "east", "west"]
     for _ in range(_N_ROWS):
