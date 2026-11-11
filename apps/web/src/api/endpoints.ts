@@ -1499,6 +1499,20 @@ export interface DatasetProfile {
     message: string;
   }>;
   sample: Array<Record<string, unknown>>;
+  /** Resolved supervised target, when one is known. */
+  target?: string | null;
+  /** Groups of identical columns (each group has two or more names). */
+  duplicate_columns?: string[][];
+  leakage?: {
+    target: string | null;
+    scores: Array<Record<string, unknown>>;
+    suspicious_threshold: number;
+    flagged: string[];
+  };
+  class_balance?: Record<string, unknown> | null;
+  /** 0-100 quality score with its component breakdown. */
+  quality?: Record<string, unknown> | null;
+  suggested_task?: { task: string; reason: string } | Record<string, unknown> | null;
 }
 
 // ──────────────────────────────────────────────────────────── plots
