@@ -51,6 +51,8 @@ from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
+from pycaret.api.param_knowledge import effect_for
+from pycaret.api.param_ranges import docstring_valid_range, sklearn_valid_range
 from pycaret.core.tasks import TaskType
 
 if TYPE_CHECKING:
@@ -571,8 +573,45 @@ _SECTION_RULE = re.compile(r"^\s*-{3,}\s*$")
 _PARAM_LINE = re.compile(r"^(\w+)\s*:\s*(.*)$")
 
 
+_RST_ROLE = re.compile(
+    r":(?:class|func|meth|ref|term|obj|mod|attr|doc):`~?([^`<]*?)(?:\s*<[^>]*>)?`"
+)
+_MAX_LONG_DESCRIPTION = 700
+
+
+def _clean_rst(text: str) -> str:
+    """Strip the RST markup numpydoc prose carries, leaving plain text."""
+    text = _RST_ROLE.sub(r"\1", text)
+    text = re.sub(r"``([^`]*)``", r"\1", text)
+    text = re.sub(r"`([^`]*)`_{0,2}", r"\1", text)
+    text = re.sub(r"\.\. \w+::.*", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _long_description(lines: list[str]) -> str:
+    """The entry's full first paragraph, cleaned and length-capped."""
+    paragraph: list[str] = []
+    for line in lines:
+        if not line.strip():
+            if paragraph:
+                break
+            continue
+        if line.lstrip().startswith(".. "):
+            break
+        paragraph.append(line)
+    text = _clean_rst(" ".join(paragraph))
+    if len(text) > _MAX_LONG_DESCRIPTION:
+        text = text[: _MAX_LONG_DESCRIPTION - 1].rstrip() + "…"
+    return text
+
+
 def _docstring_param_help(class_def: type | None) -> dict[str, str]:
-    """Extract ``{parameter: prose}`` from a numpydoc estimator docstring.
+    """Extract ``{parameter: first sentence}`` from a numpydoc docstring."""
+    return {k: v[0] for k, v in _docstring_param_entries(class_def).items()}
+
+
+def _docstring_param_entries(class_def: type | None) -> dict[str, tuple[str, str, str]]:
+    """Extract ``{parameter: (first sentence, long description, type line)}``.
 
     sklearn, pyod and sktime all document their constructor arguments in the
     same numpydoc block. Reading it is what lets the manual form explain what
@@ -595,15 +634,16 @@ def _docstring_param_help(class_def: type | None) -> dict[str, str]:
     if start is None:
         return {}
 
-    out: dict[str, str] = {}
+    out: dict[str, tuple[str, str, str]] = {}
     current: str | None = None
+    type_line = ""
     buffer: list[str] = []
 
     def _flush() -> None:
         if current and buffer:
-            text = _first_sentence(" ".join(buffer))
+            text = _first_sentence(_clean_rst(" ".join(buffer)))
             if text:
-                out.setdefault(current, text)
+                out.setdefault(current, (text, _long_description(buffer), type_line))
 
     for i in range(start, len(lines)):
         line = lines[i]
@@ -618,6 +658,7 @@ def _docstring_param_help(class_def: type | None) -> dict[str, str]:
         if match and not line.startswith((" ", "\t")):
             _flush()
             current = match.group(1)
+            type_line = match.group(2)
             buffer = []
             continue
         if current:
@@ -671,7 +712,8 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
         defaults = _signature_defaults(class_def)
     tune_grid = dict(getattr(container, "tune_grid", {}) or {})
     tune_dist = dict(getattr(container, "tune_distribution", {}) or {})
-    help_text = _docstring_param_help(class_def)
+    entries = _docstring_param_entries(class_def)
+    family = model_family(TaskType.CLASSIFICATION, class_def)
 
     names = sorted((set(defaults) | set(tune_grid) | set(tune_dist)) - _INFRASTRUCTURE_PARAMS)
 
@@ -715,12 +757,17 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
         if _default_contradicts_kind(kind, choices, default_value):
             kind = ParameterKind.UNKNOWN
 
+        short, long_text, type_line = entries.get(name, ("", "", ""))
+        valid_range = sklearn_valid_range(class_def, name) or docstring_valid_range(type_line)
         cards.append(
             ParameterCard(
                 name=name,
                 kind=kind,
                 default=default_value,
-                description=help_text.get(name, ""),
+                description=short,
+                long_description=long_text,
+                valid_range=valid_range,
+                effect=effect_for(name, family),
                 choices=choices,
                 minimum=minimum,
                 maximum=maximum,
