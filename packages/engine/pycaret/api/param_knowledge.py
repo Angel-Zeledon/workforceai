@@ -453,11 +453,11 @@ _RIDGE_SOLVER = _choice_map(
 _LR_SOLVER = _choice_map(
     {
         "lbfgs": "Reliable on small and medium data; supports l2 and no penalty. The default.",
-        "liblinear": "Good for small data; supports l1 and l2; multiclass is handled one class "
-        "against the rest.",
+        "liblinear": "Good for small data; supports l1 and l2. Its one-class-against-the-rest "
+        "handling of multiclass problems is deprecated in recent scikit-learn versions.",
         "newton-cg": "Accurate on small and medium data; supports l2 and no penalty.",
         "newton-cholesky": "Fast when there are many more rows than columns; supports l2 and no "
-        "penalty, binary problems only.",
+        "penalty; memory grows quickly with many columns.",
         "sag": "Fast on large data; supports l2 and no penalty.",
         "saga": "Fast on large data and the only one that supports every penalty, including "
         "elasticnet.",
@@ -501,7 +501,8 @@ _IFOREST_BOOTSTRAP = _toggle(
 
 _SPECTRAL_GAMMA = _e(
     "Makes similarity fade quickly with distance, so only very close rows are linked: clusters "
-    "become smaller and more local, and real groups may be split.",
+    "become smaller and more local, real groups may be split, and isolated rows can end up as "
+    "tiny clusters of their own.",
     "Lets similarity reach farther, so clusters become broader and different groups may merge.",
 )
 
@@ -509,6 +510,48 @@ _SPECTRAL_DEGREE = _e(
     "Uses a more strongly curved similarity measure between rows, which reacts more sharply to "
     "small differences.",
     "Uses a gentler similarity measure, which treats nearby rows more alike.",
+)
+
+
+_SVR_KERNEL = _choice_map(
+    {
+        "linear": "Fits a straight-line (flat) relationship. Fastest.",
+        "rbf": "Fits a smooth curve. The usual default and a good first try.",
+        "poly": "Fits a polynomial curve; degree controls how curved.",
+        "sigmoid": "Fits an S-shaped curve. Rarely the best choice.",
+    }
+)
+
+_REG_GAMMA = _e(
+    "Makes each training row influence only nearby points, so the fitted curve becomes wigglier "
+    "and can overfit.",
+    "Makes each training row influence a wide area, giving a smoother fitted curve that may "
+    "underfit.",
+)
+
+_REG_DEGREE = _e(
+    "Allows a more curved fit (poly kernel only), which can follow complex shapes but overfits "
+    "and trains slower.",
+    "Keeps the fit closer to a straight line: simpler and faster, but may underfit.",
+)
+
+_MAX_ITER_UNLIMITED = _e(
+    "Allows more training rounds, which helps the solver finish but takes longer. -1 means no "
+    "limit.",
+    "Stops earlier: faster, but the fit may be incomplete (you may see a convergence warning). "
+    "-1, the default, means no limit.",
+)
+
+_IFOREST_MAX_SAMPLES = _e(
+    "Each isolation tree sees more rows, which uses more memory and time. Larger is not "
+    "necessarily better: small subsamples (around 256) are usually enough for isolation trees.",
+    "Each isolation tree sees fewer rows, which is faster and adds variety between trees; "
+    "too few can make the scores noisy.",
+)
+
+_RIDGE_ITER = (
+    "solver is sparse_cg, lsqr, sag, saga or lbfgs (svd and cholesky ignore it; auto usually "
+    "picks cholesky)"
 )
 
 # (estimator class name, parameter) -> text finishing "Only used when ...".
@@ -545,6 +588,11 @@ _CONDITIONS: dict[tuple[str, str], str] = {
         "SGDClassifier",
         "epsilon",
     ): "loss is huber, epsilon_insensitive or squared_epsilon_insensitive",
+    ("Ridge", "tol"): _RIDGE_ITER,
+    ("RidgeClassifier", "tol"): _RIDGE_ITER,
+    ("Ridge", "max_iter"): _RIDGE_ITER,
+    ("RidgeClassifier", "max_iter"): _RIDGE_ITER,
+    ("DBSCAN", "p"): "metric is minkowski (the default, euclidean, ignores it)",
     ("OPTICS", "eps"): "cluster_method is dbscan (the default, xi, ignores it)",
     ("SpectralClustering", "gamma"): "affinity is rbf, poly, sigmoid, laplacian or chi2 "
     "(ignored for nearest_neighbors)",
@@ -579,16 +627,18 @@ _CLASS_OVERRIDES: dict[tuple[str, str], Effect | None] = {
     ("MLPClassifier", "epsilon"): _ADAM_EPS,
     ("MLPRegressor", "epsilon"): _ADAM_EPS,
     ("SGDClassifier", "epsilon"): _note(
-        "The error size the model ignores or treats gently, used only by the huber and "
-        "epsilon_insensitive losses. Has no effect with the default loss."
+        "The error size the model ignores or treats gently, used only by the huber, "
+        "epsilon_insensitive and squared_epsilon_insensitive losses. Has no effect with the "
+        "default loss."
     ),
     ("LinearDiscriminantAnalysis", "tol"): _note(
-        "Columns that carry almost no information (below this threshold) are dropped from the "
-        "calculation. This is not a stopping rule; leave it at the default."
+        "Directions in the data that carry almost no information (below this threshold) are "
+        "discarded; this removes near-zero dimensions, not individual columns. It is not a "
+        "stopping rule; leave it at the default."
     ),
     ("QuadraticDiscriminantAnalysis", "tol"): _note(
-        "Only controls when a warning is raised about nearly constant columns. It does not change "
-        "the predictions; leave it at the default."
+        "Only controls when a warning is raised about nearly constant or duplicated (collinear) "
+        "columns. It does not change the predictions; leave it at the default."
     ),
     ("LinearRegression", "tol"): None,
     ("PCA", "tol"): None,
@@ -632,6 +682,15 @@ _CLASS_OVERRIDES: dict[tuple[str, str], Effect | None] = {
     ("KernelRidge", "kernel"): _KERNEL_RIDGE_KERNEL,
     ("OCSVM", "kernel"): _OCSVM_KERNEL,
     ("IForest", "bootstrap"): _IFOREST_BOOTSTRAP,
+    ("IForest", "max_samples"): _IFOREST_MAX_SAMPLES,
+    ("SVR", "kernel"): _SVR_KERNEL,
+    ("SVR", "gamma"): _REG_GAMMA,
+    ("KernelRidge", "gamma"): _REG_GAMMA,
+    ("SVR", "degree"): _REG_DEGREE,
+    ("KernelRidge", "degree"): _REG_DEGREE,
+    ("SVC", "max_iter"): _MAX_ITER_UNLIMITED,
+    ("SVR", "max_iter"): _MAX_ITER_UNLIMITED,
+    ("OCSVM", "max_iter"): _MAX_ITER_UNLIMITED,
     ("SpectralClustering", "gamma"): _SPECTRAL_GAMMA,
     ("SpectralClustering", "degree"): _SPECTRAL_DEGREE,
     ("LogisticRegression", "l1_ratio"): _LINEAR_L1,

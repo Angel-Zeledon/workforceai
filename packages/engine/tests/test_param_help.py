@@ -227,3 +227,37 @@ def test_unknown_choices_fall_back_to_no_option_map() -> None:
     assert _resolve_effect("criterion", "Other", None, None, None) is None
     # A class-specific map is trustworthy on its own.
     assert _resolve_effect("kernel", "Anomaly detection", "OCSVM", None, None) is not None
+
+
+def test_round3_corrections() -> None:
+    lr = _p(CLS, "lr", "solver").effect["options"]
+    assert "binary" not in lr["newton-cholesky"] and "memory" in lr["newton-cholesky"]
+    assert "deprecated" in lr["liblinear"]
+
+    for model_id in ("ridge",):
+        for name in ("tol", "max_iter"):
+            assert "sparse_cg" in _p(REG, model_id, name).effect["condition"]
+    assert "sparse_cg" in _p(CLS, "ridge", "tol").effect["condition"]
+    assert "minkowski" in _p(CLU, "dbscan", "p").effect["condition"]
+
+    banned = {"boundary", "boundaries", "separate", "class", "classes"}
+    for model_id, name in (
+        ("svm", "kernel"),
+        ("svm", "gamma"),
+        ("svm", "degree"),
+        ("kr", "gamma"),
+        ("kr", "degree"),
+    ):
+        words = set(
+            _text(_p(REG, model_id, name).effect).replace(".", " ").replace(",", " ").split()
+        )
+        assert not banned & words, (model_id, name)
+    assert "straight-line" in _p(REG, "svm", "kernel").effect["options"]["linear"]
+
+    assert "collinear" in _p(CLS, "qda", "tol").effect["text"]
+    assert "not individual columns" in _p(CLS, "lda", "tol").effect["text"]
+    assert "squared_epsilon_insensitive" in _p(CLS, "svm", "epsilon").effect["text"]
+    assert "tiny clusters" in _p(CLU, "sc", "gamma").effect["increase"]
+    assert "256" in _p(ANO, "iforest", "max_samples").effect["increase"]
+    for task, model_id in ((CLS, "rbfsvm"), (REG, "svm"), (ANO, "svm")):
+        assert "-1" in _p(task, model_id, "max_iter").effect["increase"]
