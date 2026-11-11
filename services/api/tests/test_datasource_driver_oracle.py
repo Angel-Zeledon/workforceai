@@ -13,6 +13,7 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.oracle_driver import (
     OracleDriver,
     _build_url,
@@ -167,6 +168,12 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # — already covered by test_paginate_appends_fetch_first above); swap
     # in a LIMIT equivalent so this test can focus on DataFrame-shaping.
     monkeypatch.setattr(oracle_driver, "_paginate", lambda q, n: f"{q} LIMIT {n}")
+    # SQLite has no read-only transactions / session timeouts; those statements are
+    # asserted in test_sql_guard.py. Here only the DataFrame shaping matters.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(
+        sql_guard, "limited_select", lambda _d, q, n: f"SELECT * FROM ({q}) AS _pc_src LIMIT {n}"
+    )
 
     driver = OracleDriver()
     config = {"user": "app", "service_name": "ORCLPDB1", "query": "SELECT * FROM t"}

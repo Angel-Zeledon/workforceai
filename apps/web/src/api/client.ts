@@ -68,8 +68,16 @@ export const api = createClient();
 /** Pretty-print an axios error for toast/form display. */
 export function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const detail = err.response?.data as { detail?: string } | undefined;
-    return detail?.detail ?? err.message;
+    const detail = (err.response?.data as { detail?: unknown } | undefined)?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      // FastAPI validation errors: [{ msg, loc, ... }]
+      const msgs = detail
+        .map((d) => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : ''))
+        .filter(Boolean);
+      if (msgs.length) return msgs.join('; ');
+    }
+    return err.message;
   }
   return err instanceof Error ? err.message : String(err);
 }

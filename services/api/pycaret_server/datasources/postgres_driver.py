@@ -16,12 +16,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import quote_userinfo
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _build_url(
@@ -63,7 +65,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     ``SELECT * FROM "schema"."table"`` from the table fields. Names are
     quoted to dodge keyword collisions; embedded quotes are refused.
     """
-    q = config.get("query")
+    q = resolve_user_query(config, "postgres")
     if q:
         return q
     table = config.get("table")
@@ -125,8 +127,10 @@ class PostgresDriver(DatasourceDriver):
         import pandas as pd
         from sqlalchemy import create_engine
 
-        eng = create_engine(self._url(config, secret_value))
         query = _resolve_query(config)
+        if config.get("query"):
+            return self._introspect_query(config, secret_value, query, sample_rows)
+        eng = create_engine(self._url(config, secret_value))
         # LIMIT only the sample; row_count is a separate cheap query.
         with eng.connect() as conn:
             df = pd.read_sql(f"{query} LIMIT {int(sample_rows)}", conn)
@@ -154,6 +158,50 @@ class PostgresDriver(DatasourceDriver):
             ],
         )
 
+    def _dialect(self) -> str:
+        return self.kind
+
+    def _guarded_engine(self, config: dict[str, Any], secret_value: str | None) -> Any:
+        from sqlalchemy import create_engine
+
+        return create_engine(
+            self._url(config, secret_value), connect_args=sql_guard.connect_args(self._dialect())
+        )
+
+    def _introspect_query(
+        self,
+        config: dict[str, Any],
+        secret_value: str | None,
+        query: str,
+        sample_rows: int,
+    ) -> SchemaDescription:
+        """Introspect a user-written query under the read-only / limit guards."""
+        eng = self._guarded_engine(config, secret_value)
+        cols, rows, total = sql_guard.fetch_query_rows(
+            eng, self._dialect(), query, limit=int(sample_rows), with_count=True
+        )
+        df = sql_guard.frame_from_rows(cols, rows)
+        columns = []
+        for col in df.columns:
+            s = df[col]
+            sample = s.dropna().iloc[0] if s.dropna().shape[0] else None
+            columns.append(
+                {
+                    "name": str(col),
+                    "dtype": str(s.dtype),
+                    "nullable": True,
+                    "sample": _jsonable(sample),
+                }
+            )
+        return SchemaDescription(
+            columns=columns,
+            row_count=total,
+            byte_count=None,
+            sample_rows=[
+                {k: _jsonable(v) for k, v in row.items()} for row in df.to_dict(orient="records")
+            ],
+        )
+
     def read_full(
         self,
         *,
@@ -163,6 +211,9 @@ class PostgresDriver(DatasourceDriver):
         import pandas as pd
         from sqlalchemy import create_engine
 
+        if config.get("query"):
+            eng = self._guarded_engine(config, secret_value)
+            return sql_guard.read_capped_frame(eng, self._dialect(), _resolve_query(config))
         eng = create_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)

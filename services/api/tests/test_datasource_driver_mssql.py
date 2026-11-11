@@ -14,7 +14,7 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
-from pycaret_server.datasources import mssql_driver
+from pycaret_server.datasources import mssql_driver, sql_guard
 from pycaret_server.datasources.mssql_driver import (
     SqlServerDriver,
     _build_url,
@@ -164,6 +164,10 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # equivalent so this test can focus on DataFrame-shaping instead.
     monkeypatch.setattr(mssql_driver, "_inject_top", lambda q, n: f"{q} LIMIT {n}")
 
+    # SQLite has no read-only transactions / session timeouts; those statements are
+    # asserted in test_sql_guard.py. Here only the DataFrame shaping matters.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+
     driver = SqlServerDriver()
     config = {"database": "orders", "query": "SELECT * FROM t"}
 
@@ -172,5 +176,6 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     assert len(df) == 2
 
     schema = driver.introspect(config=config, secret_value=None, sample_rows=1)
-    assert schema.row_count == 2
+    # T-SQL cannot wrap WITH / ORDER BY in a derived table, so a query has no count.
+    assert schema.row_count is None
     assert len(schema.sample_rows) == 1

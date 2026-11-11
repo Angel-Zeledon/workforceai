@@ -14,10 +14,15 @@ import { Button } from './ui/Button';
 import { Select } from './ui/Select';
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
-import { buildConnectionConfig, kindLabel } from './connectionForm.helpers';
+import {
+  buildConnectionConfig,
+  kindLabel,
+  secretKindFor,
+} from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
   formatForFile,
+  sizeError,
   uploadErrorMessage,
 } from './addData.helpers';
 
@@ -110,6 +115,12 @@ function UploadPanel({
     if (!formatForFile(f.name)) {
       setFile(null);
       setFileError(`"${f.name}" is not supported. Use ${ACCEPTED_EXTENSIONS.join(', ')}.`);
+      return;
+    }
+    const tooBig = sizeError(f);
+    if (tooBig) {
+      setFile(null);
+      setFileError(tooBig);
       return;
     }
     setFileError(null);
@@ -241,6 +252,15 @@ function UploadPanel({
 // ------------------------------------------------------------ database panel
 
 const NEW_CONNECTION = '__new__';
+
+/** A connection that was created but did not pass its test. */
+class TestFailed extends Error {
+  detail: string | null;
+  constructor(detail: string | null) {
+    super(detail ?? 'Connection failed');
+    this.detail = detail;
+  }
+}
 const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
 /** Kinds whose driver accepts a free-form SQL query. */
 const NO_SQL_KINDS = new Set(['http']);
@@ -301,15 +321,23 @@ function DatabasePanel({
 
   const test = useMutation({
     mutationFn: async () => {
-      let id = connectionId;
-      if (id === NEW_CONNECTION) {
+      if (connectionId !== NEW_CONNECTION) {
+        return connectionsApi.test(workspaceId, connectionId);
+      }
+      // Create the secret and connection, test them, and keep both only if the
+      // test passes: a failed attempt must not leave orphans, and a retry must
+      // not stack duplicates.
+      let createdSecret: string | null = null;
+      let createdConnection: string | null = null;
+      try {
         let sid = secretId;
         if (!sid && newPassword) {
           const secret = await secretsApi.create(workspaceId, {
-            name: `${connName.trim()}-password`,
+            name: `${connName.trim()}-credentials`,
             value: newPassword,
-            kind: 'db_password',
+            kind: secretKindFor(kind),
           });
+          createdSecret = secret.id;
           sid = secret.id;
         }
         const created = await connectionsApi.create(workspaceId, {
@@ -318,14 +346,32 @@ function DatabasePanel({
           config: buildConnectionConfig(kind, values),
           secret_id: sid || undefined,
         });
-        id = created.id;
+        createdConnection = created.id;
+        const result = await connectionsApi.test(workspaceId, created.id);
+        if (!result.ok) throw new TestFailed(result.error);
         await qc.invalidateQueries({ queryKey: ['connections', workspaceId] });
-        setConnectionId(id);
+        if (createdSecret) {
+          setSecretId(createdSecret);
+          await qc.invalidateQueries({ queryKey: ['secrets', workspaceId] });
+        }
+        setConnectionId(created.id);
+        return result;
+      } catch (err) {
+        if (createdConnection) {
+          await connectionsApi.delete(workspaceId, createdConnection).catch(() => undefined);
+        }
+        if (createdSecret) {
+          await secretsApi.delete(workspaceId, createdSecret).catch(() => undefined);
+        }
+        throw err;
       }
-      return connectionsApi.test(workspaceId, id);
     },
     onSuccess: (r) => setTestResult(r),
-    onError: (err) => setTestResult({ ok: false, error: errorMessage(err) }),
+    onError: (err) =>
+      setTestResult({
+        ok: false,
+        error: err instanceof TestFailed ? err.detail : errorMessage(err),
+      }),
   });
 
   const activeId = creating ? null : connectionId;
@@ -571,8 +617,8 @@ function PreviewTable({ preview }: { preview: ConnectionPreview }) {
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 bg-ink-50 dark:bg-ink-800">
             <tr>
-              {cols.map((c) => (
-                <th key={c} className="whitespace-nowrap px-2.5 py-1.5 font-medium">
+              {cols.map((c, i) => (
+                <th key={`${i}-${c}`} className="whitespace-nowrap px-2.5 py-1.5 font-medium">
                   {c}
                 </th>
               ))}
@@ -581,8 +627,8 @@ function PreviewTable({ preview }: { preview: ConnectionPreview }) {
           <tbody>
             {preview.sample_rows.map((row, i) => (
               <tr key={i} className="border-t border-[#f1f1f3] dark:border-ink-800">
-                {cols.map((c) => (
-                  <td key={c} className="whitespace-nowrap px-2.5 py-1.5 font-mono">
+                {cols.map((c, j) => (
+                  <td key={`${j}-${c}`} className="whitespace-nowrap px-2.5 py-1.5 font-mono">
                     {row[c] == null ? '' : String(row[c])}
                   </td>
                 ))}

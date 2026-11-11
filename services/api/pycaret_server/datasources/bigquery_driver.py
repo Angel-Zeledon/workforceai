@@ -27,11 +27,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _client(config: dict[str, Any], secret_value: str | None) -> Any:
@@ -70,7 +72,7 @@ def _table_ref(config: dict[str, Any]) -> str:
 
 
 def _resolve_query(config: dict[str, Any]) -> str:
-    q = config.get("query")
+    q = resolve_user_query(config, "bigquery")
     if q:
         return q
     return f"SELECT * FROM {_table_ref(config)}"
@@ -117,6 +119,22 @@ class BigQueryDriver(DatasourceDriver):
 
         client = _client(config, secret_value)
         query = _resolve_query(config)
+        if config.get("query"):
+            # BigQuery SELECT jobs cannot modify data; bound them with a timeout.
+            t = sql_guard.query_timeout_s()
+            sampled = sql_guard.limited_select("bigquery", query, int(sample_rows))
+            qdf = client.query(sampled).result(timeout=t).to_dataframe()
+            cdf = (
+                client.query(sql_guard.counted_select("bigquery", query))
+                .result(timeout=t)
+                .to_dataframe()
+            )
+            return SchemaDescription(
+                columns=columns_from_dataframe(qdf),
+                row_count=int(cdf.iloc[0, 0]) if len(cdf) else None,
+                byte_count=None,
+                sample_rows=sample_rows_from_dataframe(qdf),
+            )
         df = client.query(f"{query} LIMIT {int(sample_rows)}").to_dataframe()
         count_df = client.query(f"SELECT COUNT(*) AS c FROM ({query})").to_dataframe()
         return SchemaDescription(
@@ -133,4 +151,14 @@ class BigQueryDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         client = _client(config, secret_value)
+        if config.get("query"):
+            cap = sql_guard.max_rows()
+            wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
+            df = client.query(wrapped).result(timeout=sql_guard.query_timeout_s()).to_dataframe()
+            if len(df) > cap:
+                raise sql_guard.RowCapExceededError(
+                    f"The query returns more than {cap:,} rows. Add a filter or "
+                    "aggregate it, or raise the server's sql_query_max_rows setting."
+                )
+            return df
         return client.query(_resolve_query(config)).to_dataframe()

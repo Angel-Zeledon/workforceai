@@ -21,11 +21,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
@@ -43,6 +45,8 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
     for key in ("warehouse", "database", "schema", "role"):
         if config.get(key):
             kwargs[key] = config[key]
+    kwargs["login_timeout"] = sql_guard.connect_timeout_s()
+    kwargs["network_timeout"] = sql_guard.query_timeout_s()
     return snowflake.connector.connect(**kwargs)
 
 
@@ -56,7 +60,7 @@ def _quote_ident(name: str) -> str:
 
 
 def _resolve_query(config: dict[str, Any]) -> str:
-    q = config.get("query")
+    q = resolve_user_query(config, "snowflake")
     if q:
         return q
     table = config.get("table")
@@ -132,6 +136,19 @@ class SnowflakeDriver(DatasourceDriver):
             query = _resolve_query(config)
             cur = conn.cursor()
             try:
+                if config.get("query"):
+                    for stmt in sql_guard.session_guard_statements("snowflake"):
+                        cur.execute(stmt)
+                    cur.execute(sql_guard.limited_select("snowflake", query, int(sample_rows)))
+                    df = cur.fetch_pandas_all()
+                    cur.execute(sql_guard.counted_select("snowflake", query))
+                    count_row = cur.fetchone()
+                    return SchemaDescription(
+                        columns=columns_from_dataframe(df),
+                        row_count=int(count_row[0]) if count_row else None,
+                        byte_count=None,
+                        sample_rows=sample_rows_from_dataframe(df),
+                    )
                 cur.execute(f"{query} LIMIT {int(sample_rows)}")
                 df = cur.fetch_pandas_all()
                 cur.execute(f"SELECT COUNT(*) AS c FROM ({query})")
@@ -158,6 +175,20 @@ class SnowflakeDriver(DatasourceDriver):
         try:
             cur = conn.cursor()
             try:
+                if config.get("query"):
+                    for stmt in sql_guard.session_guard_statements("snowflake"):
+                        cur.execute(stmt)
+                    cap = sql_guard.max_rows()
+                    cur.execute(
+                        sql_guard.limited_select("snowflake", _resolve_query(config), cap + 1)
+                    )
+                    df = cur.fetch_pandas_all()
+                    if len(df) > cap:
+                        raise sql_guard.RowCapExceededError(
+                            f"The query returns more than {cap:,} rows. Add a filter or "
+                            "aggregate it, or raise the server's sql_query_max_rows setting."
+                        )
+                    return df
                 cur.execute(_resolve_query(config))
                 return cur.fetch_pandas_all()
             finally:

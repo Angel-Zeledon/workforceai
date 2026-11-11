@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { AddDataDialog } from './AddDataDialog';
-import { formatForFile } from './addData.helpers';
+import { formatForFile, MAX_UPLOAD_BYTES } from './addData.helpers';
 
 const m = vi.hoisted(() => ({
   uploadCsv: vi.fn(),
@@ -19,6 +19,8 @@ const m = vi.hoisted(() => ({
   register: vi.fn(),
   secretsList: vi.fn(),
   secretsCreate: vi.fn(),
+  secretsDelete: vi.fn(),
+  connDelete: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -35,8 +37,9 @@ vi.mock('@/api/endpoints', () => ({
     tables: m.tables,
     preview: m.preview,
     registerAsDataSource: m.register,
+    delete: m.connDelete,
   },
-  secretsApi: { list: m.secretsList, create: m.secretsCreate },
+  secretsApi: { list: m.secretsList, create: m.secretsCreate, delete: m.secretsDelete },
 }));
 
 function axiosError(status: number, detail: string) {
@@ -71,6 +74,8 @@ beforeEach(() => {
   });
   m.list.mockResolvedValue([]);
   m.secretsList.mockResolvedValue([]);
+  m.secretsDelete.mockResolvedValue(undefined);
+  m.connDelete.mockResolvedValue(undefined);
 });
 
 describe('formatForFile', () => {
@@ -121,9 +126,12 @@ describe('Upload a file', () => {
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
   });
 
-  it('explains when the Excel extra is not installed', async () => {
+  it('explains when the Excel extra is not installed (real server message)', async () => {
     m.uploadExcel.mockRejectedValue(
-      axiosError(422, "Missing optional dependency 'openpyxl'"),
+      axiosError(
+        400,
+        "could not parse Excel file: Missing optional dependency 'openpyxl'.  Use pip or conda to install openpyxl.",
+      ),
     );
     renderDialog();
     const user = userEvent.setup();
@@ -132,6 +140,42 @@ describe('Upload a file', () => {
     expect(
       await screen.findByText(/Excel support isn't installed on this server/),
     ).toBeInTheDocument();
+  });
+
+  it('does not blame the server for a corrupt Excel file', async () => {
+    m.uploadExcel.mockRejectedValue(
+      axiosError(400, 'could not parse Excel file: File is not a zip file'),
+    );
+    renderDialog();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'b.xlsx'));
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByText(/File is not a zip file/)).toBeInTheDocument();
+    expect(screen.queryByText(/isn't installed/)).not.toBeInTheDocument();
+  });
+
+  it('explains a missing Parquet engine', async () => {
+    m.uploadParquet.mockRejectedValueOnce(
+      axiosError(
+        400,
+        "could not parse Parquet file: Unable to find a usable engine; tried using: 'pyarrow', 'fastparquet'.",
+      ),
+    );
+    renderDialog();
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText('Data file'), new File(['x'], 'c.parquet'));
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByText(/Parquet support isn't installed/)).toBeInTheDocument();
+  });
+
+  it('rejects a file over the server size limit before uploading', async () => {
+    renderDialog();
+    const big = new File(['x'], 'huge.csv');
+    Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+    await userEvent.setup().upload(screen.getByLabelText('Data file'), big);
+    expect(screen.getByText(/accepts files up to 64 MB/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
+    expect(m.uploadCsv).not.toHaveBeenCalled();
   });
 
   it('shows the server size-limit message', async () => {
@@ -145,11 +189,9 @@ describe('Upload a file', () => {
 });
 
 describe('Connect a database', () => {
-  async function openDatabaseTab() {
-    const user = userEvent.setup();
+  function openDatabaseTab() {
     renderDialog();
-    await user.click(screen.getByRole('radio', { name: 'Connect a database' }));
-    return user;
+    fireEvent.click(screen.getByRole('radio', { name: 'Connect a database' }));
   }
 
   it('lists connectors with an Experimental badge and hides file kinds', async () => {
@@ -175,12 +217,12 @@ describe('Connect a database', () => {
     });
     m.register.mockResolvedValue({ id: 'ds-9' });
 
-    const user = await openDatabaseTab();
-    await user.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
-    await user.type(screen.getByLabelText('Connection name'), 'warehouse');
-    await user.type(screen.getByLabelText('Host'), 'db.local');
-    await user.type(screen.getByLabelText('Password'), 'hunter2');
-    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(screen.getByLabelText('Connection name'), { target: { value: 'warehouse' } });
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'db.local' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hunter2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
 
     expect(await screen.findByText('Connection works')).toBeInTheDocument();
     expect(m.secretsCreate).toHaveBeenCalledWith('ws-1', expect.objectContaining({ value: 'hunter2' }));
@@ -195,12 +237,12 @@ describe('Connect a database', () => {
     );
     expect(m.test).toHaveBeenCalledWith('ws-1', 'conn-1');
 
-    await user.selectOptions(await screen.findByLabelText('Table'), 'public.orders');
-    await user.click(screen.getByRole('button', { name: 'Preview rows' }));
+    fireEvent.change(await screen.findByLabelText('Table'), { target: { value: 'public.orders' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview rows' }));
     expect(await screen.findByText('7')).toBeInTheDocument();
     expect(m.preview).toHaveBeenCalledWith('ws-1', 'conn-1', { table: 'public.orders', limit: 10 });
 
-    await user.click(screen.getByRole('button', { name: 'Add data source' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add data source' }));
     await waitFor(() =>
       expect(m.register).toHaveBeenCalledWith('ws-1', {
         connection_id: 'conn-1',
@@ -208,15 +250,15 @@ describe('Connect a database', () => {
         name: undefined,
       }),
     );
-  }, 20000);
+  });
 
   it('shows a failed connection test and blocks registration', async () => {
     m.list.mockResolvedValue([{ id: 'conn-2', name: 'old', kind: 'postgres' }]);
     m.test.mockResolvedValue({ ok: false, error: 'password authentication failed' });
-    const user = await openDatabaseTab();
-    await user.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
-    await user.selectOptions(await screen.findByLabelText('Connection'), 'conn-2');
-    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(await screen.findByLabelText('Connection'), { target: { value: 'conn-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('password authentication failed');
     expect(screen.getByRole('button', { name: 'Add data source' })).toBeDisabled();
     expect(m.create).not.toHaveBeenCalled();
@@ -227,13 +269,13 @@ describe('Connect a database', () => {
     m.test.mockResolvedValue({ ok: true, error: null });
     m.tables.mockResolvedValue({ connection_id: 'conn-2', kind: 'postgres', tables: [] });
     m.register.mockResolvedValue({ id: 'ds-1' });
-    const user = await openDatabaseTab();
-    await user.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
-    await user.selectOptions(await screen.findByLabelText('Connection'), 'conn-2');
-    await user.click(screen.getByRole('button', { name: 'Test connection' }));
-    await user.click(await screen.findByRole('radio', { name: 'SQL query' }));
-    await user.type(screen.getByLabelText('SQL query'), 'SELECT 1');
-    await user.click(screen.getByRole('button', { name: 'Add data source' }));
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(await screen.findByLabelText('Connection'), { target: { value: 'conn-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'SQL query' }));
+    fireEvent.change(screen.getByLabelText('SQL query'), { target: { value: 'SELECT 1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add data source' }));
     await waitFor(() =>
       expect(m.register).toHaveBeenCalledWith('ws-1', {
         connection_id: 'conn-2',
@@ -241,5 +283,69 @@ describe('Connect a database', () => {
         name: undefined,
       }),
     );
+  });
+
+  it('removes the secret and connection when the test fails, and does not stack on retry', async () => {
+    m.secretsCreate.mockResolvedValue({ id: 'sec-1' });
+    m.create.mockResolvedValue({ id: 'conn-1' });
+    m.test.mockResolvedValue({ ok: false, error: 'Authentication failed.' });
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(screen.getByLabelText('Connection name'), { target: { value: 'w' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Authentication failed.');
+    await waitFor(() => expect(m.connDelete).toHaveBeenCalledWith('ws-1', 'conn-1'));
+    expect(m.secretsDelete).toHaveBeenCalledWith('ws-1', 'sec-1');
+
+    // Retry: the failed attempt was cleaned up, so a new one starts from scratch.
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() => expect(m.connDelete).toHaveBeenCalledTimes(2));
+    expect(m.secretsDelete).toHaveBeenCalledTimes(2);
+  });
+
+  it('cleans up the secret when creating the connection fails', async () => {
+    m.secretsCreate.mockResolvedValue({ id: 'sec-9' });
+    m.create.mockRejectedValue(axiosError(400, 'bad config'));
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(screen.getByLabelText('Connection name'), { target: { value: 'w' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('bad config');
+    expect(m.secretsDelete).toHaveBeenCalledWith('ws-1', 'sec-9');
+    expect(m.connDelete).not.toHaveBeenCalled();
+  });
+
+  it('offers an optional service-account key for BigQuery', async () => {
+    m.kinds.mockResolvedValue({
+      kinds: ['bigquery'],
+      catalogue: [{ kind: 'bigquery', maturity: 'experimental' }],
+    });
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /bigquery/i }));
+    expect(screen.getByLabelText(/Service-account key/)).toBeInTheDocument();
+    expect(screen.getByText(/server's own Google credentials/)).toBeInTheDocument();
+  });
+
+  it('keeps duplicate preview column names as separate columns', async () => {
+    m.list.mockResolvedValue([{ id: 'conn-2', name: 'old', kind: 'postgres' }]);
+    m.test.mockResolvedValue({ ok: true, error: null });
+    m.tables.mockResolvedValue({ connection_id: 'conn-2', kind: 'postgres', tables: ['t'] });
+    m.preview.mockResolvedValue({
+      columns: [
+        { name: 'id', dtype: 'int64' },
+        { name: 'id', dtype: 'int64' },
+      ],
+      row_count: 1,
+      sample_rows: [{ id: 5 }],
+    });
+    openDatabaseTab();
+    fireEvent.click(await screen.findByRole('button', { name: /PostgreSQL/ }));
+    fireEvent.change(await screen.findByLabelText('Connection'), { target: { value: 'conn-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    fireEvent.change(await screen.findByLabelText('Table'), { target: { value: 't' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview rows' }));
+    expect(await screen.findAllByRole('columnheader')).toHaveLength(2);
   });
 });

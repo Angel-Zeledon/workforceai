@@ -76,9 +76,24 @@ export function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind;
 }
 
-/** Kinds that authenticate with a password / token secret. */
+/** Kinds that authenticate with a stored secret. */
 export function kindUsesSecret(kind: string): boolean {
-  return kind !== 'http' && kind !== 'csv_upload' && kind !== 'bigquery';
+  return kind !== 'http' && kind !== 'csv_upload';
+}
+
+/** BigQuery's secret is a service-account JSON key and is optional: without
+ *  one the server falls back to its own Google credentials. */
+export function secretIsOptional(kind: string): boolean {
+  return kind === 'bigquery';
+}
+
+export function secretLabel(kind: string): string {
+  return kind === 'bigquery' ? 'Service-account key (JSON)' : 'Password';
+}
+
+/** Secret `kind` stored for a new credential of this connector. */
+export function secretKindFor(kind: string): string {
+  return kind === 'bigquery' ? 'opaque' : 'db_password';
 }
 
 export function useMaturity(): (kind: string) => string | undefined {

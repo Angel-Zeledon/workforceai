@@ -20,6 +20,7 @@ import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
 import {
   buildConnectionConfig,
   kindLabel,
+  secretKindFor,
   useMaturity,
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
@@ -389,20 +390,28 @@ function NewConnectionDialog({
   const save = useMutation({
     mutationFn: async () => {
       let sid = secretId;
+      let createdSecret: string | null = null;
       if (!sid && newPassword) {
         const secret = await secretsApi.create(wsId, {
-          name: `${name.trim()}-password`,
+          name: `${name.trim()}-credentials`,
           value: newPassword,
-          kind: 'db_password',
+          kind: secretKindFor(kind),
         });
         sid = secret.id;
+        createdSecret = secret.id;
       }
-      return connectionsApi.create(wsId, {
-        name: name.trim(),
-        kind,
-        config: buildConnectionConfig(kind, values),
-        secret_id: sid || undefined,
-      });
+      try {
+        return await connectionsApi.create(wsId, {
+          name: name.trim(),
+          kind,
+          config: buildConnectionConfig(kind, values),
+          secret_id: sid || undefined,
+        });
+      } catch (err) {
+        // Don't leave an orphan secret behind; a retry would stack duplicates.
+        if (createdSecret) await secretsApi.delete(wsId, createdSecret).catch(() => undefined);
+        throw err;
+      }
     },
     onSuccess: () => {
       setName('');

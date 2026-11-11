@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
     quote_userinfo,
@@ -35,6 +36,7 @@ from pycaret_server.datasources.base import (
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
@@ -70,7 +72,7 @@ def _quote_ident(name: str) -> str:
 
 
 def _resolve_query(config: dict[str, Any]) -> str:
-    q = config.get("query")
+    q = resolve_user_query(config, "oracle")
     if q:
         return q
     table = config.get("table")
@@ -147,6 +149,20 @@ class OracleDriver(DatasourceDriver):
 
         eng = create_engine(_build_url(config, secret_value))
         query = _resolve_query(config)
+        if config.get("query"):
+            guarded = create_engine(
+                _build_url(config, secret_value), connect_args=sql_guard.connect_args("oracle")
+            )
+            cols, rows, total = sql_guard.fetch_query_rows(
+                guarded, "oracle", query, limit=int(sample_rows), with_count=True
+            )
+            qdf = sql_guard.frame_from_rows(cols, rows)
+            return SchemaDescription(
+                columns=columns_from_dataframe(qdf),
+                row_count=total,
+                byte_count=None,
+                sample_rows=sample_rows_from_dataframe(qdf),
+            )
         with eng.connect() as conn:
             df = pd.read_sql(_paginate(query, sample_rows), conn)
             count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) src", conn)
@@ -166,6 +182,11 @@ class OracleDriver(DatasourceDriver):
         import pandas as pd
         from sqlalchemy import create_engine
 
+        if config.get("query"):
+            guarded = create_engine(
+                _build_url(config, secret_value), connect_args=sql_guard.connect_args("oracle")
+            )
+            return sql_guard.read_capped_frame(guarded, "oracle", _resolve_query(config))
         eng = create_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)

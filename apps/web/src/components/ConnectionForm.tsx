@@ -10,7 +10,12 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
-import { KIND_SCHEMAS, kindUsesSecret } from './connectionForm.helpers';
+import {
+  KIND_SCHEMAS,
+  kindUsesSecret,
+  secretIsOptional,
+  secretLabel,
+} from './connectionForm.helpers';
 
 /** Pill shown next to connector kinds that have not been proven against the
  *  real service. Renders nothing for stable kinds. */
@@ -55,10 +60,13 @@ export function ConnectionFields({
   });
   const secretOptions = useMemo(
     () => [
-      { value: '', label: 'New password (stored encrypted)' },
+      {
+        value: '',
+        label: secretIsOptional(kind) ? 'None / add a new key' : 'Add a new password',
+      },
       ...(secrets.data ?? []).map((s) => ({ value: s.id, label: s.name })),
     ],
-    [secrets.data],
+    [secrets.data, kind],
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
 
@@ -90,17 +98,32 @@ export function ConnectionFields({
           {!secretId && (
             <div>
               <label className="field" htmlFor="connection-password">
-                Password
+                {secretLabel(kind)}
+                {secretIsOptional(kind) ? ' (optional)' : ''}
               </label>
-              <input
-                id="connection-password"
-                className="input w-full"
-                type="password"
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => onNewPasswordChange(e.target.value)}
-              />
+              {kind === 'bigquery' ? (
+                <textarea
+                  id="connection-password"
+                  className="input w-full font-mono text-xs"
+                  rows={4}
+                  value={newPassword}
+                  onChange={(e) => onNewPasswordChange(e.target.value)}
+                  placeholder='{"type": "service_account", ...}'
+                />
+              ) : (
+                <input
+                  id="connection-password"
+                  className="input w-full"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => onNewPasswordChange(e.target.value)}
+                />
+              )}
               <span className="mt-1 block text-xs text-ink-500">
+                {secretIsOptional(kind)
+                  ? "Leave empty to use the server's own Google credentials. "
+                  : ''}
                 Saved as an encrypted workspace secret; it is never shown again.
               </span>
             </div>
