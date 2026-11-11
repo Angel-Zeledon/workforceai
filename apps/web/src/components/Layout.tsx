@@ -90,7 +90,7 @@ export function Layout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex bg-ink-50 dark:bg-ink-950">
+    <div className="min-h-screen flex bg-[#f7f7f8] dark:bg-ink-950">
       {/* ─── Sidebar ─────────────────────────────────────────────── */}
       {/* h-screen sticky top-0 → sidebar always exactly matches the
           viewport height and stays put when main content scrolls.

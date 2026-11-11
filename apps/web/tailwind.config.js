@@ -25,19 +25,19 @@ export default {
           900: '#18181b', // sharpest text (rare; usually 800 is enough)
           950: '#09090b', // logo / max contrast brand surfaces
         },
-        // Brand accent — teal. The same hue used in the docs site so the
-        // marketing surface and the app feel like one product.
+        // Brand accent: Tailwind `blue` scale. accent-600 is the primary action colour.
         accent: {
-          50:  '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6', // primary accent
-          600: '#0d9488', // hover / pressed
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#134e4a',
+          50:  '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#3b82f6',
+          600: '#2563eb', // primary action
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+          950: '#172554',
         },
         success: {
           50:  '#ecfdf5',
@@ -56,23 +56,11 @@ export default {
         },
       },
       fontFamily: {
-        sans: [
-          'Inter',
-          'ui-sans-serif',
-          'system-ui',
-          '-apple-system',
-          'Segoe UI',
-          'Roboto',
-          'sans-serif',
-        ],
-        mono: [
-          'JetBrains Mono',
-          'ui-monospace',
-          'SFMono-Regular',
-          'Menlo',
-          'Consolas',
-          'monospace',
-        ],
+        sans: ['"Geist Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"Geist Mono Variable"', 'ui-monospace', 'monospace'],
+      },
+      backgroundImage: {
+        brand: 'linear-gradient(135deg, #2563eb, #06b6d4)',
       },
       maxWidth: {
         form: '32rem',
