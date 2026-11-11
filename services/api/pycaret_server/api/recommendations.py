@@ -90,11 +90,22 @@ def get_recommendations(
     ``target_column`` always wins over the resolved one; when nothing
     resolves, behavior is exactly what it was before.
     """
-    profile = data_sources.dataset_profile(data_source_id, user, db, sample_rows=sample_rows)
     # ``is not None`` (not truthiness): an explicit empty string stays a
     # caller-chosen no-op rather than silently opting into resolution.
     effective_target = (
         target_column if target_column is not None else _resolve_target_column(db, data_source_id)
+    )
+    # Resolved first, then forwarded, so the profile behind these
+    # recommendations is the *same* target-aware profile the Data screen
+    # shows — one resolution, one cache entry, no chance of the
+    # leakage warnings and the recommended steps disagreeing about
+    # which column is the label.
+    profile = data_sources.dataset_profile(
+        data_source_id,
+        user,
+        db,
+        sample_rows=sample_rows,
+        target_column=effective_target,
     )
     recommendations = recommend_steps(profile, target_column=effective_target)
     return RecommendationResponse(

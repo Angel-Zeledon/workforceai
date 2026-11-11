@@ -75,13 +75,16 @@ def _registrable_kinds() -> set[str]:
     return set(list_kinds()) - _UPLOAD_KINDS
 
 
-# Profile cache: ``{data_source_id: (mtime_ns, size, sample_rows, payload)}``.
+# Profile cache: ``{data_source_id: (stamp, sample_rows, target, payload)}``.
 # Process-local; that's fine for now since the dev server runs in-process and
-# the prod deploy is single-worker. When file mtime/size or requested
-# ``sample_rows`` changes we recompute. Keeps the EDA dashboard instant on
-# repeat loads of the same dataset.
-# Tuple layout supports both CSV (mtime_ns, size, sample_rows, payload)
-# and remote drivers ("remote" sentinel, sample_rows, None, payload).
+# the prod deploy is single-worker. When the file's (mtime_ns, size), the
+# requested ``sample_rows`` or the resolved target changes we recompute.
+# Keeps the EDA dashboard instant on repeat loads of the same dataset.
+# ``stamp`` is ``(mtime_ns, size)`` for uploads and the ``"remote"`` sentinel
+# for driver-backed sources, which have no file to stat. The target is part of
+# the key because it changes the payload — leakage, class balance, the quality
+# score and the suggested task are all target-dependent, so a profile computed
+# without one must not be served to a caller that supplied one.
 _PROFILE_CACHE: dict[str, tuple] = {}
 _PROFILE_CACHE_LOCK = threading.Lock()
 
@@ -489,21 +492,36 @@ def dataset_profile(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     sample_rows: int = 10,
+    target_column: str | None = None,
 ) -> dict:
     """Return a rich one-shot profile of the dataset.
 
     Drives the EDA dashboard. Single endpoint so the dashboard renders
     without a chain of round-trips:
 
-    - shape, memory, duplicate count, total + per-column missing
+    - shape, memory, duplicate rows *and duplicate columns*, total +
+      per-column missing
     - per-column profile: dtype + kind (numeric / categorical / datetime /
       boolean / text), missing %, unique, cardinality, stats (numeric:
       min/max/mean/median/std/skew/kurtosis/q1/q3/zeros%/IQR-outliers),
       30-bin histogram (numeric), top-10 value counts (categorical)
-    - Pearson correlation matrix between numeric columns
+    - Pearson correlation matrix between numeric columns, *thresholded*
+      at the engine's ``HIGH_CORRELATION_THRESHOLD``
+    - target-aware signals: per-feature leakage scores, class balance
+    - a weighted dataset quality score with its own arithmetic attached
+    - a deterministic ``suggested_task`` with a stated reason
     - heuristic warnings (constant, ID-like, high cardinality, lots of
-      missing)
+      missing, duplicate columns, outliers, leakage, class imbalance)
     - small head sample for the Sample tab
+
+    ``target_column`` names the supervised label. When it is not
+    supplied the server resolves it from the Experiments already bound
+    to this DataSource (``recommendations._resolve_target_column`` —
+    reused rather than re-derived, and deliberately conservative: it
+    returns a name only when every supervised Experiment agrees). The
+    target is **never** inferred from column names
+    (``docs/revamp/DECISIONS.md``:94). Without a target the
+    target-dependent signals are omitted rather than guessed.
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
@@ -511,6 +529,17 @@ def dataset_profile(
     _require_access(user, db, ds.workspace_id)
     sample_rows = max(1, min(sample_rows, 50))
     cfg = ds.config or {}
+
+    # Imported here rather than at module scope: recommendations.py
+    # imports this module, so a top-level import would be circular.
+    from pycaret_server.api.recommendations import _resolve_target_column
+
+    # ``is not None`` (not truthiness), matching the recommendations
+    # route: an explicit empty string is a caller-chosen "no target",
+    # not a request to go looking for one.
+    target = (
+        target_column if target_column is not None else _resolve_target_column(db, data_source_id)
+    ) or None
 
     # CSV upload path keeps its fast stat cache; remote drivers
     # fall back to a (data_source_id, sample_rows) cache that the user
@@ -523,15 +552,9 @@ def dataset_profile(
                 status.HTTP_410_GONE,
                 "uploaded file no longer exists in storage",
             )
-        mtime_ns, size = stamp
         with _PROFILE_CACHE_LOCK:
             cached = _PROFILE_CACHE.get(data_source_id)
-        if (
-            cached is not None
-            and cached[0] == mtime_ns
-            and cached[1] == size
-            and cached[2] == sample_rows
-        ):
+        if cached is not None and cached[:3] == (stamp, sample_rows, target):
             return cached[3]
 
         try:
@@ -541,9 +564,9 @@ def dataset_profile(
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
 
-        payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name)
+        payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
         with _PROFILE_CACHE_LOCK:
-            _PROFILE_CACHE[data_source_id] = (mtime_ns, size, sample_rows, payload)
+            _PROFILE_CACHE[data_source_id] = (stamp, sample_rows, target, payload)
         return payload
 
     # Driver-backed source (postgres, http, …) — go through the
@@ -555,7 +578,7 @@ def dataset_profile(
 
     with _PROFILE_CACHE_LOCK:
         cached = _PROFILE_CACHE.get(data_source_id)
-    if cached is not None and cached[0] == "remote" and cached[1] == sample_rows:
+    if cached is not None and cached[:3] == ("remote", sample_rows, target):
         return cached[3]
 
     try:
@@ -586,20 +609,34 @@ def dataset_profile(
             "data source returned no rows — nothing to profile",
         )
 
-    payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name)
+    payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
     with _PROFILE_CACHE_LOCK:
-        # ("remote", sample_rows) sentinel keeps remote entries from
-        # being invalidated by a CSV upload's mtime check.
-        _PROFILE_CACHE[data_source_id] = ("remote", sample_rows, None, payload)
+        # The "remote" sentinel keeps remote entries from being
+        # invalidated by a CSV upload's mtime check.
+        _PROFILE_CACHE[data_source_id] = ("remote", sample_rows, target, payload)
     return payload
 
 
-def _compute_dataset_profile(df, *, sample_rows: int = 10, name: str | None = None) -> dict:
+def _compute_dataset_profile(
+    df,
+    *,
+    sample_rows: int = 10,
+    name: str | None = None,
+    target: str | None = None,
+) -> dict:
     """Pure pandas profile — no engine deps so unit tests can hit it cheap.
 
     Kept intentionally JSON-safe; numpy scalars are coerced to floats and
     NaNs are replaced with ``None`` so the response serialises cleanly
     without ``allow_nan`` games.
+
+    ``target`` names the supervised label when one is known. It unlocks
+    the signals that are meaningless without it — per-feature leakage,
+    class balance, and the classification/regression half of
+    ``suggested_task`` — and is the reason this function takes a target
+    at all: without one it structurally could not detect leakage, which
+    is the single mistake this product's user cannot catch unaided. The
+    caller resolves the name; nothing here guesses it.
     """
     import math
 
@@ -806,6 +843,49 @@ def _compute_dataset_profile(df, *, sample_rows: int = 10, name: str | None = No
             }
         )
 
+    # ── Deterministic quality signals (no LLM, no API key) ──────────
+    #
+    # Everything below lives in ``profile_signals`` as pure functions so
+    # each rule is unit-testable without an upload or a database. See
+    # that module for the thresholds and why each one is what it is.
+    from pycaret_server.api import profile_signals as sig
+
+    effective_target = target if (target and target in set(map(str, df.columns))) else None
+
+    duplicate_column_sets = sig.duplicate_column_groups(df)
+    warnings.extend(sig.duplicate_column_warnings(duplicate_column_sets))
+
+    correlation_warnings = sig.high_correlation_warnings(columns, correlations, effective_target)
+    warnings.extend(correlation_warnings)
+
+    outlier_warns = sig.outlier_warnings(columns, n_rows)
+    warnings.extend(outlier_warns)
+
+    leakage_scores, leakage_warns, leakage_meta = sig.leakage_signals_with_meta(
+        df, columns, effective_target
+    )
+    warnings.extend(leakage_warns)
+
+    balance, balance_warns = sig.class_balance(df, columns, effective_target)
+    warnings.extend(balance_warns)
+
+    suggested_task = sig.suggest_task(df, columns, effective_target)
+
+    quality = sig.quality_score(
+        n_rows=n_rows,
+        n_cols=n_cols,
+        missing_pct=total_missing / cells,
+        duplicate_rows=duplicates,
+        duplicate_column_count=sum(len(g) - 1 for g in duplicate_column_sets),
+        uninformative_columns=sum(1 for c in columns if c["is_constant"] or c["is_id_like"]),
+        outlier_column_count=len(outlier_warns),
+        numeric_column_count=type_counts.get("numeric", 0),
+        high_correlation_pairs=len(correlation_warnings),
+        imbalance_ratio=(balance or {}).get("imbalance_ratio"),
+        leakage_flagged=len(leakage_warns),
+        has_target=effective_target is not None,
+    )
+
     # Head sample for the Sample tab.
     try:
         sample = df.head(sample_rows).copy()
@@ -827,6 +907,20 @@ def _compute_dataset_profile(df, *, sample_rows: int = 10, name: str | None = No
         "correlations": correlations,
         "warnings": warnings,
         "sample": sample_records,
+        # ── target-aware + roll-up signals (additive; every pre-existing
+        # key above is untouched, so existing consumers keep working) ──
+        "target": effective_target,
+        "duplicate_columns": duplicate_column_sets,
+        "leakage": {
+            "target": effective_target,
+            "scores": leakage_scores,
+            "suspicious_threshold": sig.LEAKAGE_SUSPICIOUS_THRESHOLD,
+            "flagged": [w["column"] for w in leakage_warns],
+            "sampling": leakage_meta,
+        },
+        "class_balance": balance,
+        "quality": quality,
+        "suggested_task": suggested_task,
     }
 
 
