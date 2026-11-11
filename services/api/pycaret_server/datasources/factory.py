@@ -35,6 +35,22 @@ def list_kinds() -> list[str]:
     return sorted(_REGISTRY)
 
 
+# Honest maturity labels. "stable" means exercised against a real backend (or a
+# real file) in CI; everything else is "experimental" — implemented against the
+# vendor's documented API or a SQLite stand-in, never against the real service.
+_STABLE_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"})
+
+
+def maturity(kind: str) -> str:
+    """Return ``"stable"`` or ``"experimental"`` for a driver kind."""
+    return "stable" if kind in _STABLE_KINDS else "experimental"
+
+
+def catalogue() -> list[dict[str, str]]:
+    """Registered kinds with their maturity label, sorted by kind."""
+    return [{"kind": k, "maturity": maturity(k)} for k in list_kinds()]
+
+
 # Built-in drivers register on import.
 def _bootstrap() -> None:
     from pycaret_server.datasources.bigquery_driver import BigQueryDriver

@@ -170,7 +170,7 @@ def test_design_experiment_rejects_non_csv(client: TestClient) -> None:
     s3 = client.post(
         f"/api/v1/workspaces/{ws}/data-sources",
         headers=_auth(tokens),
-        json={"name": "b", "kind": "s3", "config": {"bucket": "x", "key": "y"}},
+        json={"name": "b", "kind": "http", "config": {"url": "https://example.invalid/x"}},
     ).json()
     r = client.post(
         "/api/v1/llm/design-experiment",

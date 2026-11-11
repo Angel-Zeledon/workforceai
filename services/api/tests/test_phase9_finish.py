@@ -179,14 +179,14 @@ def test_register_s3_connector(client: TestClient) -> None:
         f"/api/v1/workspaces/{ws_id}/data-sources",
         headers=headers,
         json={
-            "name": "churn-s3",
-            "kind": "s3",
-            "config": {"bucket": "example", "key": "churn.csv", "region": "us-east-1"},
+            "name": "churn-db",
+            "kind": "postgres",
+            "config": {"host": "db.example", "database": "churn", "table": "customers"},
         },
     )
     assert r.status_code == 201
-    assert r.json()["kind"] == "s3"
-    assert r.json()["config"]["bucket"] == "example"
+    assert r.json()["kind"] == "postgres"
+    assert r.json()["config"]["database"] == "churn"
 
     # csv_upload is forbidden on this endpoint
     bad = client.post(
