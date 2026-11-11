@@ -22,6 +22,7 @@ import {
   Key,
   KeyRound,
   Layers,
+  Menu,
   LayoutDashboard,
   LayoutGrid,
   LayoutTemplate,
@@ -40,12 +41,16 @@ import {
   UserCog,
   Users,
   Webhook,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useUIPrefs, type Theme } from '@/state/uiPrefs';
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
 
 /**
  * Authenticated app shell — slim 56px icon rail + content pane.
@@ -119,6 +124,9 @@ export function Layout() {
   };
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const userBtnRef = useRef<HTMLButtonElement>(null);
+  const navGroups = buildNavGroups(activeWsId, !!user?.is_superuser);
 
   return (
     <div className="min-h-screen flex bg-[#f7f7f8] dark:bg-ink-950">
@@ -143,132 +151,13 @@ export function Layout() {
           aria-label="Main"
           className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover-only flex flex-col items-center gap-1.5 pb-3"
         >
-          {!activeWsId && (
-            <RailLink to="/" exact icon={House} label="Workspaces" />
-          )}
-
-          {activeWsId && (
-            <>
-              {/* Build — the create / ingest surface */}
-              <RailGroup>
-                <RailLink
-                  to={`/workspaces/${activeWsId}/home`}
-                  icon={LayoutDashboard}
-                  label="Dashboard"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}`}
-                  exact
-                  icon={Folder}
-                  label="Projects"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/datasets`}
-                  icon={Database}
-                  label="Datasets"
-                />
-              </RailGroup>
-
-              {/* Models — registry → deployment → post-deploy ops. */}
-              <RailGroup>
-                <RailLink
-                  to={`/workspaces/${activeWsId}/models`}
-                  icon={Boxes}
-                  label="Model registry"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/deployments`}
-                  icon={Rocket}
-                  label="Deployments"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/monitoring`}
-                  icon={Activity}
-                  label="Monitoring"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/drift`}
-                  icon={TrendingUp}
-                  label="Drift"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/lineage`}
-                  icon={Network}
-                  label="Lineage"
-                />
-              </RailGroup>
-
-              {/* Automation — recurring jobs, gates, notifications, recipes. */}
-              <RailGroup>
-                <RailLink
-                  to={`/workspaces/${activeWsId}/approvals`}
-                  icon={CircleCheck}
-                  label="Approvals"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/schedules`}
-                  icon={Clock}
-                  label="Schedules"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/templates`}
-                  icon={LayoutTemplate}
-                  label="Templates"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/webhooks`}
-                  icon={Webhook}
-                  label="Webhooks"
-                />
-              </RailGroup>
-
-              {/* Settings — workspace configuration. */}
-              <RailGroup>
-                <RailLink
-                  to={`/workspaces/${activeWsId}/connections`}
-                  icon={Plug}
-                  label="Connections"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/secrets`}
-                  icon={KeyRound}
-                  label="Secrets"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/git`}
-                  icon={GitBranch}
-                  label="Git"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/llm`}
-                  icon={Sparkles}
-                  label="LLM"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/members`}
-                  icon={Users}
-                  label="Members"
-                />
-                <RailLink
-                  to={`/workspaces/${activeWsId}/admin`}
-                  icon={ShieldCheck}
-                  label="Admin"
-                />
-              </RailGroup>
-            </>
-          )}
-
-          {/* Account */}
-          <RailGroup last>
-            <RailLink to="/account/api-keys" icon={Key} label="API keys" />
-            {user?.is_superuser && (
-              <>
-                <RailLink to="/admin/users" icon={UserCog} label="Platform users" />
-                <RailLink to="/admin/audit" icon={ScrollText} label="Audit log" />
-                <RailLink to="/admin/queues" icon={Layers} label="Queues & workers" />
-              </>
-            )}
-          </RailGroup>
+          {navGroups.map((g, gi) => (
+            <RailGroup key={gi} last={gi === navGroups.length - 1}>
+              {g.map((d) => (
+                <RailLink key={d.to} {...d} />
+              ))}
+            </RailGroup>
+          ))}
         </nav>
 
         {/* User menu — bottom anchor */}
@@ -276,10 +165,11 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setUserMenuOpen((v) => !v)}
-            className="h-9 w-9 rounded-[10px] flex items-center justify-center hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors"
+            ref={userBtnRef}
+            className={`h-9 w-9 rounded-[10px] flex items-center justify-center hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${FOCUS_RING}`}
             title={user?.email ?? 'Account'}
             aria-label="Account menu"
-            aria-haspopup="menu"
+            aria-haspopup="true"
             aria-expanded={userMenuOpen}
           >
             <span className="h-7 w-7 rounded-full bg-accent-600 text-white text-xs font-semibold flex items-center justify-center">
@@ -290,7 +180,10 @@ export function Layout() {
           {userMenuOpen && (
             <UserMenu
               user={user}
-              onClose={() => setUserMenuOpen(false)}
+              onClose={() => {
+                setUserMenuOpen(false);
+                userBtnRef.current?.focus();
+              }}
               onLogout={logout}
             />
           )}
@@ -301,7 +194,15 @@ export function Layout() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Slim top bar */}
         <header className="h-14 flex items-center justify-between px-6 border-b border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shrink-0">
-          <div className="md:hidden flex items-center gap-2 text-ink-900 dark:text-ink-50 font-semibold">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open navigation"
+            className={`md:hidden -ml-2 mr-2 h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+          >
+            <Menu size={18} aria-hidden />
+          </button>
+          <div className="md:hidden flex items-center gap-2 text-ink-900 dark:text-ink-50 font-semibold mr-auto">
             <span
               aria-hidden
               className="block h-6 w-6 rounded-[7px]"
@@ -340,10 +241,77 @@ export function Layout() {
         </main>
       </div>
 
+      {drawerOpen && (
+        <MobileDrawer groups={navGroups} onClose={() => setDrawerOpen(false)} />
+      )}
+
       <CommandPalette wsId={activeWsId} />
       <AIAdvisorWidget />
     </div>
   );
+}
+
+// ─── Destinations ─────────────────────────────────────────────────
+
+interface Destination {
+  to: string;
+  exact?: boolean;
+  icon: LucideIcon;
+  label: string;
+}
+
+/** Single source of truth for the rail and the mobile drawer. */
+function buildNavGroups(
+  ws: string | undefined,
+  isSuperuser: boolean,
+): Destination[][] {
+  const groups: Destination[][] = [];
+  if (!ws) {
+    groups.push([{ to: '/', exact: true, icon: House, label: 'Workspaces' }]);
+  } else {
+    const w = `/workspaces/${ws}`;
+    groups.push([
+      { to: `${w}/home`, icon: LayoutDashboard, label: 'Dashboard' },
+      { to: w, exact: true, icon: Folder, label: 'Projects' },
+      { to: `${w}/datasets`, icon: Database, label: 'Datasets' },
+    ]);
+    // Models: registry -> deployment -> post-deploy ops.
+    groups.push([
+      { to: `${w}/models`, icon: Boxes, label: 'Model registry' },
+      { to: `${w}/deployments`, icon: Rocket, label: 'Deployments' },
+      { to: `${w}/monitoring`, icon: Activity, label: 'Monitoring' },
+      { to: `${w}/drift`, icon: TrendingUp, label: 'Drift' },
+      { to: `${w}/lineage`, icon: Network, label: 'Lineage' },
+    ]);
+    // Automation: recurring jobs, gates, notifications, recipes.
+    groups.push([
+      { to: `${w}/approvals`, icon: CircleCheck, label: 'Approvals' },
+      { to: `${w}/schedules`, icon: Clock, label: 'Schedules' },
+      { to: `${w}/templates`, icon: LayoutTemplate, label: 'Templates' },
+      { to: `${w}/webhooks`, icon: Webhook, label: 'Webhooks' },
+    ]);
+    // Settings: workspace configuration.
+    groups.push([
+      { to: `${w}/connections`, icon: Plug, label: 'Connections' },
+      { to: `${w}/secrets`, icon: KeyRound, label: 'Secrets' },
+      { to: `${w}/git`, icon: GitBranch, label: 'Git' },
+      { to: `${w}/llm`, icon: Sparkles, label: 'LLM' },
+      { to: `${w}/members`, icon: Users, label: 'Members' },
+      { to: `${w}/admin`, icon: ShieldCheck, label: 'Admin' },
+    ]);
+  }
+  const account: Destination[] = [
+    { to: '/account/api-keys', icon: Key, label: 'API keys' },
+  ];
+  if (isSuperuser) {
+    account.push(
+      { to: '/admin/users', icon: UserCog, label: 'Platform users' },
+      { to: '/admin/audit', icon: ScrollText, label: 'Audit log' },
+      { to: '/admin/queues', icon: Layers, label: 'Queues & workers' },
+    );
+  }
+  groups.push(account);
+  return groups;
 }
 
 // ─── Workspace switcher ───────────────────────────────────────────
@@ -472,13 +440,14 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
 
 // ─── User menu popover ────────────────────────────────────────────
 
-const THEME_OPTIONS: { value: Theme; label: ReactNode; title: string }[] = [
-  { value: 'light', label: <Sun size={14} aria-hidden className="mx-auto" />, title: 'Light' },
-  { value: 'dark', label: <Moon size={14} aria-hidden className="mx-auto" />, title: 'Dark' },
+const THEME_OPTIONS: { value: Theme; label: ReactNode; title: string; ariaLabel: string }[] = [
+  { value: 'light', label: <Sun size={14} aria-hidden className="mx-auto" />, title: 'Light', ariaLabel: 'Light' },
+  { value: 'dark', label: <Moon size={14} aria-hidden className="mx-auto" />, title: 'Dark', ariaLabel: 'Dark' },
   {
     value: 'system',
     label: <Monitor size={14} aria-hidden className="mx-auto" />,
     title: 'System',
+    ariaLabel: 'System',
   },
 ];
 
@@ -506,14 +475,22 @@ function UserMenu({
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
     setTimeout(() => document.addEventListener('click', onDoc), 0);
-    return () => document.removeEventListener('click', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [onClose]);
 
   return (
     <div
       ref={ref}
-      role="menu"
+      role="group"
+      aria-label="Account"
       className="absolute bottom-2 left-full ml-2 w-60 z-50 rounded-xl border border-[#ececef] dark:border-ink-800
                  bg-white dark:bg-ink-900 shadow-soft-3 py-1 text-sm"
     >
@@ -597,7 +574,7 @@ function RailLink({
       title={label}
       aria-label={label}
       className={({ isActive }) =>
-        `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${
+        `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${FOCUS_RING} ${
           isActive
             ? 'bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400'
             : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50'
@@ -606,5 +583,121 @@ function RailLink({
     >
       <Icon size={18} strokeWidth={1.75} aria-hidden />
     </NavLink>
+  );
+}
+
+// ─── Mobile drawer ─────────────────────────────────────────────────
+
+function MobileDrawer({
+  groups,
+  onClose,
+}: {
+  groups: Destination[][];
+  onClose: () => void;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const first = useRef(true);
+
+  // Close after navigation (skip the initial mount).
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
+  // Escape closes, Tab is trapped, focus moves in on open and returns on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const f = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>('a[href], button'),
+      );
+      if (f.length === 0) return;
+      const firstEl = f[0]!;
+      const lastEl = f[f.length - 1]!;
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      opener?.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="md:hidden fixed inset-0 z-50" data-testid="mobile-drawer">
+      <div
+        className="absolute inset-0 bg-ink-950/40"
+        onClick={onClose}
+        aria-hidden
+        data-testid="drawer-backdrop"
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+        className="absolute inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col bg-white dark:bg-ink-900 border-r border-[#ececef] dark:border-ink-800 shadow-soft-3"
+      >
+        <div className="flex h-14 items-center justify-between px-4 border-b border-[#ececef] dark:border-ink-800 shrink-0">
+          <span className="font-semibold text-ink-900 dark:text-ink-50">PyCaret</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation"
+            className={`h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        <nav aria-label="Mobile" className="flex-1 overflow-y-auto p-2 space-y-2">
+          {groups.map((g, gi) => (
+            <div
+              key={gi}
+              className={`space-y-0.5 ${
+                gi < groups.length - 1
+                  ? 'pb-2 border-b border-ink-100 dark:border-ink-800/70'
+                  : ''
+              }`}
+            >
+              {g.map((d) => (
+                <NavLink
+                  key={d.to}
+                  to={d.to}
+                  end={d.exact}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${FOCUS_RING} ${
+                      isActive
+                        ? 'bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400'
+                        : 'text-ink-600 hover:bg-ink-100 dark:text-ink-400 dark:hover:bg-ink-800'
+                    }`
+                  }
+                >
+                  <d.icon size={18} strokeWidth={1.75} aria-hidden />
+                  <span className="truncate">{d.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </div>
+    </div>
   );
 }

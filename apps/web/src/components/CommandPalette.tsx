@@ -312,8 +312,10 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <ArrowUp size={12} aria-hidden />
             <ArrowDown size={12} aria-hidden />
+            <span className="sr-only">up/down</span>
             to navigate
             <CornerDownLeft size={12} aria-hidden style={{ marginLeft: 8 }} />
+            <span className="sr-only">enter</span>
             to select
             <span style={{ marginLeft: 8 }}>esc to close</span>
           </span>
