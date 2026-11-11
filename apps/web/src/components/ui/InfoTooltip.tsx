@@ -15,11 +15,14 @@ const MARGIN = 8;
 const CLOSE_DELAY_MS = 120;
 
 /**
- * Small circled "?" that explains something in a popover. Opens on hover and
- * keyboard focus, toggles on tap, closes on Escape / blur / outside tap, and
- * flips above or below (and clamps horizontally) to stay inside the viewport.
- * The popover renders in a portal so scrolling or overflow-hidden ancestors
- * never clip it.
+ * Small circled "?" that explains something in a popover.
+ *
+ * Mouse: opens on hover. Keyboard: opens on focus. Touch / pen: a tap toggles
+ * (hover and focus emulation that browsers fire around a tap are ignored, so
+ * the tap cannot open and immediately close it). Escape, blur, an outside tap,
+ * scrolling and resizing close it. It flips above or below and clamps
+ * horizontally to stay inside the viewport; the popover renders in a portal so
+ * overflow-hidden ancestors never clip it.
  */
 export function InfoTooltip({ label, children, className = '' }: InfoTooltipProps) {
   const id = useId();
@@ -28,7 +31,8 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastPointer = useRef<string>('mouse');
+  /** pointerType of the press in flight; null when the interaction is not a pointer press. */
+  const pressType = useRef<string | null>(null);
 
   const cancelClose = useCallback(() => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -67,18 +71,31 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hide();
+      if (e.key === 'Escape') {
+        // Do not let the same Escape also close a surrounding dialog.
+        e.stopPropagation();
+        hide();
+      }
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (buttonRef.current?.contains(target) || tipRef.current?.contains(target)) return;
       hide();
     };
-    document.addEventListener('keydown', onKey);
+    const onScroll = (e: Event) => {
+      // Scrolling inside the tooltip itself must not dismiss it.
+      if (e.target instanceof Node && tipRef.current?.contains(e.target)) return;
+      hide();
+    };
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', hide);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', hide);
     };
   }, [open, hide]);
 
@@ -89,21 +106,30 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
         type="button"
         aria-label={label}
         aria-describedby={open ? id : undefined}
-        onMouseEnter={show}
-        onMouseLeave={hideSoon}
-        onFocus={show}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') show();
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') hideSoon();
+        }}
+        onFocus={() => {
+          // A focus caused by pressing the button is handled by the press;
+          // only keyboard focus opens it here.
+          if (pressType.current === null) show();
+        }}
         onBlur={hide}
         onPointerDown={(e) => {
-          lastPointer.current = e.pointerType;
+          pressType.current = e.pointerType || 'mouse';
         }}
         onClick={() => {
-          // Mouse hover already opened it; only touch needs click to toggle.
-          if (lastPointer.current === 'touch' || lastPointer.current === 'pen') {
-            if (open) hide();
-            else show();
-          }
+          const type = pressType.current;
+          pressType.current = null;
+          if (type === null) return; // keyboard activation: focus already opened it
+          if (type === 'mouse') show(); // hover normally opened it already
+          else if (open) hide();
+          else show();
         }}
-        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-400 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:hover:text-ink-200 ${className}`}
+        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-500 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:text-ink-400 dark:hover:text-ink-100 ${className}`}
       >
         <CircleHelp size={14} aria-hidden />
       </button>
@@ -113,15 +139,15 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
             ref={tipRef}
             id={id}
             role="tooltip"
-            onMouseEnter={cancelClose}
-            onMouseLeave={hideSoon}
+            onPointerEnter={cancelClose}
+            onPointerLeave={hideSoon}
             style={{
               position: 'fixed',
               top: pos?.top ?? 0,
               left: pos?.left ?? 0,
               visibility: pos ? 'visible' : 'hidden',
             }}
-            className="z-50 w-max max-w-[min(320px,calc(100vw-16px))] rounded-lg border border-ink-200 bg-white p-3 text-left text-xs font-normal leading-relaxed text-ink-700 shadow-lg dark:border-ink-700 dark:bg-ink-900 dark:text-ink-200"
+            className="z-50 max-h-[min(70vh,28rem)] w-max max-w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-ink-200 bg-white p-3 text-left text-xs font-normal leading-relaxed text-ink-700 shadow-lg dark:border-ink-700 dark:bg-ink-900 dark:text-ink-200"
           >
             {children}
           </div>,

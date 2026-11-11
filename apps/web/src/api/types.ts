@@ -524,6 +524,13 @@ export interface ModelCard {
   family: string;
 }
 
+/** Plain-English note on a hyperparameter; the shape depends on `kind`. */
+export type ParameterEffect =
+  | { kind: 'numeric'; increase: string; decrease: string }
+  | { kind: 'choice'; options: Record<string, string> }
+  | { kind: 'toggle'; on: string; off: string }
+  | { kind: 'note'; text: string };
+
 /** One estimator hyperparameter, as `ParameterCard.to_dict()` emits it. */
 export interface ModelParameterCard {
   name: string;
@@ -537,7 +544,7 @@ export interface ModelParameterCard {
   group: string;
   long_description: string;
   valid_range: string | null;
-  effect: { increase: string; decrease: string } | null;
+  effect: ParameterEffect | null;
 }
 
 export interface MetricCard {

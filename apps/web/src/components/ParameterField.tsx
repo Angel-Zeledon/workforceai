@@ -1,7 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ModelParameterCard } from '@/api/types';
+import type { ModelParameterCard, ParameterEffect } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
 import { Slider } from '@/components/ui/Slider';
@@ -150,10 +150,55 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
   );
 }
 
+function EffectSection({ effect }: { effect: ParameterEffect }) {
+  switch (effect.kind) {
+    case 'numeric':
+      return (
+        <Section title="Effect">
+          <p>
+            <strong className="font-semibold">Increasing:</strong> {effect.increase}
+          </p>
+          <p className="mt-1">
+            <strong className="font-semibold">Decreasing:</strong> {effect.decrease}
+          </p>
+        </Section>
+      );
+    case 'choice':
+      return (
+        <Section title="Options">
+          <ul className="space-y-1">
+            {Object.entries(effect.options).map(([value, meaning]) => (
+              <li key={value}>
+                <code className="font-mono font-semibold">{value}</code>: {meaning}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      );
+    case 'toggle':
+      return (
+        <Section title="On / Off">
+          <p>
+            <strong className="font-semibold">On:</strong> {effect.on}
+          </p>
+          <p className="mt-1">
+            <strong className="font-semibold">Off:</strong> {effect.off}
+          </p>
+        </Section>
+      );
+    case 'note':
+      return (
+        <Section title="Note">
+          <p>{effect.text}</p>
+        </Section>
+      );
+  }
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mt-2 first:mt-0">
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">
+      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
         {title}
       </div>
       <div>{children}</div>
@@ -181,16 +226,7 @@ function ParameterHelp({ param }: { param: ModelParameterCard }) {
           <div key={l}>{l}</div>
         ))}
       </Section>
-      {param.effect && (
-        <Section title="Effect">
-          <p>
-            <strong className="font-semibold">Increasing:</strong> {param.effect.increase}
-          </p>
-          <p className="mt-1">
-            <strong className="font-semibold">Decreasing:</strong> {param.effect.decrease}
-          </p>
-        </Section>
-      )}
+      {param.effect && <EffectSection effect={param.effect} />}
     </>
   );
 }
