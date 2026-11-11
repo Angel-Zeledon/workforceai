@@ -747,6 +747,10 @@ class PredictionLog(UUIDMixin, Base):
     error: Mapped[str | None] = mapped_column(Text)
     request_sample: Mapped[list | None] = mapped_column(JSON)
     response_sample: Mapped[list | None] = mapped_column(JSON)
+    # Extra per-row detail that has no column of its own. Externally ingested
+    # rows (see ``ExternalDeployment``) store ``{"source": "external",
+    # "probabilities": ..., "actual": ...}``; in-house rows leave this NULL.
+    meta: Mapped[dict | None] = mapped_column(JSON)
     user_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -1595,6 +1599,44 @@ class BatchPrediction(UUIDMixin, TimestampMixin, Base):
     warnings: Mapped[list | None] = mapped_column(JSON)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
+    """A model served on the customer's own platform, monitored from Studio.
+
+    Each row owns a hidden ``Deployment`` (``status="external"``, never
+    served in-house) so records ingested through the scoped key land in the
+    same ``prediction_logs`` / ``metric_points`` storage the in-house
+    monitoring and drift screens already read. The ingestion key is shown
+    once; only its SHA-256 hash is kept, and it authenticates exactly this
+    row.
+    """
+
+    __tablename__ = "external_deployments"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    trial_id: Mapped[str | None] = mapped_column(
+        ForeignKey("trials.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    # docker | aws-ecs | aws-sagemaker | azure-containerapps | gcp-cloudrun | kubernetes | other
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    url: Mapped[str | None] = mapped_column(String(1024))
+    # Snapshot of the trial's input columns: {"columns": [{name, dtype}], "target": ...}.
+    input_schema: Mapped[dict | None] = mapped_column(JSON)
+    key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    key_prefix: Mapped[str | None] = mapped_column(String(24))
+    key_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    key_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_ingest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )

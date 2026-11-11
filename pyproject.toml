@@ -15,11 +15,13 @@
 members = [
   "packages/engine",
   "services/api",
+  "packages/sdk-python/monitor",
 ]
 
 [tool.uv.sources]
 pycaret = { workspace = true }
 pycaret-server = { workspace = true }
+pycaret-monitor = { workspace = true }
 
 # --- shared tooling defaults -------------------------------------------------
 #

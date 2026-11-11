@@ -39,6 +39,7 @@ from starlette.responses import Response
 
 from pycaret_server.db import AuditLog
 from pycaret_server.db import session as _session_mod
+from pycaret_server.ingest_limit import is_ingest_path
 
 log = logging.getLogger("pycaret_server.audit")
 
@@ -211,8 +212,12 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
         method = request.method.upper()
         path = request.url.path
 
-        should_audit = method in AUDITED_METHODS and not any(
-            path.startswith(p) for p in SKIP_PATH_PREFIXES
+        # Ingestion bodies (customer features, up to MBs, key-authenticated)
+        # must not be duplicated into audit_logs.
+        should_audit = (
+            method in AUDITED_METHODS
+            and not any(path.startswith(p) for p in SKIP_PATH_PREFIXES)
+            and not is_ingest_path(path)
         )
 
         payload: dict | None = None

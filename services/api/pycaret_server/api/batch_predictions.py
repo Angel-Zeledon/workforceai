@@ -75,7 +75,7 @@ def _get_deployment(db: Session, ref: str) -> Deployment:
     d = db.get(Deployment, ref) or db.scalar(
         select(Deployment).where(Deployment.endpoint_slug == ref)
     )
-    if d is None:
+    if d is None or d.status == "external":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
     return d
 
