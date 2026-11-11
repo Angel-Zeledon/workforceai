@@ -27,6 +27,7 @@ resolution-markers = [
 [manifest]
 members = [
     "pycaret",
+    "pycaret-monitor",
     "pycaret-server",
 ]
 
@@ -3164,6 +3165,28 @@ provides-extras = ["notebook", "export", "anomaly", "timeseries", "interpret", "
 
 [package.metadata.requires-dev]
 dev = [{ name = "pycaret", extras = ["dev", "test"], editable = "packages/engine" }]
+
+[[package]]
+name = "pycaret-monitor"
+version = "0.1.0a0"
+source = { editable = "packages/sdk-python/monitor" }
+dependencies = [
+    { name = "httpx" },
+]
+
+[package.optional-dependencies]
+test = [
+    { name = "pytest" },
+    { name = "respx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8.3" },
+    { name = "respx", marker = "extra == 'test'", specifier = ">=0.21" },
+]
+provides-extras = ["test"]
 
 [[package]]
 name = "pycaret-server"

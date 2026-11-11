@@ -88,6 +88,12 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3020", "http://127.0.0.1:3020"]
     )
 
+    # --- external-deployment monitoring ingestion ---
+    # Per-key token bucket (records per minute; also the burst size) and the
+    # hard cap on a request body, both enforced before any DB work.
+    monitor_ingest_records_per_minute: int = 12000
+    monitor_ingest_max_body_bytes: int = 5 * 1024 * 1024
+
     # --- feature flags (platform phase progression) ---
     enable_deployments: bool = True  # in-house serving
     enable_websocket: bool = True  # event-stream fan-out
