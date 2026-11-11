@@ -933,11 +933,6 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
-/** `PipelineSpec.model_selection`. `mode: 'single'` uses `model_id`;
- *  `mode: 'compare'` uses `include` (+ optional `n_select`/`sort`). Kept
- *  as an open record so engine-side additions don't require a frontend
- *  type change (same "don't hardcode the contract" principle as
- *  `SetupParam`). */
 export interface ModelSelectionEntry {
   id: string;
   mode: 'auto' | 'manual';
@@ -945,6 +940,11 @@ export interface ModelSelectionEntry {
   params: Record<string, unknown>;
 }
 
+/** `PipelineSpec.model_selection`. `mode: 'single'` uses `model_id`;
+ *  `mode: 'compare'` uses `include` (+ optional `n_select`/`sort`). Kept
+ *  as an open record so engine-side additions don't require a frontend
+ *  type change (same "don't hardcode the contract" principle as
+ *  `SetupParam`). */
 export interface ModelSelection {
   mode: 'single' | 'compare';
   /** When non-empty, authoritative: runs as a compare over these ids. */

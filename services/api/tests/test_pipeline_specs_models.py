@@ -125,6 +125,16 @@ def test_valid_manual_params_accepted(client):
         (_manual("rf", {"bootstrap": 1}), ["rf", "bootstrap"]),
         ({"models": [{"id": "rf", "mode": "weird"}]}, ["rf", "mode"]),
         ({"models": "rf"}, ["models"]),
+        ({"models": [{"id": "not_a_model", "mode": "auto"}]}, ["not_a_model"]),
+        (
+            {"models": [{"id": "rf", "mode": "auto"}, {"id": "rf", "mode": "manual"}]},
+            ["rf", "more than once"],
+        ),
+        (_manual("rf", {"bootstrap": 1}), ["bootstrap"]),
+        (_manual("rf", {"criterion": True}), ["criterion"]),
+        ({"models": [{"id": "rf", "mode": "manual", "params": []}]}, ["params"]),
+        ({"models": [{"id": "rf", "mode": "manual", "params": 0}]}, ["params"]),
+        ({"models": [{"id": "rf", "mode": "manual", "params": ""}]}, ["params"]),
     ],
 )
 def test_invalid_manual_params_rejected_on_create(client, selection, needles):
@@ -134,6 +144,60 @@ def test_invalid_manual_params_rejected_on_create(client, selection, needles):
     detail = str(r.json())
     for needle in needles:
         assert needle in detail
+
+
+def test_mistyped_card_and_default_shortcut(client):
+    headers, pid = _bootstrap_and_project(client)
+    for value in ("sqrt", "log2", 0.5, None):
+        r = _create(client, headers, pid, _manual("rf", {"max_features": value}))
+        assert r.status_code == 201, (value, r.text)
+
+
+def test_default_equality_shortcut_and_enum_typing():
+    from fastapi import HTTPException
+    from pycaret.api.cards import ParameterCard, ParameterKind
+    from pycaret_server.api.model_selection import _check_value
+
+    def card(kind, default, choices=None):
+        return ParameterCard(
+            name="p", kind=kind, default=default, description="", choices=choices,
+            minimum=None, maximum=None, required=False, group="Other parameters",
+        )  # fmt: skip
+
+    # The default itself is legal even where the declared kind would refuse it...
+    _check_value("m", card(ParameterKind.INT, "auto"), "auto")
+    # ...but other values of the wrong type are not.
+    with pytest.raises(HTTPException):
+        _check_value("m", card(ParameterKind.INT, "auto"), "other")
+    # Enum membership is type-aware: True is not 1, 1.0 is 1.
+    enum = card(ParameterKind.ENUM, 1, [1, 2])
+    _check_value("m", enum, 1.0)
+    with pytest.raises(HTTPException):
+        _check_value("m", enum, True)
+
+
+def test_run_plan_ignores_stale_legacy_include_keys():
+    from pycaret_server.api.model_selection import run_plan_from_selection
+
+    plan, model_id, params = run_plan_from_selection(
+        {
+            "mode": "compare",
+            "include": ["svm"],
+            "include_models": ["svm"],
+            "exclude": ["lr"],
+            "n_select": 2,
+            "models": [
+                {"id": "rf", "mode": "manual", "params": {"n_estimators": 5}},
+                {"id": "lr", "mode": "auto", "params": {}},
+            ],
+        }
+    )
+    assert (plan, model_id) == ("compare", None)
+    assert params == {
+        "include": ["rf", "lr"],
+        "n_select": 2,
+        "model_params": {"rf": {"n_estimators": 5}},
+    }
 
 
 def test_invalid_params_rejected_on_update(client):

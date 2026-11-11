@@ -27,6 +27,13 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _same_value(a: Any, b: Any) -> bool:
+    """Equality that keeps ``True`` apart from ``1`` (but lets ``1`` equal ``1.0``)."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
+    return a == b and (type(a) is type(b) or (_is_number(a) and _is_number(b)))
+
+
 def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
     """Raise 422 when ``value`` cannot be a legal setting for ``card``.
 
@@ -35,12 +42,12 @@ def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
     """
     # The catalogue's own default is always legal, even where its inferred
     # kind disagrees with it (e.g. max_features="sqrt" typed as float).
-    if value == card.default and type(value) is type(card.default):
+    if _same_value(value, card.default) and type(value) is type(card.default):
         return
     where = f"model {model_id!r} parameter {card.name!r}"
     kind = card.kind
     if kind == ParameterKind.ENUM:
-        if value not in (card.choices or []):
+        if not any(_same_value(value, c) for c in card.choices or []):
             raise _unprocessable(f"{where}: {value!r} is not one of {list(card.choices or [])}")
     elif kind == ParameterKind.INT:
         if not isinstance(value, int) or isinstance(value, bool):
@@ -76,7 +83,9 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
         mode = entry.get("mode", "auto")
         if mode not in _MODES:
             raise _unprocessable(f"model {model_id!r}: mode must be one of {list(_MODES)}")
-        params = entry.get("params") or {}
+        params = entry.get("params", {})
+        if params is None:
+            params = {}
         if not isinstance(params, dict):
             raise _unprocessable(f"model {model_id!r}: params must be an object")
         card = model_card(task_type, model_id)
@@ -102,9 +111,12 @@ def run_plan_from_selection(
     """
     models = selection.get("models")
     if models:
-        plan_params = {
-            k: v for k, v in selection.items() if k not in ("mode", "model_id", "models")
-        }
+        # Legacy include/exclude keys must not override the authoritative ids
+        # (dispatch prefers ``include_models``).
+        drop = ("mode", "model_id", "models", "include", "include_models")
+        plan_params = {k: v for k, v in selection.items() if k not in drop}
+        plan_params.pop("exclude", None)
+        plan_params.pop("exclude_models", None)
         plan_params["include"] = [m["id"] for m in models]
         model_params = {
             m["id"]: dict(m.get("params") or {}) for m in models if m.get("mode") == "manual"

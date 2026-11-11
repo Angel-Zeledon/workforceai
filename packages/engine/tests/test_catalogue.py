@@ -40,3 +40,15 @@ def test_lr_family() -> None:
 
 def test_unknown_model_is_none() -> None:
     assert model_card(TaskType("classification"), "nope") is None
+
+
+def test_default_contradicting_search_space_becomes_unknown() -> None:
+    """rf max_features: str default beside a numeric range -> accept-anything."""
+    card = model_card(TaskType.CLASSIFICATION, "rf")
+    assert card is not None
+    max_features = next(p for p in card.hyperparameters if p.name == "max_features")
+    assert max_features.default == "sqrt"
+    assert max_features.kind == "unknown"
+    # Well-typed parameters keep their search-space kind.
+    n_estimators = next(p for p in card.hyperparameters if p.name == "n_estimators")
+    assert n_estimators.kind == "int"
