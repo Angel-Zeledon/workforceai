@@ -16,7 +16,7 @@ import { ImageResponse } from 'next/og';
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
 
-export const alt = 'PyCaret — Low-code machine learning for Python';
+export const alt = 'PyCaret Studio — machine learning, built visually';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -41,7 +41,7 @@ export default async function OgImage() {
           justifyContent: 'space-between',
           padding: '80px',
           background:
-            'linear-gradient(135deg, #0B1220 0%, #1B2B4A 55%, #3457B0 100%)',
+            'linear-gradient(135deg, #09090b 0%, #172554 55%, #2563eb 100%)',
           fontFamily: 'sans-serif',
           color: '#fff',
         }}
@@ -75,17 +75,17 @@ export default async function OgImage() {
               maxWidth: 1000,
             }}
           >
-            Low-code machine learning for Python
+            Machine learning, built visually.
           </div>
           <div
             style={{
               fontSize: 32,
-              color: '#A9C0EC',
+              color: '#bfdbfe',
               fontWeight: 400,
               maxWidth: 1000,
             }}
           >
-            Set up, compare, deploy — in 20 lines.
+            Connect a dataset, transform every column, train any algorithm, then compare, version and export.
           </div>
         </div>
 
@@ -105,13 +105,13 @@ export default async function OgImage() {
               display: 'flex',
               padding: '10px 22px',
               borderRadius: 999,
-              background: 'rgba(91, 141, 239, 0.18)',
-              border: '1px solid rgba(91, 141, 239, 0.45)',
+              background: 'rgba(37, 99, 235, 0.25)',
+              border: '1px solid rgba(96, 165, 250, 0.5)',
               color: '#fff',
               fontWeight: 500,
             }}
           >
-            v4.0 · sklearn-native + React dashboard
+            Open source · Self-hosted
           </div>
         </div>
       </div>

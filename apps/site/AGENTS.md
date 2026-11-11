@@ -126,8 +126,9 @@ itself is portable.
 - **Plot examples**: always use `pycaret.plots.<task>.<kind>` —
   never call the deleted `plot_model`.
 - **No emojis** unless the user explicitly asks for them.
-- **Inter / JetBrains Mono** are the only fonts. The Tailwind config
-  ships them via Google Fonts.
+- **Geist / Geist Mono** are the only fonts, self-hosted via
+  `@fontsource-variable/geist` and `@fontsource-variable/geist-mono`
+  (imported in `app/layout.tsx`).
 
 ## Adding a new section to the site
 

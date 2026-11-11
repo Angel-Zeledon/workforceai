@@ -5,10 +5,10 @@
 @layer base {
   :root {
     --bg: 255 255 255;
-    --fg: 15 23 42;
-    --muted: 100 116 139;
-    --border: 226 232 240;
-    --accent: 91 141 239;
+    --fg: 24 24 27;
+    --muted: 113 113 122;
+    --border: 228 228 231;
+    --accent: 37 99 235;
   }
 
   html {
@@ -20,7 +20,7 @@
   body {
     background: rgb(var(--bg));
     color: rgb(var(--fg));
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Geist Variable', system-ui, sans-serif;
   }
 
   /* Heading anchors. */

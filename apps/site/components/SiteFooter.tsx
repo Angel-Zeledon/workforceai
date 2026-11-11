@@ -5,6 +5,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { APP_URL } from '@/lib/app-url';
+
 const COLUMNS = [
   {
     title: 'Product',
@@ -52,13 +54,21 @@ const COLUMNS = [
       },
     ],
   },
+  {
+    title: 'Legal',
+    links: [
+      { href: `${APP_URL}/legal/terms`, label: 'Terms' },
+      { href: `${APP_URL}/legal/privacy`, label: 'Privacy' },
+      { href: `${APP_URL}/legal/cookies`, label: 'Cookies' },
+    ],
+  },
 ] as const;
 
 export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-ink-100 bg-ink-50/50">
       <div className="mx-auto max-w-6xl px-6 py-12">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           <div className="col-span-2 md:col-span-1">
             <Image
               src="/logo.png"
@@ -69,7 +79,7 @@ export function SiteFooter() {
             />
 
             <p className="mt-3 text-sm text-ink-500">
-              Low-code machine learning for Python. Open-source under MIT.
+              PyCaret Studio: machine learning, built visually. Open source under MIT.
             </p>
           </div>
           {COLUMNS.map((col) => (

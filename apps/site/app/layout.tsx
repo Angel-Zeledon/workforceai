@@ -1,11 +1,13 @@
 /**
  * Root layout for pycaret.org.
  *
- * Sets up the typography (Inter + JetBrains Mono via google-fonts CSS),
+ * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page
  * (landing, docs, reference, blog).
  */
 import type { Metadata } from 'next';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
 import './globals.css';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -13,11 +15,11 @@ import { SiteFooter } from '@/components/SiteFooter';
 export const metadata: Metadata = {
   metadataBase: new URL('https://pycaret.org'),
   title: {
-    default: 'PyCaret — Low-code machine learning for Python',
+    default: 'PyCaret Studio — machine learning, built visually',
     template: '%s · PyCaret',
   },
   description:
-    'PyCaret is an open-source, low-code machine learning library that automates the ML workflow. Set up an experiment, compare models, deploy a pipeline — in under 20 lines of code.',
+    'PyCaret Studio is an open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
   keywords: [
     'pycaret',
     'machine learning',
@@ -25,6 +27,9 @@ export const metadata: Metadata = {
     'python',
     'data science',
     'low-code',
+    'visual machine learning',
+    'no-code',
+    'self-hosted',
     'mlops',
   ],
   authors: [{ name: 'PyCaret contributors', url: 'https://github.com/pycaret/pycaret' }],
@@ -37,14 +42,14 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://pycaret.org',
     siteName: 'PyCaret',
-    title: 'PyCaret — Low-code machine learning for Python',
+    title: 'PyCaret Studio — machine learning, built visually',
     description:
-      'Open-source AutoML library and dashboard. Set up, compare, deploy — in 20 lines.',
+      'Open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PyCaret',
-    description: 'Low-code ML for Python.',
+    title: 'PyCaret Studio',
+    description: 'Machine learning, built visually.',
   },
   icons: {
     icon: { url: '/favicon.svg', type: 'image/svg+xml' },
@@ -61,18 +66,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head>
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-          crossOrigin="anonymous"
-        />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="min-h-screen flex flex-col bg-white text-ink-800 antialiased">
         <SiteHeader />
         <main className="flex-1">{children}</main>
