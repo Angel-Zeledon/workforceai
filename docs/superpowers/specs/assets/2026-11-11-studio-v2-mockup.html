@@ -1,0 +1,191 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  .ui{font-family:"Geist",system-ui,sans-serif;color:#18181b;background:#f7f7f8;border:1px solid #e4e4e7;border-radius:14px;overflow:hidden;letter-spacing:-.005em}
+  .ui *{box-sizing:border-box}
+  .ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .shell{display:flex;min-height:540px}
+  .rail{width:56px;background:#fff;border-right:1px solid #ececef;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px}
+  .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#06b6d4);margin-bottom:12px}
+  .rail a{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#71717a}
+  .rail a.on{background:#eef2ff;color:#2563eb}
+  .rail .ic{width:18px;height:18px}
+  .main{flex:1;min-width:0}
+  .head{display:flex;align-items:center;gap:16px;padding:18px 24px 0}
+  .head h1{font-size:19px;font-weight:600;margin:0;letter-spacing:-.02em}
+  .head .sub{font-size:12.5px;color:#71717a;margin-top:2px}
+  .head .act{margin-left:auto;display:flex;gap:8px}
+  .b{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:7px 13px;font:500 13px "Geist",sans-serif;border:1px solid #e4e4e7;background:#fff;color:#27272a}
+  .b.p{background:#2563eb;border-color:#2563eb;color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3)}
+  .stepper{display:flex;align-items:center;gap:6px;padding:16px 24px;font-size:13px;color:#a1a1aa}
+  .stepper .s{display:flex;align-items:center;gap:7px}
+  .stepper .n{width:20px;height:20px;border-radius:50%;border:1px solid #d4d4d8;display:flex;align-items:center;justify-content:center;font-size:11px}
+  .stepper .done{color:#52525b}.stepper .done .n{background:#18181b;border-color:#18181b;color:#fff}
+  .stepper .on{color:#18181b;font-weight:500}.stepper .on .n{border-color:#2563eb;color:#2563eb;box-shadow:0 0 0 3px #dbeafe}
+  .stepper .ln{width:28px;height:1px;background:#e4e4e7}
+  .body{display:grid;grid-template-columns:280px 1fr;gap:16px;padding:0 24px 24px}
+  @media(max-width:900px){.body{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid #ececef;border-radius:12px;padding:14px}
+  .seg{display:flex;background:#f4f4f5;border-radius:9px;padding:3px;font-size:12.5px;margin-bottom:10px}
+  .seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;color:#71717a}
+  .seg .on{background:#fff;color:#18181b;font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .srch{display:flex;align-items:center;gap:8px;border:1px solid #e4e4e7;border-radius:9px;padding:7px 10px;font-size:13px;color:#a1a1aa;margin-bottom:6px}
+  .grp{font-size:11px;font-weight:500;color:#a1a1aa;text-transform:uppercase;letter-spacing:.06em;margin:12px 0 4px 4px}
+  .alg{display:flex;align-items:center;gap:10px;padding:7px 8px;font-size:13.5px;border-radius:8px;color:#3f3f46}
+  .alg.ck{background:#f0f5ff;color:#1e3a8a;font-weight:500}
+  .cb{width:16px;height:16px;border:1.5px solid #d4d4d8;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+  .ck .cb{background:#2563eb;border-color:#2563eb}
+  .cb .ic{width:11px;height:11px;stroke-width:3}
+  .link{display:flex;align-items:center;gap:6px;font-size:13px;color:#2563eb;margin:8px 0 0 8px}
+  .cnt{font-size:12.5px;color:#71717a;margin:2px 0 10px}
+  .card{background:#fff;border:1px solid #ececef;border-radius:12px;margin-bottom:10px}
+  .ch{display:flex;align-items:center;gap:10px;padding:12px 14px;font-size:14px;font-weight:600}
+  .ch .ic{color:#71717a}
+  .ch .rm{margin-left:auto;color:#a1a1aa}
+  .tg{display:inline-flex;background:#f4f4f5;border-radius:8px;padding:2px;font-size:12px;font-weight:500}
+  .tg span{padding:3px 10px;border-radius:6px;color:#71717a}.tg .on{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .cbody{border-top:1px solid #f1f1f3;padding:6px 14px 12px}
+  .pr{display:grid;grid-template-columns:150px 1fr;gap:3px 14px;align-items:center;padding:8px 0}
+  .pr .n{font:500 12.5px "Geist Mono",monospace;color:#27272a}
+  .pr .d{grid-column:2;font-size:12px;color:#a1a1aa}
+  .dd{display:flex;align-items:center;justify-content:space-between;border:1px solid #e4e4e7;border-radius:8px;padding:6px 10px;font-size:13px;background:#fff}
+  .dd .ic{color:#a1a1aa}
+  .sl{display:flex;align-items:center;gap:12px}
+  .sl .tr{flex:1;height:4px;background:#e4e4e7;border-radius:4px;position:relative}
+  .sl .tr i{position:absolute;left:0;top:0;height:4px;background:#2563eb;border-radius:4px}
+  .sl .tr b{position:absolute;top:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;border:1.5px solid #2563eb;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .sl .v{min-width:44px;border:1px solid #e4e4e7;border-radius:7px;text-align:center;font:500 12.5px "Geist Mono",monospace;padding:4px}
+  .more{display:flex;align-items:center;gap:6px;font-size:13px;color:#2563eb;padding-top:6px}
+  .auto{display:flex;align-items:center;gap:8px;border-top:1px solid #f1f1f3;padding:11px 14px;font-size:13px;color:#71717a}
+  .foot{display:flex;justify-content:flex-end;gap:8px;padding-top:6px}
+  /* carga */
+  .ld{position:relative;height:400px;background:radial-gradient(ellipse at center,#fff 0%,#f4f6fb 100%);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .ld canvas{position:absolute;inset:0;width:100%;height:100%}
+  .ldt{position:relative;text-align:center;background:rgba(255,255,255,.8);backdrop-filter:blur(6px);padding:22px 34px;border-radius:16px;border:1px solid #ececef}
+  .ldt h3{margin:0 0 8px;font-size:22px;font-weight:600;letter-spacing:-.02em}
+  .ldt p{margin:3px 0;font-size:13.5px;color:#71717a}
+  .ldt p b{color:#18181b;font-weight:500}
+  .pb{width:300px;height:4px;border-radius:4px;background:#e4e4e7;margin:16px auto 0;overflow:hidden}.pb i{display:block;height:100%;width:45%;border-radius:4px;background:linear-gradient(90deg,#2563eb,#06b6d4)}
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M6.5 10v4a3 3 0 0 0 3 3H14"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M9 12a13 13 0 0 1 12-9 13 13 0 0 1-9 12l-3-3z"/><path d="M9 12H5l2-4h4M12 15v4l4-2v-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 22v-6M12 16l-5-5h3L6 6h3L12 2l3 4h3l-4 5h3z"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="M3 20 21 4"/><circle cx="7" cy="14" r="1"/><circle cx="12" cy="11" r="1"/><circle cx="17" cy="6" r="1"/></symbol>
+</svg>
+
+<h2>Versión 4: inspirada, no copiada</h2>
+<p class="subtitle">Iconos de línea en vez de emojis, tipografía Geist, sin barra azul tipo Microsoft. Guarda de Azure solo la claridad: pasos visibles, acciones arriba y tarjetas ordenadas.</p>
+
+<div class="ui">
+  <div class="shell">
+    <div class="rail">
+      <div class="logo"></div>
+      <a><svg class="ic"><use href="#i-home"/></svg></a>
+      <a><svg class="ic"><use href="#i-db"/></svg></a>
+      <a class="on"><svg class="ic"><use href="#i-flow"/></svg></a>
+      <a><svg class="ic"><use href="#i-flask"/></svg></a>
+      <a><svg class="ic"><use href="#i-box"/></svg></a>
+      <a><svg class="ic"><use href="#i-rocket"/></svg></a>
+    </div>
+    <div class="main">
+      <div class="head">
+        <div><h1>Pipeline A</h1><div class="sub">Ventas 2026 · Clasificación · objetivo <b>churn</b></div></div>
+        <div class="act">
+          <span class="b"><svg class="ic"><use href="#i-copy"/></svg>Duplicar</span>
+          <span class="b"><svg class="ic"><use href="#i-save"/></svg>Guardar</span>
+        </div>
+      </div>
+      <div class="stepper">
+        <span class="s done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span>Datos</span><span class="ln"></span>
+        <span class="s done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span>Transformaciones</span><span class="ln"></span>
+        <span class="s on"><span class="n">3</span>Algoritmos</span><span class="ln"></span>
+        <span class="s"><span class="n">4</span>Resultados</span>
+      </div>
+      <div class="body">
+        <div class="panel">
+          <div class="seg"><span class="on">Clasificación</span><span>Regresión</span><span>Clustering</span></div>
+          <div class="srch"><svg class="ic"><use href="#i-search"/></svg>Buscar algoritmo</div>
+          <div class="grp">Árboles y ensambles</div>
+          <div class="alg ck"><span class="cb"><svg class="ic"><use href="#i-check"/></svg></span>Random Forest</div>
+          <div class="alg ck"><span class="cb"><svg class="ic"><use href="#i-check"/></svg></span>Gradient Boosting</div>
+          <div class="alg"><span class="cb"></span>Extra Trees</div>
+          <div class="alg"><span class="cb"></span>Decision Tree</div>
+          <div class="grp">Lineales</div>
+          <div class="alg ck"><span class="cb"><svg class="ic"><use href="#i-check"/></svg></span>Logistic Regression</div>
+          <div class="alg"><span class="cb"></span>Ridge Classifier</div>
+          <div class="grp">Otros</div>
+          <div class="alg"><span class="cb"></span>K Neighbors</div>
+          <div class="alg"><span class="cb"></span>Naive Bayes</div>
+          <div class="alg"><span class="cb"></span>SVM</div>
+          <div class="link">Ver 7 más<svg class="ic"><use href="#i-down"/></svg></div>
+        </div>
+        <div>
+          <div class="cnt">3 algoritmos seleccionados</div>
+          <div class="card">
+            <div class="ch"><svg class="ic"><use href="#i-down"/></svg>Random Forest <span class="tg"><span>Automático</span><span class="on">Manual</span></span><svg class="ic rm"><use href="#i-x"/></svg></div>
+            <div class="cbody">
+              <div class="pr"><span class="n">n_estimators</span><div class="sl"><div class="tr"><i style="width:65%"></i><b style="left:65%"></b></div><span class="v">200</span></div><span class="d">Número de árboles · 10–300 · por defecto 100</span></div>
+              <div class="pr"><span class="n">criterion</span><div class="dd"><span>gini <span style="color:#a1a1aa">· por defecto</span></span><svg class="ic"><use href="#i-down"/></svg></div><span class="d">Cómo se mide la calidad de cada división</span></div>
+              <div class="pr"><span class="n">max_depth</span><div class="sl"><div class="tr"><i style="width:70%"></i><b style="left:70%"></b></div><span class="v">8</span></div><span class="d">Profundidad máxima · 1–11 · por defecto sin límite</span></div>
+              <div class="pr"><span class="n">class_weight</span><div class="dd"><span>Ninguno <span style="color:#a1a1aa">· por defecto</span></span><svg class="ic"><use href="#i-down"/></svg></div><span class="d">Peso de cada clase</span></div>
+              <div class="more"><svg class="ic"><use href="#i-sliders"/></svg>Parámetros avanzados (11)</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="ch"><svg class="ic"><use href="#i-right"/></svg>Gradient Boosting <span class="tg"><span class="on">Automático</span><span>Manual</span></span><svg class="ic rm"><use href="#i-x"/></svg></div>
+            <div class="auto"><svg class="ic"><use href="#i-sparkle"/></svg>Se usarán los valores por defecto del algoritmo.</div>
+          </div>
+          <div class="card">
+            <div class="ch"><svg class="ic"><use href="#i-right"/></svg>Logistic Regression <span class="tg"><span class="on">Automático</span><span>Manual</span></span><svg class="ic rm"><use href="#i-x"/></svg></div>
+            <div class="auto"><svg class="ic"><use href="#i-sparkle"/></svg>Se usarán los valores por defecto del algoritmo.</div>
+          </div>
+          <div class="foot"><span class="b">Cancelar</span><span class="b p"><svg class="ic"><use href="#i-play"/></svg>Entrenar 3 algoritmos</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ui" style="margin-top:20px">
+  <div class="ld"><canvas id="net"></canvas>
+    <div class="ldt">
+      <h3>Entrenando</h3>
+      <p>Algoritmo <b>2 de 3</b> · Gradient Boosting</p>
+      <p>Faltan ~1 min 20 s</p>
+      <div class="pb"><i></i></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const c = document.getElementById('net'), x = c.getContext('2d');
+  function size(){ c.width = c.clientWidth; c.height = c.clientHeight; }
+  size(); addEventListener('resize', size);
+  const P = Array.from({length: 70}, () => ({x: Math.random()*c.width, y: Math.random()*c.height, vx: (Math.random()-.5)*.35, vy: (Math.random()-.5)*.35}));
+  (function f(){
+    x.clearRect(0,0,c.width,c.height);
+    for (const p of P){ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>c.width)p.vx*=-1; if(p.y<0||p.y>c.height)p.vy*=-1; }
+    for (let i=0;i<P.length;i++) for (let j=i+1;j<P.length;j++){
+      const d = Math.hypot(P[i].x-P[j].x, P[i].y-P[j].y);
+      if (d<120){ x.strokeStyle=`rgba(37,99,235,${(1-d/120)*.28})`; x.beginPath(); x.moveTo(P[i].x,P[i].y); x.lineTo(P[j].x,P[j].y); x.stroke(); }
+    }
+    for (const p of P){ const g=x.createLinearGradient(p.x-2,p.y-2,p.x+2,p.y+2); g.addColorStop(0,'#2563eb'); g.addColorStop(1,'#06b6d4'); x.fillStyle=g; x.beginPath(); x.arc(p.x,p.y,2.4,0,7); x.fill(); }
+    requestAnimationFrame(f);
+  })();
+</script>
