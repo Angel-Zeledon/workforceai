@@ -26,3 +26,10 @@ def render(ctx: ExportContext) -> bytes:
     buf = io.BytesIO()
     joblib.dump(ctx.pipeline, buf)
     return buf.getvalue()
+
+
+def render_pickle(ctx: ExportContext) -> bytes:
+    """Return plain ``pickle.dumps`` bytes (for ``pickle.load`` users)."""
+    import pickle
+
+    return pickle.dumps(ctx.pipeline, protocol=pickle.HIGHEST_PROTOCOL)

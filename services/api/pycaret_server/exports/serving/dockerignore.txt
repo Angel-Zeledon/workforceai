@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.git
+.venv
+deploy/
+README.md
+BUNDLE_README.md
+predict.py
+model.onnx
+*.zip
