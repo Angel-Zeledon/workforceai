@@ -1,0 +1,379 @@
+/**
+ * Results screen for a training run: best-model highlight, sortable
+ * leaderboard (metrics, training time, model size) and failed-trial errors.
+ */
+
+import { Fragment, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  FileText,
+  Loader2,
+  RotateCcw,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
+import { describeApi, experimentsApi, runsApi } from '@/api/endpoints';
+import type { TaskType } from '@/api/types';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import {
+  formatBytes,
+  formatDuration,
+  formatMetric,
+  isLowerBetter,
+  pickBest,
+  sortTrials,
+  type ResultTrial,
+} from './runResults.helpers';
+
+/** A metric name, or '__time' / '__size' for the built-in columns. */
+type SortKey = string;
+
+function StatusCell({ status }: { status: ResultTrial['status'] }) {
+  if (status === 'succeeded')
+    return (
+      <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+        <CheckCircle2 className="h-4 w-4" /> Succeeded
+      </span>
+    );
+  if (status === 'failed')
+    return (
+      <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400">
+        <XCircle className="h-4 w-4" /> Failed
+      </span>
+    );
+  if (status === 'running' || status === 'queued')
+    return (
+      <span className="inline-flex items-center gap-1.5 text-accent-600 dark:text-accent-400">
+        <Loader2 className="h-4 w-4 animate-spin" /> {status === 'running' ? 'Running' : 'Queued'}
+      </span>
+    );
+  return <span className="text-ink-500">Cancelled</span>;
+}
+
+const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
+
+export function RunResults() {
+  const { runId = '' } = useParams<{ runId: string }>();
+  const navigate = useNavigate();
+
+  const run = useQuery({ queryKey: ['runs', runId], queryFn: () => runsApi.get(runId) });
+  const trials = useQuery({
+    queryKey: ['runs', runId, 'trials'],
+    queryFn: () => runsApi.trials(runId),
+    refetchInterval: (q) =>
+      q.state.data?.items.some((t) => t.status === 'running' || t.status === 'queued')
+        ? 4000
+        : false,
+  });
+  const experiment = useQuery({
+    queryKey: ['experiments', run.data?.project_id, run.data?.experiment_id],
+    queryFn: () => experimentsApi.get(run.data!.project_id!, run.data!.experiment_id),
+    enabled: !!run.data?.project_id,
+  });
+
+  const snap = (run.data?.snapshot ?? {}) as { task?: TaskType; sklearn_dataset?: string };
+  const task = (snap.task ?? experiment.data?.task) as TaskType | undefined;
+  const models = useQuery({
+    queryKey: ['describe', 'models', task],
+    queryFn: () => describeApi.models(task!),
+    enabled: !!task,
+    staleTime: 10 * 60 * 1000,
+  });
+  const metricCards = useQuery({
+    queryKey: ['describe', 'metrics', task],
+    queryFn: () => describeApi.metrics(task!),
+    enabled: !!task,
+    staleTime: 10 * 60 * 1000,
+  });
+  const cards = metricCards.data;
+
+  const nameOf = (t: ResultTrial) =>
+    t.name ?? (models.data ?? []).find((m) => m.id === t.model_id)?.name ?? t.model_id;
+
+  const items = useMemo(() => (trials.data?.items ?? []) as ResultTrial[], [trials.data]);
+  const metricKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const t of items)
+      for (const k of Object.keys(t.metrics)) if (!keys.includes(k)) keys.push(k);
+    return keys;
+  }, [items]);
+  const primary = metricKeys[0];
+
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const best = primary ? pickBest(items, primary, isLowerBetter(primary, cards)) : null;
+
+  const rows = useMemo(() => {
+    if (!primary) return items;
+    if (!sort) return sortTrials(items, primary, isLowerBetter(primary, cards));
+    if (sort.key === '__time' || sort.key === '__size') {
+      const f = sort.key === '__time' ? 'duration_ms' : 'size_bytes';
+      return items.slice().sort((a, b) => {
+        const va = a[f];
+        const vb = b[f];
+        if (va == null || vb == null) return va == null ? (vb == null ? 0 : 1) : -1;
+        return sort.desc ? vb - va : va - vb;
+      });
+    }
+    return sortTrials(items, sort.key, isLowerBetter(sort.key, cards), sort.desc);
+  }, [items, sort, primary, cards]);
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => {
+      if (s?.key === key) return { key, desc: !s.desc };
+      // First click: best-first for metrics, smallest-first for time/size.
+      const desc = key.startsWith('__') ? false : !isLowerBetter(key, cards);
+      return { key, desc };
+    });
+
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  if (run.isLoading || trials.isLoading) {
+    return <p className="p-6 text-sm text-ink-500">Loading results…</p>;
+  }
+  if (run.isError || !run.data) {
+    return <p className="p-6 text-sm text-red-600">Could not load this run.</p>;
+  }
+
+  const r = run.data;
+  const failedCount = items.filter((t) => t.status === 'failed').length;
+  const trainAgainPath =
+    r.workspace_id && r.project_id
+      ? `/workspaces/${r.workspace_id}/projects/${r.project_id}/experiments/${r.experiment_id}?step=algorithms`
+      : null;
+
+  const sortIcon = (k: SortKey) =>
+    sort?.key === k ? (
+      sort.desc ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />
+    ) : null;
+  const ariaSort = (k: SortKey) =>
+    sort?.key === k ? (sort.desc ? ('descending' as const) : ('ascending' as const)) : undefined;
+
+  const th = 'px-3.5 py-2 text-left text-[12px] font-medium whitespace-nowrap text-ink-500 select-none';
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold text-ink-900 dark:text-ink-50">
+            {experiment.data?.name ?? 'Training results'}
+          </h1>
+          <p className="mt-1 text-[13px] text-ink-500">
+            {[
+              task,
+              snap.sklearn_dataset ??
+                (experiment.data?.target ? `target: ${experiment.data.target}` : null),
+              r.started_at ? `Started ${new Date(r.started_at).toLocaleString()}` : null,
+              r.finished_at ? `Finished ${new Date(r.finished_at).toLocaleString()}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={FileText} onClick={() => navigate(`/runs/${runId}`)}>
+            Run log
+          </Button>
+          {trainAgainPath && (
+            <Button variant="primary" icon={RotateCcw} onClick={() => navigate(trainAgainPath)}>
+              Train again
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {best ? (
+        <Card className="border-accent-200 bg-gradient-to-br from-accent-50/70 to-white dark:from-accent-950/40 dark:to-ink-900">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent-700 dark:text-accent-300">
+                <Trophy className="h-4 w-4" /> Best model
+              </div>
+              <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
+                {nameOf(best)}
+              </h2>
+              <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                {Object.entries(best.metrics)
+                  .slice(0, 5)
+                  .map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-[11px] text-ink-500">{k}</dt>
+                      <dd className="font-mono text-[15px] tabular-nums text-ink-900 dark:text-ink-50">
+                        {formatMetric(v)}
+                      </dd>
+                    </div>
+                  ))}
+                <div>
+                  <dt className="text-[11px] text-ink-500">Training time</dt>
+                  <dd className="font-mono text-[15px] tabular-nums">
+                    {formatDuration(best.duration_ms)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-ink-500">Model size</dt>
+                  <dd className="font-mono text-[15px] tabular-nums">
+                    {formatBytes(best.size_bytes)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={() => navigate(`/runs/${runId}/trials/${best.id}`)}>
+                View details
+              </Button>
+              {best.has_artifact && (
+                <Button
+                  icon={Download}
+                  onClick={() =>
+                    void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`)
+                  }
+                >
+                  Download
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          <p className="text-sm text-ink-500">
+            {r.status === 'running' || r.status === 'queued'
+              ? 'Training is still in progress.'
+              : 'No model finished successfully in this run.'}
+          </p>
+        </Card>
+      )}
+
+      <Card
+        header={
+          <>
+            <span>All models</span>
+            <span className="text-[12px] font-normal text-ink-500">
+              {items.length} trained{failedCount ? `, ${failedCount} failed` : ''}
+              {primary ? ` · ranked by ${primary}` : ''}
+            </span>
+          </>
+        }
+        className="overflow-hidden"
+      >
+        <div className="-mx-3.5 -my-3 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className={th} />
+                <th className={th}>Model</th>
+                {metricKeys.map((k) => (
+                  <th key={k} className={`${th} text-right`} aria-sort={ariaSort(k)}>
+                    <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
+                      {k} {sortIcon(k)}
+                    </button>
+                  </th>
+                ))}
+                <th className={`${th} text-right`} aria-sort={ariaSort('__time')}>
+                  <button type="button" onClick={() => toggleSort('__time')} className={sortBtn}>
+                    Training time {sortIcon('__time')}
+                  </button>
+                </th>
+                <th className={`${th} text-right`} aria-sort={ariaSort('__size')}>
+                  <button type="button" onClick={() => toggleSort('__size')} className={sortBtn}>
+                    Size {sortIcon('__size')}
+                  </button>
+                </th>
+                <th className={th}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((t) => {
+                const failed = t.status === 'failed';
+                const open = expanded.has(t.id);
+                return (
+                  <Fragment key={t.id}>
+                    <tr className="border-t border-[#f1f1f3] dark:border-ink-800">
+                      <td className="w-8 pl-3.5">
+                        {failed && (
+                          <button
+                            type="button"
+                            aria-label={open ? 'Hide error' : 'Show error'}
+                            aria-expanded={open}
+                            onClick={() => toggleExpanded(t.id)}
+                            className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
+                          >
+                            {open ? (
+                              <ChevronDown className="h-4 w-4" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4" />
+                            )}
+                          </button>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2 font-medium text-ink-900 dark:text-ink-50">
+                        {failed ? (
+                          nameOf(t)
+                        ) : (
+                          <Link
+                            className="hover:text-accent-600"
+                            to={`/runs/${runId}/trials/${t.id}`}
+                          >
+                            {nameOf(t)}
+                          </Link>
+                        )}
+                        {best?.id === t.id && (
+                          <Trophy
+                            className="ml-1.5 inline h-3.5 w-3.5 text-accent-600"
+                            aria-label="Best model"
+                          />
+                        )}
+                      </td>
+                      {metricKeys.map((k) => (
+                        <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">
+                          {formatMetric(t.metrics[k])}
+                        </td>
+                      ))}
+                      <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
+                        {formatDuration(t.duration_ms)}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
+                        {formatBytes(t.size_bytes)}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2">
+                        <StatusCell status={t.status} />
+                      </td>
+                    </tr>
+                    {failed && open && (
+                      <tr className="bg-red-50/60 dark:bg-red-950/20">
+                        <td />
+                        <td colSpan={metricKeys.length + 4} className="px-3.5 py-2.5">
+                          <p className="mb-1 text-[12px] font-medium text-red-700 dark:text-red-300">
+                            Why this model failed
+                          </p>
+                          <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-ink-800 dark:text-ink-100">
+                            {t.error ?? 'No error message was recorded.'}
+                          </pre>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
