@@ -1,17 +1,20 @@
 /**
- * Step catalog browser — the "palette" side panel of the Pipeline
- * Studio editor. Groups `GET /pipeline-steps/catalog` by `category`
- * (data-driven grouping order: first-seen order in the catalog response,
- * never a hardcoded category list) with a search box, and offers two
- * equivalent ways to add a step to the canvas:
+ * Step catalog browser: the "palette" side panel of the Pipeline Studio
+ * editor. Groups `GET /pipeline-steps/catalog` by `category` (first-seen
+ * order in the catalog response, never a hardcoded category list) and
+ * offers two equivalent ways to add a step to the canvas:
  *
- *   - Drag the card onto the canvas (native HTML5 DnD; see
+ *   - Drag the row onto the canvas (native HTML5 DnD; see
  *     `PipelineStudioCanvas` for the drop handler).
- *   - Click "+ Add" (keyboard/touch accessible, and what the tests
- *     below exercise instead of simulating native drag events).
+ *   - Click the "Add" icon button (keyboard/touch accessible).
+ *
+ * Compact layout: category accordions (only the first open by default; a
+ * search expands every matching category), one single-line row per step.
+ * The list scrolls inside the panel under a sticky search header.
  */
 
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import type { StepCard } from '@/api/types';
 import { getCategoryMeta } from './stepCategoryStyle';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
@@ -20,10 +23,18 @@ export interface StepCatalogPanelProps {
   catalog: StepCard[];
   onAddStep: (card: StepCard) => void;
   disabled?: boolean;
+  className?: string;
 }
 
-export function StepCatalogPanel({ catalog, onAddStep, disabled }: StepCatalogPanelProps) {
+export function StepCatalogPanel({
+  catalog,
+  onAddStep,
+  disabled,
+  className = '',
+}: StepCatalogPanelProps) {
   const [search, setSearch] = useState('');
+  // Categories the user toggled away from their default open/closed state.
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
 
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -44,9 +55,25 @@ export function StepCatalogPanel({ catalog, onAddStep, disabled }: StepCatalogPa
     return [...byCategory.entries()];
   }, [catalog, search]);
 
+  const searching = search.trim().length > 0;
+  const firstCategory = catalog[0]?.category;
+  const isOpen = (category: string) => {
+    const def = searching || category === firstCategory;
+    return toggled.has(category) ? !def : def;
+  };
+  const toggle = (category: string) =>
+    setToggled((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+
   return (
-    <aside className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex flex-col overflow-hidden">
-      <div className="px-3 py-2.5 border-b border-ink-200 dark:border-ink-800">
+    <aside
+      className={`rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 flex flex-col overflow-hidden min-h-0 ${className}`}
+    >
+      <div className="px-3 py-2.5 border-b border-[#ececef] dark:border-ink-800 shrink-0">
         <input
           type="text"
           className="input text-sm"
@@ -56,66 +83,68 @@ export function StepCatalogPanel({ catalog, onAddStep, disabled }: StepCatalogPa
           aria-label="Search steps"
         />
       </div>
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto py-1">
         {grouped.length === 0 && (
           <p className="text-xs text-ink-500 text-center py-6">No steps match.</p>
         )}
         {grouped.map(([category, cards]) => {
           const meta = getCategoryMeta(category);
+          const open = isOpen(category);
+          const Chevron = open ? ChevronDown : ChevronRight;
           return (
             <section key={category}>
-              <h3 className="text-[11px] uppercase tracking-wider text-ink-500 font-semibold mb-1.5">
-                {meta.label}
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggle(category)}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] uppercase tracking-wider text-ink-500 font-semibold hover:bg-ink-50 dark:hover:bg-ink-800/60 sticky top-0 bg-white dark:bg-ink-900 z-10"
+                >
+                  <Chevron size={12} aria-hidden />
+                  <span className="flex-1 text-left">{meta.label}</span>
+                  <span className="font-normal text-ink-400">{cards.length}</span>
+                </button>
               </h3>
-              <ul className="space-y-1.5">
-                {cards.map((card) => (
-                  <li key={card.id}>
-                    <div
+              {open && (
+                <ul className="px-1.5 pb-1">
+                  {cards.map((card) => (
+                    <li
+                      key={card.id}
                       draggable={!disabled}
                       onDragStart={(e) => {
                         e.dataTransfer.setData(STEP_DND_MIME, card.id);
                         e.dataTransfer.effectAllowed = 'copy';
                       }}
-                      className="group rounded-lg border border-ink-200 dark:border-ink-800 p-2.5 hover:border-accent-400 dark:hover:border-accent-500/50 transition-colors cursor-grab active:cursor-grabbing"
+                      title={card.description}
+                      className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ink-50 dark:hover:bg-ink-800/60 cursor-grab active:cursor-grabbing"
                     >
-                      <div className="flex items-start gap-2">
-                        <span
-                          className={`h-6 w-6 rounded flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconFg}`}
-                        >
-                          {meta.icon}
+                      <span
+                        className={`h-6 w-6 rounded flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconFg}`}
+                      >
+                        {meta.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium text-ink-900 dark:text-ink-50 truncate">
+                          {card.name}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
-                            {card.name}
-                          </p>
-                          <p className="text-[11px] text-ink-500 mt-0.5 line-clamp-2">
-                            {card.description}
-                          </p>
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {card.applicable_dtypes.map((d) => (
-                              <span
-                                key={d}
-                                className="text-[10px] px-1 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-ink-500 font-mono"
-                              >
-                                {d}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
+                        <span className="block text-[11px] text-ink-500 truncate">
+                          {card.description}
+                        </span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => onAddStep(card)}
                         disabled={disabled}
                         aria-label={`Add ${card.name}`}
-                        className="mt-2 w-full text-xs font-medium text-accent-600 dark:text-accent-400 hover:bg-accent-50 dark:hover:bg-accent-500/10 rounded px-2 py-1 transition-colors disabled:opacity-50"
+                        title={`Add ${card.name}`}
+                        className="h-6 w-6 shrink-0 rounded-md flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-accent-50 dark:hover:bg-accent-500/10 disabled:opacity-50"
                       >
-                        + Add to pipeline
+                        <Plus size={14} aria-hidden />
                       </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           );
         })}
