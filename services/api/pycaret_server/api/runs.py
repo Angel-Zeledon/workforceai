@@ -663,6 +663,7 @@ _EXPORT_FORMATS = (
     "joblib",
     "onnx",
     "mlflow",
+    "bundle",
 )
 
 _EXPORT_MEDIA_TYPES = {
@@ -671,6 +672,7 @@ _EXPORT_MEDIA_TYPES = {
     "joblib": "application/octet-stream",
     "onnx": "application/octet-stream",
     "mlflow": "application/zip",
+    "bundle": "application/zip",
 }
 
 
@@ -682,6 +684,7 @@ def _export_filename(export_format: str, safe_model_id: str) -> str:
         "joblib": f"{safe_model_id}.joblib",
         "onnx": f"{safe_model_id}.onnx",
         "mlflow": f"{safe_model_id}_mlflow_model.zip",
+        "bundle": f"{safe_model_id}_bundle.zip",
     }[export_format]
 
 
@@ -693,23 +696,36 @@ def export_trial(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Export a trial's fitted pipeline in one of five additional formats.
+    """Export a trial's fitted pipeline in one of six additional formats.
 
     Additive alongside the pre-existing ``.../download`` endpoint (which
     keeps serving the raw cloudpickle artifact unchanged). ``export_format``:
 
     - ``python_script`` — standalone runnable inference script (``.py``)
-    - ``notebook``      — Jupyter notebook with narrated cells (``.ipynb``)
+    - ``notebook``      — Jupyter notebook with narrated cells (``.ipynb``);
+      422 without the ``notebook`` extra
     - ``joblib``        — canonical ``joblib.dump`` bytes (``.joblib``)
     - ``onnx``          — best-effort ONNX conversion (422 if the model
       family isn't convertible, e.g. XGBoost/LightGBM/CatBoost/PyOD/sktime)
     - ``mlflow``        — MLflow model-directory format, zipped (see
       ``pycaret_server.exports.mlflow_export`` for why this doesn't import
       the ``mlflow`` package — it's on ``docs/revamp/KILL_LIST.md``)
+    - ``bundle``        — the portable model bundle: pipeline + script +
+      pinned requirements + input schema + ONNX (when convertible) +
+      README, zipped. The single call that replaces reassembling the
+      others by hand.
+
+    Optional-dependency failures answer 422 with the ``pip install`` hint,
+    never 500: "this deployment can't produce that" is a different fact
+    from "the server broke", and the caller can act on the first one.
     """
     from fastapi import Response
 
-    from pycaret_server.exports import OnnxNotSupportedError, build_export_context
+    from pycaret_server.exports import (
+        ExportDependencyError,
+        OnnxNotSupportedError,
+        build_export_context,
+    )
 
     if export_format not in _EXPORT_FORMATS:
         raise HTTPException(
@@ -733,7 +749,10 @@ def export_trial(
     elif export_format == "notebook":
         from pycaret_server.exports import notebook
 
-        content = notebook.render(ctx)
+        try:
+            content = notebook.render(ctx)
+        except ExportDependencyError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     elif export_format == "joblib":
         from pycaret_server.exports import joblib_export
 
@@ -745,10 +764,14 @@ def export_trial(
             content = onnx_export.render(ctx)
         except OnnxNotSupportedError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    else:  # "mlflow"
+    elif export_format == "mlflow":
         from pycaret_server.exports import mlflow_export
 
         content = mlflow_export.render(ctx)
+    else:  # "bundle"
+        from pycaret_server.exports import bundle
+
+        content = bundle.render(ctx)
 
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
     filename = _export_filename(export_format, safe)

@@ -20,6 +20,7 @@ matching this test suite's existing convention of self-contained files).
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections.abc import Generator
 
@@ -144,6 +145,51 @@ def _create_fitted_trial(
     return run_id, trials[0]["id"]
 
 
+def _iris_feature_frame():
+    """The full 150-row iris feature frame the trials above were fit on.
+
+    Uses the same loader the run itself used
+    (``pycaret_server.runs.plans.load_sklearn_dataset``), so the column
+    names and dtypes are identical to what the pipeline saw at fit time
+    rather than a hand-written approximation of them.
+    """
+    from pycaret_server.runs.plans import load_sklearn_dataset
+
+    df, target = load_sklearn_dataset("iris")
+    return df.drop(columns=[target])
+
+
+def _onnx_feed(session, frame) -> dict:
+    """Build an ``InferenceSession.run`` feed dict from a pandas frame.
+
+    ``onnx_export.render`` emits one input tensor per feature column
+    (shape ``[None, 1]``), so the feed is column-wise, not a single 2-D
+    matrix.
+
+    Columns are matched to graph inputs **positionally**, not by name:
+    skl2onnx sanitises identifiers that ONNX won't accept, so iris'
+    ``"sepal length (cm)"`` arrives as ``sepal_length__cm_``. Order is the
+    binding contract (``initial_types`` order is preserved through
+    conversion). Tensor element type is read back off the session rather
+    than re-derived from the pandas dtype, so a disagreement in the caller
+    is the model's fault and not the harness's.
+    """
+    import numpy as np
+
+    inputs = session.get_inputs()
+    assert len(inputs) == frame.shape[1], (
+        f"graph takes {len(inputs)} inputs but the frame has {frame.shape[1]} columns"
+    )
+    feed: dict = {}
+    for inp, col_name in zip(inputs, frame.columns, strict=True):
+        col = frame[col_name]
+        if "string" in inp.type:
+            feed[inp.name] = col.astype(str).to_numpy().reshape(-1, 1)
+        else:
+            feed[inp.name] = col.to_numpy().astype(np.float32).reshape(-1, 1)
+    return feed
+
+
 # ---------------------------------------------------------------- tests
 
 
@@ -256,6 +302,204 @@ def test_export_notebook(client: TestClient) -> None:
     assert ".fit(" not in joined_code
 
 
+def test_export_python_script_actually_runs(client: TestClient, tmp_path) -> None:
+    """Run the generated script for real and compare it to ``/predict``.
+
+    ``test_export_python_script`` above proves the file parses. Parsing is
+    not running: a script that imports a package the user doesn't have, or
+    reads a column the pipeline never saw, compiles perfectly. The module
+    docstring the generator emits claims the output is "genuinely runnable
+    with no extra setup" — this is the assertion behind that claim, and it
+    also pins the JSON output contract the bundle's README documents.
+    """
+    import subprocess
+    import sys
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    workdir = tmp_path / "script_export"
+    workdir.mkdir()
+    (workdir / "pipeline.joblib").write_bytes(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/joblib", headers=headers
+        ).content
+    )
+    script = workdir / "lr_export.py"
+    script.write_text(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/python_script", headers=headers
+        ).text,
+        encoding="utf-8",
+    )
+
+    proc = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=str(workdir),
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    print("\n--- generated script stdout ---")
+    print(proc.stdout.strip())
+    if proc.returncode != 0:
+        print("--- generated script stderr ---")
+        print(proc.stderr)
+    assert proc.returncode == 0, proc.stderr
+
+    lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
+    payload = json.loads(lines[0])
+    script_predictions = payload["predictions"]
+    assert len(script_predictions) == 1
+
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}", headers=headers).json()
+    sample_row = detail["input_schema"]["sample_row"]
+    served = client.post(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/predict",
+        json={"rows": [sample_row]},
+        headers=headers,
+    )
+    assert served.status_code == 200, served.text
+    api_predictions = served.json()["predictions"]
+
+    print("script  /predict:", script_predictions, "server /predict:", api_predictions)
+    assert [str(p) for p in script_predictions] == [str(p) for p in api_predictions]
+
+
+def test_export_python_script_csv_input_matches_predict(client: TestClient, tmp_path) -> None:
+    """The ``--input`` branch, on many rows, against the live endpoint.
+
+    The no-argument run above predicts on the single embedded sample row,
+    which agrees by construction. Ten distinct rows spanning all three iris
+    classes is what distinguishes "the artifact was loaded and used" from
+    "one lucky row".
+    """
+    import subprocess
+    import sys
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    workdir = tmp_path / "script_csv"
+    workdir.mkdir()
+    (workdir / "pipeline.joblib").write_bytes(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/joblib", headers=headers
+        ).content
+    )
+    script = workdir / "lr_export.py"
+    script.write_text(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/python_script", headers=headers
+        ).text,
+        encoding="utf-8",
+    )
+
+    frame = _iris_feature_frame().iloc[::15]  # 10 rows, all three classes
+    csv_path = workdir / "rows.csv"
+    frame.to_csv(csv_path, index=False)
+
+    proc = subprocess.run(
+        [sys.executable, str(script), "--input", str(csv_path)],
+        cwd=str(workdir),
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
+    script_predictions = json.loads(lines[0])["predictions"]
+
+    rows = json.loads(frame.to_json(orient="records"))
+    served = client.post(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/predict",
+        json={"rows": rows},
+        headers=headers,
+    )
+    assert served.status_code == 200, served.text
+    api_predictions = served.json()["predictions"]
+
+    print("\nscript  (10 rows):", script_predictions)
+    print("server  (10 rows):", api_predictions)
+    assert [str(p) for p in script_predictions] == [str(p) for p in api_predictions]
+
+
+def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
+    """Execute the generated notebook top to bottom with ``nbclient``.
+
+    ``nbclient`` is not a new dependency: ``nbconvert`` (already in the
+    ``notebook`` extra) depends on it, so any install that can *render* a
+    notebook can also execute one. Previously the notebook export was
+    proven by ``nbformat.validate`` plus substring matching, which cannot
+    tell a runnable notebook from a well-formed one whose cells raise.
+    """
+    pytest.importorskip("nbformat")
+    nbclient = pytest.importorskip("nbclient")
+
+    import nbformat
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    workdir = tmp_path / "nb_export"
+    workdir.mkdir()
+    (workdir / "pipeline.joblib").write_bytes(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/joblib", headers=headers
+        ).content
+    )
+    nb = nbformat.reads(
+        client.get(
+            f"/api/v1/runs/{run_id}/trials/{trial_id}/export/notebook", headers=headers
+        ).text,
+        as_version=4,
+    )
+
+    executed = nbclient.NotebookClient(
+        nb,
+        timeout=300,
+        kernel_name="python3",
+        resources={"metadata": {"path": str(workdir)}},
+        allow_errors=True,  # inspect the error ourselves for a useful message
+    ).execute()
+
+    errors = [
+        f"cell {i}: {o.ename}: {o.evalue}"
+        for i, cell in enumerate(executed.cells)
+        for o in cell.get("outputs", [])
+        if o.get("output_type") == "error"
+    ]
+    assert not errors, "\n".join(errors)
+
+    texts = [
+        o["data"]["text/plain"]
+        for cell in executed.cells
+        for o in cell.get("outputs", [])
+        if o.get("output_type") == "execute_result" and "text/plain" in o.get("data", {})
+    ]
+    print("\nnotebook execute_result outputs:", texts)
+
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}", headers=headers).json()
+    sample_row = detail["input_schema"]["sample_row"]
+    served = client.post(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/predict",
+        json={"rows": [sample_row]},
+        headers=headers,
+    )
+    assert served.status_code == 200, served.text
+    expected = str(served.json()["predictions"][0])
+
+    # The predict cell's repr is `array([<label>])`; the notebook is
+    # narrative output, not a machine contract, so match on the label
+    # appearing in some cell's result rather than pinning numpy's repr.
+    assert any(expected in t for t in texts), (texts, expected)
+
+
 def test_export_joblib_roundtrips(client: TestClient) -> None:
     tokens = _bootstrap(client)
     headers = _headers(tokens)
@@ -298,7 +542,14 @@ def test_export_onnx_real_logistic_regression(client: TestClient) -> None:
 
     Needs the `export` extra (`pycaret-server[export]`) — ONNX is the one
     export format with an optional dependency, so this skips without it.
-    The other four formats are exercised on a core-only install.
+    ``notebook`` needs the `notebook` extra (``nbformat``); the remaining
+    three formats (python_script / joblib / mlflow) run on a core-only
+    install.
+
+    This test only proves the graph is *well-formed*. Whether it computes
+    the same numbers as the pipeline it came from is
+    ``test_export_onnx_predictions_match_sklearn`` below — a well-formed
+    graph that predicts differently would pass here.
     """
     pytest.importorskip("skl2onnx")
     pytest.importorskip("onnx")
@@ -319,6 +570,76 @@ def test_export_onnx_real_logistic_regression(client: TestClient) -> None:
 
     onnx_model = onnx.load_model_from_string(r.content)
     onnx.checker.check_model(onnx_model)
+
+
+def test_export_onnx_predictions_match_sklearn(client: TestClient) -> None:
+    """The ONNX graph must compute what the sklearn pipeline computes.
+
+    This is the test the format's whole purpose depends on. A conversion
+    can be graph-valid (``onnx.checker.check_model`` passes) and still be
+    numerically wrong — a wrong scaler constant, a dropped step, a
+    mis-ordered ``initial_types`` — and every other assertion in this file
+    would still be green. The user this export exists for runs the ``.onnx``
+    in a runtime that has no sklearn in it, so they can never make this
+    comparison themselves. It has to be made here.
+
+    Compared over the whole iris frame (150 rows), not the one embedded
+    sample row: a single row cannot distinguish "converted correctly" from
+    "happens to agree on one point".
+    """
+    pytest.importorskip("skl2onnx")
+    pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+
+    import joblib
+    import numpy as np
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    onnx_bytes = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/onnx", headers=headers
+    )
+    assert onnx_bytes.status_code == 200, onnx_bytes.text
+    joblib_bytes = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/joblib", headers=headers
+    )
+    assert joblib_bytes.status_code == 200, joblib_bytes.text
+
+    pipeline = joblib.load(io.BytesIO(joblib_bytes.content))
+    frame = _iris_feature_frame()
+
+    sklearn_pred = np.asarray(pipeline.predict(frame))
+    session = ort.InferenceSession(onnx_bytes.content, providers=["CPUExecutionProvider"])
+    outputs = session.run(None, _onnx_feed(session, frame))
+    onnx_pred = np.asarray(outputs[0]).ravel()
+
+    print("\nsklearn predictions (first 15):", sklearn_pred[:15].tolist())
+    print("onnx    predictions (first 15):", onnx_pred[:15].tolist())
+    print(
+        "label agreement:",
+        f"{int((sklearn_pred.astype(str) == onnx_pred.astype(str)).sum())}/{len(sklearn_pred)}",
+    )
+
+    assert onnx_pred.shape == sklearn_pred.shape
+    # Labels are exact integers on both sides for a classifier; compare as
+    # strings so an int64-vs-int32 dtype difference isn't read as a
+    # numerical disagreement.
+    assert np.array_equal(sklearn_pred.astype(str), onnx_pred.astype(str))
+
+    if hasattr(pipeline, "predict_proba") and len(outputs) > 1:
+        sklearn_proba = np.asarray(pipeline.predict_proba(frame), dtype=np.float64)
+        onnx_proba = np.asarray(outputs[1], dtype=np.float64)
+        max_abs_diff = float(np.max(np.abs(sklearn_proba - onnx_proba)))
+        print("max |sklearn_proba - onnx_proba|:", max_abs_diff)
+        print("sklearn proba row 0:", sklearn_proba[0].tolist())
+        print("onnx    proba row 0:", onnx_proba[0].tolist())
+        # 1e-5 rather than the numpy default 1e-8: the ONNX graph's inputs
+        # are float32 tensors (skl2onnx's FloatTensorType) while sklearn
+        # computes in float64, so single-precision rounding — not a wrong
+        # conversion — sets the floor here.
+        assert np.allclose(sklearn_proba, onnx_proba, atol=1e-5, rtol=1e-5), max_abs_diff
 
 
 def test_export_mlflow(client: TestClient) -> None:
@@ -353,6 +674,210 @@ def test_export_mlflow(client: TestClient) -> None:
 
     pipeline = cloudpickle.loads(zf.read("model/model.pkl"))
     assert hasattr(pipeline, "predict")
+
+
+def test_export_notebook_without_nbformat_is_422(client: TestClient, monkeypatch) -> None:
+    """A core-only install must answer 422, not 500.
+
+    ``nbformat`` lives in the ``notebook`` extra. Before this guard the
+    route raised ``ModuleNotFoundError`` straight out of the generator, so
+    an operator who never installed that extra saw a 500 and a stack trace
+    — indistinguishable from a real server fault. Poisoning ``sys.modules``
+    is how a core-only install is reproduced without uninstalling anything.
+    """
+    import sys
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    monkeypatch.setitem(sys.modules, "nbformat", None)
+    monkeypatch.setitem(sys.modules, "nbformat.v4", None)
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/notebook",
+        headers=headers,
+    )
+    assert r.status_code == 422, r.text
+    assert "pycaret-server[notebook]" in r.json()["detail"]
+
+
+# ------------------------------------------------- portable model bundle
+
+
+def test_export_bundle_contents(client: TestClient) -> None:
+    """One call returns everything needed to run the model elsewhere."""
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/bundle",
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("application/zip")
+    assert r.headers["content-disposition"].endswith('_bundle.zip"')
+
+    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    names = set(zf.namelist())
+    print("\nbundle contents:", sorted(names))
+    assert {
+        "README.md",
+        "pipeline.joblib",
+        "predict.py",
+        "requirements.txt",
+        "input_schema.json",
+    } <= names
+
+    # Requirements must be *pinned* — an unpinned bundle is a bundle that
+    # will unpickle against some future sklearn and quietly misbehave.
+    requirements = zf.read("requirements.txt").decode("utf-8")
+    print("--- requirements.txt ---")
+    print(requirements.strip())
+    pins = {
+        line.split("==")[0]: line.split("==")[1]
+        for line in requirements.splitlines()
+        if "==" in line and not line.startswith("#")
+    }
+    for dist in ("scikit-learn", "joblib", "pandas", "numpy"):
+        assert dist in pins, pins
+        assert pins[dist][0].isdigit(), pins[dist]
+
+    # The schema is the one the platform already serves, not a recomputation.
+    schema = json.loads(zf.read("input_schema.json"))
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}", headers=headers).json()
+    assert schema["columns"] == detail["input_schema"]["columns"]
+    assert schema["sample_row"] == detail["input_schema"]["sample_row"]
+    assert schema["target"] == detail["input_schema"]["target"]
+
+    readme = zf.read("README.md").decode("utf-8")
+    assert "python predict.py" in readme
+    assert "pip install -r requirements.txt" in readme
+    for col in detail["input_schema"]["columns"]:
+        assert col["name"] in readme
+
+
+def test_export_bundle_predict_script_runs_from_the_zip(client: TestClient, tmp_path) -> None:
+    """Unzip the bundle and run it exactly as the README tells the user to.
+
+    This is the assertion the whole deliverable rests on. Everything else
+    in this file checks a piece; this checks that the pieces work together
+    with nothing added — no artifact fetched separately, no path fixed up,
+    no dependency the zip didn't declare.
+    """
+    import subprocess
+    import sys
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/bundle",
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+
+    workdir = tmp_path / "bundle"
+    workdir.mkdir()
+    zipfile.ZipFile(io.BytesIO(r.content)).extractall(workdir)
+
+    proc = subprocess.run(
+        [sys.executable, "predict.py"],
+        cwd=str(workdir),
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    print("\n--- `python predict.py` inside the unzipped bundle ---")
+    print(proc.stdout.strip() or proc.stderr)
+    assert proc.returncode == 0, proc.stderr
+
+    lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
+    bundle_predictions = json.loads(lines[0])["predictions"]
+
+    schema = json.loads((workdir / "input_schema.json").read_text(encoding="utf-8"))
+    served = client.post(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/predict",
+        json={"rows": [schema["sample_row"]]},
+        headers=headers,
+    )
+    assert served.status_code == 200, served.text
+
+    print("bundle:", bundle_predictions, "server /predict:", served.json()["predictions"])
+    assert [str(p) for p in bundle_predictions] == [
+        str(p) for p in served.json()["predictions"]
+    ]
+
+
+def test_export_bundle_onnx_matches_the_bundled_pipeline(client: TestClient) -> None:
+    """The bundled ``model.onnx`` and the bundled ``pipeline.joblib`` agree.
+
+    Same argument as ``test_export_onnx_predictions_match_sklearn``, but
+    against the two files that actually ship together — a user comparing
+    them has no third source of truth to fall back on.
+    """
+    pytest.importorskip("skl2onnx")
+    ort = pytest.importorskip("onnxruntime")
+
+    import joblib
+    import numpy as np
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/bundle",
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    assert "model.onnx" in zf.namelist(), zf.namelist()
+    assert "Present in this bundle" in zf.read("README.md").decode("utf-8")
+
+    pipeline = joblib.load(io.BytesIO(zf.read("pipeline.joblib")))
+    frame = _iris_feature_frame()
+    session = ort.InferenceSession(zf.read("model.onnx"), providers=["CPUExecutionProvider"])
+
+    sklearn_pred = np.asarray(pipeline.predict(frame))
+    onnx_pred = np.asarray(session.run(None, _onnx_feed(session, frame))[0]).ravel()
+    agree = int((sklearn_pred.astype(str) == onnx_pred.astype(str)).sum())
+    print(f"\nbundle onnx vs bundle joblib: {agree}/{len(sklearn_pred)} labels agree")
+    assert np.array_equal(sklearn_pred.astype(str), onnx_pred.astype(str))
+
+
+def test_export_bundle_without_onnx_still_ships(client: TestClient, monkeypatch) -> None:
+    """A model family with no ONNX converter must not fail the bundle.
+
+    The bundle's value is the pipeline plus the runnable script; ONNX is a
+    bonus. Dropping it silently would be the worse failure — the README
+    has to say why it is missing, or the user will assume their model
+    converted.
+    """
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    run_id, trial_id = _create_fitted_trial(client, headers)
+
+    from pycaret_server.exports import onnx_export
+
+    def _boom(ctx):
+        raise onnx_export.OnnxNotSupportedError("not convertible: pretend this is LightGBM")
+
+    monkeypatch.setattr(onnx_export, "render", _boom)
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/bundle",
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    assert "model.onnx" not in zf.namelist()
+    readme = zf.read("README.md").decode("utf-8")
+    assert "pretend this is LightGBM" in readme
+    assert "pipeline.joblib" in zf.namelist()
 
 
 def test_onnx_known_incompatible_family_reports_422() -> None:

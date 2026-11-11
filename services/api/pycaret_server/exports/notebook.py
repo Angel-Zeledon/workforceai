@@ -6,11 +6,17 @@ the same spirit as ``notebooks/01_classification.ipynb`` through
 section, code cells are runnable as-is.
 
 Same "load, don't rebuild" reasoning as ``python_script.py`` applies here.
+
+``nbformat`` lives in the ``notebook`` extra, so the import is lazy *and*
+guarded: on a core-only install this format has to answer 422 like the ONNX
+format does, not 500. See :class:`ExportDependencyError`.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
+from pycaret_server.exports.common import ExportDependencyError
 
 if TYPE_CHECKING:
     from pycaret_server.exports.common import ExportContext
@@ -18,8 +24,14 @@ if TYPE_CHECKING:
 
 def render(ctx: ExportContext) -> bytes:
     """Return the ``.ipynb`` file contents as bytes."""
-    import nbformat
-    from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
+    try:
+        import nbformat
+        from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
+    except ImportError as exc:  # pragma: no cover - depends on optional extra
+        raise ExportDependencyError(
+            "notebook export requires the optional `nbformat` dependency "
+            "(install with `pip install 'pycaret-server[notebook]'`)"
+        ) from exc
 
     columns_lines = (
         "\n".join(f"- `{c['name']}` ({c['dtype']})" for c in ctx.columns)

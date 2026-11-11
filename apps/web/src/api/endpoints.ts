@@ -240,28 +240,24 @@ export const runsApi = {
         created_at: string | null;
       }>(`/runs/${run_id}/trials/${trial_id}`)
       .then((r) => r.data),
-  trialDownload: async (
+  trialDownload: (run_id: string, trial_id: string, filename: string): Promise<void> =>
+    downloadBlob(`/runs/${run_id}/trials/${trial_id}/download`, filename),
+  /**
+   * Download one of the six export formats served by
+   * `GET /runs/{id}/trials/{id}/export/{format}`.
+   *
+   * A 422 here is a real answer, not a bug: `onnx` refuses model families
+   * with no converter and `notebook` refuses a server without the
+   * `notebook` extra. Callers should surface `errorMessage(err)` verbatim
+   * — the backend's detail string names the missing package.
+   */
+  trialExport: (
     run_id: string,
     trial_id: string,
+    format: TrialExportFormat,
     filename: string,
-  ): Promise<void> => {
-    // Plain `<a href download>` skips the bearer token; we have to fetch
-    // through axios so the auth interceptor attaches the header, then
-    // hand the blob to a click-once anchor.
-    const r = await api.get<Blob>(
-      `/runs/${run_id}/trials/${trial_id}/download`,
-      { responseType: 'blob' },
-    );
-    const blob = r.data instanceof Blob ? r.data : new Blob([r.data]);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  },
+  ): Promise<void> =>
+    downloadBlob(`/runs/${run_id}/trials/${trial_id}/export/${format}`, filename),
   trialPlot: (run_id: string, trial_id: string, kind: string) =>
     api
       .get<PlotEnvelope>(

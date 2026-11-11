@@ -57,6 +57,14 @@ USAGE
    works out of the box. Pass --input a_file.csv to predict on your own data
    instead (must contain the same feature columns).
 
+OUTPUT FORMAT
+-------------
+One JSON object per line on stdout: `{{"predictions": [...]}}`, and for
+classifiers that expose them, `{{"probabilities": [[...], ...]}}`. JSON
+rather than a pretty repr because the point of this script is to be called
+from your own application -- `json.loads(last_line)` beats parsing
+`[np.int64(0)]`.
+
 Task: {ctx.task or "unknown"}
 Target column: {ctx.target or "unknown"}
 Recorded metrics at training time: {metrics_repr}
@@ -81,6 +89,12 @@ SAMPLE_ROW = {sample_repr}
 def load_pipeline(path: str):
     """Load the fitted pipeline saved with joblib.dump (see USAGE above)."""
     return joblib.load(path)
+
+
+def jsonable(value):
+    """Coerce a numpy scalar to a plain Python one so json.dumps accepts it."""
+    item = getattr(value, "item", None)
+    return item() if callable(item) else value
 
 
 def load_input_frame(input_path: str | None) -> pd.DataFrame:
@@ -120,15 +134,19 @@ def main() -> None:
     frame = load_input_frame(args.input)
 
     predictions = pipeline.predict(frame)
-    print("predictions:", list(predictions))
+    print(json.dumps({{"predictions": [jsonable(p) for p in predictions]}}))
 
     if hasattr(pipeline, "predict_proba"):
         try:
             proba = pipeline.predict_proba(frame)
-            print("probabilities:")
-            print(proba)
         except Exception:  # noqa: BLE001 -- not every estimator can here
             pass
+        else:
+            print(
+                json.dumps(
+                    {{"probabilities": [[jsonable(x) for x in row] for row in proba]}}
+                )
+            )
 
 
 if __name__ == "__main__":
