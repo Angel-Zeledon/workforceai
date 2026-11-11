@@ -1,7 +1,7 @@
 """Pipeline management: soft delete + pipeline templates (Studio v2, Task 18).
 
 Revision ID: 7d3e91c4b5a2
-Revises: a8b9c0d1e2f3
+Revises: 2434ef130e34
 Create Date: 2026-11-11 15:00:00.000000+00:00
 
 Additive: nullable ``pipeline_specs.deleted_at`` (soft delete of a whole
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 
 revision = "7d3e91c4b5a2"
-down_revision = "a8b9c0d1e2f3"
+down_revision = "2434ef130e34"
 branch_labels = None
 depends_on = None
 
