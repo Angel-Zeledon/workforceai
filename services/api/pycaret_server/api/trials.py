@@ -123,6 +123,19 @@ def get_trial_direct(
     return _serialise(_trial_workspace(trial_id, user, db))
 
 
+@router.get("/trials/{trial_id}/explain")
+def get_trial_explain(
+    trial_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Explainability record: 200 with status ok/failed/skipped, 404 if none exists."""
+    t = _trial_workspace(trial_id, user, db)
+    if not t.explain:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no explainability data for this trial")
+    return dict(t.explain)
+
+
 @router.patch("/trials/{trial_id}")
 def patch_trial_direct(
     trial_id: str,

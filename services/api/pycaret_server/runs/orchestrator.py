@@ -789,6 +789,62 @@ def _duration_ms(started_at: datetime | None, finished_at: datetime) -> float:
     return (finished_at - started_at).total_seconds() * 1000
 
 
+def _configured_metric(*param_sources: dict[str, Any] | None) -> str | None:
+    """First ``optimize`` / ``sort`` metric found in the given plan_params dicts.
+
+    A compare Run's original ``plan_params`` (kept on ``run.snapshot``) carry the
+    user's primary metric; the per-trial copies do not reliably do so. ``create``
+    runs have no such setting, so this returns None and Accuracy / R2 apply.
+    """
+    for params in param_sources:
+        for key in ("optimize", "sort"):
+            value = (params or {}).get(key)
+            if value:
+                return str(value)
+    return None
+
+
+def _safe_explain(exp: Any, model: Any, task: Any, metric: str | None = None) -> dict[str, Any]:
+    """Compute explainability; never raises and never returns None.
+
+    Returns the result dict (``status="ok"``), ``{"status": "skipped", ...}`` for
+    unsupported tasks, or ``{"status": "failed", "error": ...}`` so the API can
+    tell "failed" apart from "never computed".
+    """
+    import time
+
+    from pycaret.core.tasks import TaskType
+    from pycaret.logging.events import EventKind
+
+    if task not in (TaskType.CLASSIFICATION, TaskType.REGRESSION):
+        return {"status": "skipped", "reason": f"explainability not supported for task {task}"}
+    t0 = time.perf_counter()
+    try:
+        from pycaret_server.runs.explain import explain_from_experiment
+
+        result = explain_from_experiment(
+            exp,
+            model,
+            is_classification=task == TaskType.CLASSIFICATION,
+            metric=metric,
+        )
+        _log.info("explainability computed in %.2fs", time.perf_counter() - t0)
+        return result
+    except Exception as exc:  # noqa: BLE001
+        elapsed = time.perf_counter() - t0
+        _log.warning("explainability failed after %.2fs", elapsed, exc_info=True)
+        err = f"{type(exc).__name__}: {exc}"
+        try:
+            exp.logger.log(
+                EventKind.WARNING,
+                message=f"Explainability failed: {err}",
+                payload={"stage": "explain", "error": err},
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        return {"status": "failed", "error": err}
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -852,6 +908,7 @@ def execute_trial_job(job_id: str) -> None:
             pipeline_spec_steps=payload.get("pipeline_spec_steps"),
         )
         orchestrator = get_orchestrator()
+        explain_args: tuple[Any, ...] | None = None
         try:
             df, target = orchestrator._load_data(spec)  # noqa: SLF001
             effective_setup_params = dict(spec.setup_params)
@@ -900,6 +957,12 @@ def execute_trial_job(job_id: str) -> None:
             trial.duration_ms = _duration_ms(trial.started_at, finished)
             session.commit()
             _fire_run_event(run_id, "trial.succeeded")
+            explain_args = (
+                exp,
+                model,
+                spec.task,
+                _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
+            )
         except Exception as exc:  # noqa: BLE001
             _log.exception("trial job %s failed", job_id)
             finished = datetime.now(UTC)
@@ -912,6 +975,17 @@ def execute_trial_job(job_id: str) -> None:
 
         # Last Trial standing? Flip the Run.
         reconcile_run_status(session, run_id)
+
+        # Explainability runs AFTER the trial result is durable and the Run has
+        # been reconciled, so a slow or failing computation can never delay or
+        # endanger either. Stored with its own commit.
+        if explain_args is not None:
+            try:
+                trial.explain = _safe_explain(*explain_args)
+                session.commit()
+            except Exception:  # noqa: BLE001
+                session.rollback()
+                _log.exception("could not persist explainability for trial %s", trial_id)
     finally:
         session.close()
 
