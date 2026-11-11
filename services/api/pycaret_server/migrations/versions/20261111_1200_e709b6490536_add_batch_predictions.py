@@ -1,7 +1,7 @@
 """Add batch_predictions table (file-based batch predictions).
 
-Revision ID: b9c0d1e2f3a4
-Revises: a8b9c0d1e2f3
+Revision ID: e709b6490536
+Revises: b9c0d1e2f3a4
 Create Date: 2026-11-11 12:00:00.000000+00:00
 
 Additive: one new table tracking uploaded-file batch predictions against a
@@ -14,8 +14,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "b9c0d1e2f3a4"
-down_revision = "a8b9c0d1e2f3"
+revision = "e709b6490536"
+down_revision = "b9c0d1e2f3a4"
 branch_labels = None
 depends_on = None
 
