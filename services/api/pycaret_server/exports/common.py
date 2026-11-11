@@ -21,6 +21,18 @@ if TYPE_CHECKING:
     from pycaret_server.db import Run, Trial
 
 
+class ExportDependencyError(Exception):
+    """An export format's optional dependency is missing on this install.
+
+    Distinct from a bad request: the caller asked for something legitimate
+    that this particular deployment cannot produce. The route layer turns
+    it into a 422 with the ``pip install`` hint in the body, which is the
+    same treatment ``OnnxNotSupportedError`` already gets — without it a
+    core-only install answers with a 500 and a stack trace, which reads as
+    "the server is broken" rather than "install the extra".
+    """
+
+
 @dataclass
 class ExportContext:
     """Everything a format generator needs, resolved once per request."""

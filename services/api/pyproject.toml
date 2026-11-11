@@ -100,7 +100,15 @@ prod = ["pycaret-server[postgres,s3,redis]"]
 # `mlflow` is deliberately NOT a dependency here: it's on
 # docs/revamp/KILL_LIST.md, so the MLflow export format hand-builds the
 # MLmodel directory contract instead of importing the `mlflow` package.
-export = ["skl2onnx>=1.16", "onnx>=1.16"]
+#
+# `onnxruntime` is here to *execute* the converted graph, not to produce it:
+# `onnx.checker.check_model` only proves the graph is well-formed, which a
+# numerically wrong conversion also is. The export test asserts
+# `np.allclose(onnxruntime_output, pipeline.predict(...))`, so an operator who
+# installs this extra to use the ONNX format also gets the runtime that
+# proves the format is trustworthy. Nothing in `pycaret_server` imports it at
+# runtime — only the test suite does.
+export = ["skl2onnx>=1.16", "onnx>=1.16", "onnxruntime>=1.19"]
 
 # Notebook-artifact rendering (HTML preview of Run notebooks).
 notebook = ["nbformat>=5.10", "nbconvert>=7.16", "jupyter-client>=8.6"]
