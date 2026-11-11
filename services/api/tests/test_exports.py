@@ -598,9 +598,7 @@ def test_export_onnx_predictions_match_sklearn(client: TestClient) -> None:
     headers = _headers(tokens)
     run_id, trial_id = _create_fitted_trial(client, headers)
 
-    onnx_bytes = client.get(
-        f"/api/v1/runs/{run_id}/trials/{trial_id}/export/onnx", headers=headers
-    )
+    onnx_bytes = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}/export/onnx", headers=headers)
     assert onnx_bytes.status_code == 200, onnx_bytes.text
     joblib_bytes = client.get(
         f"/api/v1/runs/{run_id}/trials/{trial_id}/export/joblib", headers=headers
@@ -807,9 +805,7 @@ def test_export_bundle_predict_script_runs_from_the_zip(client: TestClient, tmp_
     assert served.status_code == 200, served.text
 
     print("bundle:", bundle_predictions, "server /predict:", served.json()["predictions"])
-    assert [str(p) for p in bundle_predictions] == [
-        str(p) for p in served.json()["predictions"]
-    ]
+    assert [str(p) for p in bundle_predictions] == [str(p) for p in served.json()["predictions"]]
 
 
 def test_export_bundle_onnx_matches_the_bundled_pipeline(client: TestClient) -> None:
