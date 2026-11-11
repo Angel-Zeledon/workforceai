@@ -35,6 +35,39 @@ from pycaret_server.runs.decompose import model_ids_for_compare
 
 _log = logging.getLogger(__name__)
 
+# Baseline ("dummy model") trial added to every supervised compare run so
+# users can see how much their models beat plain guessing. It goes through
+# the same ``create_model`` path using the engine's registered ``dummy``
+# container with the strategy overridden per task.
+# Keys that only make sense for the dispatcher's decompose / ranking step.
+# ``create_model`` forwards unknown kwargs to the estimator, so leaking any of
+# these into a per-trial Job raises a TypeError. ``fold`` / ``cross_validation``
+# / ``fit_kwargs`` / ``round`` are legitimate ``create_model`` args and stay.
+# The full plan_params (incl. ``sort`` / ``optimize``) remain on Run.snapshot.
+_COMPARE_ONLY_KEYS = frozenset(
+    {
+        "include_models",
+        "exclude_models",
+        "include",
+        "exclude",
+        "n_select",
+        "queue",
+        "model_params",
+        "sort",
+        "optimize",
+        "turbo",
+        "errors",
+        "budget_time",
+        "parallel",
+    }
+)
+BASELINE_NAME = "baseline"
+BASELINE_MODEL_ID = "dummy"
+_BASELINE_PARAMS: dict[str, dict[str, Any]] = {
+    "classification": {"strategy": "most_frequent"},
+    "regression": {"strategy": "mean"},
+}
+
 
 def dispatch_run(
     db: Session,
@@ -254,6 +287,22 @@ def _spawn_trials(
         )
         db.add(t)
         trials.append(t)
+    baseline_params = _BASELINE_PARAMS.get(experiment.task) if kind == "compare" else None
+    if baseline_params is not None:
+        bt = Trial(
+            run_id=run.id,
+            experiment_id=experiment.id,
+            workspace_id=workspace_id,
+            name=BASELINE_NAME,
+            model_id=BASELINE_MODEL_ID,
+            kind=kind,
+            status="queued",
+            is_best=False,
+            is_baseline=True,
+            created_by_action_id=action_id,
+        )
+        db.add(bt)
+        trials.append(bt)
     db.commit()
     for t in trials:
         db.refresh(t)
@@ -281,18 +330,7 @@ def _spawn_trials(
     # ``n_select`` belong on the dispatcher's decompose step, not the
     # engine's ``create_model`` call.
     trial_plan_params = {
-        k: v
-        for k, v in (plan_params or {}).items()
-        if k
-        not in {
-            "include_models",
-            "exclude_models",
-            "include",
-            "exclude",
-            "n_select",
-            "queue",
-            "model_params",
-        }
+        k: v for k, v in (plan_params or {}).items() if k not in _COMPARE_ONLY_KEYS
     }
     # Per-algorithm hyperparameters (manual mode) ride only on that
     # algorithm's own Trial-Job.
@@ -303,7 +341,10 @@ def _spawn_trials(
     # specific model_id this Trial is responsible for.
     jobs: list[Job] = []
     for t in trials:
-        own_params = model_params.get(t.model_id) or {}
+        if t.is_baseline:
+            own_params = _BASELINE_PARAMS.get(experiment.task) or {}
+        else:
+            own_params = model_params.get(t.model_id) or {}
         job_payload = {
             **trial_snapshot,
             "plan_params": {**trial_plan_params, **own_params},
@@ -312,6 +353,7 @@ def _spawn_trials(
             "experiment_id": experiment.id,
             "model_id": t.model_id,
             "trial_kind": kind,
+            "is_baseline": bool(t.is_baseline),
         }
         job = Job(
             kind="trial",

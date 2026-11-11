@@ -1502,6 +1502,11 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     # the orchestrator after all trials in the Run finish.
     rank: Mapped[int | None] = mapped_column(Integer, index=True)
     is_best: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Dummy-model reference trial added to every supervised compare run.
+    # Never ranked / best / promotable; still listed in leaderboards.
+    is_baseline: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     # Per-Trial metrics + fitted-artifact pointer. Workers stamp these
     # when they finish ``create_model``.
     metrics: Mapped[dict | None] = mapped_column(JSON)

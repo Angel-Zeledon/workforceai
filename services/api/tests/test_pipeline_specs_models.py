@@ -265,8 +265,16 @@ def test_execute_gives_each_trial_only_its_own_params(client):
 
     with sess_mod.session_factory() as db:
         jobs = db.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
-        by_model = {j.payload["model_id"]: j.payload["plan_params"] for j in jobs}
-        trials = {t.model_id: t for t in db.scalars(select(Trial).where(Trial.run_id == run_id))}
+        by_model = {
+            j.payload["model_id"]: j.payload["plan_params"]
+            for j in jobs
+            if not j.payload.get("is_baseline")
+        }
+        trials = {
+            t.model_id: t
+            for t in db.scalars(select(Trial).where(Trial.run_id == run_id))
+            if not t.is_baseline
+        }
 
     assert set(by_model) == {"rf", "lr"}
     assert by_model["rf"]["n_estimators"] == 50

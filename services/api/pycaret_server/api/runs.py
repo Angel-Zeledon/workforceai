@@ -213,6 +213,7 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "rank": rank_override if rank_override is not None else trial.rank,
         "metrics": dict(trial.metrics or {}),
         "is_best": bool(trial.is_best),
+        "is_baseline": bool(trial.is_baseline),
         "status": trial.status,
         "started_at": trial.started_at.isoformat() if trial.started_at else None,
         "finished_at": trial.finished_at.isoformat() if trial.finished_at else None,
@@ -251,7 +252,9 @@ def list_trials(
     return {
         "run_id": run_id,
         "items": [
-            _trial_response_dict(t, rank_override=idx + 1 if t.rank is None else None)
+            _trial_response_dict(
+                t, rank_override=idx + 1 if t.rank is None and not t.is_baseline else None
+            )
             for idx, t in enumerate(trials)
         ],
     }
@@ -328,6 +331,7 @@ def get_trial(
         "error": t.error,
         "metrics": metrics,
         "is_best": bool(t.is_best),
+        "is_baseline": bool(t.is_baseline),
         "fitted_pipeline_id": t.fitted_pipeline_id,
         "params": dict(params),
         "pipeline_steps": pipeline_steps,
@@ -790,6 +794,11 @@ def promote_trial(
     the user doesn't need to mentally map them.
     """
     r, t = _trial_access(run_id, trial_id, user, db)
+    if t.is_baseline:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "the baseline trial is a reference model and cannot be promoted",
+        )
     if t.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

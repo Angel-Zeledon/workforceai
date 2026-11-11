@@ -974,8 +974,12 @@ def reconcile_run_status(session, run_id: str) -> None:
     # grouping by Variant the way ``execute_search_plan`` used to.
     succeeded = [t for t in trials if t.status == "succeeded" and t.metrics]
     leaderboard: list[dict[str, Any]] = []
+    row_trials: dict[int, Trial] = {}
     for t in succeeded:
         row: dict[str, Any] = {"Model": t.model_id}
+        if t.is_baseline:
+            row["Baseline"] = True
+        row_trials[id(row)] = t
         if t.name and t.name.startswith("variant-"):
             parts = t.name.split("-", 2)
             if len(parts) >= 2 and parts[1].isdigit():
@@ -1000,12 +1004,15 @@ def reconcile_run_status(session, run_id: str) -> None:
     leaderboard.sort(key=_sort_key)
     run.leaderboard = leaderboard
     # Stamp ranks back on the Trial rows.
-    for rank, row in enumerate(leaderboard, start=1):
-        for t in trials:
-            if t.model_id == row.get("Model") and t.status == "succeeded":
-                t.rank = rank
-                t.is_best = rank == 1
-                break
+    # The baseline appears in the leaderboard but is never ranked / best.
+    rank = 0
+    for row in leaderboard:
+        t = row_trials[id(row)]
+        if t.is_baseline:
+            continue
+        rank += 1
+        t.rank = rank
+        t.is_best = rank == 1
     session.commit()
     _fire_run_event(run_id, f"run.{run.status}")
     # Phase 5 auto-publish: when a Run lands in ``succeeded``, enqueue
