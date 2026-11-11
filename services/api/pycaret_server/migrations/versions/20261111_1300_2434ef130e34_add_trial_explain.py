@@ -1,7 +1,7 @@
 """Add trials.explain (explainability + overfit signal).
 
-Revision ID: b9c0d1e2f3a4
-Revises: a8b9c0d1e2f3
+Revision ID: 2434ef130e34
+Revises: e709b6490536
 Create Date: 2026-11-11 10:00:00.000000+00:00
 
 Additive nullable JSON column; dialect-neutral.
@@ -13,8 +13,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "b9c0d1e2f3a4"
-down_revision = "a8b9c0d1e2f3"
+revision = "2434ef130e34"
+down_revision = "e709b6490536"
 branch_labels = None
 depends_on = None
 
