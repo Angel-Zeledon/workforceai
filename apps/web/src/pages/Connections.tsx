@@ -33,6 +33,22 @@ const KIND_SCHEMAS: Record<string, ConfigField[]> = {
     { key: 'user', label: 'User', placeholder: 'pycaret' },
     { key: 'schema', label: 'Schema (default: public)', placeholder: 'public' },
   ],
+  mysql: [
+    { key: 'host', label: 'Host', placeholder: 'localhost' },
+    { key: 'port', label: 'Port', placeholder: '3306', type: 'number' },
+    { key: 'database', label: 'Database', placeholder: 'pycaret' },
+    { key: 'user', label: 'User', placeholder: 'root' },
+  ],
+  sqlserver: [
+    { key: 'host', label: 'Host', placeholder: 'localhost' },
+    { key: 'port', label: 'Port', placeholder: '1433', type: 'number' },
+    { key: 'database', label: 'Database', placeholder: 'pycaret' },
+    { key: 'user', label: 'User', placeholder: 'sa' },
+  ],
+  http: [
+    { key: 'url', label: 'URL', placeholder: 'https://api.example.com/items' },
+    { key: 'records_path', label: 'Records path', placeholder: 'data.items' },
+  ],
   // CSV uploads don't need a connection — they're DataSources directly.
   csv_upload: [
     { key: 'path', label: 'URI', placeholder: 'file:///path/to.csv' },
@@ -41,11 +57,38 @@ const KIND_SCHEMAS: Record<string, ConfigField[]> = {
 
 const KIND_OPTIONS = [
   { value: 'postgres', label: 'PostgreSQL' },
+  { value: 'mysql', label: 'MySQL' },
+  { value: 'sqlserver', label: 'SQL Server' },
+  { value: 'http', label: 'HTTP JSON API' },
   { value: 'csv_upload', label: 'CSV file (URI)' },
 ];
 
+/** Pill shown next to connector kinds that have not been proven against the
+ *  real service. Renders nothing for stable kinds. */
+export function MaturityBadge({ maturity }: { maturity?: string }) {
+  if (maturity !== 'experimental') return null;
+  return (
+    <span
+      className="pill-warn"
+      title="Implemented but not yet verified against the real service"
+    >
+      Experimental
+    </span>
+  );
+}
+
+function useMaturity(): (kind: string) => string | undefined {
+  const kinds = useQuery({
+    queryKey: ['datasource-kinds'],
+    queryFn: () => connectionsApi.kinds(),
+    staleTime: Infinity,
+  });
+  return (kind) => kinds.data?.catalogue.find((c) => c.kind === kind)?.maturity;
+}
+
 export function Connections() {
   const { wsId = '' } = useParams<{ wsId: string }>();
+  const maturityOf = useMaturity();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [browseConn, setBrowseConn] = useState<Connection | null>(null);
@@ -104,6 +147,7 @@ export function Connections() {
             <ConnectionRow
               key={c.id}
               connection={c}
+              maturity={maturityOf(c.kind)}
               onTest={() => testConn.mutate(c.id)}
               onBrowse={() => setBrowseConn(c)}
               onDelete={() => {
@@ -147,12 +191,14 @@ export function Connections() {
 
 function ConnectionRow({
   connection,
+  maturity,
   onTest,
   onBrowse,
   onDelete,
   testing,
 }: {
   connection: Connection;
+  maturity?: string;
   onTest: () => void;
   onBrowse: () => void;
   onDelete: () => void;
@@ -165,6 +211,7 @@ function ConnectionRow({
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium">{connection.name}</span>
           <span className="pill-neutral">{connection.kind}</span>
+          <MaturityBadge maturity={maturity} />
           {status === 'ok' && <span className="pill-success">ok</span>}
           {status === 'error' && (
             <span className="pill bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
@@ -384,6 +431,7 @@ function NewConnectionDialog({
 }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState('postgres');
+  const maturityOf = useMaturity();
   const [config, setConfig] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
 
@@ -456,6 +504,7 @@ function NewConnectionDialog({
               </option>
             ))}
           </select>
+          <MaturityBadge maturity={maturityOf(kind)} />
         </label>
         {schema.map((f) => (
           <label key={f.key} className="field">

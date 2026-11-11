@@ -1,0 +1,17 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { MaturityBadge } from '@/pages/Connections';
+
+describe('MaturityBadge', () => {
+  it('labels experimental connectors', () => {
+    render(<MaturityBadge maturity="experimental" />);
+    expect(screen.getByText('Experimental')).toBeTruthy();
+  });
+
+  it('renders nothing for stable or unknown connectors', () => {
+    const { container, rerender } = render(<MaturityBadge maturity="stable" />);
+    expect(container.textContent).toBe('');
+    rerender(<MaturityBadge />);
+    expect(container.textContent).toBe('');
+  });
+});
