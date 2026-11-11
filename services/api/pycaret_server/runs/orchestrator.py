@@ -789,6 +789,23 @@ def _duration_ms(started_at: datetime | None, finished_at: datetime) -> float:
     return (finished_at - started_at).total_seconds() * 1000
 
 
+def _safe_explain(exp: Any, model: Any, task: Any) -> dict[str, Any] | None:
+    """Explainability must never fail a trial; return None on any error."""
+    try:
+        from pycaret.core.tasks import TaskType
+
+        from pycaret_server.runs.explain import explain_from_experiment
+
+        if task not in (TaskType.CLASSIFICATION, TaskType.REGRESSION):
+            return None
+        return explain_from_experiment(
+            exp, model, is_classification=task == TaskType.CLASSIFICATION
+        )
+    except Exception:  # noqa: BLE001
+        _log.warning("explainability failed", exc_info=True)
+        return None
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -895,6 +912,7 @@ def execute_trial_job(job_id: str) -> None:
             trial.sha256 = artifact["sha256"]
             trial.size_bytes = artifact["size_bytes"]
             trial.params = artifact["params"]
+            trial.explain = _safe_explain(exp, model, spec.task)
             trial.status = "succeeded"
             trial.finished_at = finished
             trial.duration_ms = _duration_ms(trial.started_at, finished)
