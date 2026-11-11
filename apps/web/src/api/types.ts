@@ -995,6 +995,36 @@ export interface PipelineSpecRead {
   created_by: string;
 }
 
+/** Payload for `POST /pipeline-specs/:id/clone`. */
+export interface PipelineSpecCloneRequest {
+  name?: string | null;
+  dataset_id?: string | null;
+  target_column?: string | null;
+}
+
+/** `GET/POST /workspaces/:id/pipeline-templates` row: steps + model
+ *  selection with no dataset. Not an `ExperimentTemplate`. */
+export interface PipelineTemplate {
+  id: string;
+  workspace_id: string;
+  name: string;
+  description: string | null;
+  task: TaskType;
+  steps: PipelineSpecStep[];
+  model_selection: ModelSelection;
+  created_at: string;
+  created_by: string;
+}
+
+/** Payload for `POST /pipeline-templates/:id/create-pipeline`. */
+export interface PipelineFromTemplateRequest {
+  project_id: string;
+  name: string;
+  dataset_id?: string | null;
+  target_column?: string | null;
+  task?: TaskType | null;
+}
+
 export interface PipelineSpecValidationError {
   step_id: string;
   message: string;

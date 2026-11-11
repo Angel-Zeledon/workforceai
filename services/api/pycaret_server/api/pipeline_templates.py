@@ -1,0 +1,186 @@
+"""Pipeline templates: reusable steps + model selection, no dataset.
+
+Distinct from ``ExperimentTemplate`` (``api/templates.py``), which stores
+experiment setup params. A template is workspace-scoped; creating a pipeline
+from one re-validates its column references against the chosen dataset.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from pycaret_server.api.model_selection import validate_model_selection
+from pycaret_server.api.pipeline_specs import (
+    _live_spec,
+    _serialize_one,
+    create_spec_family,
+)
+from pycaret_server.api.schemas import (
+    PipelineFromTemplateRequest,
+    PipelineSpecResponse,
+    PipelineTemplateCreate,
+    PipelineTemplateFromSpec,
+    PipelineTemplateResponse,
+)
+from pycaret_server.api.workspaces import _require_access
+from pycaret_server.auth import CurrentUser
+from pycaret_server.db import PipelineTemplate, Project, Workspace, get_db
+
+router = APIRouter(tags=["pipeline-templates"])
+
+
+def _serialize(t: PipelineTemplate) -> PipelineTemplateResponse:
+    return PipelineTemplateResponse(
+        id=t.id,
+        workspace_id=t.workspace_id,
+        name=t.name,
+        description=t.description,
+        task=t.task,
+        steps=list(t.steps_json or []),
+        model_selection=dict(t.model_selection_json or {}),
+        created_at=t.created_at,
+        created_by=t.created_by,
+    )
+
+
+def _workspace(db: Session, workspace_id: str, user: CurrentUser) -> Workspace:
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, ws.id)
+    return ws
+
+
+def _template(db: Session, template_id: str, user: CurrentUser) -> PipelineTemplate:
+    t = db.get(PipelineTemplate, template_id)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline template not found")
+    _require_access(user, db, t.workspace_id)
+    return t
+
+
+@router.get(
+    "/workspaces/{workspace_id}/pipeline-templates",
+    response_model=list[PipelineTemplateResponse],
+)
+def list_pipeline_templates(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[PipelineTemplateResponse]:
+    _workspace(db, workspace_id, user)
+    rows = db.scalars(
+        select(PipelineTemplate)
+        .where(PipelineTemplate.workspace_id == workspace_id)
+        .order_by(PipelineTemplate.created_at.desc())
+    ).all()
+    return [_serialize(t) for t in rows]
+
+
+@router.post(
+    "/workspaces/{workspace_id}/pipeline-templates",
+    response_model=PipelineTemplateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_pipeline_template(
+    workspace_id: str,
+    payload: PipelineTemplateCreate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineTemplateResponse:
+    _workspace(db, workspace_id, user)
+    validate_model_selection(payload.task, payload.model_selection)
+    t = PipelineTemplate(
+        workspace_id=workspace_id,
+        name=payload.name.strip(),
+        description=payload.description,
+        task=payload.task,
+        steps_json=list(payload.steps),
+        model_selection_json=dict(payload.model_selection),
+        created_by=user.id,
+    )
+    db.add(t)
+    db.commit()
+    db.refresh(t)
+    return _serialize(t)
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/save-as-template",
+    response_model=PipelineTemplateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def save_pipeline_as_template(
+    spec_id: str,
+    payload: PipelineTemplateFromSpec,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineTemplateResponse:
+    """Snapshot a pipeline's steps + model selection (no dataset) as a template."""
+    spec, exp, proj = _live_spec(db, spec_id, user)
+    t = PipelineTemplate(
+        workspace_id=proj.workspace_id,
+        name=(payload.name or "").strip() or spec.name,
+        description=payload.description,
+        task=exp.task,
+        steps_json=list(spec.steps_json or []),
+        model_selection_json=dict(spec.model_selection_json or {}),
+        created_by=user.id,
+    )
+    db.add(t)
+    db.commit()
+    db.refresh(t)
+    return _serialize(t)
+
+
+@router.delete("/pipeline-templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_pipeline_template(
+    template_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    t = _template(db, template_id, user)
+    db.delete(t)
+    db.commit()
+
+
+@router.post(
+    "/pipeline-templates/{template_id}/create-pipeline",
+    response_model=PipelineSpecResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_pipeline_from_template(
+    template_id: str,
+    payload: PipelineFromTemplateRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineSpecResponse:
+    """Create a pipeline from a template, optionally bound to a dataset.
+
+    ``task`` defaults to the template's; overriding it re-validates the
+    model selection against the catalogue for that task (422 if a model is
+    not available there). With ``dataset_id`` the steps' column references
+    and ``target_column`` are validated against the dataset's schema.
+    """
+    t = _template(db, template_id, user)
+    project = db.get(Project, payload.project_id)
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    if project.workspace_id != t.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    spec = create_spec_family(
+        db,
+        user,
+        project,
+        name=payload.name.strip() or t.name,
+        task=payload.task or t.task,
+        target_column=payload.target_column,
+        dataset_id=payload.dataset_id,
+        steps=list(t.steps_json or []),
+        model_selection=dict(t.model_selection_json or {}),
+    )
+    return _serialize_one(db, spec)

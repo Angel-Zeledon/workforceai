@@ -9,9 +9,9 @@
  * the sub-project brief calls for.
  */
 
-import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   dataSourcesApi,
   datasetsApi,
@@ -19,11 +19,20 @@ import {
   pipelineSpecsApi,
   projectsApi,
   workspacesApi,
-} from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
-import { Dialog } from '@/components/Dialog';
-import type { TaskType } from '@/api/types';
+} from "@/api/endpoints";
+import { errorMessage } from "@/api/client";
+import { BackButton } from "@/components/BackButton";
+import {
+  DeleteDialog,
+  DuplicateDialog,
+  SaveTemplateDialog,
+  TemplatesGallery,
+} from "@/components/PipelineManagement";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Copy, LayoutTemplate, Trash2 } from "lucide-react";
+import { Dialog } from "@/components/Dialog";
+import type { PipelineSpecRead, TaskType } from "@/api/types";
 
 interface TaskOption {
   value: TaskType;
@@ -34,36 +43,39 @@ interface TaskOption {
 // time_series is deliberately excluded — the backend rejects
 // custom_preprocessing pipelines for it today (see pipeline_steps.py).
 const TASK_OPTIONS: TaskOption[] = [
-  { value: 'classification', label: 'Classification', needsTarget: true },
-  { value: 'regression', label: 'Regression', needsTarget: true },
-  { value: 'clustering', label: 'Clustering', needsTarget: false },
-  { value: 'anomaly', label: 'Anomaly detection', needsTarget: false },
+  { value: "classification", label: "Classification", needsTarget: true },
+  { value: "regression", label: "Regression", needsTarget: true },
+  { value: "clustering", label: "Clustering", needsTarget: false },
+  { value: "anomaly", label: "Anomaly detection", needsTarget: false },
 ];
 
 export function PipelineStudioList() {
-  const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
+  const { wsId = "", projectId = "" } = useParams<{
+    wsId: string;
+    projectId: string;
+  }>();
   const nav = useNavigate();
   const qc = useQueryClient();
 
   const ws = useQuery({
-    queryKey: ['workspaces', wsId],
+    queryKey: ["workspaces", wsId],
     queryFn: () => workspacesApi.get(wsId),
     enabled: !!wsId,
   });
   const project = useQuery({
-    queryKey: ['projects', wsId, projectId],
+    queryKey: ["projects", wsId, projectId],
     queryFn: () => projectsApi.get(wsId, projectId),
     enabled: !!wsId && !!projectId,
   });
   const specs = useQuery({
-    queryKey: ['pipeline-specs', projectId],
+    queryKey: ["pipeline-specs", projectId],
     queryFn: () => pipelineSpecsApi.listForProject(projectId),
     enabled: !!projectId,
   });
   // PipelineSpecResponse doesn't carry `task` — it lives on the backing
   // Experiment. Join it in for the list's task pill.
   const experiments = useQuery({
-    queryKey: ['experiments', projectId],
+    queryKey: ["experiments", projectId],
     queryFn: () => experimentsApi.list(projectId),
     enabled: !!projectId,
   });
@@ -74,6 +86,9 @@ export function PipelineStudioList() {
   }, [experiments.data]);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [duplicating, setDuplicating] = useState<PipelineSpecRead | null>(null);
+  const [templating, setTemplating] = useState<PipelineSpecRead | null>(null);
+  const [deleting, setDeleting] = useState<PipelineSpecRead | null>(null);
 
   return (
     <div className="space-y-8">
@@ -88,36 +103,46 @@ export function PipelineStudioList() {
             to={`/workspaces/${wsId}`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
           >
-            {ws.data?.name ?? '…'}
+            {ws.data?.name ?? "…"}
           </Link>
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
           <Link
             to={`/workspaces/${wsId}/projects/${projectId}`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
           >
-            {project.data?.name ?? '…'}
+            {project.data?.name ?? "…"}
           </Link>
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">Pipeline Studio</span>
+          <span className="text-ink-700 dark:text-ink-300">
+            Pipeline Studio
+          </span>
         </nav>
         <div className="flex items-end justify-between gap-4">
           <div>
             <h1 className="h-page">Pipeline Studio</h1>
             <p className="mt-2 text-sm text-ink-500 max-w-2xl">
-              Build a visual, block-based preprocessing + model recipe. Every save
-              creates a new version — nothing is ever overwritten.
+              Build a visual, block-based preprocessing + model recipe. Every
+              save creates a new version — nothing is ever overwritten.
             </p>
           </div>
-          <button type="button" className="btn-primary shrink-0" onClick={() => setCreateOpen(true)}>
+          <button
+            type="button"
+            className="btn-primary shrink-0"
+            onClick={() => setCreateOpen(true)}
+          >
             <PlusIcon />
             New pipeline
           </button>
         </div>
       </header>
 
-      {specs.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
+      {specs.isLoading && (
+        <div className="card text-sm text-ink-500">Loading…</div>
+      )}
       {specs.error && (
-        <div className="card text-sm text-danger-600">{errorMessage(specs.error)}</div>
+        <div className="card text-sm text-danger-600">
+          {errorMessage(specs.error)}
+        </div>
       )}
 
       {specs.data && specs.data.length === 0 && (
@@ -129,8 +154,8 @@ export function PipelineStudioList() {
             No pipelines yet
           </h3>
           <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-            Assemble a chain of preprocessing steps and a model selection, then run it
-            against a dataset.
+            Assemble a chain of preprocessing steps and a model selection, then
+            run it against a dataset.
           </p>
           <button
             type="button"
@@ -144,44 +169,96 @@ export function PipelineStudioList() {
       )}
 
       {specs.data && specs.data.length > 0 && (
-        <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
-          {specs.data.map((spec) => (
-            <li key={spec.id}>
-              <Link
-                to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${spec.id}`}
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-ink-50 dark:hover:bg-ink-950/40 transition-colors"
+        <Card className="overflow-hidden">
+          <ul className="-mx-3.5 -my-3 divide-y divide-[#f1f1f3] dark:divide-ink-800">
+            {specs.data.map((spec) => (
+              <li
+                key={spec.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 hover:bg-ink-50 dark:hover:bg-ink-950/40"
               >
-                <div className="min-w-0 flex items-center gap-3">
-                  <span className="h-8 w-8 rounded-md bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center shrink-0">
+                <Link
+                  to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${spec.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 dark:bg-ink-800">
                     <FlowIcon />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
+                    <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
                       {spec.name}
                     </p>
-                    <p className="mt-0.5 text-xs text-ink-500 truncate">
+                    <p className="mt-0.5 truncate text-xs text-ink-500">
                       {taskByExperimentId.get(spec.experiment_id) && (
                         <span className="pill-neutral mr-1.5">
                           {taskByExperimentId.get(spec.experiment_id)}
                         </span>
                       )}
-                      {spec.steps.length} step{spec.steps.length === 1 ? '' : 's'}
+                      {spec.steps.length} step
+                      {spec.steps.length === 1 ? "" : "s"}
                     </p>
                   </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="pill-accent text-[10px] uppercase tracking-wide">
+                </Link>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="pill-accent mr-2 text-[10px] uppercase tracking-wide">
                     v{spec.version}
                   </span>
-                  <span className="text-xs text-ink-400 tabular-nums">
+                  <span className="mr-2 hidden text-xs tabular-nums text-ink-400 sm:inline">
                     {new Date(spec.created_at).toLocaleDateString()}
                   </span>
+                  <Button
+                    variant="ghost"
+                    icon={Copy}
+                    aria-label={`Duplicate ${spec.name}`}
+                    title="Duplicate"
+                    onClick={() => setDuplicating(spec)}
+                  />
+                  <Button
+                    variant="ghost"
+                    icon={LayoutTemplate}
+                    aria-label={`Save ${spec.name} as template`}
+                    title="Save as template"
+                    onClick={() => setTemplating(spec)}
+                  />
+                  <Button
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label={`Delete ${spec.name}`}
+                    title="Delete"
+                    onClick={() => setDeleting(spec)}
+                  />
                 </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
+
+      <TemplatesGallery
+        wsId={wsId}
+        projectId={projectId}
+        onCreated={(id) => {
+          qc.invalidateQueries({ queryKey: ["pipeline-specs", projectId] });
+          nav(
+            `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${id}`,
+          );
+        }}
+      />
+      <DuplicateDialog
+        spec={duplicating}
+        wsId={wsId}
+        projectId={projectId}
+        onClose={() => setDuplicating(null)}
+      />
+      <SaveTemplateDialog
+        spec={templating}
+        wsId={wsId}
+        onClose={() => setTemplating(null)}
+      />
+      <DeleteDialog
+        spec={deleting}
+        projectId={projectId}
+        onClose={() => setDeleting(null)}
+      />
 
       <CreatePipelineDialog
         open={createOpen}
@@ -189,8 +266,10 @@ export function PipelineStudioList() {
         wsId={wsId}
         projectId={projectId}
         onCreated={(specId) => {
-          qc.invalidateQueries({ queryKey: ['pipeline-specs', projectId] });
-          nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}`);
+          qc.invalidateQueries({ queryKey: ["pipeline-specs", projectId] });
+          nav(
+            `/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${specId}`,
+          );
         }}
       />
     </div>
@@ -212,22 +291,22 @@ function CreatePipelineDialog({
   projectId: string;
   onCreated: (specId: string) => void;
 }) {
-  const [name, setName] = useState('');
-  const [task, setTask] = useState<TaskType>('classification');
-  const [dataSourceId, setDataSourceId] = useState('');
-  const [target, setTarget] = useState('');
+  const [name, setName] = useState("");
+  const [task, setTask] = useState<TaskType>("classification");
+  const [dataSourceId, setDataSourceId] = useState("");
+  const [target, setTarget] = useState("");
 
   const dataSources = useQuery({
-    queryKey: ['data-sources', wsId],
+    queryKey: ["data-sources", wsId],
     queryFn: () => dataSourcesApi.list(wsId),
     enabled: open && !!wsId,
   });
-  const csvs = (dataSources.data ?? []).filter((d) => d.kind === 'csv_upload');
+  const csvs = (dataSources.data ?? []).filter((d) => d.kind === "csv_upload");
 
   const taskCfg = TASK_OPTIONS.find((t) => t.value === task) ?? TASK_OPTIONS[0];
 
   const profile = useQuery({
-    queryKey: ['data-sources', dataSourceId, 'profile-for-create'],
+    queryKey: ["data-sources", dataSourceId, "profile-for-create"],
     queryFn: () => dataSourcesApi.profile(dataSourceId, 1),
     enabled: open && !!dataSourceId && taskCfg.needsTarget,
   });
@@ -243,7 +322,7 @@ function CreatePipelineDialog({
         datasets = await datasetsApi.list(dataSourceId);
       }
       const dataset = datasets[datasets.length - 1];
-      if (!dataset) throw new Error('Could not snapshot this data source.');
+      if (!dataset) throw new Error("Could not snapshot this data source.");
 
       return pipelineSpecsApi.create(projectId, {
         name: name.trim(),
@@ -251,20 +330,20 @@ function CreatePipelineDialog({
         target_column: taskCfg.needsTarget ? target.trim() || null : null,
         dataset_id: dataset.id,
         steps: [],
-        model_selection: { mode: 'single' },
+        model_selection: { mode: "single" },
       });
     },
     onSuccess: (spec) => {
-      setName('');
-      setDataSourceId('');
-      setTarget('');
+      setName("");
+      setDataSourceId("");
+      setTarget("");
       onCreated(spec.id);
     },
   });
 
   const canSubmit =
     name.trim().length > 0 &&
-    dataSourceId !== '' &&
+    dataSourceId !== "" &&
     (!taskCfg.needsTarget || target.trim().length > 0) &&
     !create.isPending;
 
@@ -276,7 +355,12 @@ function CreatePipelineDialog({
       description="Pick a task and dataset to start building. You can edit everything after creating it."
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
-          <button type="button" className="btn-secondary" onClick={onClose} data-dialog-close>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onClose}
+            data-dialog-close
+          >
             Cancel
           </button>
           <button
@@ -285,7 +369,7 @@ function CreatePipelineDialog({
             disabled={!canSubmit}
             onClick={() => create.mutate()}
           >
-            {create.isPending ? 'Creating…' : 'Create pipeline'}
+            {create.isPending ? "Creating…" : "Create pipeline"}
           </button>
         </div>
       }
@@ -314,7 +398,7 @@ function CreatePipelineDialog({
             value={task}
             onChange={(e) => {
               setTask(e.target.value as TaskType);
-              setTarget('');
+              setTarget("");
             }}
           >
             {TASK_OPTIONS.map((t) => (
@@ -390,15 +474,15 @@ function CreatePipelineDialog({
 // ─── icons ────────────────────────────────────────────────────────
 
 const sx = {
-  width: '14',
-  height: '14',
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: '1.75',
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
+  width: "14",
+  height: "14",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: "1.75",
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
 };
 function PlusIcon() {
   return (

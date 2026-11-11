@@ -156,6 +156,54 @@ class PipelineSpecResponse(BaseModel):
     created_by: str
 
 
+class PipelineSpecCloneRequest(BaseModel):
+    """Body for ``POST /pipeline-specs/{id}/clone``.
+
+    ``dataset_id`` retargets the copy onto another ``Dataset`` of the same
+    workspace; the steps' column references are re-validated against it.
+    ``target_column`` defaults to the source's target.
+    """
+
+    name: str | None = None
+    dataset_id: str | None = None
+    target_column: str | None = None
+
+
+class PipelineTemplateCreate(BaseModel):
+    name: str
+    description: str | None = None
+    task: str
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    model_selection: dict[str, Any] = Field(default_factory=dict)
+
+
+class PipelineTemplateFromSpec(BaseModel):
+    name: str | None = None
+    description: str | None = None
+
+
+class PipelineTemplateResponse(BaseModel):
+    id: str
+    workspace_id: str
+    name: str
+    description: str | None
+    task: str
+    steps: list[dict[str, Any]]
+    model_selection: dict[str, Any]
+    created_at: datetime
+    created_by: str
+
+
+class PipelineFromTemplateRequest(BaseModel):
+    """Body for ``POST /pipeline-templates/{id}/create-pipeline``."""
+
+    project_id: str
+    name: str
+    dataset_id: str | None = None
+    target_column: str | None = None
+    task: str | None = None
+
+
 class PipelineSpecValidateRequest(BaseModel):
     """``available_columns`` maps each column name to a dtype-kind string
     drawn from the same vocabulary as ``StepCard.applicable_dtypes``:
