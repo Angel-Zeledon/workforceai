@@ -14,6 +14,8 @@ export interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   'aria-label'?: string;
   className?: string;
+  /** Extra classes for each option button (e.g. `shrink-0` for scrolling rows). */
+  buttonClassName?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -21,6 +23,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   className = '',
+  buttonClassName = '',
   'aria-label': ariaLabel,
 }: SegmentedControlProps<T>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -80,7 +83,7 @@ export function SegmentedControl<T extends string>({
               if (!o.disabled) onChange(o.value);
             }}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`flex-1 rounded-[7px] px-3 py-[5px] text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500 ${
+            className={`${buttonClassName} flex-1 rounded-[7px] px-3 py-[5px] text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500 ${
               o.disabled ? 'cursor-not-allowed opacity-50' : ''
             } ${
               on

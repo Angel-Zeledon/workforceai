@@ -4,7 +4,8 @@ export interface SliderProps {
   min: number;
   max: number;
   step?: number;
-  value: number;
+  /** `null` renders the unset state: empty number box, muted thumb. */
+  value: number | null;
   onChange: (value: number) => void;
   /** Round to integers (step defaults to 1 and typed values are rounded). */
   integer?: boolean;
@@ -13,6 +14,10 @@ export interface SliderProps {
    * hint). The range input still clamps its own position.
    */
   allowOutOfRange?: boolean;
+  /** Called when the number box is cleared (only meaningful with `placeholder`). */
+  onClear?: () => void;
+  /** Shown in the number box while `value` is null. */
+  placeholder?: string;
   disabled?: boolean;
   'aria-label'?: string;
   className?: string;
@@ -27,12 +32,14 @@ export function Slider({
   integer = false,
   allowOutOfRange = false,
   disabled,
+  onClear,
+  placeholder,
   className = '',
   'aria-label': ariaLabel,
 }: SliderProps) {
   const effStep = step ?? (integer ? 1 : 0.01);
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [text, setText] = useState(value === null ? '' : String(value));
+  useEffect(() => setText(value === null ? '' : String(value)), [value]);
 
   const clamp = (n: number) => {
     const c = Math.min(max, Math.max(min, n));
@@ -43,8 +50,13 @@ export function Slider({
 
   const commit = (raw: string) => {
     const n = Number(raw);
+    if (raw.trim() === '' && onClear) {
+      if (value !== null) onClear();
+      else setText('');
+      return;
+    }
     if (raw.trim() === '' || !Number.isFinite(n)) {
-      setText(String(value));
+      setText(value === null ? '' : String(value));
       return;
     }
     const next = normalize(n);
@@ -59,11 +71,15 @@ export function Slider({
         min={min}
         max={max}
         step={effStep}
-        value={clamp(value)}
+        value={clamp(value ?? min)}
         disabled={disabled}
         aria-label={ariaLabel}
         onChange={(e) => onChange(clamp(Number(e.target.value)))}
-        className="h-1 flex-1 cursor-pointer accent-accent-600 disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={(e) => {
+          // Unset thumb sits on the minimum: a click there fires no change event.
+          if (value === null) onChange(clamp(Number(e.currentTarget.value)));
+        }}
+        className={`h-1 flex-1 cursor-pointer accent-accent-600 disabled:cursor-not-allowed disabled:opacity-50 ${value === null ? 'opacity-40' : ''}`}
       />
       <input
         type="number"
@@ -71,6 +87,7 @@ export function Slider({
         max={max}
         step={effStep}
         value={text}
+        placeholder={placeholder}
         disabled={disabled}
         aria-label={ariaLabel ? `${ariaLabel} value` : 'Value'}
         onChange={(e) => setText(e.target.value)}

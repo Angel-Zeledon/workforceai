@@ -20,9 +20,12 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
 
   return (
     <div className="rounded-xl border border-[#ececef] bg-white p-3.5 dark:border-ink-800 dark:bg-ink-900">
+      {/* Five tabs need ~300px at 12.5px type; the panel body is 252px at
+          280px wide and about 315px at 375px, so the row scrolls horizontally. */}
       <SegmentedControl
         aria-label="Task"
-        className="mb-2.5"
+        className="mb-2.5 overflow-x-auto"
+        buttonClassName="shrink-0 whitespace-nowrap !px-2.5"
         value={task}
         onChange={() => undefined}
         options={TASK_TABS.map((t) => ({
@@ -54,9 +57,9 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
           {g.models.map((m) => {
             const on = selected.has(m.id);
             return (
-              <div
+              <label
                 key={m.id}
-                className={`flex items-center gap-2.5 rounded-lg px-2 py-[7px] text-[13.5px] ${
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-[7px] text-[13.5px] ${
                   on
                     ? 'bg-accent-50 font-medium text-accent-900 dark:bg-accent-900/20 dark:text-accent-100'
                     : 'text-ink-700 dark:text-ink-300'
@@ -69,7 +72,7 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
                   onChange={() => onToggle(m.id)}
                 />
                 <span className="truncate">{m.name}</span>
-              </div>
+              </label>
             );
           })}
         </section>

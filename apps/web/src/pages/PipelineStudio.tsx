@@ -270,16 +270,18 @@ export function PipelineStudio() {
         steps,
         model_selection: selection,
       });
-      const run = await pipelineSpecsApi.execute(updated.id, { data_source_id: dataSourceId });
-      return { updated, run };
-    },
-    onSuccess: ({ updated, run }) => {
+      // The new version exists now: move to it right away so a retry after a
+      // failed execute does not fork another version from the old one.
       qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
-      onTrainStarted(run.id);
-      setSelectedBlockId(null);
       nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}`, {
         replace: true,
       });
+      const run = await pipelineSpecsApi.execute(updated.id, { data_source_id: dataSourceId });
+      return { updated, run };
+    },
+    onSuccess: ({ run }) => {
+      onTrainStarted(run.id);
+      setSelectedBlockId(null);
     },
   });
 
@@ -396,6 +398,9 @@ export function PipelineStudio() {
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
+        {trainAction.error && selectedBlockId !== 'model' && (
+          <p className="error">{errorMessage(trainAction.error)}</p>
+        )}
         {!dataSourceId && (
           <p className="error">
             No data source backs this pipeline’s dataset anymore — it may have been deleted.
@@ -430,7 +435,7 @@ export function PipelineStudio() {
           }}
           training={trainAction.isPending}
           trainError={trainAction.error}
-          resultsHref={latestRunId ? `/runs/${latestRunId}` : null}
+          resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
         />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 items-start">

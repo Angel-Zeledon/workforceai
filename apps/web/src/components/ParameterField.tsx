@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import type { ModelParameterCard } from '@/api/types';
 import { Select } from '@/components/ui/Select';
 import { Slider } from '@/components/ui/Slider';
@@ -7,10 +8,10 @@ import { formatLiteral, parseLiteral, sameValue } from './AlgorithmsStep.helpers
 
 export interface ParameterFieldProps {
   param: ModelParameterCard;
-  /** Current override, or `undefined` when the user has not changed it. */
+  /** Current override; meaningful only when `hasValue`. */
   value: unknown;
   hasValue: boolean;
-  /** `undefined` clears the override (back to the default). */
+  /** `{ set: false }` clears the override (back to the default). */
   onChange: (next: { set: true; value: unknown } | { set: false }) => void;
   error?: string | null;
 }
@@ -18,39 +19,47 @@ export interface ParameterFieldProps {
 const inputCls =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 
-function describeRange(p: ModelParameterCard): string | null {
-  if (p.kind !== 'int' && p.kind !== 'float') return null;
-  if (p.minimum !== null && p.maximum !== null) return `range ${p.minimum}–${p.maximum}`;
-  return null;
+function defaultLabel(p: ModelParameterCard): string {
+  const v = p.default;
+  if (v === null || v === undefined) return 'None';
+  if (p.kind === 'bool') return v ? 'on' : 'off';
+  return typeof v === 'string' ? v : JSON.stringify(v);
 }
 
-function defaultLabel(v: unknown): string {
-  if (v === null || v === undefined) return 'None';
-  return typeof v === 'string' ? v : JSON.stringify(v);
+function hintSuffix(p: ModelParameterCard): string | null {
+  const parts: string[] = [];
+  const numeric = p.kind === 'int' || p.kind === 'float' || p.kind === 'unknown';
+  if (numeric && p.minimum !== null && p.maximum !== null) {
+    parts.push(`range ${p.minimum}–${p.maximum}`);
+  }
+  if (p.kind !== 'enum') parts.push(`default ${defaultLabel(p)}`);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 export function ParameterField({ param, value, hasValue, onChange, error }: ParameterFieldProps) {
   const current = hasValue ? value : param.default;
   const commit = (v: unknown) =>
     sameValue(v, param.default) ? onChange({ set: false }) : onChange({ set: true, value: v });
+  const clear = () => onChange({ set: false });
 
-  const suffix = [describeRange(param), `default ${defaultLabel(param.default)}`]
-    .filter(Boolean)
-    .join(' · ');
-  const known = param.kind === 'int' || param.kind === 'float';
-  const description = [param.description, known ? suffix : null].filter(Boolean).join(' · ');
+  const suffix = hintSuffix(param);
+  const description = [param.description, suffix].filter(Boolean).join(' · ');
+  const bounded =
+    (param.kind === 'int' || param.kind === 'float') &&
+    param.minimum !== null &&
+    param.maximum !== null;
 
   let control;
   if (param.kind === 'bool') {
-    control = (
-      <Switch checked={Boolean(current)} onChange={commit} aria-label={param.name} />
-    );
+    control = <Switch checked={Boolean(current)} onChange={commit} aria-label={param.name} />;
   } else if (param.kind === 'enum' && param.choices) {
     const keyOf = (v: unknown) => JSON.stringify(v ?? null);
+    const labelOf = (v: unknown) =>
+      v === null || v === undefined ? 'None' : typeof v === 'string' ? v : JSON.stringify(v);
     const choices = param.choices.filter((c) => !sameValue(c, param.default));
     const options = [
-      { value: keyOf(param.default), label: `${defaultLabel(param.default)} · default` },
-      ...choices.map((c) => ({ value: keyOf(c), label: defaultLabel(c) })),
+      { value: keyOf(param.default), label: `${labelOf(param.default)} · default` },
+      ...choices.map((c) => ({ value: keyOf(c), label: labelOf(c) })),
     ];
     control = (
       <Select
@@ -60,23 +69,27 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         onChange={(k) => commit(JSON.parse(k))}
       />
     );
-  } else if (
-    (param.kind === 'int' || param.kind === 'float') &&
-    param.minimum !== null &&
-    param.maximum !== null
-  ) {
-    const num = typeof current === 'number' ? current : param.minimum;
-    const span = param.maximum - param.minimum;
+  } else if (bounded) {
+    // A non-numeric default (e.g. None) means "unset" until the user picks a number.
+    const num =
+      hasValue && typeof value === 'number'
+        ? value
+        : typeof param.default === 'number' && !hasValue
+          ? param.default
+          : null;
+    const span = (param.maximum as number) - (param.minimum as number);
     control = (
       <Slider
         aria-label={param.name}
-        min={param.minimum}
-        max={param.maximum}
+        min={param.minimum as number}
+        max={param.maximum as number}
         step={param.kind === 'int' ? 1 : span > 0 ? span / 100 : 0.01}
         integer={param.kind === 'int'}
         allowOutOfRange
         value={num}
+        placeholder={defaultLabel(param)}
         onChange={commit}
+        onClear={clear}
       />
     );
   } else if (param.kind === 'int' || param.kind === 'float') {
@@ -84,7 +97,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
       <NumberBox
         param={param}
         current={hasValue ? value : undefined}
-        onCommit={(v) => (v === undefined ? onChange({ set: false }) : commit(v))}
+        onCommit={(v) => (v === undefined ? clear() : commit(v))}
       />
     );
   } else {
@@ -92,7 +105,8 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
       <LiteralBox
         param={param}
         current={current}
-        onCommit={(v) => (v === undefined ? onChange({ set: false }) : commit(v))}
+        onCommit={(v) => (v === undefined ? clear() : commit(v))}
+        onPick={commit}
       />
     );
   }
@@ -102,12 +116,26 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
       <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
         {param.name}
       </span>
-      <div>{control}</div>
-      {description && (
-        <p className="text-xs text-ink-400 sm:col-start-2">{description}</p>
-      )}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">{control}</div>
+        {hasValue && (
+          <button
+            type="button"
+            aria-label={`Reset ${param.name}`}
+            title="Back to default"
+            onClick={clear}
+            className="shrink-0 rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-800 dark:hover:bg-ink-800 dark:hover:text-ink-100"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        )}
+      </div>
+      {description && <p className="text-xs text-ink-400 sm:col-start-2">{description}</p>}
       {error && (
-        <p role="alert" className="text-xs text-danger-600 sm:col-start-2">
+        <p
+          role="alert"
+          className="text-xs text-danger-600 dark:text-danger-500 sm:col-start-2"
+        >
           {error}
         </p>
       )}
@@ -131,7 +159,7 @@ function NumberBox({
       type="number"
       aria-label={param.name}
       className={inputCls}
-      placeholder={param.default === null ? 'default' : String(param.default)}
+      placeholder={defaultLabel(param)}
       min={param.minimum ?? undefined}
       max={param.maximum ?? undefined}
       step={param.kind === 'int' ? 1 : 'any'}
@@ -141,8 +169,8 @@ function NumberBox({
         const n = Number(text);
         if (text.trim() === '' || !Number.isFinite(n)) {
           setText('');
-          onCommit(undefined);
-        } else {
+          if (current !== undefined) onCommit(undefined);
+        } else if (String(current) !== text) {
           onCommit(param.kind === 'int' ? Math.round(n) : n);
         }
       }}
@@ -150,39 +178,67 @@ function NumberBox({
   );
 }
 
+/** Text box for `str` (kept verbatim) and `unknown` (JSON literal) kinds. */
 function LiteralBox({
   param,
   current,
   onCommit,
+  onPick,
 }: {
   param: ModelParameterCard;
   current: unknown;
   onCommit: (v: unknown) => void;
+  onPick: (v: unknown) => void;
 }) {
+  const listId = useId();
   const [text, setText] = useState(formatLiteral(current));
-  useEffect(() => setText(formatLiteral(current)), [current]);
-  const listId = param.choices?.length ? `choices-${param.name}` : undefined;
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    setText(formatLiteral(current));
+    setTouched(false);
+  }, [current]);
+  const isStr = param.kind === 'str';
   return (
     <>
       <input
         type="text"
         aria-label={param.name}
         className={`${inputCls} font-mono`}
-        placeholder={param.default === null || param.default === undefined ? 'None' : undefined}
-        list={listId}
+        placeholder={defaultLabel(param)}
+        list={param.choices?.length ? listId : undefined}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setTouched(true);
+        }}
         onBlur={() => {
-          if (text.trim() === '') onCommit(param.default ?? null);
-          else onCommit(parseLiteral(text));
+          if (!touched) return;
+          setTouched(false);
+          if (text.trim() === '') onCommit(undefined);
+          else onCommit(isStr ? text : parseLiteral(text));
         }}
       />
-      {listId && (
-        <datalist id={listId}>
-          {param.choices!.map((c) => (
-            <option key={JSON.stringify(c)} value={formatLiteral(c)} />
-          ))}
-        </datalist>
+      {param.choices && param.choices.length > 0 && (
+        <>
+          <datalist id={listId}>
+            {param.choices.map((c) => (
+              <option key={JSON.stringify(c)} value={formatLiteral(c)} />
+            ))}
+          </datalist>
+          <ul aria-label={`${param.name} suggestions`} className="mt-1.5 flex flex-wrap gap-1.5">
+            {param.choices.map((c) => (
+              <li key={JSON.stringify(c)}>
+                <button
+                  type="button"
+                  onClick={() => onPick(c)}
+                  className="rounded-md border border-ink-200 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800"
+                >
+                  {c === null ? 'None' : formatLiteral(c)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

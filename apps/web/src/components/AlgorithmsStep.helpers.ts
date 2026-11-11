@@ -87,10 +87,14 @@ export function splitParameters(params: ModelParameterCard[]): {
   };
 }
 
-/** Parse a free-text value as a JSON literal, falling back to the raw string. */
+const PY_LITERALS: Record<string, string> = { None: 'null', True: 'true', False: 'false' };
+
+/** Parse a free-text value as a JSON literal (Python `None` / `True` /
+ *  `False` accepted), falling back to the raw string. */
 export function parseLiteral(raw: string): unknown {
+  const t = raw.trim();
   try {
-    return JSON.parse(raw.trim());
+    return JSON.parse(PY_LITERALS[t] ?? t);
   } catch {
     return raw;
   }

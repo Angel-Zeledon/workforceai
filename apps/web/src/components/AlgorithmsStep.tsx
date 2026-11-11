@@ -85,7 +85,7 @@ export function AlgorithmsStep({
             />
           ))}
           {err && !err.modelId && (
-            <p role="alert" className="mb-2 text-sm text-danger-600">
+            <p role="alert" className="mb-2 text-sm text-danger-600 dark:text-danger-500">
               {err.message}
             </p>
           )}

@@ -1,3 +1,4 @@
+import { useState, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -54,10 +55,16 @@ const RF_CARD = card('rf', 'Random Forest', 'Trees & ensembles', [
   p({ name: 'bootstrap', kind: 'bool', default: true }),
   p({ name: 'min_impurity', kind: 'float', default: 0 }),
   p({ name: 'max_features', kind: 'unknown', default: 'sqrt' }),
+  p({ name: 'max_depth', kind: 'int', default: null, minimum: 1, maximum: 11 }),
+  p({ name: 'solver', kind: 'str', default: 'auto' }),
   p({ name: 'class_weight', kind: 'enum', default: null, choices: [null, 'balanced'], group: 'Other parameters' }),
 ]);
 
-function setup(selection: ModelSelection = { mode: 'single' }, task: 'classification' = 'classification') {
+function setup(
+  selection: ModelSelection = { mode: 'single' },
+  extra: Partial<ComponentProps<typeof AlgorithmsStep>> = {},
+) {
+  const task = 'classification' as const;
   const onTrain = vi.fn();
   const onCancel = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -70,6 +77,7 @@ function setup(selection: ModelSelection = { mode: 'single' }, task: 'classifica
           modelSelection={selection}
           onTrain={onTrain}
           onCancel={onCancel}
+          {...extra}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -179,5 +187,138 @@ describe('AlgorithmsStep', () => {
     expect(screen.getByRole('region', { name: 'Extra Trees' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove Extra Trees' }));
     expect(screen.queryByRole('region', { name: 'Extra Trees' })).not.toBeInTheDocument();
+  });
+
+  async function openManual(user: ReturnType<typeof userEvent.setup>) {
+    const rf = screen.getByRole('region', { name: 'Random Forest' });
+    await user.click(within(rf).getByRole('radio', { name: 'Manual' }));
+    await within(rf).findByRole('slider', { name: 'n_estimators' });
+    return rf;
+  }
+
+  it('Cancel discards the draft via onCancel', async () => {
+    const user = userEvent.setup();
+    const { onCancel, onTrain } = setup({ mode: 'compare', include: ['rf'] });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onTrain).not.toHaveBeenCalled();
+  });
+
+  it('Reset to defaults clears manual overrides', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup({
+      mode: 'compare',
+      models: [{ id: 'rf', mode: 'manual', params: { n_estimators: 250 } }],
+    });
+    const rf = await openManual(user);
+    expect(within(rf).getByRole('spinbutton', { name: 'n_estimators value' })).toHaveValue(250);
+    await user.click(within(rf).getByRole('button', { name: 'Reset to defaults' }));
+    expect(within(rf).getByRole('spinbutton', { name: 'n_estimators value' })).toHaveValue(100);
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[0]![0].models[0].params).toEqual({});
+  });
+
+  it('keeps a None-default bounded param unset until picked, and the minimum is choosable', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup({ mode: 'compare', include: ['rf'] });
+    const rf = await openManual(user);
+    const box = within(rf).getByRole('spinbutton', { name: 'max_depth value' });
+    expect(box).toHaveValue(null);
+    expect(box).toHaveAttribute('placeholder', 'None');
+    expect(within(rf).queryByRole('button', { name: 'Reset max_depth' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[0]![0].models[0].params).toEqual({});
+
+    await user.type(box, '1');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[1]![0].models[0].params).toEqual({ max_depth: 1 });
+
+    await user.clear(box);
+    await user.tab();
+    expect(box).toHaveValue(null);
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[2]![0].models[0].params).toEqual({});
+  });
+
+  it('per-parameter reset returns a param to unset', async () => {
+    const user = userEvent.setup();
+    setup({
+      mode: 'compare',
+      models: [{ id: 'rf', mode: 'manual', params: { max_depth: 5 } }],
+    });
+    const rf = await openManual(user);
+    await user.click(within(rf).getByRole('button', { name: 'Reset max_depth' }));
+    expect(within(rf).getByRole('spinbutton', { name: 'max_depth value' })).toHaveValue(null);
+  });
+
+  it('focus and blur on an untouched text box creates no override', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup({ mode: 'compare', include: ['rf'] });
+    const rf = await openManual(user);
+    await user.click(within(rf).getByRole('textbox', { name: 'max_features' }));
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[0]![0].models[0].params).toEqual({});
+  });
+
+  it('maps Python literals in the unknown box and keeps str values verbatim', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup({ mode: 'compare', include: ['rf'] });
+    const rf = await openManual(user);
+    const mf = within(rf).getByRole('textbox', { name: 'max_features' });
+    await user.clear(mf);
+    await user.type(mf, 'None');
+    await user.tab();
+    const solver = within(rf).getByRole('textbox', { name: 'solver' });
+    await user.clear(solver);
+    await user.type(solver, '123');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(onTrain.mock.calls[0]![0].models[0].params).toEqual({
+      max_features: null,
+      solver: '123',
+    });
+  });
+
+  it('links Results when a latest run exists', () => {
+    setup({ mode: 'compare', include: ['rf'] }, { resultsHref: '/runs/r1/results' });
+    expect(screen.getByRole('link', { name: /Results/ })).toHaveAttribute('href', '/runs/r1/results');
+  });
+
+  it('makes a 422 on an Advanced parameter visible by expanding the card and section', async () => {
+    const user = userEvent.setup();
+    const detail = "model 'rf' parameter 'class_weight': 'x' is not one of [None, 'balanced']";
+    const Harness = () => {
+      const [err, setErr] = useState<unknown>(null);
+      return (
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <AlgorithmsStep
+              task="classification"
+              models={MODELS}
+              modelSelection={{ mode: 'compare', include: ['rf'] }}
+              onCancel={() => undefined}
+              onTrain={() => setErr({ response: { data: { detail } } })}
+              trainError={err}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    };
+    render(<Harness />);
+    const rf = await openManual(user);
+    await user.click(within(rf).getByRole('button', { name: /Collapse Random Forest/ }));
+    await user.click(screen.getByRole('button', { name: /Train 1 algorithm$/ }));
+    expect(await within(rf).findByRole('combobox', { name: 'class_weight' })).toBeVisible();
+    expect(within(rf).getByRole('alert')).toHaveTextContent(/class_weight/);
+  });
+
+  it('falls back to a card-level message when the parameter is not rendered', async () => {
+    setup(
+      { mode: 'compare', include: ['rf'] },
+      { trainError: { response: { data: { detail: "model 'rf' parameter 'ghost': bad" } } } },
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ghost/);
   });
 });

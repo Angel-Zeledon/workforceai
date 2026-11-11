@@ -479,4 +479,33 @@ describe('<PipelineStudio>', () => {
 
     await waitFor(() => expect(profileMock).toHaveBeenCalledWith('src-1'));
   });
+
+  it('links the stepper Results step to the latest run results page', async () => {
+    listForExperimentMock.mockResolvedValue([makeRun('run-9', 'succeeded')]);
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    expect(await screen.findByRole('link', { name: /Results/ })).toHaveAttribute(
+      'href',
+      '/runs/run-9/results',
+    );
+  });
+
+  it('moves to the saved version when Train saves but execute fails', async () => {
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    executeSpecMock.mockRejectedValue(new Error('execute exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+
+    expect(await screen.findByText('execute exploded')).toBeInTheDocument();
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.stringContaining('/pipeline-studio/spec-2'),
+      { replace: true },
+    );
+  });
 });
