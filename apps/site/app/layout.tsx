@@ -1,11 +1,13 @@
 /**
  * Root layout for pycaret.org.
  *
- * Sets up the typography (Inter + JetBrains Mono via google-fonts CSS),
+ * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page
  * (landing, docs, reference, blog).
  */
 import type { Metadata } from 'next';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
 import './globals.css';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -43,8 +45,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PyCaret',
-    description: 'Low-code ML for Python.',
+    title: 'PyCaret Studio',
+    description: 'Machine learning, built visually.',
   },
   icons: {
     icon: { url: '/favicon.svg', type: 'image/svg+xml' },
@@ -61,18 +63,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head>
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-          crossOrigin="anonymous"
-        />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="min-h-screen flex flex-col bg-white text-ink-800 antialiased">
         <SiteHeader />
         <main className="flex-1">{children}</main>
