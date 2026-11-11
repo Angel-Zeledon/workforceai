@@ -51,7 +51,7 @@ from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
-from pycaret.api.param_knowledge import effect_for
+from pycaret.api.param_knowledge import effect_for, is_specific_effect
 from pycaret.api.param_ranges import (
     docstring_valid_range,
     option_sort_key,
@@ -709,9 +709,13 @@ def _resolve_effect(
     allowed = sklearn_options(class_def, name)
     if allowed is None and choices:
         allowed = ["None" if c is None else str(c) for c in choices]
-    options: dict[str, str] = effect["options"]
-    if allowed is not None:
-        options = {k: v for k, v in options.items() if k in allowed}
+    if allowed is None:
+        # Without the real option list an unfiltered map could list values the
+        # estimator rejects; the class-specific maps below it stay as written.
+        if not is_specific_effect(name, family, class_name):
+            return None
+        allowed = list(effect["options"])
+    options: dict[str, str] = {k: v for k, v in effect["options"].items() if k in allowed}
     if not options:
         return None
     effect["options"] = dict(sorted(options.items(), key=lambda kv: option_sort_key(kv[0])))

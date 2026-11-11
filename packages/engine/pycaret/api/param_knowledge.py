@@ -26,6 +26,9 @@ Effect = dict[str, Any]
 ``choice``   ``{options: {value: meaning}}`` for a pick-one parameter;
 ``toggle``   ``{on, off}`` for a boolean;
 ``note``     ``{text}`` for anything that is neither bigger/smaller nor a pick.
+
+Any shape may also carry ``condition``: the situation in which the parameter
+applies at all ("solver is sgd"), shown to users as "Only used when ...".
 """
 
 
@@ -338,31 +341,12 @@ _NON_NUMERIC: dict[str, Effect] = {
             "None": "No penalty: fits the training data most tightly and can overfit.",
         }
     ),
-    "solver": _choice_map(
-        {
-            "auto": "Lets the library pick a suitable method.",
-            "lbfgs": "Reliable on small and medium data. A good default.",
-            "adam": "Fast on large data; the usual default for neural networks.",
-            "sgd": "Learns in small random steps. Needs tuning but scales to large data.",
-            "liblinear": "Good for small data and l1 penalties; handles one class against the rest.",
-            "newton-cg": "Accurate on small and medium data; supports l2 only.",
-            "newton-cholesky": "Fast when there are many more rows than columns.",
-            "sag": "Fast on large data; works best when columns are on similar scales.",
-            "saga": "Like sag but also supports l1 and elasticnet penalties.",
-            "svd": "Numerically stable; does not support shrinkage.",
-            "lsqr": "Fast; works with shrinkage.",
-            "eigen": "Works with shrinkage; slower when there are many columns.",
-            "cholesky": "Exact method, fast on small and medium data.",
-            "sparse_cg": "Iterative method for large data.",
-        }
-    ),
     "kernel": _choice_map(
         {
             "rbf": "Draws smooth curved boundaries. The usual default and a good first try.",
             "linear": "Draws straight boundaries. Fastest, and best when a line can separate the data.",
             "poly": "Draws polynomial curves; the degree setting controls how curved.",
             "sigmoid": "Draws S-shaped boundaries. Rarely the best choice.",
-            "precomputed": "Expects you to supply a similarity table instead of raw columns.",
         }
     ),
     "weights": _choice_map(
@@ -431,10 +415,8 @@ _SGD_LEARNING_RATE = _choice_map(
 )
 
 _LINEAR_L1 = _e(
-    "Moves the penalty toward L1, which sets unhelpful columns to exactly zero. "
-    "Only used with the elasticnet penalty.",
-    "Moves the penalty toward L2, which shrinks all coefficients but keeps every column. "
-    "Only used with the elasticnet penalty.",
+    "Moves the penalty toward L1, which sets unhelpful columns to exactly zero.",
+    "Moves the penalty toward L2, which shrinks all coefficients but keeps every column.",
 )
 
 _EPS_SAFEGUARD = _note(
@@ -444,6 +426,131 @@ _EPS_SAFEGUARD = _note(
 _ADAM_EPS = _note(
     "A tiny number that keeps the adam solver numerically stable. Leave it at the default."
 )
+
+
+_MLP_SOLVER = _choice_map(
+    {
+        "lbfgs": "Reliable on small datasets; ignores batch_size and the learning-rate settings.",
+        "adam": "Fast on large datasets and the usual default.",
+        "sgd": "Plain stochastic gradient descent. Needs tuning; the learning-rate settings apply here.",
+    }
+)
+
+_RIDGE_SOLVER = _choice_map(
+    {
+        "auto": "Picks a method for you based on the data. The usual choice.",
+        "svd": "Most stable, copes with nearly duplicated columns; slower on big data.",
+        "cholesky": "Fast exact solution for small and medium data.",
+        "lsqr": "Fast iterative method; a good choice for big data.",
+        "sparse_cg": "Iterative method for large data.",
+        "sag": "Iterative; fast on large data when columns share a similar scale.",
+        "saga": "Like sag; best on large data with similarly scaled columns.",
+        "lbfgs": "Only works together with positive=True (non-negative coefficients); "
+        "otherwise it raises an error.",
+    }
+)
+
+_LR_SOLVER = _choice_map(
+    {
+        "lbfgs": "Reliable on small and medium data; supports l2 and no penalty. The default.",
+        "liblinear": "Good for small data; supports l1 and l2; multiclass is handled one class "
+        "against the rest.",
+        "newton-cg": "Accurate on small and medium data; supports l2 and no penalty.",
+        "newton-cholesky": "Fast when there are many more rows than columns; supports l2 and no "
+        "penalty, binary problems only.",
+        "sag": "Fast on large data; supports l2 and no penalty.",
+        "saga": "Fast on large data and the only one that supports every penalty, including "
+        "elasticnet.",
+    }
+)
+
+_LDA_SOLVER = _choice_map(
+    {
+        "svd": "The default. Stable and good with many columns, but cannot use shrinkage.",
+        "lsqr": "Fast; supports shrinkage.",
+        "eigen": "Supports shrinkage; slower with many columns.",
+    }
+)
+
+_KERNEL_RIDGE_KERNEL = _choice_map(
+    {
+        "linear": "The default. Straight-line relationships only (behaves like ridge regression).",
+        "rbf": "Smooth curved fits; gamma controls how wiggly.",
+        "poly": "Polynomial curves; degree controls how curved.",
+        "sigmoid": "S-shaped fits. Rarely the best choice.",
+        "laplacian": "Like rbf but with sharper peaks; copes better with abrupt changes.",
+        "cosine": "Compares the direction of rows rather than their size.",
+    }
+)
+
+_OCSVM_KERNEL = _choice_map(
+    {
+        "rbf": "The default. Wraps the normal data in a smooth, flexible shape.",
+        "linear": "Separates normal data from the rest with a flat boundary; fast but only suits "
+        "simple shapes.",
+        "poly": "Wraps the normal data in a polynomial curve; degree controls how curved.",
+        "sigmoid": "S-shaped boundary. Rarely the best choice.",
+    }
+)
+
+_IFOREST_BOOTSTRAP = _toggle(
+    "Each tree draws its max_samples rows with replacement, so the same row can appear more "
+    "than once in a tree.",
+    "Each tree draws its max_samples rows without replacement, so no row repeats within a tree.",
+)
+
+_SPECTRAL_GAMMA = _e(
+    "Makes similarity fade quickly with distance, so only very close rows are linked: clusters "
+    "become smaller and more local, and real groups may be split.",
+    "Lets similarity reach farther, so clusters become broader and different groups may merge.",
+)
+
+_SPECTRAL_DEGREE = _e(
+    "Uses a more strongly curved similarity measure between rows, which reacts more sharply to "
+    "small differences.",
+    "Uses a gentler similarity measure, which treats nearby rows more alike.",
+)
+
+# (estimator class name, parameter) -> text finishing "Only used when ...".
+_CONDITIONS: dict[tuple[str, str], str] = {
+    ("GradientBoostingClassifier", "tol"): "n_iter_no_change is set (early stopping)",
+    ("GradientBoostingRegressor", "tol"): "n_iter_no_change is set (early stopping)",
+    ("KernelRidge", "gamma"): "kernel is rbf, poly, sigmoid, laplacian or chi2 (the default "
+    "linear kernel ignores it)",
+    ("KernelRidge", "degree"): "kernel is poly",
+    ("SVC", "gamma"): "kernel is rbf, poly or sigmoid (the linear kernel ignores it)",
+    ("SVR", "gamma"): "kernel is rbf, poly or sigmoid (the linear kernel ignores it)",
+    ("OCSVM", "gamma"): "kernel is rbf, poly or sigmoid (the linear kernel ignores it)",
+    ("SVC", "degree"): "kernel is poly",
+    ("SVR", "degree"): "kernel is poly",
+    ("OCSVM", "degree"): "kernel is poly",
+    ("OrthogonalMatchingPursuit", "tol"): "tol is set (the default is None); it then overrides "
+    "n_nonzero_coefs",
+    ("ExtraTreesClassifier", "max_samples"): "bootstrap is on",
+    ("ExtraTreesRegressor", "max_samples"): "bootstrap is on",
+    ("RandomForestClassifier", "max_samples"): "bootstrap is on",
+    ("RandomForestRegressor", "max_samples"): "bootstrap is on",
+    ("MLPClassifier", "learning_rate"): "solver is sgd",
+    ("MLPRegressor", "learning_rate"): "solver is sgd",
+    ("MLPClassifier", "learning_rate_init"): "solver is sgd or adam",
+    ("MLPRegressor", "learning_rate_init"): "solver is sgd or adam",
+    ("MLPClassifier", "batch_size"): "solver is not lbfgs",
+    ("MLPRegressor", "batch_size"): "solver is not lbfgs",
+    ("MLPClassifier", "epsilon"): "solver is adam",
+    ("MLPRegressor", "epsilon"): "solver is adam",
+    ("LinearDiscriminantAnalysis", "tol"): "solver is svd",
+    ("LogisticRegression", "l1_ratio"): "penalty is elasticnet",
+    ("SGDClassifier", "l1_ratio"): "penalty is elasticnet",
+    (
+        "SGDClassifier",
+        "epsilon",
+    ): "loss is huber, epsilon_insensitive or squared_epsilon_insensitive",
+    ("OPTICS", "eps"): "cluster_method is dbscan (the default, xi, ignores it)",
+    ("SpectralClustering", "gamma"): "affinity is rbf, poly, sigmoid, laplacian or chi2 "
+    "(ignored for nearest_neighbors)",
+    ("SpectralClustering", "degree"): "affinity is poly",
+    ("SpectralClustering", "n_neighbors"): "affinity is nearest_neighbors",
+}
 
 # (estimator class name, parameter) -> note, or None to show no note at all.
 # These cover estimators whose parameter of that name means something other
@@ -480,8 +587,8 @@ _CLASS_OVERRIDES: dict[tuple[str, str], Effect | None] = {
         "calculation. This is not a stopping rule; leave it at the default."
     ),
     ("QuadraticDiscriminantAnalysis", "tol"): _note(
-        "Columns that carry almost no information (below this threshold) are treated as "
-        "constant. This is not a stopping rule; leave it at the default."
+        "Only controls when a warning is raised about nearly constant columns. It does not change "
+        "the predictions; leave it at the default."
     ),
     ("LinearRegression", "tol"): None,
     ("PCA", "tol"): None,
@@ -500,20 +607,33 @@ _CLASS_OVERRIDES: dict[tuple[str, str], Effect | None] = {
     ("GaussianProcessClassifier", "kernel"): None,
     ("IForest", "max_features"): _e(
         "Each tree looks at more of the columns, which can find anomalies that depend on "
-        "several columns but is slower.",
+        "several columns at once.",
         "Each tree looks at fewer columns, which is faster and more varied.",
     ),
     ("BaseCdsDtForecaster", "degree"): _e(
         "Fits a more flexible, more curved trend before modelling, which can follow real bends "
-        "but may chase noise.",
+        "but may chase noise. From degree 2 up, the trend can shoot off wildly when forecasting "
+        "beyond the data.",
         "Fits a simpler, flatter trend, which is steadier but may miss real bends.",
     ),
     ("PolynomialTrendForecaster", "degree"): _e(
         "Fits a more flexible, more curved trend line, which can follow real bends but may "
-        "chase noise.",
+        "chase noise. From degree 2 up, the trend can shoot off wildly when forecasting beyond "
+        "the data.",
         "Fits a simpler, flatter trend line, which is steadier but may miss real bends.",
     ),
     ("SGDClassifier", "learning_rate"): _SGD_LEARNING_RATE,
+    ("MLPClassifier", "solver"): _MLP_SOLVER,
+    ("MLPRegressor", "solver"): _MLP_SOLVER,
+    ("Ridge", "solver"): _RIDGE_SOLVER,
+    ("RidgeClassifier", "solver"): _RIDGE_SOLVER,
+    ("LogisticRegression", "solver"): _LR_SOLVER,
+    ("LinearDiscriminantAnalysis", "solver"): _LDA_SOLVER,
+    ("KernelRidge", "kernel"): _KERNEL_RIDGE_KERNEL,
+    ("OCSVM", "kernel"): _OCSVM_KERNEL,
+    ("IForest", "bootstrap"): _IFOREST_BOOTSTRAP,
+    ("SpectralClustering", "gamma"): _SPECTRAL_GAMMA,
+    ("SpectralClustering", "degree"): _SPECTRAL_DEGREE,
     ("LogisticRegression", "l1_ratio"): _LINEAR_L1,
     ("SGDClassifier", "l1_ratio"): _LINEAR_L1,
 }
@@ -544,9 +664,25 @@ def effect_for(
         found = _FAMILY_OVERRIDES[(family, name)]
     else:
         found = _NON_NUMERIC.get(name) or _GENERIC.get(name)
-    return None if found is None else copy.deepcopy(found)
+    if found is None:
+        return None
+    result = copy.deepcopy(found)
+    condition = _CONDITIONS.get((class_name, name)) if class_name is not None else None
+    if condition:
+        result["condition"] = condition
+    return result
+
+
+def is_specific_effect(name: str, family: str | None, class_name: str | None) -> bool:
+    """True when the note comes from a class or family override, not the shared name map."""
+    return (class_name, name) in _CLASS_OVERRIDES or (family, name) in _FAMILY_NON_NUMERIC
 
 
 def covered_names() -> frozenset[str]:
-    """All parameter names with a generic note (for tests and tooling)."""
-    return frozenset(_GENERIC) | frozenset(_NON_NUMERIC)
+    """All parameter names with any note, generic or estimator-specific."""
+    return (
+        frozenset(_GENERIC)
+        | frozenset(_NON_NUMERIC)
+        | {n for (_, n) in _CLASS_OVERRIDES}
+        | {n for (_, n) in _FAMILY_NON_NUMERIC}
+    )

@@ -156,3 +156,74 @@ def test_long_description_cuts_at_sentence_and_cleans_roles() -> None:
     assert len(text) <= 701
     assert _long_description(["The thing to do next:"]) == "The thing to do next"
     assert _long_description(["Does a thing. As follows:"]) == "Does a thing."
+
+
+CLU, TS = TaskType.CLUSTERING, TaskType.TIME_SERIES
+
+
+def _text(effect: dict) -> str:
+    return " ".join(
+        [str(v) for k, v in effect.items() if isinstance(v, str)]
+        + [str(v) for v in effect.get("options", {}).values()]
+    ).lower()
+
+
+def test_round2_factual_corrections() -> None:
+    qda = _p(CLS, "qda", "tol").effect
+    assert "warning" in qda["text"] and "does not change" in qda["text"]
+
+    ridge = _p(REG, "ridge", "solver").effect["options"]
+    assert "positive=true" in ridge["lbfgs"].lower()
+    assert "l1" not in _text({"options": ridge}) and "shrinkage" not in _text({"options": ridge})
+    lda = _p(CLS, "lda", "solver").effect["options"]
+    assert "shrinkage" in lda["svd"]
+    lr = _p(CLS, "lr", "solver").effect["options"]
+    assert "no penalty" in lr["newton-cg"] and "elasticnet" in lr["saga"]
+
+    boot = _p(ANO, "iforest", "bootstrap").effect
+    assert "with replacement" in boot["on"] and "without replacement" in boot["off"]
+    assert "all the rows" not in _text(boot)
+
+    sc = _p(CLU, "sc", "gamma").effect
+    assert not {"boundary", "overfit"} & set(_text(sc).replace(".", " ").split())
+    assert "nearest_neighbors" in _p(CLU, "sc", "n_neighbors").effect["condition"]
+
+    oc = _p(ANO, "svm", "kernel").effect["options"]
+    assert "precomputed" not in oc and "normal data" in oc["linear"]
+
+    kr = _p(REG, "kr", "kernel").effect["options"]
+    assert kr["linear"].startswith("The default") and "default" not in kr["rbf"].lower()
+
+    assert "slower" not in _text(_p(ANO, "iforest", "max_features").effect)
+    assert "degree 2" in _p(TS, "polytrend", "degree").effect["increase"]
+
+
+def test_conditions_are_attached() -> None:
+    cases = [
+        (CLS, "gbc", "tol", "n_iter_no_change"),
+        (REG, "gbr", "tol", "n_iter_no_change"),
+        (REG, "kr", "gamma", "linear kernel"),
+        (REG, "omp", "tol", "n_nonzero_coefs"),
+        (CLS, "et", "max_samples", "bootstrap"),
+        (CLS, "rf", "max_samples", "bootstrap"),
+        (CLS, "mlp", "learning_rate", "sgd"),
+        (CLS, "mlp", "batch_size", "lbfgs"),
+        (CLS, "lda", "tol", "svd"),
+        (CLS, "lr", "l1_ratio", "elasticnet"),
+        (CLU, "optics", "eps", "dbscan"),
+        (CLU, "sc", "gamma", "affinity"),
+    ]
+    for task, model_id, name, needle in cases:
+        effect = _p(task, model_id, name).effect
+        assert effect is not None, (model_id, name)
+        assert needle in effect["condition"], (model_id, name)
+    assert "condition" not in _p(CLS, "rf", "n_estimators").effect
+
+
+def test_unknown_choices_fall_back_to_no_option_map() -> None:
+    from pycaret.api.catalogue import _resolve_effect
+
+    # No estimator, no choices: the shared map must not be shown unfiltered.
+    assert _resolve_effect("criterion", "Other", None, None, None) is None
+    # A class-specific map is trustworthy on its own.
+    assert _resolve_effect("kernel", "Anomaly detection", "OCSVM", None, None) is not None
