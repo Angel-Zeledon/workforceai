@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import (
+    AuthConfigResponse,
     LoginRequest,
     RefreshRequest,
+    SignupRequest,
     TokenPairResponse,
     UserResponse,
 )
@@ -19,6 +23,7 @@ from pycaret_server.auth import (
     CurrentUser,
     create_access_token,
     create_refresh_token,
+    hash_password,
     hash_refresh_token,
     verify_password,
 )
@@ -28,10 +33,112 @@ from pycaret_server.db import (
 )
 from pycaret_server.db import (
     User,
+    Workspace,
+    WorkspaceMember,
     get_db,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.get("/config", response_model=AuthConfigResponse)
+def auth_config() -> AuthConfigResponse:
+    """Public: whether sign-up is open and which terms version applies."""
+    settings = get_settings()
+    return AuthConfigResponse(
+        allow_public_signup=settings.allow_public_signup,
+        terms_version=settings.terms_version,
+    )
+
+
+def _personal_workspace_name(db: Session, display_name: str | None, email: str) -> str:
+    """Pick a unique ``<name>'s workspace`` (workspace names are globally unique)."""
+    suffix = "'s workspace"
+    base = ((display_name or "").strip() or email.split("@", 1)[0])[: 128 - len(suffix) - 6]
+    name = f"{base}{suffix}"
+    n = 1
+    while db.scalar(select(Workspace.id).where(Workspace.name == name)) is not None:
+        n += 1
+        name = f"{base}{suffix} {n}"
+    return name
+
+
+def _create_personal_workspace(
+    db: Session, display_name: str | None, email: str, user_id: str
+) -> Workspace:
+    """Insert the personal workspace, surviving a concurrent name collision.
+
+    The name pick is read-then-insert, so two sign-ups can race to the same
+    name; each attempt runs in a savepoint and retries with a random suffix.
+    """
+    name = _personal_workspace_name(db, display_name, email)
+    for _ in range(5):
+        workspace = Workspace(name=name, created_by=user_id)
+        try:
+            with db.begin_nested():
+                db.add(workspace)
+                db.flush()
+        except IntegrityError:
+            name = f"{_personal_workspace_name(db, display_name, email)} {secrets.token_hex(2)}"
+            continue
+        return workspace
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "could not allocate a workspace")
+
+
+@router.post("/signup", response_model=TokenPairResponse, status_code=status.HTTP_201_CREATED)
+def signup(
+    payload: SignupRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> TokenPairResponse:
+    """Public self-service sign-up.
+
+    Creates a regular (non-superuser) user who accepted the current terms, a
+    personal workspace they administer, and returns the same token pair as
+    ``/auth/login``. The audit middleware scrubs ``password`` from the logged
+    body, so the secret never reaches the audit log.
+    """
+    settings = get_settings()
+    if not settings.allow_public_signup:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "public sign-up is disabled")
+    if not payload.accept_terms:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "terms must be accepted")
+
+    email = str(payload.email).lower()
+    # One generic message regardless of how the existing address was cased.
+    conflict = HTTPException(status.HTTP_409_CONFLICT, "an account with this email already exists")
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
+        raise conflict
+
+    display_name = (payload.display_name or "").strip() or None
+    user = User(
+        email=email,
+        display_name=display_name,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        is_superuser=False,
+        terms_accepted_at=datetime.now(UTC),
+        terms_version=settings.terms_version,
+    )
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:  # lost a race with a concurrent sign-up
+        db.rollback()
+        raise conflict from None
+
+    workspace = _create_personal_workspace(db, display_name, email, user.id)
+    db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="admin"))
+
+    access_token = create_access_token(user_id=user.id, email=user.email, is_superuser=False)
+    refresh_plain, refresh_hash, expires_at = create_refresh_token()
+    db.add(UserSession(user_id=user.id, refresh_token_hash=refresh_hash, expires_at=expires_at))
+    db.commit()
+
+    return TokenPairResponse(
+        access_token=access_token,
+        refresh_token=refresh_plain,
+        expires_in=settings.access_token_ttl_minutes * 60,
+    )
 
 
 @router.post("/login", response_model=TokenPairResponse)
@@ -140,4 +247,6 @@ def me(user: CurrentUser) -> UserResponse:
         is_active=user.is_active,
         is_superuser=user.is_superuser,
         created_at=user.created_at,
+        terms_accepted_at=user.terms_accepted_at,
+        terms_version=user.terms_version,
     )

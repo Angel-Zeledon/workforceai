@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 60
     refresh_token_ttl_days: int = 30
 
+    # --- public sign-up / terms of use ---
+    # Off by default: a self-hosted instance only has admin-created users.
+    allow_public_signup: bool = False
+    # Version stamp recorded on a user when they accept the terms of use.
+    terms_version: str = "2026-11-11"
+
     # --- secrets encryption ---
     # Fernet key for at-rest encryption of LLM API keys + future cloud creds.
     # Generate one with:
