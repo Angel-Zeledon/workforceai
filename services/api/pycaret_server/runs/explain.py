@@ -48,6 +48,54 @@ def _sample(
     return X.iloc[idx], y_arr[idx]
 
 
+# Display name -> (sklearn scoring, higher_is_better). Error metrics use sklearn's
+# ``neg_*`` scorers; their sign is flipped back so train/holdout read as errors.
+_CLF_METRICS: dict[str, tuple[str, bool]] = {
+    "Accuracy": ("accuracy", True),
+    "AUC": ("roc_auc", True),
+    "Recall": ("recall", True),
+    "Prec.": ("precision", True),
+    "F1": ("f1", True),
+}
+_REG_METRICS: dict[str, tuple[str, bool]] = {
+    "R2": ("r2", True),
+    "MAE": ("neg_mean_absolute_error", False),
+    "MSE": ("neg_mean_squared_error", False),
+    "RMSE": ("neg_root_mean_squared_error", False),
+    "MAPE": ("neg_mean_absolute_percentage_error", False),
+}
+_ALIASES = {
+    "accuracy": "Accuracy",
+    "auc": "AUC",
+    "roc_auc": "AUC",
+    "recall": "Recall",
+    "precision": "Prec.",
+    "prec": "Prec.",
+    "f1": "F1",
+    "r2": "R2",
+    "mae": "MAE",
+    "mse": "MSE",
+    "rmse": "RMSE",
+    "mape": "MAPE",
+}
+
+
+def resolve_metric(name: str | None, is_classification: bool) -> tuple[str, str, bool]:
+    """Map a configured primary metric to ``(display, sklearn_scoring, higher_is_better)``.
+
+    Falls back to Accuracy / R2 (the engine defaults) when the name is unset or
+    unknown.
+    """
+    table = _CLF_METRICS if is_classification else _REG_METRICS
+    default = "Accuracy" if is_classification else "R2"
+    key = str(name).strip() if name else default
+    display = key if key in table else _ALIASES.get(key.lower().rstrip("."), default)
+    if display not in table:
+        display = default
+    scoring, hib = table[display]
+    return display, scoring, hib
+
+
 def overfit_signal(
     metric: str,
     train: float,
@@ -97,11 +145,17 @@ def _shap_summary(pipeline: Any, X_holdout: pd.DataFrame, seed: int) -> list[dic
             else [f"f{i}" for i in range(np.asarray(X_t).shape[1])]
         )
         values = shap.TreeExplainer(estimator).shap_values(X_t)
-        arr = np.stack([np.abs(v) for v in values]) if isinstance(values, list) else np.abs(values)
-        # Collapse every axis except the feature axis (last one matching len(names)).
-        feat_axis = [i for i, s in enumerate(arr.shape) if s == len(names)][-1]
-        other = tuple(i for i in range(arr.ndim) if i != feat_axis)
-        mean_abs = arr.mean(axis=other)
+        # Older shap: list of per-class (samples, features) arrays. Newer shap:
+        # (samples, features) or (samples, features, classes). The feature axis
+        # is always axis 1 of a single array.
+        if isinstance(values, list):
+            per_class = [np.abs(np.asarray(v)) for v in values]
+            mean_abs = np.mean([v.mean(axis=0) for v in per_class], axis=0)
+        else:
+            arr = np.abs(np.asarray(values))
+            mean_abs = arr.mean(axis=0) if arr.ndim == 2 else arr.mean(axis=(0, 2))
+        if len(mean_abs) != len(names):
+            return None
         out = [{"feature": n, "mean_abs": float(v)} for n, v in zip(names, mean_abs, strict=True)]
         out.sort(key=lambda r: r["mean_abs"], reverse=True)
         return out
@@ -119,8 +173,12 @@ def compute_explainability(
     *,
     is_classification: bool,
     seed: int = 0,
+    metric: str | None = None,
 ) -> dict[str, Any]:
     """Compute importance (+ optional SHAP) and the overfit signal.
+
+    ``metric`` is the run's configured primary metric (e.g. ``"RMSE"``); it
+    defaults to Accuracy / R2.
 
     ``y_train`` / ``y_test`` must be in the label space the pipeline predicts
     (integer-encoded for classification).
@@ -128,7 +186,9 @@ def compute_explainability(
     from sklearn.inspection import permutation_importance
     from sklearn.metrics import get_scorer
 
-    scoring, metric_name = ("accuracy", "Accuracy") if is_classification else ("r2", "R2")
+    metric_name, scoring, higher_is_better = resolve_metric(metric, is_classification)
+    if scoring == "roc_auc" and len(np.unique(np.asarray(y_train))) > 2:
+        scoring = "roc_auc_ovr"
     Xh, yh = _sample(X_test, y_test, seed)
     Xt, yt = _sample(X_train, y_train, seed)
 
@@ -142,19 +202,29 @@ def compute_explainability(
     importance.sort(key=lambda r: r["mean"], reverse=True)
 
     scorer = get_scorer(scoring)
+    sign = 1.0 if higher_is_better else -1.0  # neg_* scorers -> plain error values
     out: dict[str, Any] = {
+        "status": "ok",
         "importance": importance,
         "overfit": overfit_signal(
-            metric_name, scorer(pipeline, Xt, yt), scorer(pipeline, Xh, yh), higher_is_better=True
+            metric_name,
+            sign * scorer(pipeline, Xt, yt),
+            sign * scorer(pipeline, Xh, yh),
+            higher_is_better=higher_is_better,
         ),
     }
     shap_vals = _shap_summary(pipeline, Xh, seed)
     if shap_vals is not None:
+        # SHAP is computed per *transformed* feature (post-pipeline), unlike
+        # ``importance`` which is on the original input columns.
         out["shap"] = shap_vals
+        out["shap_names"] = "transformed"
     return out
 
 
-def explain_from_experiment(exp: Any, pipeline: Any, *, is_classification: bool) -> dict[str, Any]:
+def explain_from_experiment(
+    exp: Any, pipeline: Any, *, is_classification: bool, metric: str | None = None
+) -> dict[str, Any]:
     """Adapter: pull raw splits (and encoded targets) out of a fitted experiment."""
     state = exp._fit_state  # noqa: SLF001
     y_train, y_test = state["y_train"], state["y_test"]
@@ -169,4 +239,5 @@ def explain_from_experiment(exp: Any, pipeline: Any, *, is_classification: bool)
         y_test,
         is_classification=is_classification,
         seed=int(getattr(exp, "session_id", 0) or 0),
+        metric=metric,
     )

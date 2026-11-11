@@ -129,7 +129,7 @@ def get_trial_explain(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Permutation importance, optional SHAP and overfit signal for a trial."""
+    """Explainability record: 200 with status ok/failed/skipped, 404 if none exists."""
     t = _trial_workspace(trial_id, user, db)
     if not t.explain:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no explainability data for this trial")
