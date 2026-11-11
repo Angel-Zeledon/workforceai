@@ -149,6 +149,10 @@ export const describeApi = {
       .then((r) => r.data),
   models: (task: TaskType) =>
     api.get<ModelCard[]>('/describe/models', { params: { task } }).then((r) => r.data),
+  model: (task: TaskType, id: string) =>
+    api
+      .get<ModelCard>(`/describe/models/${encodeURIComponent(id)}`, { params: { task } })
+      .then((r) => r.data),
   metrics: (task: TaskType) =>
     api.get<MetricCard[]>('/describe/metrics', { params: { task } }).then((r) => r.data),
 };

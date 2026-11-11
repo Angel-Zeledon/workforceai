@@ -517,8 +517,22 @@ export interface ModelCard {
   gpu_enabled: boolean;
   is_turbo: boolean;
   is_available: boolean;
-  hyperparameters: unknown[];
+  hyperparameters: ModelParameterCard[];
   tags: string[];
+  family: string;
+}
+
+/** One estimator hyperparameter, as `ParameterCard.to_dict()` emits it. */
+export interface ModelParameterCard {
+  name: string;
+  kind: string;
+  default: unknown;
+  description: string;
+  choices: unknown[] | null;
+  minimum: number | null;
+  maximum: number | null;
+  required: boolean;
+  group: string;
 }
 
 export interface MetricCard {
@@ -924,8 +938,17 @@ export interface PipelineSpecStep {
  *  as an open record so engine-side additions don't require a frontend
  *  type change (same "don't hardcode the contract" principle as
  *  `SetupParam`). */
+export interface ModelSelectionEntry {
+  id: string;
+  mode: 'auto' | 'manual';
+  /** Estimator kwargs; only sent for `manual` entries. */
+  params: Record<string, unknown>;
+}
+
 export interface ModelSelection {
   mode: 'single' | 'compare';
+  /** When non-empty, authoritative: runs as a compare over these ids. */
+  models?: ModelSelectionEntry[];
   model_id?: string | null;
   include?: string[];
   n_select?: number;
