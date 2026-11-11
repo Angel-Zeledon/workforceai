@@ -8,6 +8,11 @@ export interface SliderProps {
   onChange: (value: number) => void;
   /** Round to integers (step defaults to 1 and typed values are rounded). */
   integer?: boolean;
+  /**
+   * Let the number box accept any finite number (the range is then only a
+   * hint). The range input still clamps its own position.
+   */
+  allowOutOfRange?: boolean;
   disabled?: boolean;
   'aria-label'?: string;
   className?: string;
@@ -20,6 +25,7 @@ export function Slider({
   value,
   onChange,
   integer = false,
+  allowOutOfRange = false,
   disabled,
   className = '',
   'aria-label': ariaLabel,
@@ -33,13 +39,15 @@ export function Slider({
     return integer ? Math.round(c) : c;
   };
 
+  const normalize = (n: number) => (allowOutOfRange ? (integer ? Math.round(n) : n) : clamp(n));
+
   const commit = (raw: string) => {
     const n = Number(raw);
-    if (raw.trim() === '' || Number.isNaN(n)) {
+    if (raw.trim() === '' || !Number.isFinite(n)) {
       setText(String(value));
       return;
     }
-    const next = clamp(n);
+    const next = normalize(n);
     setText(String(next));
     if (next !== value) onChange(next);
   };
@@ -51,7 +59,7 @@ export function Slider({
         min={min}
         max={max}
         step={effStep}
-        value={value}
+        value={clamp(value)}
         disabled={disabled}
         aria-label={ariaLabel}
         onChange={(e) => onChange(clamp(Number(e.target.value)))}

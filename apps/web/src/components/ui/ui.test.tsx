@@ -58,10 +58,91 @@ describe('SegmentedControl', () => {
     const onChange = vi.fn();
     render(<SegmentedControl options={options} value="a" onChange={onChange} />);
     const soon = screen.getByRole('radio', { name: 'Soon' });
-    expect(soon).toBeDisabled();
+    expect(soon).toHaveAttribute('aria-disabled', 'true');
     expect(soon).toHaveAttribute('title', 'Not available yet');
     fireEvent.click(soon);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('SegmentedControl keyboard', () => {
+  const opts = [
+    { value: 'a', label: 'A' },
+    { value: 'b', label: 'B', disabled: true, title: 'nope' },
+    { value: 'c', label: 'C' },
+  ];
+  function Seg() {
+    const [v, setV] = useState('a');
+    return <SegmentedControl options={opts} value={v} onChange={setV} />;
+  }
+
+  it('uses roving tabIndex', () => {
+    render(<Seg />);
+    expect(screen.getByRole('radio', { name: 'A' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('radio', { name: 'C' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('arrows move selection and focus, skipping disabled, wrapping', () => {
+    render(<Seg />);
+    const a = screen.getByRole('radio', { name: 'A' });
+    a.focus();
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
+    const c = screen.getByRole('radio', { name: 'C' });
+    expect(c).toHaveAttribute('aria-checked', 'true');
+    expect(c).toHaveFocus();
+    fireEvent.keyDown(c, { key: 'ArrowRight' });
+    expect(screen.getByRole('radio', { name: 'A' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'A' }), { key: 'ArrowLeft' });
+    expect(screen.getByRole('radio', { name: 'C' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('Home and End jump to the first and last enabled option', () => {
+    render(<Seg />);
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'A' }), { key: 'End' });
+    expect(screen.getByRole('radio', { name: 'C' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'C' }), { key: 'Home' });
+    expect(screen.getByRole('radio', { name: 'A' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('has a focus-visible ring class', () => {
+    render(<Seg />);
+    expect(screen.getByRole('radio', { name: 'A' }).className).toContain('focus-visible:ring-2');
+  });
+});
+
+describe('Slider extras', () => {
+  it('allowOutOfRange accepts values beyond max and rounds in integer mode', () => {
+    const onChange = vi.fn();
+    render(
+      <Slider min={1} max={100} value={50} onChange={onChange} integer allowOutOfRange aria-label="N" />,
+    );
+    const box = screen.getByLabelText('N value') as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '250.4' } });
+    fireEvent.blur(box);
+    expect(onChange).toHaveBeenCalledWith(250);
+    expect(box.value).toBe('250');
+  });
+
+  it('keeps the range position clamped for an out-of-range value', () => {
+    render(<Slider min={1} max={100} value={250} onChange={() => {}} allowOutOfRange aria-label="N" />);
+    expect((screen.getByLabelText('N') as HTMLInputElement).value).toBe('100');
+    expect((screen.getByLabelText('N value') as HTMLInputElement).value).toBe('250');
+  });
+
+  it('commits on Enter', () => {
+    const onChange = vi.fn();
+    render(<Slider min={1} max={100} value={10} onChange={onChange} aria-label="N" />);
+    const box = screen.getByLabelText('N value') as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '33' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledWith(33);
+  });
+
+  it('disables both inputs', () => {
+    render(<Slider min={1} max={100} value={10} onChange={() => {}} disabled aria-label="N" />);
+    expect(screen.getByLabelText('N')).toBeDisabled();
+    expect(screen.getByLabelText('N value')).toBeDisabled();
   });
 });
 
