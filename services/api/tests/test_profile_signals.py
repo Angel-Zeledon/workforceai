@@ -8,6 +8,7 @@ end-to-end proof that they fire through the real routes lives in
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -321,6 +322,7 @@ def test_datetime_like_columns_rejects_plain_categoricals() -> None:
 def test_suggest_task_constant_target_says_so() -> None:
     df = pd.DataFrame({"y": [1] * 30, "x": range(30)})
     result = sig.suggest_task(df, _profile_columns(df), "y")
+    assert result["task"] is None
     assert "single value" in result["reason"]
 
 
@@ -330,3 +332,68 @@ def test_suggest_task_is_deterministic() -> None:
     columns = _profile_columns(df)
     first = sig.suggest_task(df, columns, "y")
     assert all(sig.suggest_task(df, columns, "y") == first for _ in range(5))
+
+
+# ------------------------------------------- cost caps and association
+
+
+def test_categorical_copy_of_multiclass_coded_target_is_flagged() -> None:
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 3, 300)
+    df = pd.DataFrame(
+        {
+            "y": y,
+            "y_label": pd.Series(y).map({0: "low", 1: "mid", 2: "high"}),
+            "y_copy": y,
+            "noise": rng.normal(size=300),
+        }
+    )
+    scores, warnings = sig.leakage_signals(df, _profile_columns(df), "y")
+    flagged = {w["column"] for w in warnings}
+    assert {"y_label", "y_copy"} <= flagged
+    assert "noise" not in flagged
+    by_col = {s["column"]: s for s in scores}
+    # Integer codes are labels: Pearson must not be used against them.
+    assert by_col["y_copy"]["measure"] == "normalised mutual information"
+
+
+def test_leakage_skips_datetime_features() -> None:
+    n = 200
+    df = pd.DataFrame(
+        {
+            "y": [0, 1] * (n // 2),
+            "ts": pd.date_range("2020-01-01", periods=n, freq="h"),
+            "x": np.random.default_rng(1).integers(0, 10, n),
+        }
+    )
+    scores, _ = sig.leakage_signals(df, _profile_columns(df), "y")
+    assert [s["column"] for s in scores] == ["x"]
+
+
+def test_high_cardinality_target_is_lumped_not_exploded() -> None:
+    n = 400
+    df = pd.DataFrame({"y": [f"k{i % 120}" for i in range(n)], "x": range(n)})
+    sig.leakage_signals(df, _profile_columns(df), "y")
+    lumped = sig._discretise(df["y"], 0)
+    assert lumped.nunique() <= sig.LEAKAGE_MAX_LEVELS + 1
+
+
+def test_wide_and_long_frame_is_capped_and_reports_it() -> None:
+    rng = np.random.default_rng(2)
+    n, width = 60_000, 300
+    data = {f"f{i}": rng.integers(0, 5, n).astype("int8") for i in range(width)}
+    data["y"] = rng.integers(0, 2, n).astype("int8")
+    df = pd.DataFrame(data)
+    columns = _profile_columns(df)
+    scores, _, meta = sig.leakage_signals_with_meta(df, columns, "y")
+    assert meta["sampled"] is True
+    assert meta["rows_used"] <= sig.LEAKAGE_MAX_ROWS + 5
+    assert meta["capped"] is True
+    assert meta["features_scored"] == sig.LEAKAGE_MAX_FEATURES
+    assert meta["features_eligible"] == width
+    assert len(scores) <= sig.LEAKAGE_MAX_FEATURES
+
+
+def test_datetime_probe_skipped_unless_two_columns() -> None:
+    df = pd.DataFrame({"d": ["2020-01-01", "2020-01-02"] * 15, "v": range(30), "w": range(30)})
+    assert sig.suggest_task(df, _profile_columns(df), "v")["task"] != "time_series"

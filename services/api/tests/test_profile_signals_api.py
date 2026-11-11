@@ -374,5 +374,6 @@ def test_profile_cache_is_keyed_on_the_target(client: TestClient) -> None:
     second = _profile(client, headers, ds_id, target_column="churn")
     assert second["target"] == "churn"
     assert second["leakage"]["flagged"] == ["refund_amount"]
-    # …and back again, proving both entries coexist rather than clobbering.
+    # …and back again: the cache holds one entry per source, so each change
+    # of target recomputes rather than serving the previous target's payload.
     assert _profile(client, headers, ds_id)["target"] is None

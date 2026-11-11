@@ -77,6 +77,16 @@ MIN_CLASS_ROWS = 2
 """A class with fewer rows than this cannot be split into train and test."""
 
 MAX_DISCRETE_TARGET_UNIQUE = 20
+
+# Cost caps for leakage scoring on large inputs. Scoring is a Python-level
+# contingency table per feature, so it is bounded in rows (deterministic,
+# seeded, stratified sample) and in columns (richest columns first).
+LEAKAGE_MAX_ROWS = 50_000
+LEAKAGE_MAX_FEATURES = 200
+LEAKAGE_SAMPLE_SEED = 0
+# Levels kept when a non-numeric series feeds a contingency table; the rest
+# are lumped into "other" so a near-unique column cannot build a huge table.
+LEAKAGE_MAX_LEVELS = 50
 """A discrete-valued target with at most this many levels reads as classification.
 
 Above it, "predict one of N labels" stops being a plausible reading of a
@@ -258,7 +268,11 @@ def _discretise(s: pd.Series, bins: int) -> pd.Series:
             return pd.qcut(s, q=bins, duplicates="drop").astype(object)
         except Exception:  # noqa: BLE001 - degenerate distribution
             return s.astype(object)
-    return s.astype(object)
+    out = s.astype(object)
+    if out.nunique(dropna=True) > LEAKAGE_MAX_LEVELS:
+        keep = out.value_counts().index[:LEAKAGE_MAX_LEVELS]
+        out = out.where(out.isin(keep) | out.isna(), "other")
+    return out
 
 
 def _normalised_mutual_information(a: pd.Series, b: pd.Series) -> float:
@@ -295,14 +309,21 @@ def _normalised_mutual_information(a: pd.Series, b: pd.Series) -> float:
     return float(max(0.0, min(1.0, 2.0 * mi / (h_a + h_b))))
 
 
-def _association(feature: pd.Series, target: pd.Series, n_rows: int) -> tuple[float, str]:
+def _association(
+    feature: pd.Series,
+    target: pd.Series,
+    n_rows: int,
+    *,
+    pearson_ok: bool = True,
+) -> tuple[float, str]:
     """Return ``(strength, measure_name)`` for one feature against the target.
 
     Two measures, and the stronger wins:
 
-    - **|Pearson r|** when both sides are numeric — the measure a user
-      recognises, and the one the engine's correlation rule already
-      speaks.
+    - **|Pearson r|** when both sides are numeric and the target is
+      continuous or binary (``pearson_ok``) - the measure a user
+      recognises. It is skipped for integer-coded multiclass targets,
+      where the codes are labels and a linear fit to them is meaningless.
     - **normalised mutual information** on binned values — catches the
       leaks Pearson cannot see: a categorical copy of the label, a
       monotone-but-nonlinear re-encoding, a bucketed version of the
@@ -315,7 +336,7 @@ def _association(feature: pd.Series, target: pd.Series, n_rows: int) -> tuple[fl
         and not pd.api.types.is_bool_dtype(target)
     )
     pearson = 0.0
-    if both_numeric:
+    if both_numeric and pearson_ok:
         try:
             r = float(feature.corr(target))
             pearson = 0.0 if math.isnan(r) else abs(r)
@@ -334,6 +355,32 @@ def leakage_signals(
     columns: list[dict[str, Any]],
     target: str | None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Scores and warnings only; see :func:`leakage_signals_with_meta`."""
+    scores, warnings, _ = leakage_signals_with_meta(df, columns, target)
+    return scores, warnings
+
+
+def _sample_rows(df: pd.DataFrame, target: str, discrete: bool) -> pd.DataFrame:
+    """Deterministic row sample of at most ``LEAKAGE_MAX_ROWS`` rows.
+
+    Stratified by the target for discrete targets so rare classes survive.
+    """
+    n = int(df.shape[0])
+    if n <= LEAKAGE_MAX_ROWS:
+        return df
+    frac = LEAKAGE_MAX_ROWS / n
+    if discrete:
+        return df.groupby(target, group_keys=False, dropna=False).sample(
+            frac=frac, random_state=LEAKAGE_SAMPLE_SEED
+        )
+    return df.sample(n=LEAKAGE_MAX_ROWS, random_state=LEAKAGE_SAMPLE_SEED)
+
+
+def leakage_signals_with_meta(
+    df: pd.DataFrame,
+    columns: list[dict[str, Any]],
+    target: str | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Score every feature against ``target`` and warn on suspicious ones.
 
     Returns ``(scores, warnings)``. ``scores`` is one entry per scored
@@ -344,33 +391,74 @@ def leakage_signals(
     Constant, ID-like and high-cardinality non-numeric columns are not
     scored: for each of them the association estimate is an artefact of
     cardinality rather than evidence, and each already has its own
-    warning.
+    warning. Datetime features are skipped too (near-unique timestamps
+    only build huge contingency tables).
+
+    The third element is metadata recording the cost caps: whether rows
+    were sampled (``LEAKAGE_MAX_ROWS``, stratified and seeded), whether
+    features were capped (``LEAKAGE_MAX_FEATURES``, most non-null first),
+    and how many were eligible.
     """
+    meta: dict[str, Any] = {
+        "rows_total": int(df.shape[0]),
+        "rows_used": int(df.shape[0]),
+        "sampled": False,
+        "features_eligible": 0,
+        "features_scored": 0,
+        "feature_cap": LEAKAGE_MAX_FEATURES,
+        "capped": False,
+    }
     if not target or target not in df.columns:
-        return [], []
+        return [], [], meta
     n_rows = int(df.shape[0])
     if n_rows < LEAKAGE_MIN_ROWS:
-        return [], []
+        return [], [], meta
     by_name = {c["name"]: c for c in columns}
-    if by_name.get(target, {}).get("is_constant"):
-        return [], []
+    t_info = by_name.get(target, {})
+    if t_info.get("is_constant") or t_info.get("kind") == "datetime":
+        return [], [], meta
 
-    y = df[target]
-    scores: list[dict[str, Any]] = []
+    discrete = _is_discrete_target(df, target, t_info)
+    t_unique = int(t_info.get("unique") or 0)
+    pearson_ok = not (discrete and t_unique > 2)
+
+    eligible: list[Any] = []
     for col in df.columns:
         name = str(col)
         if name == target:
             continue
         info = by_name.get(name, {})
-        if info.get("is_constant") or info.get("is_id_like"):
+        if info.get("is_constant") or info.get("is_id_like") or info.get("kind") == "datetime":
             continue
         if (
             info.get("kind") in ("categorical", "text")
             and int(info.get("unique") or 0) > LEAKAGE_MAX_CATEGORICAL_UNIQUE
         ):
             continue
+        eligible.append(col)
+
+    meta["features_eligible"] = len(eligible)
+    if len(eligible) > LEAKAGE_MAX_FEATURES:
+        counts = {c: int(df[c].notna().sum()) for c in eligible}
+        order = sorted(range(len(eligible)), key=lambda i: (-counts[eligible[i]], i))
+        keep = set(order[:LEAKAGE_MAX_FEATURES])
+        eligible = [c for i, c in enumerate(eligible) if i in keep]
+        meta["capped"] = True
+    meta["features_scored"] = len(eligible)
+
+    work = df[[target, *eligible]]
+    if n_rows > LEAKAGE_MAX_ROWS:
+        work = _sample_rows(work, target, discrete)
+        meta["sampled"] = True
+    meta["rows_used"] = int(work.shape[0])
+    n_rows = int(work.shape[0])
+
+    y = work[target]
+    scores: list[dict[str, Any]] = []
+    for col in eligible:
+        name = str(col)
         try:
-            strength, measure = _association(df[col], y, n_rows)
+            strength, measure = _association(work[col], y, n_rows, pearson_ok=pearson_ok)
         except Exception:  # noqa: BLE001 - never fail a profile over one column
             continue
         if math.isnan(strength):
@@ -401,7 +489,7 @@ def leakage_signals(
                 f"knowable at prediction time; if not, drop it.",
             )
         )
-    return scores, warnings
+    return scores, warnings, meta
 
 
 # ----------------------------------------------------------- class balance
@@ -758,22 +846,40 @@ def datetime_like_columns(df: pd.DataFrame, columns: list[dict[str, Any]]) -> li
         clean = df[name].dropna()
         if clean.empty:
             continue
-        as_text = clean.astype(str)
-        if not as_text.map(
-            lambda v: any(p in v for p in _DATE_PUNCTUATION) and any(ch.isdigit() for ch in v)
-        ).all():
+        # Cheap pre-check on the first values; only a column that passes
+        # it is checked in full, so ordinary text columns cost ~100 values.
+        head = clean.iloc[:_DATE_PROBE_ROWS].astype(str)
+        if not (_looks_dateish(head) and _parses_as_dates(head)):
             continue
-        try:
-            with _warnings.catch_warnings():
-                # A column that turns out not to be dates is the expected
-                # outcome here, not something to shout about on stderr.
-                _warnings.simplefilter("ignore")
-                parsed = pd.to_datetime(as_text, errors="coerce")
-        except Exception:  # noqa: BLE001
-            continue
-        if not parsed.isna().any():
-            out.append(name)
+        if len(clean) > len(head):
+            as_text = clean.astype(str)
+            if not (_looks_dateish(as_text) and _parses_as_dates(as_text)):
+                continue
+        out.append(name)
     return out
+
+
+_DATE_PROBE_ROWS = 100
+
+
+def _looks_dateish(as_text: pd.Series) -> bool:
+    return bool(
+        as_text.map(
+            lambda v: any(p in v for p in _DATE_PUNCTUATION) and any(ch.isdigit() for ch in v)
+        ).all()
+    )
+
+
+def _parses_as_dates(as_text: pd.Series) -> bool:
+    try:
+        with _warnings.catch_warnings():
+            # A column that turns out not to be dates is the expected
+            # outcome here, not something to shout about on stderr.
+            _warnings.simplefilter("ignore")
+            parsed = pd.to_datetime(as_text, errors="coerce")
+    except Exception:  # noqa: BLE001
+        return False
+    return not parsed.isna().any()
 
 
 def suggest_task(
@@ -808,7 +914,9 @@ def suggest_task(
     """
     by_name = {c["name"]: c for c in columns}
     n_rows = int(df.shape[0])
-    datetime_cols = datetime_like_columns(df, columns)
+    # The time-series rule needs exactly two columns (one datetime plus the
+    # target), so the datetime scan is skipped for every other shape.
+    datetime_cols = datetime_like_columns(df, columns) if len(columns) == 2 else []
 
     if not target or target not in by_name:
         return {
@@ -830,7 +938,7 @@ def suggest_task(
 
     if info.get("is_constant"):
         return {
-            "task": "classification",
+            "task": None,
             "target": target,
             "reason": (
                 f"{target} holds a single value in all {n_rows:,} rows, so there "

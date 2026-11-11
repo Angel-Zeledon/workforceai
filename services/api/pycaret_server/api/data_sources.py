@@ -843,7 +843,9 @@ def _compute_dataset_profile(
     outlier_warns = sig.outlier_warnings(columns, n_rows)
     warnings.extend(outlier_warns)
 
-    leakage_scores, leakage_warns = sig.leakage_signals(df, columns, effective_target)
+    leakage_scores, leakage_warns, leakage_meta = sig.leakage_signals_with_meta(
+        df, columns, effective_target
+    )
     warnings.extend(leakage_warns)
 
     balance, balance_warns = sig.class_balance(df, columns, effective_target)
@@ -896,6 +898,7 @@ def _compute_dataset_profile(
             "scores": leakage_scores,
             "suspicious_threshold": sig.LEAKAGE_SUSPICIOUS_THRESHOLD,
             "flagged": [w["column"] for w in leakage_warns],
+            "sampling": leakage_meta,
         },
         "class_balance": balance,
         "quality": quality,
