@@ -3,6 +3,7 @@ name: CI
 # 4.0 CI. Runs on main and any PRs targeting it.
 # - lint: ruff check + format check
 # - test: pytest on ubuntu + windows × python 3.11 / 3.12 / 3.13
+# - connectors-integration: Postgres + MySQL drivers against real servers
 # - migrations: alembic head -> base -> head against real PostgreSQL 16
 # - notebooks: re-execute all canonical notebooks (nightly + on-demand)
 #
@@ -81,6 +82,59 @@ jobs:
 
       - name: pytest server
         run: uv run --package pycaret-server pytest services/api/tests/ -q --durations=10
+
+  # --------------------------------------------------------------- connectors
+
+  connectors-integration:
+    # The datasource drivers for Postgres and MySQL are only trustworthy if they
+    # have talked to a real server. Locally these tests skip when the services
+    # are unreachable; here they must run, so the job fails if any are skipped.
+    runs-on: ubuntu-latest
+    name: Connector integration (Postgres 16 + MySQL 8.4)
+
+    defaults:
+      run:
+        shell: bash
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pycaret
+          POSTGRES_PASSWORD: pycaret
+          POSTGRES_DB: pycaret_it
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pycaret -d pycaret_it"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: pycaret
+          MYSQL_DATABASE: pycaret_it
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppycaret"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      PYCARET_IT_PG_HOST: 127.0.0.1
+      PYCARET_IT_PG_PORT: "5432"
+      PYCARET_IT_MYSQL_HOST: 127.0.0.1
+      PYCARET_IT_MYSQL_PORT: "3306"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --all-packages --all-extras
+      - name: pytest -m integration
+        run: |
+          # A skip here means a service was unreachable: treat as failure.
+          uv run --package pycaret-server pytest services/api/tests/test_datasource_integration.py             -m integration -q -rs 2>&1 | tee /tmp/it.log
+          ! grep -q "SKIPPED" /tmp/it.log
 
   # --------------------------------------------------------------- migrations
 
