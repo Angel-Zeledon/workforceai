@@ -59,6 +59,7 @@ from pycaret_server.audit import AuditLogMiddleware
 from pycaret_server.config import get_settings
 from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
+from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
 from pycaret_server.llm.router import reset_router as reset_llm_router
 from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.scheduler import register_jobs_from_db, shutdown_scheduler
@@ -144,6 +145,9 @@ def create_app() -> FastAPI:
     # Audit-log middleware records POST/PATCH/PUT/DELETE on /api/v1/*.
     # Added here so every route is covered. See pycaret_server.audit.
     app.add_middleware(AuditLogMiddleware)
+    # Outermost of the two: refuse oversize ingestion bodies before anything
+    # (audit included) reads them.
+    app.add_middleware(IngestBodyLimitMiddleware)
 
     # Mount all /api/v1/* routers.
     for router in (

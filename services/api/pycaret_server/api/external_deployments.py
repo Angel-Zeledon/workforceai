@@ -31,7 +31,7 @@ import secrets
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -39,7 +39,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.deployments import _record_predict_metrics
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -51,6 +50,7 @@ from pycaret_server.db import (
     Trial,
     get_db,
 )
+from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 
 router = APIRouter(tags=["external-deployments"])
 
@@ -131,7 +131,7 @@ class ExternalDeploymentCreate(BaseModel):
 
 
 def _monitor_url(request: Request, ext_id: str) -> str:
-    base = str(request.base_url).rstrip("/")
+    base = (get_settings().public_url or str(request.base_url)).rstrip("/")
     return f"{base}/api/v1/external-deployments/{ext_id}/predictions"
 
 
@@ -213,7 +213,8 @@ def create_external_deployment(
 
     dep = Deployment(
         workspace_id=workspace_id,
-        pipeline_id=trial.fitted_pipeline_id,
+        # No pipeline_id: the hidden row only stores monitoring data, and a
+        # pipeline FK would block deleting the pipeline.
         trial_id=trial.id,
         run_id=trial.run_id,
         endpoint_slug=f"ext-{uuid.uuid4().hex}",
@@ -342,7 +343,12 @@ def _ingest_auth(
 IngestAuth = Annotated[ExternalDeployment, Depends(_ingest_auth)]
 
 
-async def _read_json_body(request: Request) -> Any:
+async def _json_body(request: Request) -> Any:
+    """Read + parse the body (async: this is the only awaiting part).
+
+    ``IngestBodyLimitMiddleware`` already rejects oversize bodies before they
+    are buffered; the check here is defence in depth.
+    """
     limit = get_settings().monitor_ingest_max_body_bytes
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
@@ -356,6 +362,9 @@ async def _read_json_body(request: Request) -> Any:
         return json.loads(bytes(body))
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "body must be valid JSON") from None
+
+
+JsonBody = Annotated[Any, Depends(_json_body)]
 
 
 def _records_from(body: Any) -> list[Any]:
@@ -387,7 +396,23 @@ def _parse_timestamp(value: Any) -> datetime:
     return ts if ts.tzinfo else ts.replace(tzinfo=UTC)
 
 
-def _validate_record(rec: Any, columns: set[str] | None) -> tuple[dict | None, list[str]]:
+def _has_nonfinite(value: Any) -> bool:
+    """True if ``value`` contains NaN / +-Infinity (not storable as strict JSON)."""
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if isinstance(value, dict):
+        return any(_has_nonfinite(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_nonfinite(v) for v in value)
+    return False
+
+
+_FUTURE_SKEW = timedelta(minutes=5)
+
+
+def _validate_record(
+    rec: Any, columns: set[str] | None, max_age: timedelta
+) -> tuple[dict | None, list[str]]:
     """Return ``(clean_record, errors)``; ``clean_record`` is None when invalid."""
     if not isinstance(rec, dict):
         return None, ["record must be an object"]
@@ -410,12 +435,21 @@ def _validate_record(rec: Any, columns: set[str] | None) -> tuple[dict | None, l
     rid = rec.get("request_id")
     if rid is not None and (not isinstance(rid, str) or not 0 < len(rid) <= _REQUEST_ID_MAX):
         errors.append(f"request_id must be a string of 1-{_REQUEST_ID_MAX} characters")
-    ts = datetime.now(UTC)
+    for field in ("features", "prediction", "probabilities", "actual"):
+        if _has_nonfinite(rec.get(field)):
+            errors.append(f"{field} contains a non-finite number (NaN/Infinity); send null")
+    now = datetime.now(UTC)
+    ts = now
     if rec.get("timestamp") is not None:
         try:
             ts = _parse_timestamp(rec["timestamp"])
         except ValueError as exc:
             errors.append(str(exc))
+        else:
+            if ts > now + _FUTURE_SKEW:
+                errors.append("timestamp is more than 5 minutes in the future")
+            elif ts < now - max_age:
+                errors.append(f"timestamp is older than {max_age.days} days")
     if errors:
         return None, errors
     return {
@@ -429,25 +463,26 @@ def _validate_record(rec: Any, columns: set[str] | None) -> tuple[dict | None, l
 
 
 @router.post("/external-deployments/{external_id}/predictions")
-async def ingest_predictions(
-    request: Request,
+def ingest_predictions(
     ext: IngestAuth,
+    body: JsonBody,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Ingest up to 1000 ``{features, prediction, probabilities?, actual?,
     timestamp?, request_id?}`` records. Valid ones are stored; invalid ones are
     reported per index. Re-sent ``request_id`` values are ignored (idempotent)."""
-    records = _records_from(await _read_json_body(request))
+    records = _records_from(body)
     _rate_limit(ext, len(records))
 
     schema = ext.input_schema or {}
     cols = [c["name"] for c in schema.get("columns", []) if isinstance(c, dict) and "name" in c]
     columns = set(cols) if cols else None
 
+    max_age = timedelta(days=get_settings().monitor_ingest_max_age_days)
     clean: list[dict] = []
     errors: list[dict] = []
     for i, rec in enumerate(records):
-        c, errs = _validate_record(rec, columns)
+        c, errs = _validate_record(rec, columns, max_age)
         if c is None:
             errors.append({"index": i, "errors": errs})
         else:
@@ -499,7 +534,7 @@ async def ingest_predictions(
         if dep is not None:
             dep.inference_count += accepted
             dep.last_inference_at = now
-            _record_predict_metrics(
+            record_predict_metrics(
                 db,
                 deployment=dep,
                 latency_ms=None,
@@ -519,13 +554,13 @@ async def ingest_predictions(
 
 
 @router.post("/external-deployments/{external_id}/actuals")
-async def ingest_actuals(
-    request: Request,
+def ingest_actuals(
     ext: IngestAuth,
+    body: JsonBody,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Attach ground truth: ``{"records": [{"request_id": ..., "actual": ...}]}``."""
-    records = _records_from(await _read_json_body(request))
+    records = _records_from(body)
     _rate_limit(ext, len(records))
 
     wanted: dict[str, Any] = {}
@@ -534,6 +569,8 @@ async def ingest_actuals(
         rid = rec.get("request_id") if isinstance(rec, dict) else None
         if not isinstance(rid, str) or not rid or rec.get("actual") is None:
             errors.append({"index": i, "errors": ["request_id and actual are required"]})
+        elif _has_nonfinite(rec["actual"]):
+            errors.append({"index": i, "errors": ["actual contains a non-finite number"]})
         else:
             wanted[rid] = rec["actual"]
 

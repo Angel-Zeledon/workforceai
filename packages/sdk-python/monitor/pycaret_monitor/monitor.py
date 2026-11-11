@@ -16,6 +16,7 @@ import atexit
 import collections
 import datetime as _dt
 import logging
+import math
 import os
 import threading
 import time
@@ -45,7 +46,9 @@ def _normalise_url(url: str) -> str:
 
 def _jsonable(value: Any) -> Any:
     """Best-effort conversion of numpy / pandas / datetime values to JSON types."""
-    if value is None or isinstance(value, (str, bool, int, float)):
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None  # JSON has no NaN/Infinity
+    if value is None or isinstance(value, (str, bool, int)):
         return value
     if isinstance(value, dict):
         return {str(k): _jsonable(v) for k, v in value.items()}
@@ -117,7 +120,8 @@ class Monitor:
         self._max_queue = max(1, int(max_queue))
         self._max_retries = max(0, int(max_retries))
         self._backoff = max(0.0, float(backoff))
-        self._client = httpx.Client(timeout=timeout)
+        self._timeout = float(timeout)
+        self._client = httpx.Client(timeout=self._timeout)
 
         self._lock = threading.Lock()
         self._preds: collections.deque[dict] = collections.deque()
@@ -131,7 +135,8 @@ class Monitor:
         self._thread = threading.Thread(target=self._run, name="pycaret-monitor", daemon=True)
         self._thread.start()
         ref = weakref.ref(self)
-        atexit.register(lambda: (m := ref()) and m.close())
+        self._atexit_cb = lambda: (m := ref()) and m.close()
+        atexit.register(self._atexit_cb)
 
     # ------------------------------------------------------------------ public
 
@@ -157,8 +162,7 @@ class Monitor:
             }
             if probabilities is not None:
                 record["probabilities"] = _jsonable(probabilities)
-            self._enqueue(self._preds, record)
-            return record["request_id"]
+            return record["request_id"] if self._enqueue(self._preds, record) else None
         except Exception:  # noqa: BLE001 - never break the caller's predict path
             _log.warning("pycaret-monitor: dropped an invalid record", exc_info=True)
             return None
@@ -173,22 +177,35 @@ class Monitor:
             _log.warning("pycaret-monitor: dropped an invalid actual", exc_info=True)
 
     def flush(self, timeout: float | None = None) -> None:
-        """Send everything queued now (blocking). Never raises."""
+        """Send everything queued now (blocking, at most ``timeout`` seconds). Never raises.
+
+        Note: a batch is removed from the queue before it is sent, so if every
+        retry fails (or ``timeout`` expires mid-send) that batch is lost.
+        """
         try:
-            self._drain_all()
+            deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
+            self._drain_all(deadline)
         except Exception:  # noqa: BLE001
             _log.warning("pycaret-monitor: flush failed", exc_info=True)
 
-    def close(self, timeout: float = 10.0) -> None:
-        """Stop the worker and flush what is left. Safe to call repeatedly."""
+    def close(self, timeout: float = 5.0) -> None:
+        """Stop the worker and flush what is left, in at most ``timeout`` seconds.
+
+        Safe to call repeatedly. Records that cannot be sent in time are dropped.
+        """
         if self._closed:
             return
         self._closed = True
+        try:
+            atexit.unregister(self._atexit_cb)
+        except Exception:  # noqa: BLE001
+            pass
+        deadline = time.monotonic() + max(0.0, timeout)
         self._stop.set()
         self._wake.set()
         if self._thread.is_alive() and threading.current_thread() is not self._thread:
-            self._thread.join(timeout)
-        self.flush()
+            self._thread.join(max(0.0, deadline - time.monotonic()))
+        self.flush(max(0.0, deadline - time.monotonic()))
         try:
             self._client.close()
         except Exception:  # noqa: BLE001
@@ -207,9 +224,9 @@ class Monitor:
 
     # ---------------------------------------------------------------- internals
 
-    def _enqueue(self, q: collections.deque, record: dict) -> None:
+    def _enqueue(self, q: collections.deque, record: dict) -> bool:
         if self._closed:
-            return
+            return False
         warn = False
         with self._lock:
             if len(q) >= self._max_queue:
@@ -226,6 +243,7 @@ class Monitor:
             )
         if ready:
             self._wake.set()
+        return True
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -238,25 +256,41 @@ class Monitor:
             except Exception:  # noqa: BLE001
                 _log.warning("pycaret-monitor: background flush failed", exc_info=True)
 
-    def _drain_all(self) -> None:
-        with self._send_lock:
+    def _drain_all(self, deadline: float | None = None) -> None:
+        remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
+        if not self._send_lock.acquire(timeout=-1 if remaining is None else remaining):
+            return
+        try:
             for q, path in ((self._preds, "predictions"), (self._actuals, "actuals")):
                 while True:
+                    if deadline is not None and time.monotonic() >= deadline:
+                        return  # leave the rest queued rather than pop-and-drop
                     with self._lock:
                         n = min(len(q), self._batch_size)
                         batch = [q.popleft() for _ in range(n)]
                     if not batch:
                         break
-                    self._send(path, batch)
+                    self._send(path, batch, deadline)
+        finally:
+            self._send_lock.release()
 
-    def _send(self, path: str, batch: list[dict]) -> None:
+    def _send(self, path: str, batch: list[dict], deadline: float | None = None) -> None:
         url = f"{self._base}/{path}"
         delay = self._backoff
         for attempt in range(self._max_retries + 1):
             wait = delay
+            req_timeout = self._timeout
+            if deadline is not None:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                req_timeout = min(req_timeout, left)
             try:
                 resp = self._client.post(
-                    url, json={"records": batch}, headers={_KEY_HEADER: self._key}
+                    url,
+                    json={"records": batch},
+                    headers={_KEY_HEADER: self._key},
+                    timeout=req_timeout,
                 )
             except httpx.HTTPError as exc:
                 _log.debug("pycaret-monitor: %s failed: %s", path, type(exc).__name__)
@@ -277,11 +311,16 @@ class Monitor:
                     wait = min(float(retry_after), _MAX_RETRY_AFTER)
             if attempt == self._max_retries:
                 break
+            sleep_for = min(wait, _MAX_RETRY_AFTER)
+            if deadline is not None:
+                sleep_for = min(sleep_for, deadline - time.monotonic())
+                if sleep_for <= 0:
+                    break
             if self._stop.is_set():
                 # Closing: still retry, but never hold the interpreter up for long.
-                time.sleep(min(wait, 0.5))
+                time.sleep(min(sleep_for, 0.5))
             else:
-                self._stop.wait(min(wait, _MAX_RETRY_AFTER))
+                self._stop.wait(sleep_for)
             delay = min(delay * 2, _MAX_RETRY_AFTER)
         _log.warning(
             "pycaret-monitor: giving up on %s after retries; dropping %d records",

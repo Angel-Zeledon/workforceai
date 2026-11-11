@@ -118,7 +118,7 @@ def test_log_never_raises_on_bad_input_or_dead_server():
     m.flush()  # connection refused: swallowed
     m.close()
     m.close()  # idempotent
-    assert m.log({"a": 1}, 1) is None or True  # after close: still no exception
+    assert m.log({"a": 1}, 1) is None  # after close: nothing queued, nothing raised
 
 
 @respx.mock
@@ -149,3 +149,54 @@ def test_from_env(monkeypatch):
 @pytest.fixture(autouse=True)
 def _quiet():
     logging.getLogger("pycaret_monitor").setLevel(logging.DEBUG)
+
+
+@respx.mock
+def test_non_finite_floats_become_null():
+    import numpy as np
+
+    route = respx.post(PRED).mock(return_value=httpx.Response(200, json=OK))
+    m = _mon()
+    m.log({"a": float("nan"), "b": np.float64("inf"), "c": 1.5}, float("-inf"), [float("nan"), 0.5])
+    m.close()
+    raw = route.calls[0].request.content.decode()
+    assert "NaN" not in raw and "Infinity" not in raw
+    rec = json.loads(raw)["records"][0]
+    assert rec["features"] == {"a": None, "b": None, "c": 1.5}
+    assert rec["prediction"] is None and rec["probabilities"] == [None, 0.5]
+
+
+@respx.mock
+def test_close_is_time_capped_on_a_failing_server():
+    import time
+
+    respx.post(PRED).mock(return_value=httpx.Response(503, headers={"Retry-After": "30"}))
+    m = Monitor(PRED, "k", flush_interval=60, max_retries=10, backoff=5.0)
+    for i in range(3):
+        m.log({"a": i}, i)
+    start = time.monotonic()
+    m.close(timeout=1.0)
+    assert time.monotonic() - start < 4.0
+
+
+@respx.mock
+def test_flush_honours_timeout():
+    import time
+
+    respx.post(PRED).mock(return_value=httpx.Response(503))
+    m = Monitor(PRED, "k", flush_interval=60, max_retries=10, backoff=5.0)
+    m.log({"a": 1}, 1)
+    start = time.monotonic()
+    m.flush(timeout=0.5)
+    assert time.monotonic() - start < 3.0
+    m.close(timeout=0.2)
+
+
+def test_close_unregisters_atexit(monkeypatch):
+    import atexit
+
+    removed = []
+    monkeypatch.setattr(atexit, "unregister", lambda fn: removed.append(fn))
+    m = Monitor(PRED, "k", flush_interval=60, max_retries=0)
+    m.close()
+    assert removed == [m._atexit_cb]

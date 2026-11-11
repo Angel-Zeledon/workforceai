@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     # hard cap on a request body, both enforced before any DB work.
     monitor_ingest_records_per_minute: int = 12000
     monitor_ingest_max_body_bytes: int = 5 * 1024 * 1024
+    # Oldest client-supplied record timestamp accepted (days).
+    monitor_ingest_max_age_days: int = 30
+    # Externally reachable base URL of this server (PYCARET_PUBLIC_URL); used
+    # to build the monitor_url shown to users. Falls back to the request host.
+    public_url: str | None = None
 
     # --- feature flags (platform phase progression) ---
     enable_deployments: bool = True  # in-house serving

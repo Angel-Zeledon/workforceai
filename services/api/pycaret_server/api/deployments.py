@@ -52,6 +52,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
+from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.serving import get_registry
 
 # Cap on input/output rows persisted per PredictionLog row. Total prediction
@@ -119,55 +120,6 @@ def _serialise_deployment(d: Deployment, latencies: tuple[float | None, float | 
         "created_at": d.created_at,
         "created_by": d.created_by,
     }
-
-
-def _record_predict_metrics(
-    db: Session,
-    *,
-    deployment: Deployment,
-    latency_ms: float | None,
-    n_rows: int,
-    p50: float | None,
-    p95: float | None,
-    is_error: bool,
-) -> None:
-    """Phase 10: stamp per-request metric points on the time-series.
-
-    Bucket to the minute so multiple predictions in the same 60s slot
-    aggregate cleanly. The Monitoring chart polls the
-    ``GET /deployments/{id}/metrics`` endpoint and renders this stream.
-
-    Metrics emitted:
-      * ``latency_ms`` — per-request latency on the success path.
-      * ``p50_latency_ms`` / ``p95_latency_ms`` — sliding-window
-        percentiles maintained by the serving registry.
-      * ``requests`` — running count of predict calls.
-      * ``error_rate`` — 0 or 1 (averaged in the chart UI's bucket).
-    """
-    from pycaret_server.db import MetricPoint
-
-    now = datetime.now(UTC).replace(microsecond=0, second=0)
-    points: list[tuple[str, float]] = []
-    if latency_ms is not None:
-        points.append(("latency_ms", float(latency_ms)))
-    if p50 is not None:
-        points.append(("p50_latency_ms", float(p50)))
-    if p95 is not None:
-        points.append(("p95_latency_ms", float(p95)))
-    points.append(("requests", float(n_rows)))
-    points.append(("error_rate", 1.0 if is_error else 0.0))
-
-    for metric, value in points:
-        db.add(
-            MetricPoint(
-                workspace_id=deployment.workspace_id,
-                deployment_id=deployment.id,
-                metric=metric,
-                ts_bucket=now,
-                value=value,
-                count=1,
-            )
-        )
 
 
 # ----------------------------------------------------- promote Run -> Pipeline
@@ -557,6 +509,18 @@ def create_deployment_from_version(
     return _serialise_deployment(d, get_registry().latency_percentiles(slug))
 
 
+def _get_internal_deployment(db: Session, deployment_id: str) -> Deployment:
+    """Fetch an in-house deployment; hidden ``external`` rows are 404.
+
+    External deployments (see ``external_deployments.py``) reuse the table for
+    monitoring storage only; they are managed via their own routes.
+    """
+    d = db.get(Deployment, deployment_id)
+    if d is None or d.status == "external":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    return d
+
+
 @router.get("/workspaces/{workspace_id}/deployments")
 def list_deployments(
     workspace_id: str,
@@ -566,7 +530,7 @@ def list_deployments(
     _require_access(user, db, workspace_id)
     rows = db.scalars(
         select(Deployment)
-        .where(Deployment.workspace_id == workspace_id)
+        .where(Deployment.workspace_id == workspace_id, Deployment.status != "external")
         .order_by(Deployment.created_at.desc())
     ).all()
     reg = get_registry()
@@ -579,9 +543,7 @@ def get_deployment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    d = db.get(Deployment, deployment_id)
-    if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
     return _serialise_deployment(d, get_registry().latency_percentiles(d.endpoint_slug))
 
@@ -592,9 +554,7 @@ def delete_deployment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    d = db.get(Deployment, deployment_id)
-    if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
     get_registry().evict(d.endpoint_slug)
     db.delete(d)
@@ -619,9 +579,7 @@ def rollback_deployment(
     The in-memory registry is evicted so the next ``/predict`` reloads the
     new artifact.
     """
-    d = db.get(Deployment, deployment_id)
-    if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    d = _get_internal_deployment(db, deployment_id)
     _require_access(user, db, d.workspace_id)
 
     target_id = (payload or {}).get("pipeline_id")
@@ -724,7 +682,7 @@ def _execute_prediction(
                 user_id=user.id,
             )
         )
-        _record_predict_metrics(
+        record_predict_metrics(
             db,
             deployment=d,
             latency_ms=None,
@@ -756,7 +714,7 @@ def _execute_prediction(
             user_id=user.id,
         )
     )
-    _record_predict_metrics(
+    record_predict_metrics(
         db,
         deployment=d,
         latency_ms=latency,
@@ -790,7 +748,7 @@ def predict(
     ``POST /inference/{workspace_id}/{model_name}/predict`` below.
     """
     d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
-    if d is None:
+    if d is None or d.status == "external":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
     return _execute_prediction(d=d, payload=payload, user=user, db=db)
 

@@ -341,3 +341,184 @@ def test_delete_removes_registration_and_logs(env):
     assert client.delete(url, headers=_auth(tok)).status_code == 204
     assert client.get(url, headers=_auth(tok)).status_code == 404
     assert _post(client, ext, [_rec(1)]).status_code == 401
+
+
+# ------------------------------------------------------------- fix round 1
+
+
+def _audit_paths() -> list[tuple[str, str]]:
+    from sqlalchemy import text
+
+    from pycaret_server.db import get_session
+
+    s = get_session()
+    try:
+        return [
+            (r[0], str(r[1]) if r[1] is not None else "")
+            for r in s.execute(text("SELECT path, payload FROM audit_logs")).all()
+        ]
+    finally:
+        s.close()
+
+
+def test_oversize_body_with_bad_key_is_refused_and_never_audited(env, monkeypatch):
+    client, tok, ws = env
+    ext = _register(client, tok, ws)
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_MONITOR_INGEST_MAX_BODY_BYTES", "300")
+    get_settings.cache_clear()
+    recs = [_rec(i, features={"age": 123456.0, "income": 1.0}) for i in range(30)]
+    r = _post(client, ext, recs, key="pcm_wrong")
+    assert r.status_code == 413
+    # chunked upload without Content-Length is capped too
+    r = client.post(
+        f"/api/v1/external-deployments/{ext['id']}/predictions",
+        headers={KEY_HEADER: ext["key"], "content-type": "application/json"},
+        content=iter([b'{"records": [', b" " * 400, b"]}"]),
+    )
+    assert r.status_code == 413
+    # a valid in-limit ingest is not copied into audit_logs either
+    monkeypatch.delenv("PYCARET_MONITOR_INGEST_MAX_BODY_BYTES")
+    get_settings.cache_clear()
+    ok = _post(client, ext, [_rec(0, features={"age": 987654.0, "income": 2.0})])
+    assert ok.status_code == 200
+    for path, payload in _audit_paths():
+        assert not path.endswith(("/predictions", "/actuals")), path
+        assert "987654" not in payload and "123456" not in payload
+
+
+def test_hidden_deployment_is_not_exposed_by_deployment_routes(env):
+    client, tok, ws = env
+    ext = _register(client, tok, ws)
+    dep = ext["deployment_id"]
+    h = _auth(tok)
+    lst = client.get(f"/api/v1/workspaces/{ws}/deployments", headers=h)
+    assert lst.status_code == 200 and dep not in [d["id"] for d in lst.json()]
+    assert client.get(f"/api/v1/deployments/{dep}", headers=h).status_code == 404
+    assert client.delete(f"/api/v1/deployments/{dep}", headers=h).status_code == 404
+    r = client.post(f"/api/v1/deployments/{dep}/rollback", json={"pipeline_id": "x"}, headers=h)
+    assert r.status_code == 404
+
+    from pycaret_server.db import Deployment, get_session
+
+    s = get_session()
+    try:
+        slug = s.get(Deployment, dep).endpoint_slug
+    finally:
+        s.close()
+    r = client.post(f"/api/v1/deployments/{slug}/predict", json={"rows": [{"age": 1}]}, headers=h)
+    assert r.status_code in (404, 409)
+    r = client.post(
+        f"/api/v1/deployments/{dep}/batch",
+        headers=h,
+        files={"file": ("a.csv", b"age,income\n1,2\n", "text/csv")},
+    )
+    assert r.status_code == 404
+    # ...but the monitoring reads still work for it
+    assert client.get(f"/api/v1/deployments/{dep}/prediction-logs", headers=h).status_code == 200
+
+
+def test_pipeline_deletion_not_blocked_by_external_registration(env):
+    client, tok, ws = env
+    from sqlalchemy import text
+
+    from pycaret_server.db import Deployment, Pipeline, Trial, get_session
+
+    s = get_session()
+    try:
+        admin = s.execute(text("SELECT id FROM users LIMIT 1")).scalar_one()
+        pipe = Pipeline(
+            workspace_id=ws,
+            name="p",
+            model_id="lr",
+            sha256="a" * 64,
+            stored_path="file:///none.pkl",
+            tags=[],
+            created_by=admin,
+        )
+        s.add(pipe)
+        s.flush()
+        trial = Trial(
+            workspace_id=ws,
+            model_id="lr",
+            kind="standard",
+            status="succeeded",
+            fitted_pipeline_id=pipe.id,
+        )
+        s.add(trial)
+        s.commit()
+        pipe_id, trial_id = pipe.id, trial.id
+    finally:
+        s.close()
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/external-deployments",
+        headers=_auth(tok),
+        json={"name": "x", "trial_id": trial_id, "platform": "docker"},
+    )
+    assert r.status_code == 201, r.text
+    s = get_session()
+    try:
+        assert s.get(Deployment, r.json()["deployment_id"]).pipeline_id is None
+    finally:
+        s.close()
+    d = client.delete(f"/api/v1/pipelines/{pipe_id}", headers=_auth(tok))
+    assert d.status_code == 204, d.text
+
+
+def test_non_finite_values_reject_only_that_record(env):
+    client, tok, ws = env
+    ext = _register(client, tok, ws)
+    body = (
+        b'{"records": ['
+        b'{"features": {"age": NaN, "income": 1}, "prediction": 1, "request_id": "bad1"},'
+        b'{"features": {"age": 1, "income": 2}, "prediction": Infinity, "request_id": "bad2"},'
+        b'{"features": {"age": 1, "income": 2}, "prediction": 1, "request_id": "bad3",'
+        b' "probabilities": [0.5, -Infinity]},'
+        b'{"features": {"age": 3, "income": 4}, "prediction": 1, "request_id": "ok2"}'
+        b"]}"
+    )
+    r = client.post(
+        f"/api/v1/external-deployments/{ext['id']}/predictions",
+        headers={KEY_HEADER: ext["key"], "content-type": "application/json"},
+        content=body,
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["accepted"] == 1 and out["rejected"] == 3
+    assert "non-finite" in out["errors"][0]["errors"][0]
+    r = client.post(
+        f"/api/v1/external-deployments/{ext['id']}/actuals",
+        headers={KEY_HEADER: ext["key"], "content-type": "application/json"},
+        content=b'{"records": [{"request_id": "ok2", "actual": NaN}]}',
+    )
+    assert r.json()["updated"] == 0 and r.json()["rejected"] == 1
+
+
+def test_timestamp_window_is_enforced(env):
+    from datetime import UTC, datetime, timedelta
+
+    client, tok, ws = env
+    ext = _register(client, tok, ws)
+    now = datetime.now(UTC)
+    recs = [
+        _rec(0, timestamp=(now - timedelta(days=2)).isoformat()),  # ok
+        _rec(1, timestamp=(now + timedelta(minutes=2)).isoformat()),  # ok (skew)
+        _rec(2, timestamp=(now + timedelta(hours=1)).isoformat()),  # future
+        _rec(3, timestamp=(now - timedelta(days=45)).isoformat()),  # too old
+    ]
+    out = _post(client, ext, recs).json()
+    assert out["accepted"] == 2 and sorted(e["index"] for e in out["errors"]) == [2, 3]
+
+
+def test_public_url_setting_is_used_for_monitor_url(env, monkeypatch):
+    client, tok, ws = env
+    ext = _register(client, tok, ws)
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_PUBLIC_URL", "https://studio.example.com/")
+    get_settings.cache_clear()
+    got = client.get(f"/api/v1/external-deployments/{ext['id']}", headers=_auth(tok)).json()
+    assert got["monitor_url"] == (
+        f"https://studio.example.com/api/v1/external-deployments/{ext['id']}/predictions"
+    )
