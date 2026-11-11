@@ -94,11 +94,11 @@ function roleHints(c: DatasetColumn, rowCount: number): Array<{ label: string; t
   if (c.kind === 'boolean' || (c.kind === 'numeric' && c.unique > 0 && c.unique <= 10)) {
     out.push({ label: 'target?', tone: 'sky', title: 'Low-cardinality numeric / boolean — common target shape.' });
   }
-  if (c.kind === 'categorical' && c.unique > 50 && c.cardinality_pct > 80) {
+  if (c.kind === 'categorical' && c.unique > 50 && c.cardinality_pct > 0.8) {
     out.push({ label: 'leak?', tone: 'rose', title: 'High-cardinality categorical close to row count — possible leakage.' });
   }
-  if (c.missing_pct > 50) {
-    out.push({ label: 'sparse', tone: 'amber', title: `${c.missing_pct.toFixed(0)}% missing.` });
+  if (c.missing_pct > 0.5) {
+    out.push({ label: 'sparse', tone: 'amber', title: `${(c.missing_pct * 100).toFixed(0)}% missing.` });
   }
   // unused param — keep signature stable for future heuristics
   void rowCount;
@@ -489,7 +489,7 @@ function OverviewTab({
                     {c.name}
                   </span>
                   <span className="text-ink-500 tabular-nums">
-                    {c.missing.toLocaleString()} ({c.missing_pct.toFixed(1)}%)
+                    {c.missing.toLocaleString()} ({(c.missing_pct * 100).toFixed(1)}%)
                   </span>
                 </div>
                 <MissingBar pct={c.missing_pct} wide />
@@ -685,11 +685,11 @@ function HealthStrip({ profile }: { profile: DatasetProfile }) {
     },
     {
       label: 'Missing',
-      value: `${profile.missing_pct.toFixed(1)}%`,
+      value: `${(profile.missing_pct * 100).toFixed(1)}%`,
       tone:
-        profile.missing_pct > 50
+        profile.missing_pct > 0.5
           ? 'red'
-          : profile.missing_pct > 20
+          : profile.missing_pct > 0.2
             ? 'amber'
             : undefined,
     },
@@ -792,8 +792,8 @@ function ColumnDetail({
 
   const statRows: Array<[string, number | string | null | undefined]> = [
     ['Unique', column.unique],
-    ['Cardinality', `${column.cardinality_pct.toFixed(1)}%`],
-    ['Missing', `${column.missing} (${column.missing_pct.toFixed(1)}%)`],
+    ['Cardinality', `${(column.cardinality_pct * 100).toFixed(1)}%`],
+    ['Missing', `${column.missing} (${(column.missing_pct * 100).toFixed(1)}%)`],
     ['Dtype', column.dtype],
   ];
   if (column.kind === 'numeric') {
@@ -1027,7 +1027,8 @@ function CorrelatedColumns({
 // ─── Missing-% bar (column picker + overview) ──────────────────────
 
 function MissingBar({ pct, wide }: { pct: number; wide?: boolean }) {
-  const display = Math.max(0, Math.min(100, pct));
+  // ``pct`` is a 0-1 fraction (the API's convention); display is 0-100.
+  const display = Math.max(0, Math.min(100, pct * 100));
   if (display === 0) {
     return (
       <span className={`text-[10px] text-ink-400 ${wide ? 'w-12' : 'w-10'} text-right shrink-0`}>
