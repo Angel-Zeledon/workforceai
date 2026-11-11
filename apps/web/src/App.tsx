@@ -9,6 +9,7 @@ import { ProjectDetail } from '@/pages/ProjectDetail';
 import { NewExperiment } from '@/pages/NewExperiment';
 import { ExperimentDetail } from '@/pages/ExperimentDetail';
 import { RunDetail } from '@/pages/RunDetail';
+import { RunResults } from '@/pages/RunResults';
 import { TrialDetail } from '@/pages/TrialDetail';
 import { TrialCompare } from '@/pages/TrialCompare';
 import { ModelCard } from '@/pages/ModelCard';
@@ -81,6 +82,7 @@ export default function App() {
           element={<ExperimentDetail />}
         />
         <Route path="/runs/:runId" element={<RunDetail />} />
+        <Route path="/runs/:runId/results" element={<RunResults />} />
         <Route
           path="/runs/:runId/trials/:trialId"
           element={<TrialDetail />}

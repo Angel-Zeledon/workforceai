@@ -472,6 +472,8 @@ export interface Run {
   snapshot: Record<string, unknown> | null;
   created_at: string;
   created_by: string;
+  pipeline_spec_id?: string | null;
+  pipeline_spec_version?: number | null;
 }
 
 export interface RunEvent {
