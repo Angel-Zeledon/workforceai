@@ -730,6 +730,11 @@ def export_trial(
     ``joblib`` / ``pickle`` / ``onnx`` / ``bundle`` are the "download the
     model as-is" formats.
 
+    Trust warning: only load or deploy kits and models you trust --
+    ``pipeline.joblib`` / the pickle execute code on load. The generated
+    serving app has no authentication; the kit README says to put it behind
+    an authenticating gateway.
+
     Optional-dependency failures answer 422 with the ``pip install`` hint,
     never 500: "this deployment can't produce that" is a different fact
     from "the server broke", and the caller can act on the first one.

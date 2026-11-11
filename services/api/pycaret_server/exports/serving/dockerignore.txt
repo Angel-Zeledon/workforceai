@@ -8,3 +8,5 @@ BUNDLE_README.md
 predict.py
 model.onnx
 *.zip
+sample.json
+monitor.env
