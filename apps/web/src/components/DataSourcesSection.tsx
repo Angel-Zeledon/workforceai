@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BarChart3, Database, History, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { BarChart3, Database, History, Sparkles, Trash2, Upload } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
@@ -16,6 +16,7 @@ import { Card } from './ui/Card';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -96,9 +97,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       {list.data && csvs.length === 0 && (
         <EmptyState
           icon={Database}
-          title="No data sources yet"
-          description="Upload a CSV — experiments can then reference it from the data-source picker. 64 MB cap; parsed + SHA-256-checksummed on upload."
-          cta={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
+          title="No datasets yet"
+          description="Upload a CSV so experiments and pipelines can use it (64 MB cap)."
+          action={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
         />
       )}
 
@@ -318,32 +319,5 @@ function UploadDialog({
         </div>
       </form>
     </Dialog>
-  );
-}
-
-// ─── Empty-state primitive ─────────────────────────────────────────
-
-function EmptyState({
-  icon: Icon,
-  title,
-  description,
-  cta,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  description: string;
-  cta: { label: string; onClick: () => void };
-}) {
-  return (
-    <div className="rounded-xl border border-dashed border-ink-300 bg-white px-6 py-10 text-center dark:border-ink-700 dark:bg-ink-900">
-      <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400">
-        <Icon className="h-5 w-5" />
-      </div>
-      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{title}</h3>
-      <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">{description}</p>
-      <Button variant="primary" icon={Plus} onClick={cta.onClick} className="mt-5">
-        {cta.label}
-      </Button>
-    </div>
   );
 }

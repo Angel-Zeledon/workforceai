@@ -9,6 +9,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { deploymentsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { Rocket } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const STATUS_PILL: Record<string, 'success' | 'warn' | 'neutral'> = {
   active: 'success',
@@ -56,13 +58,12 @@ export function Deployments() {
       {deployments.error && <p className="error">{errorMessage(deployments.error)}</p>}
 
       {deployments.data && deployments.data.length === 0 && (
-        <div className="card text-sm text-ink-500">
-          No deployments yet. Go to{' '}
-          <Link to={`/workspaces/${wsId}/models`} className="text-accent-600 hover:underline">
-            Model registry
-          </Link>{' '}
-          and pick a version to deploy.
-        </div>
+        <EmptyState
+          icon={Rocket}
+          title="No deployments yet"
+          description="Deploy a registered model version to get a live prediction endpoint."
+          action={{ label: 'Open model registry', to: `/workspaces/${wsId}/models` }}
+        />
       )}
 
       {deployments.data && deployments.data.length > 0 && (

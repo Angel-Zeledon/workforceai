@@ -18,6 +18,9 @@ import {
   runsApi,
   workspacesApi,
 } from '@/api/endpoints';
+import { Play } from 'lucide-react';
+import { GetStartedChecklist } from '@/components/GetStartedChecklist';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const STATUS_PILL: Record<string, string> = {
   succeeded: 'pill-success',
@@ -168,6 +171,8 @@ export function WorkspaceHome() {
         </p>
       </header>
 
+      <GetStartedChecklist wsId={wsId} />
+
       {/* ─── KPI strip ───────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         {tiles.map((t) => (
@@ -190,16 +195,12 @@ export function WorkspaceHome() {
           {recentRuns.isLoading ? (
             <p className="text-sm text-ink-500">Loading…</p>
           ) : (recentRuns.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-ink-500">
-              No runs yet. Start with{' '}
-              <Link
-                to={`/workspaces/${wsId}`}
-                className="text-accent-600 hover:underline"
-              >
-                a new experiment
-              </Link>
-              .
-            </p>
+            <EmptyState
+              icon={Play}
+              title="No runs yet"
+              description="Train algorithms on a dataset and your runs will show up here."
+              action={{ label: 'Start a pipeline', to: `/workspaces/${wsId}` }}
+            />
           ) : (
             <ul className="-mx-2">
               {recentRuns.data!.map((r) => (

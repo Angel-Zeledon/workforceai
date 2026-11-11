@@ -23,6 +23,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import os
+import uuid
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -30,12 +31,22 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import DataSource, Workspace, get_db
+from pycaret_server.db import (
+    Dataset,
+    DataSource,
+    Experiment,
+    PipelineSpec,
+    Project,
+    Run,
+    Workspace,
+    get_db,
+)
 
 router = APIRouter(tags=["sample-datasets"])
 
@@ -129,52 +140,19 @@ def list_sample_datasets(user: CurrentUser) -> list[SampleDataset]:  # noqa: ARG
 # ──────────────────────────────────────────────── register-as-DataSource
 
 
-class FromSampleRequest(BaseModel):
-    sample_name: str
-    name: str | None = None  # override workspace-display name; default = sample_name
-
-
-@router.post(
-    "/workspaces/{workspace_id}/data-sources/from-sample",
-    status_code=status.HTTP_201_CREATED,
-)
-def register_sample_as_data_source(
+def _add_sample_data_source(
+    db: Session,
+    user_id: str,
     workspace_id: str,
-    payload: FromSampleRequest,
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
-) -> dict:
-    """Register a bundled sample as a workspace DataSource.
+    sample: SampleDataset,
+    display_name: str,
+) -> DataSource:
+    """Stage a ``DataSource`` row for *sample* (flushed, **not** committed).
 
-    Mirrors the upload-CSV flow but skips the disk-write: the file
-    already exists in the bundled tree, so ``config.path`` points
-    directly at it. ``config.source = "sample"`` and ``config.sample_name``
-    let the UI render a "sample" badge + offer revert / re-add UX later.
+    Shared by ``from-sample`` and the one-click quickstart so the latter can
+    commit the data source together with its project and pipeline.
     """
-    ws = db.get(Workspace, workspace_id)
-    if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, workspace_id)
-
-    catalog = {s.name: s for s in _read_catalog()}
-    sample = catalog.get(payload.sample_name)
-    if sample is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            f"sample dataset {payload.sample_name!r} not found in catalog",
-        )
-    if not sample.available:
-        raise HTTPException(
-            status.HTTP_410_GONE,
-            f"sample dataset {payload.sample_name!r} is in the index but the CSV is missing on disk",
-        )
-
-    root = _datasets_dir()
-    csv_path = (root / f"{sample.name}.csv").resolve()
-
-    display_name = (payload.name or sample.name).strip()
-    if not display_name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must be non-empty")
+    csv_path = (_datasets_dir() / f"{sample.name}.csv").resolve()
 
     # Reject collisions explicitly so the UI can render a clear message
     # instead of a generic DB-uniqueness 500.
@@ -222,9 +200,57 @@ def register_sample_as_data_source(
             "columns": None,  # filled by the refresh / profile path on first read
             "uploaded_at": datetime.now(UTC).isoformat(),
         },
-        created_by=user.id,
+        created_by=user_id,
     )
     db.add(ds)
+    db.flush()
+    return ds
+
+
+class FromSampleRequest(BaseModel):
+    sample_name: str
+    name: str | None = None  # override workspace-display name; default = sample_name
+
+
+@router.post(
+    "/workspaces/{workspace_id}/data-sources/from-sample",
+    status_code=status.HTTP_201_CREATED,
+)
+def register_sample_as_data_source(
+    workspace_id: str,
+    payload: FromSampleRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Register a bundled sample as a workspace DataSource.
+
+    Mirrors the upload-CSV flow but skips the disk-write: the file
+    already exists in the bundled tree, so ``config.path`` points
+    directly at it. ``config.source = "sample"`` and ``config.sample_name``
+    let the UI render a "sample" badge + offer revert / re-add UX later.
+    """
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, workspace_id)
+
+    catalog = {s.name: s for s in _read_catalog()}
+    sample = catalog.get(payload.sample_name)
+    if sample is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"sample dataset {payload.sample_name!r} not found in catalog",
+        )
+    if not sample.available:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            f"sample dataset {payload.sample_name!r} is in the index but the CSV is missing on disk",
+        )
+
+    display_name = (payload.name or sample.name).strip()
+    if not display_name:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must be non-empty")
+    ds = _add_sample_data_source(db, user.id, workspace_id, sample, display_name)
     db.commit()
     db.refresh(ds)
 
@@ -238,3 +264,245 @@ def register_sample_as_data_source(
         "created_at": ds.created_at,
         "created_by": ds.created_by,
     }
+
+
+# ──────────────────────────────────────────────── one-click quickstart
+
+
+class QuickstartSampleRequest(BaseModel):
+    sample_name: str = "diabetes"
+
+
+class QuickstartSampleResponse(BaseModel):
+    project_id: str
+    project_name: str
+    data_source_id: str
+    dataset_id: str
+    pipeline_spec_id: str
+
+
+def _quickstart_task(default_task: str) -> str | None:
+    """Map a catalog ``Default Task`` onto a Pipeline Studio task, or ``None``."""
+    head = default_task.strip().lower()
+    if head.startswith("classification"):
+        return "classification"
+    if head.startswith("regression"):
+        return "regression"
+    return None
+
+
+def _unique_project_name(db: Session, workspace_id: str, base: str) -> str:
+    taken = set(db.scalars(select(Project.name).where(Project.workspace_id == workspace_id)))
+    if base not in taken:
+        return base
+    n = 2
+    while f"{base} ({n})" in taken:
+        n += 1
+    return f"{base} ({n})"
+
+
+def _stage_quickstart(
+    db: Session, user_id: str, workspace_id: str, sample: SampleDataset, task: str
+) -> QuickstartSampleResponse:
+    """Stage and commit every quickstart row in a single transaction."""
+    ds = db.scalar(
+        select(DataSource).where(
+            DataSource.workspace_id == workspace_id, DataSource.name == sample.name
+        )
+    )
+    if ds is not None and (ds.config or {}).get("sample_name") != sample.name:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"data source {sample.name!r} already exists in this workspace",
+        )
+    if ds is None:
+        ds = _add_sample_data_source(db, user_id, workspace_id, sample, sample.name)
+
+    csv_path = _datasets_dir() / f"{sample.name}.csv"
+    try:
+        with csv_path.open(encoding="utf-8-sig", newline="") as f:
+            columns = next(csv.reader(f), [])
+    except OSError as exc:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            f"could not read the header of sample dataset {sample.name!r}: {exc}",
+        ) from exc
+    prior = db.scalar(
+        select(Dataset.version)
+        .where(Dataset.data_source_id == ds.id)
+        .order_by(Dataset.version.desc())
+        .limit(1)
+    )
+    dataset = Dataset(
+        workspace_id=workspace_id,
+        data_source_id=ds.id,
+        version=(prior or 0) + 1,
+        name=ds.name,
+        schema_json={"columns": [{"name": c} for c in columns], "sample_rows": []},
+        row_count=sample.instances,
+        byte_count=sample.size_bytes,  # nullable column
+        created_by=user_id,
+    )
+    db.add(dataset)
+
+    project = Project(
+        workspace_id=workspace_id,
+        name=_unique_project_name(db, workspace_id, f"Sample - {sample.name}"),
+        description=f"Created from the bundled {sample.name} sample dataset.",
+        created_by=user_id,
+    )
+    db.add(project)
+    db.flush()
+
+    pipeline_name = f"{sample.name} baseline"
+    experiment = Experiment(
+        project_id=project.id,
+        name=f"pipeline-studio:{pipeline_name}",
+        task=task,
+        target=sample.target_1,
+        setup_params={},
+        created_by=user_id,
+    )
+    db.add(experiment)
+    db.flush()
+
+    spec = PipelineSpec(
+        experiment_id=experiment.id,
+        dataset_id=dataset.id,
+        name=pipeline_name,
+        family_id=str(uuid.uuid4()),
+        version=1,
+        steps_json=[],
+        model_selection_json={"mode": "single", "model_id": "lr"},
+        created_by=user_id,
+    )
+    db.add(spec)
+    db.commit()
+    return QuickstartSampleResponse(
+        project_id=project.id,
+        project_name=project.name,
+        data_source_id=ds.id,
+        dataset_id=dataset.id,
+        pipeline_spec_id=spec.id,
+    )
+
+
+@router.post(
+    "/workspaces/{workspace_id}/quickstart/sample",
+    response_model=QuickstartSampleResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def quickstart_sample(
+    workspace_id: str,
+    payload: QuickstartSampleRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> QuickstartSampleResponse:
+    """Create a sample data source, dataset, project and pipeline in one commit.
+
+    Everything is staged in a single transaction: if any step fails nothing is
+    persisted. An existing data source registered from the same sample is
+    reused. Names are chosen with select-then-insert, so a concurrent request
+    can win the unique constraint; that is retried once (re-picking names)
+    before answering 409.
+    """
+    if db.get(Workspace, workspace_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, workspace_id)
+
+    sample = {s.name: s for s in _read_catalog()}.get(payload.sample_name)
+    if sample is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            f"sample dataset {payload.sample_name!r} not found in catalog",
+        )
+    if not sample.available:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            f"sample dataset {payload.sample_name!r} is in the index but the CSV is missing on disk",
+        )
+    task = _quickstart_task(sample.default_task)
+    if task is None or not sample.target_1:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"sample dataset {sample.name!r} ({sample.default_task}) has no supervised "
+            "target; pick a classification or regression sample",
+        )
+
+    for attempt in range(2):
+        try:
+            return _stage_quickstart(db, user.id, workspace_id, sample, task)
+        except IntegrityError:
+            db.rollback()
+            if attempt == 1:
+                break
+    raise HTTPException(
+        status.HTTP_409_CONFLICT,
+        "another request is creating the same sample project right now; try again",
+    )
+
+
+# ──────────────────────────────────────────────── onboarding progress
+
+
+class OnboardingResponse(BaseModel):
+    datasets: int
+    pipelines: int
+    runs: int
+    succeeded_run_id: str | None
+    first_project_id: str | None
+    first_pipeline_spec_id: str | None
+
+
+@router.get("/workspaces/{workspace_id}/onboarding", response_model=OnboardingResponse)
+def get_onboarding(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> OnboardingResponse:
+    """Aggregate first-run progress with COUNT / LIMIT-1 queries.
+
+    ``datasets`` counts ``csv_upload`` data sources, matching what the
+    datasets list page shows.
+    """
+    if db.get(Workspace, workspace_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    _require_access(user, db, workspace_id)
+
+    datasets = db.scalar(
+        select(func.count())
+        .select_from(DataSource)
+        .where(DataSource.workspace_id == workspace_id, DataSource.kind == "csv_upload")
+    )
+    spec_scope = (
+        select(PipelineSpec.id, Project.id.label("project_id"))
+        .join(Experiment, PipelineSpec.experiment_id == Experiment.id)
+        .join(Project, Experiment.project_id == Project.id)
+        .where(Project.workspace_id == workspace_id)
+    )
+    pipelines = db.scalar(select(func.count()).select_from(spec_scope.subquery()))
+    first_spec = db.execute(spec_scope.order_by(PipelineSpec.created_at).limit(1)).first()
+    first_project_id = db.scalar(
+        select(Project.id)
+        .where(Project.workspace_id == workspace_id)
+        .order_by(Project.created_at)
+        .limit(1)
+    )
+    run_scope = (
+        select(Run.id)
+        .join(Experiment, Run.experiment_id == Experiment.id)
+        .join(Project, Experiment.project_id == Project.id)
+        .where(Project.workspace_id == workspace_id)
+    )
+    runs = db.scalar(select(func.count()).select_from(run_scope.subquery()))
+    succeeded = db.scalar(
+        run_scope.where(Run.status == "succeeded").order_by(Run.created_at).limit(1)
+    )
+    return OnboardingResponse(
+        datasets=datasets or 0,
+        pipelines=pipelines or 0,
+        runs=runs or 0,
+        succeeded_run_id=succeeded,
+        first_project_id=first_spec.project_id if first_spec else first_project_id,
+        first_pipeline_spec_id=first_spec.id if first_spec else None,
+    )

@@ -1504,7 +1504,38 @@ export const sampleDatasetsApi = {
         { sample_name, name: name ?? null },
       )
       .then((r) => r.data),
+  /** One transactional call: sample data source + dataset + project + pipeline. */
+  quickstart: (workspace_id: string, sample_name = 'diabetes') =>
+    api
+      .post<QuickstartSampleResult>(`/workspaces/${workspace_id}/quickstart/sample`, {
+        sample_name,
+      })
+      .then((r) => r.data),
 };
+
+export interface OnboardingProgress {
+  datasets: number;
+  pipelines: number;
+  runs: number;
+  succeeded_run_id: string | null;
+  first_project_id: string | null;
+  first_pipeline_spec_id: string | null;
+}
+
+export const onboardingApi = {
+  get: (workspace_id: string) =>
+    api
+      .get<OnboardingProgress>(`/workspaces/${workspace_id}/onboarding`)
+      .then((r) => r.data),
+};
+
+export interface QuickstartSampleResult {
+  project_id: string;
+  project_name: string;
+  data_source_id: string;
+  dataset_id: string;
+  pipeline_spec_id: string;
+}
 
 // Schema for the rich EDA profile endpoint. See
 // services/api/pycaret_server/api/data_sources.py:_compute_dataset_profile.
