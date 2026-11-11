@@ -27,6 +27,14 @@ type AuthState = {
   refresh: () => Promise<boolean>;
 };
 
+/**
+ * Refresh tokens rotate on use server-side, so two concurrent refreshes with
+ * the same token make the second one 401 and log the user out. Every caller
+ * (AuthGate bootstrap incl. StrictMode double effects, the 401 interceptor)
+ * must share one in-flight promise.
+ */
+let inFlightRefresh: Promise<boolean> | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: localStorage.getItem(REFRESH_KEY),
@@ -44,22 +52,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ accessToken: null, refreshToken: null, user: null });
   },
 
-  refresh: async () => {
+  refresh: () => {
+    if (inFlightRefresh) return inFlightRefresh;
     const token = get().refreshToken;
-    if (!token) return false;
-    try {
-      // Use a bare axios call to avoid the interceptor recursion on /auth/refresh.
-      const { data } = await axios.post<TokenPair>(
-        '/api/v1/auth/refresh',
-        { refresh_token: token },
-        { timeout: 10_000 },
-      );
-      get().setTokens(data);
-      return true;
-    } catch {
-      get().clear();
-      return false;
-    }
+    if (!token) return Promise.resolve(false);
+    inFlightRefresh = (async () => {
+      try {
+        // Use a bare axios call to avoid the interceptor recursion on /auth/refresh.
+        const { data } = await axios.post<TokenPair>(
+          '/api/v1/auth/refresh',
+          { refresh_token: token },
+          { timeout: 10_000 },
+        );
+        get().setTokens(data);
+        return true;
+      } catch {
+        get().clear();
+        return false;
+      }
+    })().finally(() => {
+      inFlightRefresh = null;
+    });
+    return inFlightRefresh;
   },
 }));
 

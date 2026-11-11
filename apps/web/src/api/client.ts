@@ -29,10 +29,6 @@ function createClient(): AxiosInstance {
     return config;
   });
 
-  // Single-flight refresh. `refreshing` holds the in-flight promise so
-  // multiple concurrent 401s share one refresh call.
-  let refreshing: Promise<boolean> | null = null;
-
   c.interceptors.response.use(
     (r) => r,
     async (error: AxiosError) => {
@@ -43,15 +39,8 @@ function createClient(): AxiosInstance {
       // Don't try to refresh the refresh endpoint itself.
       if (original.url?.startsWith('/auth/refresh')) throw error;
 
-      if (!refreshing) {
-        refreshing = useAuthStore
-          .getState()
-          .refresh()
-          .finally(() => {
-            refreshing = null;
-          });
-      }
-      const ok = await refreshing;
+      // The store's refresh() is itself single-flight.
+      const ok = await useAuthStore.getState().refresh();
       if (!ok) throw error;
 
       original._retried = true;
