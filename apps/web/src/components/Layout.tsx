@@ -6,7 +6,7 @@ import {
   runsApi,
   workspacesApi,
 } from '@/api/endpoints';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
@@ -126,6 +126,11 @@ export function Layout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const userBtnRef = useRef<HTMLButtonElement>(null);
+  const closeUserMenu = useCallback((restoreFocus: boolean) => {
+    setUserMenuOpen(false);
+    if (restoreFocus) userBtnRef.current?.focus();
+  }, []);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const navGroups = buildNavGroups(activeWsId, !!user?.is_superuser);
 
   return (
@@ -180,10 +185,7 @@ export function Layout() {
           {userMenuOpen && (
             <UserMenu
               user={user}
-              onClose={() => {
-                setUserMenuOpen(false);
-                userBtnRef.current?.focus();
-              }}
+              onClose={closeUserMenu}
               onLogout={logout}
             />
           )}
@@ -242,7 +244,7 @@ export function Layout() {
       </div>
 
       {drawerOpen && (
-        <MobileDrawer groups={navGroups} onClose={() => setDrawerOpen(false)} />
+        <MobileDrawer groups={navGroups} onClose={closeDrawer} />
       )}
 
       <CommandPalette wsId={activeWsId} />
@@ -463,7 +465,8 @@ function UserMenu({
   onLogout,
 }: {
   user: { email?: string; display_name?: string | null } | null | undefined;
-  onClose: () => void;
+  /** `restoreFocus` is true only for keyboard dismissal (Escape). */
+  onClose: (restoreFocus: boolean) => void;
   onLogout: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -473,14 +476,15 @@ function UserMenu({
   // Close on outside click.
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onClose(true);
     };
-    setTimeout(() => document.addEventListener('click', onDoc), 0);
+    const timer = setTimeout(() => document.addEventListener('click', onDoc), 0);
     document.addEventListener('keydown', onKey);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('click', onDoc);
       document.removeEventListener('keydown', onKey);
     };
@@ -531,7 +535,7 @@ function UserMenu({
           <Link
             key={l.to}
             to={l.to}
-            onClick={onClose}
+            onClick={() => onClose(false)}
             className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
           >
             {l.label}
@@ -612,6 +616,8 @@ function MobileDrawer({
   // Escape closes, Tab is trapped, focus moves in on open and returns on close.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     panelRef.current?.querySelector<HTMLElement>('a, button')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -636,6 +642,7 @@ function MobileDrawer({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
       opener?.focus();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
