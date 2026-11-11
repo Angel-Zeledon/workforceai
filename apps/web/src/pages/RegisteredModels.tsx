@@ -12,6 +12,8 @@ import { Link, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { registryApi } from '@/api/endpoints';
+import { Boxes } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export function RegisteredModels() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -63,12 +65,12 @@ export function RegisteredModels() {
         <div className="card text-sm text-ink-500">Loading…</div>
       )}
       {list.data && list.data.length === 0 && (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No registered models yet</h3>
-          <p className="mt-1 text-sm text-ink-500">
-            Promote a successful Trial to create the first version.
-          </p>
-        </div>
+        <EmptyState
+          icon={Boxes}
+          title="No registered models yet"
+          description="Register a model to version it, track governance, and deploy it."
+          action={{ label: 'New model', onClick: () => setNewOpen(true) }}
+        />
       )}
       {list.data && list.data.length > 0 && (
         <div className="card overflow-hidden p-0">

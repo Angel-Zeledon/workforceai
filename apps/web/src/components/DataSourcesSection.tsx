@@ -13,6 +13,8 @@ import { Dialog } from './Dialog';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
+import { Database } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -94,10 +96,10 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
 
       {list.data && csvs.length === 0 && (
         <EmptyState
-          icon={<DataIcon />}
-          title="No data sources yet"
-          description="Upload a CSV — experiments can then reference it from the data-source picker. 64 MB cap; parsed + SHA-256-checksummed on upload."
-          cta={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
+          icon={Database}
+          title="No datasets yet"
+          description="Upload a CSV so experiments and pipelines can use it (64 MB cap)."
+          action={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
         />
       )}
 
@@ -321,38 +323,6 @@ function UploadDialog({
         </div>
       </form>
     </Dialog>
-  );
-}
-
-// ─── Empty-state primitive ─────────────────────────────────────────
-
-function EmptyState({
-  icon,
-  title,
-  description,
-  cta,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  cta: { label: string; onClick: () => void };
-}) {
-  return (
-    <div className="rounded-xl bg-white dark:bg-ink-900 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-10 text-center">
-      <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
-        {icon}
-      </div>
-      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{title}</h3>
-      <p className="mt-1 text-sm text-ink-500 max-w-md mx-auto">{description}</p>
-      <button
-        type="button"
-        onClick={cta.onClick}
-        className="btn-primary mt-5"
-      >
-        <PlusIcon />
-        {cta.label}
-      </button>
-    </div>
   );
 }
 
