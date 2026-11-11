@@ -296,7 +296,7 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText(/valid — 1 column remain/i)).toBeInTheDocument();
   });
 
-  it('Execute requires a model, then saves and dispatches a Run, staying on the canvas', async () => {
+  it('Train saves the selection, and dispatches a Run, staying on the canvas', async () => {
     updateSpecMock.mockResolvedValue({
       ...BASE_SPEC,
       id: 'spec-2',
@@ -308,15 +308,18 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await user.click(await screen.findByText('Pick an algorithm'));
-    await user.selectOptions(screen.getByRole('combobox'), 'lr');
-
-    const executeBtn = screen.getByRole('button', { name: /^execute$/i });
-    expect(executeBtn).not.toBeDisabled();
-    await user.click(executeBtn);
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     await waitFor(() => expect(executeSpecMock).toHaveBeenCalled());
     expect(executeSpecMock).toHaveBeenCalledWith('spec-2', { data_source_id: 'src-1' });
+    expect(updateSpecMock).toHaveBeenCalledWith(
+      'spec-1',
+      expect.objectContaining({
+        model_selection: { mode: 'compare', models: [{ id: 'lr', mode: 'auto', params: {} }] },
+      }),
+    );
 
     // The whole point of the polling work: we do NOT navigate away.
     expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1');
@@ -349,8 +352,8 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await user.click(await screen.findByText('Pick an algorithm'));
-    await user.selectOptions(screen.getByRole('combobox'), 'lr');
-    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
     const panel = await screen.findByTestId('pipeline-run-status');
     await waitFor(() => expect(within(panel).getByText('rf')).toBeInTheDocument());
@@ -379,8 +382,8 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await user.click(await screen.findByText('Pick an algorithm'));
-    await user.selectOptions(screen.getByRole('combobox'), 'lr');
-    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
     const panel = await screen.findByTestId('pipeline-run-status');
     // Trial-level failure detail…
@@ -453,8 +456,8 @@ describe('<PipelineStudio>', () => {
     render(wrap());
 
     await user.click(await screen.findByText('Pick an algorithm'));
-    await user.selectOptions(screen.getByRole('combobox'), 'lr');
-    await user.click(screen.getByRole('button', { name: /^execute$/i }));
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
     expect(await screen.findByText('execute exploded')).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/runs/'));
