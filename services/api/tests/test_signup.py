@@ -182,7 +182,8 @@ def test_migration_upgrade_and_downgrade_sqlite(tmp_path: Path) -> None:
 
     run("upgrade", "head")
     assert {"terms_accepted_at", "terms_version"} <= cols()
-    run("downgrade", "-1")
+    # Step down to t8's parent revision (not "-1": later migrations sit above it).
+    run("downgrade", "a8b9c0d1e2f3")
     assert not ({"terms_accepted_at", "terms_version"} & cols())
     run("upgrade", "head")
     assert {"terms_accepted_at", "terms_version"} <= cols()
