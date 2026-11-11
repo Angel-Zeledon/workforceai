@@ -16,7 +16,7 @@ import { ImageResponse } from 'next/og';
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
 
-export const alt = 'PyCaret — Low-code machine learning for Python';
+export const alt = 'PyCaret Studio — machine learning, built visually';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -85,7 +85,7 @@ export default async function OgImage() {
               maxWidth: 1000,
             }}
           >
-            Set up, compare, deploy — in 20 lines.
+            Connect a dataset, transform every column, train any algorithm, then compare, version and export.
           </div>
         </div>
 
@@ -111,7 +111,7 @@ export default async function OgImage() {
               fontWeight: 500,
             }}
           >
-            v4.0 · sklearn-native + React dashboard
+            Open source · Self-hosted
           </div>
         </div>
       </div>

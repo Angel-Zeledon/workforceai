@@ -15,11 +15,11 @@ import { SiteFooter } from '@/components/SiteFooter';
 export const metadata: Metadata = {
   metadataBase: new URL('https://pycaret.org'),
   title: {
-    default: 'PyCaret — Low-code machine learning for Python',
+    default: 'PyCaret Studio — machine learning, built visually',
     template: '%s · PyCaret',
   },
   description:
-    'PyCaret is an open-source, low-code machine learning library that automates the ML workflow. Set up an experiment, compare models, deploy a pipeline — in under 20 lines of code.',
+    'PyCaret Studio is an open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
   keywords: [
     'pycaret',
     'machine learning',
@@ -27,6 +27,9 @@ export const metadata: Metadata = {
     'python',
     'data science',
     'low-code',
+    'visual machine learning',
+    'no-code',
+    'self-hosted',
     'mlops',
   ],
   authors: [{ name: 'PyCaret contributors', url: 'https://github.com/pycaret/pycaret' }],
@@ -39,9 +42,9 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://pycaret.org',
     siteName: 'PyCaret',
-    title: 'PyCaret — Low-code machine learning for Python',
+    title: 'PyCaret Studio — machine learning, built visually',
     description:
-      'Open-source AutoML library and dashboard. Set up, compare, deploy — in 20 lines.',
+      'Open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
   },
   twitter: {
     card: 'summary_large_image',
