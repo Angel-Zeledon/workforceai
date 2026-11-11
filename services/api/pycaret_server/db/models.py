@@ -265,8 +265,33 @@ class PipelineSpec(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    # Soft delete: set on every row of a family when the pipeline is
+    # deleted. Runs keep their own snapshots, so history is unaffected.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     experiment: Mapped[Experiment] = relationship()
+
+
+class PipelineTemplate(UUIDMixin, TimestampMixin, Base):
+    """Reusable Pipeline Studio recipe: steps + model selection, no dataset.
+
+    Distinct from ``ExperimentTemplate`` (which stores experiment setup
+    params). Workspace-scoped so every project can use it.
+    """
+
+    __tablename__ = "pipeline_templates"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    task: Mapped[str] = mapped_column(String(32), nullable=False)
+    steps_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    model_selection_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
 
 
 # -----------------------------------------------------------------------------

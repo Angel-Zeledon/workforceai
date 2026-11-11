@@ -29,10 +29,13 @@ import type {
   PatchRoleRequest,
   Pipeline,
   PipelineNode,
+  PipelineFromTemplateRequest,
+  PipelineSpecCloneRequest,
   PipelineSpecCreate,
   PipelineSpecRead,
   PipelineSpecUpdate,
   PipelineSpecValidateResponse,
+  PipelineTemplate,
   PlotEnvelope,
   Project,
   Run,
@@ -995,6 +998,15 @@ export const pipelineSpecsApi = {
         available_columns,
       })
       .then((r) => r.data),
+  /** Duplicate as a new family; `dataset_id` retargets (422 on bad columns). */
+  clone: (spec_id: string, body: PipelineSpecCloneRequest) =>
+    api.post<PipelineSpecRead>(`/pipeline-specs/${spec_id}/clone`, body).then((r) => r.data),
+  /** Soft-deletes the whole family; runs keep their snapshots. */
+  remove: (spec_id: string) => api.delete(`/pipeline-specs/${spec_id}`).then(() => undefined),
+  saveAsTemplate: (spec_id: string, body: { name?: string | null; description?: string | null }) =>
+    api
+      .post<PipelineTemplate>(`/pipeline-specs/${spec_id}/save-as-template`, body)
+      .then((r) => r.data),
   execute: (
     spec_id: string,
     body: {
@@ -1682,4 +1694,17 @@ export const plotsApi = {
       )
       .then((r) => r.data);
   },
+};
+
+export const pipelineTemplatesApi = {
+  list: (workspace_id: string) =>
+    api
+      .get<PipelineTemplate[]>(`/workspaces/${workspace_id}/pipeline-templates`)
+      .then((r) => r.data),
+  remove: (template_id: string) =>
+    api.delete(`/pipeline-templates/${template_id}`).then(() => undefined),
+  createPipeline: (template_id: string, body: PipelineFromTemplateRequest) =>
+    api
+      .post<PipelineSpecRead>(`/pipeline-templates/${template_id}/create-pipeline`, body)
+      .then((r) => r.data),
 };

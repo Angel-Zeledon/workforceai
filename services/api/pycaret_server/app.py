@@ -40,6 +40,7 @@ from pycaret_server.api import (
     notebooks,
     pipeline_specs,
     pipeline_steps,
+    pipeline_templates,
     plots,
     projects,
     queue_admin,
@@ -189,6 +190,7 @@ def create_app() -> FastAPI:
         sample_data.router,
         # Pipeline Studio — pipeline spec CRUD/validate/execute + step catalog.
         pipeline_specs.router,
+        pipeline_templates.router,
         pipeline_steps.router,
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
