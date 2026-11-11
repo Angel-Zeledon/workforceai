@@ -119,6 +119,11 @@ class Settings(BaseSettings):
     storage_access_key: str | None = None
     storage_secret_key: str | None = None
 
+    # --- Batch predictions ---
+    # Upper bound on an uploaded CSV / Excel / Parquet file for
+    # ``POST /deployments/{id}/batch`` (checked while streaming to disk).
+    batch_max_upload_bytes: int = 64 * 1024 * 1024
+
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as
     # "backend unavailable" placeholders. Use this on Windows dev

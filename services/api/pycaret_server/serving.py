@@ -103,6 +103,47 @@ class DeploymentRegistry:
             preds.append(row)
         return preds, latency
 
+    def predict_frame(self, slug: str, path: str, df: pd.DataFrame) -> tuple[pd.DataFrame, float]:
+        """Vectorised batch prediction over a DataFrame.
+
+        Returns ``(result, latency_ms)`` where ``result`` has the same index
+        as ``df`` and a ``prediction`` column, plus one
+        ``probability_<class>`` column per class when the pipeline exposes
+        ``predict_proba``. Used by file-based batch jobs, where the
+        row-dict round trip of :meth:`predict` would dominate the runtime.
+        """
+        pipe = self.get(slug, path)
+        t0 = time.perf_counter()
+        y = pipe.predict(df)
+        out = pd.DataFrame({"prediction": list(y)}, index=df.index)
+        if hasattr(pipe, "predict_proba"):
+            try:
+                proba = pipe.predict_proba(df)
+                classes = list(getattr(pipe, "classes_", range(proba.shape[1])))
+                for j, c in enumerate(classes):
+                    out[f"probability_{_jsonify(c)}"] = proba[:, j]
+            except Exception:  # noqa: BLE001 — best effort; bare predict still works
+                pass
+        return out, (time.perf_counter() - t0) * 1000
+
+    def input_columns(self, slug: str, path: str) -> list[str] | None:
+        """Feature names the loaded pipeline was fitted on, if it records them.
+
+        Reads sklearn's ``feature_names_in_`` from the pipeline, falling back
+        to its first step. ``None`` means the pipeline does not expose a
+        schema (callers then skip column validation).
+        """
+        pipe = self.get(slug, path)
+        candidates = [pipe]
+        steps = getattr(pipe, "steps", None)
+        if steps:
+            candidates.append(steps[0][1])
+        for obj in candidates:
+            names = getattr(obj, "feature_names_in_", None)
+            if names is not None:
+                return [str(n) for n in names]
+        return None
+
     def latency_percentiles(self, slug: str) -> tuple[float | None, float | None]:
         """Rough p50/p95 over the last 100 predictions. ``None`` until we have
         samples."""

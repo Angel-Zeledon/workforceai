@@ -1,0 +1,210 @@
+"""Batch predictions: upload a file, get it back with predictions appended.
+
+Route surface (all under ``/api/v1``):
+
+- ``POST /deployments/{id_or_slug}/batch``      - upload CSV / Excel / Parquet; returns 202 + job.
+- ``GET  /deployments/{id_or_slug}/batch-jobs`` - list a deployment's batch jobs.
+- ``GET  /batch-jobs/{id}``                     - status (and validation errors).
+- ``GET  /batch-jobs/{id}/download``            - the result file once succeeded.
+
+The work itself (validate, predict, store) runs in the background; see
+``pycaret_server/batch_predictions.py``.
+"""
+
+from __future__ import annotations
+
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from pycaret_server import batch_predictions as svc
+from pycaret_server.api.workspaces import _require_access
+from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
+from pycaret_server.db import BatchPrediction, Deployment, Job, get_db
+
+router = APIRouter(tags=["batch-predictions"])
+
+
+def _serialise(b: BatchPrediction) -> dict:
+    return {
+        "id": b.id,
+        "workspace_id": b.workspace_id,
+        "deployment_id": b.deployment_id,
+        "job_id": b.job_id,
+        "status": b.status,
+        "input_format": b.input_format,
+        "input_filename": b.input_filename,
+        "input_bytes": b.input_bytes,
+        "output_filename": b.output_filename,
+        "n_rows": b.n_rows,
+        "options": dict(b.options or {}),
+        "error": b.error,
+        "error_details": b.error_details,
+        "started_at": b.started_at,
+        "finished_at": b.finished_at,
+        "created_at": b.created_at,
+        "created_by": b.created_by,
+        "download_url": (
+            f"/api/v1/batch-jobs/{b.id}/download" if b.status == "succeeded" else None
+        ),
+    }
+
+
+def _get_deployment(db: Session, ref: str) -> Deployment:
+    d = db.get(Deployment, ref) or db.scalar(
+        select(Deployment).where(Deployment.endpoint_slug == ref)
+    )
+    if d is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    return d
+
+
+async def _stage_upload(file: UploadFile, target: Path, max_bytes: int) -> int:
+    """Stream the upload to ``target`` in 1 MB chunks, enforcing ``max_bytes``."""
+    total = 0
+    with target.open("wb") as f:
+        while chunk := await file.read(1024 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                raise HTTPException(
+                    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+                )
+            f.write(chunk)
+    return total
+
+
+@router.post("/deployments/{deployment_ref}/batch", status_code=status.HTTP_202_ACCEPTED)
+async def create_batch_job(
+    deployment_ref: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    file: Annotated[UploadFile, File(...)],
+    ignore_extra_columns: bool = False,
+) -> dict:
+    """Upload a CSV / Excel / Parquet file and queue a batch prediction.
+
+    The job validates the file's columns against the model's input schema:
+    missing columns always fail it; unexpected columns fail it too unless
+    ``ignore_extra_columns=true`` (they are then passed through to the
+    output untouched). Poll ``GET /batch-jobs/{id}``.
+    """
+    d = _get_deployment(db, deployment_ref)
+    _require_access(user, db, d.workspace_id)
+    if d.status != "active":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
+        )
+    fmt = svc.detect_format(file.filename)
+    if fmt is None:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            "unsupported file type; upload a .csv, .xlsx, .xls or .parquet file",
+        )
+
+    from pycaret_server.storage import get_object_store
+
+    batch_id = str(uuid.uuid4())
+    suffix = Path(file.filename or "").suffix.lower()
+    with tempfile.TemporaryDirectory(prefix="pycaret-batch-") as tmp:
+        staged = Path(tmp) / f"input{suffix}"
+        size = await _stage_upload(file, staged, get_settings().batch_max_upload_bytes)
+        if size == 0:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "uploaded file is empty")
+        with staged.open("rb") as fp:
+            input_uri = get_object_store().put_file(
+                f"batch-predictions/{batch_id}/input{suffix}", fp
+            )
+
+    job = Job(
+        kind=svc.JOB_KIND,
+        status="queued",
+        payload={"batch_prediction_id": batch_id, "deployment_id": d.id},
+        max_attempts=1,
+    )
+    db.add(job)
+    db.flush()
+    b = BatchPrediction(
+        id=batch_id,
+        workspace_id=d.workspace_id,
+        deployment_id=d.id,
+        job_id=job.id,
+        status="queued",
+        input_format=fmt[0],
+        input_filename=(file.filename or "")[:255] or None,
+        input_uri=input_uri,
+        input_bytes=size,
+        options={"ignore_extra_columns": ignore_extra_columns},
+        created_by=user.id,
+    )
+    db.add(b)
+    db.commit()
+    db.refresh(b)
+    svc.submit(b.id, job.id)
+    return _serialise(b)
+
+
+@router.get("/deployments/{deployment_ref}/batch-jobs")
+def list_batch_jobs(
+    deployment_ref: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = 50,
+) -> list[dict]:
+    d = _get_deployment(db, deployment_ref)
+    _require_access(user, db, d.workspace_id)
+    rows = db.scalars(
+        select(BatchPrediction)
+        .where(BatchPrediction.deployment_id == d.id)
+        .order_by(BatchPrediction.created_at.desc())
+        .limit(max(1, min(limit, 200)))
+    ).all()
+    return [_serialise(b) for b in rows]
+
+
+def _get_batch(db: Session, user, batch_id: str) -> BatchPrediction:
+    b = db.get(BatchPrediction, batch_id)
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "batch job not found")
+    _require_access(user, db, b.workspace_id)
+    return b
+
+
+@router.get("/batch-jobs/{batch_id}")
+def get_batch_job(
+    batch_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    return _serialise(_get_batch(db, user, batch_id))
+
+
+@router.get("/batch-jobs/{batch_id}/download")
+def download_batch_result(
+    batch_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    b = _get_batch(db, user, batch_id)
+    if b.status != "succeeded" or not b.output_uri:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"batch job is {b.status!r}; no result file available"
+        )
+    from pycaret_server.storage import get_object_store
+
+    try:
+        blob = get_object_store().get_bytes(b.output_uri)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "result file is missing") from exc
+    name = (b.output_filename or "predictions").replace('"', "")
+    return Response(
+        content=blob,
+        media_type=svc.media_type_for(b.input_format),
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
