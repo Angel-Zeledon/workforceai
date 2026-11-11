@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PageHeader } from './PageHeader';
 import { Tabs } from './Tabs';
-import { Pagination, paginate } from './Pagination';
+import { Pagination } from './Pagination';
+import { paginate } from './paginate';
 
 describe('<PageHeader>', () => {
   it('renders title, subtitle, breadcrumb and actions', () => {

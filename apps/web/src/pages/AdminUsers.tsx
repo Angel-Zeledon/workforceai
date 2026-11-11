@@ -5,14 +5,19 @@
  * Toggle is_superuser / is_active inline.
  */
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { BackupRestoreCard } from '@/components/BackupRestoreCard';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { paginate } from '@/components/ui/paginate';
 
 export function AdminUsers() {
   const me = useAuthStore((s) => s.user);
+  const [page, setPage] = useState(0);
   const qc = useQueryClient();
   const { data, isPending, error } = useQuery({
     queryKey: ['admin', 'users'],
@@ -36,13 +41,8 @@ export function AdminUsers() {
   }
 
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="h-page">Users</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Platform-level user management. Superuser-only.
-        </p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader title="Users" subtitle="Platform-level user management. Superuser-only." />
 
       {isPending ? (
         <div className="card text-sm text-ink-500">Loading…</div>
@@ -61,7 +61,7 @@ export function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {data?.items.map((u) => {
+              {paginate(data?.items ?? [], page).map((u) => {
                 const isMe = u.id === me?.id;
                 return (
                   <tr
@@ -117,6 +117,12 @@ export function AdminUsers() {
               })}
             </tbody>
           </table>
+          <Pagination
+            page={page}
+            total={data?.items.length ?? 0}
+            onPage={setPage}
+            className="border-t border-ink-200 dark:border-ink-800 px-4 py-2"
+          />
         </div>
       )}
 

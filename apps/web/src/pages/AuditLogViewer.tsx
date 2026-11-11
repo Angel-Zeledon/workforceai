@@ -9,12 +9,14 @@
  * /workspaces/:wsId/audit and reuses the same table, filtered server-side.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
+import { Pagination } from '@/components/ui/Pagination';
+import { paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
 
 export function AuditLogViewer() {
@@ -23,6 +25,8 @@ export function AuditLogViewer() {
   const [targetType, setTargetType] = useState('');
   const [limit, setLimit] = useState(100);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [action, targetType, limit]);
 
   const filters = useMemo(
     () => ({
@@ -150,7 +154,7 @@ export function AuditLogViewer() {
                   </td>
                 </tr>
               )}
-              {rows.data.map((row) => (
+              {paginate(rows.data, page, 25).map((row) => (
                 <RowCells
                   key={row.id}
                   row={row}
@@ -162,6 +166,13 @@ export function AuditLogViewer() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={page}
+            total={rows.data.length}
+            pageSize={25}
+            onPage={setPage}
+            className="border-t border-ink-200 px-4 py-2"
+          />
         </section>
       )}
     </div>

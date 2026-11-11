@@ -11,12 +11,16 @@
  * don't have to context-switch to a workspace settings screen first.
  */
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import { Tabs } from '@/components/ui/Tabs';
+import { Pagination } from '@/components/ui/Pagination';
+import { paginate } from '@/components/ui/paginate';
 import type { RunStats } from '@/api/types';
 
 export function ProjectDetail() {
@@ -41,8 +45,11 @@ export function ProjectDetail() {
     enabled: !!projectId,
   });
 
+  const [tab, setTab] = useState<'experiments' | 'data'>('experiments');
+  const [page, setPage] = useState(0);
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {/* ─── Header ──────────────────────────────────────────── */}
       <header className="space-y-2">
         <BackButton />
@@ -69,7 +76,7 @@ export function ProjectDetail() {
               <p className="mt-2 text-sm text-ink-500">{project.data.description}</p>
             )}
             {project.data && project.data.tags.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1">
+              <div className="mt-2 flex flex-wrap gap-1">
                 {project.data.tags.map((t) => (
                   <span key={t} className="kbd">
                     {t}
@@ -111,19 +118,19 @@ export function ProjectDetail() {
         </div>
       </header>
 
-      {/* ─── Data sources ────────────────────────────────────── */}
-      <DataSourcesSection workspaceId={wsId} />
+      <Tabs
+        aria-label="Project sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'experiments', label: 'Experiments', badge: experiments.data?.length ?? 0 },
+          { value: 'data', label: 'Data sources' },
+        ]}
+      >
+      {tab === 'data' && <DataSourcesSection workspaceId={wsId} />}
 
-      {/* ─── Experiments ─────────────────────────────────────── */}
+      {tab === 'experiments' && (
       <section>
-        <header className="mb-4 flex items-baseline justify-between">
-          <h2 className="h-section">
-            Experiments{' '}
-            <span className="text-ink-400 font-normal">
-              ({experiments.data?.length ?? 0})
-            </span>
-          </h2>
-        </header>
 
         {experiments.isLoading && (
           <div className="card text-sm text-ink-500">Loading…</div>
@@ -157,7 +164,7 @@ export function ProjectDetail() {
 
         {experiments.data && experiments.data.length > 0 && (
           <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
-            {experiments.data.map((e) => (
+            {paginate(experiments.data, page).map((e) => (
               <li key={e.id}>
                 <Link
                   to={`/workspaces/${wsId}/projects/${projectId}/experiments/${e.id}`}
@@ -193,7 +200,17 @@ export function ProjectDetail() {
             ))}
           </ul>
         )}
+        {experiments.data && (
+          <Pagination
+            page={page}
+            total={experiments.data.length}
+            onPage={setPage}
+            className="mt-2"
+          />
+        )}
       </section>
+      )}
+      </Tabs>
     </div>
   );
 }

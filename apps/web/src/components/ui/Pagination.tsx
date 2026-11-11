@@ -1,11 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-
-export const DEFAULT_PAGE_SIZE = 20;
-
-/** Slice helper shared by paginated lists. */
-export function paginate<T>(items: T[], page: number, pageSize = DEFAULT_PAGE_SIZE): T[] {
-  return items.slice(page * pageSize, (page + 1) * pageSize);
-}
+import { DEFAULT_PAGE_SIZE } from './paginate';
 
 export interface PaginationProps {
   /** Zero-based current page. */

@@ -11,12 +11,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { paginate } from '@/components/ui/paginate';
 import { registryApi } from '@/api/endpoints';
 
 export function RegisteredModels() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [page, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -41,23 +45,17 @@ export function RegisteredModels() {
   });
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Registered models</h1>
-          <p className="muted small">
-            Named, versioned references a Deployment points at. Phase 7.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setNewOpen(true)}
-        >
-          New model
-        </button>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumb={<BackButton />}
+        title="Registered models"
+        subtitle="Named, versioned references a Deployment points at."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setNewOpen(true)}>
+            New model
+          </button>
+        }
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>
@@ -87,7 +85,7 @@ export function RegisteredModels() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((m) => (
+              {paginate(list.data, page).map((m) => (
                 <tr
                   key={m.id}
                   className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -129,6 +127,12 @@ export function RegisteredModels() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={page}
+            total={list.data.length}
+            onPage={setPage}
+            className="border-t border-ink-200 dark:border-ink-800 px-4 py-2"
+          />
         </div>
       )}
 
