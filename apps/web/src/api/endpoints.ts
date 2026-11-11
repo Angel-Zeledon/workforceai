@@ -509,7 +509,12 @@ export const connectionsApi = {
       .delete<void>(`/workspaces/${workspace_id}/connections/${connection_id}`)
       .then(() => undefined),
   kinds: () =>
-    api.get<{ kinds: string[] }>('/datasource-kinds').then((r) => r.data),
+    api
+      .get<{
+        kinds: string[];
+        catalogue: { kind: string; maturity: 'stable' | 'experimental' }[];
+      }>('/datasource-kinds')
+      .then((r) => r.data),
   /** List the tables / objects exposed by a Connection's backend. The
    *  "Register as DataSource" flow drives off this list. */
   tables: (workspace_id: string, connection_id: string) =>

@@ -154,3 +154,71 @@ def test_http_connection_kind_registers_without_new_routes(client: TestClient) -
     )
     assert r.status_code == 201, r.text
     assert r.json()["kind"] == "http"
+
+
+# ----------------------------------------------------------- Task 21 fixes
+
+
+def test_datasource_kinds_exposes_honest_maturity_catalogue(client: TestClient) -> None:
+    body = client.get("/api/v1/datasource-kinds").json()
+    maturity = {row["kind"]: row["maturity"] for row in body["catalogue"]}
+    assert set(maturity) == set(body["kinds"])
+    stable = {"csv_upload", "excel_upload", "parquet_upload", "postgres", "mysql"}
+    assert {k for k, m in maturity.items() if m == "stable"} == stable
+    for kind in ("sqlserver", "oracle", "bigquery", "snowflake", "http", "redshift"):
+        assert maturity[kind] == "experimental"
+
+
+def test_register_data_source_accepts_every_driver_kind_and_rejects_the_rest(
+    client: TestClient,
+) -> None:
+    headers = _auth(_bootstrap(client))
+    ws = _workspace_id(client, headers)
+    url = f"/api/v1/workspaces/{ws}/data-sources"
+    for kind in ("postgres", "mysql", "http", "snowflake"):
+        r = client.post(url, headers=headers, json={"name": f"ds-{kind}", "kind": kind})
+        assert r.status_code == 201, (kind, r.text)
+    # No s3 driver exists, so s3 must not be registrable; uploads have their own routes.
+    for kind in ("s3", "csv_upload", "nonsense"):
+        r = client.post(url, headers=headers, json={"name": f"bad-{kind}", "kind": kind})
+        assert r.status_code == 400, kind
+
+
+def test_refresh_busts_the_remote_profile_cache(client: TestClient, monkeypatch) -> None:
+    import pandas as pd
+
+    from pycaret_server.datasources.base import SchemaDescription
+    from pycaret_server.datasources.http_driver import HttpApiDriver
+
+    calls = {"n": 0}
+
+    def fake_read_full(self, *, config, secret_value):
+        calls["n"] += 1
+        return pd.DataFrame({"a": range(calls["n"] + 2)})
+
+    def fake_introspect(self, *, config, secret_value, sample_rows=20):
+        return SchemaDescription(columns=[], row_count=0, byte_count=None, sample_rows=[])
+
+    monkeypatch.setattr(HttpApiDriver, "read_full", fake_read_full)
+    monkeypatch.setattr(HttpApiDriver, "introspect", fake_introspect)
+
+    headers = _auth(_bootstrap(client))
+    ws = _workspace_id(client, headers)
+    ds = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources",
+        headers=headers,
+        json={"name": "feed", "kind": "http", "config": {"url": "https://example.invalid/x"}},
+    ).json()
+    profile = f"/api/v1/data-sources/{ds['id']}/profile"
+
+    first = client.get(profile, headers=headers).json()
+    again = client.get(profile, headers=headers).json()
+    assert calls["n"] == 1  # second load served from cache
+    assert again == first
+
+    assert (
+        client.post(f"/api/v1/data-sources/{ds['id']}/refresh", headers=headers).status_code == 201
+    )
+    after = client.get(profile, headers=headers).json()
+    assert calls["n"] == 2  # refresh dropped the cached entry
+    assert after["shape"]["rows"] == 4

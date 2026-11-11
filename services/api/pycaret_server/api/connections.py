@@ -20,10 +20,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.data_sources import invalidate_profile_cache
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
-from pycaret_server.datasources import get_driver, list_kinds
+from pycaret_server.datasources import catalogue, get_driver, list_kinds
 from pycaret_server.db import (
     Connection,
     Dataset,
@@ -340,6 +341,10 @@ def delete_connection(
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    # Profiles of sources that authenticate through this connection are stale now.
+    for ds in db.scalars(select(DataSource).where(DataSource.workspace_id == workspace_id)):
+        if (ds.config or {}).get("connection_id") == connection_id:
+            invalidate_profile_cache(ds.id)
     db.delete(c)
     db.commit()
     return None
@@ -347,9 +352,10 @@ def delete_connection(
 
 @router.get("/datasource-kinds")
 def datasource_kinds() -> dict:
-    """Return the registered driver kinds; the UI's New-Connection wizard
+    """Return the registered driver kinds plus a per-kind maturity label
+    (``stable`` | ``experimental``); the UI's New-Connection wizard
     populates its kind picker from this."""
-    return {"kinds": list_kinds()}
+    return {"kinds": list_kinds(), "catalogue": catalogue()}
 
 
 # ──────────────────────────────────────────────── datasets (versioned snapshots)
@@ -409,6 +415,8 @@ def refresh_dataset(
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
     _require_access(user, db, ds.workspace_id)
+    # A refresh means "the source may have changed": drop the cached profile.
+    invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)
     try:
         schema = driver.introspect(

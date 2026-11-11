@@ -7,13 +7,33 @@ minimal dot-separated JSONPath — that finds the array of record objects
 inside an arbitrary response envelope (e.g. ``{"data": {"items": [...]}}``
 with ``records_path="data.items"``).
 
-``requests`` is not a *direct* dependency of ``pycaret-server`` today,
-but it's transitively guaranteed: ``pycaret-server`` always depends on
-``pycaret`` (the engine), which depends on ``requests>=2.32``. It's also
-already imported directly at module scope elsewhere in this package
-(``pycaret_server/webhooks.py``), so importing it here — lazily, inside
-each method, per this codebase's optional-dependency convention — adds
-no new install-time cost and matches existing precedent.
+Pagination: ``config['pagination']`` selects how follow-up pages are
+discovered; without it only the first response is read and the driver
+says so by never claiming more. Supported ``mode`` values:
+
+- ``next_url``: ``next_path`` is a dotted body path holding the next page
+  URL (absolute or relative); a missing/null/empty value ends the walk.
+- ``next_page_token``: ``token_path`` (dotted body path) holds an opaque
+  token that is sent back as the ``token_param`` query parameter
+  (default ``page_token``).
+- ``cursor``: same as ``next_page_token`` with ``cursor_path`` /
+  ``cursor_param`` (default ``cursor``).
+- ``link_header``: follows the ``rel="next"`` target of the RFC 8288
+  ``Link`` response header.
+
+Every walk is capped by ``max_pages`` (default 100). Hitting the cap
+while a next page still exists raises ``DatasourceDriverError`` instead
+of returning a silently truncated dataset. Repeated tokens/URLs (a
+server that loops) and ``next`` URLs that point at a different host
+(which would leak the auth header) are rejected too.
+
+HTTP is done with ``httpx`` (a runtime dependency of ``pycaret-server``).
+One ``httpx.Client`` serves a whole walk. Redirects are followed manually
+(at most ``MAX_REDIRECTS`` hops) and every hop, like every ``next`` URL,
+must keep the original *origin* (scheme, host, effective port): a
+cross-origin redirect or an https->http downgrade raises instead of
+forwarding ``auth_header``/custom headers. A walk is also bounded by
+``config['max_total_seconds']`` (default 300 s).
 
 Auth: the secret (resolved from the linked ``Secret`` row, same as every
 other driver) is placed in ``config['auth_header']`` (default
@@ -24,7 +44,9 @@ useful for public APIs.
 
 from __future__ import annotations
 
+import time
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 from pycaret_server.datasources.base import (
     DatasourceDriver,
@@ -78,25 +100,207 @@ def _extract_records(data: Any, path: str | None) -> list[Any]:
     return cur
 
 
+DEFAULT_MAX_PAGES = 100
+MAX_REDIRECTS = 5
+DEFAULT_MAX_TOTAL_SECONDS = 300.0
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    """Normalised ``(scheme, lowercased host, effective port)`` of ``url``."""
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    return scheme, (parts.hostname or "").lower(), port or _DEFAULT_PORTS.get(scheme)
+
+
+_PAGINATION_MODES = ("next_url", "next_page_token", "cursor", "link_header")
+
+
+def _body_value(data: Any, path: str | None) -> Any:
+    """Return the value at a dotted ``path`` in ``data`` or ``None`` if absent."""
+    cur = data
+    for part in (path or "").split("."):
+        if not part:
+            continue
+        if not isinstance(cur, dict) or part not in cur:
+            return None
+        cur = cur[part]
+    return cur
+
+
 class HttpApiDriver(DatasourceDriver):
     kind = "http"
 
-    def _fetch(self, config: dict[str, Any], secret_value: str | None) -> Any:
-        import requests
+    def _client(self, config: dict[str, Any]) -> Any:
+        import httpx
 
+        return httpx.Client(timeout=config.get("timeout", 30), follow_redirects=False)
+
+    def _request(
+        self,
+        client: Any,
+        config: dict[str, Any],
+        secret_value: str | None,
+        url: str,
+        params: dict[str, Any] | None,
+        origin: tuple[str, str, int | None],
+    ) -> Any:
+        """Send one request, following redirects only within ``origin``."""
+        method = str(config.get("method") or "GET").upper()
+        headers = _build_headers(config, secret_value)
+        cur_url, cur_params = url, params or None
+        for _hop in range(MAX_REDIRECTS + 1):
+            resp = client.request(method, cur_url, headers=headers, params=cur_params)
+            if resp.status_code not in (301, 302, 303, 307, 308):
+                resp.raise_for_status()
+                return resp
+            location = resp.headers.get("location")
+            if not location:
+                resp.raise_for_status()
+                return resp
+            target = urljoin(str(resp.url), location)
+            if _origin(target) != origin:
+                raise DatasourceDriverError(
+                    f"redirect to a different origin ({target!r}) refused; credentials and "
+                    "custom headers are never forwarded across origins"
+                )
+            cur_url, cur_params = target, None
+            if resp.status_code == 303:
+                method = "GET"
+        raise DatasourceDriverError(f"too many redirects (more than {MAX_REDIRECTS})")
+
+    def _fetch_pages(self, config: dict[str, Any], secret_value: str | None) -> list[Any]:
+        """Return the decoded JSON body of every page, in order."""
         url = config.get("url")
         if not url:
             raise DatasourceDriverError("http config missing 'url'")
-        method = str(config.get("method") or "GET").upper()
-        resp = requests.request(
-            method,
-            url,
-            headers=_build_headers(config, secret_value),
-            params=config.get("params") or None,
-            timeout=config.get("timeout", 30),
-        )
-        resp.raise_for_status()
-        return resp.json()
+        pagination = config.get("pagination") or {}
+        mode = pagination.get("mode")
+        if mode is not None and mode not in _PAGINATION_MODES:
+            raise DatasourceDriverError(
+                f"unknown pagination mode {mode!r}; expected one of {list(_PAGINATION_MODES)}"
+            )
+        max_pages = int(pagination.get("max_pages") or DEFAULT_MAX_PAGES)
+        if max_pages < 1:
+            raise DatasourceDriverError("pagination max_pages must be >= 1")
+        base_params = dict(config.get("params") or {})
+        origin = _origin(str(url))
+        budget = float(config.get("max_total_seconds") or DEFAULT_MAX_TOTAL_SECONDS)
+        deadline = time.monotonic() + budget
+        client = self._client(config)
+        try:
+            return self._walk(
+                client,
+                config,
+                secret_value,
+                str(url),
+                mode,
+                pagination,
+                max_pages,
+                base_params,
+                origin,
+                deadline,
+                budget,
+            )
+        finally:
+            client.close()
+
+    def _walk(
+        self,
+        client: Any,
+        config: dict[str, Any],
+        secret_value: str | None,
+        url: str,
+        mode: str | None,
+        pagination: dict[str, Any],
+        max_pages: int,
+        base_params: dict[str, Any],
+        origin: tuple[str, str, int | None],
+        deadline: float,
+        budget: float,
+    ) -> list[Any]:
+
+        bodies: list[Any] = []
+        seen: set[str] = set()
+        cur_url = url
+        params: dict[str, Any] = dict(base_params)
+        while True:
+            if time.monotonic() > deadline:
+                raise DatasourceDriverError(
+                    f"HTTP pagination exceeded max_total_seconds={budget:g} after "
+                    f"{len(bodies)} page(s)"
+                )
+            resp = self._request(client, config, secret_value, cur_url, params, origin)
+            body = resp.json()
+            bodies.append(body)
+
+            next_url: str | None = None
+            next_params: dict[str, Any] = dict(base_params)
+            if mode == "next_url":
+                nxt = _body_value(body, pagination.get("next_path"))
+                if nxt:
+                    next_url = urljoin(cur_url, str(nxt))
+                    next_params = {}
+            elif mode in ("next_page_token", "cursor"):
+                key = "token" if mode == "next_page_token" else "cursor"
+                default_param = "page_token" if mode == "next_page_token" else "cursor"
+                token = _body_value(body, pagination.get(f"{key}_path"))
+                if token not in (None, ""):
+                    next_url = cur_url
+                    next_params[str(pagination.get(f"{key}_param") or default_param)] = token
+            elif mode == "link_header":
+                link = resp.links.get("next")
+                if link and link.get("url"):
+                    next_url = urljoin(cur_url, link["url"])
+                    next_params = {}
+
+            if next_url is None:
+                return bodies
+            if _origin(next_url) != origin:
+                raise DatasourceDriverError(
+                    f"pagination next page points at a different origin ({next_url!r}); refusing "
+                    "to forward credentials"
+                )
+            signature = f"{next_url}|{sorted(next_params.items())!r}"
+            if signature in seen or (next_url == cur_url and next_params == params):
+                raise DatasourceDriverError(
+                    "pagination loop detected: the server returned an already-visited page"
+                )
+            seen.add(signature)
+            if len(bodies) >= max_pages:
+                raise DatasourceDriverError(
+                    f"pagination exceeded max_pages={max_pages} and more pages remain; "
+                    "raise 'pagination.max_pages' or narrow the query"
+                )
+            cur_url, params = next_url, next_params
+
+    def _fetch(self, config: dict[str, Any], secret_value: str | None) -> Any:
+        """Fetch the first page only (used by ``test_connection``)."""
+        url = config.get("url")
+        if not url:
+            raise DatasourceDriverError("http config missing 'url'")
+        client = self._client(config)
+        try:
+            return self._request(
+                client,
+                config,
+                secret_value,
+                str(url),
+                dict(config.get("params") or {}),
+                _origin(str(url)),
+            ).json()
+        finally:
+            client.close()
+
+    def _records(self, config: dict[str, Any], secret_value: str | None) -> list[Any]:
+        records: list[Any] = []
+        for body in self._fetch_pages(config, secret_value):
+            records.extend(_extract_records(body, config.get("records_path")))
+        return records
 
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
@@ -128,8 +332,7 @@ class HttpApiDriver(DatasourceDriver):
 
         from pycaret_server.datasources._sql_common import jsonable
 
-        data = self._fetch(config, secret_value)
-        records = _extract_records(data, config.get("records_path"))
+        records = self._records(config, secret_value)
         df = pd.json_normalize(records)
         columns = []
         for col in df.columns:
@@ -159,6 +362,4 @@ class HttpApiDriver(DatasourceDriver):
     ) -> Any:
         import pandas as pd
 
-        data = self._fetch(config, secret_value)
-        records = _extract_records(data, config.get("records_path"))
-        return pd.json_normalize(records)
+        return pd.json_normalize(self._records(config, secret_value))

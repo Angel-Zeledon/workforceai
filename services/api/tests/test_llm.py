@@ -264,11 +264,11 @@ def test_analyze_dataset_rejects_non_csv_source(client: TestClient) -> None:
         json={"provider": "anthropic", "model_name": "c", "api_key": "k"},
         headers=_auth(tokens),
     )
-    # Register an s3 connector — LLM analyze is csv-only for v1.
+    # Register a non-file connector — LLM analyze is csv-only for v1.
     s3 = client.post(
         f"/api/v1/workspaces/{ws}/data-sources",
         headers=_auth(tokens),
-        json={"name": "bucket", "kind": "s3", "config": {"bucket": "b", "key": "k"}},
+        json={"name": "feed", "kind": "http", "config": {"url": "https://example.invalid/x"}},
     ).json()
     r = client.post(
         "/api/v1/llm/analyze-dataset",

@@ -21,12 +21,14 @@ from pycaret_server.datasources.base import (
     DatasourceDriverError,
     SchemaDescription,
 )
-from pycaret_server.datasources.factory import get_driver, list_kinds
+from pycaret_server.datasources.factory import catalogue, get_driver, list_kinds, maturity
 
 __all__ = [
     "DatasourceDriver",
     "DatasourceDriverError",
     "SchemaDescription",
+    "catalogue",
     "get_driver",
     "list_kinds",
+    "maturity",
 ]

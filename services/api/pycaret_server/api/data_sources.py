@@ -11,9 +11,9 @@ reader resolves ``config['path']`` through
 ``pycaret_server/datasources/uploads.py``; see also
 ``pycaret_server/datasources/{csv,excel,parquet}_driver.py``.
 
-Every other kind (``postgres``, ``mysql``, ``sqlserver``, ``oracle``,
-``redshift``, ``bigquery``, ``snowflake``, ``http``, ``s3``) registers a
-config dict without uploading anything — their data is pulled lazily by
+Every other kind with a registered driver (``postgres``, ``mysql``,
+``sqlserver``, ``oracle``, ``redshift``, ``bigquery``, ``snowflake``,
+``http``) registers a config dict without uploading anything — their data is pulled lazily by
 the registered ``DatasourceDriver`` (credentialed ones go through a
 ``Connection`` + ``Secret`` — see ``api/connections.py``).
 """
@@ -62,7 +62,18 @@ router = APIRouter(tags=["data-sources"])
 # file-upload kind (CSV, Excel, Parquet) — same physical risk (disk + memory),
 # same knob.
 _MAX_UPLOAD_BYTES = 64 * 1024 * 1024  # 64 MB
-_ALLOWED_KINDS = {"csv_upload", "s3", "postgres"}
+# Kinds created through ``/upload`` routes, never via the JSON register route.
+_UPLOAD_KINDS = {"csv_upload", "excel_upload", "parquet_upload"}
+
+
+def _registrable_kinds() -> set[str]:
+    """Kinds ``POST /workspaces/{id}/data-sources`` accepts: every registered
+    driver that isn't an upload kind. Derived from the driver registry so a
+    kind can never be accepted without a driver able to read it."""
+    from pycaret_server.datasources import list_kinds
+
+    return set(list_kinds()) - _UPLOAD_KINDS
+
 
 # Profile cache: ``{data_source_id: (mtime_ns, size, sample_rows, payload)}``.
 # Process-local; that's fine for now since the dev server runs in-process and
@@ -73,6 +84,12 @@ _ALLOWED_KINDS = {"csv_upload", "s3", "postgres"}
 # and remote drivers ("remote" sentinel, sample_rows, None, payload).
 _PROFILE_CACHE: dict[str, tuple] = {}
 _PROFILE_CACHE_LOCK = threading.Lock()
+
+
+def invalidate_profile_cache(data_source_id: str) -> None:
+    """Drop the cached dataset profile for one data source (Refresh button)."""
+    with _PROFILE_CACHE_LOCK:
+        _PROFILE_CACHE.pop(data_source_id, None)
 
 
 # ---------------------------------------------------------------- serialise
@@ -402,11 +419,12 @@ def register_connector(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Register a non-upload DataSource (``s3`` or ``postgres``).
+    """Register a non-upload DataSource (any registered driver kind except uploads).
 
     Payload shape::
 
-        {"name": "...", "kind": "s3"|"postgres", "config": {...}, "description": "..."}
+        {"name": "...", "kind": "postgres"|"mysql"|"http"|..., "config": {...},
+         "description": "..."}
 
     No connectivity check is performed — that happens at run dispatch time.
     """
@@ -419,11 +437,11 @@ def register_connector(
     kind = payload.get("kind")
     if not name:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
-    if kind not in _ALLOWED_KINDS or kind == "csv_upload":
+    allowed = _registrable_kinds()
+    if kind not in allowed:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"kind must be one of {sorted(_ALLOWED_KINDS - {'csv_upload'})}; "
-            "use /upload for csv_upload",
+            f"kind must be one of {sorted(allowed)}; use /upload for file uploads",
         )
     if (
         db.scalar(
@@ -528,7 +546,7 @@ def dataset_profile(
             _PROFILE_CACHE[data_source_id] = (mtime_ns, size, sample_rows, payload)
         return payload
 
-    # Driver-backed source (postgres, s3, http, …) — go through the
+    # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
     from pycaret_server.api.connections import resolve_datasource_secret
@@ -832,5 +850,6 @@ def delete_data_source(
     if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
         delete_upload(ds.config)
 
+    invalidate_profile_cache(data_source_id)
     db.delete(ds)
     db.commit()
