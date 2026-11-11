@@ -7,13 +7,17 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
+    ChangePasswordRequest,
+    DeleteAccountRequest,
     LoginRequest,
+    ProfileUpdate,
     RefreshRequest,
     SignupRequest,
     TokenPairResponse,
@@ -29,14 +33,19 @@ from pycaret_server.auth import (
 )
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
-    Session as UserSession,
-)
-from pycaret_server.db import (
+    ApiKey,
+    Dataset,
+    Experiment,
+    Run,
     User,
     Workspace,
     WorkspaceMember,
     get_db,
 )
+from pycaret_server.db import (
+    Session as UserSession,
+)
+from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -237,9 +246,7 @@ def logout(
         db.commit()
 
 
-@router.get("/me", response_model=UserResponse)
-def me(user: CurrentUser) -> UserResponse:
-    """Return the authenticated user."""
+def _user_response(user: User) -> UserResponse:
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -250,3 +257,234 @@ def me(user: CurrentUser) -> UserResponse:
         terms_accepted_at=user.terms_accepted_at,
         terms_version=user.terms_version,
     )
+
+
+@router.get("/me", response_model=UserResponse)
+def me(user: CurrentUser) -> UserResponse:
+    """Return the authenticated user."""
+    return _user_response(user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(
+    payload: ProfileUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> UserResponse:
+    """Update the caller's profile (display name only; email is immutable here)."""
+    user.display_name = (payload.display_name or "").strip() or None
+    db.commit()
+    return _user_response(user)
+
+
+def _revoke_sessions(db: Session, user_id: str, *, keep_hash: str | None = None) -> None:
+    """Revoke every live session of ``user_id`` except the one hashing to ``keep_hash``."""
+    now = datetime.now(UTC)
+    rows = db.scalars(
+        select(UserSession).where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+    )
+    for row in rows:
+        if keep_hash is None or row.refresh_token_hash != keep_hash:
+            row.revoked_at = now
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: ChangePasswordRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Change the caller's password and revoke their other sessions.
+
+    The calling session is identified by the plaintext refresh token in the
+    body; without it, all sessions (including the caller's) are revoked.
+    """
+    if user.password_hash is None or not verify_password(
+        payload.current_password, user.password_hash
+    ):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "current password is incorrect")
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(
+            422,
+            "new password must differ from the current password",
+        )
+    user.password_hash = hash_password(payload.new_password)
+    keep = hash_refresh_token(payload.refresh_token) if payload.refresh_token else None
+    _revoke_sessions(db, user.id, keep_hash=keep)
+    db.commit()
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+@router.get("/me/export")
+def export_me(
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> JSONResponse:
+    """Download the caller's data as JSON (metadata only, never raw files or secrets)."""
+    memberships = db.execute(
+        select(WorkspaceMember, Workspace)
+        .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
+        .where(WorkspaceMember.user_id == user.id)
+        .order_by(Workspace.name)
+    ).all()
+    datasets = db.scalars(
+        select(Dataset).where(Dataset.created_by == user.id).order_by(Dataset.created_at)
+    ).all()
+    experiments = db.scalars(
+        select(Experiment).where(Experiment.created_by == user.id).order_by(Experiment.created_at)
+    ).all()
+    runs = db.scalars(select(Run).where(Run.created_by == user.id).order_by(Run.created_at)).all()
+    keys = db.scalars(
+        select(ApiKey).where(ApiKey.user_id == user.id).order_by(ApiKey.created_at)
+    ).all()
+    body = {
+        "exported_at": datetime.now(UTC).isoformat(),
+        "profile": {
+            "id": user.id,
+            "email": user.email,
+            "display_name": user.display_name,
+            "is_active": user.is_active,
+            "created_at": _iso(user.created_at),
+            "terms_accepted_at": _iso(user.terms_accepted_at),
+            "terms_version": user.terms_version,
+        },
+        "workspace_memberships": [
+            {
+                "workspace_id": ws.id,
+                "workspace_name": ws.name,
+                "role": m.role,
+                "joined_at": _iso(m.created_at),
+            }
+            for m, ws in memberships
+        ],
+        "datasets": [
+            {
+                "id": d.id,
+                "workspace_id": d.workspace_id,
+                "name": d.name,
+                "version": d.version,
+                "row_count": d.row_count,
+                "byte_count": d.byte_count,
+                "created_at": _iso(d.created_at),
+            }
+            for d in datasets
+        ],
+        "experiments": [
+            {
+                "id": e.id,
+                "project_id": e.project_id,
+                "name": e.name,
+                "task": e.task,
+                "target": e.target,
+                "created_at": _iso(e.created_at),
+            }
+            for e in experiments
+        ],
+        "runs": [
+            {
+                "id": r.id,
+                "experiment_id": r.experiment_id,
+                "status": r.status,
+                "started_at": _iso(r.started_at),
+                "finished_at": _iso(r.finished_at),
+                "created_at": _iso(r.created_at),
+            }
+            for r in runs
+        ],
+        "api_keys": [
+            {
+                "id": k.id,
+                "name": k.name,
+                "prefix": k.prefix,
+                "created_at": _iso(k.created_at),
+                "last_used_at": _iso(k.last_used_at),
+                "revoked_at": _iso(k.revoked_at),
+            }
+            for k in keys
+        ],
+    }
+    return JSONResponse(
+        body,
+        headers={"Content-Disposition": 'attachment; filename="pycaret-studio-export.json"'},
+    )
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(
+    payload: DeleteAccountRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Delete (deactivate + anonymise) the caller's account.
+
+    Refuses with 409 when the caller is the only admin of a workspace that has
+    other members. Otherwise: workspaces where they are the sole member are
+    deleted, remaining memberships are removed, sessions and API keys are
+    revoked, the password is cleared, and the email becomes
+    ``deleted-<id>@invalid``. The user row is kept (deactivated) so rows that
+    reference it by foreign key stay valid.
+    """
+    if payload.confirm_email.strip().lower() != user.email.lower():
+        raise HTTPException(422, "confirmation email does not match")
+
+    blocking: list[str] = []
+    sole: list[Workspace] = []
+    memberships = db.scalars(
+        select(WorkspaceMember).where(WorkspaceMember.user_id == user.id)
+    ).all()
+    for m in memberships:
+        ws = db.get(Workspace, m.workspace_id)
+        if ws is None:
+            continue
+        others = db.scalars(
+            select(WorkspaceMember).where(
+                WorkspaceMember.workspace_id == ws.id, WorkspaceMember.user_id != user.id
+            )
+        ).all()
+        if not others:
+            sole.append(ws)
+        elif m.role == "admin" and not any(o.role == "admin" for o in others):
+            blocking.append(ws.name)
+    if blocking:
+        names = ", ".join(sorted(blocking))
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"You are the only admin of {names}, which has other members. "
+            "Promote another admin or remove the other members first.",
+        )
+
+    if user.is_superuser:
+        other_superusers = db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.is_superuser.is_(True), User.is_active.is_(True), User.id != user.id)
+        )
+        if not other_superusers:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "You are the last active superuser. Promote another superuser first.",
+            )
+
+    stored = collect_workspace_objects(db, [ws.id for ws in sole])
+    for ws in sole:
+        db.delete(ws)
+    db.flush()
+    for m in db.scalars(select(WorkspaceMember).where(WorkspaceMember.user_id == user.id)).all():
+        db.delete(m)
+
+    now = datetime.now(UTC)
+    _revoke_sessions(db, user.id)
+    for key in db.scalars(
+        select(ApiKey).where(ApiKey.user_id == user.id, ApiKey.revoked_at.is_(None))
+    ):
+        key.revoked_at = now
+    user.is_active = False
+    user.password_hash = None
+    user.display_name = None
+    user.email = f"deleted-{user.id}@invalid"
+    db.commit()
+    # After the commit: erasure of stored files is best-effort and must not 500.
+    purge_objects(stored)

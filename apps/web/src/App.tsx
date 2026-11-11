@@ -20,6 +20,7 @@ import { DriftDashboard } from '@/pages/DriftDashboard';
 import { Deployments } from '@/pages/Deployments';
 import { DeploymentDetail } from '@/pages/DeploymentDetail';
 import { LLMSettings } from '@/pages/LLMSettings';
+import { AccountSettings } from '@/pages/AccountSettings';
 import { ApiKeysScreen } from '@/pages/ApiKeysScreen';
 import { WorkspaceMembers } from '@/pages/WorkspaceMembers';
 import { AuditLogViewer } from '@/pages/AuditLogViewer';
@@ -103,6 +104,7 @@ export default function App() {
           path="/workspaces/:wsId/members"
           element={<WorkspaceMembers />}
         />
+        <Route path="/account" element={<AccountSettings />} />
         <Route path="/account/api-keys" element={<ApiKeysScreen />} />
         <Route path="/admin/audit" element={<AuditLogViewer />} />
         <Route path="/admin/users" element={<AdminUsers />} />

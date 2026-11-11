@@ -66,6 +66,9 @@ SCRUB_FIELDS = frozenset(
         "access_token",
         "api_key_encrypted",
         "plaintext_token",
+        "current_password",
+        "new_password",
+        "confirm_email",
     }
 )
 

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Workspace, WorkspaceMember, get_db
+from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -92,8 +93,10 @@ def delete_workspace(
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_admin(user, db, ws.id)
+    stored = collect_workspace_objects(db, [ws.id])
     db.delete(ws)
     db.commit()
+    purge_objects(stored)
 
 
 # ---------------------------------------------------------------- helpers

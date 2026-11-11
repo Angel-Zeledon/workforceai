@@ -46,6 +46,34 @@ class UserResponse(BaseModel):
     terms_version: str | None = None
 
 
+def _check_bcrypt_len(v: str) -> str:
+    """Reject passwords bcrypt would silently truncate (> 72 UTF-8 bytes)."""
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("password must be at most 72 bytes when UTF-8 encoded")
+    return v
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+    # Plaintext refresh token of the calling session; that session survives.
+    # When omitted every session is revoked.
+    refresh_token: str | None = Field(default=None, max_length=512)
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_fits_bcrypt(cls, v: str) -> str:
+        return _check_bcrypt_len(v)
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm_email: str = Field(min_length=1, max_length=256)
+
+
 class AuthConfigResponse(BaseModel):
     allow_public_signup: bool
     terms_version: str
@@ -69,9 +97,7 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _password_fits_bcrypt(cls, v: str) -> str:
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("password must be at most 72 bytes when UTF-8 encoded")
-        return v
+        return _check_bcrypt_len(v)
 
 
 # ---------------------------------------------------------------- workspaces
