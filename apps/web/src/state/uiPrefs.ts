@@ -18,6 +18,7 @@ import { persist } from 'zustand/middleware';
 export type Theme = 'light' | 'dark' | 'system';
 
 interface UIPrefsState {
+  /** @deprecated The sidebar toggle was removed with the icon rail; kept so the persisted key stays stable. */
   sidebarCollapsed: boolean;
   theme: Theme;
   toggleSidebar: () => void;

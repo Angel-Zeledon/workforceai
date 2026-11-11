@@ -1,11 +1,13 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface SegmentedOption<T extends string> {
   value: T;
-  label: string;
+  label: ReactNode;
   disabled?: boolean;
   /** Tooltip, typically explaining why an option is disabled. */
   title?: string;
+  /** Accessible name; required in practice when `label` is an icon. */
+  ariaLabel?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -76,6 +78,7 @@ export function SegmentedControl<T extends string>({
             aria-disabled={o.disabled || undefined}
             tabIndex={i === tabbable ? 0 : -1}
             title={o.title}
+            aria-label={o.ariaLabel ?? (typeof o.label === 'string' ? undefined : o.title)}
             onClick={() => {
               if (!o.disabled) onChange(o.value);
             }}

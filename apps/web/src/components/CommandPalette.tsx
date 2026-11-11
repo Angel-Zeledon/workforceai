@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
 
 interface Command {
   id: string;
@@ -308,7 +309,16 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
             justifyContent: 'space-between',
           }}
         >
-          <span>↑↓ to navigate · ↵ to select · esc to close</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <ArrowUp size={12} aria-hidden />
+            <ArrowDown size={12} aria-hidden />
+            <span className="sr-only">up/down</span>
+            to navigate
+            <CornerDownLeft size={12} aria-hidden style={{ marginLeft: 8 }} />
+            <span className="sr-only">enter</span>
+            to select
+            <span style={{ marginLeft: 8 }}>esc to close</span>
+          </span>
           <span>⌘K</span>
         </div>
       </div>
