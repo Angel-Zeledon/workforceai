@@ -15,7 +15,6 @@ import uuid
 import pytest
 
 from pycaret_server.datasources import get_driver
-from pycaret_server.datasources.base import DatasourceDriverError
 
 pytestmark = pytest.mark.integration
 
@@ -112,7 +111,11 @@ def test_custom_query_is_honoured(backend):
 
 
 def test_missing_table_fails_loudly(backend):
+    from sqlalchemy.exc import DBAPIError
+
     _, driver, cfg = backend
-    with pytest.raises(Exception) as ei:  # noqa: PT011 - dialect-specific error types
+    with pytest.raises(DBAPIError) as ei:
         driver.read_full(config={**cfg, "table": "does_not_exist_xyz"}, secret_value=PASSWORD)
-    assert not isinstance(ei.value, DatasourceDriverError) or str(ei.value)
+    # Postgres: "relation ... does not exist"; MySQL: "Table ... doesn't exist".
+    assert "does_not_exist_xyz" in str(ei.value)
+    assert "exist" in str(ei.value)

@@ -28,6 +28,12 @@ server that loops) and ``next`` URLs that point at a different host
 (which would leak the auth header) are rejected too.
 
 HTTP is done with ``httpx`` (a runtime dependency of ``pycaret-server``).
+One ``httpx.Client`` serves a whole walk. Redirects are followed manually
+(at most ``MAX_REDIRECTS`` hops) and every hop, like every ``next`` URL,
+must keep the original *origin* (scheme, host, effective port): a
+cross-origin redirect or an https->http downgrade raises instead of
+forwarding ``auth_header``/custom headers. A walk is also bounded by
+``config['max_total_seconds']`` (default 300 s).
 
 Auth: the secret (resolved from the linked ``Secret`` row, same as every
 other driver) is placed in ``config['auth_header']`` (default
@@ -38,6 +44,7 @@ useful for public APIs.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -94,6 +101,22 @@ def _extract_records(data: Any, path: str | None) -> list[Any]:
 
 
 DEFAULT_MAX_PAGES = 100
+MAX_REDIRECTS = 5
+DEFAULT_MAX_TOTAL_SECONDS = 300.0
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    """Normalised ``(scheme, lowercased host, effective port)`` of ``url``."""
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    return scheme, (parts.hostname or "").lower(), port or _DEFAULT_PORTS.get(scheme)
+
+
 _PAGINATION_MODES = ("next_url", "next_page_token", "cursor", "link_header")
 
 
@@ -112,26 +135,43 @@ def _body_value(data: Any, path: str | None) -> Any:
 class HttpApiDriver(DatasourceDriver):
     kind = "http"
 
+    def _client(self, config: dict[str, Any]) -> Any:
+        import httpx
+
+        return httpx.Client(timeout=config.get("timeout", 30), follow_redirects=False)
+
     def _request(
         self,
+        client: Any,
         config: dict[str, Any],
         secret_value: str | None,
         url: str,
         params: dict[str, Any] | None,
+        origin: tuple[str, str, int | None],
     ) -> Any:
-        import httpx
-
+        """Send one request, following redirects only within ``origin``."""
         method = str(config.get("method") or "GET").upper()
-        resp = httpx.request(
-            method,
-            url,
-            headers=_build_headers(config, secret_value),
-            params=params or None,
-            timeout=config.get("timeout", 30),
-            follow_redirects=True,
-        )
-        resp.raise_for_status()
-        return resp
+        headers = _build_headers(config, secret_value)
+        cur_url, cur_params = url, params or None
+        for _hop in range(MAX_REDIRECTS + 1):
+            resp = client.request(method, cur_url, headers=headers, params=cur_params)
+            if resp.status_code not in (301, 302, 303, 307, 308):
+                resp.raise_for_status()
+                return resp
+            location = resp.headers.get("location")
+            if not location:
+                resp.raise_for_status()
+                return resp
+            target = urljoin(str(resp.url), location)
+            if _origin(target) != origin:
+                raise DatasourceDriverError(
+                    f"redirect to a different origin ({target!r}) refused; credentials and "
+                    "custom headers are never forwarded across origins"
+                )
+            cur_url, cur_params = target, None
+            if resp.status_code == 303:
+                method = "GET"
+        raise DatasourceDriverError(f"too many redirects (more than {MAX_REDIRECTS})")
 
     def _fetch_pages(self, config: dict[str, Any], secret_value: str | None) -> list[Any]:
         """Return the decoded JSON body of every page, in order."""
@@ -148,14 +188,53 @@ class HttpApiDriver(DatasourceDriver):
         if max_pages < 1:
             raise DatasourceDriverError("pagination max_pages must be >= 1")
         base_params = dict(config.get("params") or {})
-        origin = urlsplit(str(url)).netloc
+        origin = _origin(str(url))
+        budget = float(config.get("max_total_seconds") or DEFAULT_MAX_TOTAL_SECONDS)
+        deadline = time.monotonic() + budget
+        client = self._client(config)
+        try:
+            return self._walk(
+                client,
+                config,
+                secret_value,
+                str(url),
+                mode,
+                pagination,
+                max_pages,
+                base_params,
+                origin,
+                deadline,
+                budget,
+            )
+        finally:
+            client.close()
+
+    def _walk(
+        self,
+        client: Any,
+        config: dict[str, Any],
+        secret_value: str | None,
+        url: str,
+        mode: str | None,
+        pagination: dict[str, Any],
+        max_pages: int,
+        base_params: dict[str, Any],
+        origin: tuple[str, str, int | None],
+        deadline: float,
+        budget: float,
+    ) -> list[Any]:
 
         bodies: list[Any] = []
         seen: set[str] = set()
-        cur_url = str(url)
+        cur_url = url
         params: dict[str, Any] = dict(base_params)
         while True:
-            resp = self._request(config, secret_value, cur_url, params)
+            if time.monotonic() > deadline:
+                raise DatasourceDriverError(
+                    f"HTTP pagination exceeded max_total_seconds={budget:g} after "
+                    f"{len(bodies)} page(s)"
+                )
+            resp = self._request(client, config, secret_value, cur_url, params, origin)
             body = resp.json()
             bodies.append(body)
 
@@ -181,9 +260,9 @@ class HttpApiDriver(DatasourceDriver):
 
             if next_url is None:
                 return bodies
-            if urlsplit(next_url).netloc != origin:
+            if _origin(next_url) != origin:
                 raise DatasourceDriverError(
-                    f"pagination next page points at a different host ({next_url!r}); refusing "
+                    f"pagination next page points at a different origin ({next_url!r}); refusing "
                     "to forward credentials"
                 )
             signature = f"{next_url}|{sorted(next_params.items())!r}"
@@ -204,9 +283,18 @@ class HttpApiDriver(DatasourceDriver):
         url = config.get("url")
         if not url:
             raise DatasourceDriverError("http config missing 'url'")
-        return self._request(
-            config, secret_value, str(url), dict(config.get("params") or {})
-        ).json()
+        client = self._client(config)
+        try:
+            return self._request(
+                client,
+                config,
+                secret_value,
+                str(url),
+                dict(config.get("params") or {}),
+                _origin(str(url)),
+            ).json()
+        finally:
+            client.close()
 
     def _records(self, config: dict[str, Any], secret_value: str | None) -> list[Any]:
         records: list[Any] = []

@@ -341,6 +341,10 @@ def delete_connection(
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    # Profiles of sources that authenticate through this connection are stale now.
+    for ds in db.scalars(select(DataSource).where(DataSource.workspace_id == workspace_id)):
+        if (ds.config or {}).get("connection_id") == connection_id:
+            invalidate_profile_cache(ds.id)
     db.delete(c)
     db.commit()
     return None

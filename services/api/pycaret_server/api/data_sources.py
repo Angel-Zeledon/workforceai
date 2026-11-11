@@ -850,5 +850,6 @@ def delete_data_source(
     if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
         delete_upload(ds.config)
 
+    invalidate_profile_cache(data_source_id)
     db.delete(ds)
     db.commit()

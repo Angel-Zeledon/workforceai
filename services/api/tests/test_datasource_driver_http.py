@@ -311,7 +311,7 @@ def test_cross_host_next_url_is_refused_so_credentials_do_not_leak():
             200, json={"items": [{"id": 1}], "next": "https://evil.example/p"}
         )
     )
-    with pytest.raises(DatasourceDriverError, match="different host"):
+    with pytest.raises(DatasourceDriverError, match="different origin"):
         HttpApiDriver().read_full(
             config={
                 "url": "https://x/p",
@@ -347,3 +347,95 @@ def test_introspect_row_count_covers_all_pages():
         secret_value=None,
     )
     assert schema.row_count == 3
+
+
+# ------------------------------------------------------------ credential guard
+
+
+def _cfg(**extra):
+    return {"url": "https://x/p", "headers": {"X-Api-Key": "k"}, **extra}
+
+
+@respx.mock
+def test_scheme_downgrade_on_same_host_is_refused():
+    respx.get("https://x/p").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": 1}], headers={"Link": '<http://x/p?n=2>; rel="next"'}
+        )
+    )
+    insecure = respx.get("http://x/p").mock(return_value=httpx.Response(200, json=[]))
+    with pytest.raises(DatasourceDriverError, match="different origin"):
+        HttpApiDriver().read_full(
+            config=_cfg(pagination={"mode": "link_header"}), secret_value=None
+        )
+    assert insecure.call_count == 0
+
+
+@respx.mock
+def test_cross_host_redirect_is_refused_and_headers_never_sent():
+    respx.get("https://x/p").mock(
+        return_value=httpx.Response(302, headers={"Location": "https://evil.example/steal"})
+    )
+    evil = respx.get("https://evil.example/steal").mock(return_value=httpx.Response(200, json=[]))
+    with pytest.raises(DatasourceDriverError, match="redirect"):
+        HttpApiDriver().read_full(config=_cfg(), secret_value="secret")
+    assert evil.call_count == 0
+
+
+@respx.mock
+def test_same_origin_redirect_is_followed_with_headers():
+    respx.get("https://x/p").mock(return_value=httpx.Response(302, headers={"Location": "/moved"}))
+    moved = respx.get("https://x/moved").mock(return_value=httpx.Response(200, json=[{"id": 7}]))
+    df = HttpApiDriver().read_full(config=_cfg(), secret_value=None)
+    assert df["id"].tolist() == [7]
+    assert moved.calls.last.request.headers["X-Api-Key"] == "k"
+
+
+@respx.mock
+def test_redirect_loop_is_bounded():
+    route = respx.get("https://x/p").mock(
+        return_value=httpx.Response(302, headers={"Location": "https://x/p"})
+    )
+    with pytest.raises(DatasourceDriverError, match="too many redirects"):
+        HttpApiDriver().read_full(config=_cfg(), secret_value=None)
+    assert route.call_count == 6
+
+
+@respx.mock
+def test_host_case_and_default_port_are_the_same_origin():
+    respx.get("https://x/p", params={"n": "1"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": "https://X:443/p?n=2"})
+    )
+    respx.get("https://x/p", params={"n": "2"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 2}], "next": None})
+    )
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/p",
+            "params": {"n": 1},
+            "records_path": "items",
+            "pagination": {"mode": "next_url", "next_path": "next"},
+        },
+        secret_value=None,
+    )
+    assert df["id"].tolist() == [1, 2]
+
+
+@respx.mock
+def test_total_time_budget_stops_the_walk():
+    respx.get("https://x/p").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": "/p?n=2"})
+    )
+    respx.get("https://x/p", params={"n": "2"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 2}], "next": None})
+    )
+    with pytest.raises(DatasourceDriverError, match="max_total_seconds"):
+        HttpApiDriver().read_full(
+            config={
+                "url": "https://x/p",
+                "records_path": "items",
+                "max_total_seconds": 1e-9,
+                "pagination": {"mode": "next_url", "next_path": "next"},
+            },
+            secret_value=None,
+        )
