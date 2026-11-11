@@ -62,8 +62,10 @@ class ParameterCard:
     valid_range : str, optional
         Human-readable allowed domain ("> 0", "integer ≥ 1", "one of: a, b").
     effect : dict, optional
-        ``{"increase": ..., "decrease": ...}`` plain-English notes; ``None``
-        when the parameter has no curated note.
+        Plain-English note whose ``kind`` is ``numeric`` (``increase`` /
+        ``decrease``), ``choice`` (``options`` mapping value to meaning),
+        ``toggle`` (``on`` / ``off``) or ``note`` (``text``); ``None`` when
+        there is no note that is safe to show.
     """
 
     name: str
@@ -77,7 +79,7 @@ class ParameterCard:
     group: str = ""
     long_description: str = ""
     valid_range: str | None = None
-    effect: dict[str, str] | None = None
+    effect: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

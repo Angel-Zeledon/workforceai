@@ -52,7 +52,12 @@ from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
 from pycaret.api.param_knowledge import effect_for
-from pycaret.api.param_ranges import docstring_valid_range, sklearn_valid_range
+from pycaret.api.param_ranges import (
+    docstring_valid_range,
+    option_sort_key,
+    sklearn_options,
+    sklearn_valid_range,
+)
 from pycaret.core.tasks import TaskType
 
 if TYPE_CHECKING:
@@ -390,7 +395,7 @@ def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -
         # The container instantiated, so its estimator imported: the model is
         # trainable in this environment by construction.
         is_available=True,
-        hyperparameters=(hyperparameter_cards(container) if with_hyperparameters else []),
+        hyperparameters=(hyperparameter_cards(container, task) if with_hyperparameters else []),
         tags=list(_MODEL_TAGS.get((task, model_id), [])),
         family=model_family(task, class_def),
     )
@@ -573,9 +578,7 @@ _SECTION_RULE = re.compile(r"^\s*-{3,}\s*$")
 _PARAM_LINE = re.compile(r"^(\w+)\s*:\s*(.*)$")
 
 
-_RST_ROLE = re.compile(
-    r":(?:class|func|meth|ref|term|obj|mod|attr|doc):`~?([^`<]*?)(?:\s*<[^>]*>)?`"
-)
+_RST_ROLE = re.compile(r":(?:\w+:)?\w+:`~?([^`<]*?)(?:\s*<[^>]*>)?`")
 _MAX_LONG_DESCRIPTION = 700
 
 
@@ -600,6 +603,16 @@ def _long_description(lines: list[str]) -> str:
             break
         paragraph.append(line)
     text = _clean_rst(" ".join(paragraph))
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    # A trailing "...as follows:" sentence introduces a list we do not carry.
+    if len(sentences) > 1 and sentences[-1].endswith(":"):
+        sentences.pop()
+    kept: list[str] = []
+    for sentence in sentences:
+        if kept and len(" ".join([*kept, sentence])) > _MAX_LONG_DESCRIPTION:
+            break
+        kept.append(sentence)
+    text = " ".join(kept).rstrip(":").rstrip()
     if len(text) > _MAX_LONG_DESCRIPTION:
         text = text[: _MAX_LONG_DESCRIPTION - 1].rstrip() + "…"
     return text
@@ -682,7 +695,32 @@ def _default_contradicts_kind(kind: ParameterKind, choices: list[Any] | None, de
     return False
 
 
-def hyperparameter_cards(container: Any) -> list[ParameterCard]:
+def _resolve_effect(
+    name: str,
+    family: str,
+    class_name: str | None,
+    class_def: type | None,
+    choices: list[Any] | None,
+) -> dict[str, Any] | None:
+    """Pick the effect note for one parameter, trimming pick-one notes to real options."""
+    effect = effect_for(name, family, class_name)
+    if effect is None or effect.get("kind") != "choice":
+        return effect
+    allowed = sklearn_options(class_def, name)
+    if allowed is None and choices:
+        allowed = ["None" if c is None else str(c) for c in choices]
+    options: dict[str, str] = effect["options"]
+    if allowed is not None:
+        options = {k: v for k, v in options.items() if k in allowed}
+    if not options:
+        return None
+    effect["options"] = dict(sorted(options.items(), key=lambda kv: option_sort_key(kv[0])))
+    return effect
+
+
+def hyperparameter_cards(
+    container: Any, task: TaskType = TaskType.CLASSIFICATION
+) -> list[ParameterCard]:
     """Derive the manual-mode form schema for one model container.
 
     Every parameter of the estimator's constructor is surfaced with its name,
@@ -713,7 +751,8 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
     tune_grid = dict(getattr(container, "tune_grid", {}) or {})
     tune_dist = dict(getattr(container, "tune_distribution", {}) or {})
     entries = _docstring_param_entries(class_def)
-    family = model_family(TaskType.CLASSIFICATION, class_def)
+    family = model_family(task, class_def)
+    class_name = getattr(class_def, "__name__", None)
 
     names = sorted((set(defaults) | set(tune_grid) | set(tune_dist)) - _INFRASTRUCTURE_PARAMS)
 
@@ -767,7 +806,7 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
                 description=short,
                 long_description=long_text,
                 valid_range=valid_range,
-                effect=effect_for(name, family),
+                effect=_resolve_effect(name, family, class_name, class_def, choices),
                 choices=choices,
                 minimum=minimum,
                 maximum=maximum,
