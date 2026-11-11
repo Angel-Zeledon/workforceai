@@ -1,15 +1,17 @@
 """Generic HTTP API driver tests.
 
-``requests`` is monkeypatched at the module level
-(``requests.request``) — the driver's lazy ``import requests`` re-
-resolves the patched attribute at call time, so no real network call
-happens. Covers: happy path with/without ``records_path``, header/auth
-construction, and the JSONPath-lite error paths.
+The transport is mocked with ``respx`` (the driver uses ``httpx``), so the
+real request path (URL, params, headers, status handling) is exercised
+without any network. Covers: happy path with/without ``records_path``,
+header/auth construction, the JSONPath-lite error paths, and every
+pagination mode with its safety cap.
 """
 
 from __future__ import annotations
 
-import requests
+import httpx
+import pytest
+import respx
 
 from pycaret_server.datasources.base import DatasourceDriverError
 from pycaret_server.datasources.http_driver import (
@@ -17,20 +19,6 @@ from pycaret_server.datasources.http_driver import (
     _build_headers,
     _extract_records,
 )
-
-
-class _FakeResponse:
-    def __init__(self, json_body, *, ok=True, status=200):
-        self._json_body = json_body
-        self.ok = ok
-        self.status_code = status
-
-    def json(self):
-        return self._json_body
-
-    def raise_for_status(self):
-        if not self.ok:
-            raise requests.HTTPError(f"HTTP {self.status_code}")
 
 
 def test_build_headers_no_secret():
@@ -56,11 +44,8 @@ def test_build_headers_merges_static_headers():
 
 def test_extract_records_no_path_requires_list():
     assert _extract_records([1, 2], None) == [1, 2]
-    try:
+    with pytest.raises(DatasourceDriverError):
         _extract_records({"a": 1}, None)
-        raise AssertionError("expected error")
-    except DatasourceDriverError:
-        pass
 
 
 def test_extract_records_dot_path():
@@ -69,72 +54,53 @@ def test_extract_records_dot_path():
 
 
 def test_extract_records_missing_segment_raises():
-    try:
+    with pytest.raises(DatasourceDriverError, match="items"):
         _extract_records({"data": {}}, "data.items")
-        raise AssertionError("expected error")
-    except DatasourceDriverError as exc:
-        assert "items" in str(exc)
 
 
 def test_extract_records_non_dict_segment_raises():
-    try:
+    with pytest.raises(DatasourceDriverError):
         _extract_records({"data": [1, 2]}, "data.items")
-        raise AssertionError("expected error")
-    except DatasourceDriverError:
-        pass
 
 
 def test_extract_records_non_list_result_raises():
-    try:
+    with pytest.raises(DatasourceDriverError):
         _extract_records({"data": {"items": {"not": "a list"}}}, "data.items")
-        raise AssertionError("expected error")
-    except DatasourceDriverError:
-        pass
 
 
-def test_read_full_happy_path(monkeypatch):
+@respx.mock
+def test_read_full_happy_path():
     payload = {"data": {"items": [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}]}}
-    captured = {}
-
-    def _fake_request(method, url, headers=None, params=None, timeout=None):
-        captured["method"] = method
-        captured["url"] = url
-        captured["headers"] = headers
-        captured["timeout"] = timeout
-        return _FakeResponse(payload)
-
-    monkeypatch.setattr(requests, "request", _fake_request)
-
-    driver = HttpApiDriver()
+    route = respx.get("https://api.example.com/orders").mock(
+        return_value=httpx.Response(200, json=payload)
+    )
     config = {
         "url": "https://api.example.com/orders",
         "records_path": "data.items",
         "auth_scheme": "Bearer",
+        "params": {"limit": 2},
     }
-    df = driver.read_full(config=config, secret_value="tok")
+    df = HttpApiDriver().read_full(config=config, secret_value="tok")
 
-    assert captured["method"] == "GET"
-    assert captured["url"] == "https://api.example.com/orders"
-    assert captured["headers"] == {"Authorization": "Bearer tok"}
+    req = route.calls.last.request
+    assert req.headers["Authorization"] == "Bearer tok"
+    assert req.url.params["limit"] == "2"
     assert list(df.columns) == ["id", "name"]
     assert len(df) == 2
 
 
-def test_read_full_no_records_path_body_is_list(monkeypatch):
-    payload = [{"id": 1}, {"id": 2}, {"id": 3}]
-    monkeypatch.setattr(requests, "request", lambda *a, **kw: _FakeResponse(payload))
-
-    driver = HttpApiDriver()
-    df = driver.read_full(config={"url": "https://x/y"}, secret_value=None)
-    assert len(df) == 3
+@respx.mock
+def test_read_full_no_records_path_body_is_list():
+    respx.get("https://x/y").mock(return_value=httpx.Response(200, json=[{"id": 1}, {"id": 2}]))
+    df = HttpApiDriver().read_full(config={"url": "https://x/y"}, secret_value=None)
+    assert len(df) == 2
 
 
-def test_introspect_shapes_schema_description(monkeypatch):
+@respx.mock
+def test_introspect_shapes_schema_description():
     payload = {"items": [{"id": 1, "name": "a"}, {"id": 2, "name": None}]}
-    monkeypatch.setattr(requests, "request", lambda *a, **kw: _FakeResponse(payload))
-
-    driver = HttpApiDriver()
-    schema = driver.introspect(
+    respx.get("https://x/y").mock(return_value=httpx.Response(200, json=payload))
+    schema = HttpApiDriver().introspect(
         config={"url": "https://x/y", "records_path": "items"},
         secret_value=None,
         sample_rows=1,
@@ -144,20 +110,24 @@ def test_introspect_shapes_schema_description(monkeypatch):
     assert {c["name"] for c in schema.columns} == {"id", "name"}
 
 
-def test_test_connection_ok_and_error(monkeypatch):
-    monkeypatch.setattr(requests, "request", lambda *a, **kw: _FakeResponse({"ok": True}))
+@respx.mock
+def test_test_connection_ok_and_error():
     driver = HttpApiDriver()
-    ok, err = driver.test_connection(config={"url": "https://x/y"}, secret_value=None)
+    respx.get("https://x/ok").mock(return_value=httpx.Response(200, json={"ok": True}))
+    respx.get("https://x/denied").mock(return_value=httpx.Response(401))
+    ok, err = driver.test_connection(config={"url": "https://x/ok"}, secret_value=None)
     assert ok
     assert err is None
-
-    def _fake_request_error(*_a, **_kw):
-        return _FakeResponse(None, ok=False, status=401)
-
-    monkeypatch.setattr(requests, "request", _fake_request_error)
-    ok, err = driver.test_connection(config={"url": "https://x/y"}, secret_value=None)
+    ok, err = driver.test_connection(config={"url": "https://x/denied"}, secret_value=None)
     assert not ok
-    assert err
+    assert "401" in err
+
+
+@respx.mock
+def test_server_error_surfaces_from_read_full():
+    respx.get("https://x/y").mock(return_value=httpx.Response(500))
+    with pytest.raises(httpx.HTTPStatusError):
+        HttpApiDriver().read_full(config={"url": "https://x/y"}, secret_value=None)
 
 
 def test_list_tables_returns_single_item():
@@ -175,3 +145,205 @@ def test_fetch_missing_url_raises():
     ok, err = driver.test_connection(config={}, secret_value=None)
     assert not ok
     assert "url" in err
+
+
+# ------------------------------------------------------------ pagination
+
+
+@respx.mock
+def test_no_pagination_config_reads_only_the_first_page():
+    route = respx.get("https://x/items").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": "/items?p=2"})
+    )
+    df = HttpApiDriver().read_full(
+        config={"url": "https://x/items", "records_path": "items"}, secret_value=None
+    )
+    assert len(df) == 1
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_next_url_in_body_follows_relative_and_absolute_urls():
+    respx.get("https://x/items", params={"p": "1"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": "/items?p=2"})
+    )
+    respx.get("https://x/items", params={"p": "2"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 2}], "next": "https://x/items?p=3"})
+    )
+    respx.get("https://x/items", params={"p": "3"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 3}], "next": None})
+    )
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/items",
+            "params": {"p": 1},
+            "records_path": "items",
+            "pagination": {"mode": "next_url", "next_path": "next"},
+        },
+        secret_value="tok",
+    )
+    assert df["id"].tolist() == [1, 2, 3]
+
+
+@respx.mock
+def test_next_page_token_is_sent_back_as_query_param_with_other_params_kept():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["limit"] == "2"
+        token = request.url.params.get("page_token")
+        if token is None:
+            return httpx.Response(200, json={"rows": [{"id": 1}, {"id": 2}], "meta": {"t": "A"}})
+        assert token == "A"
+        return httpx.Response(200, json={"rows": [{"id": 3}], "meta": {"t": ""}})
+
+    respx.get("https://x/rows").mock(side_effect=handler)
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/rows",
+            "params": {"limit": 2},
+            "records_path": "rows",
+            "pagination": {"mode": "next_page_token", "token_path": "meta.t"},
+        },
+        secret_value=None,
+    )
+    assert df["id"].tolist() == [1, 2, 3]
+
+
+@respx.mock
+def test_cursor_mode_uses_custom_param_name():
+    def handler(request: httpx.Request) -> httpx.Response:
+        after = request.url.params.get("after")
+        if after is None:
+            return httpx.Response(200, json={"data": [{"id": 1}], "cursor": 10})
+        assert after == "10"
+        return httpx.Response(200, json={"data": [{"id": 2}], "cursor": None})
+
+    respx.get("https://x/feed").mock(side_effect=handler)
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/feed",
+            "records_path": "data",
+            "pagination": {"mode": "cursor", "cursor_path": "cursor", "cursor_param": "after"},
+        },
+        secret_value=None,
+    )
+    assert df["id"].tolist() == [1, 2]
+
+
+@respx.mock
+def test_link_header_rel_next_is_followed():
+    link = '<https://x/list?page=2>; rel="next", <https://x/list?page=9>; rel="last"'
+    respx.get("https://x/list", params={"page": "1"}).mock(
+        return_value=httpx.Response(200, json=[{"id": 1}], headers={"Link": link})
+    )
+    respx.get("https://x/list", params={"page": "2"}).mock(
+        return_value=httpx.Response(200, json=[{"id": 2}])
+    )
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/list",
+            "params": {"page": 1},
+            "pagination": {"mode": "link_header"},
+        },
+        secret_value=None,
+    )
+    assert df["id"].tolist() == [1, 2]
+
+
+@respx.mock
+def test_max_pages_cap_raises_instead_of_truncating():
+    def handler(request: httpx.Request) -> httpx.Response:
+        n = int(request.url.params.get("n", "0"))
+        return httpx.Response(200, json={"items": [{"id": n}], "next": f"/p?n={n + 1}"})
+
+    route = respx.get("https://x/p").mock(side_effect=handler)
+    with pytest.raises(DatasourceDriverError, match="max_pages=3"):
+        HttpApiDriver().read_full(
+            config={
+                "url": "https://x/p",
+                "records_path": "items",
+                "pagination": {"mode": "next_url", "next_path": "next", "max_pages": 3},
+            },
+            secret_value=None,
+        )
+    assert route.call_count == 3
+
+
+@respx.mock
+def test_walk_that_ends_exactly_at_the_cap_is_not_an_error():
+    respx.get("https://x/p", params={"n": "0"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 0}], "next": "/p?n=1"})
+    )
+    respx.get("https://x/p", params={"n": "1"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": None})
+    )
+    df = HttpApiDriver().read_full(
+        config={
+            "url": "https://x/p",
+            "params": {"n": 0},
+            "records_path": "items",
+            "pagination": {"mode": "next_url", "next_path": "next", "max_pages": 2},
+        },
+        secret_value=None,
+    )
+    assert len(df) == 2
+
+
+@respx.mock
+def test_server_that_repeats_a_page_is_detected_as_a_loop():
+    respx.get("https://x/p").mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 1}], "next": "https://x/p"})
+    )
+    with pytest.raises(DatasourceDriverError, match="loop"):
+        HttpApiDriver().read_full(
+            config={
+                "url": "https://x/p",
+                "records_path": "items",
+                "pagination": {"mode": "next_url", "next_path": "next"},
+            },
+            secret_value=None,
+        )
+
+
+@respx.mock
+def test_cross_host_next_url_is_refused_so_credentials_do_not_leak():
+    respx.get("https://x/p").mock(
+        return_value=httpx.Response(
+            200, json={"items": [{"id": 1}], "next": "https://evil.example/p"}
+        )
+    )
+    with pytest.raises(DatasourceDriverError, match="different host"):
+        HttpApiDriver().read_full(
+            config={
+                "url": "https://x/p",
+                "records_path": "items",
+                "pagination": {"mode": "next_url", "next_path": "next"},
+            },
+            secret_value="secret",
+        )
+
+
+def test_unknown_pagination_mode_is_rejected():
+    with pytest.raises(DatasourceDriverError, match="unknown pagination mode"):
+        HttpApiDriver().read_full(
+            config={"url": "https://x/p", "pagination": {"mode": "magic"}}, secret_value=None
+        )
+
+
+@respx.mock
+def test_introspect_row_count_covers_all_pages():
+    respx.get("https://x/p", params={"n": "0"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 0}, {"id": 1}], "next": "/p?n=1"})
+    )
+    respx.get("https://x/p", params={"n": "1"}).mock(
+        return_value=httpx.Response(200, json={"items": [{"id": 2}], "next": None})
+    )
+    schema = HttpApiDriver().introspect(
+        config={
+            "url": "https://x/p",
+            "params": {"n": 0},
+            "records_path": "items",
+            "pagination": {"mode": "next_url", "next_path": "next"},
+        },
+        secret_value=None,
+    )
+    assert schema.row_count == 3
