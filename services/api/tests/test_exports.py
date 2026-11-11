@@ -342,11 +342,6 @@ def test_export_python_script_actually_runs(client: TestClient, tmp_path) -> Non
         timeout=300,
         check=False,
     )
-    print("\n--- generated script stdout ---")
-    print(proc.stdout.strip())
-    if proc.returncode != 0:
-        print("--- generated script stderr ---")
-        print(proc.stderr)
     assert proc.returncode == 0, proc.stderr
 
     lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
@@ -364,7 +359,6 @@ def test_export_python_script_actually_runs(client: TestClient, tmp_path) -> Non
     assert served.status_code == 200, served.text
     api_predictions = served.json()["predictions"]
 
-    print("script  /predict:", script_predictions, "server /predict:", api_predictions)
     assert [str(p) for p in script_predictions] == [str(p) for p in api_predictions]
 
 
@@ -423,8 +417,6 @@ def test_export_python_script_csv_input_matches_predict(client: TestClient, tmp_
     assert served.status_code == 200, served.text
     api_predictions = served.json()["predictions"]
 
-    print("\nscript  (10 rows):", script_predictions)
-    print("server  (10 rows):", api_predictions)
     assert [str(p) for p in script_predictions] == [str(p) for p in api_predictions]
 
 
@@ -439,6 +431,9 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
     """
     pytest.importorskip("nbformat")
     nbclient = pytest.importorskip("nbclient")
+    # The `notebook` extra does not install a kernel; skip rather than fail
+    # with NoSuchKernel on an install that has nbformat/nbclient only.
+    pytest.importorskip("ipykernel")
 
     import nbformat
 
@@ -460,13 +455,16 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
         as_version=4,
     )
 
-    executed = nbclient.NotebookClient(
-        nb,
-        timeout=300,
-        kernel_name="python3",
-        resources={"metadata": {"path": str(workdir)}},
-        allow_errors=True,  # inspect the error ourselves for a useful message
-    ).execute()
+    try:
+        executed = nbclient.NotebookClient(
+            nb,
+            timeout=300,
+            kernel_name="python3",
+            resources={"metadata": {"path": str(workdir)}},
+            allow_errors=True,  # inspect the error ourselves for a useful message
+        ).execute()
+    except nbclient.exceptions.NoSuchKernel:  # pragma: no cover - env dependent
+        pytest.skip("no `python3` Jupyter kernel is registered in this environment")
 
     errors = [
         f"cell {i}: {o.ename}: {o.evalue}"
@@ -475,14 +473,6 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
         if o.get("output_type") == "error"
     ]
     assert not errors, "\n".join(errors)
-
-    texts = [
-        o["data"]["text/plain"]
-        for cell in executed.cells
-        for o in cell.get("outputs", [])
-        if o.get("output_type") == "execute_result" and "text/plain" in o.get("data", {})
-    ]
-    print("\nnotebook execute_result outputs:", texts)
 
     detail = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}", headers=headers).json()
     sample_row = detail["input_schema"]["sample_row"]
@@ -494,10 +484,25 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
     assert served.status_code == 200, served.text
     expected = str(served.json()["predictions"][0])
 
-    # The predict cell's repr is `array([<label>])`; the notebook is
-    # narrative output, not a machine contract, so match on the label
-    # appearing in some cell's result rather than pinning numpy's repr.
-    assert any(expected in t for t in texts), (texts, expected)
+    # Read the predict cell's own output, not any cell's: a substring search
+    # over every output could match an unrelated digit.
+    predict_cells = [
+        c
+        for c in executed.cells
+        if c.cell_type == "code" and c.source.startswith("predictions = pipeline.predict(frame)")
+    ]
+    assert len(predict_cells) == 1, [c.source for c in executed.cells]
+    results = [
+        o["data"]["text/plain"]
+        for o in predict_cells[0].get("outputs", [])
+        if o.get("output_type") == "execute_result"
+    ]
+    assert len(results) == 1, predict_cells[0].get("outputs")
+    # numpy repr: `array([<label>])` (string labels are quoted).
+    assert results[0].replace("'", "").replace('"', "") == f"array([{expected}])", (
+        results[0],
+        expected,
+    )
 
 
 def test_export_joblib_roundtrips(client: TestClient) -> None:
@@ -572,6 +577,21 @@ def test_export_onnx_real_logistic_regression(client: TestClient) -> None:
     onnx.checker.check_model(onnx_model)
 
 
+def _holdout_frame():
+    """Iris rows plus seeded out-of-sample rows the model never saw.
+
+    The perturbed copies guard against a conversion that only reproduces the
+    training rows; the seed keeps the check deterministic.
+    """
+    import numpy as np
+    import pandas as pd
+
+    base = _iris_feature_frame()
+    rng = np.random.default_rng(12345)
+    noise = rng.normal(0.0, 0.15, size=base.shape) * base.std(numeric_only=True).to_numpy()
+    return pd.concat([base, base + noise], ignore_index=True)
+
+
 def test_export_onnx_predictions_match_sklearn(client: TestClient) -> None:
     """The ONNX graph must compute what the sklearn pipeline computes.
 
@@ -606,19 +626,12 @@ def test_export_onnx_predictions_match_sklearn(client: TestClient) -> None:
     assert joblib_bytes.status_code == 200, joblib_bytes.text
 
     pipeline = joblib.load(io.BytesIO(joblib_bytes.content))
-    frame = _iris_feature_frame()
+    frame = _holdout_frame()
 
     sklearn_pred = np.asarray(pipeline.predict(frame))
     session = ort.InferenceSession(onnx_bytes.content, providers=["CPUExecutionProvider"])
     outputs = session.run(None, _onnx_feed(session, frame))
     onnx_pred = np.asarray(outputs[0]).ravel()
-
-    print("\nsklearn predictions (first 15):", sklearn_pred[:15].tolist())
-    print("onnx    predictions (first 15):", onnx_pred[:15].tolist())
-    print(
-        "label agreement:",
-        f"{int((sklearn_pred.astype(str) == onnx_pred.astype(str)).sum())}/{len(sklearn_pred)}",
-    )
 
     assert onnx_pred.shape == sklearn_pred.shape
     # Labels are exact integers on both sides for a classifier; compare as
@@ -630,9 +643,6 @@ def test_export_onnx_predictions_match_sklearn(client: TestClient) -> None:
         sklearn_proba = np.asarray(pipeline.predict_proba(frame), dtype=np.float64)
         onnx_proba = np.asarray(outputs[1], dtype=np.float64)
         max_abs_diff = float(np.max(np.abs(sklearn_proba - onnx_proba)))
-        print("max |sklearn_proba - onnx_proba|:", max_abs_diff)
-        print("sklearn proba row 0:", sklearn_proba[0].tolist())
-        print("onnx    proba row 0:", onnx_proba[0].tolist())
         # 1e-5 rather than the numpy default 1e-8: the ONNX graph's inputs
         # are float32 tensors (skl2onnx's FloatTensorType) while sklearn
         # computes in float64, so single-precision rounding — not a wrong
@@ -719,7 +729,6 @@ def test_export_bundle_contents(client: TestClient) -> None:
 
     zf = zipfile.ZipFile(io.BytesIO(r.content))
     names = set(zf.namelist())
-    print("\nbundle contents:", sorted(names))
     assert {
         "README.md",
         "pipeline.joblib",
@@ -731,8 +740,6 @@ def test_export_bundle_contents(client: TestClient) -> None:
     # Requirements must be *pinned* — an unpinned bundle is a bundle that
     # will unpickle against some future sklearn and quietly misbehave.
     requirements = zf.read("requirements.txt").decode("utf-8")
-    print("--- requirements.txt ---")
-    print(requirements.strip())
     pins = {
         line.split("==")[0]: line.split("==")[1]
         for line in requirements.splitlines()
@@ -789,8 +796,6 @@ def test_export_bundle_predict_script_runs_from_the_zip(client: TestClient, tmp_
         timeout=300,
         check=False,
     )
-    print("\n--- `python predict.py` inside the unzipped bundle ---")
-    print(proc.stdout.strip() or proc.stderr)
     assert proc.returncode == 0, proc.stderr
 
     lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
@@ -804,7 +809,6 @@ def test_export_bundle_predict_script_runs_from_the_zip(client: TestClient, tmp_
     )
     assert served.status_code == 200, served.text
 
-    print("bundle:", bundle_predictions, "server /predict:", served.json()["predictions"])
     assert [str(p) for p in bundle_predictions] == [str(p) for p in served.json()["predictions"]]
 
 
@@ -835,13 +839,11 @@ def test_export_bundle_onnx_matches_the_bundled_pipeline(client: TestClient) -> 
     assert "Present in this bundle" in zf.read("README.md").decode("utf-8")
 
     pipeline = joblib.load(io.BytesIO(zf.read("pipeline.joblib")))
-    frame = _iris_feature_frame()
+    frame = _holdout_frame()
     session = ort.InferenceSession(zf.read("model.onnx"), providers=["CPUExecutionProvider"])
 
     sklearn_pred = np.asarray(pipeline.predict(frame))
     onnx_pred = np.asarray(session.run(None, _onnx_feed(session, frame))[0]).ravel()
-    agree = int((sklearn_pred.astype(str) == onnx_pred.astype(str)).sum())
-    print(f"\nbundle onnx vs bundle joblib: {agree}/{len(sklearn_pred)} labels agree")
     assert np.array_equal(sklearn_pred.astype(str), onnx_pred.astype(str))
 
 
