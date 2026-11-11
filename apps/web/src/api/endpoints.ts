@@ -155,6 +155,40 @@ export const describeApi = {
 
 // ───────────────────────────── runs
 
+/** Export formats served by `GET /runs/{id}/trials/{id}/export/{format}`. */
+export type TrialExportFormat =
+  | 'python_script'
+  | 'notebook'
+  | 'joblib'
+  | 'onnx'
+  | 'mlflow'
+  | 'bundle';
+
+/** Relative API path of a trial's export (the portable model bundle is `bundle`). */
+export const trialExportPath = (
+  run_id: string,
+  trial_id: string,
+  format: TrialExportFormat,
+): string =>
+  `/runs/${encodeURIComponent(run_id)}/trials/${encodeURIComponent(trial_id)}/export/${format}`;
+
+/**
+ * Fetch `path` through axios (so the bearer interceptor applies — a plain
+ * `<a href download>` would skip it) and hand the blob to a click-once anchor.
+ */
+async function downloadBlob(path: string, filename: string): Promise<void> {
+  const r = await api.get<Blob>(path, { responseType: 'blob' });
+  const blob = r.data instanceof Blob ? r.data : new Blob([r.data]);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export const runsApi = {
   listForExperiment: (experiment_id: string) =>
     api.get<Run[]>(`/experiments/${experiment_id}/runs`).then((r) => r.data),
@@ -257,7 +291,7 @@ export const runsApi = {
     format: TrialExportFormat,
     filename: string,
   ): Promise<void> =>
-    downloadBlob(`/runs/${run_id}/trials/${trial_id}/export/${format}`, filename),
+    downloadBlob(trialExportPath(run_id, trial_id, format), filename),
   trialPlot: (run_id: string, trial_id: string, kind: string) =>
     api
       .get<PlotEnvelope>(
