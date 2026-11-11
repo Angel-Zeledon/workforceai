@@ -12,6 +12,8 @@ export default {
       //
       // Convention: low number = light surface, high number = dark text.
       colors: {
+        // App background behind cards (matches index.css body).
+        canvas: '#f7f7f8',
         ink: {
           50:  '#fafafa', // page background (off-white)
           100: '#f4f4f5', // sidebar / subtle surfaces / hover backgrounds

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -150,6 +150,56 @@ describe('<Layout>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(useUIPrefs.getState().sidebarCollapsed).toBe(false);
     expect(rail().getByText('Model registry')).toBeVisible();
+  });
+
+  it('Settings is active on /admin subpages but not double-highlighted with Integrations', () => {
+    setup('/workspaces/w1/admin/integrations');
+    expect(rail().getByRole('link', { name: 'Integrations' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(rail().getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('Settings is active on its own page', () => {
+    setup('/workspaces/w1/admin');
+    expect(rail().getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(rail().getByRole('link', { name: 'Integrations' })).not.toHaveAttribute('aria-current');
+  });
+
+  describe('width-based default', () => {
+    const original = window.matchMedia;
+    const mockWidth = (wide: boolean) => {
+      window.matchMedia = ((q: string) => ({
+        matches: wide,
+        media: q,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+    };
+    afterEach(() => {
+      window.matchMedia = original;
+    });
+
+    it('collapses below 1280px when there is no saved choice', () => {
+      mockWidth(false);
+      setup('/workspaces/w1');
+      expect(rail().queryByText('Model registry')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+    });
+
+    it('expands at 1280px and above', () => {
+      mockWidth(true);
+      setup('/workspaces/w1');
+      expect(rail().getByText('Model registry')).toBeVisible();
+    });
+
+    it('an explicit choice beats the width default', () => {
+      mockWidth(false);
+      setup('/workspaces/w1');
+      useUIPrefs.setState({ sidebarCollapsed: false });
+      return screen.findByText('Model registry');
+    });
   });
 
   it('superusers see platform admin destinations', () => {

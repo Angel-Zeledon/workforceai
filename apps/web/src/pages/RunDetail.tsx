@@ -23,6 +23,7 @@ import { TrialsCard } from '@/components/TrialsCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { Tabs } from '@/components/ui/Tabs';
+import { effectiveRunTab, runTabs } from './runDetail.helpers';
 import { TrainingChart } from '@/components/TrainingChart';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { useEffect, useState } from 'react';
@@ -68,7 +69,9 @@ export function RunDetail() {
   const r = run.data;
   const snapshot = (r?.snapshot ?? {}) as Record<string, unknown>;
   const snapshotEntries = Object.entries(snapshot);
-  const [tab, setTab] = useState<string>('results');
+  const [userTab, setTab] = useState<string | null>(null);
+  const tabs = runTabs(r?.status, !!r?.workspace_id, snapshotEntries.length);
+  const tab = effectiveRunTab(userTab, tabs, r?.status);
 
   // Event log drawer state — auto-opens once when the run starts running
   // so users see live activity without having to discover the button.
@@ -194,95 +197,86 @@ export function RunDetail() {
         aria-label="Run sections"
         value={tab}
         onChange={setTab}
-        tabs={[
-          { value: 'results', label: 'Results' },
-          ...(r?.status === 'succeeded' || r?.status === 'failed'
-            ? [{ value: 'insights', label: r.status === 'failed' ? 'Diagnosis' : 'AI insights' }]
-            : []),
-          { value: 'request', label: 'Request snapshot', badge: snapshotEntries.length },
-          ...(r?.status === 'succeeded' && r.workspace_id
-            ? [{ value: 'promoted', label: 'Promoted versions' }]
-            : []),
-        ]}
+        tabs={tabs}
       >
-      {tab === 'results' && (
-      <div className="space-y-5">
-      {/* ────────── While pending: animated progress card */}
-      {r && isPending(r) && (
-        <RunRunningCard
-          runId={runId}
-          status={r.status as 'queued' | 'running'}
-          startedAt={r.started_at ?? r.created_at}
-        />
-      )}
-
-      {/* ────────── Live worker load — per-trial status grid + ETA.
-           Renders while trials are in flight AND after they finish so
-           the user has a summary of per-trial timings. */}
-      {runId && <WorkerLoadCard runId={runId} runIsTerminal={!!r && !isPending(r)} />}
-
-      {/* ────────── Live training chart — per-trial primary metric
-           as the engine emits ``model.created`` events. */}
-      {runId && <TrainingChart runId={runId} />}
-
-      {/* ────────── Trials / leaderboard — succeeded runs */}
-      {r?.status === 'succeeded' && runId && (
-        <TrialsCard
-          runId={runId}
-          onActionSubmitted={() => setLogOpen(true)}
-        />
-      )}
-
-      </div>
-      )}
-
-      {tab === 'insights' && (
-      <div className="space-y-5">
-      {r?.status === 'succeeded' && runId && <RunExplainerCard runId={runId} />}
-      {r?.status === 'failed' && runId && <FailureDebuggerCard runId={runId} />}
-      </div>
-      )}
-
-      {/* ────────── Snapshot */}
-      {tab === 'request' && (
-      <section>
-        <h2 className="h-section">Request snapshot</h2>
-        <p className="text-xs text-ink-500 mb-3">
-          Frozen copy of every parameter the engine received when this run was
-          submitted. Use it to reproduce the result.
-        </p>
-        {snapshotEntries.length === 0 ? (
-          <p className="text-sm text-ink-500">Snapshot not available.</p>
-        ) : (
-          <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
-            {snapshotEntries.map(([k, v]) => (
-              <div
-                key={k}
-                className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm"
-              >
-                <dt className="text-ink-500 font-mono text-xs col-span-1 truncate">
-                  {k}
-                </dt>
-                <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
-                  {v == null
-                    ? <span className="text-ink-400">—</span>
-                    : typeof v === 'object'
-                      ? JSON.stringify(v)
-                      : String(v)}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        {tab === 'results' && (
+        <div className="space-y-5">
+        {/* ────────── While pending: animated progress card */}
+        {r && isPending(r) && (
+          <RunRunningCard
+            runId={runId}
+            status={r.status as 'queued' | 'running'}
+            startedAt={r.started_at ?? r.created_at}
+          />
         )}
-      </section>
-      )}
 
-      {/* ────────── Promoted pipelines (when any) — sits below the
-          request snapshot since it's a downstream artifact, not part of
-          the run's own state. */}
-      {tab === 'promoted' && r?.status === 'succeeded' && r.workspace_id && (
-        <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
-      )}
+        {/* ────────── Live worker load — per-trial status grid + ETA.
+             Renders while trials are in flight AND after they finish so
+             the user has a summary of per-trial timings. */}
+        {runId && <WorkerLoadCard runId={runId} runIsTerminal={!!r && !isPending(r)} />}
+
+        {/* ────────── Live training chart — per-trial primary metric
+             as the engine emits ``model.created`` events. */}
+        {runId && <TrainingChart runId={runId} />}
+
+        {/* ────────── Trials / leaderboard — succeeded runs */}
+        {r?.status === 'succeeded' && runId && (
+          <TrialsCard
+            runId={runId}
+            onActionSubmitted={() => setLogOpen(true)}
+          />
+        )}
+
+        </div>
+        )}
+
+        {tab === 'insights' && (
+        <div className="space-y-5">
+        {r?.status === 'succeeded' && runId && <RunExplainerCard runId={runId} />}
+        {r?.status === 'failed' && runId && <FailureDebuggerCard runId={runId} />}
+        </div>
+        )}
+
+        {/* ────────── Snapshot */}
+        {tab === 'request' && (
+        <section>
+          <h2 className="h-section">Request snapshot</h2>
+          <p className="text-xs text-ink-500 mb-3">
+            Frozen copy of every parameter the engine received when this run was
+            submitted. Use it to reproduce the result.
+          </p>
+          {snapshotEntries.length === 0 ? (
+            <p className="text-sm text-ink-500">Snapshot not available.</p>
+          ) : (
+            <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
+              {snapshotEntries.map(([k, v]) => (
+                <div
+                  key={k}
+                  className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm"
+                >
+                  <dt className="text-ink-500 font-mono text-xs col-span-1 truncate">
+                    {k}
+                  </dt>
+                  <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
+                    {v == null
+                      ? <span className="text-ink-400">—</span>
+                      : typeof v === 'object'
+                        ? JSON.stringify(v)
+                        : String(v)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+        )}
+
+        {/* ────────── Promoted pipelines (when any) — sits below the
+            request snapshot since it's a downstream artifact, not part of
+            the run's own state. */}
+        {tab === 'promoted' && r?.status === 'succeeded' && r.workspace_id && (
+          <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
+        )}
       </Tabs>
 
       {/* ────────── Event log drawer — slides in from the right. */}

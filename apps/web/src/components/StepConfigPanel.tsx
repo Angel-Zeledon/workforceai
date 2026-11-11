@@ -7,6 +7,7 @@
  * §2.4) by `applicable_dtypes`.
  */
 
+import { X } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
@@ -76,7 +77,7 @@ export function StepConfigPanel({
           onClick={onClose}
           className="h-6 w-6 rounded flex items-center justify-center text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 shrink-0"
         >
-          ×
+          <X size={14} aria-hidden />
         </button>
       </header>
 

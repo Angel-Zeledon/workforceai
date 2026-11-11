@@ -3,8 +3,8 @@
  *
  * Layout:
  *   - Breadcrumb + project header with primary "New experiment" CTA.
- *   - Data sources section (CSVs available to experiments here).
- *   - Experiments list.
+ *   - Tabs: Experiments (default, paginated) and Data sources (CSVs
+ *     available to experiments here).
  *
  * Data sources are workspace-scoped at the data layer, but conceptually
  * they "live" inside a project — uploads happen from this page so users
@@ -20,7 +20,7 @@ import { BackButton } from '@/components/BackButton';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination } from '@/components/ui/Pagination';
-import { paginate } from '@/components/ui/paginate';
+import { clampPage, paginate } from '@/components/ui/paginate';
 import type { RunStats } from '@/api/types';
 
 export function ProjectDetail() {
@@ -46,7 +46,8 @@ export function ProjectDetail() {
   });
 
   const [tab, setTab] = useState<'experiments' | 'data'>('experiments');
-  const [page, setPage] = useState(0);
+  const [rawPage, setPage] = useState(0);
+  const page = clampPage(rawPage, experiments.data?.length ?? 0);
 
   return (
     <div className="space-y-5">
@@ -123,93 +124,93 @@ export function ProjectDetail() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'experiments', label: 'Experiments', badge: experiments.data?.length ?? 0 },
+          { value: 'experiments', label: 'Experiments', badge: experiments.data?.length },
           { value: 'data', label: 'Data sources' },
         ]}
       >
-      {tab === 'data' && <DataSourcesSection workspaceId={wsId} />}
+        {tab === 'data' && <DataSourcesSection workspaceId={wsId} />}
 
-      {tab === 'experiments' && (
-      <section>
+        {tab === 'experiments' && (
+        <section>
 
-        {experiments.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
-        )}
-        {experiments.error && (
-          <div className="card text-sm text-danger-600">
-            {errorMessage(experiments.error)}
-          </div>
-        )}
-
-        {experiments.data && experiments.data.length === 0 && (
-          <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-            <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
-              <BeakerIcon />
+          {experiments.isLoading && (
+            <div className="card text-sm text-ink-500">Loading…</div>
+          )}
+          {experiments.error && (
+            <div className="card text-sm text-danger-600">
+              {errorMessage(experiments.error)}
             </div>
-            <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-              No experiments yet
-            </h3>
-            <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-              Pick a task, point it at a data source, and PyCaret runs the rest.
-            </p>
-            <Link
-              to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
-              className="btn-primary mt-5 inline-flex"
-            >
-              <PlusIcon />
-              Create your first experiment
-            </Link>
-          </div>
-        )}
+          )}
 
-        {experiments.data && experiments.data.length > 0 && (
-          <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
-            {paginate(experiments.data, page).map((e) => (
-              <li key={e.id}>
-                <Link
-                  to={`/workspaces/${wsId}/projects/${projectId}/experiments/${e.id}`}
-                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-ink-50 dark:hover:bg-ink-950/40 transition-colors"
-                >
-                  <div className="min-w-0 flex items-center gap-3">
-                    <span className="h-8 w-8 rounded-md bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center shrink-0">
-                      <BeakerIcon />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
-                        {e.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-ink-500 truncate">
-                        <span className="pill-neutral mr-1.5">{e.task}</span>
-                        {e.target && (
-                          <>
-                            target:{' '}
-                            <span className="font-mono">{e.target}</span>
-                          </>
-                        )}
-                      </p>
+          {experiments.data && experiments.data.length === 0 && (
+            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
+              <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
+                <BeakerIcon />
+              </div>
+              <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+                No experiments yet
+              </h3>
+              <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
+                Pick a task, point it at a data source, and PyCaret runs the rest.
+              </p>
+              <Link
+                to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
+                className="btn-primary mt-5 inline-flex"
+              >
+                <PlusIcon />
+                Create your first experiment
+              </Link>
+            </div>
+          )}
+
+          {experiments.data && experiments.data.length > 0 && (
+            <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
+              {paginate(experiments.data, page).map((e) => (
+                <li key={e.id}>
+                  <Link
+                    to={`/workspaces/${wsId}/projects/${projectId}/experiments/${e.id}`}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-ink-50 dark:hover:bg-ink-950/40 transition-colors"
+                  >
+                    <div className="min-w-0 flex items-center gap-3">
+                      <span className="h-8 w-8 rounded-md bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center shrink-0">
+                        <BeakerIcon />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
+                          {e.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-500 truncate">
+                          <span className="pill-neutral mr-1.5">{e.task}</span>
+                          {e.target && (
+                            <>
+                              target:{' '}
+                              <span className="font-mono">{e.target}</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <RunStatsChip stats={e.run_stats} />
-                    <span className="text-xs text-ink-400 tabular-nums">
-                      {new Date(e.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <RunStatsChip stats={e.run_stats} />
+                      <span className="text-xs text-ink-400 tabular-nums">
+                        {new Date(e.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {experiments.data && (
+            <Pagination
+              page={page}
+              total={experiments.data.length}
+              onPage={setPage}
+              className="mt-2"
+            />
+          )}
+        </section>
         )}
-        {experiments.data && (
-          <Pagination
-            page={page}
-            total={experiments.data.length}
-            onPage={setPage}
-            className="mt-2"
-          />
-        )}
-      </section>
-      )}
       </Tabs>
     </div>
   );

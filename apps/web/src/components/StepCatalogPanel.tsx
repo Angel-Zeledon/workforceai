@@ -57,17 +57,22 @@ export function StepCatalogPanel({
 
   const searching = search.trim().length > 0;
   const firstCategory = catalog[0]?.category;
+  // While searching every matching category is open (manual toggles are
+  // ignored); otherwise only the first is open unless the user toggled it.
   const isOpen = (category: string) => {
-    const def = searching || category === firstCategory;
+    if (searching) return true;
+    const def = category === firstCategory;
     return toggled.has(category) ? !def : def;
   };
-  const toggle = (category: string) =>
+  const toggle = (category: string) => {
+    if (searching) return;
     setToggled((prev) => {
       const next = new Set(prev);
       if (next.has(category)) next.delete(category);
       else next.add(category);
       return next;
     });
+  };
 
   return (
     <aside
@@ -79,7 +84,10 @@ export function StepCatalogPanel({
           className="input text-sm"
           placeholder="Search steps…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setToggled(new Set());
+          }}
           aria-label="Search steps"
         />
       </div>
@@ -116,7 +124,7 @@ export function StepCatalogPanel({
                         e.dataTransfer.effectAllowed = 'copy';
                       }}
                       title={card.description}
-                      className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ink-50 dark:hover:bg-ink-800/60 cursor-grab active:cursor-grabbing"
+                      className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ink-50 dark:hover:bg-ink-800/60 cursor-grab active:cursor-grabbing"
                     >
                       <span
                         className={`h-6 w-6 rounded flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconFg}`}

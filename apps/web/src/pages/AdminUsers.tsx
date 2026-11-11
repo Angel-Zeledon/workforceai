@@ -13,16 +13,17 @@ import { useAuthStore } from '@/state/auth';
 import { BackupRestoreCard } from '@/components/BackupRestoreCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { paginate } from '@/components/ui/paginate';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function AdminUsers() {
   const me = useAuthStore((s) => s.user);
-  const [page, setPage] = useState(0);
+  const [rawPage, setPage] = useState(0);
   const qc = useQueryClient();
   const { data, isPending, error } = useQuery({
     queryKey: ['admin', 'users'],
     queryFn: () => adminApi.listUsers({ limit: 200 }),
   });
+  const page = clampPage(rawPage, data?.items.length ?? 0);
 
   const patch = useMutation({
     mutationFn: (vars: {

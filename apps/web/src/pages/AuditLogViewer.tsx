@@ -16,7 +16,7 @@ import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { Pagination } from '@/components/ui/Pagination';
-import { paginate } from '@/components/ui/paginate';
+import { clampPage, paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
 
 export function AuditLogViewer() {
@@ -25,7 +25,7 @@ export function AuditLogViewer() {
   const [targetType, setTargetType] = useState('');
   const [limit, setLimit] = useState(100);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
+  const [rawPage, setPage] = useState(0);
   useEffect(() => setPage(0), [action, targetType, limit]);
 
   const filters = useMemo(
@@ -42,6 +42,7 @@ export function AuditLogViewer() {
     queryFn: () => auditApi.listAdmin(filters),
     enabled: !!me?.is_superuser,
   });
+  const page = clampPage(rawPage, rows.data?.length ?? 0, 25);
 
   if (me && !me.is_superuser) {
     return (

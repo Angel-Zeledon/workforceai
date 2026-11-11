@@ -91,7 +91,7 @@ export function AlgorithmsStep({
               {err.message}
             </p>
           )}
-          <div className="sticky bottom-0 flex justify-end gap-2 bg-[#f7f7f8] py-2 dark:bg-ink-950">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
             <Button variant="secondary" onClick={onCancel} disabled={training}>
               Cancel
             </Button>

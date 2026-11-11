@@ -12,7 +12,7 @@ import { deploymentsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { paginate } from '@/components/ui/paginate';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const STATUS_PILL: Record<string, 'success' | 'warn' | 'neutral'> = {
   active: 'success',
@@ -22,7 +22,7 @@ const STATUS_PILL: Record<string, 'success' | 'warn' | 'neutral'> = {
 
 export function Deployments() {
   const { wsId = '' } = useParams<{ wsId: string }>();
-  const [page, setPage] = useState(0);
+  const [rawPage, setPage] = useState(0);
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -36,6 +36,7 @@ export function Deployments() {
     // Latency metrics update on every /predict; a 5 s poll keeps them alive-ish.
     refetchInterval: 5000,
   });
+  const page = clampPage(rawPage, deployments.data?.length ?? 0);
 
   return (
     <div className="space-y-5">

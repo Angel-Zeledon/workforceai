@@ -13,14 +13,14 @@ import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
-import { paginate } from '@/components/ui/paginate';
+import { clampPage, paginate } from '@/components/ui/paginate';
 import { registryApi } from '@/api/endpoints';
 
 export function RegisteredModels() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
-  const [page, setPage] = useState(0);
+  const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -29,6 +29,7 @@ export function RegisteredModels() {
     queryFn: () => registryApi.list(wsId),
     enabled: !!wsId,
   });
+  const page = clampPage(rawPage, list.data?.length ?? 0);
 
   const create = useMutation({
     mutationFn: () =>

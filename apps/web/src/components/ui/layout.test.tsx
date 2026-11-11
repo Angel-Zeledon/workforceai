@@ -64,3 +64,13 @@ describe('<Pagination>', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('clampPage', () => {
+  it('clamps into range when a list shrinks', async () => {
+    const { clampPage } = await import('./paginate');
+    expect(clampPage(3, 45)).toBe(2);
+    expect(clampPage(5, 0)).toBe(0);
+    expect(clampPage(-1, 45)).toBe(0);
+    expect(clampPage(1, 45)).toBe(1);
+  });
+});

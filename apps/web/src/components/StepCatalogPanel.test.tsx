@@ -48,6 +48,20 @@ describe('<StepCatalogPanel>', () => {
     expect(screen.queryByText('Standard scaler')).not.toBeInTheDocument();
   });
 
+  it('toggled categories do not invert when search starts and clears', async () => {
+    render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
+    // Collapse the default-open first category, then search and clear.
+    await userEvent.click(screen.getByRole('button', { name: /scaling/i }));
+    expect(screen.queryByText('Standard scaler')).not.toBeInTheDocument();
+    const box = screen.getByLabelText(/search steps/i);
+    await userEvent.type(box, 'scal');
+    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    await userEvent.clear(box);
+    // Back to defaults: first category open, others closed.
+    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.queryByText('One-hot encoding')).not.toBeInTheDocument();
+  });
+
   it('search expands matching categories', async () => {
     render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
     await userEvent.type(screen.getByLabelText(/search steps/i), 'categorical');

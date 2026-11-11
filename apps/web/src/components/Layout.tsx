@@ -143,7 +143,7 @@ export function Layout() {
   const [closedGroups, toggleGroup] = useClosedGroups();
 
   return (
-    <div className="min-h-screen flex bg-[#f7f7f8] dark:bg-ink-950">
+    <div className="min-h-screen flex bg-canvas dark:bg-ink-950">
       {/* ─── Sidebar ─────────────────────────────────────────────── */}
       {/* h-screen sticky top-0 keeps the sidebar exactly viewport-high so the
           bottom-pinned user menu never scrolls away with long pages. */}
@@ -320,6 +320,8 @@ export function Layout() {
 interface Destination {
   to: string;
   exact?: boolean;
+  /** Path prefix that must not count as active (a sibling owns it). */
+  excludePrefix?: string;
   icon: LucideIcon;
   label: string;
 }
@@ -389,7 +391,12 @@ function buildNavGroups(
           icon: Puzzle,
           label: 'Integrations',
         },
-        { to: `/workspaces/${ws}/admin`, exact: true, icon: Settings, label: 'Settings' },
+        {
+          to: `/workspaces/${ws}/admin`,
+          excludePrefix: `/workspaces/${ws}/admin/integrations`,
+          icon: Settings,
+          label: 'Settings',
+        },
       ]
     : [];
   workspace.push({ to: '/account/api-keys', icon: Key, label: 'API keys' });
@@ -694,6 +701,38 @@ function UserMenu({
 
 // ─── Sidebar primitives ────────────────────────────────────────────
 
+/**
+ * NavLink that honours `excludePrefix`: when the current path is inside the
+ * excluded prefix the link is neither styled nor announced as current
+ * (NavLink alone would still set aria-current).
+ */
+function DestLink({
+  d,
+  className,
+  children,
+  ...rest
+}: {
+  d: { to: string; exact?: boolean; excludePrefix?: string };
+  className: (state: { isActive: boolean }) => string;
+  children: ReactNode;
+  title?: string;
+  'aria-label'?: string;
+}) {
+  const { pathname } = useLocation();
+  if (d.excludePrefix && pathname.startsWith(d.excludePrefix)) {
+    return (
+      <Link to={d.to} className={className({ isActive: false })} {...rest}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <NavLink to={d.to} end={d.exact} className={className} {...rest}>
+      {children}
+    </NavLink>
+  );
+}
+
 const NAV_ITEM_CLASS = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2.5 rounded-[10px] px-2.5 py-[7px] text-[13.5px] font-medium transition-colors ${FOCUS_RING} ${
     isActive
@@ -728,10 +767,10 @@ function SidebarGroup({
         <ul id={panelId} className="space-y-0.5">
           {group.items.map((d) => (
             <li key={d.to}>
-              <NavLink to={d.to} end={d.exact} className={NAV_ITEM_CLASS}>
+              <DestLink d={d} className={NAV_ITEM_CLASS}>
                 <d.icon size={17} strokeWidth={1.75} aria-hidden className="shrink-0" />
                 <span className="truncate">{d.label}</span>
-              </NavLink>
+              </DestLink>
             </li>
           ))}
         </ul>
@@ -757,30 +796,31 @@ function RailGroup({ children, last = false }: { children: ReactNode; last?: boo
 function RailLink({
   to,
   exact = false,
+  excludePrefix,
   icon: Icon,
   label,
 }: {
   to: string;
   exact?: boolean;
+  excludePrefix?: string;
   icon: LucideIcon;
   label: string;
 }) {
   return (
-    <NavLink
-      to={to}
-      end={exact}
+    <DestLink
+      d={{ to, exact, excludePrefix }}
       title={label}
       aria-label={label}
-      className={({ isActive }) =>
-        `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${FOCUS_RING} ${
+      className={({ isActive }) => {
+        return `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${FOCUS_RING} ${
           isActive
             ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
             : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50'
-        }`
-      }
+        }`;
+      }}
     >
       <Icon size={18} strokeWidth={1.75} aria-hidden />
-    </NavLink>
+    </DestLink>
   );
 }
 
@@ -876,10 +916,10 @@ function MobileDrawer({
               </div>
               <div className="space-y-0.5">
                 {g.items.map((d) => (
-                  <NavLink key={d.to} to={d.to} end={d.exact} className={NAV_ITEM_CLASS}>
+                  <DestLink key={d.to} d={d} className={NAV_ITEM_CLASS}>
                     <d.icon size={18} strokeWidth={1.75} aria-hidden />
                     <span className="truncate">{d.label}</span>
-                  </NavLink>
+                  </DestLink>
                 ))}
               </div>
             </div>
