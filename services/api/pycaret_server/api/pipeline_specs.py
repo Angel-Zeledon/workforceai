@@ -114,8 +114,12 @@ def validate_steps_on_dataset(
     dataset_id: str,
     steps: list[dict[str, Any]],
     target_column: str | None,
+    *,
+    check_steps: bool = True,
 ) -> None:
     """Re-validate ``steps`` (and the target) against another dataset.
+
+    With ``check_steps=False`` only the dataset and the target are checked.
 
     Raises ``HTTPException`` 404 if the dataset is not in the project's
     workspace, 422 when a column reference or the target does not exist.
@@ -132,6 +136,8 @@ def validate_steps_on_dataset(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"target column {target_column!r} does not exist in the selected dataset",
         )
+    if not check_steps:
+        return
     dtypes = {
         c["name"]: kind
         for c in columns
@@ -169,6 +175,7 @@ def create_spec_family(
     steps: list[dict[str, Any]],
     model_selection: dict[str, Any],
     validate_columns: bool = True,
+    validate_target: bool = True,
 ) -> PipelineSpec:
     """Create a new family (v1) with its own backing experiment.
 
@@ -190,8 +197,15 @@ def create_spec_family(
             "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
         )
     validate_model_selection(task, model_selection)
-    if dataset_id is not None and validate_columns:
-        validate_steps_on_dataset(db, project, dataset_id, steps, target_column)
+    if dataset_id is not None and (validate_columns or validate_target):
+        validate_steps_on_dataset(
+            db,
+            project,
+            dataset_id,
+            steps,
+            target_column if validate_target else None,
+            check_steps=validate_columns,
+        )
     experiment = Experiment(
         project_id=project.id,
         name=_unique_experiment_name(db, project.id, name),
@@ -264,11 +278,29 @@ def create_pipeline_spec(
 
     validate_model_selection(payload.task, payload.model_selection)
 
+    # A *live* pipeline with this name is a clean 409; a soft-deleted one must
+    # not block reuse of its name (its backing experiment name is taken, which
+    # _unique_experiment_name works around).
+    clash = db.scalar(
+        select(PipelineSpec.id)
+        .join(Experiment, Experiment.id == PipelineSpec.experiment_id)
+        .where(
+            Experiment.project_id == project_id,
+            PipelineSpec.name == payload.name,
+            PipelineSpec.deleted_at.is_(None),
+        )
+        .limit(1)
+    )
+    if clash is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"a pipeline named {payload.name!r} already exists"
+        )
+
     # Reuse the existing Experiment-creation path as the backing container
     # (Run.experiment_id is NOT NULL, so every PipelineSpec needs one).
     experiment = Experiment(
         project_id=project_id,
-        name=f"pipeline-studio:{payload.name}",
+        name=_unique_experiment_name(db, project_id, payload.name),
         task=payload.task,
         target=payload.target_column,
         setup_params={},
@@ -495,7 +527,7 @@ def clone_pipeline_spec(
     The copy keeps the source's task, steps and model selection. When
     ``dataset_id`` differs from the source's, the steps' column references
     and the target column are re-validated against that dataset (422 on a
-    missing column).
+    missing column). An explicit ``target_column`` is validated either way.
     """
     spec, exp, proj = _live_spec(db, spec_id, user)
     retargeted = payload.dataset_id is not None and payload.dataset_id != spec.dataset_id
@@ -511,8 +543,10 @@ def clone_pipeline_spec(
         dataset_id=dataset_id,
         steps=list(spec.steps_json or []),
         model_selection=dict(spec.model_selection_json or {}),
-        # Same dataset as the source: it was already valid there.
+        # Same dataset as the source: its steps were already valid there, but
+        # an explicit target override is always checked.
         validate_columns=retargeted,
+        validate_target=retargeted or payload.target_column is not None,
     )
     return _serialize_one(db, new)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pycaret.core.tasks import TaskType
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -55,6 +56,21 @@ def _workspace(db: Session, workspace_id: str, user: CurrentUser) -> Workspace:
     return ws
 
 
+def _check_supported_task(task: str) -> None:
+    try:
+        parsed = TaskType(task)
+    except ValueError as e:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"invalid task {task!r}; must be one of {[t.value for t in TaskType]}",
+        ) from e
+    if parsed == TaskType.TIME_SERIES:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
+        )
+
+
 def _template(db: Session, template_id: str, user: CurrentUser) -> PipelineTemplate:
     t = db.get(PipelineTemplate, template_id)
     if t is None:
@@ -93,6 +109,7 @@ def create_pipeline_template(
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineTemplateResponse:
     _workspace(db, workspace_id, user)
+    _check_supported_task(payload.task)
     validate_model_selection(payload.task, payload.model_selection)
     t = PipelineTemplate(
         workspace_id=workspace_id,
@@ -172,12 +189,22 @@ def create_pipeline_from_template(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     if project.workspace_id != t.workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    task = payload.task or t.task
+    if (
+        payload.dataset_id is not None
+        and task in (TaskType.CLASSIFICATION.value, TaskType.REGRESSION.value)
+        and not (payload.target_column or "").strip()
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"target_column is required for {task} when a dataset is given",
+        )
     spec = create_spec_family(
         db,
         user,
         project,
         name=payload.name.strip() or t.name,
-        task=payload.task or t.task,
+        task=task,
         target_column=payload.target_column,
         dataset_id=payload.dataset_id,
         steps=list(t.steps_json or []),
