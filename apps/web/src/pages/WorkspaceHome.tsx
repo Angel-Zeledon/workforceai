@@ -199,7 +199,7 @@ export function WorkspaceHome() {
               icon={Play}
               title="No runs yet"
               description="Train algorithms on a dataset and your runs will show up here."
-              action={{ label: 'Open datasets', to: `/workspaces/${wsId}/datasets` }}
+              action={{ label: 'Start a pipeline', to: `/workspaces/${wsId}` }}
             />
           ) : (
             <ul className="-mx-2">

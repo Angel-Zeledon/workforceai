@@ -1460,6 +1460,22 @@ export const sampleDatasetsApi = {
       .then((r) => r.data),
 };
 
+export interface OnboardingProgress {
+  datasets: number;
+  pipelines: number;
+  runs: number;
+  succeeded_run_id: string | null;
+  first_project_id: string | null;
+  first_pipeline_spec_id: string | null;
+}
+
+export const onboardingApi = {
+  get: (workspace_id: string) =>
+    api
+      .get<OnboardingProgress>(`/workspaces/${workspace_id}/onboarding`)
+      .then((r) => r.data),
+};
+
 export interface QuickstartSampleResult {
   project_id: string;
   project_name: string;

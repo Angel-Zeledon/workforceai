@@ -128,3 +128,214 @@ def test_quickstart_unknown_sample_404(client: TestClient, bundled) -> None:
         headers=headers,
     )
     assert r.status_code == 404
+
+
+# ───────────────────────────────────────── rollback, races, access
+
+
+def _row_counts() -> dict[str, int]:
+    from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        return {
+            m.__name__: db.scalar(select(func.count()).select_from(m))
+            for m in (DataSource, Dataset, Project, Experiment, PipelineSpec)
+        }
+
+
+def _outsider_headers(client: TestClient) -> dict:
+    from pycaret_server.auth.passwords import hash_password
+    from pycaret_server.db import User, get_session
+
+    s = get_session()
+    try:
+        s.add(
+            User(
+                email="outsider@example.com",
+                display_name="Outsider",
+                password_hash=hash_password("outsiderpassword"),
+                is_active=True,
+            )
+        )
+        s.commit()
+    finally:
+        s.close()
+    tok = client.post(
+        "/api/v1/auth/login",
+        json={"email": "outsider@example.com", "password": "outsiderpassword"},
+    ).json()
+    return {"Authorization": f"Bearer {tok['access_token']}"}
+
+
+def test_quickstart_created_rows_and_steps(client: TestClient, bundled) -> None:
+    from pycaret_server.db import Dataset, Experiment, PipelineSpec
+    from pycaret_server.db import session as sess_mod
+
+    headers, ws = _auth(client)
+    body = client.post(
+        f"/api/v1/workspaces/{ws}/quickstart/sample",
+        json={"sample_name": "tiny"},
+        headers=headers,
+    ).json()
+    assert body["project_name"] == "Sample - tiny"
+    with sess_mod.session_factory() as db:
+        spec = db.get(PipelineSpec, body["pipeline_spec_id"])
+        assert spec.steps_json == []
+        assert spec.model_selection_json == {"mode": "single", "model_id": "lr"}
+        exp = db.get(Experiment, spec.experiment_id)
+        assert (exp.task, exp.target) == ("classification", "b")
+        ds = db.get(Dataset, body["dataset_id"])
+        assert ds.row_count == 3
+        assert [c["name"] for c in ds.schema_json["columns"]] == ["a", "b"]
+
+
+def test_quickstart_mid_transaction_failure_leaves_nothing(
+    client: TestClient, bundled, monkeypatch
+) -> None:
+    from pycaret_server.api import sample_data
+
+    class _Boom:
+        @staticmethod
+        def uuid4():
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(sample_data, "uuid", _Boom)
+    headers, ws = _auth(client)
+    with pytest.raises(RuntimeError):
+        client.post(
+            f"/api/v1/workspaces/{ws}/quickstart/sample",
+            json={"sample_name": "tiny"},
+            headers=headers,
+        )
+    assert _row_counts() == {
+        "DataSource": 0,
+        "Dataset": 0,
+        "Project": 0,
+        "Experiment": 0,
+        "PipelineSpec": 0,
+    }
+
+
+def test_quickstart_retries_once_on_name_race(client: TestClient, bundled, monkeypatch) -> None:
+    from pycaret_server.api import sample_data
+
+    headers, ws = _auth(client)
+    url = f"/api/v1/workspaces/{ws}/quickstart/sample"
+    assert client.post(url, json={"sample_name": "tiny"}, headers=headers).status_code == 201
+
+    real = sample_data._unique_project_name
+    calls = {"n": 0}
+
+    def racy(db, workspace_id, base):
+        calls["n"] += 1
+        # First call "loses the race": hands back the already-taken name.
+        return base if calls["n"] == 1 else real(db, workspace_id, base)
+
+    monkeypatch.setattr(sample_data, "_unique_project_name", racy)
+    r = client.post(url, json={"sample_name": "tiny"}, headers=headers)
+    assert r.status_code == 201, r.text
+    assert r.json()["project_name"] == "Sample - tiny (2)"
+    assert calls["n"] == 2
+
+
+def test_quickstart_name_race_gives_409_after_one_retry(
+    client: TestClient, bundled, monkeypatch
+) -> None:
+    from pycaret_server.api import sample_data
+
+    headers, ws = _auth(client)
+    url = f"/api/v1/workspaces/{ws}/quickstart/sample"
+    client.post(url, json={"sample_name": "tiny"}, headers=headers)
+    before = _row_counts()
+    monkeypatch.setattr(sample_data, "_unique_project_name", lambda db, w, base: base)
+    r = client.post(url, json={"sample_name": "tiny"}, headers=headers)
+    assert r.status_code == 409
+    assert "try again" in r.json()["detail"]
+    assert _row_counts() == before
+
+
+def test_quickstart_non_member_403_and_unknown_workspace_404(client: TestClient, bundled) -> None:
+    headers, ws = _auth(client)
+    other = _outsider_headers(client)
+    url = f"/api/v1/workspaces/{ws}/quickstart/sample"
+    assert client.post(url, json={"sample_name": "tiny"}, headers=other).status_code == 403
+    r = client.post(
+        "/api/v1/workspaces/nope/quickstart/sample",
+        json={"sample_name": "tiny"},
+        headers=headers,
+    )
+    assert r.status_code == 404
+
+
+def test_quickstart_unreadable_csv_header_fails_clearly(
+    client: TestClient, bundled, monkeypatch
+) -> None:
+    from pycaret_server.api import sample_data
+
+    real_open = Path.open
+
+    def flaky(self, *a, **k):
+        if self.name == "tiny.csv" and "r" in (a[0] if a else k.get("mode", "r")) and not a[1:]:
+            raise OSError("disk gone")
+        return real_open(self, *a, **k)
+
+    headers, ws = _auth(client)
+    monkeypatch.setattr(sample_data.Path, "open", flaky)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/quickstart/sample",
+        json={"sample_name": "tiny"},
+        headers=headers,
+    )
+    assert r.status_code == 500
+    assert "tiny" in r.json()["detail"]
+
+
+# ───────────────────────────────────────── onboarding
+
+
+def test_onboarding_counts_and_succeeded_run(client: TestClient, bundled) -> None:
+    from pycaret_server.db import PipelineSpec, Run
+    from pycaret_server.db import session as sess_mod
+
+    headers, ws = _auth(client)
+    url = f"/api/v1/workspaces/{ws}/onboarding"
+    assert client.get(url, headers=headers).json() == {
+        "datasets": 0,
+        "pipelines": 0,
+        "runs": 0,
+        "succeeded_run_id": None,
+        "first_project_id": None,
+        "first_pipeline_spec_id": None,
+    }
+    body = client.post(
+        f"/api/v1/workspaces/{ws}/quickstart/sample",
+        json={"sample_name": "tiny"},
+        headers=headers,
+    ).json()
+    assert client.get(url, headers=headers).json() == {
+        "datasets": 1,
+        "pipelines": 1,
+        "runs": 0,
+        "succeeded_run_id": None,
+        "first_project_id": body["project_id"],
+        "first_pipeline_spec_id": body["pipeline_spec_id"],
+    }
+    with sess_mod.session_factory() as db:
+        spec = db.get(PipelineSpec, body["pipeline_spec_id"])
+        uid = spec.created_by
+        db.add(Run(experiment_id=spec.experiment_id, status="running", created_by=uid))
+        ok = Run(experiment_id=spec.experiment_id, status="succeeded", created_by=uid)
+        db.add(ok)
+        db.commit()
+        ok_id = ok.id
+    out = client.get(url, headers=headers).json()
+    assert out["runs"] == 2
+    assert out["succeeded_run_id"] == ok_id
+
+
+def test_onboarding_non_member_403(client: TestClient, bundled) -> None:
+    _headers, ws = _auth(client)
+    other = _outsider_headers(client)
+    assert client.get(f"/api/v1/workspaces/{ws}/onboarding", headers=other).status_code == 403
+    assert client.get("/api/v1/workspaces/nope/onboarding", headers=_headers).status_code == 404

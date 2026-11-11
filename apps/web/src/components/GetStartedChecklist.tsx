@@ -10,14 +10,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Check, Database, GitBranch, LineChart, Play, Sparkles } from 'lucide-react';
 
 import { errorMessage } from '@/api/client';
-import {
-  dataSourcesApi,
-  experimentsApi,
-  pipelineSpecsApi,
-  projectsApi,
-  runsApi,
-  sampleDatasetsApi,
-} from '@/api/endpoints';
+import { onboardingApi, sampleDatasetsApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SampleDatasetsBrowserModal } from '@/components/SampleDatasetsBrowserModal';
@@ -32,64 +25,6 @@ function readDismissed(wsId: string): boolean {
   }
 }
 
-interface GetStartedProgress {
-  loading: boolean;
-  datasets: number;
-  pipelines: number;
-  runs: number;
-  succeededRunId: string | null;
-  firstProjectId: string | null;
-  firstSpecId: string | null;
-}
-
-/** Derive checklist progress from live data. */
-function useGetStartedProgress(wsId: string): GetStartedProgress {
-  const sources = useQuery({
-    queryKey: ['data-sources', wsId],
-    queryFn: () => dataSourcesApi.list(wsId),
-    enabled: !!wsId,
-  });
-  const projects = useQuery({
-    queryKey: ['projects', wsId],
-    queryFn: () => projectsApi.list(wsId),
-    enabled: !!wsId,
-  });
-  const projectIds = (projects.data ?? []).map((p) => p.id);
-  const specs = useQuery({
-    queryKey: ['get-started', 'specs', wsId, projectIds.join(',')],
-    queryFn: async () =>
-      (
-        await Promise.all(
-          projectIds.map((id) => pipelineSpecsApi.listForProject(id).catch(() => [])),
-        )
-      ).flat(),
-    enabled: projects.data !== undefined,
-  });
-  const runs = useQuery({
-    queryKey: ['get-started', 'runs', wsId, projectIds.join(',')],
-    queryFn: async () => {
-      const exps = (
-        await Promise.all(projectIds.map((id) => experimentsApi.list(id).catch(() => [])))
-      ).flat();
-      return (
-        await Promise.all(exps.map((e) => runsApi.listForExperiment(e.id).catch(() => [])))
-      ).flat();
-    },
-    enabled: projects.data !== undefined,
-  });
-
-  const succeeded = (runs.data ?? []).find((r) => r.status === 'succeeded');
-  return {
-    loading: sources.isLoading || projects.isLoading || specs.isLoading || runs.isLoading,
-    datasets: sources.data?.length ?? 0,
-    pipelines: specs.data?.length ?? 0,
-    runs: runs.data?.length ?? 0,
-    succeededRunId: succeeded?.id ?? null,
-    firstProjectId: projects.data?.[0]?.id ?? null,
-    firstSpecId: specs.data?.[0]?.id ?? null,
-  };
-}
-
 interface Step {
   key: string;
   title: string;
@@ -100,10 +35,15 @@ interface Step {
 }
 
 export function GetStartedChecklist({ wsId }: { wsId: string }) {
-  const progress = useGetStartedProgress(wsId);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [dismissed, setDismissed] = useState(() => readDismissed(wsId));
+  const onboarding = useQuery({
+    queryKey: ['onboarding', wsId],
+    queryFn: () => onboardingApi.get(wsId),
+    enabled: !!wsId && !dismissed,
+  });
+  const progress = onboarding.data;
   const [browseOpen, setBrowseOpen] = useState(false);
 
   const sample = useMutation({
@@ -116,13 +56,26 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
     },
   });
 
-  if (progress.loading || dismissed) return null;
+  if (dismissed) return null;
+  if (onboarding.isError) {
+    return (
+      <Card header="Get started">
+        <p role="alert" className="text-sm text-danger-600">
+          Could not load your progress: {errorMessage(onboarding.error)}
+        </p>
+        <div className="mt-2">
+          <Button onClick={() => void onboarding.refetch()}>Retry</Button>
+        </div>
+      </Card>
+    );
+  }
+  if (!progress) return null;
 
-  const projectBase = progress.firstProjectId
-    ? `/workspaces/${wsId}/projects/${progress.firstProjectId}`
+  const projectBase = progress.first_project_id
+    ? `/workspaces/${wsId}/projects/${progress.first_project_id}`
     : `/workspaces/${wsId}`;
-  const studio = progress.firstSpecId
-    ? `${projectBase}/pipeline-studio/${progress.firstSpecId}`
+  const studio = progress.first_pipeline_spec_id
+    ? `${projectBase}/pipeline-studio/${progress.first_pipeline_spec_id}`
     : `${projectBase}/pipeline-studio`;
 
   const steps: Step[] = [
@@ -154,8 +107,8 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
       key: 'review',
       title: 'Review results',
       hint: 'Compare models and metrics.',
-      done: progress.succeededRunId !== null,
-      to: progress.succeededRunId ? `/runs/${progress.succeededRunId}/results` : studio,
+      done: progress.succeeded_run_id !== null,
+      to: progress.succeeded_run_id ? `/runs/${progress.succeeded_run_id}/results` : studio,
       icon: LineChart,
     },
   ];
@@ -220,7 +173,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
         ))}
       </ol>
 
-      {progress.datasets === 0 ? (
+      {progress.pipelines === 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#f1f1f3] pt-3 dark:border-ink-800">
           <Button
             variant="primary"
