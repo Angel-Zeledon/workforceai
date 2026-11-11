@@ -42,6 +42,20 @@ class UserResponse(BaseModel):
     is_active: bool
     is_superuser: bool
     created_at: datetime
+    terms_accepted_at: datetime | None = None
+    terms_version: str | None = None
+
+
+class AuthConfigResponse(BaseModel):
+    allow_public_signup: bool
+    terms_version: str
+
+
+class SignupRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=256)
+    display_name: str | None = Field(default=None, max_length=128)
+    accept_terms: bool
 
 
 # ---------------------------------------------------------------- workspaces

@@ -41,6 +41,7 @@ services:
       PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:-dev-only-jwt-secret-CHANGE-IN-PROD}
       PYCARET_ENVIRONMENT: ${PYCARET_ENVIRONMENT:-dev}
       PYCARET_DEBUG: ${PYCARET_DEBUG:-false}
+      PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-true}
       # PYCARET_SECRETS_KEY is intentionally NOT set here — the entrypoint
       # generates one on first run and persists it to /data/.secrets/fernet.key.
       # Override only if you want to share a key across replicas.
