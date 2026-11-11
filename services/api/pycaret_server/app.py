@@ -56,7 +56,7 @@ from pycaret_server.api import (
 )
 from pycaret_server.audit import AuditLogMiddleware
 from pycaret_server.config import get_settings
-from pycaret_server.db import Base, engine
+from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
 from pycaret_server.llm.router import reset_router as reset_llm_router
 from pycaret_server.runs.orchestrator import reset_orchestrator
@@ -78,6 +78,12 @@ async def _lifespan(app: FastAPI):
       `alembic upgrade head` is required so schema drift is never silent.
     """
     settings = get_settings()
+    # Resolve the engine at call time, not import time: a test module that
+    # imports this module before its fixture sets PYCARET_DATABASE_URL would
+    # otherwise leave us bound to the default engine / the wrong DB.
+    import importlib
+
+    engine = importlib.import_module("pycaret_server.db.session").engine
     ensure_schema(engine, dev_auto_migrate=settings.database_url.startswith("sqlite"))
     # Side-channel for tests + factory reuse: keep Base.metadata as a known-good
     # target in case an alternate runner wants to bypass Alembic entirely.
