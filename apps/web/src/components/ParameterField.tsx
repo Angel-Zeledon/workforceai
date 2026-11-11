@@ -1,6 +1,8 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ModelParameterCard } from '@/api/types';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
 import { Slider } from '@/components/ui/Slider';
 import { Switch } from '@/components/ui/Switch';
@@ -43,7 +45,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
   const clear = () => onChange({ set: false });
 
   const suffix = hintSuffix(param);
-  const description = [param.description, suffix].filter(Boolean).join(' · ');
+  const description = suffix;
   const bounded =
     (param.kind === 'int' || param.kind === 'float') &&
     param.minimum !== null &&
@@ -113,8 +115,13 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
 
   return (
     <div className="grid grid-cols-1 items-center gap-x-3.5 gap-y-[3px] py-2 sm:grid-cols-[150px_1fr]">
-      <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
-        {param.name}
+      <span className="flex items-center gap-1.5">
+        <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
+          {param.name}
+        </span>
+        <InfoTooltip label={`About ${param.name}`}>
+          <ParameterHelp param={param} />
+        </InfoTooltip>
       </span>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">{control}</div>
@@ -140,6 +147,51 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         </p>
       )}
     </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-2 first:mt-0">
+      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">
+        {title}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** Tooltip body: what it is, the allowed/suggested range, and what moving it does. */
+function ParameterHelp({ param }: { param: ModelParameterCard }) {
+  const what = param.long_description || param.description;
+  const suggested =
+    param.minimum !== null && param.maximum !== null
+      ? `Suggested search range ${param.minimum} – ${param.maximum}`
+      : null;
+  const rangeLines = [
+    param.valid_range ? `Allowed: ${param.valid_range}` : null,
+    suggested,
+    `Default: ${defaultLabel(param)}`,
+  ].filter((l): l is string => Boolean(l));
+  return (
+    <>
+      {what && <Section title="What it is">{what}</Section>}
+      <Section title="Range">
+        {rangeLines.map((l) => (
+          <div key={l}>{l}</div>
+        ))}
+      </Section>
+      {param.effect && (
+        <Section title="Effect">
+          <p>
+            <strong className="font-semibold">Increasing:</strong> {param.effect.increase}
+          </p>
+          <p className="mt-1">
+            <strong className="font-semibold">Decreasing:</strong> {param.effect.decrease}
+          </p>
+        </Section>
+      )}
+    </>
   );
 }
 

@@ -535,6 +535,9 @@ export interface ModelParameterCard {
   maximum: number | null;
   required: boolean;
   group: string;
+  long_description: string;
+  valid_range: string | null;
+  effect: { increase: string; decrease: string } | null;
 }
 
 export interface MetricCard {
