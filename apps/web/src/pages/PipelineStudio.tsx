@@ -36,7 +36,7 @@ import { BackButton } from '@/components/BackButton';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
-import { ModelSelectionPanel } from '@/components/ModelSelectionPanel';
+import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
@@ -251,6 +251,40 @@ export function PipelineStudio() {
     },
   });
 
+  /** Hook point for the training loading screen (a later task): called with
+   *  the id of the run "Train" just started. */
+  function onTrainStarted(runId: string) {
+    setExecutedRunId(runId);
+    qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
+  }
+
+  const trainAction = useMutation({
+    mutationFn: async (selection: ModelSelection) => {
+      if (!dataSourceId) {
+        throw new Error(
+          'Could not resolve the data source backing this pipeline’s dataset.',
+        );
+      }
+      const updated = await pipelineSpecsApi.update(specId, {
+        name: spec.data?.name,
+        steps,
+        model_selection: selection,
+      });
+      // The new version exists now: move to it right away so a retry after a
+      // failed execute does not fork another version from the old one.
+      qc.invalidateQueries({ queryKey: ['pipeline-specs'] });
+      nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${updated.id}`, {
+        replace: true,
+      });
+      const run = await pipelineSpecsApi.execute(updated.id, { data_source_id: dataSourceId });
+      return { updated, run };
+    },
+    onSuccess: ({ run }) => {
+      onTrainStarted(run.id);
+      setSelectedBlockId(null);
+    },
+  });
+
   /** Prefer the run this session launched; otherwise adopt whichever run
    *  of this pipeline's experiment is still in flight, so reopening the
    *  Studio mid-run still shows live status instead of a dead block. */
@@ -259,10 +293,16 @@ export function PipelineStudio() {
     (runs.data ?? []).find((r) => r.status === 'queued' || r.status === 'running')?.id ??
     null;
 
+  const latestRunId =
+    watchedRunId ??
+    [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id ??
+    null;
+
   const canExecute =
-    modelSelection.mode === 'compare'
+    (modelSelection.models?.length ?? 0) > 0 ||
+    (modelSelection.mode === 'compare'
       ? (modelSelection.include?.length ?? 0) > 0
-      : !!modelSelection.model_id;
+      : !!modelSelection.model_id);
 
   const errorsByStepId = useMemo(() => {
     const m: Record<string, string> = {};
@@ -358,6 +398,9 @@ export function PipelineStudio() {
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
+        {trainAction.error && selectedBlockId !== 'model' && (
+          <p className="error">{errorMessage(trainAction.error)}</p>
+        )}
         {!dataSourceId && (
           <p className="error">
             No data source backs this pipeline’s dataset anymore — it may have been deleted.
@@ -379,6 +422,22 @@ export function PipelineStudio() {
         )}
       </header>
 
+      {selectedBlockId === 'model' && experiment.data ? (
+        <AlgorithmsStep
+          key={spec.data.id}
+          task={experiment.data.task}
+          models={models.data ?? []}
+          modelSelection={modelSelection}
+          onTrain={(selection) => trainAction.mutate(selection)}
+          onCancel={() => {
+            trainAction.reset();
+            setSelectedBlockId(null);
+          }}
+          training={trainAction.isPending}
+          trainError={trainAction.error}
+          resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
+        />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 items-start">
         <StepCatalogPanel
           catalog={catalog.data ?? []}
@@ -409,15 +468,7 @@ export function PipelineStudio() {
         />
 
         <div className="xl:sticky xl:top-4">
-          {selectedBlockId === 'model' ? (
-            <ModelSelectionPanel
-              modelSelection={modelSelection}
-              models={models.data ?? []}
-              metrics={metrics.data ?? []}
-              onChange={setModelSelection}
-              onClose={() => setSelectedBlockId(null)}
-            />
-          ) : selectedStep ? (
+          {selectedStep ? (
             <StepConfigPanel
               step={selectedStep}
               card={catalogById.get(selectedStep.type)}
@@ -435,6 +486,7 @@ export function PipelineStudio() {
           )}
         </div>
       </div>
+      )}
 
       {/* ────────── Runs launched from this pipeline (any version) */}
       <section>
@@ -472,6 +524,10 @@ function summarizeModelSelection(
   sel: ModelSelection,
   models: { id: string; name: string }[],
 ): string {
+  if (sel.models && sel.models.length > 0) {
+    const n = sel.models.length;
+    return n === 1 ? (models.find((m) => m.id === sel.models![0]!.id)?.name ?? sel.models[0]!.id) : `Compare ${n} algorithms`;
+  }
   if (sel.mode === 'compare') {
     const n = sel.include?.length ?? 0;
     return n > 0 ? `Compare ${n} algorithm${n === 1 ? '' : 's'}` : 'Compare algorithms — none picked yet';
