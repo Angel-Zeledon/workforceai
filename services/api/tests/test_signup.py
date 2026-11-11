@@ -112,6 +112,45 @@ def test_signup_rejects_bad_input(client) -> None:
     assert client.post(url, json=_body(password="x" * 9)).status_code == 422
 
 
+@pytest.mark.parametrize("value", ["yes", "true", 1, 0, False, None])
+def test_signup_accept_terms_must_be_literal_true(client, value) -> None:
+    r = client.post("/api/v1/auth/signup", json=_body(accept_terms=value))
+    assert r.status_code == 422
+
+
+def test_signup_password_over_72_bytes_is_422_not_500(client) -> None:
+    pw = "é" * 60  # 60 chars, 120 UTF-8 bytes
+    r = client.post("/api/v1/auth/signup", json=_body(password=pw))
+    assert r.status_code == 422
+    assert "72 bytes" in r.text
+    ok = client.post("/api/v1/auth/signup", json=_body(password="é" * 36))  # exactly 72
+    assert ok.status_code == 201
+
+
+def test_signup_survives_workspace_name_race(client, monkeypatch) -> None:
+    from pycaret_server.api import auth as auth_mod
+
+    assert client.post("/api/v1/auth/signup", json=_body()).status_code == 201
+    real = auth_mod._personal_workspace_name
+    calls = {"n": 0}
+
+    def racy(db, display_name, email):
+        calls["n"] += 1
+        # First pick returns a name that is already taken (lost race); retries are real.
+        return "Ada's workspace" if calls["n"] == 1 else real(db, display_name, email)
+
+    monkeypatch.setattr(auth_mod, "_personal_workspace_name", racy)
+    r = client.post("/api/v1/auth/signup", json=_body(email="ada2@example.com"))
+    assert r.status_code == 201, r.text
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    names = [w["name"] for w in client.get("/api/v1/workspaces", headers=headers).json()]
+    assert (
+        len(names) == 1
+        and names[0].startswith("Ada's workspace ")
+        and names[0] != "Ada's workspace"
+    )
+
+
 def test_signup_duplicate_email_is_case_insensitive_409(client) -> None:
     assert client.post("/api/v1/auth/signup", json=_body()).status_code == 201
     a = client.post("/api/v1/auth/signup", json=_body(email="ada@example.com"))

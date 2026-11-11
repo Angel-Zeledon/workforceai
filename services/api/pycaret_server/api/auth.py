@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -62,6 +63,28 @@ def _personal_workspace_name(db: Session, display_name: str | None, email: str) 
     return name
 
 
+def _create_personal_workspace(
+    db: Session, display_name: str | None, email: str, user_id: str
+) -> Workspace:
+    """Insert the personal workspace, surviving a concurrent name collision.
+
+    The name pick is read-then-insert, so two sign-ups can race to the same
+    name; each attempt runs in a savepoint and retries with a random suffix.
+    """
+    name = _personal_workspace_name(db, display_name, email)
+    for _ in range(5):
+        workspace = Workspace(name=name, created_by=user_id)
+        try:
+            with db.begin_nested():
+                db.add(workspace)
+                db.flush()
+        except IntegrityError:
+            name = f"{_personal_workspace_name(db, display_name, email)} {secrets.token_hex(2)}"
+            continue
+        return workspace
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "could not allocate a workspace")
+
+
 @router.post("/signup", response_model=TokenPairResponse, status_code=status.HTTP_201_CREATED)
 def signup(
     payload: SignupRequest,
@@ -103,12 +126,7 @@ def signup(
         db.rollback()
         raise conflict from None
 
-    workspace = Workspace(
-        name=_personal_workspace_name(db, display_name, email),
-        created_by=user.id,
-    )
-    db.add(workspace)
-    db.flush()
+    workspace = _create_personal_workspace(db, display_name, email, user.id)
     db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="admin"))
 
     access_token = create_access_token(user_id=user.id, email=user.email, is_superuser=False)

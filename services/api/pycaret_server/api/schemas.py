@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 # ---------------------------------------------------------------- auth
 
@@ -55,7 +55,23 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=256)
     display_name: str | None = Field(default=None, max_length=128)
-    accept_terms: bool
+    # Consent record: must be the JSON literal ``true`` ("yes", 1, false -> 422).
+    accept_terms: Literal[True]
+
+    @field_validator("accept_terms", mode="before")
+    @classmethod
+    def _terms_is_json_true(cls, v: object) -> object:
+        # Literal[True] alone lets the integer 1 through (1 == True).
+        if v is not True:
+            raise ValueError("accept_terms must be the boolean true")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def _password_fits_bcrypt(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("password must be at most 72 bytes when UTF-8 encoded")
+        return v
 
 
 # ---------------------------------------------------------------- workspaces
