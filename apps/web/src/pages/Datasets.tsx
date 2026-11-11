@@ -11,7 +11,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Camera, RefreshCw } from 'lucide-react';
 import { BackButton } from '@/components/BackButton';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 
@@ -50,7 +53,7 @@ export function Datasets() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <BackButton />
           <h1 className="h-page mt-2">
@@ -61,20 +64,22 @@ export function Datasets() {
             <span className="pill-neutral">{dataSource.data?.kind}</span>
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-primary"
+        <Button
+          variant="primary"
+          icon={RefreshCw}
           onClick={() => refresh.mutate()}
           disabled={refresh.isPending}
         >
-          {refresh.isPending ? 'Refreshing…' : 'Refresh now'}
-        </button>
+          {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
+        </Button>
       </header>
 
       {refresh.error && (
-        <div className="card text-sm text-danger-600">
-          Refresh failed: {(refresh.error as Error).message}
-        </div>
+        <Card>
+          <p className="text-sm text-red-600 dark:text-red-400">
+            Refresh failed: {(refresh.error as Error).message}
+          </p>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -83,14 +88,15 @@ export function Datasets() {
             Versions ({versions.data?.length ?? 0})
           </h2>
           {versions.isLoading && (
-            <div className="card text-sm text-ink-500">Loading…</div>
+            <Card>
+              <p className="text-sm text-ink-500">Loading versions...</p>
+            </Card>
           )}
           {versions.data && versions.data.length === 0 && (
-            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center">
-              <p className="text-sm text-ink-500">
-                No snapshots yet. Hit "Refresh now".
-              </p>
-            </div>
+            <EmptyBox
+              title="No snapshots yet"
+              description="Refresh now to capture the first version of this data source."
+            />
           )}
           {versions.data && versions.data.length > 0 && (
             <ul className="space-y-2">
@@ -98,24 +104,24 @@ export function Datasets() {
                 <li key={v.id}>
                   <button
                     type="button"
-                    className={`w-full text-left card p-3 ${
+                    className={`w-full rounded-xl border bg-white p-3 text-left transition-colors dark:bg-ink-900 ${
                       active?.id === v.id
-                        ? 'ring-2 ring-accent-500'
-                        : 'hover:bg-ink-50 dark:hover:bg-ink-950/40'
+                        ? 'border-accent-500 ring-1 ring-accent-500'
+                        : 'border-[#ececef] hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/50'
                     }`}
                     onClick={() => setSelectedVersion(v.id)}
                   >
                     <p className="text-sm font-medium">v{v.version}</p>
                     <p className="text-xs text-ink-500 mt-1">
-                      {v.row_count != null ? `${v.row_count} rows` : '— rows'} ·{' '}
+                      {v.row_count != null ? `${v.row_count} rows` : 'rows unknown'} ·{' '}
                       {v.byte_count != null
                         ? `${Math.round(v.byte_count / 1024)} kB`
-                        : '— kB'}
+                        : 'size unknown'}
                     </p>
                     <p className="text-xs text-ink-500 mt-1">
                       {v.created_at
                         ? new Date(v.created_at).toLocaleString()
-                        : '—'}
+                        : 'unknown'}
                     </p>
                   </button>
                 </li>
@@ -128,14 +134,20 @@ export function Datasets() {
           {active ? (
             <DatasetDetail dataset={active} />
           ) : (
-            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
-              <p className="text-sm text-ink-500">
-                Pick a version to inspect.
-              </p>
-            </div>
+            <EmptyBox title="Pick a version" description="Select a version to inspect its schema and sample rows." />
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function EmptyBox({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-ink-300 bg-white p-6 text-center dark:border-ink-700 dark:bg-ink-900">
+      <Camera className="mx-auto mb-2 h-5 w-5 text-ink-400" aria-hidden />
+      <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{title}</p>
+      <p className="mt-0.5 text-xs text-ink-500">{description}</p>
     </div>
   );
 }
@@ -146,12 +158,11 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
 
   return (
     <div className="space-y-4">
-      <section className="card">
-        <h3 className="text-sm font-semibold">Schema</h3>
+      <Card header="Schema">
         {columns.length === 0 ? (
-          <p className="text-xs text-ink-500 mt-2">No columns captured.</p>
+          <p className="text-xs text-ink-500">No columns captured.</p>
         ) : (
-          <div className="overflow-x-auto mt-2">
+          <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-ink-500">
                 <tr>
@@ -175,7 +186,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
                       {c.nullable ? 'yes' : 'no'}
                     </td>
                     <td className="px-2 py-1 text-ink-500 truncate max-w-[200px]">
-                      {String(c.sample ?? '—')}
+                      {String(c.sample ?? '')}
                     </td>
                   </tr>
                 ))}
@@ -183,14 +194,11 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
             </table>
           </div>
         )}
-      </section>
+      </Card>
 
       {sample.length > 0 && (
-        <section className="card">
-          <h3 className="text-sm font-semibold">
-            Sample rows ({sample.length})
-          </h3>
-          <div className="overflow-x-auto mt-2">
+        <Card header={`Sample rows (${sample.length})`}>
+          <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-ink-500">
                 <tr>
@@ -212,7 +220,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
                         key={k}
                         className="px-2 py-1 truncate max-w-[160px]"
                       >
-                        {String((row as Record<string, unknown>)[k] ?? '—')}
+                        {String((row as Record<string, unknown>)[k] ?? '')}
                       </td>
                     ))}
                   </tr>
@@ -220,7 +228,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </Card>
       )}
     </div>
   );

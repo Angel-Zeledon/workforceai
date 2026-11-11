@@ -87,7 +87,7 @@ function renderPage() {
 }
 
 async function openQuality() {
-  await userEvent.click(await screen.findByRole('button', { name: /^Quality/ }));
+  await userEvent.click(await screen.findByRole('radio', { name: /^Quality/ }));
 }
 
 describe('DataProfile quality signals', () => {

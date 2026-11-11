@@ -196,25 +196,43 @@ export function NewExperiment() {
   }, [cols, needsTarget, target]);
 
   // Deterministic task suggestion from the dataset profile. Pre-selects the
-  // TASK only (never the target: DECISIONS.md:94) and only until the user
-  // picks a task themselves; the reason is always shown.
+  // TASK only (never the target: DECISIONS.md:94), only when the suggestion
+  // is backed by a known target, and only until the user picks a task
+  // themselves. The reason is always shown. A target the user explicitly
+  // picks is sent as `target_column` so classification/regression can be
+  // suggested; the auto-detected guess above is never sent.
+  const [pickedTarget, setPickedTarget] = useState<{ ds: string; col: string } | null>(null);
+  const [touchedFor, setTouchedFor] = useState('');
+  const [appliedKey, setAppliedKey] = useState('');
+  const explicitTarget = pickedTarget?.ds === dataSourceId ? pickedTarget.col : '';
+  const taskTouched = touchedFor === dataSourceId;
   const suggestionProfile = useQuery({
-    queryKey: ['datasets', dataSourceId, 'profile', 'suggestion'],
-    queryFn: () => dataSourcesApi.profile(dataSourceId, 1),
+    // Same key/params as DataProfile's query when no target was picked, so
+    // the two pages share one cached profile.
+    queryKey: explicitTarget
+      ? ['datasets', dataSourceId, 'profile', 'target', explicitTarget]
+      : ['datasets', dataSourceId, 'profile'],
+    queryFn: () =>
+      dataSourcesApi.profile(dataSourceId, 25, explicitTarget ? explicitTarget : undefined),
     enabled: !!dataSourceId,
     staleTime: 60_000,
     retry: false,
   });
   const suggestion = suggestionProfile.data?.suggested_task ?? null;
-  const [taskTouched, setTaskTouched] = useState(false);
-  const [appliedFor, setAppliedFor] = useState('');
   useEffect(() => {
-    if (!suggestion?.task || taskTouched || appliedFor === dataSourceId) return;
+    if (!suggestion?.task || !suggestion.target || taskTouched) return;
+    const key = `${dataSourceId}|${explicitTarget}`;
+    if (appliedKey === key) return;
     if (!TASKS.some((t) => t.value === suggestion.task)) return;
     setTask(suggestion.task);
     setParams({});
-    setAppliedFor(dataSourceId);
-  }, [suggestion, taskTouched, appliedFor, dataSourceId]);
+    setAppliedKey(key);
+  }, [suggestion, taskTouched, appliedKey, dataSourceId, explicitTarget]);
+
+  function pickTarget(col: string) {
+    setTarget(col);
+    if (col) setPickedTarget({ ds: dataSourceId, col });
+  }
 
   // Templates available for this task — let the user pre-fill from a saved
   // (setup_params, plan_params) bundle.
@@ -377,19 +395,21 @@ export function NewExperiment() {
                   onClick={() => {
                     setTask(t.value);
                     setParams({});
-                    setTaskTouched(true);
+                    setTouchedFor(dataSourceId);
                   }}
                 />
               ))}
             </div>
             {suggestion && (
               <p data-testid="task-suggestion" className="hint mt-2">
-                {suggestion.task ? (
+                {suggestion.task && suggestion.target ? (
                   <>
                     Suggested for this dataset:{' '}
                     <strong>{taskLabel(suggestion.task)}</strong>
                     {task !== suggestion.task && ' (you chose a different task)'}.{' '}
                   </>
+                ) : suggestion.task ? (
+                  <>Not pre-selected (no target known): </>
                 ) : (
                   <>No task suggested. </>
                 )}
@@ -456,7 +476,7 @@ export function NewExperiment() {
                       id="target"
                       className="input flex-1"
                       value={target}
-                      onChange={(e) => setTarget(e.target.value)}
+                      onChange={(e) => pickTarget(e.target.value)}
                     >
                       <option value="">— pick a column —</option>
                       {cols.map((c) => (
@@ -470,7 +490,7 @@ export function NewExperiment() {
                       id="target"
                       className="input flex-1"
                       value={target}
-                      onChange={(e) => setTarget(e.target.value)}
+                      onChange={(e) => pickTarget(e.target.value)}
                       placeholder="e.g. churn"
                     />
                   )}
@@ -485,7 +505,7 @@ export function NewExperiment() {
                 </div>
                 <p className="hint mt-1.5">
                   {target && cols?.includes(target)
-                    ? '✓ Auto-detected. Override above if you want a different column.'
+                    ? 'Auto-detected from the column names. Override above if you want a different column.'
                     : `The column the model will learn to predict. ${selectedDS.name} has ${cols?.length ?? 0} columns.`}
                 </p>
                 <ColumnPickerModal
@@ -495,7 +515,7 @@ export function NewExperiment() {
                   dataSourceName={selectedDS.name}
                   selected={target}
                   onSelect={(col) => {
-                    setTarget(col);
+                    pickTarget(col);
                     setColumnPickerOpen(false);
                   }}
                 />
@@ -652,6 +672,7 @@ function TaskPill({
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onClick={onClick}
       className={`text-left rounded-lg p-3 border-2 transition-all ${
         selected

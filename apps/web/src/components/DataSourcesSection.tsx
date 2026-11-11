@@ -7,9 +7,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { BarChart3, Database, History, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
+import { Button } from './ui/Button';
+import { Card } from './ui/Card';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
@@ -17,6 +20,9 @@ import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
 export interface DataSourcesSectionProps {
   workspaceId: string;
 }
+
+const ROW_ACTION =
+  'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink-600 transition-colors hover:bg-ink-100 disabled:opacity-50 dark:text-ink-300 dark:hover:bg-ink-800';
 
 function fmtBytes(n: number | null | undefined): string {
   if (n == null) return '—';
@@ -53,48 +59,43 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
 
   return (
     <section>
-      <header className="mb-3 flex items-end justify-between gap-4">
+      <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="h-section">Data sources</h2>
-          <p className="text-sm text-ink-500 mt-0.5">
+          <p className="mt-0.5 text-sm text-ink-500">
             CSV uploads available to experiments in this workspace.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            icon={Sparkles}
             onClick={() => setSampleBrowserOpen(true)}
-            className="btn-secondary"
             title="Browse bundled sample datasets"
           >
-            <SparkIcon />
             Browse samples
-          </button>
+          </Button>
           {csvs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="btn-secondary"
-            >
-              <PlusIcon />
+            <Button variant="primary" icon={Upload} onClick={() => setUploadOpen(true)}>
               Upload CSV
-            </button>
+            </Button>
           )}
         </div>
       </header>
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <Card>
+          <p className="text-sm text-ink-500">Loading data sources...</p>
+        </Card>
       )}
       {list.error && (
-        <div className="card text-sm text-danger-600">
-          {errorMessage(list.error)}
-        </div>
+        <Card>
+          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(list.error)}</p>
+        </Card>
       )}
 
       {list.data && csvs.length === 0 && (
         <EmptyState
-          icon={<DataIcon />}
+          icon={Database}
           title="No data sources yet"
           description="Upload a CSV — experiments can then reference it from the data-source picker. 64 MB cap; parsed + SHA-256-checksummed on upload."
           cta={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
@@ -102,7 +103,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
 
       {csvs.length > 0 && (
-        <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100">
+        <ul className="divide-y divide-[#f1f1f3] rounded-xl border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
           {csvs.map((d) => {
             const cfg = d.config as {
               rows?: number;
@@ -112,16 +113,16 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             return (
               <li
                 key={d.id}
-                className="px-4 py-3 flex items-center justify-between gap-3"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-3"
               >
                 <button
                   type="button"
-                  className="min-w-0 flex items-center gap-3 text-left flex-1 rounded-md -mx-2 px-2 py-1 hover:bg-ink-50 dark:hover:bg-ink-800 transition-colors"
+                  className="min-w-0 flex items-center gap-3 text-left flex-1 rounded-lg -mx-2 px-2 py-1 hover:bg-ink-50 dark:hover:bg-ink-800 transition-colors"
                   onClick={() => setExploring({ id: d.id, name: d.name })}
                   title="Open interactive EDA modal"
                 >
-                  <span className="h-8 w-8 rounded-md bg-ink-100 dark:bg-ink-800 text-ink-600 dark:text-ink-400 dark:text-ink-500 flex items-center justify-center shrink-0">
-                    <DataIcon />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400">
+                    <Database className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
@@ -138,32 +139,35 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                     </p>
                   </div>
                 </button>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex shrink-0 items-center gap-1">
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}/profile`}
-                    className="btn-ghost text-xs"
+                    className={ROW_ACTION}
                     title="Open EDA dashboard"
                   >
-                    <ChartIcon />
+                    <BarChart3 className="h-3.5 w-3.5" aria-hidden />
                     Explore
                   </Link>
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}`}
-                    className="btn-ghost text-xs"
-                    title="Dataset versions + schema (Phase 4)"
+                    className={ROW_ACTION}
+                    title="Dataset versions and schema"
                   >
+                    <History className="h-3.5 w-3.5" aria-hidden />
                     Versions
                   </Link>
                   <button
-                    className="btn-ghost text-xs"
+                    type="button"
+                    className={ROW_ACTION}
                     onClick={() => setAnalyzing({ id: d.id, name: d.name })}
                     title="Analyze with AI"
                   >
-                    <SparkIcon />
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />
                     AI
                   </button>
                   <button
-                    className="btn-ghost text-xs text-ink-500 hover:text-danger-600"
+                    type="button"
+                    className={`${ROW_ACTION} hover:!text-red-600`}
                     onClick={() => {
                       if (
                         window.confirm(
@@ -175,8 +179,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                     }}
                     disabled={remove.isPending}
                     title="Delete"
+                    aria-label={`Delete ${d.name}`}
                   >
-                    <TrashIcon />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 </div>
               </li>
@@ -287,7 +292,7 @@ function UploadDialog({
               setFile(f);
               if (f && !name) setName(f.name);
             }}
-            className="text-sm text-ink-700 dark:text-ink-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-ink-200 file:bg-white dark:bg-ink-900 file:text-ink-800 dark:text-ink-100 file:cursor-pointer file:font-medium hover:file:bg-ink-50 dark:bg-ink-950"
+            className="text-sm text-ink-700 dark:text-ink-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-ink-200 file:bg-white dark:bg-ink-900 file:text-ink-800 dark:text-ink-100 file:cursor-pointer file:font-medium hover:file:bg-ink-50 dark:bg-ink-950"
           />
         </div>
         <div>
@@ -304,20 +309,12 @@ function UploadDialog({
         </div>
         {upload.error && <p className="error">{errorMessage(upload.error)}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-ghost"
-          >
+          <Button variant="ghost" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={!file || upload.isPending}
-          >
-            {upload.isPending ? 'Uploading…' : 'Upload'}
-          </button>
+          </Button>
+          <Button type="submit" variant="primary" disabled={!file || upload.isPending}>
+            {upload.isPending ? 'Uploading...' : 'Upload'}
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -327,83 +324,26 @@ function UploadDialog({
 // ─── Empty-state primitive ─────────────────────────────────────────
 
 function EmptyState({
-  icon,
+  icon: Icon,
   title,
   description,
   cta,
 }: {
-  icon: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
   cta: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="rounded-xl bg-white dark:bg-ink-900 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-10 text-center">
-      <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
-        {icon}
+    <div className="rounded-xl border border-dashed border-ink-300 bg-white px-6 py-10 text-center dark:border-ink-700 dark:bg-ink-900">
+      <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400">
+        <Icon className="h-5 w-5" />
       </div>
       <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{title}</h3>
-      <p className="mt-1 text-sm text-ink-500 max-w-md mx-auto">{description}</p>
-      <button
-        type="button"
-        onClick={cta.onClick}
-        className="btn-primary mt-5"
-      >
-        <PlusIcon />
+      <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">{description}</p>
+      <Button variant="primary" icon={Plus} onClick={cta.onClick} className="mt-5">
         {cta.label}
-      </button>
+      </Button>
     </div>
-  );
-}
-
-// ─── Icons ─────────────────────────────────────────────────────────
-
-const sx = {
-  width: '14',
-  height: '14',
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: '2',
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
-};
-
-function PlusIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M12 5v14 M5 12h14" />
-    </svg>
-  );
-}
-function DataIcon() {
-  return (
-    <svg {...sx}>
-      <ellipse cx="12" cy="5" rx="9" ry="3" />
-      <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-      <path d="M3 12a9 3 0 0 0 18 0" />
-    </svg>
-  );
-}
-function SparkIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M12 3v18 M3 12h18" />
-    </svg>
-  );
-}
-function TrashIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    </svg>
-  );
-}
-function ChartIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M3 3v18h18 M7 14l3-3 4 4 5-6" />
-    </svg>
   );
 }

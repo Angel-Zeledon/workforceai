@@ -68,11 +68,11 @@ export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
         <ul className="min-w-0 flex-1 space-y-2.5" aria-label="Score components">
           {quality.components.map((c) => (
             <li key={c.name}>
-              <div className="flex items-baseline justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
                 <span className="font-medium text-ink-800 dark:text-ink-100">
                   {COMPONENT_LABEL[c.name] ?? c.name}
                 </span>
-                <span className="font-mono tabular-nums text-ink-500">
+                <span className="text-right font-mono tabular-nums text-ink-500">
                   penalty {(c.penalty * 100).toFixed(0)}% · weight {c.weight}
                 </span>
               </div>
