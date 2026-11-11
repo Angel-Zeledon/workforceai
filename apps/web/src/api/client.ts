@@ -39,9 +39,16 @@ function createClient(): AxiosInstance {
       // Don't try to refresh the refresh endpoint itself.
       if (original.url?.startsWith('/auth/refresh')) throw error;
 
-      // The store's refresh() is itself single-flight.
-      const ok = await useAuthStore.getState().refresh();
-      if (!ok) throw error;
+      // Another request already refreshed since this one was sent: just retry
+      // with the current access token instead of burning a rotation.
+      const sentAuth = String(original.headers?.get?.('Authorization') ?? '');
+      const current = useAuthStore.getState().accessToken;
+      const stale = current !== null && sentAuth !== `Bearer ${current}`;
+      if (!stale) {
+        // The store's refresh() is itself single-flight.
+        const ok = await useAuthStore.getState().refresh();
+        if (!ok) throw error;
+      }
 
       original._retried = true;
       const token = useAuthStore.getState().accessToken;

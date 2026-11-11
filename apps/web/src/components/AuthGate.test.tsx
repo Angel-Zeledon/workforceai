@@ -7,6 +7,7 @@ import { AuthGate } from './AuthGate';
 import { useAuthStore } from '@/state/auth';
 
 function reset() {
+  useAuthStore.getState().clear();
   localStorage.clear();
   useAuthStore.setState({ accessToken: null, refreshToken: null, user: null });
 }
@@ -70,7 +71,7 @@ describe('<AuthGate> under StrictMode', () => {
 
   it('redirects to /login when the refresh genuinely fails', async () => {
     useAuthStore.setState({ accessToken: null, refreshToken: 'R1' });
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('401'));
+    vi.spyOn(axios, 'post').mockRejectedValue(Object.assign(new Error('401'), { response: { status: 401 } }));
     setup('/');
     expect(await screen.findByText('LOGIN')).toBeInTheDocument();
     expect(useAuthStore.getState().refreshToken).toBeNull();

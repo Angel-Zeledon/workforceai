@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './client';
+import type { TokenPair } from './types';
 import { useAuthStore } from '@/state/auth';
 
 /** Fake server: refresh tokens rotate on use; reusing a revoked one is 401. */
@@ -31,12 +32,27 @@ function installFakeServer() {
   return post;
 }
 
+const originalAdapter = api.defaults.adapter;
+
+const pair = (a: string, r: string): TokenPair => ({
+  access_token: a,
+  refresh_token: r,
+  token_type: 'bearer' as const,
+  expires_in: 3600,
+});
+const http = (status: number) =>
+  Object.assign(new Error(`http ${status}`), { response: { status } });
+
 describe('api client refresh', () => {
   beforeEach(() => {
-    localStorage.clear();
+    useAuthStore.getState().clear(); // also drops any leaked in-flight refresh
+    localStorage.setItem('pycaret.refresh_token', 'R1');
     useAuthStore.setState({ accessToken: 'A1', refreshToken: 'R1', user: null });
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    api.defaults.adapter = originalAdapter;
+  });
 
   it('two concurrent 401s trigger exactly one refresh and both succeed', async () => {
     const post = installFakeServer();
@@ -57,9 +73,103 @@ describe('api client refresh', () => {
   });
 
   it('a genuine refresh failure clears the session', async () => {
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('401'));
+    vi.spyOn(axios, 'post').mockRejectedValue(http(401));
     expect(await useAuthStore.getState().refresh()).toBe(false);
     expect(useAuthStore.getState().refreshToken).toBeNull();
     expect(localStorage.getItem('pycaret.refresh_token')).toBeNull();
+  });
+
+  it('logout during an in-flight refresh stays logged out', async () => {
+    let resolve!: (v: unknown) => void;
+    vi.spyOn(axios, 'post').mockReturnValue(new Promise((r) => (resolve = r)) as never);
+    const p = useAuthStore.getState().refresh();
+    useAuthStore.getState().clear();
+    resolve({ data: pair('A2', 'R2') });
+    expect(await p).toBe(false);
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(localStorage.getItem('pycaret.refresh_token')).toBeNull();
+  });
+
+  it('login as another user during a flight keeps the new tokens', async () => {
+    let reject!: (e: unknown) => void;
+    vi.spyOn(axios, 'post').mockReturnValue(new Promise((_, r) => (reject = r)) as never);
+    const p = useAuthStore.getState().refresh();
+    useAuthStore.getState().clear();
+    useAuthStore.getState().setTokens(pair('B1', 'RB1'));
+    reject(http(401));
+    expect(await p).toBe(false);
+    expect(useAuthStore.getState().accessToken).toBe('B1');
+    expect(useAuthStore.getState().refreshToken).toBe('RB1');
+  });
+
+  it('a post-logout refresh does not join the stale flight', async () => {
+    const post = vi.spyOn(axios, 'post').mockReturnValue(new Promise(() => {}) as never);
+    void useAuthStore.getState().refresh();
+    useAuthStore.getState().clear();
+    useAuthStore.getState().setTokens(pair('B1', 'RB1'));
+    void useAuthStore.getState().refresh();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect((post.mock.calls[1][1] as { refresh_token: string }).refresh_token).toBe('RB1');
+  });
+
+  it('multi-tab: reads the latest stored token before sending', async () => {
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: pair('A3', 'R3') });
+    localStorage.setItem('pycaret.refresh_token', 'R-other-tab');
+    expect(await useAuthStore.getState().refresh()).toBe(true);
+    expect((post.mock.calls[0][1] as { refresh_token: string }).refresh_token).toBe('R-other-tab');
+  });
+
+  it('multi-tab: on 401 adopts a token another tab rotated and retries once', async () => {
+    const post = vi
+      .spyOn(axios, 'post')
+      .mockImplementationOnce(async () => {
+        localStorage.setItem('pycaret.refresh_token', 'R-other-tab');
+        throw http(401);
+      })
+      .mockResolvedValueOnce({ data: pair('A3', 'R3') });
+    expect(await useAuthStore.getState().refresh()).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect((post.mock.calls[1][1] as { refresh_token: string }).refresh_token).toBe('R-other-tab');
+    expect(useAuthStore.getState().refreshToken).toBe('R3');
+  });
+
+  it.each([0, 500, 503])('non-auth failure (%s) keeps the session', async (status) => {
+    vi.spyOn(axios, 'post').mockRejectedValue(status ? http(status) : new Error('Network Error'));
+    expect(await useAuthStore.getState().refresh()).toBe(false);
+    expect(useAuthStore.getState().refreshToken).toBe('R1');
+    expect(useAuthStore.getState().lastRefreshError).not.toBeNull();
+  });
+
+  it.each([400, 401, 403])('auth rejection (%s) clears the session', async (status) => {
+    vi.spyOn(axios, 'post').mockRejectedValue(http(status));
+    expect(await useAuthStore.getState().refresh()).toBe(false);
+    expect(useAuthStore.getState().refreshToken).toBeNull();
+  });
+
+  it('retries without refreshing when the access token changed since the request was sent', async () => {
+    const post = vi.spyOn(axios, 'post');
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      const auth = String(config.headers.get('Authorization'));
+      if (auth === 'Bearer A1') {
+        useAuthStore.setState({ accessToken: 'A2' }); // someone else refreshed
+        throw new AxiosError('unauthorized', 'ERR_BAD_REQUEST', config, null, {
+          data: {}, status: 401, statusText: '', headers: {}, config,
+        });
+      }
+      return { data: { ok: true }, status: 200, statusText: '', headers: {}, config };
+    };
+    const res = await api.get('/x');
+    expect(res.data.ok).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a refresh after a failed one issues a fresh request', async () => {
+    const post = vi
+      .spyOn(axios, 'post')
+      .mockRejectedValueOnce(http(500))
+      .mockResolvedValueOnce({ data: pair('A2', 'R2') });
+    expect(await useAuthStore.getState().refresh()).toBe(false);
+    expect(await useAuthStore.getState().refresh()).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
   });
 });
