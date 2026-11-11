@@ -1,14 +1,7 @@
 import type { MetricCard } from '@/api/types';
 
 /** Metrics where a smaller value wins; fallback when no MetricCard is known. */
-export const ASCENDING_METRICS = new Set([
-  'MAE',
-  'MSE',
-  'RMSE',
-  'RMSLE',
-  'MAPE',
-  'TT (Sec)',
-]);
+export const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE']);
 
 export interface ResultTrial {
   id: string;
@@ -20,6 +13,7 @@ export interface ResultTrial {
   size_bytes: number | null;
   error: string | null;
   has_artifact: boolean;
+  rank?: number | null;
 }
 
 /**
@@ -98,4 +92,52 @@ export function formatMetric(v: number | undefined): string {
   if (v !== 0 && Math.abs(v) < 0.0001) return v.toExponential(2);
   if (Number.isInteger(v)) return String(v);
   return v.toFixed(4);
+}
+
+export interface RankingChoice {
+  /** Metric the trials are ranked by; null when ranking by server `rank`. */
+  metric: string | null;
+  source: 'spec' | 'plan' | 'server-rank' | 'default' | 'first-key';
+}
+
+function matchKey(keys: string[], wanted: unknown): string | null {
+  if (typeof wanted !== 'string' || !wanted) return null;
+  const w = wanted.toLowerCase();
+  return keys.find((k) => k.toLowerCase() === w) ?? null;
+}
+
+/**
+ * Pick the ranking metric: (a) spec model_selection.sort or the run's
+ * plan_params sort/optimize, (b) server-stamped trial rank, (c) engine default
+ * (Accuracy / R2), (d) first metric key.
+ */
+export function resolveRanking(opts: {
+  keys: string[];
+  trials: ResultTrial[];
+  task?: string;
+  specSort?: string | null;
+  planParams?: Record<string, unknown> | null;
+}): RankingChoice {
+  const { keys, trials, task, specSort, planParams } = opts;
+  const spec = matchKey(keys, specSort);
+  if (spec) return { metric: spec, source: 'spec' };
+  const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
+  if (plan) return { metric: plan, source: 'plan' };
+  if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
+    return { metric: null, source: 'server-rank' };
+  const def = matchKey(
+    keys,
+    task === 'classification' ? 'Accuracy' : task === 'regression' ? 'R2' : null,
+  );
+  if (def) return { metric: def, source: 'default' };
+  return { metric: keys[0] ?? null, source: 'first-key' };
+}
+
+/** Succeeded trials by server rank (1 = best), everything else last. */
+export function sortByServerRank(trials: ResultTrial[]): ResultTrial[] {
+  const ok = (t: ResultTrial) => t.status === 'succeeded' && t.rank != null;
+  return trials.slice().sort((a, b) => {
+    if (ok(a) !== ok(b)) return ok(a) ? -1 : 1;
+    return ok(a) ? (a.rank as number) - (b.rank as number) : 0;
+  });
 }

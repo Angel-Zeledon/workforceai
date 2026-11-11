@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,9 +8,10 @@ vi.mock('@/api/endpoints', () => ({
   runsApi: { get: vi.fn(), trials: vi.fn(), trialDownload: vi.fn() },
   experimentsApi: { get: vi.fn() },
   describeApi: { models: vi.fn(), metrics: vi.fn() },
+  pipelineSpecsApi: { get: vi.fn() },
 }));
 
-import { describeApi, experimentsApi, runsApi } from '@/api/endpoints';
+import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import { RunResults } from './RunResults';
 
 const trial = (id: string, over: Record<string, unknown> = {}) => ({
@@ -35,6 +36,25 @@ const trial = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const baseRun = {
+  id: 'r1',
+  experiment_id: 'e1',
+  project_id: 'p1',
+  workspace_id: 'w1',
+  status: 'succeeded',
+  started_at: null,
+  finished_at: null,
+  snapshot: { task: 'regression' },
+  pipeline_spec_id: 'spec1',
+};
+
+function setRun(over: Record<string, unknown> = {}) {
+  vi.mocked(runsApi.get).mockResolvedValue({ ...baseRun, ...over } as never);
+}
+function setTrials(items: unknown[]) {
+  vi.mocked(runsApi.trials).mockResolvedValue({ run_id: 'r1', items } as never);
+}
+
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -42,24 +62,29 @@ function renderPage() {
       <MemoryRouter initialEntries={['/runs/r1/results']}>
         <Routes>
           <Route path="/runs/:runId/results" element={<RunResults />} />
+          <Route
+            path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
+            element={<div>studio-page</div>}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+/** Model names in table body order. */
+function rowNames(): string[] {
+  const table = screen.getByRole('table');
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).queryAllByRole('cell')[1]?.textContent ?? '');
+}
+
 describe('<RunResults>', () => {
   beforeEach(() => {
-    vi.mocked(runsApi.get).mockResolvedValue({
-      id: 'r1',
-      experiment_id: 'e1',
-      project_id: 'p1',
-      workspace_id: 'w1',
-      status: 'succeeded',
-      started_at: null,
-      finished_at: null,
-      snapshot: { task: 'regression' },
-    } as never);
+    vi.clearAllMocks();
+    setRun();
     vi.mocked(experimentsApi.get).mockResolvedValue({
       name: 'House prices',
       task: 'regression',
@@ -67,28 +92,153 @@ describe('<RunResults>', () => {
     } as never);
     vi.mocked(describeApi.models).mockResolvedValue([]);
     vi.mocked(describeApi.metrics).mockResolvedValue([]);
+    vi.mocked(pipelineSpecsApi.get).mockResolvedValue({
+      model_selection: { mode: 'compare' },
+    } as never);
   });
 
   it('highlights the lowest RMSE and shows the failed-trial error on expand', async () => {
-    vi.mocked(runsApi.trials).mockResolvedValue({
-      run_id: 'r1',
-      items: [
-        trial('ridge', { metrics: { RMSE: 3.2 } }),
-        trial('lasso', { metrics: { RMSE: 1.1 } }),
-        trial('broken', {
-          status: 'failed',
-          error: 'ValueError: boom',
-          has_artifact: false,
-          size_bytes: null,
-        }),
-      ],
+    vi.mocked(pipelineSpecsApi.get).mockResolvedValue({
+      model_selection: { mode: 'compare', sort: 'rmse' },
     } as never);
+    setTrials([
+      trial('ridge', { metrics: { RMSE: 3.2 } }),
+      trial('lasso', { metrics: { RMSE: 1.1 } }),
+      trial('broken', {
+        status: 'failed',
+        error: 'ValueError: boom',
+        has_artifact: false,
+        size_bytes: null,
+        duration_ms: null,
+      }),
+    ]);
     renderPage();
     expect(await screen.findByText('Best model')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('lasso');
     expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Best model' })).toBeInTheDocument();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /show error/i }));
     expect(screen.getByText(/ValueError: boom/)).toBeInTheDocument();
+  });
+
+  it('regression: R2 beats a leading MAE key when nothing else says otherwise', async () => {
+    setTrials([
+      trial('a', { metrics: { MAE: 1, R2: 0.5 } }),
+      trial('b', { metrics: { MAE: 9, R2: 0.9 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('b');
+    expect(screen.getByText(/ranked by R2/)).toBeInTheDocument();
+    expect(rowNames()[0]).toContain('b');
+  });
+
+  it('classification: Accuracy descending by default', async () => {
+    setRun({ snapshot: { task: 'classification' } });
+    setTrials([
+      trial('low', { metrics: { AUC: 0.99, Accuracy: 0.7 } }),
+      trial('high', { metrics: { AUC: 0.5, Accuracy: 0.95 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('high');
+    expect(rowNames()[0]).toContain('high');
+  });
+
+  it('prefers the server rank over the engine default', async () => {
+    setTrials([
+      trial('a', { metrics: { R2: 0.9 }, rank: 2 }),
+      trial('b', { metrics: { R2: 0.1 }, rank: 1 }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('b');
+  });
+
+  it('click sorts best-first then reverses; null time sorts last both ways', async () => {
+    setTrials([
+      trial('slow', { metrics: { R2: 0.5 }, duration_ms: 90_000 }),
+      trial('fast', { metrics: { R2: 0.7 }, duration_ms: 500 }),
+      trial('unknown', { metrics: { R2: 0.6 }, duration_ms: null }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    // Header buttons: R2, Training time, Size.
+    await userEvent.click(screen.getByRole('button', { name: /^R2/ }));
+    expect(rowNames().map((n) => n.trim())).toEqual(['fast', 'unknown', 'slow']);
+    await userEvent.click(screen.getByRole('button', { name: /^R2/ }));
+    expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'unknown', 'fast']);
+
+    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    expect(rowNames().map((n) => n.trim())).toEqual(['fast', 'slow', 'unknown']);
+    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'fast', 'unknown']);
+  });
+
+  it('formats time and size per row, with placeholders for missing values', async () => {
+    setTrials([
+      trial('a', { metrics: { R2: 0.9 }, duration_ms: 1500, size_bytes: 2048 }),
+      trial('b', { metrics: { R2: 0.5 }, duration_ms: 125_000, size_bytes: null }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    const [rowA, rowB] = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
+    expect(within(rowA).getByText('1.5 s')).toBeInTheDocument();
+    expect(within(rowA).getByText('2.00 KB')).toBeInTheDocument();
+    expect(within(rowB).getByText('2m 5s')).toBeInTheDocument();
+    expect(within(rowB).getByText('—')).toBeInTheDocument();
+  });
+
+  it('shows +N more when the best model has more metrics than displayed', async () => {
+    setTrials([
+      trial('a', {
+        metrics: { R2: 0.9, MAE: 1, MSE: 2, RMSE: 3, RMSLE: 4, MAPE: 5, X: 6 },
+      }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByText('+2 more')).toBeInTheDocument();
+  });
+
+  it('Train again goes to the pipeline studio spec', async () => {
+    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /train again/i }));
+    expect(await screen.findByText('studio-page')).toBeInTheDocument();
+  });
+
+  it('hides Train again when the run has no pipeline spec', async () => {
+    setRun({ pipeline_spec_id: null });
+    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.queryByRole('button', { name: /train again/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a loading state', () => {
+    vi.mocked(runsApi.get).mockReturnValue(new Promise(() => {}) as never);
+    setTrials([]);
+    renderPage();
+    expect(screen.getByText(/loading results/i)).toBeInTheDocument();
+  });
+
+  it('shows an error state with retry when trials fail to load', async () => {
+    vi.mocked(runsApi.trials).mockRejectedValueOnce(new Error('boom'));
+    renderPage();
+    expect(await screen.findByText(/could not load the trained models/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no model finished successfully/i)).not.toBeInTheDocument();
+    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('Best model')).toBeInTheDocument();
+  });
+
+  it('shows an empty state when no models were trained', async () => {
+    setTrials([]);
+    renderPage();
+    expect(await screen.findByText(/no models were trained/i)).toBeInTheDocument();
+    expect(screen.getByText(/no model finished successfully/i)).toBeInTheDocument();
   });
 });

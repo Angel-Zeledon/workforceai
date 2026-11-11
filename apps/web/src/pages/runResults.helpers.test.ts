@@ -31,6 +31,9 @@ describe('metric direction', () => {
     expect(sortTrials(t, 'RMSE', true).map((x) => x.id)).toEqual(['b', 'a']);
     expect(sortTrials(t, 'Accuracy', false).map((x) => x.id)).toEqual(['b', 'a']);
   });
+  it('TT (Sec) is not a quality metric', () => {
+    expect(isLowerBetter('TT (Sec)')).toBe(false);
+  });
   it('MetricCard overrides the fallback list', () => {
     const cards = [{ id: 'custom', name: 'Custom', greater_is_better: false }] as MetricCard[];
     expect(isLowerBetter('Custom', cards)).toBe(true);

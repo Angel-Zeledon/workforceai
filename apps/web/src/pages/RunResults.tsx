@@ -19,7 +19,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { describeApi, experimentsApi, runsApi } from '@/api/endpoints';
+import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { TaskType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -29,6 +29,8 @@ import {
   formatMetric,
   isLowerBetter,
   pickBest,
+  resolveRanking,
+  sortByServerRank,
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
@@ -58,6 +60,7 @@ function StatusCell({ status }: { status: ResultTrial['status'] }) {
   return <span className="text-ink-500">Cancelled</span>;
 }
 
+const MAX_BEST_METRICS = 5;
 const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
 
 export function RunResults() {
@@ -79,7 +82,19 @@ export function RunResults() {
     enabled: !!run.data?.project_id,
   });
 
-  const snap = (run.data?.snapshot ?? {}) as { task?: TaskType; sklearn_dataset?: string };
+  const specId = run.data?.pipeline_spec_id ?? null;
+  const spec = useQuery({
+    queryKey: ['pipeline-specs', specId],
+    queryFn: () => pipelineSpecsApi.get(specId!),
+    enabled: !!specId,
+  });
+
+  const snap = (run.data?.snapshot ?? {}) as {
+    task?: TaskType;
+    sklearn_dataset?: string;
+    plan_params?: Record<string, unknown> | null;
+  };
+  const planParams = snap.plan_params ?? null;
   const task = (snap.task ?? experiment.data?.task) as TaskType | undefined;
   const models = useQuery({
     queryKey: ['describe', 'models', task],
@@ -105,16 +120,29 @@ export function RunResults() {
       for (const k of Object.keys(t.metrics)) if (!keys.includes(k)) keys.push(k);
     return keys;
   }, [items]);
-  const primary = metricKeys[0];
+  const specSort = spec.data?.model_selection?.sort;
+  const ranking = useMemo(
+    () => resolveRanking({ keys: metricKeys, trials: items, task, specSort, planParams }),
+    [metricKeys, items, task, specSort, planParams],
+  );
+  const primary = ranking.metric;
+  const byServerRank = ranking.source === 'server-rank';
 
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const best = primary ? pickBest(items, primary, isLowerBetter(primary, cards)) : null;
+  const best = byServerRank
+    ? (sortByServerRank(items).find((t) => t.status === 'succeeded' && t.rank != null) ?? null)
+    : primary
+      ? pickBest(items, primary, isLowerBetter(primary, cards))
+      : null;
 
   const rows = useMemo(() => {
-    if (!primary) return items;
-    if (!sort) return sortTrials(items, primary, isLowerBetter(primary, cards));
+    if (!sort) {
+      if (byServerRank) return sortByServerRank(items);
+      if (!primary) return items;
+      return sortTrials(items, primary, isLowerBetter(primary, cards));
+    }
     if (sort.key === '__time' || sort.key === '__size') {
       const f = sort.key === '__time' ? 'duration_ms' : 'size_bytes';
       return items.slice().sort((a, b) => {
@@ -125,7 +153,7 @@ export function RunResults() {
       });
     }
     return sortTrials(items, sort.key, isLowerBetter(sort.key, cards), sort.desc);
-  }, [items, sort, primary, cards]);
+  }, [items, sort, primary, byServerRank, cards]);
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => {
@@ -147,14 +175,19 @@ export function RunResults() {
     return <p className="p-6 text-sm text-ink-500">Loading results…</p>;
   }
   if (run.isError || !run.data) {
-    return <p className="p-6 text-sm text-red-600">Could not load this run.</p>;
+    return (
+      <div className="space-y-3 p-6">
+        <p className="text-sm text-red-600">Could not load this run.</p>
+        <Button onClick={() => void run.refetch()}>Retry</Button>
+      </div>
+    );
   }
 
   const r = run.data;
   const failedCount = items.filter((t) => t.status === 'failed').length;
   const trainAgainPath =
-    r.workspace_id && r.project_id
-      ? `/workspaces/${r.workspace_id}/projects/${r.project_id}/experiments/${r.experiment_id}?step=algorithms`
+    r.workspace_id && r.project_id && r.pipeline_spec_id
+      ? `/workspaces/${r.workspace_id}/projects/${r.project_id}/pipeline-studio/${r.pipeline_spec_id}`
       : null;
 
   const sortIcon = (k: SortKey) =>
@@ -197,7 +230,14 @@ export function RunResults() {
         </div>
       </header>
 
-      {best ? (
+      {trials.isError ? (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-red-600">Could not load the trained models.</p>
+            <Button onClick={() => void trials.refetch()}>Retry</Button>
+          </div>
+        </Card>
+      ) : best ? (
         <Card className="border-accent-200 bg-gradient-to-br from-accent-50/70 to-white dark:from-accent-950/40 dark:to-ink-900">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
@@ -209,7 +249,7 @@ export function RunResults() {
               </h2>
               <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
                 {Object.entries(best.metrics)
-                  .slice(0, 5)
+                  .slice(0, MAX_BEST_METRICS)
                   .map(([k, v]) => (
                     <div key={k}>
                       <dt className="text-[11px] text-ink-500">{k}</dt>
@@ -218,6 +258,14 @@ export function RunResults() {
                       </dd>
                     </div>
                   ))}
+                {Object.keys(best.metrics).length > MAX_BEST_METRICS && (
+                  <div>
+                    <dt className="text-[11px] text-ink-500">More</dt>
+                    <dd className="text-[13px] text-ink-500">
+                      +{Object.keys(best.metrics).length - MAX_BEST_METRICS} more
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-[11px] text-ink-500">Training time</dt>
                   <dd className="font-mono text-[15px] tabular-nums">
@@ -265,7 +313,7 @@ export function RunResults() {
             <span>All models</span>
             <span className="text-[12px] font-normal text-ink-500">
               {items.length} trained{failedCount ? `, ${failedCount} failed` : ''}
-              {primary ? ` · ranked by ${primary}` : ''}
+              {primary ? ` · ranked by ${primary}` : byServerRank ? ' · ranked by engine' : ''}
             </span>
           </>
         }
@@ -298,6 +346,16 @@ export function RunResults() {
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={metricKeys.length + 5}
+                    className="px-3.5 py-6 text-center text-sm text-ink-500"
+                  >
+                    No models were trained in this run.
+                  </td>
+                </tr>
+              )}
               {rows.map((t) => {
                 const failed = t.status === 'failed';
                 const open = expanded.has(t.id);
@@ -334,6 +392,7 @@ export function RunResults() {
                         )}
                         {best?.id === t.id && (
                           <Trophy
+                            role="img"
                             className="ml-1.5 inline h-3.5 w-3.5 text-accent-600"
                             aria-label="Best model"
                           />
