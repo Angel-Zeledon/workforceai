@@ -70,7 +70,9 @@ def _bootstrap(client: TestClient) -> tuple[dict, str]:
     return tok, ws
 
 
-def _make_deployment(ws: str, *, classifier: bool = True) -> str:
+def _make_deployment(
+    ws: str, *, classifier: bool = True, model_obj=None, dep_status: str = "active"
+) -> str:
     import cloudpickle
     from sklearn.linear_model import LinearRegression, LogisticRegression
     from sklearn.pipeline import Pipeline
@@ -88,7 +90,7 @@ def _make_deployment(ws: str, *, classifier: bool = True) -> str:
     else:
         y = X["age"] * 2 + X["income"]
         est = LinearRegression()
-    model = Pipeline([("scale", StandardScaler()), ("est", est)]).fit(X, y)
+    model = model_obj or Pipeline([("scale", StandardScaler()), ("est", est)]).fit(X, y)
     uri = get_object_store().put_bytes("pipelines/test.pkl", cloudpickle.dumps(model))
 
     s = get_session()
@@ -111,7 +113,7 @@ def _make_deployment(ws: str, *, classifier: bool = True) -> str:
             workspace_id=ws,
             pipeline_id=pipe.id,
             endpoint_slug="batch-model-v1",
-            status="active",
+            status=dep_status,
             auth_mode="workspace",
             created_by=admin,
         )
@@ -265,3 +267,165 @@ def test_requires_auth(client):
     dep = _make_deployment(ws)
     r = client.post(f"/api/v1/deployments/{dep}/batch", files={"file": ("x.csv", b"a")})
     assert r.status_code in (401, 403)
+
+
+# ------------------------------------------------------------ fix round 1
+
+
+def _second_user_token(client) -> dict:
+    """A user who belongs to no workspace of the admin (other tenant)."""
+    from pycaret_server.auth.passwords import hash_password
+    from pycaret_server.db import User, get_session
+
+    s = get_session()
+    try:
+        s.add(
+            User(
+                email="other@example.com",
+                password_hash=hash_password("othersecret1"),
+                display_name="O",
+            )
+        )
+        s.commit()
+    finally:
+        s.close()
+    r = client.post(
+        "/api/v1/auth/login", json={"email": "other@example.com", "password": "othersecret1"}
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_non_ascii_filename_download(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    done = _wait(client, tok, _post(client, tok, dep, "数据.csv", _csv(_frame(5))).json()["id"])
+    assert done["status"] == "succeeded", done
+    dl = client.get(f"/api/v1/batch-jobs/{done['id']}/download", headers=_auth(tok))
+    assert dl.status_code == 200
+    cd = dl.headers["content-disposition"]
+    assert "filename*=UTF-8''%E6%95%B0%E6%8D%AE_predictions.csv" in cd
+    assert cd.isascii()
+
+
+def test_content_disposition_strips_hostile_characters():
+    from pycaret_server.api.batch_predictions import _content_disposition
+
+    cd = _content_disposition('a"b\r\nX-Evil: 1\\../c.csv')
+    assert "\r" not in cd and "\n" not in cd and "\\" not in cd
+    assert cd.count('"') == 2
+    assert _content_disposition(None).startswith("attachment; filename=")
+
+
+def test_other_workspace_user_is_forbidden(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    done = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(_frame(5))).json()["id"])
+    assert done["status"] == "succeeded"
+    other = _second_user_token(client)
+    assert _post(client, other, dep, "p.csv", _csv(_frame(5))).status_code == 403
+    assert client.get(f"/api/v1/batch-jobs/{done['id']}", headers=_auth(other)).status_code == 403
+    dl = client.get(f"/api/v1/batch-jobs/{done['id']}/download", headers=_auth(other))
+    assert dl.status_code == 403
+    lst = client.get(f"/api/v1/deployments/{dep}/batch-jobs", headers=_auth(other))
+    assert lst.status_code == 403
+
+
+def test_inactive_deployment_conflict(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws, dep_status="stopped")
+    assert _post(client, tok, dep, "p.csv", _csv(_frame(3))).status_code == 409
+
+
+def test_corrupt_files_fail_with_clear_error_and_job_mirrors_it(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    for name in ("bad.parquet", "bad.xlsx"):
+        done = _wait(client, tok, _post(client, tok, dep, name, b"not a real file").json()["id"])
+        assert done["status"] == "failed"
+        assert "could not parse the uploaded" in done["error"]
+    ok = _wait(client, tok, _post(client, tok, dep, "ok.csv", _csv(_frame(3))).json()["id"])
+    assert ok["status"] == "succeeded"
+
+    from pycaret_server.db import Job, get_session
+
+    s = get_session()
+    try:
+        jobs = s.query(Job).filter(Job.kind == "batch_predict_file").all()
+        by_status = sorted(j.status for j in jobs)
+        assert by_status == ["failed", "failed", "succeeded"]
+        assert all(j.error for j in jobs if j.status == "failed")
+    finally:
+        s.close()
+
+
+class _Exploding:
+    feature_names_in_ = np.array(FEATURES)
+
+    def predict(self, X):
+        raise ValueError("boom")
+
+
+class _NoSchemaModel:
+    """Predicts but records no feature_names_in_."""
+
+    def predict(self, X):
+        return np.zeros(len(X))
+
+
+def test_prediction_exception_is_reported(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws, model_obj=_Exploding())
+    done = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(_frame(5))).json()["id"])
+    assert done["status"] == "failed"
+    assert "prediction failed: ValueError: boom" in done["error"]
+
+
+def test_no_schema_skips_validation_with_warning(client, monkeypatch, caplog):
+    import pycaret_server.batch_predictions as svc
+
+    monkeypatch.setattr(svc, "_fallback_columns", lambda db, d: None)
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws, model_obj=_NoSchemaModel())
+    with caplog.at_level("WARNING", logger="pycaret.batch"):
+        done = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(_frame(4))).json()["id"])
+    assert done["status"] == "succeeded", done
+    assert len(done["warnings"]) == 1
+    assert "column validation was skipped" in done["warnings"][0]
+    assert "no training dataset schema is available" in done["warnings"][0]
+    assert any("column validation was skipped" in r.getMessage() for r in caplog.records)
+
+
+def test_fallback_schema_error_is_visible(client, monkeypatch):
+    import pycaret_server.batch_predictions as svc
+
+    def _boom(db, d):
+        raise RuntimeError("dataset gone")
+
+    monkeypatch.setattr(svc, "_fallback_columns", _boom)
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws, model_obj=_NoSchemaModel())
+    done = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(_frame(4))).json()["id"])
+    assert done["status"] == "succeeded"
+    assert "RuntimeError: dataset gone" in done["warnings"][0]
+
+
+def test_fallback_schema_is_used_for_validation(client, monkeypatch):
+    import pycaret_server.batch_predictions as svc
+
+    monkeypatch.setattr(svc, "_fallback_columns", lambda db, d: list(FEATURES))
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws, model_obj=_NoSchemaModel())
+    bad = _frame(4).drop(columns=["income"])
+    done = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(bad)).json()["id"])
+    assert done["status"] == "failed"
+    assert done["error_details"]["missing_columns"] == ["income"]
+    assert done["warnings"] == []
+    ok = _wait(client, tok, _post(client, tok, dep, "p.csv", _csv(_frame(4))).json()["id"])
+    assert ok["status"] == "succeeded" and ok["warnings"] == []
+
+
+def test_xls_is_rejected(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    assert _post(client, tok, dep, "old.xls", b"x").status_code == 415

@@ -11,12 +11,15 @@ The registry is a singleton. Tests reset it via `reset_registry()`.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+
+_log = logging.getLogger("pycaret.serving")
 
 
 class DeploymentRegistry:
@@ -123,7 +126,9 @@ class DeploymentRegistry:
                 for j, c in enumerate(classes):
                     out[f"probability_{_jsonify(c)}"] = proba[:, j]
             except Exception:  # noqa: BLE001 — best effort; bare predict still works
-                pass
+                _log.warning(
+                    "predict_proba failed for slug %r; probabilities omitted", slug, exc_info=True
+                )
         return out, (time.perf_counter() - t0) * 1000
 
     def input_columns(self, slug: str, path: str) -> list[str] | None:

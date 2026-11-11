@@ -1561,6 +1561,8 @@ class BatchPrediction(UUIDMixin, TimestampMixin, Base):
     error: Mapped[str | None] = mapped_column(Text)
     # Structured validation detail, e.g. {"missing_columns": [...], "extra_columns": [...]}.
     error_details: Mapped[dict | None] = mapped_column(JSON)
+    # Non-fatal notices, e.g. column validation skipped (list of strings).
+    warnings: Mapped[list | None] = mapped_column(JSON)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(

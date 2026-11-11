@@ -55,6 +55,7 @@ def upgrade() -> None:
         sa.Column("options", sa.JSON(), nullable=True),
         sa.Column("error", sa.Text(), nullable=True),
         sa.Column("error_details", sa.JSON(), nullable=True),
+        sa.Column("warnings", sa.JSON(), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(

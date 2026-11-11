@@ -17,6 +17,7 @@ import tempfile
 import uuid
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import select
@@ -46,6 +47,7 @@ def _serialise(b: BatchPrediction) -> dict:
         "options": dict(b.options or {}),
         "error": b.error,
         "error_details": b.error_details,
+        "warnings": list(b.warnings or []),
         "started_at": b.started_at,
         "finished_at": b.finished_at,
         "created_at": b.created_at,
@@ -54,6 +56,19 @@ def _serialise(b: BatchPrediction) -> dict:
             f"/api/v1/batch-jobs/{b.id}/download" if b.status == "succeeded" else None
         ),
     }
+
+
+def _content_disposition(filename: str | None) -> str:
+    """Build an RFC 6266 header: ASCII ``filename=`` plus ``filename*=UTF-8''...``.
+
+    Control characters, quotes and path separators are stripped so a hostile
+    upload name cannot inject header content; non-latin-1 names survive via
+    the percent-encoded ``filename*`` form.
+    """
+    cleaned = "".join(ch for ch in (filename or "") if ch.isprintable() and ch not in '"\\/')
+    cleaned = cleaned.strip() or "predictions.csv"
+    ascii_name = cleaned.encode("ascii", "ignore").decode().strip() or "predictions"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(cleaned, safe='')}"
 
 
 def _get_deployment(db: Session, ref: str) -> Deployment:
@@ -105,7 +120,7 @@ async def create_batch_job(
     if fmt is None:
         raise HTTPException(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            "unsupported file type; upload a .csv, .xlsx, .xls or .parquet file",
+            "unsupported file type; upload a .csv, .xlsx or .parquet file",
         )
 
     from pycaret_server.storage import get_object_store
@@ -202,9 +217,8 @@ def download_batch_result(
         blob = get_object_store().get_bytes(b.output_uri)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status.HTTP_404_NOT_FOUND, "result file is missing") from exc
-    name = (b.output_filename or "predictions").replace('"', "")
     return Response(
         content=blob,
         media_type=svc.media_type_for(b.input_format),
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        headers={"Content-Disposition": _content_disposition(b.output_filename)},
     )

@@ -37,7 +37,6 @@ JOB_KIND = "batch_predict_file"
 FORMATS: dict[str, tuple[str, str]] = {
     ".csv": ("csv", "text/csv"),
     ".xlsx": ("excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-    ".xls": ("excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     ".parquet": ("parquet", "application/vnd.apache.parquet"),
 }
 _OUTPUT_SUFFIX = {"csv": ".csv", "excel": ".xlsx", "parquet": ".parquet"}
@@ -129,37 +128,61 @@ def _artifact_uri(db: Session, d: Deployment) -> str:
     raise BatchError("deployment has no resolvable model artifact")
 
 
-def _expected_columns(db: Session, d: Deployment, uri: str) -> list[str] | None:
-    names = get_registry().input_columns(d.endpoint_slug, uri)
-    if names is not None:
-        return names
-    # Fall back to the training dataset's columns recorded on the origin run.
-    try:
-        from pycaret_server.api.runs import _input_schema_for_run
-        from pycaret_server.db import Run
+def _fallback_columns(db: Session, d: Deployment) -> list[str] | None:
+    """Training-dataset feature columns from the deployment's origin run, if any."""
+    from pycaret_server.api.runs import _input_schema_for_run
+    from pycaret_server.db import Run
 
-        run_id = d.run_id
-        if run_id is None and d.pipeline_id:
-            pipe = db.get(Pipeline, d.pipeline_id)
-            run_id = pipe.origin_run_id if pipe else None
-        run = db.get(Run, run_id) if run_id else None
-        schema = _input_schema_for_run(run, db) if run else None
-        if schema and schema.get("columns"):
-            return [c["name"] for c in schema["columns"]]
-    except Exception:  # noqa: BLE001
-        _log.debug("input schema fallback failed", exc_info=True)
+    run_id = d.run_id
+    if run_id is None and d.pipeline_id:
+        pipe = db.get(Pipeline, d.pipeline_id)
+        run_id = pipe.origin_run_id if pipe else None
+    run = db.get(Run, run_id) if run_id else None
+    schema = _input_schema_for_run(run, db) if run else None
+    if schema and schema.get("columns"):
+        return [c["name"] for c in schema["columns"]]
     return None
 
 
-def execute_batch(batch_id: str) -> None:
-    """Run one batch prediction end to end. Never raises: failures land on the row."""
+def _expected_columns(db: Session, d: Deployment, uri: str) -> tuple[list[str] | None, list[str]]:
+    """Return ``(columns, warnings)``; ``columns is None`` means validation is skipped.
+
+    Every reason validation is skipped is surfaced as a warning on the job
+    (and logged), never swallowed silently.
+    """
+    names = get_registry().input_columns(d.endpoint_slug, uri)
+    if names is not None:
+        return names, []
+    reason = "the model does not record its input columns"
+    # Fall back to the training dataset's columns recorded on the origin run.
+    try:
+        cols = _fallback_columns(db, d)
+        if cols:
+            return cols, []
+        reason += " and no training dataset schema is available"
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("input schema fallback failed for deployment %s", d.id, exc_info=True)
+        reason += (
+            f" and the training dataset schema could not be read ({type(exc).__name__}: {exc})"
+        )
+    msg = f"input columns could not be determined: {reason}; column validation was skipped"
+    _log.warning("batch prediction on deployment %s: %s", d.id, msg)
+    return None, [msg]
+
+
+def execute_batch(batch_id: str) -> tuple[str, str | None]:
+    """Run one batch prediction end to end.
+
+    Never raises: failures land on the row. Returns ``(status, error)`` so the
+    queue ``Job`` row can mirror the outcome.
+    """
     from pycaret_server.storage import get_object_store
 
     session = get_session()
     try:
         b = session.get(BatchPrediction, batch_id)
         if b is None:
-            return
+            return "failed", "batch prediction row not found"
         b.status = "running"
         b.started_at = datetime.now(UTC)
         session.commit()
@@ -172,7 +195,8 @@ def execute_batch(batch_id: str) -> None:
             if df.empty:
                 raise BatchError("the uploaded file has no rows")
             uri = _artifact_uri(session, d)
-            expected = _expected_columns(session, d, uri)
+            expected, warnings = _expected_columns(session, d, uri)
+            b.warnings = warnings or None
             model_input = validate_columns(
                 df, expected, ignore_extra=bool((b.options or {}).get("ignore_extra_columns"))
             )
@@ -206,6 +230,7 @@ def execute_batch(batch_id: str) -> None:
             b.error = f"{type(exc).__name__}: {exc}"
         b.finished_at = datetime.now(UTC)
         session.commit()
+        return b.status, b.error
     finally:
         session.close()
 
@@ -231,9 +256,14 @@ def _run_inprocess(batch_id: str, job_id: str | None) -> None:
             job.started_at = datetime.now(UTC)
             job.attempts += 1
             session.commit()
-        execute_batch(batch_id)
+        try:
+            status, error = execute_batch(batch_id)
+        except Exception as exc:  # noqa: BLE001 - execute_batch should not raise
+            _log.exception("batch prediction %s crashed", batch_id)
+            status, error = "failed", f"{type(exc).__name__}: {exc}"
         if job is not None:
-            job.status = "succeeded"
+            job.status = "succeeded" if status == "succeeded" else "failed"
+            job.error = None if status == "succeeded" else error
             job.finished_at = datetime.now(UTC)
             session.commit()
     finally:
@@ -260,4 +290,7 @@ def handle_job(job: Job, session: Session) -> None:
     batch_id = (job.payload or {}).get("batch_prediction_id")
     if not batch_id:
         raise ValueError("batch_predict_file payload missing batch_prediction_id")
-    execute_batch(batch_id)
+    status, error = execute_batch(batch_id)
+    if status != "succeeded":
+        # max_attempts=1, so the worker marks the Job failed (no retry).
+        raise RuntimeError(error or "batch prediction failed")
