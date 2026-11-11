@@ -6,6 +6,7 @@
  * route — `to` — when navigated to directly (refresh / deep link).
  */
 
+import { ChevronLeft } from 'lucide-react';
 import { useNavigate, type To } from 'react-router-dom';
 
 export interface BackButtonProps {
@@ -39,19 +40,7 @@ export function BackButton({ to, label = 'Back', className }: BackButtonProps) {
       ].join(' ')}
       aria-label={label}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <polyline points="15 18 9 12 15 6" />
-      </svg>
+      <ChevronLeft size={14} aria-hidden />
       <span>{label}</span>
     </button>
   );

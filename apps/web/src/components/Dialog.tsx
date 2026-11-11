@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 
 /**
  * Modal dialog primitive. Used for "create X" and "edit Y" flows
@@ -117,10 +118,7 @@ export function Dialog({
             aria-label="Close dialog"
             className="text-ink-400 dark:text-ink-500 hover:text-ink-700 dark:text-ink-300 transition-colors -mt-1 -mr-1 p-1 rounded-md hover:bg-ink-100 dark:bg-ink-800"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M18 6L6 18 M6 6l12 12" />
-            </svg>
+            <X size={18} aria-hidden />
           </button>
         </div>
 

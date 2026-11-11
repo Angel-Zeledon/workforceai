@@ -6,19 +6,53 @@ import {
   runsApi,
   workspacesApi,
 } from '@/api/endpoints';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import {
+  Activity,
+  Boxes,
+  Check,
+  ChevronDown,
+  CircleCheck,
+  Clock,
+  Database,
+  Folder,
+  GitBranch,
+  House,
+  Key,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  LayoutGrid,
+  LayoutTemplate,
+  LogOut,
+  Monitor,
+  Moon,
+  Network,
+  Plug,
+  Rocket,
+  ScrollText,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  TrendingUp,
+  UserCog,
+  Users,
+  Webhook,
+  type LucideIcon,
+} from 'lucide-react';
 import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useUIPrefs, type Theme } from '@/state/uiPrefs';
 
 /**
- * Authenticated app shell — persistent left sidebar + content pane.
+ * Authenticated app shell — slim 56px icon rail + content pane.
  *
- * Linear/Vercel-style: 240px sidebar that collapses to 56px (icons
- * only) when the user toggles. State persisted in localStorage.
- * Light/dark/system theme toggle in the user menu. Slim top bar with
- * search trigger.
+ * Every destination is an icon with its label as a tooltip (and aria-label);
+ * groups are separated by hairlines. Light/dark/system theme picker and the
+ * legal links live in the user menu at the bottom of the rail.
  */
 export function Layout() {
   const nav = useNavigate();
@@ -27,12 +61,9 @@ export function Layout() {
   const setUser = useAuthStore((s) => s.setUser);
   const user = useAuthStore((s) => s.user);
 
-  const sidebarCollapsed = useUIPrefs((s) => s.sidebarCollapsed);
-  const toggleSidebar = useUIPrefs((s) => s.toggleSidebar);
-
   // Most routes embed the workspace ID directly in the URL. `/runs/:id` is
   // a flat path — fall back to the workspace_id the backend serialises onto
-  // the Run response so the sidebar keeps its context.
+  // the Run response so the rail keeps its context.
   const wsFromUrl = useMemo<string | undefined>(() => {
     const m = location.pathname.match(/\/workspaces\/([^/]+)/);
     return m ? m[1] : undefined;
@@ -91,284 +122,174 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex bg-[#f7f7f8] dark:bg-ink-950">
-      {/* ─── Sidebar ─────────────────────────────────────────────── */}
-      {/* h-screen sticky top-0 → sidebar always exactly matches the
-          viewport height and stays put when main content scrolls.
-          Without these, a tall main content lets the aside grow + scroll
-          off-screen, which is what burned us with the bottom-pinned
-          profile + collapse controls disappearing on scroll. */}
-      <aside
-        className={`hidden md:flex md:h-screen md:sticky md:top-0 flex-col border-r border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 transition-[width] duration-200 ease-out ${
-          sidebarCollapsed ? 'md:w-14' : 'md:w-60 lg:w-64'
-        }`}
-      >
-        {/* Brand + collapse toggle (top-positioned, OpenAI/Linear style) */}
-        <div className="flex h-14 items-center gap-1 px-2 border-b border-ink-200 dark:border-ink-800 shrink-0">
-          {!sidebarCollapsed && (
-            <Link
-              to="/"
-              className="flex items-center gap-2.5 px-1 text-ink-900 dark:text-ink-50 font-semibold tracking-tight flex-1 min-w-0"
-              title="Home"
-            >
-              <span
-                aria-hidden
-                className="block h-6 w-6 shrink-0 rounded-md bg-gradient-to-br from-accent-400 to-accent-600 shadow-soft-1"
-              />
-              <span className="truncate">PyCaret</span>
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            className={`p-1.5 rounded-md text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${
-              sidebarCollapsed ? 'mx-auto' : ''
-            }`}
-            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <ChevronIcon direction={sidebarCollapsed ? 'right' : 'left'} />
-          </button>
-        </div>
+      {/* ─── Icon rail ───────────────────────────────────────────── */}
+      {/* h-screen sticky top-0 keeps the rail exactly viewport-high so the
+          bottom-pinned user menu never scrolls away with long pages. */}
+      <aside className="hidden md:flex md:h-screen md:sticky md:top-0 w-14 shrink-0 flex-col items-center border-r border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900">
+        <Link
+          to="/"
+          title="PyCaret home"
+          aria-label="PyCaret home"
+          className="mt-3.5 mb-3 shrink-0"
+        >
+          <span
+            aria-hidden
+            className="block h-[30px] w-[30px] rounded-[9px]"
+            style={{ background: 'linear-gradient(135deg, #2563eb, #06b6d4)' }}
+          />
+        </Link>
 
-        {/* Nav */}
-        <nav className="flex-1 overflow-y-auto scrollbar-hover-only px-2 py-4 space-y-6 text-sm">
+        <nav
+          aria-label="Main"
+          className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover-only flex flex-col items-center gap-1.5 pb-3"
+        >
           {!activeWsId && (
-            <div className="px-3 py-6 text-center">
-              <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-2">
-                <HomeIcon />
-              </div>
-              {!sidebarCollapsed && (
-                <>
-                  <p className="text-sm font-medium text-ink-700 dark:text-ink-300">
-                    Pick a workspace
-                  </p>
-                  <p className="mt-1 text-xs text-ink-500">
-                    Use the switcher in the top-right.
-                  </p>
-                </>
-              )}
-            </div>
+            <RailLink to="/" exact icon={House} label="Workspaces" />
           )}
 
           {activeWsId && (
             <>
               {/* Build — the create / ingest surface */}
-              <NavGroup label="Build" collapsed={sidebarCollapsed}>
-                <SidebarLink
+              <RailGroup>
+                <RailLink
                   to={`/workspaces/${activeWsId}/home`}
-                  icon={<ActivityIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Dashboard
-                </SidebarLink>
-                <SidebarLink
+                  icon={LayoutDashboard}
+                  label="Dashboard"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}`}
                   exact
-                  icon={<FolderIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Projects
-                </SidebarLink>
-                <SidebarLink
+                  icon={Folder}
+                  label="Projects"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/datasets`}
-                  icon={<DatasetsNavIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Datasets
-                </SidebarLink>
-              </NavGroup>
+                  icon={Database}
+                  label="Datasets"
+                />
+              </RailGroup>
 
-              {/* Models — the full model lifecycle in one block:
-                  registry (named + versioned + governed) → deployment
-                  (serving) → monitoring / drift / lineage (post-deploy ops).
-                  Session-56 collapsed the old Pipelines page into Model
-                  Registry: a "version" on the registry IS the artifact. */}
-              <NavGroup label="Models" collapsed={sidebarCollapsed}>
-                <SidebarLink
+              {/* Models — registry → deployment → post-deploy ops. */}
+              <RailGroup>
+                <RailLink
                   to={`/workspaces/${activeWsId}/models`}
-                  icon={<ModelRegistryIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Model registry
-                </SidebarLink>
-                <SidebarLink
+                  icon={Boxes}
+                  label="Model registry"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/deployments`}
-                  icon={<DeployIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Deployments
-                </SidebarLink>
-                <SidebarLink
+                  icon={Rocket}
+                  label="Deployments"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/monitoring`}
-                  icon={<MonitoringIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Monitoring
-                </SidebarLink>
-                <SidebarLink
+                  icon={Activity}
+                  label="Monitoring"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/drift`}
-                  icon={<DriftIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Drift
-                </SidebarLink>
-                <SidebarLink
+                  icon={TrendingUp}
+                  label="Drift"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/lineage`}
-                  icon={<LineageIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Lineage
-                </SidebarLink>
-              </NavGroup>
+                  icon={Network}
+                  label="Lineage"
+                />
+              </RailGroup>
 
-              {/* Automation — recurring jobs, gates, outbound notifications,
-                  saved experiment recipes. */}
-              <NavGroup label="Automation" collapsed={sidebarCollapsed}>
-                <SidebarLink
+              {/* Automation — recurring jobs, gates, notifications, recipes. */}
+              <RailGroup>
+                <RailLink
                   to={`/workspaces/${activeWsId}/approvals`}
-                  icon={<ApprovalIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Approvals
-                </SidebarLink>
-                <SidebarLink
+                  icon={CircleCheck}
+                  label="Approvals"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/schedules`}
-                  icon={<ClockIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Schedules
-                </SidebarLink>
-                <SidebarLink
+                  icon={Clock}
+                  label="Schedules"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/templates`}
-                  icon={<TemplateIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Templates
-                </SidebarLink>
-                <SidebarLink
+                  icon={LayoutTemplate}
+                  label="Templates"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/webhooks`}
-                  icon={<HookIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Webhooks
-                </SidebarLink>
-              </NavGroup>
+                  icon={Webhook}
+                  label="Webhooks"
+                />
+              </RailGroup>
 
-              {/* Settings — workspace configuration: integrations, secrets,
-                  people, admin. */}
-              <NavGroup label="Settings" collapsed={sidebarCollapsed}>
-                <SidebarLink
+              {/* Settings — workspace configuration. */}
+              <RailGroup>
+                <RailLink
                   to={`/workspaces/${activeWsId}/connections`}
-                  icon={<ConnectionIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Connections
-                </SidebarLink>
-                <SidebarLink
+                  icon={Plug}
+                  label="Connections"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/secrets`}
-                  icon={<KeyIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Secrets
-                </SidebarLink>
-                <SidebarLink
+                  icon={KeyRound}
+                  label="Secrets"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/git`}
-                  icon={<GitIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Git
-                </SidebarLink>
-                <SidebarLink
+                  icon={GitBranch}
+                  label="Git"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/llm`}
-                  icon={<SparkIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  LLM
-                </SidebarLink>
-                <SidebarLink
+                  icon={Sparkles}
+                  label="LLM"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/members`}
-                  icon={<UsersIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Members
-                </SidebarLink>
-                <SidebarLink
+                  icon={Users}
+                  label="Members"
+                />
+                <RailLink
                   to={`/workspaces/${activeWsId}/admin`}
-                  icon={<ShieldIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Admin
-                </SidebarLink>
-              </NavGroup>
+                  icon={ShieldCheck}
+                  label="Admin"
+                />
+              </RailGroup>
             </>
           )}
 
-          <NavGroup label="Account" collapsed={sidebarCollapsed}>
-            <SidebarLink
-              to="/account/api-keys"
-              icon={<KeyIcon />}
-              collapsed={sidebarCollapsed}
-            >
-              API keys
-            </SidebarLink>
+          {/* Account */}
+          <RailGroup last>
+            <RailLink to="/account/api-keys" icon={Key} label="API keys" />
             {user?.is_superuser && (
               <>
-                <SidebarLink
-                  to="/admin/users"
-                  icon={<UsersIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Platform users
-                </SidebarLink>
-                <SidebarLink
-                  to="/admin/audit"
-                  icon={<ShieldIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Audit log
-                </SidebarLink>
-                <SidebarLink
-                  to="/admin/queues"
-                  icon={<QueueIcon />}
-                  collapsed={sidebarCollapsed}
-                >
-                  Queues & workers
-                </SidebarLink>
+                <RailLink to="/admin/users" icon={UserCog} label="Platform users" />
+                <RailLink to="/admin/audit" icon={ScrollText} label="Audit log" />
+                <RailLink to="/admin/queues" icon={Layers} label="Queues & workers" />
               </>
             )}
-          </NavGroup>
+          </RailGroup>
         </nav>
 
         {/* User menu — bottom anchor */}
-        <div className="border-t border-ink-200 dark:border-ink-800 p-2 relative shrink-0">
+        <div className="relative w-full flex justify-center border-t border-[#ececef] dark:border-ink-800 py-2.5 shrink-0">
           <button
             type="button"
             onClick={() => setUserMenuOpen((v) => !v)}
-            className={`w-full flex items-center gap-2.5 rounded-md py-1.5 text-sm
-                       text-ink-700 dark:text-ink-300
-                       hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${
-                         sidebarCollapsed ? 'px-1.5 justify-center' : 'px-2'
-                       }`}
-            title={user?.email}
+            className="h-9 w-9 rounded-[10px] flex items-center justify-center hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors"
+            title={user?.email ?? 'Account'}
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={userMenuOpen}
           >
-            <span className="h-7 w-7 rounded-full bg-accent-500 text-white text-xs
-                             font-semibold flex items-center justify-center shrink-0">
+            <span className="h-7 w-7 rounded-full bg-accent-600 text-white text-xs font-semibold flex items-center justify-center">
               {(user?.display_name ?? user?.email ?? '?').slice(0, 1).toUpperCase()}
             </span>
-            {!sidebarCollapsed && (
-              <>
-                <span className="flex-1 text-left truncate">
-                  {user?.display_name ?? user?.email ?? 'You'}
-                </span>
-                <DotsIcon />
-              </>
-            )}
           </button>
 
           {userMenuOpen && (
             <UserMenu
               user={user}
-              collapsed={sidebarCollapsed}
               onClose={() => setUserMenuOpen(false)}
               onLogout={logout}
             />
@@ -379,11 +300,12 @@ export function Layout() {
       {/* ─── Main column ─────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Slim top bar */}
-        <header className="h-14 flex items-center justify-between px-6 border-b border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 shrink-0">
+        <header className="h-14 flex items-center justify-between px-6 border-b border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shrink-0">
           <div className="md:hidden flex items-center gap-2 text-ink-900 dark:text-ink-50 font-semibold">
             <span
               aria-hidden
-              className="block h-5 w-5 rounded bg-gradient-to-br from-accent-400 to-accent-600"
+              className="block h-6 w-6 rounded-[7px]"
+              style={{ background: 'linear-gradient(135deg, #2563eb, #06b6d4)' }}
             />
             PyCaret
           </div>
@@ -393,7 +315,7 @@ export function Layout() {
             <WorkspaceSwitcher activeWsId={activeWsId} />
             <button
               type="button"
-              className="hidden md:inline-flex items-center gap-2 rounded-md border border-ink-200 dark:border-ink-800
+              className="hidden md:inline-flex items-center gap-2 rounded-lg border border-[#ececef] dark:border-ink-800
                          bg-white dark:bg-ink-900 px-2.5 py-1.5 text-xs text-ink-600 dark:text-ink-400
                          hover:bg-ink-50 dark:hover:bg-ink-800 hover:text-ink-900 dark:hover:text-ink-50
                          transition-colors"
@@ -404,7 +326,7 @@ export function Layout() {
                 );
               }}
             >
-              <SearchIcon />
+              <Search size={14} aria-hidden />
               <span>Search</span>
               <span className="kbd ml-2">⌘K</span>
             </button>
@@ -462,7 +384,7 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-2 rounded-md border border-ink-200 dark:border-ink-800
+        className="inline-flex items-center gap-2 rounded-lg border border-[#ececef] dark:border-ink-800
                    bg-white dark:bg-ink-900 px-3 py-1.5 text-sm font-medium
                    text-ink-800 dark:text-ink-100
                    hover:bg-ink-50 dark:hover:bg-ink-800
@@ -472,14 +394,14 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
           aria-hidden
           className="h-5 w-5 rounded bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center shrink-0"
         >
-          <HomeIcon />
+          <House size={13} />
         </span>
         <span className="truncate">{label}</span>
-        <ChevronDownIcon />
+        <ChevronDown size={14} aria-hidden />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-72 z-50 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 shadow-soft-3 py-1.5 text-sm">
+        <div className="absolute right-0 top-full mt-1.5 w-72 z-50 rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shadow-soft-3 py-1.5 text-sm">
           <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
             Workspaces
           </div>
@@ -510,16 +432,16 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
                       aria-hidden
                       className={`h-5 w-5 rounded flex items-center justify-center shrink-0 ${
                         isActive
-                          ? 'bg-accent-500 text-white'
+                          ? 'bg-accent-600 text-white'
                           : 'bg-ink-100 dark:bg-ink-800 text-ink-500'
                       }`}
                     >
-                      <HomeIcon />
+                      <House size={13} />
                     </span>
                     <span className="truncate flex-1">{w.name}</span>
                     {isActive && (
                       <span className="text-accent-600 dark:text-accent-400 shrink-0">
-                        <CheckIcon />
+                        <Check size={14} aria-hidden />
                       </span>
                     )}
                   </button>
@@ -536,7 +458,9 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
               }}
               className="w-full text-left flex items-center gap-2.5 px-3 py-2 text-ink-700 dark:text-ink-300 hover:bg-ink-50 dark:hover:bg-ink-800 transition-colors"
             >
-              <span className="text-ink-500"><GridIcon /></span>
+              <span className="text-ink-500">
+                <LayoutGrid size={14} aria-hidden />
+              </span>
               <span>Manage all workspaces</span>
             </button>
           </div>
@@ -548,14 +472,28 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
 
 // ─── User menu popover ────────────────────────────────────────────
 
+const THEME_OPTIONS: { value: Theme; label: ReactNode; title: string }[] = [
+  { value: 'light', label: <Sun size={14} aria-hidden className="mx-auto" />, title: 'Light' },
+  { value: 'dark', label: <Moon size={14} aria-hidden className="mx-auto" />, title: 'Dark' },
+  {
+    value: 'system',
+    label: <Monitor size={14} aria-hidden className="mx-auto" />,
+    title: 'System',
+  },
+];
+
+const LEGAL_LINKS = [
+  { to: '/legal/terms', label: 'Terms' },
+  { to: '/legal/privacy', label: 'Privacy' },
+  { to: '/legal/cookies', label: 'Cookies' },
+];
+
 function UserMenu({
   user,
-  collapsed,
   onClose,
   onLogout,
 }: {
   user: { email?: string; display_name?: string | null } | null | undefined;
-  collapsed: boolean;
   onClose: () => void;
   onLogout: () => void;
 }) {
@@ -575,11 +513,9 @@ function UserMenu({
   return (
     <div
       ref={ref}
-      className={`absolute bottom-12 ${
-        collapsed ? 'left-14' : 'left-2 right-2'
-      } z-50 rounded-lg border border-ink-200 dark:border-ink-800
-         bg-white dark:bg-ink-900 shadow-soft-3 py-1 text-sm
-         ${collapsed ? 'w-56' : ''}`}
+      role="menu"
+      className="absolute bottom-2 left-full ml-2 w-60 z-50 rounded-xl border border-[#ececef] dark:border-ink-800
+                 bg-white dark:bg-ink-900 shadow-soft-3 py-1 text-sm"
     >
       {user?.email && (
         <div className="px-3 py-2 border-b border-ink-100 dark:border-ink-800">
@@ -595,290 +531,80 @@ function UserMenu({
         <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
           Theme
         </div>
-        <div className="grid grid-cols-3 gap-1 rounded-md bg-ink-100 dark:bg-ink-800 p-0.5">
-          {(['light', 'dark', 'system'] as Theme[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTheme(t)}
-              className={`text-xs font-medium py-1 rounded transition-colors capitalize ${
-                theme === t
-                  ? 'bg-white dark:bg-ink-900 text-ink-900 dark:text-ink-50 shadow-soft-1'
-                  : 'text-ink-600 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl<Theme>
+          aria-label="Theme"
+          options={THEME_OPTIONS}
+          value={theme}
+          onChange={setTheme}
+        />
       </div>
 
       <button
+        type="button"
         onClick={onLogout}
-        className="w-full text-left px-3 py-2 text-ink-700 dark:text-ink-300
+        className="w-full text-left flex items-center gap-2 px-3 py-2 text-ink-700 dark:text-ink-300
                    hover:bg-ink-50 dark:hover:bg-ink-800"
       >
+        <LogOut size={14} aria-hidden />
         Sign out
       </button>
+
+      <div className="border-t border-ink-100 dark:border-ink-800 px-3 py-2 flex items-center gap-3 text-xs text-ink-500">
+        {LEGAL_LINKS.map((l) => (
+          <Link
+            key={l.to}
+            to={l.to}
+            onClick={onClose}
+            className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
+          >
+            {l.label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
 
-// ─── Sidebar primitives ────────────────────────────────────────────
+// ─── Rail primitives ───────────────────────────────────────────────
 
-function NavGroup({
-  label,
-  collapsed,
-  children,
-}: {
-  label: string;
-  collapsed: boolean;
-  children: React.ReactNode;
-}) {
+function RailGroup({ children, last = false }: { children: ReactNode; last?: boolean }) {
   return (
-    <div>
-      {!collapsed && (
-        <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-400 dark:text-ink-500">
-          {label}
-        </div>
-      )}
-      <div className="space-y-0.5">{children}</div>
+    <div
+      className={`flex flex-col items-center gap-1.5 w-full ${
+        last ? '' : 'pb-1.5 border-b border-ink-100 dark:border-ink-800/70'
+      }`}
+    >
+      {children}
     </div>
   );
 }
 
-function SidebarLink({
+function RailLink({
   to,
   exact = false,
-  icon,
-  collapsed,
-  children,
+  icon: Icon,
+  label,
 }: {
   to: string;
   exact?: boolean;
-  icon?: React.ReactNode;
-  collapsed: boolean;
-  children: React.ReactNode;
+  icon: LucideIcon;
+  label: string;
 }) {
   return (
     <NavLink
       to={to}
       end={exact}
+      title={label}
+      aria-label={label}
       className={({ isActive }) =>
-        `${isActive ? 'nav-link-active' : 'nav-link'} ${
-          collapsed ? 'justify-center px-1.5' : ''
+        `h-9 w-9 shrink-0 rounded-[10px] flex items-center justify-center transition-colors ${
+          isActive
+            ? 'bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400'
+            : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50'
         }`
       }
-      title={collapsed ? String(children) : undefined}
     >
-      {icon && (
-        <span className="text-ink-500 dark:text-ink-400 [.nav-link-active_&]:text-ink-900 [.nav-link-active_&]:dark:text-ink-50 shrink-0">
-          {icon}
-        </span>
-      )}
-      {!collapsed && <span className="truncate">{children}</span>}
+      <Icon size={18} strokeWidth={1.75} aria-hidden />
     </NavLink>
   );
 }
-
-// ─── Icons (inline SVG, 16px, currentColor) ────────────────────────
-
-const stroke = {
-  width: '16',
-  height: '16',
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: '2',
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
-};
-
-const HomeIcon = () => (
-  <svg {...stroke}>
-    <path d="M3 9.5 12 3l9 6.5V21H3z" />
-    <path d="M9 21V12h6v9" />
-  </svg>
-);
-const FolderIcon = () => (
-  <svg {...stroke}>
-    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-  </svg>
-);
-const ActivityIcon = () => (
-  <svg {...stroke}>
-    <path d="M22 12h-4l-3 9-6-18-3 9H2" />
-  </svg>
-);
-// PipelineIcon retired in session 56 with the Pipelines nav entry —
-// the icon was only used by that link.
-const DeployIcon = () => (
-  <svg {...stroke}>
-    <path d="M12 2v6" />
-    <path d="M5 9l7-7 7 7" />
-    <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
-  </svg>
-);
-const DriftIcon = () => (
-  <svg {...stroke}>
-    <path d="M3 17l4-7 5 4 5-9 4 7" />
-  </svg>
-);
-const SparkIcon = () => (
-  <svg {...stroke}>
-    <path d="M12 3v3" />
-    <path d="M12 18v3" />
-    <path d="M3 12h3" />
-    <path d="M18 12h3" />
-    <path d="M5.6 5.6l2.1 2.1" />
-    <path d="M16.3 16.3l2.1 2.1" />
-    <path d="M5.6 18.4l2.1-2.1" />
-    <path d="M16.3 7.7l2.1-2.1" />
-  </svg>
-);
-const UsersIcon = () => (
-  <svg {...stroke}>
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-const KeyIcon = () => (
-  <svg {...stroke}>
-    <circle cx="7.5" cy="15.5" r="3.5" />
-    <path d="M21 2l-9.6 9.6" />
-    <path d="M14 6l4 4" />
-  </svg>
-);
-const ShieldIcon = () => (
-  <svg {...stroke}>
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-  </svg>
-);
-const SearchIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="11" cy="11" r="8" />
-    <path d="m21 21-4.35-4.35" />
-  </svg>
-);
-const DotsIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="1" />
-    <circle cx="19" cy="12" r="1" />
-    <circle cx="5" cy="12" r="1" />
-  </svg>
-);
-const ChevronIcon = ({ direction }: { direction: 'left' | 'right' }) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    {direction === 'left' ? (
-      <path d="m15 18-6-6 6-6" />
-    ) : (
-      <path d="m9 18 6-6-6-6" />
-    )}
-  </svg>
-);
-const ChevronDownIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-const CheckIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M20 6L9 17l-5-5" />
-  </svg>
-);
-const GridIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="3" width="7" height="7" rx="1" />
-    <rect x="14" y="3" width="7" height="7" rx="1" />
-    <rect x="3" y="14" width="7" height="7" rx="1" />
-    <rect x="14" y="14" width="7" height="7" rx="1" />
-  </svg>
-);
-const ClockIcon = () => (
-  <svg {...stroke}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
-  </svg>
-);
-const TemplateIcon = () => (
-  <svg {...stroke}>
-    <rect x="3" y="3" width="18" height="18" rx="2" />
-    <path d="M3 9h18" />
-    <path d="M9 21V9" />
-  </svg>
-);
-const HookIcon = () => (
-  <svg {...stroke}>
-    <path d="M18 6V3" />
-    <path d="M18 6a4 4 0 0 0-4 4v6a3 3 0 1 1-6 0v-2" />
-    <circle cx="18" cy="3" r="1" />
-  </svg>
-);
-const ModelRegistryIcon = () => (
-  <svg {...stroke}>
-    <path d="M20 7L12 3 4 7l8 4 8-4z" />
-    <path d="M4 12l8 4 8-4" />
-    <path d="M4 17l8 4 8-4" />
-  </svg>
-);
-const MonitoringIcon = () => (
-  <svg {...stroke}>
-    <path d="M3 12h4l3 8 4-16 3 8h4" />
-  </svg>
-);
-const ApprovalIcon = () => (
-  <svg {...stroke}>
-    <path d="M9 12l2 2 4-4" />
-    <circle cx="12" cy="12" r="10" />
-  </svg>
-);
-const LineageIcon = () => (
-  <svg {...stroke}>
-    <circle cx="6" cy="6" r="2" />
-    <circle cx="18" cy="6" r="2" />
-    <circle cx="6" cy="18" r="2" />
-    <circle cx="18" cy="18" r="2" />
-    <path d="M6 8v8" />
-    <path d="M8 6h8" />
-    <path d="M8 18h8" />
-    <path d="M18 8v8" />
-  </svg>
-);
-const QueueIcon = () => (
-  <svg {...stroke}>
-    <rect x="3" y="4" width="18" height="4" rx="1" />
-    <rect x="3" y="10" width="18" height="4" rx="1" />
-    <rect x="3" y="16" width="18" height="4" rx="1" />
-  </svg>
-);
-const ConnectionIcon = () => (
-  <svg {...stroke}>
-    <rect x="2" y="6" width="6" height="12" rx="1" />
-    <rect x="16" y="6" width="6" height="12" rx="1" />
-    <path d="M8 12h8" />
-  </svg>
-);
-const GitIcon = () => (
-  <svg {...stroke}>
-    <circle cx="6" cy="6" r="2" />
-    <circle cx="18" cy="6" r="2" />
-    <circle cx="12" cy="18" r="2" />
-    <path d="M6 8v3a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V8" />
-    <path d="M12 14v2" />
-  </svg>
-);
-const DatasetsNavIcon = () => (
-  <svg {...stroke}>
-    <ellipse cx="12" cy="5" rx="9" ry="3" />
-    <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-    <path d="M3 12a9 3 0 0 0 18 0" />
-  </svg>
-);

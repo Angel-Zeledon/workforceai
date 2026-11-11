@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 export interface SegmentedOption<T extends string> {
   value: T;
-  label: string;
+  label: ReactNode;
   disabled?: boolean;
   /** Tooltip, typically explaining why an option is disabled. */
   title?: string;
