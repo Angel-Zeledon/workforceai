@@ -1,7 +1,7 @@
 """Add external_deployments and prediction_logs.meta.
 
 Revision ID: 3c8f1a9d27b4
-Revises: e709b6490536
+Revises: 7d3e91c4b5a2
 Create Date: 2026-11-11 15:00:00.000000+00:00
 
 Additive: one new table for models served on the customer's own platform
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 
 revision = "3c8f1a9d27b4"
-down_revision = "e709b6490536"
+down_revision = "7d3e91c4b5a2"
 branch_labels = None
 depends_on = None
 
