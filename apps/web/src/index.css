@@ -6,7 +6,7 @@
  * Design system — light theme, modern minimalist SaaS aesthetic.
  * References: Linear, Vercel, Resend, Stripe dashboard.
  *
- * Philosophy: lots of whitespace, one accent color (teal), subtle borders,
+ * Philosophy: lots of whitespace, one accent color (blue), subtle borders,
  * no heavy shadows, no gradients, no clip-path tricks. The data is the
  * decoration.
  */
@@ -27,9 +27,8 @@ body,
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    background-color: #fafafa; /* ink-50 */
+    background-color: #f7f7f8; /* app background */
     color: #27272a; /* ink-800 — default body */
-    font-feature-settings: 'cv11', 'ss01', 'ss03';
   }
 
   /* Dark mode — class-based, toggled by .dark on <html>. */
@@ -99,7 +98,7 @@ body,
            dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-ink-50;
   }
   .btn-accent {
-    @apply btn bg-accent-500 text-white hover:bg-accent-600 active:bg-accent-700;
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800;
   }
   .btn-danger {
     @apply btn bg-danger-600 text-white hover:bg-danger-500;

@@ -4,6 +4,20 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-11 · Self-hosted Geist fonts and lucide-react icons
+
+- **Decision:** `apps/web` adds three dependencies: `@fontsource-variable/geist`, `@fontsource-variable/geist-mono` (self-hosted variable fonts, imported once in `src/main.tsx`) and `lucide-react` (icons). Tailwind `fontFamily.sans` / `mono` become Geist Variable / Geist Mono Variable, and the `accent` and `ink` colour scales are remapped to Tailwind `blue` and `zinc` so every existing page restyles without per-page edits.
+- **Alternatives considered:**
+  - **Google Fonts `<link>`** (rejected: a third-party request on every page load, which conflicts with the privacy policy of a self-hosted product).
+  - **Keep Inter / JetBrains Mono and inline SVG icons** (rejected: the owner approved the Geist look in the Studio v2 mockup, and hand-maintained SVGs and text glyphs do not scale).
+  - **A larger icon or component library** (rejected: lucide is tree-shaken per icon and the primitives are small enough to own).
+- **Why:**
+  - Self-hosting means fonts ship in the build output; no request leaves the deployment.
+  - `lucide-react` is ISC-licensed and only the imported icons reach the bundle.
+  - The three packages are the only new runtime surface; fontsource packages are CSS and font files, with no JavaScript.
+
+---
+
 ## 2026-08-10 · Declare `redis>=5.0` as an optional dependency, and add a `prod` bundle extra
 
 - **Decision:** Add `redis = ["redis>=5.0"]` to `services/api/pyproject.toml`'s `[project.optional-dependencies]`, and a self-referential bundle `prod = ["pycaret-server[postgres,s3,redis]"]`. `infra/docker/Dockerfile.api` installs the bundle with `uv sync --package pycaret-server --extra prod`.
