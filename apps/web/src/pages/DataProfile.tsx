@@ -17,7 +17,8 @@
  * surfaces warnings, Sample shows the head() with type chips.
  */
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import Plot from 'react-plotly.js';
@@ -370,88 +371,169 @@ function OverviewTab({
 
 // ─── Columns tab ─────────────────────────────────────────────
 
+type ColumnSortKey = 'name' | 'kind' | 'missing_pct' | 'unique';
+
 function ColumnsTab({ profile }: { profile: DatasetProfile }) {
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<string>(profile.columns[0]?.name ?? '');
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState<DatasetColumnKind | 'all'>('all');
+  const [sort, setSort] = useState<{ key: ColumnSortKey; dir: 'asc' | 'desc' }>({
+    key: 'name',
+    dir: 'asc',
+  });
 
-  const filtered = useMemo(() => {
+  const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return profile.columns.filter((c) => {
+    const filtered = profile.columns.filter((c) => {
       if (kindFilter !== 'all' && c.kind !== kindFilter) return false;
-      if (!q) return true;
-      return c.name.toLowerCase().includes(q);
+      return !q || c.name.toLowerCase().includes(q);
     });
-  }, [profile.columns, search, kindFilter]);
+    const sign = sort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const av = a[sort.key];
+      const bv = b[sort.key];
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sign;
+      return String(av).localeCompare(String(bv)) * sign;
+    });
+  }, [profile.columns, search, kindFilter, sort]);
 
-  const current = profile.columns.find((c) => c.name === selected) ?? profile.columns[0];
+  const toggleSort = (key: ColumnSortKey) =>
+    setSort((s) =>
+      s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+    );
+
+  const header = (key: ColumnSortKey, label: string, align = 'text-left') => (
+    <th
+      scope="col"
+      aria-sort={
+        sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'
+      }
+      className={`px-3 py-2 ${align} font-semibold`}
+    >
+      <button
+        type="button"
+        onClick={() => toggleSort(key)}
+        className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-ink-900 dark:hover:text-ink-50"
+      >
+        {label}
+        {sort.key === key ? (
+          sort.dir === 'asc' ? (
+            <ArrowUp size={11} aria-hidden />
+          ) : (
+            <ArrowDown size={11} aria-hidden />
+          )
+        ) : null}
+      </button>
+    </th>
+  );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
-      <aside className="card p-0 overflow-hidden flex flex-col" style={{ maxHeight: '70vh' }}>
-        <div className="p-3 border-b border-ink-200 dark:border-ink-800 space-y-2">
-          <input
-            className="input text-sm"
-            placeholder="Search columns…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <div className="flex flex-wrap gap-1">
-            {(['all', 'numeric', 'categorical', 'text', 'datetime', 'boolean'] as const).map(
-              (k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setKindFilter(k)}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                    kindFilter === k
-                      ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900'
-                      : 'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-400'
-                  }`}
-                >
-                  {k === 'all' ? 'All' : KIND_STYLE[k].label}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        <ul className="overflow-y-auto flex-1 divide-y divide-ink-200 dark:divide-ink-800">
-          {filtered.map((c) => (
-            <li key={c.name}>
+    <div className="card p-0 overflow-hidden flex flex-col" style={{ maxHeight: '72vh' }}>
+      <div className="p-3 border-b border-ink-200 dark:border-ink-800 flex flex-wrap items-center gap-2 shrink-0">
+        <input
+          className="input text-sm max-w-xs"
+          placeholder="Search columns…"
+          aria-label="Search columns"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="flex flex-wrap gap-1">
+          {(['all', 'numeric', 'categorical', 'text', 'datetime', 'boolean'] as const).map(
+            (k) => (
               <button
+                key={k}
                 type="button"
-                onClick={() => setSelected(c.name)}
-                className={`w-full text-left px-3 py-2 hover:bg-ink-50 dark:hover:bg-ink-950/40 ${
-                  selected === c.name
-                    ? 'bg-ink-50 dark:bg-ink-950/40'
-                    : ''
+                onClick={() => setKindFilter(k)}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                  kindFilter === k
+                    ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900'
+                    : 'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-400'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-mono text-ink-900 dark:text-ink-50 truncate">
-                    {c.name}
-                  </span>
-                  <span className={`pill text-[10px] ${KIND_STYLE[c.kind].chip}`}>
-                    {KIND_STYLE[c.kind].label}
-                  </span>
-                </div>
-                <div className="text-[11px] text-ink-500 mt-0.5">
-                  {c.unique.toLocaleString()} unique · {formatPct(c.missing_pct)} missing
-                </div>
+                {k === 'all' ? 'All' : KIND_STYLE[k].label}
               </button>
-            </li>
-          ))}
-          {filtered.length === 0 && (
-            <li className="px-3 py-8 text-center text-xs text-ink-500">
-              No columns match.
-            </li>
+            ),
           )}
-        </ul>
-      </aside>
-
-      <main>
-        {current ? <ColumnDetail column={current} totalRows={profile.shape.rows} /> : null}
-      </main>
+        </div>
+        <span className="ml-auto text-xs text-ink-500">
+          {rows.length} of {profile.columns.length} columns
+        </span>
+      </div>
+      <div className="overflow-auto flex-1 min-h-0">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 z-10 bg-white dark:bg-ink-900 text-[11px] text-ink-500 border-b border-ink-200 dark:border-ink-800">
+            <tr>
+              <th scope="col" className="w-8 px-2 py-2">
+                <span className="sr-only">Expand</span>
+              </th>
+              {header('name', 'Column')}
+              {header('kind', 'Type')}
+              {header('missing_pct', 'Missing', 'text-right')}
+              {header('unique', 'Unique', 'text-right')}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-200 dark:divide-ink-800">
+            {rows.map((c) => {
+              const open = expanded === c.name;
+              return (
+                <Fragment key={c.name}>
+                  <tr
+                    className="hover:bg-ink-50 dark:hover:bg-ink-950/40 cursor-pointer"
+                    onClick={() => setExpanded(open ? null : c.name)}
+                  >
+                    <td className="px-2 py-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-label={`${open ? 'Collapse' : 'Expand'} ${c.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpanded(open ? null : c.name);
+                        }}
+                        className="h-5 w-5 flex items-center justify-center text-ink-500"
+                      >
+                        {open ? (
+                          <ChevronDown size={14} aria-hidden />
+                        ) : (
+                          <ChevronRight size={14} aria-hidden />
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-3 py-1.5 font-mono text-ink-900 dark:text-ink-50 truncate max-w-[18rem]">
+                      {c.name}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <span className={`pill text-[10px] ${KIND_STYLE[c.kind].chip}`}>
+                        {KIND_STYLE[c.kind].label}
+                      </span>
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-ink-600 dark:text-ink-300">
+                      {formatPct(c.missing_pct)}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-ink-600 dark:text-ink-300">
+                      {c.unique.toLocaleString()}
+                    </td>
+                  </tr>
+                  {open && (
+                    <tr>
+                      <td colSpan={5} className="bg-ink-50/50 dark:bg-ink-950/30 p-3">
+                        <ColumnDetail column={c} totalRows={profile.shape.rows} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-3 py-8 text-center text-xs text-ink-500">
+                  No columns match.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

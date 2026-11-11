@@ -22,6 +22,7 @@ import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
 import { TrialsCard } from '@/components/TrialsCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
+import { Tabs } from '@/components/ui/Tabs';
 import { TrainingChart } from '@/components/TrainingChart';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { useEffect, useState } from 'react';
@@ -67,6 +68,7 @@ export function RunDetail() {
   const r = run.data;
   const snapshot = (r?.snapshot ?? {}) as Record<string, unknown>;
   const snapshotEntries = Object.entries(snapshot);
+  const [tab, setTab] = useState<string>('results');
 
   // Event log drawer state — auto-opens once when the run starts running
   // so users see live activity without having to discover the button.
@@ -98,7 +100,7 @@ export function RunDetail() {
   }, []);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <header>
         <BackButton />
         <nav className="text-xs text-ink-500 mb-2">
@@ -188,6 +190,23 @@ export function RunDetail() {
         {cancel.error && <p className="error mt-2">{errorMessage(cancel.error)}</p>}
       </header>
 
+      <Tabs
+        aria-label="Run sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'results', label: 'Results' },
+          ...(r?.status === 'succeeded' || r?.status === 'failed'
+            ? [{ value: 'insights', label: r.status === 'failed' ? 'Diagnosis' : 'AI insights' }]
+            : []),
+          { value: 'request', label: 'Request snapshot', badge: snapshotEntries.length },
+          ...(r?.status === 'succeeded' && r.workspace_id
+            ? [{ value: 'promoted', label: 'Promoted versions' }]
+            : []),
+        ]}
+      >
+      {tab === 'results' && (
+      <div className="space-y-5">
       {/* ────────── While pending: animated progress card */}
       {r && isPending(r) && (
         <RunRunningCard
@@ -214,11 +233,18 @@ export function RunDetail() {
         />
       )}
 
-      {/* ────────── AI explainer (succeeded runs) / debugger (failed runs) */}
+      </div>
+      )}
+
+      {tab === 'insights' && (
+      <div className="space-y-5">
       {r?.status === 'succeeded' && runId && <RunExplainerCard runId={runId} />}
       {r?.status === 'failed' && runId && <FailureDebuggerCard runId={runId} />}
+      </div>
+      )}
 
       {/* ────────── Snapshot */}
+      {tab === 'request' && (
       <section>
         <h2 className="h-section">Request snapshot</h2>
         <p className="text-xs text-ink-500 mb-3">
@@ -249,13 +275,15 @@ export function RunDetail() {
           </dl>
         )}
       </section>
+      )}
 
       {/* ────────── Promoted pipelines (when any) — sits below the
           request snapshot since it's a downstream artifact, not part of
           the run's own state. */}
-      {r?.status === 'succeeded' && r.workspace_id && (
+      {tab === 'promoted' && r?.status === 'succeeded' && r.workspace_id && (
         <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
       )}
+      </Tabs>
 
       {/* ────────── Event log drawer — slides in from the right. */}
       <EventLogDrawer
