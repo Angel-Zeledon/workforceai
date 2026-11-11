@@ -68,6 +68,7 @@ SCRUB_FIELDS = frozenset(
         "plaintext_token",
         "current_password",
         "new_password",
+        "confirm_email",
     }
 )
 

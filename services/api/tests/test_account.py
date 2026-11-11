@@ -273,3 +273,164 @@ def test_delete_ok_when_another_admin_exists_and_keeps_workspace(client) -> None
             select(WorkspaceMember).where(WorkspaceMember.workspace_id == wid)
         ).all()
         assert [m.user_id for m in members] == [bob.id]
+
+
+def test_patch_me_ignores_email_and_privilege_fields(client) -> None:
+    from pycaret_server.db import User
+
+    t = _signup(client)
+    r = client.patch(
+        f"{API}/me",
+        json={
+            "display_name": "Ada",
+            "email": "evil@example.com",
+            "is_superuser": True,
+            "is_active": False,
+        },
+        headers=t["headers"],
+    )
+    assert r.status_code == 200
+    assert r.json()["email"] == "ada@example.com"
+    assert r.json()["is_superuser"] is False
+    with _db() as db:
+        user = db.scalar(select(User))
+        assert (user.email, user.is_superuser, user.is_active) == ("ada@example.com", False, True)
+
+
+def test_change_password_rejects_same_password(client) -> None:
+    t = _signup(client)
+    r = client.post(
+        f"{API}/change-password",
+        json={"current_password": PW, "new_password": PW},
+        headers=t["headers"],
+    )
+    assert r.status_code == 422
+
+
+def test_delete_refused_for_last_active_superuser(client) -> None:
+    from pycaret_server.db import User
+
+    t = _signup(client)
+    with _db() as db:
+        user = db.scalar(select(User))
+        user.is_superuser = True
+        db.commit()
+    assert _delete(client, t["headers"]).status_code == 409
+    _signup(client, "root2@example.com", "Root2")
+    with _db() as db:
+        other = db.scalar(select(User).where(User.email == "root2@example.com"))
+        other.is_superuser = True
+        db.commit()
+    assert _delete(client, t["headers"]).status_code == 204
+
+
+def test_confirm_email_not_written_to_audit_log(client) -> None:
+    from pycaret_server.db import AuditLog
+
+    t = _signup(client)
+    _delete(client, t["headers"])
+    with _db() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.method == "DELETE")).all()
+        assert rows
+        assert "ada@example.com" not in str([r.payload for r in rows])
+
+
+def _seed_files(tmp_path):
+    """Create an owned upload + snapshot and a bundled sample outside the artifact root."""
+    from pycaret_server.config import get_settings
+
+    root = get_settings().artifact_dir
+    upload = root / "data-sources" / "u1.csv"
+    snap = root / "datasets" / "snap.parquet"
+    pickle = root / "runs" / "r1" / "pipeline.pkl"
+    sample = tmp_path / "image" / "datasets" / "iris.csv"
+    sample_in_root = root / "data-sources" / "sample-copy.csv"
+    for f in (upload, snap, pickle, sample, sample_in_root):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("a,b\n1,2\n")
+    return upload, snap, pickle, sample, sample_in_root
+
+
+def _seed_workspace_rows(wid: str, user_id: str, files) -> None:
+    from pycaret_server.db import Dataset, DataSource, Pipeline
+
+    upload, snap, pickle, sample, sample_in_root = files
+    with _db() as db:
+        mine = DataSource(
+            workspace_id=wid,
+            name="mine",
+            kind="csv_upload",
+            config={"path": str(upload)},
+            created_by=user_id,
+        )
+        sam = DataSource(
+            workspace_id=wid,
+            name="iris",
+            kind="csv_upload",
+            config={"path": str(sample), "source": "sample"},
+            created_by=user_id,
+        )
+        sam2 = DataSource(
+            workspace_id=wid,
+            name="iris2",
+            kind="csv_upload",
+            config={"path": str(sample_in_root), "source": "sample"},
+            created_by=user_id,
+        )
+        db.add_all([mine, sam, sam2])
+        db.flush()
+        db.add(
+            Dataset(
+                workspace_id=wid,
+                data_source_id=mine.id,
+                name="mine",
+                version=1,
+                snapshot_uri=snap.resolve().as_uri(),
+                created_by=user_id,
+            )
+        )
+        db.add(
+            Pipeline(
+                workspace_id=wid,
+                name="p",
+                stored_path=str(pickle),
+                created_by=user_id,
+            )
+        )
+        db.commit()
+
+
+def test_account_deletion_erases_stored_files_but_not_samples(client, tmp_path) -> None:
+    from pycaret_server.db import User, WorkspaceMember
+
+    t = _signup(client)
+    files = _seed_files(tmp_path)
+    with _db() as db:
+        uid = db.scalar(select(User.id))
+        wid = db.scalar(select(WorkspaceMember.workspace_id))
+    _seed_workspace_rows(wid, uid, files)
+    upload, snap, pickle, sample, sample_in_root = files
+    assert _delete(client, t["headers"]).status_code == 204
+    assert not upload.exists()
+    assert not snap.exists()
+    assert not pickle.exists()
+    assert sample.exists()
+    assert sample_in_root.exists()
+
+
+def test_workspace_delete_route_erases_stored_files(client, tmp_path) -> None:
+    from pycaret_server.db import User, WorkspaceMember
+
+    t = _signup(client)
+    files = _seed_files(tmp_path)
+    with _db() as db:
+        uid = db.scalar(select(User.id))
+        wid = db.scalar(select(WorkspaceMember.workspace_id))
+    _seed_workspace_rows(wid, uid, files)
+    upload, snap, pickle, sample, sample_in_root = files
+    assert client.delete(f"/api/v1/workspaces/{wid}", headers=t["headers"]).status_code == 204
+    assert not upload.exists()
+    assert not snap.exists()
+    assert not pickle.exists()
+    assert sample.exists()
+    assert sample_in_root.exists()

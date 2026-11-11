@@ -45,6 +45,7 @@ from pycaret_server.db import (
 from pycaret_server.db import (
     Session as UserSession,
 )
+from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -302,6 +303,11 @@ def change_password(
         payload.current_password, user.password_hash
     ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "current password is incorrect")
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(
+            422,
+            "new password must differ from the current password",
+        )
     user.password_hash = hash_password(payload.new_password)
     keep = hash_refresh_token(payload.refresh_token) if payload.refresh_token else None
     _revoke_sessions(db, user.id, keep_hash=keep)
@@ -450,6 +456,19 @@ def delete_me(
             "Promote another admin or remove the other members first.",
         )
 
+    if user.is_superuser:
+        other_superusers = db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.is_superuser.is_(True), User.is_active.is_(True), User.id != user.id)
+        )
+        if not other_superusers:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "You are the last active superuser. Promote another superuser first.",
+            )
+
+    stored = collect_workspace_objects(db, [ws.id for ws in sole])
     for ws in sole:
         db.delete(ws)
     db.flush()
@@ -467,3 +486,5 @@ def delete_me(
     user.display_name = None
     user.email = f"deleted-{user.id}@invalid"
     db.commit()
+    # After the commit: erasure of stored files is best-effort and must not 500.
+    purge_objects(stored)
