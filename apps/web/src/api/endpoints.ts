@@ -87,6 +87,17 @@ export const authApi = {
     api.post<TokenPair>('/auth/refresh', { refresh_token }).then((r) => r.data),
   logout: () => api.post<void>('/auth/logout').then((r) => r.data),
   me: () => api.get<User>('/auth/me').then((r) => r.data),
+  updateProfile: (body: { display_name: string | null }) =>
+    api.patch<User>('/auth/me', body).then((r) => r.data),
+  changePassword: (body: {
+    current_password: string;
+    new_password: string;
+    refresh_token: string | null;
+  }) => api.post<void>('/auth/change-password', body).then((r) => r.data),
+  exportData: () =>
+    api.get<Blob>('/auth/me/export', { responseType: 'blob' }).then((r) => r.data),
+  deleteAccount: (confirm_email: string) =>
+    api.delete<void>('/auth/me', { data: { confirm_email } }).then((r) => r.data),
 };
 
 // ───────────────────────────── workspaces

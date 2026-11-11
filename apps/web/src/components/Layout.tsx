@@ -520,6 +520,16 @@ function UserMenu({
         />
       </div>
 
+      <Link
+        to="/account"
+        onClick={() => onClose(false)}
+        className="w-full flex items-center gap-2 px-3 py-2 text-ink-700 dark:text-ink-300
+                   hover:bg-ink-50 dark:hover:bg-ink-800"
+      >
+        <UserCog size={14} aria-hidden />
+        Account
+      </Link>
+
       <button
         type="button"
         onClick={onLogout}
