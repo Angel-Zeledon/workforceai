@@ -24,6 +24,9 @@ import Plot from 'react-plotly.js';
 import { dataSourcesApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Card } from '@/components/ui/Card';
+import { DataQualityPanel } from '@/components/DataQualityPanel';
 import type {
   DatasetColumn,
   DatasetColumnKind,
@@ -165,12 +168,14 @@ export function DataProfile() {
       </header>
 
       {profile.isPending && (
-        <div className="card text-sm text-ink-500">Profiling dataset…</div>
+        <Card>
+          <p className="text-sm text-ink-500">Profiling dataset...</p>
+        </Card>
       )}
       {profile.error && (
-        <div className="card text-sm text-danger-600">
-          {errorMessage(profile.error)}
-        </div>
+        <Card>
+          <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(profile.error)}</p>
+        </Card>
       )}
 
       {profile.data && (
@@ -178,35 +183,16 @@ export function DataProfile() {
           <KpiStrip profile={profile.data} />
 
           <section>
-            <div className="border-b border-ink-200 dark:border-ink-800 mb-6">
-              <nav className="flex gap-6 -mb-px overflow-x-auto" aria-label="EDA sections">
-                {tabs.map((tt) => (
-                  <button
-                    key={tt.id}
-                    type="button"
-                    onClick={() => setTab(tt.id)}
-                    className={`relative pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
-                      tab === tt.id
-                        ? 'text-ink-900 dark:text-ink-50'
-                        : 'text-ink-500 hover:text-ink-700 dark:hover:text-ink-300'
-                    }`}
-                  >
-                    {tt.label}
-                    {typeof tt.count === 'number' && (
-                      <span
-                        className={`ml-1.5 text-xs ${
-                          tab === tt.id ? 'text-ink-500' : 'text-ink-400'
-                        }`}
-                      >
-                        ({tt.count})
-                      </span>
-                    )}
-                    {tab === tt.id && (
-                      <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-accent-500" />
-                    )}
-                  </button>
-                ))}
-              </nav>
+            <div className="mb-6 overflow-x-auto">
+              <SegmentedControl
+                aria-label="EDA sections"
+                value={tab}
+                onChange={setTab}
+                options={tabs.map((tt) => ({
+                  value: tt.id,
+                  label: typeof tt.count === 'number' ? `${tt.label} (${tt.count})` : tt.label,
+                }))}
+              />
             </div>
 
             {tab === 'overview' && <OverviewTab profile={profile.data} onSeeColumns={() => setTab('columns')} />}
@@ -227,6 +213,15 @@ export function DataProfile() {
 function KpiStrip({ profile }: { profile: DatasetProfile }) {
   const tc = profile.type_counts;
   const tiles: { label: string; value: string; hint?: string }[] = [
+    ...(profile.quality
+      ? [
+          {
+            label: 'Quality',
+            value: profile.quality.score.toFixed(0),
+            hint: `grade ${profile.quality.grade}`,
+          },
+        ]
+      : []),
     { label: 'Rows', value: profile.shape.rows.toLocaleString() },
     { label: 'Columns', value: profile.shape.cols.toLocaleString() },
     {
@@ -252,7 +247,7 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
       {tiles.map((t) => (
         <div
           key={t.label}
-          className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
+          className="rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
         >
           <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
             {t.label}
@@ -866,7 +861,15 @@ function Tile({ label, value }: { label: string; value: string }) {
 // ─── Quality tab ───────────────────────────────────────────
 
 function QualityTab({ profile }: { profile: DatasetProfile }) {
-  return <WarningsCard warnings={profile.warnings} compact={false} />;
+  return (
+    <div className="space-y-6">
+      <DataQualityPanel profile={profile} />
+      <div>
+        <h3 className="mb-2 text-sm font-semibold text-ink-900 dark:text-ink-50">All warnings</h3>
+        <WarningsCard warnings={profile.warnings} compact={false} />
+      </div>
+    </div>
+  );
 }
 
 function WarningsCard({
@@ -888,9 +891,9 @@ function WarningsCard({
   }, [warnings]);
   if (warnings.length === 0) {
     return (
-      <div className="card text-sm text-ink-500">
-        No quality issues detected. Dataset looks clean.
-      </div>
+      <Card>
+        <p className="text-sm text-ink-500">No quality issues detected. Dataset looks clean.</p>
+      </Card>
     );
   }
   const order: ('error' | 'warn' | 'info')[] = ['error', 'warn', 'info'];
