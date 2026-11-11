@@ -38,6 +38,7 @@ import {
   stripDefaults,
   type ParamValues,
 } from '@/components/DynamicForm.helpers';
+import { taskLabel } from '@/components/dataQuality.helpers';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 
 // ─── Task definitions ─────────────────────────────────────────────
@@ -193,6 +194,27 @@ export function NewExperiment() {
     const guess = autoDetectTarget(cols);
     if (guess) setTarget(guess);
   }, [cols, needsTarget, target]);
+
+  // Deterministic task suggestion from the dataset profile. Pre-selects the
+  // TASK only (never the target: DECISIONS.md:94) and only until the user
+  // picks a task themselves; the reason is always shown.
+  const suggestionProfile = useQuery({
+    queryKey: ['datasets', dataSourceId, 'profile', 'suggestion'],
+    queryFn: () => dataSourcesApi.profile(dataSourceId, 1),
+    enabled: !!dataSourceId,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const suggestion = suggestionProfile.data?.suggested_task ?? null;
+  const [taskTouched, setTaskTouched] = useState(false);
+  const [appliedFor, setAppliedFor] = useState('');
+  useEffect(() => {
+    if (!suggestion?.task || taskTouched || appliedFor === dataSourceId) return;
+    if (!TASKS.some((t) => t.value === suggestion.task)) return;
+    setTask(suggestion.task);
+    setParams({});
+    setAppliedFor(dataSourceId);
+  }, [suggestion, taskTouched, appliedFor, dataSourceId]);
 
   // Templates available for this task — let the user pre-fill from a saved
   // (setup_params, plan_params) bundle.
@@ -355,10 +377,25 @@ export function NewExperiment() {
                   onClick={() => {
                     setTask(t.value);
                     setParams({});
+                    setTaskTouched(true);
                   }}
                 />
               ))}
             </div>
+            {suggestion && (
+              <p data-testid="task-suggestion" className="hint mt-2">
+                {suggestion.task ? (
+                  <>
+                    Suggested for this dataset:{' '}
+                    <strong>{taskLabel(suggestion.task)}</strong>
+                    {task !== suggestion.task && ' (you chose a different task)'}.{' '}
+                  </>
+                ) : (
+                  <>No task suggested. </>
+                )}
+                {suggestion.reason}
+              </p>
+            )}
           </div>
         </div>
       </Section>

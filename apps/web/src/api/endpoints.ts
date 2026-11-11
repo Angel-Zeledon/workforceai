@@ -1422,10 +1422,13 @@ export const dataSourcesApi = {
       .post<DataSource>(`/workspaces/${workspace_id}/data-sources/upload`, fd)
       .then((r) => r.data);
   },
-  profile: (id: string, sampleRows = 10) =>
+  profile: (id: string, sampleRows = 10, targetColumn?: string) =>
     api
       .get<DatasetProfile>(`/data-sources/${id}/profile`, {
-        params: { sample_rows: sampleRows },
+        params: {
+          sample_rows: sampleRows,
+          ...(targetColumn !== undefined ? { target_column: targetColumn } : {}),
+        },
       })
       .then((r) => r.data),
 };
@@ -1503,16 +1506,71 @@ export interface DatasetProfile {
   target?: string | null;
   /** Groups of identical columns (each group has two or more names). */
   duplicate_columns?: string[][];
-  leakage?: {
-    target: string | null;
-    scores: Array<Record<string, unknown>>;
-    suspicious_threshold: number;
-    flagged: string[];
-  };
-  class_balance?: Record<string, unknown> | null;
+  leakage?: DatasetLeakage;
+  class_balance?: DatasetClassBalance | null;
   /** 0-100 quality score with its component breakdown. */
-  quality?: Record<string, unknown> | null;
-  suggested_task?: { task: string; reason: string } | Record<string, unknown> | null;
+  quality?: DatasetQuality | null;
+  suggested_task?: DatasetSuggestedTask | null;
+}
+
+/** One feature's association with the target (leakage scoring). */
+export interface DatasetLeakageScore {
+  column: string;
+  /** 0-1 association strength. */
+  strength: number;
+  /** Name of the statistic used (e.g. "normalised mutual information"). */
+  measure: string;
+}
+
+/** Cost-cap metadata: tells the UI when leakage scoring saw only a subset. */
+export interface DatasetLeakageSampling {
+  rows_total: number;
+  rows_used: number;
+  sampled: boolean;
+  features_eligible: number;
+  features_scored: number;
+  feature_cap: number;
+  capped: boolean;
+}
+
+export interface DatasetLeakage {
+  target: string | null;
+  scores: DatasetLeakageScore[];
+  suspicious_threshold: number;
+  flagged: Array<string | null>;
+  sampling?: DatasetLeakageSampling;
+}
+
+export interface DatasetClassBalance {
+  target: string;
+  n_classes: number;
+  classes: Array<{ value: string; count: number; pct: number }>;
+  majority_class: string;
+  minority_class: string;
+  imbalance_ratio: number;
+}
+
+export interface DatasetQualityComponent {
+  name: string;
+  weight: number;
+  /** 0-1; 1 is the full penalty. */
+  penalty: number;
+  detail: string;
+}
+
+export interface DatasetQuality {
+  score: number;
+  grade: string;
+  components: DatasetQualityComponent[];
+  applicable_weight: number;
+  explanation: string;
+}
+
+export interface DatasetSuggestedTask {
+  /** Null when no task is defensible (e.g. constant target). */
+  task: TaskType | null;
+  target: string | null;
+  reason: string;
 }
 
 // ──────────────────────────────────────────────────────────── plots

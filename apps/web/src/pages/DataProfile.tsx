@@ -24,6 +24,7 @@ import Plot from 'react-plotly.js';
 import { dataSourcesApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { DataQualityPanel } from '@/components/DataQualityPanel';
 import type {
   DatasetColumn,
   DatasetColumnKind,
@@ -165,7 +166,7 @@ export function DataProfile() {
       </header>
 
       {profile.isPending && (
-        <div className="card text-sm text-ink-500">Profiling dataset…</div>
+        <div className="card text-sm text-ink-500">Profiling dataset...</div>
       )}
       {profile.error && (
         <div className="card text-sm text-danger-600">
@@ -202,7 +203,7 @@ export function DataProfile() {
                       </span>
                     )}
                     {tab === tt.id && (
-                      <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-accent-500" />
+                      <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-accent-600" />
                     )}
                   </button>
                 ))}
@@ -227,6 +228,15 @@ export function DataProfile() {
 function KpiStrip({ profile }: { profile: DatasetProfile }) {
   const tc = profile.type_counts;
   const tiles: { label: string; value: string; hint?: string }[] = [
+    ...(profile.quality
+      ? [
+          {
+            label: 'Quality',
+            value: profile.quality.score.toFixed(0),
+            hint: `grade ${profile.quality.grade}`,
+          },
+        ]
+      : []),
     { label: 'Rows', value: profile.shape.rows.toLocaleString() },
     { label: 'Columns', value: profile.shape.cols.toLocaleString() },
     {
@@ -252,7 +262,7 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
       {tiles.map((t) => (
         <div
           key={t.label}
-          className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
+          className="rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
         >
           <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
             {t.label}
@@ -866,7 +876,15 @@ function Tile({ label, value }: { label: string; value: string }) {
 // ─── Quality tab ───────────────────────────────────────────
 
 function QualityTab({ profile }: { profile: DatasetProfile }) {
-  return <WarningsCard warnings={profile.warnings} compact={false} />;
+  return (
+    <div className="space-y-6">
+      <DataQualityPanel profile={profile} />
+      <div>
+        <h3 className="mb-2 text-sm font-semibold text-ink-900 dark:text-ink-50">All warnings</h3>
+        <WarningsCard warnings={profile.warnings} compact={false} />
+      </div>
+    </div>
+  );
 }
 
 function WarningsCard({
