@@ -1,0 +1,241 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { errorMessage } from '@/api/client';
+import { externalDeploymentsApi } from '@/api/endpoints';
+import type { ExternalDeployment } from '@/api/types';
+import { Dialog } from '@/components/Dialog';
+import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
+import { CopyField } from './CopyField';
+import { PLATFORM_OPTIONS, buildSdkSnippet } from './deployExport.helpers';
+
+/** A one-time reveal: held in component state only, gone when the tab unmounts. */
+interface Revealed {
+  name: string;
+  monitorUrl: string;
+  key: string;
+}
+
+export function MonitorTab({
+  workspaceId,
+  trialId,
+  defaultName,
+}: {
+  workspaceId: string | null;
+  trialId: string;
+  defaultName: string;
+}) {
+  const qc = useQueryClient();
+  const listKey = ['external-deployments', workspaceId];
+  const list = useQuery({
+    queryKey: listKey,
+    queryFn: () => externalDeploymentsApi.list(workspaceId!),
+    enabled: !!workspaceId,
+  });
+  const mine = (list.data ?? []).filter((e) => e.trial_id === trialId);
+
+  const [name, setName] = useState(defaultName);
+  const [platform, setPlatform] = useState('docker');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<Revealed | null>(null);
+  const [toDelete, setToDelete] = useState<ExternalDeployment | null>(null);
+
+  if (!workspaceId) {
+    return <p className="text-[13px] text-ink-500">Workspace is not available for this run.</p>;
+  }
+
+  const register = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // Direct call (not a mutation) so the one-time key never enters a query/mutation cache.
+      const res = await externalDeploymentsApi.create(workspaceId, {
+        name: name.trim(),
+        trial_id: trialId,
+        platform,
+      });
+      setRevealed({ name: res.name, monitorUrl: res.monitor_url, key: res.key });
+      await qc.invalidateQueries({ queryKey: listKey });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rotate = async (e: ExternalDeployment) => {
+    setError(null);
+    try {
+      const res = await externalDeploymentsApi.rotateKey(e.id);
+      setRevealed({ name: res.name, monitorUrl: res.monitor_url, key: res.key });
+      await qc.invalidateQueries({ queryKey: listKey });
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      await externalDeploymentsApi.remove(toDelete.id);
+      if (revealed?.name === toDelete.name) setRevealed(null);
+      setToDelete(null);
+      await qc.invalidateQueries({ queryKey: listKey });
+    } catch (err) {
+      setError(errorMessage(err));
+      setToDelete(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-[13px] text-ink-600 dark:text-ink-300">
+        Run the model anywhere and still see predictions and drift here. Register it to get an
+        ingestion key, then send predictions with the pycaret-monitor SDK.
+      </p>
+
+      <div className="grid gap-2.5 rounded-xl border border-[#ececef] p-3 dark:border-ink-800 sm:grid-cols-[1fr_200px_auto] sm:items-end">
+        <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          Name
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={128}
+            className="mt-1 w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100"
+          />
+        </label>
+        <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
+          Platform
+          <Select
+            className="mt-1"
+            aria-label="Platform"
+            options={PLATFORM_OPTIONS}
+            value={platform}
+            onChange={setPlatform}
+          />
+        </label>
+        <Button
+          variant="primary"
+          icon={Plus}
+          disabled={busy || !name.trim()}
+          onClick={() => void register()}
+        >
+          {busy ? 'Registering...' : 'Register deployment'}
+        </Button>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-[12px] text-danger-600">
+          {error}
+        </p>
+      )}
+
+      {revealed && (
+        <div
+          role="region"
+          aria-label="One-time key reveal"
+          className="space-y-3 rounded-xl border border-accent-200 bg-accent-50/60 p-3 dark:border-accent-900 dark:bg-accent-950/30"
+        >
+          <p className="flex items-start gap-2 text-[13px] font-medium text-ink-900 dark:text-ink-50">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+            Copy this key now - you won&apos;t see this again.
+          </p>
+          <CopyField label="Ingestion key" value={revealed.key} />
+          <CopyField label="Monitor URL" value={revealed.monitorUrl} />
+          <CopyField
+            label="Environment variables"
+            multiline
+            value={`PYCARET_MONITOR_URL=${revealed.monitorUrl}\nPYCARET_MONITOR_KEY=${revealed.key}`}
+          />
+          <CopyField label="Python SDK snippet" multiline value={buildSdkSnippet(revealed.monitorUrl)} />
+          <Button variant="ghost" onClick={() => setRevealed(null)}>
+            I have saved the key
+          </Button>
+        </div>
+      )}
+
+      <div>
+        <h3 className="mb-2 text-[13px] font-semibold text-ink-900 dark:text-ink-50">
+          Registered deployments for this model
+        </h3>
+        {mine.length === 0 ? (
+          <p className="text-[12px] text-ink-500">None yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {mine.map((e) => (
+              <li
+                key={e.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ececef] p-3 dark:border-ink-800"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">
+                    {e.name}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 text-[12px] text-ink-500">
+                    <span>{e.platform}</span>
+                    <span className="inline-flex items-center gap-1">
+                      <KeyRound className="h-3 w-3" aria-hidden />
+                      {e.key_active ? `${e.key_prefix ?? ''}...` : 'no active key'}
+                    </span>
+                    <span>{e.record_count} records</span>
+                  </div>
+                  <div className="mt-0.5 flex gap-3 text-[12px]">
+                    <Link
+                      className="text-accent-700 hover:underline dark:text-accent-400"
+                      to={`/workspaces/${e.workspace_id}/monitoring`}
+                    >
+                      Monitoring
+                    </Link>
+                    <Link
+                      className="text-accent-700 hover:underline dark:text-accent-400"
+                      to={`/workspaces/${e.workspace_id}/drift`}
+                    >
+                      Drift
+                    </Link>
+                  </div>
+                </div>
+                <Button
+                  icon={RotateCw}
+                  aria-label={`Rotate key for ${e.name}`}
+                  onClick={() => void rotate(e)}
+                >
+                  Rotate key
+                </Button>
+                <Button
+                  icon={Trash2}
+                  aria-label={`Delete ${e.name}`}
+                  onClick={() => setToDelete(e)}
+                >
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <Dialog
+        open={!!toDelete}
+        onClose={() => setToDelete(null)}
+        title="Delete external deployment"
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setToDelete(null)}>Cancel</Button>
+            <Button variant="primary" onClick={() => void confirmDelete()}>
+              Delete deployment
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-ink-700 dark:text-ink-200">
+          This removes {toDelete?.name} and every prediction logged for it. Its ingestion key stops
+          working immediately.
+        </p>
+      </Dialog>
+    </div>
+  );
+}

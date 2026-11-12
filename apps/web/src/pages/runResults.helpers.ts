@@ -14,6 +14,8 @@ export interface ResultTrial {
   error: string | null;
   has_artifact: boolean;
   rank?: number | null;
+  /** Baseline reference trial: never the "best" model nor a deploy candidate. */
+  is_baseline?: boolean;
 }
 
 /**
