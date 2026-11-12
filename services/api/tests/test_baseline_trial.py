@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
+from urllib.parse import urlparse
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -210,3 +215,197 @@ def test_compare_only_knobs_not_leaked_into_trial_jobs(client):
         assert "optimize" not in j.payload["plan_params"]
     assert snap["plan_params"]["sort"] == "Accuracy"
     assert all(t.status == "succeeded" for t in trials)
+
+
+_LB = [
+    {"Model": "dummy", "Baseline": True, "Accuracy": 0.99},
+    {"Model": "lr", "Accuracy": 0.95},
+    {"Model": "dt", "Accuracy": 0.90},
+]
+
+
+def test_leaderboard_helpers_skip_baseline():
+    from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
+
+    assert best_leaderboard_row(_LB)["Model"] == "lr"
+    assert best_leaderboard_row([_LB[0]]) is None
+    assert best_leaderboard_row(None) is None
+    assert best_leaderboard_row({"legacy": "dict"}) is None
+    ranked, baseline = split_baseline(_LB)
+    assert [r["Model"] for r in ranked] == ["lr", "dt"]
+    assert baseline is _LB[0]
+    assert split_baseline(None) == ([], None)
+
+
+def test_run_summary_skips_baseline():
+    from pycaret_server.runs.orchestrator import _summarise_metrics
+
+    summary = _summarise_metrics(_LB)
+    assert summary["best"]["Model"] == "lr"
+    assert summary["rows"] == 3
+
+
+def test_run_explanation_prompt_skips_baseline():
+    from pycaret_server.llm.consultations.run_explanation import build_prompt
+
+    system, user = build_prompt(
+        run_snapshot={},
+        status="succeeded",
+        duration_ms=1.0,
+        leaderboard=_LB,
+        events=[],
+        error=None,
+    )
+    payload = json.loads(user)
+    assert payload["best_model"]["Model"] == "lr"
+    assert [r["Model"] for r in payload["leaderboard"]] == ["lr", "dt"]
+    assert payload["baseline"]["Model"] == "dummy"
+    assert "baseline" in system
+
+
+def test_deployment_risk_review_prompt_skips_baseline():
+    from pycaret_server.llm.consultations.deployment_risk_review import build_prompt
+
+    system, user = build_prompt(
+        pipeline={"name": "p"},
+        origin_run_snapshot={},
+        leaderboard=_LB,
+        origin_run_status="succeeded",
+    )
+    payload = json.loads(user)
+    assert payload["best_model"]["Model"] == "lr"
+    assert [r["Model"] for r in payload["leaderboard"]] == ["lr", "dt"]
+    assert payload["baseline"]["Model"] == "dummy"
+    assert "baseline" in system
+
+
+def test_git_exporter_skips_baseline():
+    from types import SimpleNamespace
+
+    from pycaret_server.git.exporter import serialise_run, serialise_trial
+
+    run = SimpleNamespace(
+        id="r1",
+        experiment_id="e1",
+        status="succeeded",
+        started_at=None,
+        finished_at=None,
+        duration_ms=1.0,
+        error=None,
+        snapshot={},
+        metrics_summary=None,
+        created_at=None,
+        created_by="u1",
+        leaderboard=_LB,
+    )
+    assert serialise_run(run)["best_model"]["Model"] == "lr"
+    trial = SimpleNamespace(
+        id="t1",
+        run_id="r1",
+        experiment_id="e1",
+        name="baseline",
+        model_id="dummy",
+        kind="compare",
+        status="succeeded",
+        rank=None,
+        is_best=False,
+        is_baseline=True,
+        parent_trial_ids=[],
+        created_by_action_id=None,
+        started_at=None,
+        finished_at=None,
+        duration_ms=1.0,
+        error=None,
+        notes=None,
+        created_at=None,
+        metrics={},
+        params={},
+        stored_path="file:///x/baseline.pkl",
+        sha256="0",
+        size_bytes=1,
+    )
+    meta = serialise_trial(trial)["metadata"]
+    assert meta["is_baseline"] is True and meta["is_best"] is False
+
+
+def test_explicit_dummy_and_baseline_have_distinct_artifacts(client):
+    headers, pid = _bootstrap_and_project(client)
+    run_id = _run(client, headers, pid, {"mode": "compare", "include": ["dummy", "lr"]})
+
+    from pycaret_server.db import Run, Trial
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs.leaderboard import best_leaderboard_row
+
+    with sess_mod.session_factory() as db:
+        trials = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
+        leaderboard = list(db.get(Run, run_id).leaderboard or [])
+    assert all(t.status == "succeeded" for t in trials)
+    dummies = [t for t in trials if t.model_id == "dummy"]
+    assert len(dummies) == 2
+    assert len({t.stored_path for t in dummies}) == 2
+    for t in dummies:
+        raw = urlparse(t.stored_path).path
+        if raw.startswith("/") and len(raw) > 3 and raw[2] == ":":
+            raw = raw[1:]
+        # Each trial's bytes are still its own (no overwrite by the other).
+        assert hashlib.sha256(Path(raw).read_bytes()).hexdigest() == t.sha256
+    base = next(t for t in dummies if t.is_baseline)
+    user_dummy = next(t for t in dummies if not t.is_baseline)
+    assert base.stored_path.endswith("/baseline.pkl")
+    assert user_dummy.stored_path.endswith("/dummy.pkl")
+    # Ranks / best cover only the two user-selected trials.
+    assert base.rank is None and base.is_best is False
+    assert sorted(t.rank for t in trials if not t.is_baseline) == [1, 2]
+    assert sum(t.is_best for t in trials) == 1
+    best = best_leaderboard_row(leaderboard)
+    assert best is not None and not best.get("Baseline")
+
+    # Downloads use distinct filenames.
+    r = client.get(f"/api/v1/runs/{run_id}/trials/{base.id}/download", headers=headers)
+    assert r.status_code == 200, r.text
+    assert 'filename="baseline.pkl"' in r.headers["content-disposition"]
+    r = client.get(f"/api/v1/runs/{run_id}/trials/{user_dummy.id}/download", headers=headers)
+    assert r.status_code == 200, r.text
+    assert 'filename="dummy.pkl"' in r.headers["content-disposition"]
+
+
+def test_models_mode_run_gets_baseline(client):
+    headers, pid = _bootstrap_and_project(client)
+    selection = {"models": [{"id": "lr", "mode": "auto", "params": {}}]}
+    run_id = _run(client, headers, pid, selection)
+
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        trials = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
+    assert sorted(t.is_baseline for t in trials) == [False, True]
+
+
+def test_clustering_compare_gets_no_baseline(client):
+    headers, pid = _bootstrap_and_project(client)
+    spec_id = _create(
+        client, headers, pid, {"mode": "compare", "include": ["kmeans"]}, task="clustering"
+    ).json()["id"]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code in (201, 400, 422), r.text
+    if r.status_code != 201:
+        return  # unsupervised specs may be rejected before dispatch; nothing to assert
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        trials = db.scalars(select(Trial).where(Trial.run_id == r.json()["id"])).all()
+    assert trials and not any(t.is_baseline for t in trials)
+
+
+def test_baseline_only_for_supervised_tasks():
+    # dispatch <-> api.runs import each other; load the router side first.
+    import pycaret_server.api.runs  # noqa: F401
+    from pycaret_server.runs.dispatch import _BASELINE_PARAMS
+
+    assert set(_BASELINE_PARAMS) == {"classification", "regression"}

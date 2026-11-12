@@ -492,14 +492,7 @@ def _spawn_search_trials(
         # Strip compare-only knobs from the per-Trial plan_params.
         if "plan_params" in p_stamped:
             pp = dict(p_stamped["plan_params"])
-            for k in (
-                "variants",
-                "compare_params",
-                "include_models",
-                "exclude_models",
-                "include",
-                "exclude",
-            ):
+            for k in ("variants", "compare_params", *_COMPARE_ONLY_KEYS):
                 pp.pop(k, None)
             p_stamped["plan_params"] = pp
         job = Job(

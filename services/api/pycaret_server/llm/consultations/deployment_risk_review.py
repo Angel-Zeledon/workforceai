@@ -16,6 +16,7 @@ import json
 from typing import Any
 
 from pycaret_server.llm.schemas import LLMAdvice
+from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
 
 SYSTEM = (
     "You are a senior ML platform engineer reviewing a trained pipeline "
@@ -31,6 +32,11 @@ SYSTEM = (
     "one means the deployed endpoint will crash on real data with nulls or strings.\n"
     "  - METRIC CHOICE — is the primary metric appropriate for the task/business goal?\n"
     "  - VERSION SKEW — if training sklearn version ≠ serving sklearn version, flag it.\n"
+    "\n"
+    "`leaderboard` lists the ranked candidates best-first and `best_model` is the "
+    "top one. `baseline` (when present) is a dummy reference model that always "
+    "guesses the majority class / the mean: it is never the top model; compare "
+    "against it to judge whether the candidates beat guessing at all.\n"
     "\n"
     "Output a verdict in suggested_action ('APPROVE', 'APPROVE WITH CAVEATS', "
     "'DO NOT DEPLOY') followed by the reasoning. suggested_config_json "
@@ -85,12 +91,17 @@ def build_prompt(
     origin_run_status: str | None,
 ) -> tuple[str, str]:
     """Return (system, user) prompt for the reviewer."""
+    # The baseline row can sort first; keep it out of the ranked list so
+    # the model never reads it as the top model.
+    ranked, baseline = split_baseline(leaderboard)
     user = json.dumps(
         {
             "pipeline": pipeline,
             "origin_run_status": origin_run_status,
             "origin_run_snapshot": origin_run_snapshot or {},
-            "leaderboard": leaderboard or [],
+            "leaderboard": ranked,
+            "best_model": best_leaderboard_row(ranked),
+            "baseline": baseline,
         },
         indent=2,
         default=str,

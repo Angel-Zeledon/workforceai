@@ -39,6 +39,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -1505,7 +1506,7 @@ class Trial(UUIDMixin, TimestampMixin, Base):
     # Dummy-model reference trial added to every supervised compare run.
     # Never ranked / best / promotable; still listed in leaderboards.
     is_baseline: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="0", nullable=False
+        Boolean, default=False, server_default=false(), nullable=False
     )
     # Per-Trial metrics + fitted-artifact pointer. Workers stamp these
     # when they finish ``create_model``.

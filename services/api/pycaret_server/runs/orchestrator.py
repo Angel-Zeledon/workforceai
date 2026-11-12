@@ -34,6 +34,7 @@ from sqlalchemy import select
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
 from pycaret_server.runs.broker import event_broker
+from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
 from pycaret_server.runs.plans import (
     PlanName,
@@ -728,12 +729,12 @@ def _leaderboard_to_json(lb: pd.DataFrame | None) -> list[dict[str, Any]] | None
 def _summarise_metrics(
     leaderboard: list[dict[str, Any]] | None,
 ) -> dict[str, Any] | None:
-    """Very small summary: number of rows + best row (first entry post-rank)."""
+    """Very small summary: number of rows + best non-baseline row."""
     if not leaderboard:
         return None
     return {
         "rows": len(leaderboard),
-        "best": leaderboard[0] if leaderboard else None,
+        "best": best_leaderboard_row(leaderboard),
     }
 
 
@@ -874,8 +875,10 @@ def execute_trial_job(job_id: str) -> None:
             if model is None:
                 raise RuntimeError("engine returned no fitted model")
 
+            # The baseline shares model_id "dummy" with a user-selected dummy
+            # trial; key its artifact on "baseline" so they never collide.
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
-                run_id, trial.model_id, model
+                run_id, "baseline" if trial.is_baseline else trial.model_id, model
             )
 
             # Pluck this trial's row out of the engine's leaderboard

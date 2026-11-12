@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.db import Experiment, Run, Trial
+from pycaret_server.runs.leaderboard import best_leaderboard_row
 
 
 def serialise_experiment(exp: Experiment) -> dict[str, Any]:
@@ -53,6 +54,8 @@ def serialise_run(run: Run) -> dict[str, Any]:
 
     The Run is now the dispatch *event* — leaderboard + status flow
     out of its Trials, but the metadata stays on the Run itself.
+    ``best_model`` is the winning leaderboard row; it skips the baseline
+    reference row, which can sort first in ``leaderboard.json``.
     """
     return {
         "id": run.id,
@@ -64,6 +67,7 @@ def serialise_run(run: Run) -> dict[str, Any]:
         "error": run.error,
         "snapshot": dict(run.snapshot or {}),
         "metrics_summary": dict(run.metrics_summary or {}),
+        "best_model": best_leaderboard_row(run.leaderboard),
         "created_at": run.created_at.isoformat() if run.created_at else None,
         "created_by": run.created_by,
     }
@@ -93,6 +97,7 @@ def serialise_trial(trial: Trial) -> dict[str, dict[str, Any]]:
         "status": trial.status,
         "rank": trial.rank,
         "is_best": trial.is_best,
+        "is_baseline": bool(trial.is_baseline),
         "parent_trial_ids": list(trial.parent_trial_ids or []),
         "created_by_action_id": trial.created_by_action_id,
         "started_at": trial.started_at.isoformat() if trial.started_at else None,

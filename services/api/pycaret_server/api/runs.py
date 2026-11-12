@@ -605,6 +605,9 @@ def download_trial(
 ) -> Response:
     """Stream the trial's pickled fitted Pipeline as ``<model_id>.pkl``.
 
+    The baseline trial downloads as ``baseline.pkl`` so it never shares a
+    filename with a user-selected ``dummy`` trial in the same run.
+
     ``stored_path`` is a URI (``file://`` or ``s3://``). Local-fs is served
     via FileResponse to keep auth + range-request behavior. For an object
     store we 302 to a presigned URL when one is available, and otherwise
@@ -623,7 +626,8 @@ def download_trial(
         )
     store = get_object_store()
     stored_uri = t.stored_path
-    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in t.model_id) or "trial"
+    file_stem = "baseline" if t.is_baseline else t.model_id
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in file_stem) or "trial"
     if store.scheme != "file":
         presigned = store.presigned_url(stored_uri)
         if presigned:
