@@ -61,6 +61,7 @@ READ_ROUTES = [
     "/api/v1/experiments/{experiment}/trials",
     "/api/v1/runs/{run}",
     "/api/v1/runs/{run}/trials",
+    "/api/v1/runs/{run}/ensembles/options",
     "/api/v1/runs/{run}/events",
     "/api/v1/trials/{trial}",
     "/api/v1/projects/{project}/pipeline-specs",
@@ -311,17 +312,77 @@ def test_patch_or_delete_missing_grant_is_404(world: World) -> None:
     assert world.client.delete(base, headers=world.h("owner")).status_code == 404
 
 
-def test_explicit_grant_lifts_workspace_viewer(world: World) -> None:
+def test_read_only_workspace_roles_cannot_be_granted_above_viewer(world: World) -> None:
+    sa_id, sa_h = add_user(world.ws, "bot@example.com", "service_account")
+    base = f"/api/v1/projects/{world.project}/members"
+    for target in (world.ids["wsviewer"], sa_id):
+        for role in ("editor", "owner"):
+            r = world.client.post(
+                base, json={"user_id": target, "role": role}, headers=world.h("owner")
+            )
+            assert r.status_code == 400, (target, role)
+            assert "read-only" in r.json()["detail"]
+        # Viewer is fine, and changing it upwards is refused the same way.
+        r = world.client.post(
+            base, json={"user_id": target, "role": "viewer"}, headers=world.h("owner")
+        )
+        assert r.status_code == 201
+        r = world.client.patch(
+            f"{base}/{target}", json={"role": "editor"}, headers=world.h("owner")
+        )
+        assert r.status_code == 400
+    members = world.client.get(base, headers=world.h("owner")).json()["items"]
+    sa = next(m for m in members if m["user_id"] == sa_id)
+    assert sa["workspace_read_only"] is True
+    assert sa["default_role"] == "viewer"
+    editor = next(m for m in members if m["user_id"] == world.ids["editor"])
+    assert editor["workspace_read_only"] is False
+    assert editor["default_role"] == "editor"
+
+
+def test_stale_grant_is_capped_for_read_only_roles(world: World) -> None:
+    """A grant written before the cap (or before a demotion) still yields viewer."""
+    from pycaret_server.db import ProjectMember
+    from pycaret_server.db import session as sess_mod
+
+    sa_id, sa_h = add_user(world.ws, "bot@example.com", "service_account")
+    with sess_mod.session_factory() as db:
+        db.add(ProjectMember(project_id=world.project, user_id=world.ids["wsviewer"], role="owner"))
+        db.add(ProjectMember(project_id=world.project, user_id=sa_id, role="editor"))
+        db.commit()
+    for headers in (world.h("wsviewer"), sa_h):
+        r = world.client.get(f"/api/v1/projects/{world.project}/access", headers=headers)
+        assert r.json()["role"] == "viewer"
+        r = world.client.patch(f"/api/v1/trials/{world.trial}", json={"name": "x"}, headers=headers)
+        assert r.status_code == 403
+        r = world.client.get(f"/api/v1/workspaces/{world.ws}/projects", headers=headers)
+        assert r.json()[0]["my_role"] == "viewer"
+    members = world.client.get(
+        f"/api/v1/projects/{world.project}/members", headers=world.h("owner")
+    ).json()["items"]
+    wsv = next(m for m in members if m["user_id"] == world.ids["wsviewer"])
+    assert wsv["explicit_role"] == "owner" and wsv["role"] == "viewer"
+
+
+def test_service_account_is_read_only(world: World) -> None:
+    _sa_id, sa_h = add_user(world.ws, "bot@example.com", "service_account")
+    r = world.client.get(f"/api/v1/projects/{world.project}/access", headers=sa_h)
+    assert r.json()["role"] == "viewer"
     r = world.client.post(
-        f"/api/v1/projects/{world.project}/members",
-        json={"user_id": world.ids["wsviewer"], "role": "editor"},
-        headers=world.h("owner"),
+        f"/api/v1/workspaces/{world.ws}/projects", json={"name": "Bot"}, headers=sa_h
     )
-    assert r.status_code == 201
-    r = world.client.patch(
-        f"/api/v1/trials/{world.trial}", json={"name": "x"}, headers=world.h("wsviewer")
-    )
-    assert r.status_code == 200
+    assert r.status_code == 403
+
+
+def test_concurrent_duplicate_grant_is_409(world: World, monkeypatch) -> None:
+    """The check-then-insert race ends in 409, not an IntegrityError 500."""
+    from pycaret_server.api import project_members
+
+    monkeypatch.setattr(project_members, "_explicit", lambda *_a, **_k: None)
+    base = f"/api/v1/projects/{world.project}/members"
+    body = {"user_id": world.ids["editor"], "role": "viewer"}
+    assert world.client.post(base, json=body, headers=world.h("owner")).status_code == 201
+    assert world.client.post(base, json=body, headers=world.h("owner")).status_code == 409
 
 
 def test_grant_without_workspace_membership_grants_nothing(world: World) -> None:
@@ -410,3 +471,121 @@ def test_extra_member_added_later_gets_default(world: World) -> None:
     r = world.client.get(f"/api/v1/projects/{world.project}/access", headers=hdr)
     assert r.json()["role"] == "editor"
     assert uid
+
+
+# ------------------------------------------------------------------ routes merged after the base
+
+
+def _expected_write(who: str, ok: int) -> int:
+    return ok if who in EDITORS else 403 if who in READERS else 404
+
+
+def test_ensemble_create_needs_editor(world: World) -> None:
+    body = {"kind": "blend", "trial_ids": [world.trial]}
+    for who in EVERYONE:
+        r = world.client.post(
+            f"/api/v1/runs/{world.run}/ensembles", json=body, headers=world.h(who)
+        )
+        # Editors pass the role check and hit validation (one member < minimum).
+        assert r.status_code == _expected_write(who, 422), (who, r.text)
+
+
+def test_pipeline_suggestion_needs_editor(world: World) -> None:
+    for who in EVERYONE:
+        r = world.client.post(
+            "/api/v1/llm/suggest-pipeline",
+            json={"pipeline_spec_id": world.spec},
+            headers=world.h(who),
+        )
+        # Editors pass the role check; the bare spec has no data source (400).
+        assert r.status_code == _expected_write(who, 400), (who, r.text)
+
+
+def test_consultation_decision_needs_editor_on_its_project(world: World) -> None:
+    from pycaret_server.db import LLMConsultation
+    from pycaret_server.db import session as sess_mod
+
+    def consultation() -> str:
+        with sess_mod.session_factory() as db:
+            row = LLMConsultation(
+                workspace_id=world.ws,
+                project_id=world.project,
+                type="pipeline_recommendation",
+                provider="fake",
+                model_name="fake",
+                prompt="{}",
+                response_json={"suggested_config_json": {}},
+                created_by=world.ids["admin"],
+            )
+            db.add(row)
+            db.commit()
+            return row.id
+
+    for who in EVERYONE:
+        cid = consultation()
+        r = world.client.post(
+            f"/api/v1/llm/consultations/{cid}/decision",
+            json={"decision": "rejected"},
+            headers=world.h(who),
+        )
+        assert r.status_code == _expected_write(who, 200), (who, r.text)
+
+
+def test_save_as_template_needs_editor(world: World) -> None:
+    for who in EVERYONE:
+        r = world.client.post(
+            f"/api/v1/pipeline-specs/{world.spec}/save-as-template",
+            json={"name": f"T-{who}"},
+            headers=world.h(who),
+        )
+        assert r.status_code == _expected_write(who, 201), (who, r.text)
+
+
+# ------------------------------------------------------------------ migration backfill
+
+
+def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> None:
+    """Upgrading to 9d47bdd659bf owns projects for creators who can edit only."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+
+    from pycaret_server.db import Project, User, Workspace, WorkspaceMember
+    from pycaret_server.db.bootstrap import _run_alembic
+
+    url = f"sqlite:///{tmp_path / 'mig.db'}"
+    monkeypatch.setenv("ALEMBIC_URL", url)
+    _run_alembic("upgrade", "a4e7c2b9d150", url=url)
+
+    engine = create_engine(url, future=True)
+    with Session(engine) as db:
+        users = {
+            role: User(
+                email=f"{role}@example.com",
+                password_hash="x",
+                is_active=True,
+                is_superuser=False,
+            )
+            for role in ("member", "viewer", "service_account", "gone")
+        }
+        db.add_all(users.values())
+        db.flush()
+        ws = Workspace(name="W", created_by=users["member"].id)
+        db.add(ws)
+        db.flush()
+        for role in ("member", "viewer", "service_account"):
+            db.add(WorkspaceMember(workspace_id=ws.id, user_id=users[role].id, role=role))
+        projects = {
+            role: Project(workspace_id=ws.id, name=f"P-{role}", created_by=u.id, tags=[])
+            for role, u in users.items()
+        }
+        db.add_all(projects.values())
+        db.commit()
+        ids = {role: (p.id, users[role].id) for role, p in projects.items()}
+    engine.dispose()
+
+    _run_alembic("upgrade", "head", url=url)
+    engine = create_engine(url, future=True)
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT project_id, user_id, role FROM project_members")).all()
+    engine.dispose()
+    assert [(r[0], r[1], r[2]) for r in rows] == [(*ids["member"], "owner")]

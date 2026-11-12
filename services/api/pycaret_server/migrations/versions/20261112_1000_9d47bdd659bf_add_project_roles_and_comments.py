@@ -7,7 +7,9 @@ Create Date: 2026-11-12 10:00:00.000000+00:00
 Additive. Existing projects keep working through the default role
 (``PYCARET_PROJECT_DEFAULT_ROLE``, ``editor`` by default); the only backfill
 makes each project's creator its owner, as new projects get on creation,
-when the creator is still a member of the project's workspace.
+when the creator is still a member of the project's workspace with a
+workspace role that can edit (read-only ``viewer`` / ``service_account``
+members are capped at viewer anyway and get no grant).
 """
 
 from __future__ import annotations
@@ -82,7 +84,8 @@ def upgrade() -> None:
         sa.text(
             "SELECT p.id, p.created_by FROM projects p "
             "JOIN workspace_members m "
-            "ON m.workspace_id = p.workspace_id AND m.user_id = p.created_by"
+            "ON m.workspace_id = p.workspace_id AND m.user_id = p.created_by "
+            "WHERE m.role NOT IN ('viewer', 'service_account')"
         )
     ).all()
     if rows:

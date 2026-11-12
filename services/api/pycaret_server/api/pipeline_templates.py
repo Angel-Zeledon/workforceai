@@ -140,10 +140,11 @@ def save_pipeline_as_template(
 ) -> PipelineTemplateResponse:
     """Snapshot a pipeline's steps + model selection (no dataset) as a template.
 
-    Reading the source pipeline is enough (viewer); the template itself is a
-    workspace-level resource like the rest of this module.
+    Needs editor on the source project: publishing a template is a write,
+    and it copies the pipeline out of the project to the whole workspace
+    (a viewer of a private project must not be able to republish it).
     """
-    spec, exp, proj = _live_spec(db, spec_id, user, "viewer")
+    spec, exp, proj = _live_spec(db, spec_id, user, "editor")
     t = PipelineTemplate(
         workspace_id=proj.workspace_id,
         name=(payload.name or "").strip() or spec.name,

@@ -10,9 +10,13 @@ Effective role of a user on a project, first match wins:
 1. superuser, or workspace role in ``ADMIN_ROLES`` -> ``owner``;
 2. not a member of the project's workspace -> no access;
 3. an explicit ``ProjectMember`` row -> its role;
-4. workspace role ``viewer`` -> ``viewer`` (capped by the default below);
-5. otherwise ``Settings.project_default_role`` (``editor`` by default,
+4. otherwise ``Settings.project_default_role`` (``editor`` by default,
    ``none`` makes projects private to explicit members).
+
+Read-only workspace roles (``viewer``, ``service_account``) are capped at
+``viewer`` on every project, whatever the grant or the default: a project
+owner cannot override a workspace admin's decision to make someone
+read-only (the members API refuses such grants with 400).
 
 Reads need ``viewer``, writes ``editor``, role management ``owner``. A
 caller with no access gets the same 404 as for a missing resource, so ids
@@ -46,13 +50,22 @@ ProjectRole = Literal["viewer", "editor", "owner"]
 PROJECT_ROLES: tuple[str, ...] = ("viewer", "editor", "owner")
 _RANK = {"viewer": 1, "editor": 2, "owner": 3}
 
-# Workspace roles that never get more than ``viewer`` without an explicit grant.
-READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer"})
+# Workspace roles that never get more than ``viewer`` on any project, explicit
+# grant or not (same read-only set as ``connections.SQL_RUN_ROLES`` and
+# ``use_case_templates._WRITE_ROLES`` exclude).
+READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account"})
 
 
 def role_at_least(role: str | None, min_role: str) -> bool:
     """True when ``role`` ranks at or above ``min_role``."""
     return role is not None and _RANK.get(role, 0) >= _RANK[min_role]
+
+
+def cap_for_workspace_role(role: str | None, workspace_role: str) -> str | None:
+    """``role`` lowered to ``viewer`` for read-only workspace roles."""
+    if role is not None and workspace_role in READ_ONLY_WORKSPACE_ROLES:
+        return "viewer"
+    return role
 
 
 def _default_role(workspace_role: str) -> str | None:
@@ -95,7 +108,7 @@ def effective_role(db: Session, user: Any, project: Project) -> str | None:
         )
     )
     if explicit is not None:
-        return explicit
+        return cap_for_workspace_role(explicit, m.role)
     return _default_role(m.role)
 
 
@@ -122,7 +135,10 @@ def effective_roles(
             ).all()
         )
     default = _default_role(m.role)
-    return {p.id: explicit.get(p.id, default) for p in projects}
+    return {
+        p.id: cap_for_workspace_role(explicit[p.id], m.role) if p.id in explicit else default
+        for p in projects
+    }
 
 
 def visible_project_ids(db: Session, user: Any, workspace_id: str) -> set[str] | None:
@@ -251,6 +267,11 @@ def require_spec_role(
     return spec, e, p
 
 
+def default_role_for(workspace_role: str) -> str | None:
+    """Project role a member with ``workspace_role`` gets without a grant."""
+    return _default_role(workspace_role)
+
+
 def default_role_label() -> str:
     """The configured default role, ``none`` included (for the UI)."""
     return get_settings().project_default_role
@@ -284,7 +305,7 @@ def member_roles(
         if u.is_superuser or m.role in ADMIN_ROLES:
             out.append((u, m, own, "owner", "workspace_admin"))
         elif own is not None:
-            out.append((u, m, own, own, "explicit"))
+            out.append((u, m, own, cap_for_workspace_role(own, m.role), "explicit"))
         else:
             out.append((u, m, None, _default_role(m.role), "default"))
     return out
@@ -309,6 +330,8 @@ __all__ = [
     "PROJECT_ROLES",
     "READ_ONLY_WORKSPACE_ROLES",
     "ProjectRole",
+    "cap_for_workspace_role",
+    "default_role_for",
     "default_role_label",
     "drop_project_roles",
     "effective_role",

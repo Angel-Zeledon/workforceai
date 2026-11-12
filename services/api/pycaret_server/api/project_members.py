@@ -20,9 +20,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import (
+    READ_ONLY_WORKSPACE_ROLES,
+    default_role_for,
     default_role_label,
     effective_role,
     member_roles,
@@ -59,6 +62,10 @@ class ProjectMemberRead(BaseModel):
     role: Role | None
     source: Literal["workspace_admin", "explicit", "default"]
     is_active: bool
+    # What this member gets without an explicit grant (``None``: no access).
+    default_role: Role | None
+    # Read-only workspace role: can only ever be a project viewer.
+    workspace_read_only: bool
 
 
 class ProjectMembersRead(BaseModel):
@@ -102,6 +109,10 @@ def _members(db: Session, project: Project) -> list[ProjectMemberRead]:
             role=role,  # type: ignore[arg-type]
             source=source,  # type: ignore[arg-type]
             is_active=u.is_active,
+            default_role=default_role_for(m.role)  # type: ignore[arg-type]
+            if source != "workspace_admin"
+            else "owner",
+            workspace_read_only=m.role in READ_ONLY_WORKSPACE_ROLES,
         )
         for u, m, explicit, role, source in rows
     ]
@@ -114,7 +125,9 @@ def _one(db: Session, project: Project, user_id: str) -> ProjectMemberRead:
     raise HTTPException(status.HTTP_404_NOT_FOUND, "member not found")
 
 
-def _target_member(db: Session, project: Project, user_id: str) -> WorkspaceMember:
+def _target_member(
+    db: Session, project: Project, user_id: str, role: str | None = None
+) -> WorkspaceMember:
     m = db.scalar(
         select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == project.workspace_id,
@@ -128,6 +141,12 @@ def _target_member(db: Session, project: Project, user_id: str) -> WorkspaceMemb
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "workspace admins are owners of every project; change their workspace role instead",
+        )
+    if role is not None and role != "viewer" and m.role in READ_ONLY_WORKSPACE_ROLES:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"a workspace {m.role} is read-only and can only be a project viewer; "
+            "ask a workspace admin to change their workspace role first",
         )
     return m
 
@@ -178,11 +197,18 @@ def grant_project_role(
 ) -> ProjectMemberRead:
     """Give a workspace member an explicit role on this project."""
     p = require_project_role(db, user, project_id, "owner")
-    _target_member(db, p, payload.user_id)
+    _target_member(db, p, payload.user_id, payload.role)
     if _explicit(db, p.id, payload.user_id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "user already has a role on this project")
     db.add(ProjectMember(project_id=p.id, user_id=payload.user_id, role=payload.role))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        # A concurrent grant won the race on ``uq_project_member``.
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "user already has a role on this project"
+        ) from exc
     return _one(db, p, payload.user_id)
 
 
@@ -195,7 +221,7 @@ def change_project_role(
     db: Annotated[Session, Depends(get_db)],
 ) -> ProjectMemberRead:
     p = require_project_role(db, user, project_id, "owner")
-    _target_member(db, p, user_id)
+    _target_member(db, p, user_id, payload.role)
     row = _explicit(db, p.id, user_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user has no role on this project")
