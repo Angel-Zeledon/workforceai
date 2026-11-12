@@ -39,6 +39,18 @@ export interface BootstrapRequest {
 export interface AuthConfig {
   allow_public_signup: boolean;
   terms_version: string;
+  /** True when the server has SMTP configured (password reset + notifications). */
+  email_enabled?: boolean;
+}
+
+export interface NotificationPrefs {
+  run_finished: boolean;
+  run_failed: boolean;
+  drift_alert: boolean;
+}
+
+export interface NotificationPrefsResponse extends NotificationPrefs {
+  email_enabled: boolean;
 }
 
 export interface SignupRequest {

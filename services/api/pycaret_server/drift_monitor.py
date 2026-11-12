@@ -143,6 +143,9 @@ def run_drift_check(
             )
         except Exception:  # noqa: BLE001
             _log.exception("drift.alert webhook fan-out failed for %s", deployment_id)
+        from pycaret_server.notifications import notify_drift_alert
+
+        notify_drift_alert(db, deployment_id, row.drift_score, row.drift_status)
 
     return row
 

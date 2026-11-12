@@ -2,23 +2,29 @@
 
 from __future__ import annotations
 
+import hashlib
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from pycaret_server import mailer, notifications
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
     ChangePasswordRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
     LoginRequest,
+    NotificationPrefs,
+    NotificationPrefsResponse,
     ProfileUpdate,
     RefreshRequest,
+    ResetPasswordRequest,
     SignupRequest,
     TokenPairResponse,
     UserResponse,
@@ -36,6 +42,7 @@ from pycaret_server.db import (
     ApiKey,
     Dataset,
     Experiment,
+    PasswordResetToken,
     Run,
     User,
     Workspace,
@@ -57,6 +64,7 @@ def auth_config() -> AuthConfigResponse:
     return AuthConfigResponse(
         allow_public_signup=settings.allow_public_signup,
         terms_version=settings.terms_version,
+        email_enabled=mailer.email_enabled(),
     )
 
 
@@ -488,3 +496,124 @@ def delete_me(
     db.commit()
     # After the commit: erasure of stored files is best-effort and must not 500.
     purge_objects(stored)
+
+
+# ------------------------------------------------------- password reset
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _send_reset_email(to: str, link: str, ttl_minutes: int) -> None:
+    subject, text, page = mailer.password_reset_message(link, ttl_minutes)
+    mailer.send_email(to, subject, text, page)
+
+
+def _noop() -> None:
+    """Background task for unknown emails, so both paths schedule one task."""
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    """Email a single-use reset link.
+
+    The response never reveals whether the address has an account: it is
+    identical in every case, and the email goes out after the response.
+    """
+    # TODO(task-37): apply auth rate limiter (per email + per IP) here.
+    settings = get_settings()
+    if not mailer.email_enabled():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "email is not configured")
+
+    generic = {"detail": "If an account exists for that email, a reset link is on its way."}
+    email = str(payload.email).lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    token = secrets.token_urlsafe(32)
+    if user is None or not user.is_active or user.password_hash is None:
+        _hash_reset_token(token)  # keep the work comparable
+        background.add_task(_noop)
+        return generic
+
+    now = datetime.now(UTC)
+    # Only the newest link works: invalidate older outstanding tokens.
+    for old in db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+        )
+    ):
+        old.used_at = now
+    ttl = settings.password_reset_ttl_minutes
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(token),
+            expires_at=now + timedelta(minutes=ttl),
+        )
+    )
+    db.commit()
+    link = f"{mailer.web_base_url()}/reset-password?token={token}"
+    background.add_task(_send_reset_email, user.email, link, ttl)
+    return generic
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(
+    payload: ResetPasswordRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    """Set a new password from a reset token, then revoke every session."""
+    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, "this reset link is invalid or expired")
+    now = datetime.now(UTC)
+    row = db.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == _hash_reset_token(payload.token)
+        )
+    )
+    if row is None or row.used_at is not None or _aware(row.expires_at) <= now:
+        raise invalid
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise invalid
+
+    user.password_hash = hash_password(payload.new_password)
+    for t in db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+        )
+    ):
+        t.used_at = now
+    _revoke_sessions(db, user.id)
+    db.commit()
+
+
+# ------------------------------------------------- notification preferences
+
+
+@router.get("/me/notifications", response_model=NotificationPrefsResponse)
+def get_notification_prefs(
+    user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> NotificationPrefsResponse:
+    """The caller's email notification switches."""
+    return NotificationPrefsResponse(
+        **notifications.get_prefs(db, user.id), email_enabled=mailer.email_enabled()
+    )
+
+
+@router.put("/me/notifications", response_model=NotificationPrefsResponse)
+def put_notification_prefs(
+    payload: NotificationPrefs,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> NotificationPrefsResponse:
+    """Replace the caller's email notification switches."""
+    saved = notifications.set_prefs(db, user.id, payload.model_dump())
+    return NotificationPrefsResponse(**saved, email_enabled=mailer.email_enabled())

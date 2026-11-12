@@ -63,7 +63,11 @@ def _body(**over):
 
 def test_config_reflects_enabled(client) -> None:
     on = client.get("/api/v1/auth/config").json()
-    assert on == {"allow_public_signup": True, "terms_version": "2026-11-11"}
+    assert on == {
+        "allow_public_signup": True,
+        "terms_version": "2026-11-11",
+        "email_enabled": False,
+    }
 
 
 def test_config_reflects_disabled(closed_client) -> None:

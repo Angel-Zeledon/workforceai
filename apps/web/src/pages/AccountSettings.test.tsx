@@ -10,6 +10,8 @@ const updateProfile = vi.fn();
 const changePassword = vi.fn();
 const exportData = vi.fn();
 const deleteAccount = vi.fn();
+const getNotificationPrefs = vi.fn();
+const setNotificationPrefs = vi.fn();
 const navigateMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
@@ -18,6 +20,8 @@ vi.mock('@/api/endpoints', () => ({
     changePassword: (b: unknown) => changePassword(b),
     exportData: () => exportData(),
     deleteAccount: (e: string) => deleteAccount(e),
+    getNotificationPrefs: () => getNotificationPrefs(),
+    setNotificationPrefs: (b: unknown) => setNotificationPrefs(b),
   },
 }));
 vi.mock('react-router-dom', async (orig) => ({
@@ -47,6 +51,12 @@ describe('<AccountSettings>', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    getNotificationPrefs.mockResolvedValue({
+      run_finished: false,
+      run_failed: true,
+      drift_alert: false,
+      email_enabled: true,
+    });
     useAuthStore.setState({
       refreshToken: 'rt-1',
       user: {
@@ -137,5 +147,61 @@ describe('<AccountSettings>', () => {
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(revoke).toHaveBeenCalledWith('blob:x');
     click.mockRestore();
+  });
+});
+
+describe('<AccountSettings> notifications', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getNotificationPrefs.mockResolvedValue({
+      run_finished: false,
+      run_failed: true,
+      drift_alert: false,
+      email_enabled: true,
+    });
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        email: 'ada@example.com',
+        display_name: 'Ada',
+        is_active: true,
+        is_superuser: false,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    } as never);
+  });
+
+  it('shows saved preferences and saves a toggle', async () => {
+    setNotificationPrefs.mockResolvedValue({
+      run_finished: true,
+      run_failed: true,
+      drift_alert: false,
+      email_enabled: true,
+    });
+    const user = userEvent.setup();
+    render(wrap());
+    const finished = await screen.findByRole('switch', { name: 'Run finished' });
+    expect(screen.getByRole('switch', { name: 'Run failed' })).toBeChecked();
+    expect(finished).not.toBeChecked();
+    await user.click(finished);
+    await waitFor(() =>
+      expect(setNotificationPrefs).toHaveBeenCalledWith({
+        run_finished: true,
+        run_failed: true,
+        drift_alert: false,
+      }),
+    );
+    await waitFor(() => expect(finished).toBeChecked());
+  });
+
+  it('warns when the server has no email', async () => {
+    getNotificationPrefs.mockResolvedValue({
+      run_finished: false,
+      run_failed: true,
+      drift_alert: false,
+      email_enabled: false,
+    });
+    render(wrap());
+    expect(await screen.findByText(/email is not set up on this server/i)).toBeInTheDocument();
   });
 });

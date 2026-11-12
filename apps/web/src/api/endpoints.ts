@@ -26,6 +26,8 @@ import type {
   LLMProviderSettingWrite,
   LoginRequest,
   AuthConfig,
+  NotificationPrefs,
+  NotificationPrefsResponse,
   SignupRequest,
   MemberRead,
   MetricCard,
@@ -106,6 +108,14 @@ export const authApi = {
   }) => api.post<void>('/auth/change-password', body).then((r) => r.data),
   exportData: () =>
     api.get<Blob>('/auth/me/export', { responseType: 'blob' }).then((r) => r.data),
+  forgotPassword: (email: string) =>
+    api.post<{ detail: string }>('/auth/forgot-password', { email }).then((r) => r.data),
+  resetPassword: (body: { token: string; new_password: string }) =>
+    api.post<void>('/auth/reset-password', body).then((r) => r.data),
+  getNotificationPrefs: () =>
+    api.get<NotificationPrefsResponse>('/auth/me/notifications').then((r) => r.data),
+  setNotificationPrefs: (body: NotificationPrefs) =>
+    api.put<NotificationPrefsResponse>('/auth/me/notifications', body).then((r) => r.data),
   deleteAccount: (confirm_email: string) =>
     api.delete<void>('/auth/me', { data: { confirm_email } }).then((r) => r.data),
 };

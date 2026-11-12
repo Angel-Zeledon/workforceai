@@ -173,6 +173,13 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
+    # Studio v2 account email (password reset + notifications) is enabled
+    # exactly when ``smtp_host`` is set. Links in those emails are built from
+    # this base URL of the *web app* (PYCARET_PUBLIC_BASE_URL), never from the
+    # request Host header; unset falls back to the first CORS origin.
+    public_base_url: str | None = None
+    # Lifetime of a password-reset link.
+    password_reset_ttl_minutes: int = 30
 
     @field_validator("environment", mode="before")
     @classmethod

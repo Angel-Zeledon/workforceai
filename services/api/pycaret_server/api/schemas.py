@@ -77,6 +77,34 @@ class DeleteAccountRequest(BaseModel):
 class AuthConfigResponse(BaseModel):
     allow_public_signup: bool
     terms_version: str
+    # True when SMTP is configured: the web shows "Forgot password?" only then.
+    email_enabled: bool = False
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    # Same rules as sign-up: min 10 chars, at most 72 UTF-8 bytes (bcrypt).
+    new_password: str = Field(min_length=10, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_fits_bcrypt(cls, v: str) -> str:
+        return _check_bcrypt_len(v)
+
+
+class NotificationPrefs(BaseModel):
+    run_finished: bool
+    run_failed: bool
+    drift_alert: bool
+
+
+class NotificationPrefsResponse(NotificationPrefs):
+    # False when the server has no SMTP: preferences save but nothing is sent.
+    email_enabled: bool
 
 
 class SignupRequest(BaseModel):
