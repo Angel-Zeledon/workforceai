@@ -6,6 +6,8 @@ Six endpoints under ``/api/v1/``:
   PUT   /workspaces/{id}/llm/settings          upsert the enabled provider
   POST  /workspaces/{id}/llm/test-connection   round-trip probe
   POST  /llm/analyze-dataset                   dataset consultant
+  POST  /llm/suggest-pipeline                  Pipeline Studio assistant (advisory)
+  POST  /llm/consultations/{id}/decision       record accept / reject (audit)
   GET   /workspaces/{id}/llm/consultations     audit history
   GET   /llm/consultations/{id}                single consultation
 
@@ -15,6 +17,7 @@ requires admin (gated by ``_require_admin``).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -22,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import SetupStatusResponse  # noqa: F401 — keeps import graph stable
-from pycaret_server.api.workspaces import _require_access, _require_admin
+from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.datasources.base import DatasourceDriverError
@@ -36,6 +39,7 @@ from pycaret_server.db import (
     LLMConsultation,
     LLMProviderSetting,
     Pipeline,
+    PipelineSpec,
     Project,
     Run,
     Workspace,
@@ -47,13 +51,20 @@ from pycaret_server.llm.consultations import (
     drift_analysis,
     experiment_design,
     failure_debugging,
+    pipeline_suggestion,
     run_explanation,
 )
-from pycaret_server.llm.router import ConsultationContext, NoLLMConfigured, get_router
+from pycaret_server.llm.router import (
+    ConsultationContext,
+    ConsultationFailed,
+    NoLLMConfigured,
+    get_router,
+)
 from pycaret_server.llm.schemas import (
     PROVIDERS,
     AnalyzeDatasetRequest,
     AnalyzeDriftRequest,
+    ConsultationDecisionRequest,
     DebugRunRequest,
     DesignExperimentRequest,
     ExplainRunRequest,
@@ -61,6 +72,7 @@ from pycaret_server.llm.schemas import (
     LLMProviderSettingRead,
     LLMProviderSettingWrite,
     ReviewDeploymentRequest,
+    SuggestPipelineRequest,
     TestConnectionResponse,
 )
 
@@ -652,6 +664,105 @@ def analyze_drift(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return _serialise_consultation(row)
+
+
+_EDIT_ROLES = ADMIN_ROLES | frozenset({"ml_engineer", "data_scientist", "member"})
+
+
+def _require_editor(user, db: Session, workspace_id: str) -> None:
+    member = _require_access(user, db, workspace_id)
+    if not user.is_superuser and (member is None or member.role not in _EDIT_ROLES):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot edit pipelines")
+
+
+@router.post("/llm/suggest-pipeline", response_model=LLMConsultationRead)
+def suggest_pipeline(
+    payload: SuggestPipelineRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> LLMConsultationRead:
+    """Suggest Pipeline Studio steps + algorithms from the dataset profile.
+
+    Advisory only: nothing is saved to the spec. The prompt carries the
+    statistical profile (never rows or sample values) and the model output is
+    re-validated against the real step and model catalogues. A provider or
+    parsing failure still returns the persisted consultation, with ``error`` set.
+    """
+    from pycaret_server.api import data_sources
+    from pycaret_server.api.pipeline_specs import _data_source_ids
+
+    spec = db.get(PipelineSpec, payload.pipeline_spec_id)
+    if spec is None or spec.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+    exp = db.get(Experiment, spec.experiment_id)
+    proj = db.get(Project, exp.project_id) if exp else None
+    if exp is None or proj is None:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR, "pipeline has no project — data integrity issue"
+        )
+    _require_editor(user, db, proj.workspace_id)
+    if exp.task == "time_series":
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Pipeline Studio does not support time_series tasks"
+        )
+    data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
+    if not data_source_id:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "this pipeline has no data source to profile"
+        )
+
+    profile = data_sources.dataset_profile(data_source_id, user, db, target_column=exp.target or "")
+    system, user_prompt = pipeline_suggestion.build_prompt(
+        profile, task=exp.task, target=exp.target or None
+    )
+    column_kinds = {
+        str(c["name"]): str(c.get("kind") or "")
+        for c in profile.get("columns") or []
+        if c.get("name") is not None
+    }
+    ctx = ConsultationContext(
+        workspace_id=proj.workspace_id,
+        user_id=user.id,
+        consultation_type="pipeline_recommendation",
+        system=system,
+        user=user_prompt,
+        output_schema=pipeline_suggestion.OUTPUT_SCHEMA,
+        project_id=proj.id,
+        postprocess=pipeline_suggestion.make_postprocess(
+            task=exp.task, column_kinds=column_kinds, target=exp.target or None
+        ),
+    )
+    try:
+        _advice, row = get_router().consult(db, ctx)
+    except NoLLMConfigured as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except ConsultationFailed as exc:
+        return _serialise_consultation(exc.row)
+    return _serialise_consultation(row)
+
+
+@router.post("/llm/consultations/{consultation_id}/decision", response_model=LLMConsultationRead)
+def record_decision(
+    consultation_id: str,
+    payload: ConsultationDecisionRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> LLMConsultationRead:
+    """Record that the user accepted or rejected a suggestion (audit only)."""
+    row = db.get(LLMConsultation, consultation_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "consultation not found")
+    _require_editor(user, db, row.workspace_id)
+    body = dict(row.response_json or {})
+    body["decision"] = {
+        "status": payload.decision,
+        "decided_by": user.id,
+        "decided_at": datetime.now(UTC).isoformat(),
+    }
+    row.response_json = body
+    db.commit()
+    db.refresh(row)
     return _serialise_consultation(row)
 
 

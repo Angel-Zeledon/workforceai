@@ -120,6 +120,14 @@ class DesignExperimentRequest(BaseModel):
     )
 
 
+class SuggestPipelineRequest(BaseModel):
+    pipeline_spec_id: str
+
+
+class ConsultationDecisionRequest(BaseModel):
+    decision: str = Field(pattern="^(accepted|rejected)$")
+
+
 class ExplainRunRequest(BaseModel):
     run_id: str
 
