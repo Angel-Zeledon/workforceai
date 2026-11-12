@@ -12,6 +12,14 @@ the ops layer.
 the TLS flags (``encrypt`` / ``trust_server_certificate``) ride in the
 connection URL's querystring, URL-encoded since ODBC driver names
 contain spaces (``"ODBC Driver 18 for SQL Server"``).
+
+User SQL queries run as ``SELECT TOP (n) * FROM (<query>) AS _pc_src``
+(so T-SQL cannot start a second statement), with the pyodbc per-statement
+timeout and ``LOCK_TIMEOUT``, inside a transaction that is always rolled
+back. SQL Server has no read-only session the server can force, so the
+connection must use a least-privilege, read-only login (e.g. only
+``db_datareader``): that is the only barrier against non-transactional
+side effects of user-defined functions.
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ from urllib.parse import quote_plus
 from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
+    make_engine,
     quote_userinfo,
     sample_rows_from_dataframe,
 )
@@ -82,10 +91,10 @@ class SqlServerDriver(DatasourceDriver):
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         try:
-            eng = create_engine(_build_url(config, secret_value))
+            eng = make_engine(_build_url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return True, None
@@ -93,10 +102,10 @@ class SqlServerDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         schema = config.get("schema") or "dbo"
-        eng = create_engine(_build_url(config, secret_value))
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             rows = conn.execute(
                 text(
@@ -117,16 +126,15 @@ class SqlServerDriver(DatasourceDriver):
         sample_rows: int = 20,
     ) -> SchemaDescription:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
         query = _resolve_query(config)
         if config.get("query"):
-            guarded = create_engine(
-                _build_url(config, secret_value), connect_args=sql_guard.connect_args("sqlserver")
-            )
-            cols, rows, total = sql_guard.fetch_query_rows(
-                guarded, "sqlserver", query, limit=int(sample_rows), with_count=True
+            cols, rows, total = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "sqlserver",
+                query,
+                limit=int(sample_rows),
+                with_count=True,
             )
             qdf = sql_guard.frame_from_rows(cols, rows)
             return SchemaDescription(
@@ -135,6 +143,7 @@ class SqlServerDriver(DatasourceDriver):
                 byte_count=None,
                 sample_rows=sample_rows_from_dataframe(qdf),
             )
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             # SQL Server has no LIMIT — TOP goes right after SELECT.
             sampled = _inject_top(query, int(sample_rows))
@@ -154,14 +163,17 @@ class SqlServerDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         import pandas as pd
-        from sqlalchemy import create_engine
 
         if config.get("query"):
-            guarded = create_engine(
-                _build_url(config, secret_value), connect_args=sql_guard.connect_args("sqlserver")
+            cols, rows, _ = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "sqlserver",
+                _resolve_query(config),
+                limit=None,
+                with_count=False,
             )
-            return sql_guard.read_capped_frame(guarded, "sqlserver", _resolve_query(config))
-        eng = create_engine(_build_url(config, secret_value))
+            return sql_guard.frame_from_rows(cols, rows)
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)
 

@@ -97,9 +97,13 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
         conn.exec_driver_sql("CREATE TABLE t (id INTEGER, name TEXT)")
         conn.exec_driver_sql("INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c')")
     monkeypatch.setattr(sqlalchemy, "create_engine", lambda *_a, **_kw: sqlite_engine)
-    # SQLite has no read-only transactions / session timeouts; those statements are
-    # asserted in test_sql_guard.py. Here only the DataFrame shaping matters.
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
     monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
 
     driver = RedshiftDriver()
     config = {"database": "analytics", "query": "SELECT * FROM t"}

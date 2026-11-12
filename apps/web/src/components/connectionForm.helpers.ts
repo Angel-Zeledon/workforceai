@@ -91,6 +91,18 @@ export function secretLabel(kind: string): string {
   return kind === 'bigquery' ? 'Service-account key (JSON)' : 'Password';
 }
 
+/** Least-privilege advice for connectors whose sessions the server cannot
+ *  force read-only (SQL queries on them rely on the login's own rights). */
+export function readOnlyLoginHint(kind: string): string | undefined {
+  if (kind === 'sqlserver')
+    return 'Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.';
+  if (kind === 'bigquery')
+    return 'Use a service account with read-only roles (BigQuery Data Viewer and Job User). BigQuery has no read-only session the server can enforce.';
+  if (kind === 'snowflake')
+    return 'Use a role that can only read. Snowflake has no read-only session the server can enforce.';
+  return undefined;
+}
+
 /** Secret `kind` stored for a new credential of this connector. */
 export function secretKindFor(kind: string): string {
   return kind === 'bigquery' ? 'opaque' : 'db_password';

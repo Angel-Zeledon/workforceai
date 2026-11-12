@@ -79,3 +79,15 @@ def columns_from_dataframe(df: Any, *, nullable: bool = True) -> list[dict[str, 
 def sample_rows_from_dataframe(df: Any) -> list[dict[str, Any]]:
     """JSON-safe ``list[dict]`` for ``SchemaDescription.sample_rows``."""
     return [{k: jsonable(v) for k, v in row.items()} for row in df.to_dict(orient="records")]
+
+
+def make_engine(url: str) -> Any:
+    """Per-call SQLAlchemy engine without a connection pool.
+
+    Drivers build an engine per request; ``NullPool`` closes the DBAPI
+    connection as soon as it is released, so nothing lingers between calls.
+    """
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+
+    return create_engine(url, poolclass=NullPool)

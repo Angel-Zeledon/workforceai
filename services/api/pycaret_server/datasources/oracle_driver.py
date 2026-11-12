@@ -28,6 +28,7 @@ from typing import Any
 from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
     columns_from_dataframe,
+    make_engine,
     quote_userinfo,
     sample_rows_from_dataframe,
 )
@@ -112,10 +113,10 @@ class OracleDriver(DatasourceDriver):
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         try:
-            eng = create_engine(_build_url(config, secret_value))
+            eng = make_engine(_build_url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1 FROM dual"))
             return True, None
@@ -123,10 +124,10 @@ class OracleDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         owner = _owner(config)
-        eng = create_engine(_build_url(config, secret_value))
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             rows = conn.execute(
                 text(
@@ -145,16 +146,15 @@ class OracleDriver(DatasourceDriver):
         sample_rows: int = 20,
     ) -> SchemaDescription:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
         query = _resolve_query(config)
         if config.get("query"):
-            guarded = create_engine(
-                _build_url(config, secret_value), connect_args=sql_guard.connect_args("oracle")
-            )
-            cols, rows, total = sql_guard.fetch_query_rows(
-                guarded, "oracle", query, limit=int(sample_rows), with_count=True
+            cols, rows, total = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "oracle",
+                query,
+                limit=int(sample_rows),
+                with_count=True,
             )
             qdf = sql_guard.frame_from_rows(cols, rows)
             return SchemaDescription(
@@ -163,6 +163,7 @@ class OracleDriver(DatasourceDriver):
                 byte_count=None,
                 sample_rows=sample_rows_from_dataframe(qdf),
             )
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             df = pd.read_sql(_paginate(query, sample_rows), conn)
             count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) src", conn)
@@ -180,13 +181,16 @@ class OracleDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         import pandas as pd
-        from sqlalchemy import create_engine
 
         if config.get("query"):
-            guarded = create_engine(
-                _build_url(config, secret_value), connect_args=sql_guard.connect_args("oracle")
+            cols, rows, _ = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "oracle",
+                _resolve_query(config),
+                limit=None,
+                with_count=False,
             )
-            return sql_guard.read_capped_frame(guarded, "oracle", _resolve_query(config))
-        eng = create_engine(_build_url(config, secret_value))
+            return sql_guard.frame_from_rows(cols, rows)
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)

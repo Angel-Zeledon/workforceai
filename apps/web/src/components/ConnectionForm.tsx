@@ -13,6 +13,7 @@ import { Select } from './ui/Select';
 import {
   KIND_SCHEMAS,
   kindUsesSecret,
+  readOnlyLoginHint,
   secretIsOptional,
   secretLabel,
 } from './connectionForm.helpers';
@@ -69,6 +70,7 @@ export function ConnectionFields({
     [secrets.data, kind],
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
+  const loginHint = readOnlyLoginHint(kind);
 
   return (
     <div className="space-y-3">
@@ -84,6 +86,11 @@ export function ConnectionFields({
           />
         </label>
       ))}
+      {loginHint && (
+        <p className="text-xs text-ink-500" data-testid="read-only-login-hint">
+          {loginHint}
+        </p>
+      )}
       {kindUsesSecret(kind) && (
         <>
           <div>

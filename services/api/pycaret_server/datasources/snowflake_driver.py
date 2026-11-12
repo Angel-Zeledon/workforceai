@@ -7,6 +7,12 @@ needs ``pyarrow`` under the hood — works out of the box). Like BigQuery,
 this doesn't go through SQLAlchemy; the connector owns the whole
 query → DataFrame path.
 
+User queries run as one statement (``num_statements=1``), with a
+statement timeout and a rolled-back transaction. Snowflake has no
+read-only session the server can force, so the connection's role must
+be read-only (least privilege): that is the only barrier against a
+user-defined function with side effects.
+
 Auth: password auth only for v1 (matching the single-secret-value model
 every other driver in this package uses) — ``secret_value`` is the
 Snowflake password. Key-pair / OAuth auth would need a richer secret
@@ -47,7 +53,24 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
             kwargs[key] = config[key]
     kwargs["login_timeout"] = sql_guard.connect_timeout_s()
     kwargs["network_timeout"] = sql_guard.query_timeout_s()
+    # Reads only: nothing is ever committed (user queries are rolled back).
+    kwargs["autocommit"] = False
     return snowflake.connector.connect(**kwargs)
+
+
+def _run_user_sql(cur: Any, sql: str) -> None:
+    """Execute user SQL as exactly one statement with a client-side timeout.
+
+    ``num_statements=1`` makes the connector (``MULTI_STATEMENT_COUNT``)
+    reject a multi-statement string even if validation were bypassed.
+    """
+    cur.execute(sql, num_statements=1, timeout=sql_guard.query_timeout_s())
+
+
+def _rollback(conn: Any) -> None:
+    rb = getattr(conn, "rollback", None)
+    if callable(rb):
+        rb()
 
 
 def _quote_ident(name: str) -> str:
@@ -137,12 +160,18 @@ class SnowflakeDriver(DatasourceDriver):
             cur = conn.cursor()
             try:
                 if config.get("query"):
-                    for stmt in sql_guard.session_guard_statements("snowflake"):
-                        cur.execute(stmt)
-                    cur.execute(sql_guard.limited_select("snowflake", query, int(sample_rows)))
-                    df = cur.fetch_pandas_all()
-                    cur.execute(sql_guard.counted_select("snowflake", query))
-                    count_row = cur.fetchone()
+                    try:
+                        for stmt in sql_guard.session_guard_statements("snowflake"):
+                            cur.execute(stmt)
+                        _run_user_sql(
+                            cur, sql_guard.limited_select("snowflake", query, int(sample_rows))
+                        )
+                        df = cur.fetch_pandas_all()
+                        _rollback(conn)
+                        _run_user_sql(cur, sql_guard.counted_select("snowflake", query))
+                        count_row = cur.fetchone()
+                    finally:
+                        _rollback(conn)
                     return SchemaDescription(
                         columns=columns_from_dataframe(df),
                         row_count=int(count_row[0]) if count_row else None,
@@ -176,18 +205,16 @@ class SnowflakeDriver(DatasourceDriver):
             cur = conn.cursor()
             try:
                 if config.get("query"):
-                    for stmt in sql_guard.session_guard_statements("snowflake"):
-                        cur.execute(stmt)
+                    query = _resolve_query(config)
                     cap = sql_guard.max_rows()
-                    cur.execute(
-                        sql_guard.limited_select("snowflake", _resolve_query(config), cap + 1)
-                    )
-                    df = cur.fetch_pandas_all()
-                    if len(df) > cap:
-                        raise sql_guard.RowCapExceededError(
-                            f"The query returns more than {cap:,} rows. Add a filter or "
-                            "aggregate it, or raise the server's sql_query_max_rows setting."
-                        )
+                    try:
+                        for stmt in sql_guard.session_guard_statements("snowflake"):
+                            cur.execute(stmt)
+                        _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
+                        df = cur.fetch_pandas_all()
+                    finally:
+                        _rollback(conn)
+                    sql_guard.check_row_cap(len(df), cap)
                     return df
                 cur.execute(_resolve_query(config))
                 return cur.fetch_pandas_all()

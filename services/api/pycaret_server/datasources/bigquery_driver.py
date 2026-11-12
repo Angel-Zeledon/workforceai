@@ -60,6 +60,44 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
     return bigquery.Client(project=project_id)
 
 
+def _job_config(**kwargs: Any) -> Any:
+    """A ``QueryJobConfig`` (factored out so tests can run without the package)."""
+    from google.cloud import bigquery
+
+    return bigquery.QueryJobConfig(**kwargs)
+
+
+def _run_user_select(client: Any, sql: str) -> Any:
+    """Run one user-derived SELECT on BigQuery and return its DataFrame.
+
+    ``client.query`` happily runs multi-statement *scripts* and DML/DDL, so
+    the text is first sent as a dry run (no data read, nothing billed or
+    changed) and must come back with ``statement_type == "SELECT"``; a
+    ``SCRIPT``, DML or DDL statement is rejected before anything executes.
+    Both the dry run and the real job carry ``maximum_bytes_billed`` so an
+    expensive scan fails instead of running up a bill, and the real job is
+    bounded by the query timeout. BigQuery has no read-only session: the
+    service account must only hold read roles (least privilege).
+    """
+    max_bytes = sql_guard.bigquery_max_bytes_billed()
+    dry = client.query(
+        sql,
+        job_config=_job_config(dry_run=True, use_query_cache=False, maximum_bytes_billed=max_bytes),
+    )
+    statement_type = getattr(dry, "statement_type", None)
+    if statement_type != "SELECT":
+        raise sql_guard.QueryRejectedError(
+            f"BigQuery reads this as a {statement_type or 'non-SELECT'} statement. "
+            "Only a single SELECT query is allowed."
+        )
+    timeout = sql_guard.query_timeout_s()
+    job = client.query(
+        sql,
+        job_config=_job_config(maximum_bytes_billed=max_bytes, job_timeout_ms=timeout * 1000),
+    )
+    return job.result(timeout=timeout).to_dataframe()
+
+
 def _table_ref(config: dict[str, Any]) -> str:
     project_id = config.get("project_id")
     dataset = config.get("dataset")
@@ -120,15 +158,10 @@ class BigQueryDriver(DatasourceDriver):
         client = _client(config, secret_value)
         query = _resolve_query(config)
         if config.get("query"):
-            # BigQuery SELECT jobs cannot modify data; bound them with a timeout.
-            t = sql_guard.query_timeout_s()
-            sampled = sql_guard.limited_select("bigquery", query, int(sample_rows))
-            qdf = client.query(sampled).result(timeout=t).to_dataframe()
-            cdf = (
-                client.query(sql_guard.counted_select("bigquery", query))
-                .result(timeout=t)
-                .to_dataframe()
+            qdf = _run_user_select(
+                client, sql_guard.limited_select("bigquery", query, int(sample_rows))
             )
+            cdf = _run_user_select(client, sql_guard.counted_select("bigquery", query))
             return SchemaDescription(
                 columns=columns_from_dataframe(qdf),
                 row_count=int(cdf.iloc[0, 0]) if len(cdf) else None,
@@ -154,11 +187,7 @@ class BigQueryDriver(DatasourceDriver):
         if config.get("query"):
             cap = sql_guard.max_rows()
             wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
-            df = client.query(wrapped).result(timeout=sql_guard.query_timeout_s()).to_dataframe()
-            if len(df) > cap:
-                raise sql_guard.RowCapExceededError(
-                    f"The query returns more than {cap:,} rows. Add a filter or "
-                    "aggregate it, or raise the server's sql_query_max_rows setting."
-                )
+            df = _run_user_select(client, wrapped)
+            sql_guard.check_row_cap(len(df), cap)
             return df
         return client.query(_resolve_query(config)).to_dataframe()

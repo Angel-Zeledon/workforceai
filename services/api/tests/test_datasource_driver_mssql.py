@@ -164,9 +164,19 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # equivalent so this test can focus on DataFrame-shaping instead.
     monkeypatch.setattr(mssql_driver, "_inject_top", lambda q, n: f"{q} LIMIT {n}")
 
-    # SQLite has no read-only transactions / session timeouts; those statements are
-    # asserted in test_sql_guard.py. Here only the DataFrame shaping matters.
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
     monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
+    monkeypatch.setattr(
+        sql_guard, "limited_select", lambda _d, q, n: f"SELECT * FROM ({q}) AS _pc_src LIMIT {n}"
+    )
+    monkeypatch.setattr(
+        sql_guard, "counted_select", lambda _d, q: f"SELECT COUNT(*) AS c FROM ({q}) AS _pc_src"
+    )
 
     driver = SqlServerDriver()
     config = {"database": "orders", "query": "SELECT * FROM t"}
@@ -176,6 +186,6 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     assert len(df) == 2
 
     schema = driver.introspect(config=config, secret_value=None, sample_rows=1)
-    # T-SQL cannot wrap WITH / ORDER BY in a derived table, so a query has no count.
-    assert schema.row_count is None
+    # The query runs as a derived table (SELECT TOP (n) * FROM (...)), so it has a count.
+    assert schema.row_count == 2
     assert len(schema.sample_rows) == 1

@@ -413,3 +413,118 @@ def test_viewer_cannot_run_sql(client: TestClient, monkeypatch) -> None:
         ).status_code
         == 403
     )
+
+
+def _member_headers(ws_id: str | None, email: str, role: str = "viewer") -> dict:
+    """Create a non-superuser (optionally a member of ``ws_id``) and return headers."""
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        u = User(
+            email=email,
+            display_name=email.split("@")[0],
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.flush()
+        if ws_id:
+            db.add(WorkspaceMember(workspace_id=ws_id, user_id=u.id, role=role))
+        db.commit()
+        token = create_access_token(user_id=u.id, email=u.email, is_superuser=False)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _query_source(client: TestClient, headers: dict, ws_id: str, cid: str) -> str:
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "query": "SELECT 1 AS a", "name": "q"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_refresh_of_a_sql_source_needs_the_sql_role(client: TestClient, monkeypatch) -> None:
+    from pycaret_server import datasources as ds_pkg
+    from pycaret_server.api import connections as conn_mod
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _FakeDriver())
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _FakeDriver())
+    vh = _member_headers(ws_id, "viewer2@example.com")
+    assert client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=vh).status_code == 403
+    r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers)
+    assert r.status_code == 201, r.text
+
+
+def test_refresh_profile_and_analysis_errors_are_sanitised(client: TestClient, monkeypatch) -> None:
+    from pycaret_server import datasources as ds_pkg
+    from pycaret_server.api import connections as conn_mod
+    from pycaret_server.datasources.sql_guard import QueryRejectedError
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    secret = 'password authentication failed for user "svc_admin" at 10.1.2.3'
+
+    class _Boom(_FakeDriver):
+        def introspect(self, **_kw):
+            raise RuntimeError(secret)
+
+        def read_full(self, **_kw):
+            raise RuntimeError(secret)
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Boom())
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Boom())
+    responses = [
+        client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers),
+        client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers),
+        client.post(
+            "/api/v1/analyses/run-once",
+            headers=headers,
+            json={"kind": "ttest", "params": {}, "data_source_id": ds_id},
+        ),
+    ]
+    for r in responses:
+        assert r.status_code >= 400
+        for leak in ("10.1.2.3", "svc_admin"):
+            assert leak not in r.text, r.text
+    assert "Authentication failed" in responses[0].text
+
+    # Messages the server wrote itself (query rejected) are passed through as 422.
+    class _Rejecting(_FakeDriver):
+        def introspect(self, **_kw):
+            raise QueryRejectedError("Only SELECT queries are allowed.")
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Rejecting())
+    r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers)
+    assert r.status_code == 422 and "Only SELECT" in r.text
+
+
+def test_analysis_run_once_checks_the_data_source_workspace(
+    client: TestClient, monkeypatch
+) -> None:
+    from pycaret_server import datasources as ds_pkg
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    called: list[int] = []
+
+    class _Spy(_FakeDriver):
+        def read_full(self, **_kw):
+            called.append(1)
+            raise AssertionError("must not run for an outsider")
+
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Spy())
+    outsider = _member_headers(None, "outsider@example.com")
+    r = client.post(
+        "/api/v1/analyses/run-once",
+        headers=outsider,
+        json={"kind": "ttest", "params": {}, "data_source_id": ds_id},
+    )
+    assert r.status_code == 403
+    assert called == []

@@ -168,9 +168,13 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # — already covered by test_paginate_appends_fetch_first above); swap
     # in a LIMIT equivalent so this test can focus on DataFrame-shaping.
     monkeypatch.setattr(oracle_driver, "_paginate", lambda q, n: f"{q} LIMIT {n}")
-    # SQLite has no read-only transactions / session timeouts; those statements are
-    # asserted in test_sql_guard.py. Here only the DataFrame shaping matters.
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
     monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
     monkeypatch.setattr(
         sql_guard, "limited_select", lambda _d, q, n: f"SELECT * FROM ({q}) AS _pc_src LIMIT {n}"
     )

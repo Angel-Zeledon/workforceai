@@ -69,7 +69,9 @@ def _analysis_access(analysis_id: str, user, db: Session) -> Analysis:
     return a
 
 
-def _resolve_df(db: Session, data_source_id: str | None, inline_csv: str | None) -> pd.DataFrame:
+def _resolve_df(
+    db: Session, data_source_id: str | None, inline_csv: str | None, user: Any
+) -> pd.DataFrame:
     """Load the DataFrame for an analysis run.
 
     Prefers ``inline_csv`` (raw CSV text in the request) for quick
@@ -89,18 +91,23 @@ def _resolve_df(db: Session, data_source_id: str | None, inline_csv: str | None)
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+    # The id comes from the request body: the caller must belong to its workspace.
+    _require_access(user, db, ds.workspace_id)
     driver = get_driver(ds.kind)
-    try:
-        from pycaret_server.api.connections import resolve_datasource_secret
+    from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
+    from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
 
+    try:
         return driver.read_full(
             config=dict(ds.config or {}),
             secret_value=resolve_datasource_secret(db, ds),
         )
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
-            f"failed to read data source: {exc}",
+            safe_driver_error(exc, "read the data source"),
         ) from exc
 
 
@@ -236,6 +243,7 @@ def run_persisted_analysis(
         db,
         body.get("data_source_id") or a.data_source_id,
         body.get("inline_csv"),
+        user,
     )
     started = datetime.now(UTC)
     try:
@@ -297,7 +305,7 @@ def run_transient_analysis(
             status.HTTP_400_BAD_REQUEST,
             f"unknown analysis kind {kind!r}; available: {list_kinds()}",
         )
-    df = _resolve_df(db, payload.get("data_source_id"), payload.get("inline_csv"))
+    df = _resolve_df(db, payload.get("data_source_id"), payload.get("inline_csv"), user)
     try:
         result = run_analysis(kind, df, dict(payload.get("params") or {}))
     except AnalysisProcedureError as exc:

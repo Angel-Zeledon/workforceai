@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.datasources import sql_guard
-from pycaret_server.datasources._sql_common import quote_userinfo
+from pycaret_server.datasources._sql_common import make_engine, quote_userinfo
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -90,10 +90,10 @@ class PostgresDriver(DatasourceDriver):
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         try:
-            eng = create_engine(self._url(config, secret_value))
+            eng = make_engine(self._url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return True, None
@@ -101,9 +101,9 @@ class PostgresDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
-        eng = create_engine(self._url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         schema = config.get("schema") or "public"
         with eng.connect() as conn:
             rows = conn.execute(
@@ -125,12 +125,11 @@ class PostgresDriver(DatasourceDriver):
         sample_rows: int = 20,
     ) -> SchemaDescription:
         import pandas as pd
-        from sqlalchemy import create_engine
 
         query = _resolve_query(config)
         if config.get("query"):
             return self._introspect_query(config, secret_value, query, sample_rows)
-        eng = create_engine(self._url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         # LIMIT only the sample; row_count is a separate cheap query.
         with eng.connect() as conn:
             df = pd.read_sql(f"{query} LIMIT {int(sample_rows)}", conn)
@@ -161,13 +160,6 @@ class PostgresDriver(DatasourceDriver):
     def _dialect(self) -> str:
         return self.kind
 
-    def _guarded_engine(self, config: dict[str, Any], secret_value: str | None) -> Any:
-        from sqlalchemy import create_engine
-
-        return create_engine(
-            self._url(config, secret_value), connect_args=sql_guard.connect_args(self._dialect())
-        )
-
     def _introspect_query(
         self,
         config: dict[str, Any],
@@ -176,9 +168,12 @@ class PostgresDriver(DatasourceDriver):
         sample_rows: int,
     ) -> SchemaDescription:
         """Introspect a user-written query under the read-only / limit guards."""
-        eng = self._guarded_engine(config, secret_value)
-        cols, rows, total = sql_guard.fetch_query_rows(
-            eng, self._dialect(), query, limit=int(sample_rows), with_count=True
+        cols, rows, total = sql_guard.run_guarded_query(
+            self._url(config, secret_value),
+            self._dialect(),
+            query,
+            limit=int(sample_rows),
+            with_count=True,
         )
         df = sql_guard.frame_from_rows(cols, rows)
         columns = []
@@ -209,12 +204,17 @@ class PostgresDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         import pandas as pd
-        from sqlalchemy import create_engine
 
         if config.get("query"):
-            eng = self._guarded_engine(config, secret_value)
-            return sql_guard.read_capped_frame(eng, self._dialect(), _resolve_query(config))
-        eng = create_engine(self._url(config, secret_value))
+            cols, rows, _ = sql_guard.run_guarded_query(
+                self._url(config, secret_value),
+                self._dialect(),
+                _resolve_query(config),
+                limit=None,
+                with_count=False,
+            )
+            return sql_guard.frame_from_rows(cols, rows)
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)
 

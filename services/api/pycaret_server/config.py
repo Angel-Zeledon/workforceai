@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     sql_query_timeout_seconds: int = 120
     # Connection-setup timeout for preview / snapshot queries (seconds).
     sql_connect_timeout_seconds: int = 10
+    # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
+    sql_bigquery_max_bytes_billed: int = 10 * 1024**3
 
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for

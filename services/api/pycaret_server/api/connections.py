@@ -99,13 +99,35 @@ _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
         "The database, table or column was not found.",
     ),
     (
-        re.compile(r"syntax|invalid sql|parse|mismatched|ambiguous|duplicate column", re.I),
+        re.compile(
+            r"duplicate column|specified multiple times|column names in each|"
+            r"duplicate column names",
+            re.I,
+        ),
+        "The query returns two columns with the same name. Give each column a unique "
+        "alias (AS name), for example when joining tables that share a column.",
+    ),
+    (
+        re.compile(r"no column name was specified|must have a name|needs an alias", re.I),
+        "Every computed column needs a name. Add an alias (AS name) to each expression.",
+    ),
+    (
+        re.compile(r"order by clause is invalid", re.I),
+        "SQL Server does not allow ORDER BY here without TOP. Remove the ORDER BY.",
+    ),
+    (
+        re.compile(r"bytes billed|bytesBilledLimitExceeded", re.I),
+        "The query would scan more data than the server allows "
+        "(sql_bigquery_max_bytes_billed). Filter it or select fewer columns.",
+    ),
+    (
+        re.compile(r"syntax|invalid sql|parse|mismatched|ambiguous", re.I),
         "The database rejected the query. Check the SQL syntax and column names.",
     ),
 )
 
 
-def _safe_error(exc: BaseException | str, action: str) -> str:
+def safe_driver_error(exc: BaseException | str, action: str) -> str:
     """Client-safe message for a driver failure; the detail is logged.
 
     Driver errors embed hosts, users and DSN fragments, so they never go
@@ -120,6 +142,14 @@ def _safe_error(exc: BaseException | str, action: str) -> str:
         if pattern.search(raw):
             return message
     return f"Could not {action}. See the server log for details."
+
+
+_safe_error = safe_driver_error
+
+# Connector kinds whose sources run SQL against a customer database.
+SQL_SOURCE_KINDS = frozenset(
+    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery"}
+)
 
 
 def _check_query(query: str, kind: str) -> str:
@@ -579,7 +609,11 @@ def refresh_dataset(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    if ds.kind in SQL_SOURCE_KINDS:
+        # Refreshing re-runs the source's SQL against the customer database.
+        _require_sql_role(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
     # A refresh means "the source may have changed": drop the cached profile.
     invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)
@@ -589,10 +623,11 @@ def refresh_dataset(
             secret_value=resolve_datasource_secret(db, ds),
             sample_rows=20,
         )
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"introspect failed: {type(exc).__name__}: {exc}",
+            status.HTTP_400_BAD_REQUEST, safe_driver_error(exc, "refresh the data source")
         ) from exc
     # Bump version.
     prior = db.scalar(
