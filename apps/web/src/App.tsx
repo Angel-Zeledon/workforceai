@@ -3,6 +3,11 @@ import { AuthGate } from '@/components/AuthGate';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
 import { Login } from '@/pages/Login';
+import { Signup } from '@/pages/Signup';
+import { Terms } from '@/legal/Terms';
+import { Privacy } from '@/legal/Privacy';
+import { Cookies } from '@/legal/Cookies';
+import { CookieNotice } from '@/components/CookieNotice';
 import { Workspaces } from '@/pages/Workspaces';
 import { WorkspaceDetail } from '@/pages/WorkspaceDetail';
 import { ProjectDetail } from '@/pages/ProjectDetail';
@@ -49,9 +54,14 @@ import { PipelineStudio } from '@/pages/PipelineStudio';
 
 export default function App() {
   return (
+    <>
     <Routes>
       <Route path="/setup" element={<Setup />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/legal/terms" element={<Terms />} />
+      <Route path="/legal/privacy" element={<Privacy />} />
+      <Route path="/legal/cookies" element={<Cookies />} />
       <Route
         element={
           <AuthGate>
@@ -177,5 +187,7 @@ export default function App() {
         }
       />
     </Routes>
+    <CookieNotice />
+    </>
   );
 }

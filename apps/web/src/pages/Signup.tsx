@@ -1,0 +1,197 @@
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
+import { authApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { useAuthStore } from '@/state/auth';
+import { AuthShell } from '@/pages/Login';
+import { Checkbox } from '@/components/ui/Checkbox';
+
+const MIN_PASSWORD = 10;
+
+export function Signup() {
+  const nav = useNavigate();
+  const setTokens = useAuthStore((s) => s.setTokens);
+  const config = useQuery({
+    queryKey: ['auth', 'config'],
+    queryFn: authApi.config,
+    retry: false,
+  });
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
+  const [agree, setAgree] = useState(false);
+
+  const mismatch = confirm.length > 0 && password !== confirm;
+  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
+  const valid =
+    email.length > 0 &&
+    password.length >= MIN_PASSWORD &&
+    password === confirm &&
+    agree;
+
+  const signup = useMutation({
+    mutationFn: () =>
+      authApi.signup({
+        email,
+        password,
+        display_name: name.trim() || undefined,
+        accept_terms: true,
+      }),
+    onSuccess: (pair) => {
+      setTokens(pair);
+      nav('/', { replace: true });
+    },
+  });
+
+  if (config.data && !config.data.allow_public_signup) {
+    return (
+      <AuthShell>
+        <h1 className="h-page">Sign-up is closed</h1>
+        <p className="mt-2 text-sm muted">
+          This workspace does not allow public sign-up. Ask your administrator
+          for an account.
+        </p>
+        <Link
+          to="/login"
+          className="mt-4 inline-block text-sm text-accent-600 hover:underline"
+        >
+          Back to sign in
+        </Link>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell>
+      <header className="mb-8">
+        <h1 className="h-page">Create your account</h1>
+        <p className="mt-2 text-sm muted">
+          Already have one?{' '}
+          <Link to="/login" className="text-accent-600 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </header>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) signup.mutate();
+        }}
+        className="card space-y-5"
+      >
+        <div>
+          <label className="field" htmlFor="name">
+            Name
+          </label>
+          <input
+            id="name"
+            className="input"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="field" htmlFor="email">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+        <div>
+          <label className="field" htmlFor="password">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id="password"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              className="input pr-10"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              aria-label={show ? 'Hide password' : 'Show password'}
+              onClick={() => setShow((v) => !v)}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
+            >
+              {show ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          <p
+            className={`mt-1 text-xs ${tooShort ? 'text-red-600' : 'text-ink-500'}`}
+          >
+            At least {MIN_PASSWORD} characters.
+          </p>
+        </div>
+        <div>
+          <label className="field" htmlFor="confirm">
+            Confirm password
+          </label>
+          <input
+            id="confirm"
+            type={show ? 'text' : 'password'}
+            autoComplete="new-password"
+            className="input"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            required
+          />
+          {mismatch && (
+            <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>
+          )}
+        </div>
+        <div className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
+          <Checkbox
+            checked={agree}
+            onChange={setAgree}
+            aria-label="I agree to the Terms of Use and Privacy Policy"
+            className="mt-0.5"
+          />
+          <span>
+            I agree to the{' '}
+            <Link
+              to="/legal/terms"
+              target="_blank"
+              className="text-accent-600 hover:underline"
+            >
+              Terms of Use
+            </Link>{' '}
+            and{' '}
+            <Link
+              to="/legal/privacy"
+              target="_blank"
+              className="text-accent-600 hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </div>
+        {signup.error && <p className="error">{errorMessage(signup.error)}</p>}
+        <button
+          type="submit"
+          className="btn-accent w-full"
+          disabled={!valid || signup.isPending}
+        >
+          {signup.isPending ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
