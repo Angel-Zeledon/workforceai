@@ -1,6 +1,8 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import type { ModelParameterCard } from '@/api/types';
+import type { ReactNode } from 'react';
+import type { ModelParameterCard, ParameterEffect } from '@/api/types';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
 import { Slider } from '@/components/ui/Slider';
 import { Switch } from '@/components/ui/Switch';
@@ -43,7 +45,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
   const clear = () => onChange({ set: false });
 
   const suffix = hintSuffix(param);
-  const description = [param.description, suffix].filter(Boolean).join(' · ');
+  const description = suffix;
   const bounded =
     (param.kind === 'int' || param.kind === 'float') &&
     param.minimum !== null &&
@@ -113,8 +115,13 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
 
   return (
     <div className="grid grid-cols-1 items-center gap-x-3.5 gap-y-[3px] py-2 sm:grid-cols-[150px_1fr]">
-      <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
-        {param.name}
+      <span className="flex items-center gap-1.5">
+        <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
+          {param.name}
+        </span>
+        <InfoTooltip label={`About ${param.name}`}>
+          <ParameterHelp param={param} />
+        </InfoTooltip>
       </span>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">{control}</div>
@@ -140,6 +147,98 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         </p>
       )}
     </div>
+  );
+}
+
+function EffectSection({ effect }: { effect: ParameterEffect }) {
+  return (
+    <>
+      <EffectBody effect={effect} />
+      {effect.condition && (
+        <p className="mt-2 text-ink-500 dark:text-ink-400">Only used when {effect.condition}.</p>
+      )}
+    </>
+  );
+}
+
+function EffectBody({ effect }: { effect: ParameterEffect }) {
+  switch (effect.kind) {
+    case 'numeric':
+      return (
+        <Section title="Effect">
+          <p>
+            <strong className="font-semibold">Increasing:</strong> {effect.increase}
+          </p>
+          <p className="mt-1">
+            <strong className="font-semibold">Decreasing:</strong> {effect.decrease}
+          </p>
+        </Section>
+      );
+    case 'choice':
+      return (
+        <Section title="Options">
+          <ul className="space-y-1">
+            {Object.entries(effect.options).map(([value, meaning]) => (
+              <li key={value}>
+                <code className="font-mono font-semibold">{value}</code>: {meaning}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      );
+    case 'toggle':
+      return (
+        <Section title="On / Off">
+          <p>
+            <strong className="font-semibold">On:</strong> {effect.on}
+          </p>
+          <p className="mt-1">
+            <strong className="font-semibold">Off:</strong> {effect.off}
+          </p>
+        </Section>
+      );
+    case 'note':
+      return (
+        <Section title="Note">
+          <p>{effect.text}</p>
+        </Section>
+      );
+  }
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-2 first:mt-0">
+      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+        {title}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** Tooltip body: what it is, the allowed/suggested range, and what moving it does. */
+function ParameterHelp({ param }: { param: ModelParameterCard }) {
+  const what = param.long_description || param.description;
+  const suggested =
+    param.minimum !== null && param.maximum !== null
+      ? `Suggested search range ${param.minimum} – ${param.maximum}`
+      : null;
+  const rangeLines = [
+    param.valid_range ? `Allowed: ${param.valid_range}` : null,
+    suggested,
+    `Default: ${defaultLabel(param)}`,
+  ].filter((l): l is string => Boolean(l));
+  return (
+    <>
+      {what && <Section title="What it is">{what}</Section>}
+      <Section title="Range">
+        {rangeLines.map((l) => (
+          <div key={l}>{l}</div>
+        ))}
+      </Section>
+      {param.effect && <EffectSection effect={param.effect} />}
+    </>
   );
 }
 

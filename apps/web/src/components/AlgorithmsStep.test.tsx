@@ -38,6 +38,9 @@ function p(over: Partial<ModelParameterCard> & { name: string }): ModelParameter
     maximum: null,
     required: false,
     group: 'Search space',
+    long_description: '',
+    valid_range: null,
+    effect: null,
     ...over,
   };
 }

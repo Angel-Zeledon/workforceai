@@ -56,6 +56,16 @@ class ParameterCard:
     group : str, optional
         Section label for grouping related parameters in the UI (e.g.
         "Preprocessing", "Training", "Tuning").
+    long_description : str
+        The full first paragraph of the estimator's documentation for this
+        parameter, cleaned of RST markup. Empty when undocumented.
+    valid_range : str, optional
+        Human-readable allowed domain ("> 0", "integer ≥ 1", "one of: a, b").
+    effect : dict, optional
+        Plain-English note whose ``kind`` is ``numeric`` (``increase`` /
+        ``decrease``), ``choice`` (``options`` mapping value to meaning),
+        ``toggle`` (``on`` / ``off``) or ``note`` (``text``); ``None`` when
+        there is no note that is safe to show.
     """
 
     name: str
@@ -67,6 +77,9 @@ class ParameterCard:
     maximum: float | None = None
     required: bool = False
     group: str = ""
+    long_description: str = ""
+    valid_range: str | None = None
+    effect: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

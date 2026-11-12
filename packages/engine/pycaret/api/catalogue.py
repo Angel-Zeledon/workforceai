@@ -51,6 +51,13 @@ from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from pycaret.api.cards import MetricCard, ModelCard, ParameterCard, ParameterKind
+from pycaret.api.param_knowledge import effect_for, is_specific_effect
+from pycaret.api.param_ranges import (
+    docstring_valid_range,
+    option_sort_key,
+    sklearn_options,
+    sklearn_valid_range,
+)
 from pycaret.core.tasks import TaskType
 
 if TYPE_CHECKING:
@@ -388,7 +395,7 @@ def _model_card(task: TaskType, container: Any, *, with_hyperparameters: bool) -
         # The container instantiated, so its estimator imported: the model is
         # trainable in this environment by construction.
         is_available=True,
-        hyperparameters=(hyperparameter_cards(container) if with_hyperparameters else []),
+        hyperparameters=(hyperparameter_cards(container, task) if with_hyperparameters else []),
         tags=list(_MODEL_TAGS.get((task, model_id), [])),
         family=model_family(task, class_def),
     )
@@ -571,8 +578,53 @@ _SECTION_RULE = re.compile(r"^\s*-{3,}\s*$")
 _PARAM_LINE = re.compile(r"^(\w+)\s*:\s*(.*)$")
 
 
+_RST_ROLE = re.compile(r":(?:\w+:)?\w+:`~?([^`<]*?)(?:\s*<[^>]*>)?`")
+_MAX_LONG_DESCRIPTION = 700
+
+
+def _clean_rst(text: str) -> str:
+    """Strip the RST markup numpydoc prose carries, leaving plain text."""
+    text = _RST_ROLE.sub(r"\1", text)
+    text = re.sub(r"``([^`]*)``", r"\1", text)
+    text = re.sub(r"`([^`]*)`_{0,2}", r"\1", text)
+    text = re.sub(r"\.\. \w+::.*", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _long_description(lines: list[str]) -> str:
+    """The entry's full first paragraph, cleaned and length-capped."""
+    paragraph: list[str] = []
+    for line in lines:
+        if not line.strip():
+            if paragraph:
+                break
+            continue
+        if line.lstrip().startswith(".. "):
+            break
+        paragraph.append(line)
+    text = _clean_rst(" ".join(paragraph))
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    # A trailing "...as follows:" sentence introduces a list we do not carry.
+    if len(sentences) > 1 and sentences[-1].endswith(":"):
+        sentences.pop()
+    kept: list[str] = []
+    for sentence in sentences:
+        if kept and len(" ".join([*kept, sentence])) > _MAX_LONG_DESCRIPTION:
+            break
+        kept.append(sentence)
+    text = " ".join(kept).rstrip(":").rstrip()
+    if len(text) > _MAX_LONG_DESCRIPTION:
+        text = text[: _MAX_LONG_DESCRIPTION - 1].rstrip() + "…"
+    return text
+
+
 def _docstring_param_help(class_def: type | None) -> dict[str, str]:
-    """Extract ``{parameter: prose}`` from a numpydoc estimator docstring.
+    """Extract ``{parameter: first sentence}`` from a numpydoc docstring."""
+    return {k: v[0] for k, v in _docstring_param_entries(class_def).items()}
+
+
+def _docstring_param_entries(class_def: type | None) -> dict[str, tuple[str, str, str]]:
+    """Extract ``{parameter: (first sentence, long description, type line)}``.
 
     sklearn, pyod and sktime all document their constructor arguments in the
     same numpydoc block. Reading it is what lets the manual form explain what
@@ -595,15 +647,16 @@ def _docstring_param_help(class_def: type | None) -> dict[str, str]:
     if start is None:
         return {}
 
-    out: dict[str, str] = {}
+    out: dict[str, tuple[str, str, str]] = {}
     current: str | None = None
+    type_line = ""
     buffer: list[str] = []
 
     def _flush() -> None:
         if current and buffer:
-            text = _first_sentence(" ".join(buffer))
+            text = _first_sentence(_clean_rst(" ".join(buffer)))
             if text:
-                out.setdefault(current, text)
+                out.setdefault(current, (text, _long_description(buffer), type_line))
 
     for i in range(start, len(lines)):
         line = lines[i]
@@ -618,6 +671,7 @@ def _docstring_param_help(class_def: type | None) -> dict[str, str]:
         if match and not line.startswith((" ", "\t")):
             _flush()
             current = match.group(1)
+            type_line = match.group(2)
             buffer = []
             continue
         if current:
@@ -641,7 +695,36 @@ def _default_contradicts_kind(kind: ParameterKind, choices: list[Any] | None, de
     return False
 
 
-def hyperparameter_cards(container: Any) -> list[ParameterCard]:
+def _resolve_effect(
+    name: str,
+    family: str,
+    class_name: str | None,
+    class_def: type | None,
+    choices: list[Any] | None,
+) -> dict[str, Any] | None:
+    """Pick the effect note for one parameter, trimming pick-one notes to real options."""
+    effect = effect_for(name, family, class_name)
+    if effect is None or effect.get("kind") != "choice":
+        return effect
+    allowed = sklearn_options(class_def, name)
+    if allowed is None and choices:
+        allowed = ["None" if c is None else str(c) for c in choices]
+    if allowed is None:
+        # Without the real option list an unfiltered map could list values the
+        # estimator rejects; the class-specific maps below it stay as written.
+        if not is_specific_effect(name, family, class_name):
+            return None
+        allowed = list(effect["options"])
+    options: dict[str, str] = {k: v for k, v in effect["options"].items() if k in allowed}
+    if not options:
+        return None
+    effect["options"] = dict(sorted(options.items(), key=lambda kv: option_sort_key(kv[0])))
+    return effect
+
+
+def hyperparameter_cards(
+    container: Any, task: TaskType = TaskType.CLASSIFICATION
+) -> list[ParameterCard]:
     """Derive the manual-mode form schema for one model container.
 
     Every parameter of the estimator's constructor is surfaced with its name,
@@ -671,7 +754,9 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
         defaults = _signature_defaults(class_def)
     tune_grid = dict(getattr(container, "tune_grid", {}) or {})
     tune_dist = dict(getattr(container, "tune_distribution", {}) or {})
-    help_text = _docstring_param_help(class_def)
+    entries = _docstring_param_entries(class_def)
+    family = model_family(task, class_def)
+    class_name = getattr(class_def, "__name__", None)
 
     names = sorted((set(defaults) | set(tune_grid) | set(tune_dist)) - _INFRASTRUCTURE_PARAMS)
 
@@ -715,12 +800,17 @@ def hyperparameter_cards(container: Any) -> list[ParameterCard]:
         if _default_contradicts_kind(kind, choices, default_value):
             kind = ParameterKind.UNKNOWN
 
+        short, long_text, type_line = entries.get(name, ("", "", ""))
+        valid_range = sklearn_valid_range(class_def, name) or docstring_valid_range(type_line)
         cards.append(
             ParameterCard(
                 name=name,
                 kind=kind,
                 default=default_value,
-                description=help_text.get(name, ""),
+                description=short,
+                long_description=long_text,
+                valid_range=valid_range,
+                effect=_resolve_effect(name, family, class_name, class_def, choices),
                 choices=choices,
                 minimum=minimum,
                 maximum=maximum,
