@@ -125,9 +125,14 @@ function PlotCard({ runId, kind }: { runId: string; kind: string }) {
 
 function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
   const tiles = useMemo<Array<{ label: string; value: string }>>(() => {
-    const arr = Array.isArray(leaderboard) ? leaderboard : null;
-    const top = arr && arr.length > 0 ? arr[0] : null;
-    if (!top || typeof top !== 'object') return [];
+    const arr: unknown[] = Array.isArray(leaderboard) ? leaderboard : [];
+    // The baseline (dummy model) row can sort first; it is a reference
+    // point, never the model this card describes.
+    const top = arr.find(
+      (r): r is Record<string, unknown> =>
+        !!r && typeof r === 'object' && !(r as Record<string, unknown>).Baseline,
+    );
+    if (!top) return [];
     const out: Array<{ label: string; value: string }> = [];
     for (const [k, v] of Object.entries(top)) {
       if (k === 'Model') continue;

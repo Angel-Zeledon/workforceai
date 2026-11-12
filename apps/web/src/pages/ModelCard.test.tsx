@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+vi.mock('@/api/endpoints', () => ({
+  runsApi: { get: vi.fn(), promote: vi.fn() },
+  plotsApi: { registry: vi.fn(), forRun: vi.fn() },
+}));
+vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => null }));
+
+import { plotsApi, runsApi } from '@/api/endpoints';
+import { ModelCard } from './ModelCard';
+
+function renderCard() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/runs/r1/model-card']}>
+        <Routes>
+          <Route path="/runs/:runId/model-card" element={<ModelCard />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('ModelCard KPI strip', () => {
+  beforeEach(() => {
+    vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: {} } as never);
+  });
+
+  it('shows the best model, not the baseline row that sorts first', async () => {
+    vi.mocked(runsApi.get).mockResolvedValue({
+      id: 'r1',
+      status: 'succeeded',
+      snapshot: { task: 'classification' },
+      leaderboard: [
+        { Model: 'dummy', Baseline: true, Accuracy: 0.95, F1: 0.1 },
+        { Model: 'lr', Accuracy: 0.9, F1: 0.8 },
+      ],
+    } as never);
+
+    renderCard();
+
+    expect(await screen.findByText('0.9000')).toBeInTheDocument();
+    expect(screen.getByText('0.8000')).toBeInTheDocument();
+    expect(screen.queryByText('0.9500')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.1000')).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state when only the baseline succeeded', async () => {
+    vi.mocked(runsApi.get).mockResolvedValue({
+      id: 'r1',
+      status: 'succeeded',
+      snapshot: { task: 'classification' },
+      leaderboard: [{ Model: 'dummy', Baseline: true, Accuracy: 0.95 }],
+    } as never);
+
+    renderCard();
+
+    // The empty state also shows while the run loads; wait for the run first.
+    expect(await screen.findByText(/Diagnostics for the model produced/)).toBeInTheDocument();
+    expect(screen.getByText(/No metric summary yet/)).toBeInTheDocument();
+    expect(screen.queryByText('0.9500')).not.toBeInTheDocument();
+  });
+});
