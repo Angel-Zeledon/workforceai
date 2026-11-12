@@ -661,18 +661,22 @@ _EXPORT_FORMATS = (
     "python_script",
     "notebook",
     "joblib",
+    "pickle",
     "onnx",
     "mlflow",
     "bundle",
+    "kit",
 )
 
 _EXPORT_MEDIA_TYPES = {
     "python_script": "text/x-python",
     "notebook": "application/x-ipynb+json",
     "joblib": "application/octet-stream",
+    "pickle": "application/octet-stream",
     "onnx": "application/octet-stream",
     "mlflow": "application/zip",
     "bundle": "application/zip",
+    "kit": "application/zip",
 }
 
 
@@ -682,9 +686,11 @@ def _export_filename(export_format: str, safe_model_id: str) -> str:
         "python_script": f"{safe_model_id}_export.py",
         "notebook": f"{safe_model_id}_export.ipynb",
         "joblib": f"{safe_model_id}.joblib",
+        "pickle": f"{safe_model_id}.pickle",
         "onnx": f"{safe_model_id}.onnx",
         "mlflow": f"{safe_model_id}_mlflow_model.zip",
         "bundle": f"{safe_model_id}_bundle.zip",
+        "kit": f"{safe_model_id}_kit.zip",
     }[export_format]
 
 
@@ -695,8 +701,9 @@ def export_trial(
     export_format: str,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    target: str | None = None,
 ):
-    """Export a trial's fitted pipeline in one of six additional formats.
+    """Export a trial's fitted pipeline in one of the additional formats.
 
     Additive alongside the pre-existing ``.../download`` endpoint (which
     keeps serving the raw cloudpickle artifact unchanged). ``export_format``:
@@ -714,6 +721,19 @@ def export_trial(
       pinned requirements + input schema + ONNX (when convertible) +
       README, zipped. The single call that replaces reassembling the
       others by hand.
+    - ``pickle``        — plain ``pickle`` bytes of the fitted pipeline
+    - ``kit``           — deployment kit: the bundle plus a FastAPI serving
+      app, Dockerfile and platform manifests. Requires ``?target=`` one of
+      ``docker | aws-ecs | aws-sagemaker | azure-containerapps |
+      gcp-cloudrun | kubernetes``.
+
+    ``joblib`` / ``pickle`` / ``onnx`` / ``bundle`` are the "download the
+    model as-is" formats.
+
+    Trust warning: only load or deploy kits and models you trust --
+    ``pipeline.joblib`` / the pickle execute code on load. The generated
+    serving app has no authentication; the kit README says to put it behind
+    an authenticating gateway.
 
     Optional-dependency failures answer 422 with the ``pip install`` hint,
     never 500: "this deployment can't produce that" is a different fact
@@ -732,6 +752,15 @@ def export_trial(
             status.HTTP_400_BAD_REQUEST,
             f"unknown export_format {export_format!r}; must be one of {_EXPORT_FORMATS}",
         )
+
+    if export_format == "kit":
+        from pycaret_server.exports.kit import KIT_TARGETS
+
+        if target not in KIT_TARGETS:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                f"format=kit requires ?target= one of {KIT_TARGETS}; got {target!r}",
+            )
 
     r, t = _trial_access(run_id, trial_id, user, db)
     if not t.stored_path:
@@ -757,6 +786,14 @@ def export_trial(
         from pycaret_server.exports import joblib_export
 
         content = joblib_export.render(ctx)
+    elif export_format == "pickle":
+        from pycaret_server.exports import joblib_export
+
+        content = joblib_export.render_pickle(ctx)
+    elif export_format == "kit":
+        from pycaret_server.exports import kit
+
+        content = kit.render(ctx, target or "")
     elif export_format == "onnx":
         from pycaret_server.exports import onnx_export
 
