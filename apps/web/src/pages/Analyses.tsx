@@ -15,7 +15,6 @@
  */
 
 import { useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
@@ -25,6 +24,9 @@ import {
 import { BackButton } from '@/components/BackButton';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { AnalysisKind, AnalysisResult } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const KIND_LABELS: Record<AnalysisKind, string> = {
   ttest: 'Two-sample t-test',
@@ -113,12 +115,14 @@ function AnalysisList({
     queryFn: () => analysesApi.forProject(projectId),
     enabled: !!projectId,
   });
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <section>
         <h2 className="h-section mb-3">Start a new analysis</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-1">
           {KIND_CATEGORIES.map((cat) => (
             <div
               key={cat.label}
@@ -168,7 +172,7 @@ function AnalysisList({
                 </tr>
               </thead>
               <tbody>
-                {list.data.map((a) => (
+                {paginate(list.data, page).map((a) => (
                   <tr
                     key={a.id}
                     className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40 cursor-pointer"
@@ -192,6 +196,7 @@ function AnalysisList({
             </table>
           </div>
         )}
+        <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} className="mt-3" />
       </section>
     </div>
   );

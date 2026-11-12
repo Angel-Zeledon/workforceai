@@ -22,13 +22,13 @@ import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
 import { TrialsCard } from '@/components/TrialsCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { Tabs } from '@/components/ui/Tabs';
 import { effectiveRunTab, runTabs } from './runDetail.helpers';
 import { TrainingChart } from '@/components/TrainingChart';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { useEffect, useState } from 'react';
 import type { Run, Pipeline } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -106,25 +106,23 @@ export function RunDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={
-          <span className="inline-flex items-center gap-3 align-middle">
-            Run
+        title="Run"
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             {r?.status && (
               <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
                 {r.status}
               </span>
             )}
-          </span>
-        }
-        subtitle={
-          r?.duration_ms != null ? (
-            <>
-              ran for{' '}
-              <span className="font-mono text-ink-700 dark:text-ink-300">
-                {formatDuration(r.duration_ms)}
+            {r?.duration_ms != null && (
+              <span>
+                ran for{' '}
+                <span className="font-mono text-ink-700 dark:text-ink-300">
+                  {formatDuration(r.duration_ms)}
+                </span>
               </span>
-            </>
-          ) : undefined
+            )}
+          </span>
         }
         breadcrumb={
           <>

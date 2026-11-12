@@ -7,8 +7,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
 import { BarChart3, Database, History, Sparkles, Trash2, Upload } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -19,6 +17,8 @@ import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -102,8 +102,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
         <EmptyState
           icon={Database}
           title="No datasets yet"
-          description="Upload a CSV so experiments and pipelines can use it (64 MB cap)."
-          action={{ label: 'Upload CSV', onClick: () => setUploadOpen(true) }}
+          description="Add data: upload a CSV, Excel or Parquet file, or connect a database, so experiments and pipelines can use it."
+          action={{ label: 'Add data', onClick: () => setUploadOpen(true) }}
         />
       )}
 

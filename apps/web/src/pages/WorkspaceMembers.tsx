@@ -8,13 +8,15 @@
  */
 
 import { useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { membersApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -91,6 +93,9 @@ export function WorkspaceMembers() {
     mutationFn: (userId: string) => membersApi.remove(wsId, userId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['members', wsId] }),
   });
+
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, members.data?.length ?? 0);
 
   return (
     <div className="space-y-8">
@@ -190,7 +195,7 @@ export function WorkspaceMembers() {
                 </tr>
               </thead>
               <tbody>
-                {members.data.map((m) => {
+                {paginate(members.data, page).map((m) => {
                   const isMe = m.user_id === me?.id;
                   const isLastAdmin =
                     ADMIN_WORKSPACE_ROLES.has(m.role) && adminCount <= 1;
@@ -221,6 +226,7 @@ export function WorkspaceMembers() {
             </table>
           </div>
         )}
+        <Pagination page={page} total={members.data?.length ?? 0} onPage={setPage} />
         {changeRole.error && (
           <p className="error mt-3">{errorMessage(changeRole.error)}</p>
         )}

@@ -9,9 +9,6 @@
  */
 
 import { useState } from 'react';
-import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
@@ -24,6 +21,9 @@ import {
   type ScheduleKind,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 export function Schedules() {
   const { wsId } = useParams<{ wsId: string }>();

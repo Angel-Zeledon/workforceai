@@ -18,11 +18,11 @@ import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import type { RunStats } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import type { RunStats } from '@/api/types';
 
 export function ProjectDetail() {
   const { wsId = '', projectId = '' } = useParams<{

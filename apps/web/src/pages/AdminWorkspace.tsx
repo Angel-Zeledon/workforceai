@@ -11,10 +11,10 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Link, useParams } from 'react-router-dom';
 import { membersApi, llmApi } from '@/api/endpoints';
 import { ModelLibrarySection } from '@/components/ModelLibrarySection';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AdminWorkspace() {
   const { wsId } = useParams<{ wsId: string }>();
@@ -32,7 +32,7 @@ export function AdminWorkspace() {
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         title="Workspace administration"
         subtitle="Membership, LLM provider, model library, and audit trail for this workspace."
@@ -68,7 +68,12 @@ export function AdminWorkspace() {
         />
       </section>
 
-      <ModelLibrarySection workspaceId={workspaceId} />
+      <details className="group rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
+        <summary className="h-section cursor-pointer select-none px-4 py-3">Model library</summary>
+        <div className="border-t border-[#ececef] p-4 dark:border-ink-800">
+          <ModelLibrarySection workspaceId={workspaceId} />
+        </div>
+      </details>
     </div>
   );
 }

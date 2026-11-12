@@ -88,7 +88,7 @@ describe('<PipelineStudio> with a linked dataset (full app shell)', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: new RegExp(spec.name) }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: spec.name }, { timeout: 5000 }),
     ).toBeInTheDocument();
     // The dataset node only renders once the profile is in.
     expect(await screen.findByText(/1,070 rows/, {}, { timeout: 5000 })).toBeInTheDocument();

@@ -15,10 +15,10 @@
  */
 
 import { Link, useParams } from 'react-router-dom';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { workspacesApi } from '@/api/endpoints';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AllDatasets() {
   const { wsId = '' } = useParams<{ wsId: string }>();

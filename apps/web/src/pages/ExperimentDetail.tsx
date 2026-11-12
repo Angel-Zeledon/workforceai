@@ -28,12 +28,12 @@ import {
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { Dialog } from '@/components/Dialog';
+import type { Run, RunCreate, RunPlan } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { Tabs } from '@/components/ui/Tabs';
-import { Dialog } from '@/components/Dialog';
-import type { Run, RunCreate, RunPlan } from '@/api/types';
 
 function formatDuration(ms: number | null): string {
   if (!ms) return '—';

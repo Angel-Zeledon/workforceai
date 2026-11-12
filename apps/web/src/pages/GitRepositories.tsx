@@ -7,13 +7,15 @@
  */
 
 import { useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { gitApi, projectsApi, secretsApi } from '@/api/endpoints';
 import type { GitProvider, GitRepository, PublishResult } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'github', label: 'GitHub' },
@@ -53,17 +55,18 @@ export function GitRepositories() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['git-repos', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Git repositories"
         subtitle="Project to Git repo sync. Publishes experiments, trials and runs as YAML manifests (artifact URIs only)."
         actions={
-          <>
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
             Link repository
           </button>
-          </>
         }
         breadcrumb={<BackButton />}
       />
@@ -102,7 +105,7 @@ export function GitRepositories() {
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
-          {list.data.map((r) => (
+          {paginate(list.data, page).map((r) => (
             <RepoRow
               key={r.id}
               repo={r}
@@ -124,6 +127,7 @@ export function GitRepositories() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <NewRepoDialog
         open={createOpen}

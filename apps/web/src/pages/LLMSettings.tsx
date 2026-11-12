@@ -18,12 +18,12 @@
  */
 
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { llmApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 type ProviderChoice = {
   value: LLMProviderName;
@@ -128,7 +128,7 @@ export function LLMSettings() {
     !save.isPending;
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-5">
       <PageHeader
         title="LLM provider settings"
         subtitle="Which LLM answers dataset and experiment consultations. Advisory only: the deterministic engine executes what you approve."
@@ -147,6 +147,8 @@ export function LLMSettings() {
         }
       />
 
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+      <div className="space-y-4">
       {/* Status banner — always visible so user knows what state they're in. */}
       {settings.isLoading ? (
         <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
@@ -244,6 +246,8 @@ export function LLMSettings() {
       {clear.error && (
         <p className="error">Clear failed: {errorMessage(clear.error)}</p>
       )}
+
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -354,6 +358,7 @@ export function LLMSettings() {
           </button>
         </div>
       </form>
+      </div>
     </div>
   );
 }

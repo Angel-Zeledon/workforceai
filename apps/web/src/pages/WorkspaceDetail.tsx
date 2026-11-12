@@ -7,7 +7,6 @@
  * scanning, and the empty state has a clear single CTA.
  */
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -20,6 +19,10 @@ import {
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { Tabs } from '@/components/ui/Tabs';
 
 export function WorkspaceDetail() {
   const { id = '' } = useParams<{ id: string }>();
@@ -51,27 +54,30 @@ export function WorkspaceDetail() {
   });
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [tab, setTab] = useState<'projects' | 'data'>('projects');
+  const [pageRaw, setPage] = useState(0);
 
   const projectCount = projects.data?.length ?? 0;
-  const csvCount = (dataSources.data ?? []).filter(
-    (d) => d.kind === 'csv_upload',
-  ).length;
+  const page = clampPage(pageRaw, projects.data?.length ?? 0);
+  const dataSourceCount = dataSources.data?.length ?? 0;
   const pipelineCount = pipelines.data?.length ?? 0;
   const deploymentCount = deployments.data?.length ?? 0;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
         title={ws.data?.name ?? 'Loading…'}
         subtitle={ws.data?.description || undefined}
         actions={
-          <>
-          <button type="button" onClick={() => setNewProjectOpen(true)} className="btn-primary shrink-0">
+          <button
+            type="button"
+            onClick={() => setNewProjectOpen(true)}
+            className="btn-primary shrink-0"
+          >
             <PlusIcon />
             New project
           </button>
-          </>
         }
         breadcrumb={
           <nav className="text-xs text-ink-500">
@@ -87,7 +93,7 @@ export function WorkspaceDetail() {
       {/* ─── Stats strip ─────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden bg-ink-200 dark:bg-ink-800 border border-ink-200 dark:border-ink-800">
         <Stat label="Projects" value={projectCount} />
-        <Stat label="Data sources" value={csvCount} />
+        <Stat label="Data sources" value={dataSourceCount} />
         <Stat
           label="Model versions"
           value={pipelineCount}
@@ -100,89 +106,95 @@ export function WorkspaceDetail() {
         />
       </div>
 
-      {/* ─── Projects ────────────────────────────────────────── */}
-      <section>
-        <header className="mb-3">
-          <h2 className="h-section">Projects</h2>
-          <p className="text-sm text-ink-500 mt-0.5">
-            Each project groups experiments, runs, and pipelines around one ML problem.
-          </p>
-        </header>
+      <Tabs
+        aria-label="Workspace sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'projects', label: 'Projects', badge: projectCount },
+          { value: 'data', label: 'Data sources', badge: dataSourceCount },
+        ]}
+      >
+        {tab === 'data' ? (
+          id ? <DataSourcesSection workspaceId={id} /> : null
+        ) : (
+          <section>
+            <h2 className="sr-only">Projects</h2>
 
-        {projects.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
-        )}
-        {projects.error && (
-          <div className="card text-sm text-danger-600">
-            {errorMessage(projects.error)}
-          </div>
-        )}
+            {projects.isLoading && (
+              <div className="card text-sm text-ink-500">Loading…</div>
+            )}
+            {projects.error && (
+              <div className="card text-sm text-danger-600">
+                {errorMessage(projects.error)}
+              </div>
+            )}
 
-        {projects.data && projectCount === 0 && (
-          <EmptyState
-            icon={<FolderIcon />}
-            title="No projects yet"
-            description="A project groups experiments, runs, pipelines, and deployments around one ML problem. Create your first one to get started."
-            cta={{
-              label: 'Create your first project',
-              onClick: () => setNewProjectOpen(true),
-            }}
-          />
-        )}
+            {projects.data && projectCount === 0 && (
+              <EmptyState
+                icon={<FolderIcon />}
+                title="No projects yet"
+                description="A project groups experiments, runs, pipelines, and deployments around one ML problem. Create your first one to get started."
+                cta={{
+                  label: 'Create your first project',
+                  onClick: () => setNewProjectOpen(true),
+                }}
+              />
+            )}
 
-        {projectCount > 0 && (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
-            {projects.data?.map((p) => (
-              <li key={p.id} className="h-full">
-                <Link
-                  to={`/workspaces/${id}/projects/${p.id}`}
-                  className="block h-full group rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 p-4 hover:border-ink-300 dark:hover:border-ink-700 hover:shadow-soft-2 transition-all"
-                >
-                  <div className="flex items-start gap-3 h-full">
-                    <span className="h-9 w-9 rounded-md bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center shrink-0">
-                      <FolderIcon />
-                    </span>
-                    <div className="min-w-0 flex-1 flex flex-col">
-                      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
-                        {p.name}
-                      </h3>
-                      {p.description ? (
-                        <p className="mt-1 text-xs text-ink-500 line-clamp-2">
-                          {p.description}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-ink-400 italic">
-                          No description
-                        </p>
-                      )}
-                      <div className="mt-auto pt-3 flex items-center justify-between gap-3 text-[11px] text-ink-500">
-                        <span title={new Date(p.created_at).toLocaleString()}>
-                          Created {fmtRelativeDate(p.created_at)}
+            {projectCount > 0 && (
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
+                {paginate(projects.data ?? [], page).map((p) => (
+                  <li key={p.id} className="h-full">
+                    <Link
+                      to={`/workspaces/${id}/projects/${p.id}`}
+                      className="block h-full group rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 p-4 hover:border-ink-300 dark:hover:border-ink-700 hover:shadow-soft-2 transition-all"
+                    >
+                      <div className="flex items-start gap-3 h-full">
+                        <span className="h-9 w-9 rounded-md bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center shrink-0">
+                          <FolderIcon />
                         </span>
-                        {p.tags.length > 0 && (
-                          <span className="flex flex-wrap gap-1 justify-end">
-                            {p.tags.slice(0, 3).map((t) => (
-                              <span key={t} className="pill-neutral">
-                                {t}
+                        <div className="min-w-0 flex-1 flex flex-col">
+                          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
+                            {p.name}
+                          </h3>
+                          {p.description ? (
+                            <p className="mt-1 text-xs text-ink-500 line-clamp-2">
+                              {p.description}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-xs text-ink-400 italic">
+                              No description
+                            </p>
+                          )}
+                          <div className="mt-auto pt-3 flex items-center justify-between gap-3 text-[11px] text-ink-500">
+                            <span title={new Date(p.created_at).toLocaleString()}>
+                              Created {fmtRelativeDate(p.created_at)}
+                            </span>
+                            {p.tags.length > 0 && (
+                              <span className="flex flex-wrap gap-1 justify-end">
+                                {p.tags.slice(0, 3).map((t) => (
+                                  <span key={t} className="pill-neutral">
+                                    {t}
+                                  </span>
+                                ))}
+                                {p.tags.length > 3 && (
+                                  <span className="text-ink-400">+{p.tags.length - 3}</span>
+                                )}
                               </span>
-                            ))}
-                            {p.tags.length > 3 && (
-                              <span className="text-ink-400">+{p.tags.length - 3}</span>
                             )}
-                          </span>
-                        )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Pagination page={page} total={projectCount} onPage={setPage} className="mt-3" />
+          </section>
         )}
-      </section>
-
-      {/* ─── Data sources ────────────────────────────────────── */}
-      {id && <DataSourcesSection workspaceId={id} />}
+      </Tabs>
 
       {/* ─── New-project modal ─────────────────────────────── */}
       <NewProjectDialog

@@ -33,7 +33,6 @@ import {
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
@@ -54,6 +53,7 @@ import type {
   PipelineSpecValidateResponse,
   StepCard,
 } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -325,23 +325,32 @@ export function PipelineStudio() {
   const returnFocusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!selectedStepId) return;
+    const box = configRef.current;
     const drawer =
       typeof window.matchMedia === 'function'
         ? window.matchMedia('(max-width: 1279px)').matches
         : true;
     if (drawer) {
       returnFocusRef.current = document.activeElement as HTMLElement | null;
-      configRef.current?.focus();
+      box?.focus();
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) setSelectedBlockId(null);
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Only when focus is in the drawer or nowhere in particular (body);
+      // another dialog / control owns Escape otherwise.
+      const t = e.target as Node | null;
+      if (t === document.body || t === document.documentElement || box?.contains(t)) {
+        setSelectedBlockId(null);
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       const back = returnFocusRef.current;
       returnFocusRef.current = null;
-      if (back && document.contains(back)) back.focus();
+      const active = document.activeElement;
+      const focusLost = !active || active === document.body || !!box?.contains(active);
+      if (focusLost && back && document.contains(back)) back.focus();
     };
   }, [selectedStepId]);
 
@@ -357,9 +366,9 @@ export function PipelineStudio() {
     <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
       <header className="space-y-2 shrink-0">
         <PageHeader
-          title={
-            <span className="inline-flex items-center gap-3 align-middle">
-              {spec.data.name}
+          title={spec.data.name}
+          subtitle={
+            <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
                 <select
                   aria-label="Version"

@@ -10,9 +10,6 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -37,6 +34,9 @@ import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
 import type { PipelineSpecRead, TaskType } from '@/api/types';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 interface TaskOption {
   value: TaskType;
@@ -98,11 +98,9 @@ export function PipelineStudioList() {
         title="Pipeline Studio"
         subtitle="Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten."
         actions={
-          <>
           <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
             New pipeline
           </Button>
-          </>
         }
         breadcrumb={
           <>

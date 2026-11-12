@@ -11,11 +11,11 @@ import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Dialog } from '@/components/Dialog';
 import { useAuthStore } from '@/state/auth';
 import { useUIPrefs, type Theme } from '@/state/uiPrefs';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +

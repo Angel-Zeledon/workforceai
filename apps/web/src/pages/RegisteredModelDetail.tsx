@@ -9,7 +9,6 @@
  */
 
 import { useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -21,6 +20,7 @@ import type {
   RegisteredModelVersion,
   RegisteredModelVersionStatus,
 } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;

@@ -101,6 +101,16 @@ describe('<AuthGate> offline', () => {
     expect(useAuthStore.getState().lastRefreshError).toBeNull();
   });
 
+  it('offers Sign out, which clears the session and goes to /login', async () => {
+    useAuthStore.setState({ accessToken: null, refreshToken: 'R1' });
+    localStorage.setItem('pycaret.refresh_token', 'R1');
+    vi.spyOn(axios, 'post').mockRejectedValue(new Error('Network Error'));
+    setup('/');
+    fireEvent.click(await screen.findByRole('button', { name: /sign out/i }));
+    expect(await screen.findByText('LOGIN')).toBeInTheDocument();
+    expect(useAuthStore.getState().refreshToken).toBeNull();
+  });
+
   it('clear() resets lastRefreshError', () => {
     useAuthStore.setState({ lastRefreshError: 'boom' });
     useAuthStore.getState().clear();

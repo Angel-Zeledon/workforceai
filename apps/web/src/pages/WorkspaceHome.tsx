@@ -7,7 +7,6 @@
  */
 
 import { useMemo } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -22,6 +21,7 @@ import {
 import { Play } from 'lucide-react';
 import { GetStartedChecklist } from '@/components/GetStartedChecklist';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const STATUS_PILL: Record<string, string> = {
   succeeded: 'pill-success',

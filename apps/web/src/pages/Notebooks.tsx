@@ -10,13 +10,15 @@
  */
 
 import { useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { notebooksApi } from '@/api/endpoints';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import type { Notebook, NotebookSessionStart } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Notebooks() {
   const { projectId = '' } = useParams<{
@@ -55,17 +57,18 @@ export function Notebooks() {
     onSuccess: (data) => setActiveSession(data),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Notebooks"
         subtitle="JupyterLab containers spawned per session."
         actions={
-          <>
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
             New notebook
           </button>
-          </>
         }
         breadcrumb={<BackButton />}
       />
@@ -98,7 +101,7 @@ export function Notebooks() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((n) => (
+              {paginate(list.data, page).map((n) => (
                 <NotebookRow
                   key={n.id}
                   notebook={n}
@@ -112,6 +115,7 @@ export function Notebooks() {
           </table>
         </div>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <Dialog
         open={createOpen}

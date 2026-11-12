@@ -9,9 +9,9 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Link, useParams } from 'react-router-dom';
 import { llmApi } from '@/api/endpoints';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AdminIntegrations() {
   const { wsId } = useParams<{ wsId: string }>();

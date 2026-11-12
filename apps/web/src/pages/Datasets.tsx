@@ -9,7 +9,6 @@
  */
 
 import { useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Camera, RefreshCw } from 'lucide-react';
@@ -18,6 +17,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Datasets() {
   const { dataSourceId = '' } = useParams<{
@@ -26,6 +28,7 @@ export function Datasets() {
   }>();
   const qc = useQueryClient();
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  const [versionsPageRaw, setVersionsPage] = useState(0);
 
   const dataSource = useQuery({
     queryKey: ['data-source', dataSourceId],
@@ -47,6 +50,7 @@ export function Datasets() {
     },
   });
 
+  const versionsPage = clampPage(versionsPageRaw, versions.data?.length ?? 0);
   const active =
     versions.data?.find((v) => v.id === selectedVersion) ??
     versions.data?.[0] ??
@@ -101,7 +105,7 @@ export function Datasets() {
           )}
           {versions.data && versions.data.length > 0 && (
             <ul className="space-y-2">
-              {versions.data.map((v) => (
+              {paginate(versions.data, versionsPage).map((v) => (
                 <li key={v.id}>
                   <button
                     type="button"
@@ -129,6 +133,12 @@ export function Datasets() {
               ))}
             </ul>
           )}
+          <Pagination
+            page={versionsPage}
+            total={versions.data?.length ?? 0}
+            onPage={setVersionsPage}
+            className="mt-3"
+          />
         </section>
 
         <section className="md:col-span-2">

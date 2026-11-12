@@ -14,12 +14,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { Tabs } from '@/components/ui/Tabs';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 
 const STATUS_TONE: Record<string, string> = {
   active: 'text-success-500',
@@ -174,9 +174,10 @@ export function DeploymentDetail() {
                 { value: 'drift', label: 'Drift' },
               ]}
             >
-              {depTab === 'test' && (
+              {/* Kept mounted (hidden) so the form state survives tab switches. */}
+              <div hidden={depTab !== 'test'}>
                 <PredictTester endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} />
-              )}
+              </div>
               {depTab === 'versions' && (
                 <DeploymentVersionsCard deploymentId={d.id} currentPipelineId={d.pipeline_id} />
               )}

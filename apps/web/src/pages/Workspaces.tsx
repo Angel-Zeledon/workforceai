@@ -6,18 +6,23 @@
  * grid of workspace cards.
  */
 import { useEffect, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Workspaces() {
   const list = useQuery({ queryKey: ['workspaces'], queryFn: workspacesApi.list });
   const [createOpen, setCreateOpen] = useState(false);
 
   const count = list.data?.length ?? 0;
+
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
 
   return (
     <div className="space-y-8">
@@ -27,12 +32,12 @@ export function Workspaces() {
         subtitle="A workspace groups projects, datasets, pipelines and deployments for a team or environment."
         actions={
           <>
-          {count > 0 && (
-            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary shrink-0">
-              <PlusIcon />
-              New workspace
-            </button>
-          )}
+            {count > 0 && (
+              <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary shrink-0">
+                <PlusIcon />
+                New workspace
+              </button>
+            )}
           </>
         }
       />
@@ -60,7 +65,7 @@ export function Workspaces() {
 
       {count > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
-          {list.data?.map((w) => (
+          {paginate(list.data ?? [], page).map((w) => (
             <li key={w.id} className="h-full">
               <Link
                 to={`/workspaces/${w.id}`}
@@ -93,6 +98,7 @@ export function Workspaces() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <NewWorkspaceDialog
         open={createOpen}

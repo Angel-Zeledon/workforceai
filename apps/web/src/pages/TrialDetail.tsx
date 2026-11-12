@@ -47,11 +47,11 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { Tabs } from '@/components/ui/Tabs';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -341,9 +341,9 @@ export function TrialDetail() {
             <Lineage run={run.data} runId={runId} trialModelId={t.model_id} />
           </>
         }
-        title={
-          <span className="inline-flex items-center gap-3 align-middle">
-            {friendlyName || t.model_id}
+        title={friendlyName || t.model_id}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             <span className={`pill-${t.is_best ? 'success' : 'neutral'} capitalize`}>
               Rank #{t.rank}
               {t.is_best && ' · Best'}
@@ -361,9 +361,9 @@ export function TrialDetail() {
               </span>
             )}
             {t.fitted_pipeline_id && <span className="pill-accent">Promoted</span>}
+            <span className="font-mono">{t.model_id}</span>
           </span>
         }
-        subtitle={<span className="font-mono">{t.model_id}</span>}
         actions={
           <>
             <ModelCardExportButton trial={t} modelName={friendlyName || t.model_id} />

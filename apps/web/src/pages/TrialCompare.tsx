@@ -13,8 +13,6 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Tabs } from '@/components/ui/Tabs';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { describeApi, runsApi } from '@/api/endpoints';
@@ -23,6 +21,8 @@ import { BackButton } from '@/components/BackButton';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { TaskType } from '@/api/types';
+import { Tabs } from '@/components/ui/Tabs';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 

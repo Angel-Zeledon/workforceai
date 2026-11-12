@@ -284,7 +284,8 @@ describe('<PipelineStudio>', () => {
 
   it('shows the page header with the pipeline name', async () => {
     render(wrap());
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    // The h1 is text-only: version select / pills live beside it, not inside.
+    expect(await screen.findByRole('heading', { level: 1, name: BASE_SPEC.name })).toBeInTheDocument();
   });
 
   it('adding a step marks the pipeline dirty; Save persists it and navigates to the new version', async () => {

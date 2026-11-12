@@ -11,13 +11,15 @@
  */
 
 import { useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { connectionsApi, secretsApi } from '@/api/endpoints';
 import type { Connection } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 type ConfigField = {
   key: string;
@@ -110,17 +112,18 @@ export function Connections() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Connections"
         subtitle="Credentialed links to data backends. Data sources reference a connection and a table."
         actions={
-          <>
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
             New connection
           </button>
-          </>
         }
         breadcrumb={<BackButton />}
       />
@@ -139,7 +142,7 @@ export function Connections() {
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
-          {list.data.map((c) => (
+          {paginate(list.data, page).map((c) => (
             <ConnectionRow
               key={c.id}
               connection={c}
@@ -158,6 +161,7 @@ export function Connections() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <NewConnectionDialog
         open={createOpen}

@@ -13,12 +13,14 @@
  */
 
 import { useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { lineageApi } from '@/api/endpoints';
 import type { LineageEdge } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const KIND_COLOR: Record<string, string> = {
   data_source: '#3b82f6',
@@ -122,6 +124,7 @@ function layoutGraph(edges: LineageEdge[]): {
 export function Lineage() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [focusNode, setFocusNode] = useState<NodeKey | null>(null);
+  const [edgesPageRaw, setEdgesPage] = useState(0);
 
   const graph = useQuery({
     queryKey: [
@@ -152,6 +155,8 @@ export function Lineage() {
     400,
     ...nodes.map((n) => n.y + 80),
   );
+
+  const edgesPage = clampPage(edgesPageRaw, graph.data?.edges?.length ?? 0);
 
   return (
     <div className="space-y-6">
@@ -186,7 +191,7 @@ export function Lineage() {
       )}
 
       {graph.data && (graph.data.edges?.length ?? 0) > 0 && (
-        <div className="card overflow-auto p-0">
+        <div className="card max-h-[60vh] overflow-auto p-0">
           <svg
             width={width}
             height={height}
@@ -264,7 +269,7 @@ export function Lineage() {
 
       {graph.data && (graph.data.edges?.length ?? 0) > 0 && (
         <section>
-          <h2 className="h-section mb-2">Edges</h2>
+          <h2 className="h-section mb-2">Edges ({graph.data.edges.length})</h2>
           <div className="card overflow-hidden p-0">
             <table className="w-full text-xs">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
@@ -276,7 +281,7 @@ export function Lineage() {
                 </tr>
               </thead>
               <tbody>
-                {graph.data.edges.map((e) => (
+                {paginate(graph.data.edges, edgesPage).map((e) => (
                   <tr
                     key={e.id}
                     className="border-t border-ink-200 dark:border-ink-800"
@@ -304,6 +309,12 @@ export function Lineage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={edgesPage}
+            total={graph.data.edges.length}
+            onPage={setEdgesPage}
+            className="mt-3"
+          />
         </section>
       )}
     </div>

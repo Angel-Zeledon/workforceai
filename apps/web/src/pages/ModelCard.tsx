@@ -15,7 +15,6 @@
  * with a single empty state + "Promote this run" button (modal).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -25,6 +24,7 @@ import { BackButton } from '../components/BackButton';
 import { PlotlyFigure } from '../components/PlotlyFigure';
 import { Dialog } from '../components/Dialog';
 import type { PlotEnvelope, PlotRegistry } from '../api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 type Tab = 'diagnostics' | 'explainability' | 'curves' | 'raw';
 
@@ -389,11 +389,11 @@ export function ModelCard() {
         subtitle={run.data?.status === 'succeeded' ? `Diagnostics for the model produced by run ${runId.slice(0, 8)}.` : 'Awaiting run completion…'}
         actions={
           <>
-          {!needsPromotion && (
-            <Link to={`/runs/${runId}`} className="btn-secondary shrink-0">
-              Back to run
-            </Link>
-          )}
+            {!needsPromotion && (
+              <Link to={`/runs/${runId}`} className="btn-secondary shrink-0">
+                Back to run
+              </Link>
+            )}
           </>
         }
         breadcrumb={

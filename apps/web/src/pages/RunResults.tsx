@@ -23,10 +23,6 @@ import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/en
 import type { TaskType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { Pagination } from '@/components/ui/Pagination';
-import { clampPage, paginate } from '@/components/ui/paginate';
-import { Tabs } from '@/components/ui/Tabs';
 import {
   formatBytes,
   formatDuration,
@@ -38,6 +34,10 @@ import {
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { Tabs } from '@/components/ui/Tabs';
 
 /** A metric name, or '__time' / '__size' for the built-in columns. */
 type SortKey = string;

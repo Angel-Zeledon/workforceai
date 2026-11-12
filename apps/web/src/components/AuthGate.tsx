@@ -35,7 +35,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div
         role="alert"
-        className="min-h-screen flex flex-col items-center justify-center gap-3 text-ink-500"
+        className="min-h-screen flex flex-col items-center justify-center gap-3 text-ink-500 dark:text-ink-400"
       >
         <p>Can&apos;t reach the server.</p>
         <button
@@ -47,6 +47,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           }}
         >
           Retry
+        </button>
+        <button
+          type="button"
+          className="text-sm underline hover:text-ink-900 dark:hover:text-ink-50"
+          onClick={() => useAuthStore.getState().clear()}
+        >
+          Sign out
         </button>
       </div>
     );
