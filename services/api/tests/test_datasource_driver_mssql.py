@@ -15,6 +15,7 @@ import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
 from pycaret_server.datasources import mssql_driver, sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.mssql_driver import (
     SqlServerDriver,
     _build_url,
@@ -27,10 +28,10 @@ def test_build_url_encodes_driver_name_and_tls_flags():
         {"host": "sql.internal", "port": 1433, "database": "orders", "user": "app"},
         "s3cret",
     )
-    assert url.startswith("mssql+pyodbc://app:s3cret@sql.internal:1433/orders?")
-    assert "driver=ODBC+Driver+18+for+SQL+Server" in url
-    assert "Encrypt=yes" in url
-    assert "TrustServerCertificate=no" in url
+    assert render_url(url).startswith("mssql+pyodbc://app:s3cret@sql.internal:1433/orders?")
+    assert "driver=ODBC+Driver+18+for+SQL+Server" in render_url(url)
+    assert "Encrypt=yes" in render_url(url)
+    assert "TrustServerCertificate=no" in render_url(url)
 
 
 def test_build_url_custom_driver_and_tls_overrides():
@@ -43,9 +44,9 @@ def test_build_url_custom_driver_and_tls_overrides():
         },
         None,
     )
-    assert "driver=FreeTDS" in url
-    assert "Encrypt=no" in url
-    assert "TrustServerCertificate=yes" in url
+    assert "driver=FreeTDS" in render_url(url)
+    assert "Encrypt=no" in render_url(url)
+    assert "TrustServerCertificate=yes" in render_url(url)
 
 
 def test_build_url_encodes_reserved_characters_in_password():

@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy.engine import make_url
 
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.postgres_driver import _build_url
 
 
@@ -24,12 +25,12 @@ def test_build_url_with_password():
         {"host": "db.internal", "port": 5432, "database": "orders", "user": "app"},
         "s3cret",
     )
-    assert url == "postgresql+psycopg://app:s3cret@db.internal:5432/orders"
+    assert render_url(url) == "postgresql+psycopg://app:s3cret@db.internal:5432/orders"
 
 
 def test_build_url_defaults_port_and_user():
     url = _build_url({"database": "orders"}, None)
-    assert url == "postgresql+psycopg://postgres@localhost:5432/orders"
+    assert render_url(url) == "postgresql+psycopg://postgres@localhost:5432/orders"
 
 
 def test_build_url_missing_database_raises():

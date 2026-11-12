@@ -9,31 +9,97 @@ fourth copy.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from urllib.parse import quote_plus
 
+from pycaret_server.datasources.base import DatasourceDriverError
+
 
 def quote_userinfo(value: str | None) -> str | None:
-    """URL-encode a username or password for safe interpolation into the
-    "userinfo" component (``user:password@``) of a SQLAlchemy connection
-    URL.
-
-    Every SQL-flavoured driver builds its connection URL via f-string
-    interpolation rather than ``sqlalchemy.engine.URL.create`` (so the
-    URL stays human-readable in error messages / logs). That means a
-    password or username containing a URL-reserved character (``@``,
-    ``:``, ``/``, ``%``, ...) silently corrupts the URL -- e.g. a
-    password of ``p@ss:word/x`` gets parsed as if ``:word/x`` were a
-    second ``host:port``. Every driver's ``_build_url`` must route
-    ``config['user']`` and ``secret_value`` through this helper before
-    interpolating them.
-
-    Returns ``None`` unchanged so callers can keep their existing
-    "falsy secret means no password segment" branching.
-    """
+    """URL-encode a username or password (kept for callers outside the
+    SQL drivers; the drivers now build :class:`sqlalchemy.engine.URL`
+    objects with :func:`build_sql_url`, which needs no manual quoting)."""
     if value is None:
         return None
     return quote_plus(value)
+
+
+# Hostnames, IPv4 and bracketed IPv6 only: nothing that could carry a query
+# string (``?charset=sjis``), a path or extra connection options.
+_HOST_OK = re.compile(r"[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\]")
+# Database / service / SID names: no URL, conninfo (``options=``, spaces) or
+# ODBC (``;``, ``{}``) syntax characters.
+_NAME_OK = re.compile(r"[A-Za-z0-9_.$#-]+")
+_ODBC_DRIVER_OK = re.compile(r"[A-Za-z0-9 ._()+-]+")
+
+
+def checked_host(value: Any) -> str:
+    host = str(value)
+    if not _HOST_OK.fullmatch(host):
+        raise DatasourceDriverError(
+            "The host must be a plain hostname or IP address (letters, digits, '.', '-')."
+        )
+    return host
+
+
+def checked_name(value: Any, what: str) -> str:
+    name = str(value)
+    if not _NAME_OK.fullmatch(name):
+        raise DatasourceDriverError(f"The {what} may only contain letters, digits and _ . $ # -.")
+    return name
+
+
+def checked_port(value: Any) -> int:
+    try:
+        port = int(value)
+    except (TypeError, ValueError) as exc:
+        raise DatasourceDriverError("The port must be a number.") from exc
+    if not 0 < port < 65536:
+        raise DatasourceDriverError("The port must be between 1 and 65535.")
+    return port
+
+
+def checked_odbc_driver(value: Any) -> str:
+    name = str(value)
+    if not _ODBC_DRIVER_OK.fullmatch(name):
+        raise DatasourceDriverError("The ODBC driver name contains unsupported characters.")
+    return name
+
+
+def build_sql_url(
+    drivername: str,
+    *,
+    user: str | None,
+    password: str | None,
+    host: Any,
+    port: Any,
+    database: Any = None,
+    query: dict[str, str] | None = None,
+) -> Any:
+    """A :class:`sqlalchemy.engine.URL` built from parts, never from a string.
+
+    ``URL.create`` keeps every part separate (no re-parsing), so a user or
+    password needs no escaping, and host / database / port are validated so
+    they cannot smuggle a query string or connection options
+    (``?charset=sjis``, ``options=-c ...``) into the DBAPI ``connect`` call.
+    """
+    from sqlalchemy.engine import URL
+
+    return URL.create(
+        drivername,
+        username=user or None,
+        password=password or None,
+        host=checked_host(host),
+        port=checked_port(port),
+        database=checked_name(database, "database name") if database else None,
+        query=query or {},
+    )
+
+
+def render_url(url: Any) -> str:
+    """Full URL text (password included), for tests and debugging only."""
+    return url.render_as_string(hide_password=False)
 
 
 def jsonable(v: Any) -> Any:

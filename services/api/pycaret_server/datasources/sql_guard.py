@@ -168,6 +168,9 @@ _FORBIDDEN_PREFIXES = (
     "PG_FILE",
     "PG_STAT_FILE",
     "PG_ADVISORY",
+    "PG_TRY_ADVISORY",
+    "PG_STAT_RESET",
+    "PG_STAT_STATEMENTS_RESET",
     "PG_LOGICAL",
     "PG_REPLICATION",
     "PG_CREATE",
@@ -182,6 +185,9 @@ _FORBIDDEN_PREFIXES = (
     "QUERY_TO_XML",
     "DBMS_",
     "UTL_",
+    "HTTPURITYPE",
+    "DBURITYPE",
+    "XDBURITYPE",
     "SYSTEM$",
 )
 
@@ -203,9 +209,26 @@ _SQLSERVER_HINTS = frozenset(
     }
 )
 
+# T-SQL statements that need no ``;`` and would otherwise sit after a SELECT.
+_SQLSERVER_FORBIDDEN = frozenset(
+    {
+        "WRITETEXT",
+        "UPDATETEXT",
+        "READTEXT",
+        "SETUSER",
+        "REVERT",
+        "RAISERROR",
+        "THROW",
+        "PRINT",
+        "GOTO",
+        "OPENXML",
+    }
+)
+
 _DOLLAR_DIALECTS = frozenset({"postgres", "redshift", "snowflake"})
 _BACKTICK_DIALECTS = frozenset({"mysql", "bigquery"})
-_WS = frozenset(" \t\r\n")
+_BLANKS = " \t\r\n"
+_WS = frozenset(_BLANKS)
 
 
 @dataclass(frozen=True)
@@ -213,6 +236,24 @@ class _Tok:
     kind: str  # "word" | "qident" | "punct"
     text: str  # upper-cased word / quoted content, or the punctuation char
     depth: int  # paren depth at the token
+    follow: str = ""  # next non-blank character after the token ("" at the end)
+    lead: str = ""  # previous non-blank character before the token
+
+
+def _follow(sql: str, j: int) -> str:
+    n = len(sql)
+    while j < n and sql[j] in _WS:
+        j += 1
+    return sql[j] if j < n else ""
+
+
+# A numeric literal is lexed as ONE token up to the next character that cannot
+# continue it, so "1e1DELETE" / "0x1DELETE" cannot hide a keyword: T-SQL, MySQL,
+# Oracle and Postgres <= 14 read those as a number followed by the keyword.
+_NUMBER_TOKEN = re.compile(r"(?:[0-9]|\.[0-9])(?:[0-9A-Za-z_$.]|(?<=[eE])[+-])*")
+_NUMBER_OK = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+_HEX_OK = re.compile(r"0[xX][0-9A-Fa-f]+")
+_HEX_DIALECTS = frozenset({"sqlserver", "mysql"})
 
 
 def _reject(msg: str) -> QueryRejectedError:
@@ -302,7 +343,7 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 )
             end, content = _scan_quoted(sql, i, c, dialect)
             if c != "'":
-                toks.append(_Tok("qident", content.upper(), depth))
+                toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end)))
             i = end
             continue
         if c == "[" and dialect == "sqlserver":
@@ -314,7 +355,7 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 raise _reject("']]' inside a [bracketed identifier] is not allowed.")
             if any(q in content for q in ("'", '"', "[", "`")):
                 raise _reject("Quotes inside a [bracketed identifier] are not allowed.")
-            toks.append(_Tok("qident", content.upper(), depth))
+            toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end + 1)))
             i = end + 1
             continue
         if c == "(":
@@ -329,9 +370,25 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
             toks.append(_Tok("punct", ")", depth))
             i += 1
             continue
+        num = _NUMBER_TOKEN.match(sql, i)
+        if num:
+            lit = num.group(0)
+            if not (
+                _NUMBER_OK.fullmatch(lit) or (dialect in _HEX_DIALECTS and _HEX_OK.fullmatch(lit))
+            ):
+                raise _reject(
+                    f"'{lit[:40]}' is not a valid number. Put a space between a number "
+                    "and the next word, and quote identifiers that start with a digit."
+                )
+            i = num.end()
+            continue
         m = word_re.match(sql, i)
         if m:
-            toks.append(_Tok("word", m.group(0).upper(), depth))
+            k = i - 1
+            while k >= 0 and sql[k] in _WS:
+                k -= 1
+            lead = sql[k] if k >= 0 else ""
+            toks.append(_Tok("word", m.group(0).upper(), depth, _follow(sql, m.end()), lead))
             i = m.end()
             continue
         if ord(c) < 32 or ord(c) == 127:
@@ -342,14 +399,24 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
     return toks
 
 
-def _forbidden_name(name: str) -> bool:
-    return name in _FORBIDDEN or name.startswith(_FORBIDDEN_PREFIXES)
+def _is_call_or_qualifier(t: _Tok) -> bool:
+    """The name is called (``name(``) or qualifies one (``pkg.fn``, ``schema.fn``)."""
+    return t.follow in ("(", ".")
 
 
 def _forbidden_call(name: str) -> bool:
     """A quoted name used as a function: check every dotted segment."""
     parts = [p.strip() for p in name.split(".")] + [name]
     return any(p and (p.startswith(_FORBIDDEN_PREFIXES) or p in _FORBIDDEN) for p in parts)
+
+
+def _quote_hint(dialect: str, word: str) -> str:
+    w = word.lower()
+    if dialect in _BACKTICK_DIALECTS:
+        return f"`{w}`"
+    if dialect == "sqlserver":
+        return f"[{w}]"
+    return f'"{w}"'
 
 
 def validate_readonly_query(query: str, *, dialect: str) -> str:
@@ -360,11 +427,12 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
     """
     if dialect not in SQL_DIALECTS:
         raise _reject("SQL queries are not supported for this kind of connection.")
-    if not isinstance(query, str) or not query.strip():
+    if not isinstance(query, str) or not query.strip(_BLANKS):
         raise _reject("The query is empty.")
     if len(query) > MAX_QUERY_CHARS:
         raise _reject(f"The query is longer than {MAX_QUERY_CHARS:,} characters.")
-    sql = query.strip()
+    # Only ASCII blanks are trimmed: other Unicode spaces are rejected below.
+    sql = query.strip(_BLANKS)
     if "\\" in sql:
         raise _reject(
             "Backslashes are not allowed in a data-source query (databases disagree on "
@@ -379,16 +447,34 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
     if not toks or toks[0].kind != "word" or toks[0].text not in ("SELECT", "WITH"):
         raise _reject("Only SELECT queries (optionally starting with WITH) are allowed.")
 
-    bad = sorted({t.text for t in words if _forbidden_name(t.text)})
+    extra = _SQLSERVER_FORBIDDEN if dialect == "sqlserver" else frozenset()
+    # On Postgres / Redshift / MySQL a word after a period is always an identifier
+    # (``alias.load``), never a statement keyword; a qualified name that is *called*
+    # (``pg_catalog.set_config(``) is still checked. Elsewhere, quote it.
+    qualified_ok = dialect in ("postgres", "redshift", "mysql")
+    keywords = sorted(
+        {
+            t.text
+            for t in words
+            if (t.text in _FORBIDDEN or t.text in extra)
+            and not (qualified_ok and t.lead == "." and t.follow != "(")
+        }
+    )
+
+    # Side-effecting function prefixes (lo_, dbms_, pg_read, ...) only matter where
+    # the name is called or qualifies a call, so columns like lo_count stay usable.
+    # T-SQL procedures (sp_, xp_) run without parentheses, so there any use counts.
+    def _prefixed_call(t: _Tok) -> bool:
+        if not t.text.startswith(_FORBIDDEN_PREFIXES):
+            return False
+        if dialect == "sqlserver" and t.text.startswith(("SP_", "XP_")):
+            return True
+        return _is_call_or_qualifier(t)
+
+    bad = sorted({t.text for t in words if _prefixed_call(t)})
     for k, t in enumerate(toks):
         nxt = toks[k + 1] if k + 1 < len(toks) else None
-        if (
-            t.kind == "qident"
-            and nxt is not None
-            and nxt.kind == "punct"
-            and nxt.text == "("
-            and _forbidden_call(t.text)
-        ):
+        if t.kind == "qident" and _is_call_or_qualifier(t) and _forbidden_call(t.text):
             bad.append(t.text.lower())
         # Row-locking clauses: FOR UPDATE (UPDATE is already forbidden),
         # FOR SHARE / FOR KEY SHARE / FOR NO KEY UPDATE.
@@ -400,10 +486,19 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
             and nxt.text in ("SHARE", "KEY", "NO")
         ):
             bad.append(f"FOR {nxt.text}")
+    if keywords:
+        example = _quote_hint(dialect, keywords[0])
+        raise _reject(
+            f"The query uses {', '.join(keywords)}, which is not allowed in a data-source "
+            "query (only read-only SELECT queries are). If it is a column or table name, "
+            f"quote it, for example {example}."
+        )
     if bad:
         raise _reject(
             f"The query uses {', '.join(sorted(set(bad)))}, which is not allowed in a "
-            "data-source query. Only read-only SELECT queries are allowed."
+            "data-source query (it can change data or reach outside the database). "
+            "If it is a column name, quote it, for example "
+            f"{_quote_hint(dialect, sorted(set(bad))[0])}."
         )
 
     if dialect == "sqlserver":
@@ -521,10 +616,18 @@ def connect_args(dialect: str) -> dict[str, Any]:
     driver has the option, individual network reads)."""
     ct = connect_timeout_s()
     qt = query_timeout_s()
+    # The client encoding is pinned (and checked in prepare_raw_connection):
+    # multi-byte encodings such as SJIS / GBK can hide a quote byte inside a
+    # character, which would make the server read the text differently.
     if dialect in ("postgres", "redshift"):
-        return {"connect_timeout": ct}
+        return {"connect_timeout": ct, "client_encoding": "utf8"}
     if dialect == "mysql":
-        return {"connect_timeout": ct, "read_timeout": qt, "write_timeout": qt}
+        return {
+            "connect_timeout": ct,
+            "read_timeout": qt,
+            "write_timeout": qt,
+            "charset": "utf8mb4",
+        }
     if dialect == "sqlserver":
         # pyodbc ``timeout`` is the LOGIN timeout; the per-statement query
         # timeout is set on the connection in :func:`prepare_raw_connection`.
@@ -534,7 +637,7 @@ def connect_args(dialect: str) -> dict[str, Any]:
     return {}
 
 
-def guarded_engine(url: str, dialect: str) -> Any:
+def guarded_engine(url: Any, dialect: str) -> Any:
     """A SQLAlchemy engine for user queries: bounded connect, no pooling.
 
     ``NullPool`` closes the DBAPI connection when it is released, so the
@@ -576,14 +679,26 @@ def session_guard_statements(dialect: str) -> list[str]:
 def prepare_raw_connection(driver_conn: Any, dialect: str) -> None:
     """Driver-level guards on the raw DBAPI connection (fail-closed).
 
-    * MySQL: refuse a connection negotiated with ``CLIENT.MULTI_STATEMENTS``.
+    * Postgres / Redshift: client encoding must be UTF-8.
+    * MySQL: charset must be utf8mb4; refuse a connection negotiated with
+      ``CLIENT.MULTI_STATEMENTS``.
     * SQL Server: pyodbc per-statement query timeout (``conn.timeout``).
     * Oracle: python-oracledb ``call_timeout`` (milliseconds).
     """
     qt = query_timeout_s()
-    if dialect == "mysql":
+    if dialect in ("postgres", "redshift"):
+        enc = str(getattr(getattr(driver_conn, "info", None), "encoding", "")).lower()
+        if enc.replace("-", "").replace("_", "") != "utf8":
+            raise DatasourceDriverError(
+                f"refusing to run a user query: client encoding is {enc or 'unknown'}, not UTF-8"
+            )
+    elif dialect == "mysql":
         from pymysql.constants import CLIENT
 
+        if getattr(driver_conn, "charset", None) != "utf8mb4":
+            raise DatasourceDriverError(
+                "refusing to run a user query: MySQL connection charset is not utf8mb4"
+            )
         flag = getattr(driver_conn, "client_flag", None)
         if not isinstance(flag, int) or flag & CLIENT.MULTI_STATEMENTS:
             raise DatasourceDriverError(
@@ -675,7 +790,7 @@ def read_capped_frame(eng: Any, dialect: str, query: str) -> Any:
 
 
 def run_guarded_query(
-    url: str, dialect: str, query: str, *, limit: int | None, with_count: bool
+    url: Any, dialect: str, query: str, *, limit: int | None, with_count: bool
 ) -> tuple[list[str], list[tuple], int | None]:
     """Run ``query`` on a guarded (``NullPool``) engine: a preview when
     ``limit`` is set, a row-capped snapshot otherwise."""

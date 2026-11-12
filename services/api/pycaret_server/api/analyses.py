@@ -91,8 +91,14 @@ def _resolve_df(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    # The id comes from the request body: the caller must belong to its workspace.
-    _require_access(user, db, ds.workspace_id)
+    # The id comes from the request body: the caller must belong to its workspace,
+    # and re-running a database source's SQL needs the SQL-running role.
+    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
+
+    if ds.kind in SQL_SOURCE_KINDS:
+        _require_sql_role(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
     driver = get_driver(ds.kind)
     from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
     from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError

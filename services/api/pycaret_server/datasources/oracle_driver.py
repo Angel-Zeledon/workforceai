@@ -27,9 +27,10 @@ from typing import Any
 
 from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
+    build_sql_url,
+    checked_name,
     columns_from_dataframe,
     make_engine,
-    quote_userinfo,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -40,26 +41,29 @@ from pycaret_server.datasources.base import (
 from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
-def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
     """Build the ``oracle+oracledb://`` SQLAlchemy URL.
 
-    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
-    since either can contain reserved characters (``@``, ``:``, ``/``,
-    ``%``, ...) that would otherwise corrupt the connection URL.
+    Built with :func:`build_sql_url` (``URL.create``): user and password
+    need no escaping, and host / database / port are validated so they
+    cannot inject a query string or connection options.
     """
-    host = config.get("host", "localhost")
-    port = config.get("port", 1521)
     raw_user = config.get("user")
     if not raw_user:
         raise DatasourceDriverError("oracle config missing 'user'")
-    user = quote_userinfo(raw_user)
-    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     service_name = config.get("service_name")
     sid = config.get("sid")
+    parts: dict[str, Any] = {
+        "user": raw_user,
+        "password": secret_value,
+        "host": config.get("host", "localhost"),
+        "port": config.get("port", 1521),
+    }
     if service_name:
-        return f"oracle+oracledb://{user}{pw_part}@{host}:{port}/?service_name={service_name}"
+        svc = checked_name(service_name, "service name")
+        return build_sql_url("oracle+oracledb", **parts, query={"service_name": svc})
     if sid:
-        return f"oracle+oracledb://{user}{pw_part}@{host}:{port}/{sid}"
+        return build_sql_url("oracle+oracledb", **parts, database=sid)
     raise DatasourceDriverError("oracle config needs 'service_name' or 'sid'")
 
 

@@ -6,6 +6,7 @@ describe('readOnlyLoginHint', () => {
     expect(readOnlyLoginHint('sqlserver')).toMatch(/only read/);
     expect(readOnlyLoginHint('bigquery')).toMatch(/read-only roles/);
     expect(readOnlyLoginHint('snowflake')).toMatch(/only read/);
+    expect(readOnlyLoginHint('oracle')).toMatch(/autonomous transactions/);
   });
 
   it('stays quiet for connectors with an enforced read-only session', () => {

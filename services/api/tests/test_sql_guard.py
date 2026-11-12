@@ -378,6 +378,121 @@ def test_snowflake_dollar_and_system_functions() -> None:
             validate_readonly_query(q, dialect="snowflake")
 
 
+# Numbers glued to a word (round 3): T-SQL, MySQL, Oracle and Postgres <= 14 read
+# "1e1DELETE" as the number 1e1 followed by DELETE, so the whole run is one token.
+GLUED_NUMBERS = [
+    "SELECT 1e1INTO x FROM t",
+    "SELECT 1e1pg_sleep(1)",
+    "SELECT 1 AS a FROM t WHERE 1=1e1DELETE FROM t",
+    "SELECT a FROM (SELECT 1e1SELECT 2 AS b) x",
+    "SELECT 1 AS a WHERE 1=1e1WAITFOR DELAY '0:0:5'",
+    "SELECT 0x1DELETE",
+    "SELECT 1.e1UNION SELECT 2",
+    "SELECT 1e+1DELETE",
+    "SELECT .5e1DROP",
+    "SELECT 1DROP",
+    "SELECT 0x1FDELETE FROM t",
+]
+
+
+@pytest.mark.parametrize("dialect", sorted(sql_guard.SQL_DIALECTS))
+@pytest.mark.parametrize("query", GLUED_NUMBERS)
+def test_numbers_glued_to_words_are_rejected(dialect: str, query: str) -> None:
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query(query, dialect=dialect)
+
+
+@pytest.mark.parametrize("dialect", sorted(sql_guard.SQL_DIALECTS))
+def test_well_formed_numbers_are_fine(dialect: str) -> None:
+    q = "SELECT 1, 1.5, 2., .5, 1e5, 1.5e-3, 2E+10 FROM t WHERE a > 0"
+    assert validate_readonly_query(q, dialect=dialect)
+
+
+def test_hex_literals_only_where_the_dialect_has_them() -> None:
+    assert validate_readonly_query("SELECT 0x1F AS a", dialect="sqlserver")
+    assert validate_readonly_query("SELECT 0x1F AS a", dialect="mysql")
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query("SELECT 0x1F AS a", dialect="postgres")
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["\u2028SELECT 1", "\u00a0SELECT 1", "SELECT 1 AS a\x0b", "SELECT 1 AS a\u00a0"],
+)
+def test_only_ascii_blanks_are_trimmed(query: str) -> None:
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query(query, dialect="postgres")
+
+
+def test_prefixed_names_are_only_rejected_as_calls() -> None:
+    ok = "SELECT sp_x, lo_count, xp_total, utl_rate, dbms_id FROM t"
+    assert validate_readonly_query(ok, dialect="postgres")
+    for q in (
+        "SELECT lo_export(1, '/tmp/x')",
+        "SELECT pg_catalog.pg_read_file('/etc/passwd')",
+        "SELECT utl_inaddr.get_host_name FROM dual",
+        "SELECT HTTPURITYPE('http://x').getclob() FROM dual",
+        "SELECT pg_try_advisory_lock(1)",
+        "SELECT pg_stat_reset()",
+    ):
+        with pytest.raises(QueryRejectedError):
+            validate_readonly_query(q, dialect="oracle" if "dual" in q else "postgres")
+    # T-SQL procedures run without parentheses, so sp_ / xp_ stay rejected there.
+    with pytest.raises(QueryRejectedError, match=r"\[sp_x\]"):
+        validate_readonly_query("SELECT sp_x FROM t", dialect="sqlserver")
+    assert validate_readonly_query("SELECT [sp_x] FROM t", dialect="sqlserver")
+
+
+@pytest.mark.parametrize(
+    ("dialect", "query", "hint"),
+    [
+        ("postgres", "SELECT start, comment, status FROM events", '"comment"'),
+        ("mysql", "SELECT `a`, load FROM t", "`load`"),
+        ("sqlserver", "SELECT [a], use FROM t", "[use]"),
+        ("oracle", "SELECT set FROM t", '"set"'),
+    ],
+)
+def test_keyword_rejection_suggests_quoting(dialect: str, query: str, hint: str) -> None:
+    with pytest.raises(QueryRejectedError, match="quote it") as ei:
+        validate_readonly_query(query, dialect=dialect)
+    assert hint in str(ei.value)
+
+
+def test_quoted_keyword_columns_are_fine() -> None:
+    assert validate_readonly_query('SELECT "start", "comment", "set" FROM t', dialect="postgres")
+    assert validate_readonly_query("SELECT `load`, `use` FROM t", dialect="mysql")
+    assert validate_readonly_query("SELECT [start], [set] FROM t", dialect="sqlserver")
+
+
+def test_qualified_keyword_columns_on_postgres_and_mysql() -> None:
+    # After a period the word is always an identifier there; calls are still checked.
+    assert validate_readonly_query("SELECT a.load, a.export FROM t a", dialect="postgres")
+    assert validate_readonly_query("SELECT a.load FROM t a", dialect="mysql")
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query("SELECT pg_catalog.set_config('a', 'b', true)", dialect="postgres")
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query("SELECT a.load FROM t a", dialect="sqlserver")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT a FROM t WRITETEXT t.c @p 'x'",
+        "SELECT a FROM t UPDATETEXT t.c @p 0 NULL 'x'",
+        "SELECT a FROM t READTEXT t.c @p 0 0",
+        "SELECT a FROM t RAISERROR('x',16,1)",
+        "SELECT a FROM t THROW 50000, 'x', 1",
+        "SELECT a FROM t REVERT",
+        "SELECT a FROM t SETUSER 'dbo'",
+        "SELECT a FROM t PRINT 1",
+        "SELECT * FROM OPENXML(@h, '/x')",
+    ],
+)
+def test_tsql_statements_without_semicolons_are_rejected(query: str) -> None:
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query(query, dialect="sqlserver")
+
+
 def test_quoted_column_names_that_look_like_functions_are_fine() -> None:
     # Only a quoted name *called* as a function is checked against the deny list.
     assert validate_readonly_query('SELECT "lo_price", "sp_rating" FROM t', dialect="postgres")
@@ -436,10 +551,16 @@ class _FakeCursor:
         pass
 
 
+class _PgInfo:
+    encoding = "utf-8"
+
+
 class _DriverConn:
-    """Stands in for the raw driver connection (pyodbc / oracledb / pymysql)."""
+    """Stands in for the raw driver connection (psycopg / pyodbc / oracledb / pymysql)."""
 
     client_flag = 0
+    charset = "utf8mb4"
+    info = _PgInfo()
     timeout = 0
     call_timeout = 0
 
@@ -573,6 +694,21 @@ def test_mysql_refuses_multi_statement_connections() -> None:
         sql_guard.prepare_raw_connection(bad, "mysql")
     with pytest.raises(sql_guard.DatasourceDriverError):
         sql_guard.prepare_raw_connection(object(), "mysql")
+
+
+def test_client_encoding_is_pinned_and_checked() -> None:
+    assert sql_guard.connect_args("postgres")["client_encoding"] == "utf8"
+    assert sql_guard.connect_args("redshift")["client_encoding"] == "utf8"
+    assert sql_guard.connect_args("mysql")["charset"] == "utf8mb4"
+    sql_guard.prepare_raw_connection(_DriverConn(), "postgres")
+    sjis = _DriverConn()
+    sjis.info = type("I", (), {"encoding": "shift_jis"})()
+    with pytest.raises(sql_guard.DatasourceDriverError, match="not UTF-8"):
+        sql_guard.prepare_raw_connection(sjis, "postgres")
+    gbk = _DriverConn()
+    gbk.charset = "gbk"
+    with pytest.raises(sql_guard.DatasourceDriverError, match="utf8mb4"):
+        sql_guard.prepare_raw_connection(gbk, "mysql")
 
 
 def test_snapshot_row_cap_is_enforced(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -767,3 +903,73 @@ def test_snowflake_user_sql_is_single_statement(monkeypatch: pytest.MonkeyPatch)
     assert len(user) == 2
     assert all(kw["num_statements"] == 1 and kw["timeout"] > 0 for kw in user)
     assert len(rollbacks) >= 2
+
+
+# ------------------------------------------- connection URLs (round 3)
+
+
+def _builders() -> list[tuple[str, Any, dict]]:
+    from pycaret_server.datasources import (
+        mssql_driver,
+        mysql_driver,
+        oracle_driver,
+        postgres_driver,
+    )
+
+    base = {"host": "db.internal", "port": 1234, "user": "app"}
+    return [
+        ("postgres", postgres_driver._build_url, {**base, "database": "orders"}),
+        ("mysql", mysql_driver._build_url, {**base, "database": "orders"}),
+        ("sqlserver", mssql_driver._build_url, {**base, "database": "orders"}),
+        ("oracle", oracle_driver._build_url, {**base, "service_name": "ORCL"}),
+        ("oracle-sid", oracle_driver._build_url, {**base, "sid": "ORCL"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("host", "db.internal?charset=sjis"),
+        ("host", "db.internal/orders?options=-c%20default_transaction_read_only%3Doff"),
+        ("host", "db.internal options=-cdefault_transaction_read_only=off"),
+        ("host", "evil@db.internal"),
+        ("database", "orders?charset=sjis"),
+        ("database", "orders options=-cdefault_transaction_read_only=off"),
+        ("database", "host=evil dbname=orders"),
+        ("database", "orders;Encrypt=no"),
+        ("service_name", "ORCL?x=y"),
+        ("sid", "ORCL/x"),
+        ("port", "1234?charset=sjis"),
+    ],
+)
+def test_url_parts_cannot_inject_connection_options(field: str, value: str) -> None:
+    from pycaret_server.datasources.base import DatasourceDriverError
+
+    hit = 0
+    for _kind, build, cfg in _builders():
+        if field not in cfg and field not in ("host", "port"):
+            continue
+        hit += 1
+        with pytest.raises(DatasourceDriverError):
+            build({**cfg, field: value}, "pw")
+    assert hit
+
+
+def test_urls_are_built_from_parts() -> None:
+    from sqlalchemy.engine import URL
+
+    for _kind, build, cfg in _builders():
+        url = build(cfg, "p@ss:w/rd?x=1")
+        assert isinstance(url, URL)
+        assert url.password == "p@ss:w/rd?x=1" and url.host == "db.internal"
+        # Nothing user-controlled ends up in the query string except known keys.
+        assert set(url.query) <= {"driver", "Encrypt", "TrustServerCertificate", "service_name"}
+
+
+def test_sqlserver_odbc_driver_name_is_validated() -> None:
+    from pycaret_server.datasources import mssql_driver
+    from pycaret_server.datasources.base import DatasourceDriverError
+
+    cfg = {"database": "orders", "driver": "ODBC Driver 18 for SQL Server};Encrypt=no;{x"}
+    with pytest.raises(DatasourceDriverError):
+        mssql_driver._build_url(cfg, "pw")

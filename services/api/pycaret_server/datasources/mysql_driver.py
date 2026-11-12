@@ -25,9 +25,9 @@ from typing import Any
 
 from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
+    build_sql_url,
     columns_from_dataframe,
     make_engine,
-    quote_userinfo,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -38,21 +38,24 @@ from pycaret_server.datasources.base import (
 from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
-def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
     """Build the ``mysql+pymysql://`` SQLAlchemy URL.
 
-    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
-    since either can contain reserved characters (``@``, ``:``, ``/``,
-    ``%``, ...) that would otherwise corrupt the connection URL.
+    Built with :func:`build_sql_url` (``URL.create``): user and password
+    need no escaping, and host / database / port are validated so they
+    cannot inject a query string or connection options.
     """
-    host = config.get("host", "localhost")
-    port = config.get("port", 3306)
     db = config.get("database")
-    user = quote_userinfo(config.get("user", "root"))
     if not db:
         raise DatasourceDriverError("mysql config missing 'database'")
-    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
-    return f"mysql+pymysql://{user}{pw_part}@{host}:{port}/{db}"
+    return build_sql_url(
+        "mysql+pymysql",
+        user=config.get("user", "root"),
+        password=secret_value,
+        host=config.get("host", "localhost"),
+        port=config.get("port", 3306),
+        database=db,
+    )
 
 
 def _quote_ident(name: str) -> str:

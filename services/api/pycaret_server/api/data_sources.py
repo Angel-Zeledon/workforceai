@@ -29,7 +29,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import (
@@ -486,6 +486,17 @@ def get_data_source(
     return _serialise(ds)
 
 
+def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
+    """Profiling re-runs a database source's SQL, so it needs the same role as
+    running SQL (refresh / preview); file sources only need membership."""
+    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
+
+    if ds.kind in SQL_SOURCE_KINDS:
+        _require_sql_role(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
+
+
 @router.get("/data-sources/{data_source_id}/profile")
 def dataset_profile(
     data_source_id: str,
@@ -526,7 +537,7 @@ def dataset_profile(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    _require_profile_access(user, db, ds)
     sample_rows = max(1, min(sample_rows, 50))
     cfg = ds.config or {}
 

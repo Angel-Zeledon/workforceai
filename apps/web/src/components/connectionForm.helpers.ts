@@ -100,6 +100,8 @@ export function readOnlyLoginHint(kind: string): string | undefined {
     return 'Use a service account with read-only roles (BigQuery Data Viewer and Job User). BigQuery has no read-only session the server can enforce.';
   if (kind === 'snowflake')
     return 'Use a role that can only read. Snowflake has no read-only session the server can enforce.';
+  if (kind === 'oracle')
+    return 'Use a user that can only read, with no EXECUTE on packages such as UTL_HTTP or HTTPURITYPE. A read-only transaction does not stop functions declared as autonomous transactions.';
   return undefined;
 }
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from pycaret_server.datasources import sql_guard
-from pycaret_server.datasources._sql_common import make_engine, quote_userinfo
+from pycaret_server.datasources._sql_common import build_sql_url, make_engine
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
@@ -28,25 +28,28 @@ from pycaret_server.datasources.sql_guard import resolve_user_query
 
 def _build_url(
     config: dict[str, Any], secret_value: str | None, *, default_port: int = 5432
-) -> str:
+) -> Any:
     """Build the ``postgresql+psycopg://`` SQLAlchemy URL.
 
     ``default_port`` lets :class:`~pycaret_server.datasources.redshift_driver.RedshiftDriver`
     reuse this exact function at 5439 instead of duplicating the driver —
     Redshift speaks the Postgres wire protocol for ordinary SQL.
 
-    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
-    since either can contain reserved characters (``@``, ``:``, ``/``,
-    ``%``, ...) that would otherwise corrupt the connection URL.
+    Built with :func:`build_sql_url` (``URL.create``): user and password
+    need no escaping, and host / database / port are validated so they
+    cannot inject a query string or connection options.
     """
-    host = config.get("host", "localhost")
-    port = config.get("port", default_port)
     db = config.get("database")
-    user = quote_userinfo(config.get("user", "postgres"))
     if not db:
         raise DatasourceDriverError("postgres config missing 'database'")
-    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
-    return f"postgresql+psycopg://{user}{pw_part}@{host}:{port}/{db}"
+    return build_sql_url(
+        "postgresql+psycopg",
+        user=config.get("user", "postgres"),
+        password=secret_value,
+        host=config.get("host", "localhost"),
+        port=config.get("port", default_port),
+        database=db,
+    )
 
 
 def _quote_ident(name: str) -> str:
@@ -84,7 +87,7 @@ class PostgresDriver(DatasourceDriver):
     # with Postgres so it reuses this whole class rather than duplicating it.
     DEFAULT_PORT: int = 5432
 
-    def _url(self, config: dict[str, Any], secret_value: str | None) -> str:
+    def _url(self, config: dict[str, Any], secret_value: str | None) -> Any:
         return _build_url(config, secret_value, default_port=self.DEFAULT_PORT)
 
     def test_connection(

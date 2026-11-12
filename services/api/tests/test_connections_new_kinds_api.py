@@ -462,6 +462,47 @@ def test_refresh_of_a_sql_source_needs_the_sql_role(client: TestClient, monkeypa
     assert r.status_code == 201, r.text
 
 
+def test_profile_and_analyses_rerun_sql_only_for_the_sql_role(
+    client: TestClient, monkeypatch
+) -> None:
+    """Profiling or analysing a database source re-runs its SQL: same gate as refresh."""
+    import pandas as pd
+
+    from pycaret_server import datasources as ds_pkg
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    runs: list[str] = []
+
+    class _Reader(_FakeDriver):
+        def read_full(self, **_kw):
+            runs.append("read")
+            return pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0], "b": [2.0, 1.0, 4.0, 3.0]})
+
+    class _Result:
+        def to_dict(self) -> dict:
+            return {"ok": True}
+
+    from pycaret_server.api import analyses as analyses_mod
+
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Reader())
+    # Only the access gate and the data load matter here, not the statistics.
+    monkeypatch.setattr(analyses_mod, "run_analysis", lambda *_a: _Result())
+    viewer = _member_headers(ws_id, "viewer3@example.com")
+    member = _member_headers(ws_id, "member3@example.com", role="member")
+    body = {"kind": "ttest", "params": {"a": "a", "b": "b"}, "data_source_id": ds_id}
+
+    assert client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=viewer).status_code == 403
+    assert client.post("/api/v1/analyses/run-once", headers=viewer, json=body).status_code == 403
+    assert runs == []  # the viewer never caused the SQL to run
+
+    r = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=member)
+    assert r.status_code == 200, r.text
+    r = client.post("/api/v1/analyses/run-once", headers=member, json=body)
+    assert r.status_code == 200, r.text
+    assert runs  # the member's requests did read the source
+
+
 def test_refresh_profile_and_analysis_errors_are_sanitised(client: TestClient, monkeypatch) -> None:
     from pycaret_server import datasources as ds_pkg
     from pycaret_server.api import connections as conn_mod

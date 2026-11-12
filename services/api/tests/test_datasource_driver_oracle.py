@@ -14,6 +14,7 @@ import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
 from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.oracle_driver import (
     OracleDriver,
     _build_url,
@@ -26,17 +27,17 @@ def test_build_url_service_name_form():
         {"host": "ora.internal", "port": 1521, "user": "app", "service_name": "ORCLPDB1"},
         "s3cret",
     )
-    assert url == "oracle+oracledb://app:s3cret@ora.internal:1521/?service_name=ORCLPDB1"
+    assert render_url(url) == "oracle+oracledb://app:s3cret@ora.internal:1521?service_name=ORCLPDB1"
 
 
 def test_build_url_sid_form():
     url = _build_url({"host": "ora.internal", "user": "app", "sid": "ORCL"}, None)
-    assert url == "oracle+oracledb://app@ora.internal:1521/ORCL"
+    assert render_url(url) == "oracle+oracledb://app@ora.internal:1521/ORCL"
 
 
 def test_build_url_service_name_wins_over_sid():
     url = _build_url({"user": "app", "service_name": "SVC", "sid": "SID"}, None)
-    assert "service_name=SVC" in url
+    assert "service_name=SVC" in render_url(url)
 
 
 def test_build_url_encodes_reserved_characters_in_password():

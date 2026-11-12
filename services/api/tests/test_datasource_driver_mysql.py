@@ -26,6 +26,7 @@ import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
 from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.mysql_driver import MySQLDriver, _build_url
 
 
@@ -34,12 +35,12 @@ def test_build_url_with_password():
         {"host": "db.internal", "port": 3306, "database": "orders", "user": "app"},
         "s3cret",
     )
-    assert url == "mysql+pymysql://app:s3cret@db.internal:3306/orders"
+    assert render_url(url) == "mysql+pymysql://app:s3cret@db.internal:3306/orders"
 
 
 def test_build_url_defaults_port_and_user():
     url = _build_url({"database": "orders"}, None)
-    assert url == "mysql+pymysql://root@localhost:3306/orders"
+    assert render_url(url) == "mysql+pymysql://root@localhost:3306/orders"
 
 
 def test_build_url_encodes_reserved_characters_in_password():
