@@ -27,7 +27,79 @@ from pycaret.core.results import (
 from pycaret.logging.events import EventKind
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     import pandas as pd
+
+
+class _LogUniformInt:
+    """Integer log-uniform sampler with the ``rvs`` interface sklearn expects."""
+
+    def __init__(self, lower: int, upper: int) -> None:
+        from scipy.stats import loguniform
+
+        self._dist = loguniform(max(lower, 1), max(upper, 1))
+        self._lower, self._upper = lower, upper
+
+    def rvs(self, size: int | None = None, random_state: Any = None) -> Any:
+        import numpy as np
+
+        raw = self._dist.rvs(size=size, random_state=random_state)
+        return np.clip(np.rint(raw), self._lower, self._upper).astype(int)
+
+
+def _random_search_space(container: Any) -> dict[str, Any]:
+    """Search space for randomised search, preferring real distributions.
+
+    ``tune_distribution`` entries become scipy samplers (continuous ranges are
+    sampled, not just their grid points); anything not expressible falls back
+    to the discrete ``tune_grid`` entry.
+    """
+    from scipy.stats import loguniform, randint, uniform
+
+    from pycaret.internal.distributions import (
+        CategoricalDistribution,
+        IntUniformDistribution,
+        UniformDistribution,
+    )
+
+    space: dict[str, Any] = dict(getattr(container, "tune_grid", None) or {})
+    dists = getattr(container, "tune_distribution", None) or {}
+    for name, d in dists.items():
+        try:
+            if isinstance(d, UniformDistribution):
+                space[name] = (
+                    loguniform(d.lower, d.upper)
+                    if d.log and d.lower > 0
+                    else uniform(d.lower, d.upper - d.lower)
+                )
+            elif isinstance(d, IntUniformDistribution):
+                space[name] = (
+                    _LogUniformInt(d.lower, d.upper)
+                    if d.log and d.lower > 0
+                    else randint(d.lower, d.upper + 1)
+                )
+            elif isinstance(d, CategoricalDistribution):
+                space[name] = list(d.values)
+        except Exception:  # noqa: BLE001 - keep the discrete grid entry
+            continue
+    return space
+
+
+def _grid_size(space: dict[str, Any]) -> int:
+    """Number of combinations in a discrete ``param_grid``."""
+    size = 1
+    for values in space.values():
+        size *= max(len(list(values)), 1)
+    return size
+
+
+def _plain_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Convert numpy scalars in a params dict to plain Python values."""
+    return {
+        k: (v.item() if hasattr(v, "item") and hasattr(v, "dtype") else v)
+        for k, v in params.items()
+    }
 
 
 class SupervisedExperiment(Experiment):
@@ -383,8 +455,11 @@ class SupervisedExperiment(Experiment):
         fit_kwargs: dict | None = None,
         round: int = 4,
         verbose: bool = False,
+        search_algorithm: str = "random",
+        fixed_params: Iterable[str] | None = None,
+        max_grid_size: int = 500,
     ) -> TuneResult:
-        """Hyperparameter search via ``RandomizedSearchCV``.
+        """Hyperparameter search via ``RandomizedSearchCV`` or ``GridSearchCV``.
 
         Session-25 drain (supervised path): no longer delegates to
         ``self._legacy.tune_model``. Pulls the model's search space from
@@ -416,6 +491,15 @@ class SupervisedExperiment(Experiment):
             Decimal places for the returned metrics DataFrame.
         verbose : bool, default=False
             Reserved; currently ignored (legacy progress hook).
+        search_algorithm : {"random", "grid"}, default="random"
+            ``"random"`` samples ``n_iter`` candidates (continuous ranges are
+            sampled from the registry's ``tune_distribution`` when present);
+            ``"grid"`` exhausts the registry's discrete ``tune_grid``.
+        fixed_params : iterable of str, optional
+            Parameter names held at the estimator's current value: they are
+            removed from the search space.
+        max_grid_size : int, default=500
+            Grid search refuses a space with more combinations than this.
 
         Returns
         -------
@@ -450,6 +534,9 @@ class SupervisedExperiment(Experiment):
             fit_kwargs=fit_kwargs or {},
             round=round,
             verbose=verbose,
+            search_algorithm=search_algorithm,
+            fixed_params=frozenset(fixed_params or ()),
+            max_grid_size=max_grid_size,
         )
 
     # ---------------------- tune_model — native supervised path
@@ -465,15 +552,23 @@ class SupervisedExperiment(Experiment):
         fit_kwargs: dict,
         round: int,
         verbose: bool,
+        search_algorithm: str = "random",
+        fixed_params: frozenset[str] = frozenset(),
+        max_grid_size: int = 500,
     ) -> TuneResult:
         from copy import deepcopy
 
         import pandas as _pd
-        from sklearn.model_selection import RandomizedSearchCV
+        from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
         from sklearn.pipeline import Pipeline as SkPipeline
 
         from pycaret.core.tasks import TaskType
 
+        if search_algorithm not in ("random", "grid"):
+            raise ValueError(
+                f"search_algorithm must be 'random' or 'grid', got {search_algorithm!r}"
+            )
+        grid = search_algorithm == "grid"
         t0 = time.perf_counter()
 
         # ---- resolve estimator → (bare model, model_id)
@@ -487,7 +582,11 @@ class SupervisedExperiment(Experiment):
 
         self.logger.log(
             EventKind.MODEL_TUNE_STARTED,
-            payload={"estimator": model_id, "n_iter": n_iter},
+            payload={
+                "estimator": model_id,
+                "n_iter": n_iter,
+                "search_algorithm": search_algorithm,
+            },
         )
 
         # ---- search space: custom_grid > registry.tune_distributions > tune_grid
@@ -496,13 +595,20 @@ class SupervisedExperiment(Experiment):
             registry = self._fit_state.get("model_registry", {})
             container = registry.get(model_id)
             if container is not None:
-                # Prefer `tune_grid` (explicit dict[str, list]) because
-                # `tune_distribution` uses a custom PyCaret distribution type
-                # that sklearn's RandomizedSearchCV doesn't accept (needs
-                # iterable-or-scipy-dist). Callers wanting continuous scipy
-                # distributions pass `custom_grid=` directly. Adapting
-                # `tune_distribution` → scipy is a future polish.
-                search_space = getattr(container, "tune_grid", None) or {}
+                search_space = (
+                    dict(getattr(container, "tune_grid", None) or {})
+                    if grid
+                    else _random_search_space(container)
+                )
+        if search_space:
+            search_space = {k: v for k, v in search_space.items() if k not in fixed_params}
+        if grid and search_space:
+            size = _grid_size(search_space)
+            if size > max_grid_size:
+                raise ValueError(
+                    f"grid search over {model_id!r} has {size} combinations "
+                    f"(limit {max_grid_size}); use random search instead"
+                )
         if not search_space:
             # No tuning possible — fall through to a plain CV fit.
             tuned = self.create_model(
@@ -538,18 +644,30 @@ class SupervisedExperiment(Experiment):
         cv = fold if fold is not None else self._fit_state["fold_generator"]
 
         # ---- run the search
-        search = RandomizedSearchCV(
-            estimator=deepcopy(bare_model),
-            param_distributions=search_space,
-            n_iter=n_iter,
-            cv=cv,
-            scoring=scoring,
-            n_jobs=self.n_jobs,
-            refit=True,
-            random_state=self.session_id,
-            error_score=0.0,
-        )
+        if grid:
+            search = GridSearchCV(
+                estimator=deepcopy(bare_model),
+                param_grid=search_space,
+                cv=cv,
+                scoring=scoring,
+                n_jobs=self.n_jobs,
+                refit=True,
+                error_score=0.0,
+            )
+        else:
+            search = RandomizedSearchCV(
+                estimator=deepcopy(bare_model),
+                param_distributions=search_space,
+                n_iter=n_iter,
+                cv=cv,
+                scoring=scoring,
+                n_jobs=self.n_jobs,
+                refit=True,
+                random_state=self.session_id,
+                error_score=0.0,
+            )
         search.fit(X_train, y_train, **fit_kwargs)
+        best_params = _plain_params(search.best_params_)
 
         # ---- assemble the tuned Pipeline
         tuned_pipeline = deepcopy(self.preprocess_pipeline)
@@ -590,7 +708,8 @@ class SupervisedExperiment(Experiment):
             payload={
                 "estimator": model_id,
                 "model_id": model_id,
-                "best_params": dict(search.best_params_),
+                "best_params": best_params,
+                "search_algorithm": search_algorithm,
                 "metrics": tuned_mean,
                 "best_score": (
                     float(search.best_score_)
@@ -604,7 +723,7 @@ class SupervisedExperiment(Experiment):
         self._set_last_metrics(metrics_df)
         return TuneResult(
             pipeline=tuned_pipeline,
-            best_params=dict(search.best_params_),
+            best_params=best_params,
             search=search,
             cv_results=cv_results_df,
             metrics=metrics_df,

@@ -118,7 +118,6 @@ describe('AlgorithmsStep', () => {
     expect(screen.getByText('2 algorithms selected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Train 2 algorithms/ })).toBeEnabled();
     expect(screen.getAllByText("Uses the algorithm's default values.")).toHaveLength(2);
-    expect(modelMock).not.toHaveBeenCalled();
   });
 
   it('pre-selects the single model_id', () => {
@@ -323,5 +322,46 @@ describe('AlgorithmsStep', () => {
       { trainError: { response: { data: { detail: "model 'rf' parameter 'ghost': bad" } } } },
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(/ghost/);
+  });
+
+  it('sends per-algorithm tuning and omits it for None', async () => {
+    const user = userEvent.setup();
+    const { onTrain } = setup({ mode: 'compare', include: ['rf', 'lr'] });
+    const rf = screen.getByRole('region', { name: 'Random Forest' });
+    await within(rf).findByRole('radiogroup', { name: 'Random Forest tuning' });
+    await user.click(within(rf).getByRole('radio', { name: 'Random search' }));
+    const iters = within(rf).getByRole('spinbutton', { name: 'Iterations' });
+    await user.clear(iters);
+    await user.type(iters, '25');
+    await user.click(screen.getByRole('button', { name: /Train 2 algorithms/ }));
+    expect(onTrain).toHaveBeenCalledWith({
+      mode: 'compare',
+      models: [
+        { id: 'rf', mode: 'auto', params: {}, tuning: { method: 'random', folds: 5, n_iter: 25 } },
+        { id: 'lr', mode: 'auto', params: {} },
+      ],
+    });
+  });
+
+  it('grid search has no iterations box and folds are editable', async () => {
+    const user = userEvent.setup();
+    setup({ mode: 'compare', include: ['rf'] });
+    const rf = screen.getByRole('region', { name: 'Random Forest' });
+    await within(rf).findByRole('radiogroup', { name: 'Random Forest tuning' });
+    await user.click(within(rf).getByRole('radio', { name: 'Grid search' }));
+    expect(within(rf).queryByRole('spinbutton', { name: 'Iterations' })).not.toBeInTheDocument();
+    expect(within(rf).getByRole('spinbutton', { name: 'CV folds' })).toHaveValue(5);
+  });
+
+  it('disables tuning when the algorithm has no search space', async () => {
+    modelMock.mockResolvedValue(
+      card('rf', 'Random Forest', 'Trees & ensembles', [
+        p({ name: 'other', kind: 'int', default: 1, group: 'Other parameters' }),
+      ]),
+    );
+    setup({ mode: 'compare', include: ['rf'] });
+    const rf = screen.getByRole('region', { name: 'Random Forest' });
+    expect(await within(rf).findByText('This algorithm has no search space to tune.')).toBeInTheDocument();
+    expect(within(rf).getByRole('radio', { name: 'Random search' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

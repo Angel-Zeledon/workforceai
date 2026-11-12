@@ -31,6 +31,7 @@ export function entriesFromSelection(sel: ModelSelection): ModelSelectionEntry[]
       id: m.id,
       mode: m.mode === 'manual' ? 'manual' : 'auto',
       params: { ...(m.params ?? {}) },
+      ...(m.tuning && m.tuning.method !== 'none' ? { tuning: { ...m.tuning } } : {}),
     }));
   }
   const ids =
@@ -50,6 +51,7 @@ export function selectionFromEntries(
       id: e.id,
       mode: e.mode,
       params: e.mode === 'manual' ? { ...e.params } : {},
+      ...(e.tuning && e.tuning.method !== 'none' ? { tuning: { ...e.tuning } } : {}),
     })),
   };
   if (base.n_select !== undefined) next.n_select = base.n_select;
@@ -120,4 +122,23 @@ export function parseTrainError(err: unknown): TrainError | null {
   const message = typeof detail === 'string' ? detail : (e.message ?? String(err));
   const m = /model '([^']+)'(?: parameter '([^']+)')?/.exec(message);
   return { message, modelId: m?.[1] ?? null, param: m?.[2] ?? null };
+}
+
+/** Why tuning cannot be offered for an algorithm, or null when it can.
+ *  While the catalogue card is still loading the row stays available. */
+export function tuningDisabledReason(
+  task: TaskType,
+  hyperparameters: ModelParameterCard[] | undefined,
+  entry: ModelSelectionEntry,
+): string | null {
+  if (task !== 'classification' && task !== 'regression') {
+    return 'Tuning is available for classification and regression.';
+  }
+  if (!hyperparameters) return null;
+  const searched = hyperparameters.filter((p) => p.group === 'Search space');
+  if (searched.length === 0) return 'This algorithm has no search space to tune.';
+  if (entry.mode === 'manual' && searched.every((p) => p.name in entry.params)) {
+    return 'Every searchable parameter is set manually.';
+  }
+  return null;
 }

@@ -417,6 +417,28 @@ def model_card(task: TaskType, model_id: str) -> ModelCard | None:
     return _model_card(task, container, with_hyperparameters=True)
 
 
+def tuning_space(task: TaskType, model_id: str, fixed: Iterable[str] = ()) -> dict[str, Any] | None:
+    """What a tuning run of ``model_id`` would search, or ``None`` if unknown.
+
+    Returns ``{"params": [...], "grid_sizes": {name: n_values}}``: ``params``
+    are the searchable parameter names (``tune_grid`` plus
+    ``tune_distribution``) and ``grid_sizes`` the discrete option counts used
+    by grid search. Names in ``fixed`` (manual parameters) are excluded.
+    """
+    container = model_containers(task).get(model_id)
+    if container is None:
+        return None
+    skip = set(fixed)
+    grid = {
+        k: len(list(v or []))
+        for k, v in dict(getattr(container, "tune_grid", {}) or {}).items()
+        if k not in skip
+    }
+    dist = dict(getattr(container, "tune_distribution", {}) or {})
+    names = sorted((set(grid) | set(dist)) - skip)
+    return {"params": names, "grid_sizes": grid}
+
+
 # --------------------------------------------------------------------------
 # container → MetricCard
 # --------------------------------------------------------------------------

@@ -931,6 +931,42 @@ def execute_trial_job(job_id: str) -> None:
             if model is None:
                 raise RuntimeError("engine returned no fitted model")
 
+            # Optional tuning step: manual params stay fixed, the catalogue's
+            # search space is searched. Baseline trials are never tuned.
+            tuning = payload.get("tuning") or {}
+            tuned_info: dict[str, Any] | None = None
+            cv_history: dict[str, list] | None = None
+            tuned_metrics: dict[str, Any] | None = None
+            if tuning.get("method") in ("random", "grid") and not payload.get("is_baseline"):
+                tune_kwargs: dict[str, Any] = {
+                    "search_algorithm": tuning["method"],
+                    "fold": int(tuning.get("folds") or 5),
+                    "fixed_params": list(payload.get("fixed_params") or []),
+                    "optimize": _configured_metric(
+                        (run.snapshot or {}).get("plan_params"), spec.plan_params
+                    ),
+                }
+                if tuning["method"] == "random":
+                    tune_kwargs["n_iter"] = int(tuning.get("n_iter") or 10)
+                tune_result = exp.tune_model(model, **tune_kwargs)
+                model = tune_result.pipeline
+                tuned_info = {
+                    "method": tuning["method"],
+                    "folds": tune_kwargs["fold"],
+                    "n_iter": tune_kwargs.get("n_iter"),
+                    "fixed_params": tune_kwargs["fixed_params"],
+                    "best_params": _jsonable_dict(tune_result.best_params),
+                }
+                cv_results = getattr(tune_result, "cv_results", None)
+                if cv_results is not None:
+                    cv_history = _shrink_cv_history(cv_results)
+                tm = getattr(tune_result, "metrics", None)
+                if tm is not None and hasattr(tm, "index") and "Mean" in tm.index:
+                    tuned_metrics = {
+                        k: (float(v) if isinstance(v, (int, float)) else v)
+                        for k, v in tm.loc["Mean"].to_dict().items()
+                    }
+
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
                 run_id, trial.model_id, model
             )
@@ -946,12 +982,22 @@ def execute_trial_job(job_id: str) -> None:
                 if isinstance(first, dict):
                     metrics_dict = {k: v for k, v in first.items() if k not in ("Model", "index")}
 
+            if tuned_metrics:
+                metrics_dict = tuned_metrics
+            trial_params = dict(artifact["params"] or {})
+            if tuned_info is not None:
+                trial_params["_tuning"] = tuned_info
+                # Same keys the follow-on tune action writes, so the existing
+                # optimisation-history panel on Trial detail renders them.
+                trial_params["_best_params"] = tuned_info["best_params"]
+                if cv_history:
+                    trial_params["_cv_history"] = cv_history
             finished = datetime.now(UTC)
             trial.metrics = metrics_dict
             trial.stored_path = artifact["stored_path"]
             trial.sha256 = artifact["sha256"]
             trial.size_bytes = artifact["size_bytes"]
-            trial.params = artifact["params"]
+            trial.params = trial_params
             trial.status = "succeeded"
             trial.finished_at = finished
             trial.duration_ms = _duration_ms(trial.started_at, finished)

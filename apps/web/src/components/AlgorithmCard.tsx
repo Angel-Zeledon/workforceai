@@ -5,8 +5,9 @@ import { describeApi } from '@/api/endpoints';
 import type { ModelSelectionEntry, TaskType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { AlgorithmTuning } from './AlgorithmTuning';
 import { ParameterField } from './ParameterField';
-import { splitParameters } from './AlgorithmsStep.helpers';
+import { splitParameters, tuningDisabledReason } from './AlgorithmsStep.helpers';
 
 export interface AlgorithmCardProps {
   task: TaskType;
@@ -28,12 +29,13 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
   const card = useQuery({
     queryKey: ['describe', 'model', task, entry.id],
     queryFn: () => describeApi.model(task, entry.id),
-    enabled: manual && open,
+    enabled: open,
     staleTime: Infinity,
   });
 
   const { primary, advanced } = splitParameters(card.data?.hyperparameters ?? []);
   const changed = Object.keys(entry.params).length;
+  const tuningReason = tuningDisabledReason(task, card.data?.hyperparameters, entry);
 
   // A 422 must be visible: open the card, and the Advanced section when the
   // offending parameter lives there.
@@ -107,8 +109,9 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
           {error.message}
         </p>
       )}
-      {open &&
-        (manual ? (
+      {open && (
+        <>
+        {(manual ? (
           <div id={bodyId} className="border-t border-[#f1f1f3] px-3.5 pb-3 pt-1.5 dark:border-ink-800">
             {card.isLoading && <p className="py-2 text-[13px] text-ink-500">Loading parameters...</p>}
             {card.error && (
@@ -148,6 +151,9 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
             Uses the algorithm's default values.
           </div>
         ))}
+        <AlgorithmTuning name={name} entry={entry} onChange={onChange} disabledReason={tuningReason} />
+        </>
+      )}
     </section>
   );
 }

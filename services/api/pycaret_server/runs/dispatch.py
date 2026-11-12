@@ -292,11 +292,15 @@ def _spawn_trials(
             "n_select",
             "queue",
             "model_params",
+            "model_tuning",
         }
     }
     # Per-algorithm hyperparameters (manual mode) ride only on that
     # algorithm's own Trial-Job.
     model_params = plan_params.get("model_params") or {}
+    # Per-algorithm tuning (``tune_model`` after ``create_model``); never for
+    # baseline reference trials.
+    model_tuning = plan_params.get("model_tuning") or {}
     trial_snapshot = {**snapshot, "plan_params": trial_plan_params}
 
     # One Job per Trial. Payload mirrors the snapshot but stamps the
@@ -313,6 +317,10 @@ def _spawn_trials(
             "model_id": t.model_id,
             "trial_kind": kind,
         }
+        own_tuning = model_tuning.get(t.model_id)
+        if own_tuning and not getattr(t, "is_baseline", False):
+            job_payload["tuning"] = dict(own_tuning)
+            job_payload["fixed_params"] = sorted(own_params)
         job = Job(
             kind="trial",
             status="queued",
