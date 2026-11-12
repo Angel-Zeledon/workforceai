@@ -16,6 +16,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { deploymentsApi, driftApi } from '../api/endpoints';
 import type { DriftReportRead } from '../api/types';
+import { DriftAlertList } from '@/components/monitoring/DriftAlertsPanel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -120,6 +121,8 @@ export function DriftDashboard() {
           </div>
         ))}
       </div>
+
+      <DriftAlertList workspaceId={wsId} />
 
       <div className="card">
         <div className="mb-3 flex flex-wrap items-center gap-3">

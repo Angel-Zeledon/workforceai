@@ -306,6 +306,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
     drift_check: 'Workspace',
     batch_predict: 'Deployment',
     dataset_refresh: 'Data source',
+    deployment_retrain: 'Deployment',
   };
   const canSubmit =
     !!effectiveTargetId &&

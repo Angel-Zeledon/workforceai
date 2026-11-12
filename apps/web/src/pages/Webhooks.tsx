@@ -23,6 +23,7 @@ const EVENT_TYPES = [
   'deployment.deleted',
   'deployment.rollback',
   'drift.alert',
+  'retrain.decision',
   'schedule.failed',
 ];
 

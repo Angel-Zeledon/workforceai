@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { externalDeploymentsApi } from '@/api/endpoints';
 import type { ExternalDeployment } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
+import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
@@ -44,6 +45,7 @@ export function MonitorTab({
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const [toDelete, setToDelete] = useState<ExternalDeployment | null>(null);
   const [toRotate, setToRotate] = useState<ExternalDeployment | null>(null);
+  const [driftFor, setDriftFor] = useState<ExternalDeployment | null>(null);
   const [shown, setShown] = useState<string | null>(null);
 
   if (!workspaceId) {
@@ -230,6 +232,13 @@ PYCARET_MONITOR_KEY=<your key>`}
                   )}
                 </div>
                 <Button
+                  icon={Bell}
+                  aria-label={`Drift alerts for ${e.name}`}
+                  onClick={() => setDriftFor(e)}
+                >
+                  Drift alerts
+                </Button>
+                <Button
                   icon={RotateCw}
                   aria-label={`Rotate key for ${e.name}`}
                   onClick={() => setToRotate(e)}
@@ -248,6 +257,15 @@ PYCARET_MONITOR_KEY=<your key>`}
           </ul>
         )}
       </div>
+
+      <Dialog
+        open={!!driftFor}
+        onClose={() => setDriftFor(null)}
+        title={`Drift alerts for ${driftFor?.name ?? ''}`}
+        size="lg"
+      >
+        {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} />}
+      </Dialog>
 
       <Dialog
         open={!!toRotate}

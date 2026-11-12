@@ -72,6 +72,12 @@ vi.mock('@/components/PredictionLogsCard', () => ({
   PredictionLogsCard: () => <div>predictions-card</div>,
 }));
 vi.mock('@/components/DriftReportsCard', () => ({ DriftReportsCard: () => <div>drift-card</div> }));
+vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({
+  DriftAlertsPanel: () => <div>drift-alerts-panel</div>,
+}));
+vi.mock('@/components/monitoring/RetrainingPanel', () => ({
+  RetrainingPanel: () => <div>retraining-panel</div>,
+}));
 vi.mock('@/components/PipelineDiagram', () => ({ PipelineDiagram: () => <div>pipeline-diagram</div> }));
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => <div>plotly-figure</div> }));
 
@@ -93,7 +99,7 @@ function renderAt(el: ReactElement, path: string, route: string) {
 }
 
 describe('tabbed pages render each tab', () => {
-  it('DeploymentDetail: Test, Versions, Predictions, Drift (tester stays mounted)', async () => {
+  it('DeploymentDetail: Test, Versions, Predictions, Drift, Retraining (tester stays mounted)', async () => {
     const user = userEvent.setup();
     renderAt(<DeploymentDetail />, '/deployments/d1', '/deployments/:deploymentId');
     expect(await screen.findByText('predict-tester')).toBeVisible();
@@ -105,6 +111,9 @@ describe('tabbed pages render each tab', () => {
     expect(screen.getByText('predictions-card')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Drift' }));
     expect(screen.getByText('drift-card')).toBeInTheDocument();
+    expect(screen.getByText('drift-alerts-panel')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Retraining' }));
+    expect(screen.getByText('retraining-panel')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Test' }));
     expect(screen.getByText('predict-tester')).toBeVisible();
   });

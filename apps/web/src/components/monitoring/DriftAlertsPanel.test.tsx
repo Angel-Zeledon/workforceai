@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import type { DriftAlert, DriftSettings } from '@/api/types';
+import { DriftAlertList, DriftAlertsPanel } from './DriftAlertsPanel';
+
+const settingsMock = vi.fn();
+const saveMock = vi.fn();
+const checkMock = vi.fn();
+const listMock = vi.fn();
+const listWsMock = vi.fn();
+const ackMock = vi.fn();
+
+vi.mock('@/api/endpoints', () => ({
+  driftAlertsApi: {
+    settings: (id: string) => settingsMock(id),
+    saveSettings: (id: string, body: unknown) => saveMock(id, body),
+    checkNow: (id: string) => checkMock(id),
+    list: (id: string, params: unknown) => listMock(id, params),
+    listForWorkspace: (id: string, params: unknown) => listWsMock(id, params),
+    acknowledge: (id: string) => ackMock(id),
+  },
+}));
+
+function wrap(ui: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+}
+
+const SETTINGS: DriftSettings = {
+  deployment_id: 'd-1',
+  deployment_label: 'churn-prod',
+  external: false,
+  schedule_id: null,
+  enabled: false,
+  interval_seconds: null,
+  cron: null,
+  psi_threshold: 0.2,
+  default_psi_threshold: 0.2,
+  feature_thresholds: {},
+  min_rows: 100,
+  last_run_at: null,
+  last_status: null,
+  last_error: null,
+  latest_report_at: null,
+  features: [{ name: 'age', psi: 0.4 }],
+};
+
+const ALERT: DriftAlert = {
+  id: 'a-1',
+  workspace_id: 'w-1',
+  deployment_id: 'd-1',
+  deployment_label: 'prod-eu',
+  drift_report_id: 'r-1',
+  status: 'open',
+  psi_threshold: 0.2,
+  breached_features: [{ feature: 'age', psi: 0.41, threshold: 0.2 }],
+  max_psi: 0.41,
+  occurrences: 3,
+  first_seen_at: '2026-11-10T00:00:00Z',
+  last_seen_at: '2026-11-11T00:00:00Z',
+  acknowledged_at: null,
+  acknowledged_by: null,
+  resolved_at: null,
+  notifications: { webhook: 'queued', email: 'not_configured' },
+  created_at: '2026-11-10T00:00:00Z',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  settingsMock.mockResolvedValue(SETTINGS);
+  listMock.mockResolvedValue({ items: [], total: 0 });
+});
+
+describe('<DriftAlertsPanel>', () => {
+  it('saves the threshold, frequency and a per-feature override', async () => {
+    saveMock.mockResolvedValue({ ...SETTINGS, schedule_id: 's-1', enabled: true });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+
+    const threshold = await screen.findByLabelText(/PSI threshold/i);
+    await user.clear(threshold);
+    await user.type(threshold, '0.25');
+    await user.selectOptions(screen.getByLabelText('Check frequency'), String(6 * 3600));
+    await user.click(screen.getByRole('button', { name: /add override/i }));
+    await user.type(screen.getByLabelText('Override 1 feature'), 'age');
+    const ov = screen.getByLabelText('Override 1 threshold');
+    await user.clear(ov);
+    await user.type(ov, '0.5');
+    await user.click(screen.getByRole('button', { name: /save thresholds/i }));
+
+    await waitFor(() =>
+      expect(saveMock).toHaveBeenCalledWith('d-1', {
+        enabled: true,
+        psi_threshold: 0.25,
+        feature_thresholds: { age: 0.5 },
+        interval_seconds: 6 * 3600,
+      }),
+    );
+  });
+
+  it('rejects a non-positive threshold without calling the API', async () => {
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    const threshold = await screen.findByLabelText(/PSI threshold/i);
+    await user.clear(threshold);
+    await user.type(threshold, '0');
+    await user.click(screen.getByRole('button', { name: /save thresholds/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/greater than 0/i);
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it('reports a check that lacks data', async () => {
+    checkMock.mockResolvedValue({
+      report: null,
+      alert: null,
+      message: 'Not enough logged predictions yet (need 100).',
+    });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    await user.click(await screen.findByRole('button', { name: /check now/i }));
+    expect(await screen.findByText(/need 100/i)).toBeInTheDocument();
+  });
+
+  it('shows the empty state when there are no alerts', async () => {
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    expect(await screen.findByText('No drift alerts')).toBeInTheDocument();
+  });
+});
+
+describe('<DriftAlertList>', () => {
+  it('lists workspace alerts with breached features and acknowledges one', async () => {
+    listWsMock.mockResolvedValue({ items: [ALERT], total: 1 });
+    ackMock.mockResolvedValue({ ...ALERT, status: 'acknowledged' });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertList workspaceId="w-1" />));
+
+    const row = (await screen.findByText('prod-eu')).closest('li')!;
+    expect(within(row).getByText('Open')).toBeInTheDocument();
+    expect(within(row).getByText(/age 0\.410 > 0\.2/)).toBeInTheDocument();
+    expect(within(row).getByText(/Seen 3 times/)).toBeInTheDocument();
+    expect(within(row).getByText(/Email not configured/)).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: /acknowledge/i }));
+    await waitFor(() => expect(ackMock).toHaveBeenCalledWith('a-1'));
+    expect(listWsMock).toHaveBeenCalledWith('w-1', { status: undefined, limit: 20, offset: 0 });
+  });
+
+  it('filters by status', async () => {
+    listWsMock.mockResolvedValue({ items: [], total: 0 });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertList workspaceId="w-1" />));
+    await screen.findByText('No drift alerts');
+    await user.selectOptions(screen.getByLabelText(/filter alerts/i), 'resolved');
+    await waitFor(() =>
+      expect(listWsMock).toHaveBeenLastCalledWith('w-1', {
+        status: 'resolved',
+        limit: 20,
+        offset: 0,
+      }),
+    );
+    expect(await screen.findByText('No alerts with this status')).toBeInTheDocument();
+  });
+});
