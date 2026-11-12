@@ -86,7 +86,8 @@ export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCard
   // classic black-screen footgun).
   const items = useMemo(() => trials.data?.items ?? [], [trials.data?.items]);
   const selectableItems = useMemo(
-    () => items.filter((t) => t.has_artifact !== false),
+    // The baseline (dummy) reference trial is never an ensemble member.
+    () => items.filter((t) => t.has_artifact !== false && !t.is_baseline),
     [items],
   );
   const selectedIds = useMemo(
@@ -300,6 +301,7 @@ interface TrialItem {
   rank: number | null;
   metrics: Record<string, number | string>;
   is_best: boolean;
+  is_baseline?: boolean;
   fitted_pipeline_id: string | null;
   has_artifact?: boolean;
   kind?: TrialKind;
@@ -452,16 +454,24 @@ function TrialsTable({
                       className="cursor-pointer accent-accent-500"
                       checked={selected.has(t.id)}
                       onChange={() => onToggle(t.id)}
-                      disabled={t.has_artifact === false}
+                      disabled={t.has_artifact === false || !!t.is_baseline}
                       title={
-                        t.has_artifact === false
-                          ? 'No stored pipeline — cannot use as a blend/stack source'
-                          : 'Select for blend / stack'
+                        t.is_baseline
+                          ? 'Baseline reference model — not a blend/stack source'
+                          : t.has_artifact === false
+                            ? 'No stored pipeline — cannot use as a blend/stack source'
+                            : 'Select for blend / stack'
                       }
                     />
                   </td>
                   <td className="px-4 py-2.5 text-ink-500 tabular-nums">
-                    {t.rank}
+                    {t.is_baseline ? (
+                      <span className="pill-neutral" title="Dummy reference model, never ranked">
+                        Baseline
+                      </span>
+                    ) : (
+                      t.rank
+                    )}
                     {t.is_best && (
                       <span className="ml-1 text-warn-500" title="Best">
                         ★
