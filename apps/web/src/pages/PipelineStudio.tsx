@@ -40,6 +40,7 @@ import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { TrainingChip } from '@/components/TrainingChip';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
+import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
@@ -224,6 +225,18 @@ export function PipelineStudio() {
     }
     setSteps((prev) => [...prev, step]);
     setSelectedBlockId(step.id);
+  }
+
+  // ── LLM pipeline assistant ───────────────────────────────────────
+  //
+  // Accepting only replaces the local edit state; the user still Saves (new
+  // version) and Executes. The LLM never persists or runs anything.
+
+  function handleApplySuggestion(next: { steps: PipelineSpecStep[]; modelSelection: ModelSelection }) {
+    setSteps(next.steps);
+    setModelSelection(next.modelSelection);
+    setSelectedBlockId(null);
+    setValidation(null);
   }
 
   // ── Save / Validate / Execute ────────────────────────────────────
@@ -542,6 +555,17 @@ export function PipelineStudio() {
         />
 
         <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
+        <PipelineAssistantPanel
+          className="mb-3"
+          workspaceId={wsId}
+          pipelineSpecId={spec.data.id}
+          steps={steps}
+          modelSelection={modelSelection}
+          catalogById={catalogById}
+          models={models.data ?? []}
+          onApply={handleApplySuggestion}
+          disabled={save.isPending}
+        />
         <RecommendationsPanel
           className="mb-3"
           dataSourceId={dataSourceId}
