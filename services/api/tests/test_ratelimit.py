@@ -147,3 +147,137 @@ def test_limiter_unit():
     assert lim.hit("k", 2, 10) == 0
     lim.reset()
     assert lim.hit("k", 1, 10) == 0
+
+
+# --- in-memory bounds -------------------------------------------------------
+
+
+def test_memory_keys_evicted_after_window():
+    clock = Clock()
+    lim = RateLimiter(clock=clock)
+    for i in range(300):
+        lim.hit(f"k{i}", 5, 10)
+    assert len(lim._hits) == 300
+    clock.t += 11
+    for _ in range(RateLimiter._SWEEP_EVERY):  # triggers a sweep
+        lim.hit("live", 1000, 10)
+    assert set(lim._hits) == {"live"}
+
+
+def test_memory_key_cap_holds():
+    lim = RateLimiter(clock=Clock(), max_keys=50)
+    for i in range(500):
+        lim.hit(f"k{i}", 5, 3600)
+    assert len(lim._hits) == 50
+    assert "k499" in lim._hits
+    assert "k0" not in lim._hits
+
+
+# --- forwarded-for parsing --------------------------------------------------
+
+
+class _Req:
+    def __init__(self, xff: str | None, peer: str = "10.0.0.1") -> None:
+        self.headers = {"x-forwarded-for": xff} if xff is not None else {}
+        self.client = type("C", (), {"host": peer})()
+
+
+class _Cfg:
+    def __init__(self, trust: bool = True, hops: int = 1) -> None:
+        self.trust_forwarded_for = trust
+        self.forwarded_for_hops = hops
+
+
+def test_client_ip_hops_two_and_spoof():
+    from pycaret_server.ratelimit import client_ip
+
+    cfg = _Cfg(hops=2)
+    assert client_ip(_Req("1.1.1.1, 10.1.1.1"), cfg) == "1.1.1.1"
+    # Client-prepended entries do not change the selected one.
+    assert client_ip(_Req("6.6.6.6, 1.1.1.1, 10.1.1.1"), cfg) == "1.1.1.1"
+
+
+def test_client_ip_short_header_and_garbage_fall_back_to_peer():
+    from pycaret_server.ratelimit import client_ip
+
+    assert client_ip(_Req("1.1.1.1"), _Cfg(hops=2)) == "10.0.0.1"
+    assert client_ip(_Req(None), _Cfg(hops=1)) == "10.0.0.1"
+    assert client_ip(_Req("not-an-ip"), _Cfg(hops=1)) == "10.0.0.1"
+    assert client_ip(_Req("1.1.1.1, <script>"), _Cfg(hops=1)) == "10.0.0.1"
+    assert client_ip(_Req("1.1.1.1"), _Cfg(trust=False)) == "10.0.0.1"
+
+
+def test_client_ip_ipv6_collapsed_to_64():
+    from pycaret_server.ratelimit import client_ip
+
+    a = client_ip(_Req("2001:db8:1:2::1"), _Cfg())
+    b = client_ip(_Req("2001:db8:1:2:ffff::9"), _Cfg())
+    assert a == b == "2001:db8:1:2::/64"
+
+
+# --- redis path -------------------------------------------------------------
+
+
+class FakeRedis:
+    """Mimics the sliding-window Lua script's semantics for ``eval``."""
+
+    def __init__(self) -> None:
+        self.sets: dict[str, list[float]] = {}
+        self.calls: list[tuple] = []
+
+    def eval(self, script, numkeys, key, now, window, limit, member):
+        self.calls.append((numkeys, key, now, window, limit))
+        hits = [t for t in self.sets.get(key, []) if t > now - window]
+        if len(hits) >= limit:
+            self.sets[key] = hits
+            return str(min(hits)).encode()  # redis returns bytes
+        hits.append(now)
+        self.sets[key] = hits
+        return None
+
+
+class BrokenRedis:
+    def __init__(self) -> None:
+        self.n = 0
+
+    def eval(self, *a, **kw):
+        self.n += 1
+        raise ConnectionError("down")
+
+
+def test_redis_allow_deny_retry_after_and_hashed_key():
+    clock = Clock()
+    fake = FakeRedis()
+    lim = RateLimiter(clock=clock, redis_client=fake)
+    assert lim.hit("login:email:victim@example.com", 2, 60) == 0
+    clock.t += 10
+    assert lim.hit("login:email:victim@example.com", 2, 60) == 0
+    assert lim.hit("login:email:victim@example.com", 2, 60) == 50  # oldest at t0
+    numkeys, key, *_ = fake.calls[0]
+    assert numkeys == 1
+    assert key.startswith("pycaret:rl:") and "victim" not in key
+    assert not lim._hits  # memory untouched while redis is healthy
+    clock.t += 50
+    assert lim.hit("login:email:victim@example.com", 2, 60) == 0
+
+
+def test_redis_error_falls_back_to_memory_with_cooldown(caplog):
+    clock = Clock()
+    broken = BrokenRedis()
+    lim = RateLimiter(clock=clock, redis_client=broken)
+    with caplog.at_level("WARNING", logger="pycaret_server.ratelimit"):
+        assert lim.hit("k", 2, 60) == 0
+        assert lim.hit("k", 2, 60) == 0
+        assert lim.hit("k", 2, 60) > 0  # still limited, per process
+    assert broken.n == 1  # cooldown: redis not retried per request
+    assert len([r for r in caplog.records if "redis error" in r.message]) == 1
+    clock.t += RateLimiter._REDIS_COOLDOWN + 1
+    lim.hit("k", 2, 60)
+    assert broken.n == 2  # retried after cooldown, no extra log spam
+    assert len([r for r in caplog.records if "redis error" in r.message]) == 1
+
+
+def test_bad_redis_url_does_not_raise():
+    lim = RateLimiter(clock=Clock(), redis_url="not-a-url://x")
+    assert lim.hit("k", 1, 10) == 0
+    assert lim.hit("k", 1, 10) > 0

@@ -35,6 +35,8 @@ defaults: 5 per IP, 3 per email, 3600 seconds).
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import logging
 import math
 import time
@@ -65,25 +67,47 @@ return nil
 
 
 class RateLimiter:
-    """Sliding-window limiter; ``clock`` is injectable for tests."""
+    """Sliding-window limiter; ``clock`` is injectable for tests.
+
+    The in-memory store sweeps expired keys every ``_SWEEP_EVERY`` hits and
+    never holds more than ``max_keys`` keys (oldest-touched evicted first).
+    When Redis errors, calls fall back to the in-memory store for
+    ``_REDIS_COOLDOWN`` seconds (one warning per outage), so a Redis outage
+    degrades to per-process limiting instead of none and logins never wait on
+    repeated timeouts.
+    """
+
+    _SWEEP_EVERY = 256
+    _REDIS_COOLDOWN = 30.0
 
     def __init__(
         self,
         *,
-        clock: Callable[[], float] = time.time,
+        clock: Callable[[], float] | None = None,
         redis_url: str | None = None,
         redis_client: Any = None,
+        max_keys: int = 10_000,
     ) -> None:
-        self._clock = clock
-        self._hits: dict[str, deque[float]] = {}
+        self._mem_clock = clock or time.monotonic
+        self._redis_clock = clock or time.time
+        self._cooldown_clock = clock or time.monotonic
+        # key -> (hits, window); dict order = least recently touched first.
+        self._hits: dict[str, tuple[deque[float], float]] = {}
+        self._max_keys = max_keys
+        self._calls = 0
         self._lock = Lock()
         self._redis = redis_client
+        self._redis_down_until = 0.0
+        self._outage_logged = False
         if self._redis is None and redis_url:
-            import redis  # optional dependency; only for the redis backend
+            try:
+                import redis  # optional dependency; only for the redis backend
 
-            self._redis = redis.Redis.from_url(
-                redis_url, socket_timeout=2, socket_connect_timeout=2
-            )
+                self._redis = redis.Redis.from_url(
+                    redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
+                )
+            except Exception:  # noqa: BLE001 - bad URL / missing package
+                logger.warning("rate limiter: redis unavailable, using memory", exc_info=True)
 
     def reset(self) -> None:
         """Forget all in-memory counters (tests)."""
@@ -92,28 +116,56 @@ class RateLimiter:
 
     def hit(self, key: str, limit: int, window: float) -> int:
         """Record a hit; return 0 if allowed else seconds to wait (>= 1)."""
-        now = self._clock()
-        if self._redis is not None:
+        if self._redis is not None and self._cooldown_clock() >= self._redis_down_until:
             try:
-                oldest = self._redis.eval(
-                    _LUA, 1, f"pycaret:rl:{key}", now, window, limit, uuid.uuid4().hex
-                )
-            except Exception:  # noqa: BLE001 - fail open
-                logger.warning("rate limiter redis error; failing open", exc_info=True)
-                return 0
-            if oldest is None:
-                return 0
-            if isinstance(oldest, bytes):
-                oldest = oldest.decode()
-            return max(1, math.ceil(float(oldest) + window - now))
+                result = self._hit_redis(key, limit, window)
+            except Exception:  # noqa: BLE001 - degrade to memory
+                self._redis_down_until = self._cooldown_clock() + self._REDIS_COOLDOWN
+                if not self._outage_logged:
+                    self._outage_logged = True
+                    logger.warning("rate limiter: redis error, using memory", exc_info=True)
+            else:
+                if self._outage_logged:
+                    self._outage_logged = False
+                    logger.info("rate limiter: redis recovered")
+                return result
+        return self._hit_memory(key, limit, window)
+
+    def _hit_redis(self, key: str, limit: int, window: float) -> int:
+        now = self._redis_clock()
+        # Hash the subject so emails never appear in Redis key names.
+        rkey = "pycaret:rl:" + hashlib.sha256(key.encode()).hexdigest()
+        oldest = self._redis.eval(_LUA, 1, rkey, now, window, limit, uuid.uuid4().hex)
+        if oldest is None:
+            return 0
+        if isinstance(oldest, bytes):
+            oldest = oldest.decode()
+        return max(1, math.ceil(float(oldest) + window - now))
+
+    def _hit_memory(self, key: str, limit: int, window: float) -> int:
+        now = self._mem_clock()
         with self._lock:
-            q = self._hits.setdefault(key, deque())
+            self._calls += 1
+            if self._calls % self._SWEEP_EVERY == 0:
+                self._sweep(now)
+            entry = self._hits.pop(key, None)  # re-insert below = most recent
+            q = entry[0] if entry else deque()
             while q and q[0] <= now - window:
                 q.popleft()
+            retry = 0
             if len(q) >= limit:
-                return max(1, math.ceil(q[0] + window - now))
-            q.append(now)
-            return 0
+                retry = max(1, math.ceil(q[0] + window - now))
+            else:
+                q.append(now)
+            self._hits[key] = (q, window)
+            while len(self._hits) > self._max_keys:
+                self._hits.pop(next(iter(self._hits)))
+            return retry
+
+    def _sweep(self, now: float) -> None:
+        dead = [k for k, (q, w) in self._hits.items() if not q or q[-1] <= now - w]
+        for k in dead:
+            del self._hits[k]
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
@@ -132,17 +184,36 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def _normalize_ip(raw: str) -> str | None:
+    """Return a canonical key for ``raw`` (IPv6 collapsed to its /64) or None."""
+    try:
+        addr = ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False).network_address) + "/64"
+    return str(addr)
+
+
 def client_ip(request: Request, settings: Settings | None = None) -> str:
-    """Client address: socket peer, or forwarded-for only when trusted."""
+    """Client address: socket peer, or forwarded-for only when trusted.
+
+    With trust on, the entry ``forwarded_for_hops`` from the right is used. A
+    header with fewer entries, or a non-IP token, falls back to the socket
+    peer (the proxy's shared bucket) rather than anything client-controlled.
+    """
     settings = settings or get_settings()
     peer = request.client.host if request.client else "unknown"
+    peer_key = _normalize_ip(peer) or peer
     if not settings.trust_forwarded_for:
-        return peer
+        return peer_key
     parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
     hops = max(1, settings.forwarded_for_hops)
-    if len(parts) >= hops:
-        return parts[-hops]
-    return parts[0] if parts else peer
+    if len(parts) < hops:
+        return peer_key
+    return _normalize_ip(parts[-hops]) or peer_key
 
 
 def enforce_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> None:

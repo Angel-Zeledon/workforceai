@@ -114,15 +114,15 @@ class Settings(BaseSettings):
     # --- Rate limiting of public auth endpoints (Studio v2, Task 37) ---
     # Sliding window; Redis-backed when runs_backend == "redis", else in-memory.
     rate_limit_enabled: bool = True
-    rate_limit_login_ip: int = 10
-    rate_limit_login_email: int = 5
-    rate_limit_login_window_seconds: int = 60
-    rate_limit_signup_ip: int = 5
-    rate_limit_signup_window_seconds: int = 3600
+    rate_limit_login_ip: int = Field(10, ge=0)
+    rate_limit_login_email: int = Field(5, ge=0)
+    rate_limit_login_window_seconds: int = Field(60, ge=1)
+    rate_limit_signup_ip: int = Field(5, ge=0)
+    rate_limit_signup_window_seconds: int = Field(3600, ge=1)
     # Honour X-Forwarded-For only behind a trusted reverse proxy. The client IP
     # is the entry ``forwarded_for_hops`` from the right (the proxy appends it).
     trust_forwarded_for: bool = False
-    forwarded_for_hops: int = 1
+    forwarded_for_hops: int = Field(1, ge=1)
 
     # Worker identity. When running multiple workers, each picks a unique
     # id (defaults to a per-process uuid in the worker entrypoint) so the
