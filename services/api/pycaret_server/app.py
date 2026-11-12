@@ -30,6 +30,7 @@ from pycaret_server.api import (
     deployments,
     describe,
     drift,
+    ensembles,
     experiments,
     external_deployments,
     git_repos,
@@ -213,6 +214,8 @@ def create_app() -> FastAPI:
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
         use_case_templates.router,
+        # Studio v2 — Blend / Stack ensembles from the results screen.
+        ensembles.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

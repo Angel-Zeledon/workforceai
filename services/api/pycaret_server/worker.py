@@ -101,6 +101,16 @@ def _handle_trial(job: Job, session) -> None:
 register_handler("trial", _handle_trial)
 
 
+def _handle_ensemble(job: Job, session) -> None:
+    """Blend / Stack trial built from a finished run's trials (Task 31)."""
+    from pycaret_server.runs.ensembles import execute_ensemble_job
+
+    execute_ensemble_job(job.id)
+
+
+register_handler("ensemble", _handle_ensemble)
+
+
 def _handle_drift_check(job: Job, session) -> None:
     """Phase 9 + 10: evaluate alert rules for a workspace and deliver
     every fired one to its destination.

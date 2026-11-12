@@ -259,7 +259,6 @@ export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCard
         initialSelectedIds={selectedIds}
         nameOf={nameOf}
         primaryMetric={primaryMetric}
-        task={task ?? null}
       />
     </section>
   );

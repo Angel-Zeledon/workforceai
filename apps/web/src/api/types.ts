@@ -179,6 +179,39 @@ export interface Trial {
   updated_at: string | null;
 }
 
+// ─────────────────────────────────────────── Blend / Stack ensembles
+
+export type EnsembleKind = 'blend' | 'stack';
+
+/** `GET /runs/{id}/ensembles/options` — what the results screen may offer. */
+export interface EnsembleOptions {
+  supported: boolean;
+  /** Why ensembles are unavailable for the whole run (task / run status). */
+  reason: string | null;
+  task: string;
+  min_members: number;
+  max_members: number;
+  /** Classification: soft / hard voting. Regression: average. */
+  blend_methods: Array<{ id: string; label: string; description: string }>;
+  /** Stacking meta-learners (engine registry ids); first is the default. */
+  meta_learners: Array<{ id: string; name: string }>;
+  trials: Array<{
+    id: string;
+    eligible: boolean;
+    reason: string | null;
+    /** Classification only; null for other tasks. */
+    supports_proba: boolean | null;
+  }>;
+}
+
+/** Body of `POST /runs/{id}/ensembles`. */
+export interface EnsembleCreate {
+  kind: EnsembleKind;
+  trial_ids: string[];
+  method?: string;
+  meta_learner?: string;
+}
+
 // ─────────────────────────────────────────── Phase 4 data catalog
 
 export interface Secret {
