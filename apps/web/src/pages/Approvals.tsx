@@ -78,7 +78,10 @@ export function Approvals() {
             <button
               key={f || 'all'}
               type="button"
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                setPage(0);
+              }}
               className={`pill ${
                 filter === f
                   ? 'bg-accent-500 text-white'

@@ -163,13 +163,15 @@ export function RunResults() {
   const [pageRaw, setModelsPage] = useState(0);
   const modelsPage = clampPage(pageRaw, rows.length);
 
-  const toggleSort = (key: SortKey) =>
+  const toggleSort = (key: SortKey) => {
+    setModelsPage(0);
     setSort((s) => {
       if (s?.key === key) return { key, desc: !s.desc };
       // First click: best-first for metrics, smallest-first for time/size.
       const desc = key.startsWith('__') ? false : !isLowerBetter(key, cards);
       return { key, desc };
     });
+  };
 
   const toggleExpanded = (id: string) =>
     setExpanded((prev) => {
