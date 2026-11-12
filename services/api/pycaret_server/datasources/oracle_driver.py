@@ -25,9 +25,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources._sql_common import (
+    build_sql_url,
+    checked_name,
     columns_from_dataframe,
-    quote_userinfo,
+    make_engine,
     sample_rows_from_dataframe,
 )
 from pycaret_server.datasources.base import (
@@ -35,28 +38,32 @@ from pycaret_server.datasources.base import (
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
-def _build_url(config: dict[str, Any], secret_value: str | None) -> str:
+def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
     """Build the ``oracle+oracledb://`` SQLAlchemy URL.
 
-    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
-    since either can contain reserved characters (``@``, ``:``, ``/``,
-    ``%``, ...) that would otherwise corrupt the connection URL.
+    Built with :func:`build_sql_url` (``URL.create``): user and password
+    need no escaping, and host / database / port are validated so they
+    cannot inject a query string or connection options.
     """
-    host = config.get("host", "localhost")
-    port = config.get("port", 1521)
     raw_user = config.get("user")
     if not raw_user:
         raise DatasourceDriverError("oracle config missing 'user'")
-    user = quote_userinfo(raw_user)
-    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
     service_name = config.get("service_name")
     sid = config.get("sid")
+    parts: dict[str, Any] = {
+        "user": raw_user,
+        "password": secret_value,
+        "host": config.get("host", "localhost"),
+        "port": config.get("port", 1521),
+    }
     if service_name:
-        return f"oracle+oracledb://{user}{pw_part}@{host}:{port}/?service_name={service_name}"
+        svc = checked_name(service_name, "service name")
+        return build_sql_url("oracle+oracledb", **parts, query={"service_name": svc})
     if sid:
-        return f"oracle+oracledb://{user}{pw_part}@{host}:{port}/{sid}"
+        return build_sql_url("oracle+oracledb", **parts, database=checked_name(sid, "SID"))
     raise DatasourceDriverError("oracle config needs 'service_name' or 'sid'")
 
 
@@ -70,7 +77,7 @@ def _quote_ident(name: str) -> str:
 
 
 def _resolve_query(config: dict[str, Any]) -> str:
-    q = config.get("query")
+    q = resolve_user_query(config, "oracle")
     if q:
         return q
     table = config.get("table")
@@ -110,10 +117,10 @@ class OracleDriver(DatasourceDriver):
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         try:
-            eng = create_engine(_build_url(config, secret_value))
+            eng = make_engine(_build_url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1 FROM dual"))
             return True, None
@@ -121,10 +128,10 @@ class OracleDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         owner = _owner(config)
-        eng = create_engine(_build_url(config, secret_value))
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             rows = conn.execute(
                 text(
@@ -143,10 +150,24 @@ class OracleDriver(DatasourceDriver):
         sample_rows: int = 20,
     ) -> SchemaDescription:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
         query = _resolve_query(config)
+        if config.get("query"):
+            cols, rows, total = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "oracle",
+                query,
+                limit=int(sample_rows),
+                with_count=True,
+            )
+            qdf = sql_guard.frame_from_rows(cols, rows)
+            return SchemaDescription(
+                columns=columns_from_dataframe(qdf),
+                row_count=total,
+                byte_count=None,
+                sample_rows=sample_rows_from_dataframe(qdf),
+            )
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             df = pd.read_sql(_paginate(query, sample_rows), conn)
             count = pd.read_sql(f"SELECT COUNT(*) AS c FROM ({query}) src", conn)
@@ -164,8 +185,16 @@ class OracleDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(_build_url(config, secret_value))
+        if config.get("query"):
+            cols, rows, _ = sql_guard.run_guarded_query(
+                _build_url(config, secret_value),
+                "oracle",
+                _resolve_query(config),
+                limit=None,
+                with_count=False,
+            )
+            return sql_guard.frame_from_rows(cols, rows)
+        eng = make_engine(_build_url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)

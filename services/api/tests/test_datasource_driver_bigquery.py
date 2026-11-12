@@ -50,14 +50,16 @@ def test_resolve_query_builds_select_star():
 
 
 class _FakeQueryJob:
+    statement_type = "SELECT"
+
     def __init__(self, df: pd.DataFrame):
         self._df = df
 
     def to_dataframe(self):
         return self._df
 
-    def result(self):
-        return iter([])
+    def result(self, timeout=None):  # noqa: ARG002
+        return self
 
 
 class _FakeDataset:
@@ -76,8 +78,12 @@ class _FakeClient:
         self._datasets = datasets or []
         self._tables = tables or {}
         self.queries: list[str] = []
+        self.configs: list[dict] = []
 
-    def query(self, sql: str):
+    def query(self, sql: str, job_config=None):
+        self.configs.append(dict(job_config or {}))
+        if (job_config or {}).get("dry_run"):
+            return _FakeQueryJob(pd.DataFrame())
         self.queries.append(sql)
         for key, df in self._query_responses.items():
             if key in sql:
@@ -101,6 +107,7 @@ def fake_client(monkeypatch):
         tables={"proj.ds1": ["orders", "customers"]},
     )
     monkeypatch.setattr(bigquery_driver, "_client", lambda config, secret: client)
+    monkeypatch.setattr(bigquery_driver, "_job_config", lambda **kw: kw)
     return client
 
 
@@ -113,6 +120,94 @@ def test_read_full_runs_the_resolved_query(fake_client):
     assert list(df.columns) == ["id", "name"]
     assert len(df) == 3
     assert fake_client.queries == ["SELECT * FROM `proj.ds1.orders`"]
+    # Table mode takes the guarded path: dry run first, bytes cap on both jobs.
+    assert [c.get("dry_run", False) for c in fake_client.configs] == [True, False]
+    assert all(c["maximum_bytes_billed"] > 0 for c in fake_client.configs)
+
+
+def test_table_mode_introspect_is_dry_run_checked_and_capped(fake_client):
+    BigQueryDriver().introspect(
+        config={"project_id": "proj", "dataset": "ds1", "table": "orders"},
+        secret_value=None,
+        sample_rows=2,
+    )
+    assert [c.get("dry_run", False) for c in fake_client.configs] == [True, False, True, False]
+    assert all(c["maximum_bytes_billed"] > 0 for c in fake_client.configs)
+    assert all("_pc_src" in q for q in fake_client.queries)
+
+
+def test_table_mode_rejects_a_non_select_dry_run(monkeypatch):
+    from pycaret_server.datasources.sql_guard import QueryRejectedError
+
+    class _ScriptJob(_FakeQueryJob):
+        statement_type = "SCRIPT"
+
+    class _ScriptClient(_FakeClient):
+        def query(self, sql, job_config=None):
+            self.configs.append(dict(job_config or {}))
+            return _ScriptJob(pd.DataFrame())
+
+    client = _ScriptClient(query_responses={})
+    monkeypatch.setattr(bigquery_driver, "_client", lambda config, secret: client)
+    monkeypatch.setattr(bigquery_driver, "_job_config", lambda **kw: kw)
+    with pytest.raises(QueryRejectedError):
+        BigQueryDriver().read_full(
+            config={"project_id": "proj", "dataset": "ds1", "table": "orders"},
+            secret_value=None,
+        )
+    assert len(client.configs) == 1 and client.configs[0]["dry_run"] is True
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("table", "t`; DROP TABLE `p.d.x"),
+        ("table", "t`"),
+        ("table", "t.x"),
+        ("table", "t'x"),
+        ("table", 't"x'),
+        ("table", "t;x"),
+        ("table", "t\\x"),
+        ("table", "t\x00x"),
+        ("table", "t\nx"),
+        ("table", "   "),
+        ("table", "x" * 1025),
+        ("dataset", "d`; DROP TABLE `p.d.x"),
+        ("dataset", "d.x"),
+        ("dataset", "d-x"),
+        ("dataset", "d x"),
+        ("project_id", "p`; DROP TABLE `p.d.x"),
+        ("project_id", "Proj"),
+        ("project_id", "p.d"),
+        ("project_id", "p x"),
+    ],
+)
+def test_table_ref_rejects_identifiers_that_could_break_out(field, value):
+    cfg = {"project_id": "proj", "dataset": "ds", "table": "orders", field: value}
+    with pytest.raises(DatasourceDriverError):
+        _table_ref(cfg)
+
+
+@pytest.mark.parametrize(
+    ("project", "dataset", "table"),
+    [
+        ("my-project-123", "sales_2024", "orders"),
+        ("example.com:my-project", "ds", "orders"),
+        ("proj", "ds", "Ventas Año"),
+        ("proj", "ds", "daily-orders 2024"),
+        ("proj", "ds", "表_1"),
+    ],
+)
+def test_table_ref_accepts_valid_bigquery_names(project, dataset, table):
+    ref = _table_ref({"project_id": project, "dataset": dataset, "table": table})
+    assert ref == f"`{project}.{dataset}.{table}`"
+
+
+def test_list_tables_validates_project_and_dataset(fake_client):
+    with pytest.raises(DatasourceDriverError):
+        BigQueryDriver().list_tables(
+            config={"project_id": "proj", "dataset": "ds1/../x"}, secret_value=None
+        )
 
 
 def test_introspect_shapes_schema_description(fake_client):

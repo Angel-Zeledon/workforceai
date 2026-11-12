@@ -7,6 +7,12 @@ needs ``pyarrow`` under the hood — works out of the box). Like BigQuery,
 this doesn't go through SQLAlchemy; the connector owns the whole
 query → DataFrame path.
 
+User queries run as one statement (``num_statements=1``), with a
+statement timeout and a rolled-back transaction. Snowflake has no
+read-only session the server can force, so the connection's role must
+be read-only (least privilege): that is the only barrier against a
+user-defined function with side effects.
+
 Auth: password auth only for v1 (matching the single-secret-value model
 every other driver in this package uses) — ``secret_value`` is the
 Snowflake password. Key-pair / OAuth auth would need a richer secret
@@ -21,11 +27,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
@@ -43,20 +51,39 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
     for key in ("warehouse", "database", "schema", "role"):
         if config.get(key):
             kwargs[key] = config[key]
+    kwargs["login_timeout"] = sql_guard.connect_timeout_s()
+    kwargs["network_timeout"] = sql_guard.query_timeout_s()
+    # Reads only: nothing is ever committed (user queries are rolled back).
+    kwargs["autocommit"] = False
     return snowflake.connector.connect(**kwargs)
+
+
+def _run_user_sql(cur: Any, sql: str) -> None:
+    """Execute user SQL as exactly one statement with a client-side timeout.
+
+    ``num_statements=1`` makes the connector (``MULTI_STATEMENT_COUNT``)
+    reject a multi-statement string even if validation were bypassed.
+    """
+    cur.execute(sql, num_statements=1, timeout=sql_guard.query_timeout_s())
+
+
+def _rollback(conn: Any) -> None:
+    rb = getattr(conn, "rollback", None)
+    if callable(rb):
+        rb()
 
 
 def _quote_ident(name: str) -> str:
     """Quote a Snowflake identifier with double-quotes.
 
-    Refuses anything with an embedded double-quote or NUL byte."""
-    if '"' in name or "\x00" in name:
+    Refuses anything with an embedded double-quote or a control character."""
+    if '"' in name or any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
         raise DatasourceDriverError(f"invalid identifier {name!r}")
     return '"' + name + '"'
 
 
 def _resolve_query(config: dict[str, Any]) -> str:
-    q = config.get("query")
+    q = resolve_user_query(config, "snowflake")
     if q:
         return q
     table = config.get("table")
@@ -93,15 +120,17 @@ class SnowflakeDriver(DatasourceDriver):
         database = config.get("database")
         if not database:
             raise DatasourceDriverError("snowflake config missing 'database'")
+        # Quoted with the same checks as table names (no embedded '"'), before
+        # any connection is opened.
+        scope = (
+            f"{_quote_ident(str(database))}.{_quote_ident(str(config['schema']))}"
+            if config.get("schema")
+            else _quote_ident(str(database))
+        )
         conn = _connect(config, secret_value)
         try:
             cur = conn.cursor()
             try:
-                scope = (
-                    f'"{database}"."{config["schema"]}"'
-                    if config.get("schema")
-                    else f'"{database}"'
-                )
                 cur.execute(f"SHOW TABLES IN {scope}")
                 rows = cur.fetchall()
                 # SHOW TABLES columns: (created_on, name, database_name,
@@ -132,6 +161,25 @@ class SnowflakeDriver(DatasourceDriver):
             query = _resolve_query(config)
             cur = conn.cursor()
             try:
+                if config.get("query"):
+                    try:
+                        for stmt in sql_guard.session_guard_statements("snowflake"):
+                            cur.execute(stmt)
+                        _run_user_sql(
+                            cur, sql_guard.limited_select("snowflake", query, int(sample_rows))
+                        )
+                        df = cur.fetch_pandas_all()
+                        _rollback(conn)
+                        _run_user_sql(cur, sql_guard.counted_select("snowflake", query))
+                        count_row = cur.fetchone()
+                    finally:
+                        _rollback(conn)
+                    return SchemaDescription(
+                        columns=columns_from_dataframe(df),
+                        row_count=int(count_row[0]) if count_row else None,
+                        byte_count=None,
+                        sample_rows=sample_rows_from_dataframe(df),
+                    )
                 cur.execute(f"{query} LIMIT {int(sample_rows)}")
                 df = cur.fetch_pandas_all()
                 cur.execute(f"SELECT COUNT(*) AS c FROM ({query})")
@@ -158,6 +206,18 @@ class SnowflakeDriver(DatasourceDriver):
         try:
             cur = conn.cursor()
             try:
+                if config.get("query"):
+                    query = _resolve_query(config)
+                    cap = sql_guard.max_rows()
+                    try:
+                        for stmt in sql_guard.session_guard_statements("snowflake"):
+                            cur.execute(stmt)
+                        _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
+                        df = cur.fetch_pandas_all()
+                    finally:
+                        _rollback(conn)
+                    sql_guard.check_row_cap(len(df), cap)
+                    return df
                 cur.execute(_resolve_query(config))
                 return cur.fetch_pandas_all()
             finally:

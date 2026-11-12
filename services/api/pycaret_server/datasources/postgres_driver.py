@@ -16,35 +16,40 @@ from __future__ import annotations
 
 from typing import Any
 
-from pycaret_server.datasources._sql_common import quote_userinfo
+from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import build_sql_url, make_engine
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
     SchemaDescription,
 )
+from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
 def _build_url(
     config: dict[str, Any], secret_value: str | None, *, default_port: int = 5432
-) -> str:
+) -> Any:
     """Build the ``postgresql+psycopg://`` SQLAlchemy URL.
 
     ``default_port`` lets :class:`~pycaret_server.datasources.redshift_driver.RedshiftDriver`
     reuse this exact function at 5439 instead of duplicating the driver —
     Redshift speaks the Postgres wire protocol for ordinary SQL.
 
-    ``user``/``secret_value`` are URL-encoded via ``quote_userinfo``
-    since either can contain reserved characters (``@``, ``:``, ``/``,
-    ``%``, ...) that would otherwise corrupt the connection URL.
+    Built with :func:`build_sql_url` (``URL.create``): user and password
+    need no escaping, and host / database / port are validated so they
+    cannot inject a query string or connection options.
     """
-    host = config.get("host", "localhost")
-    port = config.get("port", default_port)
     db = config.get("database")
-    user = quote_userinfo(config.get("user", "postgres"))
     if not db:
         raise DatasourceDriverError("postgres config missing 'database'")
-    pw_part = f":{quote_userinfo(secret_value)}" if secret_value else ""
-    return f"postgresql+psycopg://{user}{pw_part}@{host}:{port}/{db}"
+    return build_sql_url(
+        "postgresql+psycopg",
+        user=config.get("user", "postgres"),
+        password=secret_value,
+        host=config.get("host", "localhost"),
+        port=config.get("port", default_port),
+        database=db,
+    )
 
 
 def _quote_ident(name: str) -> str:
@@ -63,7 +68,7 @@ def _resolve_query(config: dict[str, Any]) -> str:
     ``SELECT * FROM "schema"."table"`` from the table fields. Names are
     quoted to dodge keyword collisions; embedded quotes are refused.
     """
-    q = config.get("query")
+    q = resolve_user_query(config, "postgres")
     if q:
         return q
     table = config.get("table")
@@ -82,16 +87,16 @@ class PostgresDriver(DatasourceDriver):
     # with Postgres so it reuses this whole class rather than duplicating it.
     DEFAULT_PORT: int = 5432
 
-    def _url(self, config: dict[str, Any], secret_value: str | None) -> str:
+    def _url(self, config: dict[str, Any], secret_value: str | None) -> Any:
         return _build_url(config, secret_value, default_port=self.DEFAULT_PORT)
 
     def test_connection(
         self, *, config: dict[str, Any], secret_value: str | None
     ) -> tuple[bool, str | None]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
         try:
-            eng = create_engine(self._url(config, secret_value))
+            eng = make_engine(self._url(config, secret_value))
             with eng.connect() as conn:
                 conn.execute(text("SELECT 1"))
             return True, None
@@ -99,9 +104,9 @@ class PostgresDriver(DatasourceDriver):
             return False, f"{type(exc).__name__}: {exc}"
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
-        from sqlalchemy import create_engine, text
+        from sqlalchemy import text
 
-        eng = create_engine(self._url(config, secret_value))
+        eng = make_engine(self._url(config, secret_value))
         schema = config.get("schema") or "public"
         with eng.connect() as conn:
             rows = conn.execute(
@@ -123,10 +128,11 @@ class PostgresDriver(DatasourceDriver):
         sample_rows: int = 20,
     ) -> SchemaDescription:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(self._url(config, secret_value))
         query = _resolve_query(config)
+        if config.get("query"):
+            return self._introspect_query(config, secret_value, query, sample_rows)
+        eng = make_engine(self._url(config, secret_value))
         # LIMIT only the sample; row_count is a separate cheap query.
         with eng.connect() as conn:
             df = pd.read_sql(f"{query} LIMIT {int(sample_rows)}", conn)
@@ -154,6 +160,46 @@ class PostgresDriver(DatasourceDriver):
             ],
         )
 
+    def _dialect(self) -> str:
+        return self.kind
+
+    def _introspect_query(
+        self,
+        config: dict[str, Any],
+        secret_value: str | None,
+        query: str,
+        sample_rows: int,
+    ) -> SchemaDescription:
+        """Introspect a user-written query under the read-only / limit guards."""
+        cols, rows, total = sql_guard.run_guarded_query(
+            self._url(config, secret_value),
+            self._dialect(),
+            query,
+            limit=int(sample_rows),
+            with_count=True,
+        )
+        df = sql_guard.frame_from_rows(cols, rows)
+        columns = []
+        for col in df.columns:
+            s = df[col]
+            sample = s.dropna().iloc[0] if s.dropna().shape[0] else None
+            columns.append(
+                {
+                    "name": str(col),
+                    "dtype": str(s.dtype),
+                    "nullable": True,
+                    "sample": _jsonable(sample),
+                }
+            )
+        return SchemaDescription(
+            columns=columns,
+            row_count=total,
+            byte_count=None,
+            sample_rows=[
+                {k: _jsonable(v) for k, v in row.items()} for row in df.to_dict(orient="records")
+            ],
+        )
+
     def read_full(
         self,
         *,
@@ -161,9 +207,17 @@ class PostgresDriver(DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         import pandas as pd
-        from sqlalchemy import create_engine
 
-        eng = create_engine(self._url(config, secret_value))
+        if config.get("query"):
+            cols, rows, _ = sql_guard.run_guarded_query(
+                self._url(config, secret_value),
+                self._dialect(),
+                _resolve_query(config),
+                limit=None,
+                with_count=False,
+            )
+            return sql_guard.frame_from_rows(cols, rows)
+        eng = make_engine(self._url(config, secret_value))
         with eng.connect() as conn:
             return pd.read_sql(_resolve_query(config), conn)
 

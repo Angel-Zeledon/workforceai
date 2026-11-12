@@ -15,6 +15,7 @@ import { Camera, RefreshCw } from 'lucide-react';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 
@@ -77,7 +78,7 @@ export function Datasets() {
       {refresh.error && (
         <Card>
           <p className="text-sm text-red-600 dark:text-red-400">
-            Refresh failed: {(refresh.error as Error).message}
+            Refresh failed: {errorMessage(refresh.error)}
           </p>
         </Card>
       )}

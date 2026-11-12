@@ -25,6 +25,8 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
+from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.mysql_driver import MySQLDriver, _build_url
 
 
@@ -33,12 +35,12 @@ def test_build_url_with_password():
         {"host": "db.internal", "port": 3306, "database": "orders", "user": "app"},
         "s3cret",
     )
-    assert url == "mysql+pymysql://app:s3cret@db.internal:3306/orders"
+    assert render_url(url) == "mysql+pymysql://app:s3cret@db.internal:3306/orders"
 
 
 def test_build_url_defaults_port_and_user():
     url = _build_url({"database": "orders"}, None)
-    assert url == "mysql+pymysql://root@localhost:3306/orders"
+    assert render_url(url) == "mysql+pymysql://root@localhost:3306/orders"
 
 
 def test_build_url_encodes_reserved_characters_in_password():
@@ -158,6 +160,14 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
         conn.exec_driver_sql("CREATE TABLE t (id INTEGER, name TEXT)")
         conn.exec_driver_sql("INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, NULL)")
     monkeypatch.setattr(sqlalchemy, "create_engine", lambda *_a, **_kw: sqlite_engine)
+
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
 
     driver = MySQLDriver()
     config = {"database": "orders", "query": "SELECT * FROM t"}

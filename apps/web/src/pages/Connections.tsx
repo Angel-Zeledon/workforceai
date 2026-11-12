@@ -10,81 +10,21 @@
  * pull them from a `/connections/schema/{kind}` endpoint instead.
  */
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
+import { errorMessage } from '@/api/client';
 import { connectionsApi, secretsApi } from '@/api/endpoints';
+import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
+import {
+  buildConnectionConfig,
+  kindLabel,
+  secretKindFor,
+  useMaturity,
+} from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
-
-type ConfigField = {
-  key: string;
-  label: string;
-  placeholder?: string;
-  type?: 'text' | 'number';
-};
-
-const KIND_SCHEMAS: Record<string, ConfigField[]> = {
-  postgres: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '5432', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'pycaret' },
-    { key: 'schema', label: 'Schema (default: public)', placeholder: 'public' },
-  ],
-  mysql: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '3306', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'root' },
-  ],
-  sqlserver: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '1433', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'sa' },
-  ],
-  http: [
-    { key: 'url', label: 'URL', placeholder: 'https://api.example.com/items' },
-    { key: 'records_path', label: 'Records path', placeholder: 'data.items' },
-  ],
-  // CSV uploads don't need a connection — they're DataSources directly.
-  csv_upload: [
-    { key: 'path', label: 'URI', placeholder: 'file:///path/to.csv' },
-  ],
-};
-
-const KIND_OPTIONS = [
-  { value: 'postgres', label: 'PostgreSQL' },
-  { value: 'mysql', label: 'MySQL' },
-  { value: 'sqlserver', label: 'SQL Server' },
-  { value: 'http', label: 'HTTP JSON API' },
-  { value: 'csv_upload', label: 'CSV file (URI)' },
-];
-
-/** Pill shown next to connector kinds that have not been proven against the
- *  real service. Renders nothing for stable kinds. */
-export function MaturityBadge({ maturity }: { maturity?: string }) {
-  if (maturity !== 'experimental') return null;
-  return (
-    <span
-      className="pill-warn"
-      title="Implemented but not yet verified against the real service"
-    >
-      Experimental
-    </span>
-  );
-}
-
-function useMaturity(): (kind: string) => string | undefined {
-  const kinds = useQuery({
-    queryKey: ['datasource-kinds'],
-    queryFn: () => connectionsApi.kinds(),
-    staleTime: Infinity,
-  });
-  return (kind) => kinds.data?.catalogue.find((c) => c.kind === kind)?.maturity;
-}
 
 export function Connections() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -322,7 +262,7 @@ function BrowseTablesDialog({
         )}
         {tables.error && (
           <div className="text-sm text-danger-600">
-            {(tables.error as Error).message}
+            {errorMessage(tables.error)}
           </div>
         )}
         {tables.data && tables.data.tables.length === 0 && (
@@ -395,7 +335,7 @@ function BrowseTablesDialog({
           </div>
         )}
         {register.error && (
-          <p className="error">{(register.error as Error).message}</p>
+          <p className="error">{errorMessage(register.error)}</p>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -418,6 +358,18 @@ function BrowseTablesDialog({
   );
 }
 
+const NEW_CONNECTION_KINDS = [
+  'postgres',
+  'mysql',
+  'sqlserver',
+  'oracle',
+  'redshift',
+  'snowflake',
+  'bigquery',
+  'http',
+  'csv_upload',
+];
+
 function NewConnectionDialog({
   open,
   wsId,
@@ -432,48 +384,44 @@ function NewConnectionDialog({
   const [name, setName] = useState('');
   const [kind, setKind] = useState('postgres');
   const maturityOf = useMaturity();
-  const [config, setConfig] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
-
-  const secrets = useQuery({
-    queryKey: ['secrets', wsId],
-    queryFn: () => secretsApi.list(wsId),
-    enabled: !!wsId && open,
-  });
-
-  const schema = KIND_SCHEMAS[kind] ?? [];
+  const [newPassword, setNewPassword] = useState('');
 
   const save = useMutation({
-    mutationFn: () => {
-      // Coerce numeric fields.
-      const cfg: Record<string, unknown> = {};
-      for (const f of schema) {
-        const raw = config[f.key];
-        if (raw === undefined || raw === '') continue;
-        cfg[f.key] = f.type === 'number' ? Number(raw) : raw;
+    mutationFn: async () => {
+      let sid = secretId;
+      let createdSecret: string | null = null;
+      if (!sid && newPassword) {
+        const secret = await secretsApi.create(wsId, {
+          name: `${name.trim()}-credentials`,
+          value: newPassword,
+          kind: secretKindFor(kind),
+        });
+        sid = secret.id;
+        createdSecret = secret.id;
       }
-      return connectionsApi.create(wsId, {
-        name: name.trim(),
-        kind,
-        config: cfg,
-        secret_id: secretId || undefined,
-      });
+      try {
+        return await connectionsApi.create(wsId, {
+          name: name.trim(),
+          kind,
+          config: buildConnectionConfig(kind, values),
+          secret_id: sid || undefined,
+        });
+      } catch (err) {
+        // Don't leave an orphan secret behind; a retry would stack duplicates.
+        if (createdSecret) await secretsApi.delete(wsId, createdSecret).catch(() => undefined);
+        throw err;
+      }
     },
     onSuccess: () => {
       setName('');
-      setConfig({});
+      setValues({});
       setSecretId('');
+      setNewPassword('');
       onSaved();
     },
   });
-
-  const dbSecrets = useMemo(
-    () =>
-      (secrets.data ?? []).filter(
-        (s) => kind !== 'postgres' || s.kind === 'db_password' || s.kind === 'opaque',
-      ),
-    [secrets.data, kind],
-  );
 
   return (
     <Dialog open={open} onClose={onClose} title="New connection" size="md">
@@ -495,57 +443,29 @@ function NewConnectionDialog({
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);
-              setConfig({});
+              setValues({});
             }}
           >
-            {KIND_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {NEW_CONNECTION_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {kindLabel(k)}
               </option>
             ))}
           </select>
           <MaturityBadge maturity={maturityOf(kind)} />
         </label>
-        {schema.map((f) => (
-          <label key={f.key} className="field">
-            <span className="muted small">{f.label}</span>
-            <input
-              className="input w-full"
-              type={f.type ?? 'text'}
-              placeholder={f.placeholder}
-              value={config[f.key] ?? ''}
-              onChange={(e) =>
-                setConfig((s) => ({ ...s, [f.key]: e.target.value }))
-              }
-            />
-          </label>
-        ))}
-        {kind === 'postgres' && (
-          <label className="field">
-            <span className="muted small">Password secret</span>
-            <select
-              className="input w-full"
-              value={secretId}
-              onChange={(e) => setSecretId(e.target.value)}
-            >
-              <option value="">— pick a secret —</option>
-              {dbSecrets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            {dbSecrets.length === 0 && (
-              <span className="muted small">
-                No secrets yet — create one under Secrets first.
-              </span>
-            )}
-          </label>
-        )}
+        <ConnectionFields
+          wsId={wsId}
+          kind={kind}
+          values={values}
+          onValuesChange={setValues}
+          secretId={secretId}
+          onSecretIdChange={setSecretId}
+          newPassword={newPassword}
+          onNewPasswordChange={setNewPassword}
+        />
         {save.error && (
-          <p className="text-xs text-danger-600">
-            {(save.error as Error).message}
-          </p>
+          <p className="text-xs text-danger-600">{errorMessage(save.error)}</p>
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>

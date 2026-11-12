@@ -14,7 +14,8 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
-from pycaret_server.datasources import mssql_driver
+from pycaret_server.datasources import mssql_driver, sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.mssql_driver import (
     SqlServerDriver,
     _build_url,
@@ -27,10 +28,10 @@ def test_build_url_encodes_driver_name_and_tls_flags():
         {"host": "sql.internal", "port": 1433, "database": "orders", "user": "app"},
         "s3cret",
     )
-    assert url.startswith("mssql+pyodbc://app:s3cret@sql.internal:1433/orders?")
-    assert "driver=ODBC+Driver+18+for+SQL+Server" in url
-    assert "Encrypt=yes" in url
-    assert "TrustServerCertificate=no" in url
+    assert render_url(url).startswith("mssql+pyodbc://app:s3cret@sql.internal:1433/orders?")
+    assert "driver=ODBC+Driver+18+for+SQL+Server" in render_url(url)
+    assert "Encrypt=yes" in render_url(url)
+    assert "TrustServerCertificate=no" in render_url(url)
 
 
 def test_build_url_custom_driver_and_tls_overrides():
@@ -43,9 +44,9 @@ def test_build_url_custom_driver_and_tls_overrides():
         },
         None,
     )
-    assert "driver=FreeTDS" in url
-    assert "Encrypt=no" in url
-    assert "TrustServerCertificate=yes" in url
+    assert "driver=FreeTDS" in render_url(url)
+    assert "Encrypt=no" in render_url(url)
+    assert "TrustServerCertificate=yes" in render_url(url)
 
 
 def test_build_url_encodes_reserved_characters_in_password():
@@ -164,6 +165,20 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # equivalent so this test can focus on DataFrame-shaping instead.
     monkeypatch.setattr(mssql_driver, "_inject_top", lambda q, n: f"{q} LIMIT {n}")
 
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
+    monkeypatch.setattr(
+        sql_guard, "limited_select", lambda _d, q, n: f"SELECT * FROM ({q}) AS _pc_src LIMIT {n}"
+    )
+    monkeypatch.setattr(
+        sql_guard, "counted_select", lambda _d, q: f"SELECT COUNT(*) AS c FROM ({q}) AS _pc_src"
+    )
+
     driver = SqlServerDriver()
     config = {"database": "orders", "query": "SELECT * FROM t"}
 
@@ -172,5 +187,6 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     assert len(df) == 2
 
     schema = driver.introspect(config=config, secret_value=None, sample_rows=1)
+    # The query runs as a derived table (SELECT TOP (n) * FROM (...)), so it has a count.
     assert schema.row_count == 2
     assert len(schema.sample_rows) == 1

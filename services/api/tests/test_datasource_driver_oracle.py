@@ -13,6 +13,8 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
+from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.oracle_driver import (
     OracleDriver,
     _build_url,
@@ -25,17 +27,17 @@ def test_build_url_service_name_form():
         {"host": "ora.internal", "port": 1521, "user": "app", "service_name": "ORCLPDB1"},
         "s3cret",
     )
-    assert url == "oracle+oracledb://app:s3cret@ora.internal:1521/?service_name=ORCLPDB1"
+    assert render_url(url) == "oracle+oracledb://app:s3cret@ora.internal:1521?service_name=ORCLPDB1"
 
 
 def test_build_url_sid_form():
     url = _build_url({"host": "ora.internal", "user": "app", "sid": "ORCL"}, None)
-    assert url == "oracle+oracledb://app@ora.internal:1521/ORCL"
+    assert render_url(url) == "oracle+oracledb://app@ora.internal:1521/ORCL"
 
 
 def test_build_url_service_name_wins_over_sid():
     url = _build_url({"user": "app", "service_name": "SVC", "sid": "SID"}, None)
-    assert "service_name=SVC" in url
+    assert "service_name=SVC" in render_url(url)
 
 
 def test_build_url_encodes_reserved_characters_in_password():
@@ -167,6 +169,16 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
     # — already covered by test_paginate_appends_fetch_first above); swap
     # in a LIMIT equivalent so this test can focus on DataFrame-shaping.
     monkeypatch.setattr(oracle_driver, "_paginate", lambda q, n: f"{q} LIMIT {n}")
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
+    monkeypatch.setattr(
+        sql_guard, "limited_select", lambda _d, q, n: f"SELECT * FROM ({q}) AS _pc_src LIMIT {n}"
+    )
 
     driver = OracleDriver()
     config = {"user": "app", "service_name": "ORCLPDB1", "query": "SELECT * FROM t"}

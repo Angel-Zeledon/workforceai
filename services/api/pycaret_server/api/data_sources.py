@@ -29,7 +29,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import pandas as pd
 from fastapi import (
@@ -486,6 +486,17 @@ def get_data_source(
     return _serialise(ds)
 
 
+def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
+    """Profiling re-runs a database source's SQL, so it needs the same role as
+    running SQL (refresh / preview); file sources only need membership."""
+    from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
+
+    if ds.kind in SQL_SOURCE_KINDS:
+        _require_sql_role(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
+
+
 @router.get("/data-sources/{data_source_id}/profile")
 def dataset_profile(
     data_source_id: str,
@@ -526,7 +537,7 @@ def dataset_profile(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    _require_profile_access(user, db, ds)
     sample_rows = max(1, min(sample_rows, 50))
     cfg = ds.config or {}
 
@@ -572,9 +583,10 @@ def dataset_profile(
     # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
-    from pycaret_server.api.connections import resolve_datasource_secret
+    from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
     from pycaret_server.datasources import get_driver
     from pycaret_server.datasources.base import DatasourceDriverError
+    from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
 
     with _PROFILE_CACHE_LOCK:
         cached = _PROFILE_CACHE.get(data_source_id)
@@ -586,22 +598,24 @@ def dataset_profile(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"no driver registered for data source kind {ds.kind!r}: {exc}",
+            f"no driver registered for data source kind {ds.kind!r}",
         ) from exc
     try:
         df = driver.read_full(
             config=dict(cfg),
             secret_value=resolve_datasource_secret(db, ds),
         )
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except DatasourceDriverError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            f"could not read {ds.kind} source: {exc}",
+            safe_driver_error(exc, f"read the {ds.kind} source"),
         ) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
-            f"unexpected error reading data source: {exc}",
+            safe_driver_error(exc, "read the data source"),
         ) from exc
     if df is None or getattr(df, "empty", False):
         raise HTTPException(

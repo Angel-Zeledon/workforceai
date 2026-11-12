@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { DatasetExploreModal } from './DatasetExploreModal';
 
 const profileMock = vi.fn();
@@ -85,5 +86,18 @@ describe('<DatasetExploreModal> fraction units', () => {
     renderModal();
     await waitFor(() => expect(screen.getAllByText('dense_col').length).toBeGreaterThan(0));
     expect(screen.queryAllByText('sparse')).toHaveLength(0);
+  });
+});
+
+describe('<DatasetExploreModal> errors', () => {
+  it("shows the server's error text, not the raw axios status message", async () => {
+    const detail = 'Profiling a database source needs the role that can run its SQL.';
+    const response = { status: 403, data: { detail } } as unknown as AxiosResponse;
+    profileMock.mockRejectedValue(
+      new AxiosError('Request failed with status code 403', 'ERR_BAD_REQUEST', undefined, undefined, response),
+    );
+    renderModal();
+    await waitFor(() => expect(screen.getByText(`Profile failed: ${detail}`)).toBeTruthy());
+    expect(screen.queryByText(/status code 403/)).toBeNull();
   });
 });

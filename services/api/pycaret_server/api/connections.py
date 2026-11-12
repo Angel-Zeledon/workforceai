@@ -12,19 +12,27 @@ Auth: every route is workspace-scoped and runs through
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.data_sources import invalidate_profile_cache
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import catalogue, get_driver, list_kinds
+from pycaret_server.datasources.sql_guard import (
+    MAX_QUERY_CHARS,
+    QueryRejectedError,
+    RowCapExceededError,
+    validate_readonly_query,
+)
 from pycaret_server.db import (
     Connection,
     Dataset,
@@ -40,6 +48,162 @@ router = APIRouter(tags=["data-catalog"])
 
 
 # ──────────────────────────────────────────────── secrets
+
+
+# --------------------------------------------------------------- guards
+
+# Workspace roles that may run SQL against a connection (test, browse,
+# preview, register). Connections were previously usable by any member;
+# running arbitrary SQL is stricter: workspace admins plus the roles that
+# build datasets. ``viewer`` and ``service_account`` are read-only.
+SQL_RUN_ROLES = ADMIN_ROLES | frozenset({"ml_engineer", "data_scientist", "member"})
+
+
+def _require_sql_role(user: Any, db: Session, workspace_id: str) -> None:
+    """403 unless the caller may run queries against workspace connections."""
+    m = _require_access(user, db, workspace_id)
+    if user.is_superuser:
+        return
+    if m is None or m.role not in SQL_RUN_ROLES:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "your workspace role cannot run queries against connections",
+        )
+
+
+_ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"password|authenticat|login failed|access denied|invalid user", re.I),
+        "Authentication failed. Check the user and password.",
+    ),
+    (
+        re.compile(r"timeout|timed out|cancel", re.I),
+        "The database took too long to respond.",
+    ),
+    (
+        re.compile(
+            r"refused|unreachable|could not translate|name or service|getaddrinfo|"
+            r"no route|could not connect|connection (?:reset|closed)|network",
+            re.I,
+        ),
+        "Could not reach the database server. Check the host and port.",
+    ),
+    (
+        re.compile(r"permission|privilege|not authorized|forbidden", re.I),
+        "The database user does not have permission to do that.",
+    ),
+    (
+        re.compile(
+            r"does not exist|unknown (?:database|table)|not found|no such|invalid object", re.I
+        ),
+        "The database, table or column was not found.",
+    ),
+    (
+        re.compile(
+            r"duplicate column|specified multiple times|column names in each|"
+            r"duplicate column names",
+            re.I,
+        ),
+        "The query returns two columns with the same name. Give each column a unique "
+        "alias (AS name), for example when joining tables that share a column.",
+    ),
+    (
+        re.compile(r"no column name was specified|must have a name|needs an alias", re.I),
+        "Every computed column needs a name. Add an alias (AS name) to each expression.",
+    ),
+    (
+        re.compile(r"order by clause is invalid", re.I),
+        "SQL Server does not allow ORDER BY here without TOP. Remove the ORDER BY.",
+    ),
+    (
+        re.compile(r"bytes billed|bytesBilledLimitExceeded", re.I),
+        "The query would scan more data than the server allows "
+        "(sql_bigquery_max_bytes_billed). Filter it or select fewer columns.",
+    ),
+    (
+        re.compile(r"syntax|invalid sql|parse|mismatched|ambiguous", re.I),
+        "The database rejected the query. Check the SQL syntax and column names.",
+    ),
+)
+
+
+def safe_driver_error(exc: BaseException | str, action: str) -> str:
+    """Client-safe message for a driver failure; the detail is logged.
+
+    Driver errors embed hosts, users and DSN fragments, so they never go
+    to the client verbatim. Messages written by this server
+    (:class:`QueryRejectedError`, :class:`RowCapExceededError`) are safe.
+    """
+    if isinstance(exc, (QueryRejectedError, RowCapExceededError)):
+        return str(exc)
+    raw = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
+    _log.warning("connection %s failed: %s", action, raw)
+    for pattern, message in _ERROR_PATTERNS:
+        if pattern.search(raw):
+            return message
+    return f"Could not {action}. See the server log for details."
+
+
+_safe_error = safe_driver_error
+
+# Connector kinds whose sources run SQL against a customer database.
+SQL_SOURCE_KINDS = frozenset(
+    {"postgres", "redshift", "mysql", "sqlserver", "oracle", "snowflake", "bigquery"}
+)
+
+
+def _check_query(query: str, kind: str) -> str:
+    """Validate user SQL; a bad query is a 422 with a plain-language reason."""
+    try:
+        return validate_readonly_query(query, dialect=kind)
+    except QueryRejectedError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+
+class _TargetPayload(BaseModel):
+    """A table or a SQL query (never both) on a connection."""
+
+    table: str | None = Field(default=None, max_length=512)
+    query: str | None = Field(default=None, max_length=MAX_QUERY_CHARS)
+
+    def check_exclusive(self) -> None:
+        has_table = bool((self.table or "").strip())
+        has_query = bool((self.query or "").strip())
+        if has_table and has_query:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "send either a table or a query, not both",
+            )
+        if not has_table and not has_query:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "a table or a query is required"
+            )
+
+
+class PreviewPayload(_TargetPayload):
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class FromConnectionPayload(_TargetPayload):
+    connection_id: str
+    name: str | None = Field(default=None, max_length=255)
+    description: str | None = None
+
+
+def _target_config(c: Connection, table: str | None, query: str | None) -> dict[str, Any]:
+    """Connection config plus the chosen target; never both table and query."""
+    config = dict(c.config or {})
+    config.pop("query", None)
+    config.pop("table", None)
+    if query:
+        config["query"] = _check_query(query, c.kind)
+    else:
+        tbl = str(table)
+        if "." in tbl:
+            config["schema"], config["table"] = tbl.split(".", 1)
+        else:
+            config["table"] = tbl
+    return config
 
 
 def _serialise_secret(s: Secret) -> dict:
@@ -205,7 +369,7 @@ def list_connection_tables(
     surfaces as 400 so the UI can show the driver's actual error
     message (e.g. "FATAL: password authentication failed").
     """
-    _require_access(user, db, workspace_id)
+    _require_sql_role(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
@@ -223,7 +387,7 @@ def list_connection_tables(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"could not list tables: {type(exc).__name__}: {exc}",
+            _safe_error(exc, "list tables"),
         ) from exc
     return {"connection_id": connection_id, "kind": c.kind, "tables": tables}
 
@@ -234,45 +398,31 @@ def list_connection_tables(
 )
 def register_datasource_from_connection(
     workspace_id: str,
-    payload: dict[str, Any],
+    payload: FromConnectionPayload,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Register a Connection table/object as a DataSource.
+    """Register a Connection table or SQL query as a DataSource.
 
-    Body: ``{connection_id, table, name?, description?}`` — ``name``
-    defaults to ``"<connection_name>:<table>"`` so each row reads
-    self-documentingly in the data-sources list.
+    Body: ``{connection_id, table | query, name?, description?}`` -- send
+    exactly one of ``table`` and ``query``. ``name`` defaults to
+    ``"<connection_name>:<table>"``.
 
-    The DataSource ``kind`` is taken from the Connection (e.g.
-    ``postgres``); its ``config`` carries the Connection's host/port/
-    database plus the table/query the user picked. Credentials stay
-    on the Connection's linked Secret — never copied here.
+    A ``query`` must be a single read-only SELECT (see
+    :func:`~pycaret_server.datasources.sql_guard.validate_readonly_query`);
+    anything else is a 422. The DataSource ``kind`` is taken from the
+    Connection and its ``config`` carries the Connection's params plus the
+    chosen table or query. Credentials stay on the Connection's linked
+    Secret -- never copied here.
     """
-    _require_access(user, db, workspace_id)
-    connection_id = payload.get("connection_id")
-    table = payload.get("table")
-    if not connection_id or not table:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "connection_id + table are required",
-        )
-    c = db.get(Connection, str(connection_id))
+    _require_sql_role(user, db, workspace_id)
+    payload.check_exclusive()
+    c = db.get(Connection, payload.connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
-    name = payload.get("name") or f"{c.name}:{table}"
-
-    # Build the DataSource config from the Connection's params + the
-    # picked table. For postgres, split the ``schema.table`` form
-    # back into separate fields so the driver doesn't need to parse.
-    config = dict(c.config or {})
-    if "." in str(table):
-        schema, tbl = str(table).split(".", 1)
-        config["schema"] = schema
-        config["table"] = tbl
-    else:
-        config["table"] = str(table)
+    config = _target_config(c, payload.table, payload.query)
     config["connection_id"] = c.id  # back-link so we can rotate creds
+    name = payload.name or f"{c.name}:{payload.table or 'query'}"
 
     from pycaret_server.db import DataSource
 
@@ -280,7 +430,7 @@ def register_datasource_from_connection(
         workspace_id=workspace_id,
         name=str(name),
         kind=c.kind,
-        description=payload.get("description"),
+        description=payload.description,
         config=config,
         created_by=user.id,
     )
@@ -298,6 +448,55 @@ def register_datasource_from_connection(
     }
 
 
+def _resolve_secret(db: Session, c: Connection) -> str | None:
+    if not c.secret_id:
+        return None
+    s = db.get(Secret, c.secret_id)
+    if s is None:
+        return None
+    try:
+        return decrypt(s.value_encrypted)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@router.post("/workspaces/{workspace_id}/connections/{connection_id}/preview")
+def preview_connection(
+    workspace_id: str,
+    connection_id: str,
+    payload: PreviewPayload,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Read the first rows of a table / SQL query without registering it.
+
+    Body: exactly one of ``table`` / ``query`` plus optional ``limit``
+    (1-50, default 10). A query is validated as read-only SELECT (422
+    otherwise) and runs wrapped in a row limit inside a read-only,
+    time-bounded session. Driver failures are 400 with a sanitised message.
+    """
+    _require_sql_role(user, db, workspace_id)
+    payload.check_exclusive()
+    c = db.get(Connection, connection_id)
+    if c is None or c.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    config = _target_config(c, payload.table, payload.query)
+    driver = get_driver(c.kind)
+    try:
+        desc = driver.introspect(
+            config=config, secret_value=_resolve_secret(db, c), sample_rows=payload.limit
+        )
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, _safe_error(exc, "preview")) from exc
+    return {
+        "columns": desc.columns,
+        "row_count": desc.row_count,
+        "sample_rows": (desc.sample_rows or [])[: payload.limit],
+    }
+
+
 @router.post("/workspaces/{workspace_id}/connections/{connection_id}/test")
 def test_connection(
     workspace_id: str,
@@ -305,26 +504,22 @@ def test_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Run the driver's ``test_connection`` and stamp the result on the row."""
-    _require_access(user, db, workspace_id)
+    """Run the driver's ``test_connection`` and stamp the result on the row.
+
+    The stored / returned error is sanitised; the driver detail is logged.
+    """
+    _require_sql_role(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
-    secret_value: str | None = None
-    if c.secret_id:
-        s = db.get(Secret, c.secret_id)
-        if s is not None:
-            try:
-                secret_value = decrypt(s.value_encrypted)
-            except Exception:  # noqa: BLE001
-                secret_value = None
     driver = get_driver(c.kind)
-    ok, err = driver.test_connection(config=c.config or {}, secret_value=secret_value)
+    ok, err = driver.test_connection(config=c.config or {}, secret_value=_resolve_secret(db, c))
+    safe_err = None if ok else _safe_error(err or "unknown error", "connect")
     c.last_tested_at = datetime.now(UTC)
     c.last_test_status = "ok" if ok else "error"
-    c.last_test_error = err
+    c.last_test_error = safe_err
     db.commit()
-    return {"ok": ok, "error": err}
+    return {"ok": ok, "error": safe_err}
 
 
 @router.delete(
@@ -414,7 +609,11 @@ def refresh_dataset(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    if ds.kind in SQL_SOURCE_KINDS:
+        # Refreshing re-runs the source's SQL against the customer database.
+        _require_sql_role(user, db, ds.workspace_id)
+    else:
+        _require_access(user, db, ds.workspace_id)
     # A refresh means "the source may have changed": drop the cached profile.
     invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)
@@ -424,10 +623,11 @@ def refresh_dataset(
             secret_value=resolve_datasource_secret(db, ds),
             sample_rows=20,
         )
+    except (QueryRejectedError, RowCapExceededError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"introspect failed: {type(exc).__name__}: {exc}",
+            status.HTTP_400_BAD_REQUEST, safe_driver_error(exc, "refresh the data source")
         ) from exc
     # Bump version.
     prior = db.scalar(

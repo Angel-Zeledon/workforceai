@@ -136,6 +136,16 @@ class Settings(BaseSettings):
     storage_access_key: str | None = None
     storage_secret_key: str | None = None
 
+    # --- Free-form SQL data sources ---
+    # Hard cap on rows a SQL-query data source may return when snapshotted.
+    sql_query_max_rows: int = 1_000_000
+    # Per-statement timeout applied to preview and snapshot SQL queries (seconds).
+    sql_query_timeout_seconds: int = 120
+    # Connection-setup timeout for preview / snapshot queries (seconds).
+    sql_connect_timeout_seconds: int = 10
+    # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
+    sql_bigquery_max_bytes_billed: int = 10 * 1024**3
+
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for
     # ``POST /deployments/{id}/batch`` (checked while streaming to disk).

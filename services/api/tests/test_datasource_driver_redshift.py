@@ -14,6 +14,8 @@ import pytest
 import sqlalchemy
 from sqlalchemy import create_engine as real_create_engine
 
+from pycaret_server.datasources import sql_guard
+from pycaret_server.datasources._sql_common import render_url
 from pycaret_server.datasources.postgres_driver import PostgresDriver
 from pycaret_server.datasources.redshift_driver import RedshiftDriver
 
@@ -29,13 +31,13 @@ def test_kind_and_default_port():
 def test_url_uses_redshift_default_port():
     driver = RedshiftDriver()
     url = driver._url({"database": "analytics", "user": "app"}, "pw")
-    assert url == "postgresql+psycopg://app:pw@localhost:5439/analytics"
+    assert render_url(url) == "postgresql+psycopg://app:pw@localhost:5439/analytics"
 
 
 def test_url_explicit_port_overrides_default():
     driver = RedshiftDriver()
     url = driver._url({"database": "analytics", "user": "app", "port": 5555}, "pw")
-    assert ":5555/" in url
+    assert ":5555/" in render_url(url)
 
 
 def test_real_dialect_parses_the_url():
@@ -96,6 +98,13 @@ def test_introspect_and_read_full_shape_the_dataframe(monkeypatch):
         conn.exec_driver_sql("CREATE TABLE t (id INTEGER, name TEXT)")
         conn.exec_driver_sql("INSERT INTO t VALUES (1, 'a'), (2, 'b'), (3, 'c')")
     monkeypatch.setattr(sqlalchemy, "create_engine", lambda *_a, **_kw: sqlite_engine)
+    # SQLite has no read-only transactions / session timeouts / extended protocol;
+    # those guards are asserted in test_sql_guard.py. Only DataFrame shaping matters here.
+    monkeypatch.setattr(sql_guard, "session_guard_statements", lambda _d: [])
+    monkeypatch.setattr(sql_guard, "prepare_raw_connection", lambda *_a: None)
+    monkeypatch.setattr(
+        sql_guard, "execute_single_statement", lambda cur, _d, sql: cur.execute(sql)
+    )
 
     driver = RedshiftDriver()
     config = {"database": "analytics", "query": "SELECT * FROM t"}

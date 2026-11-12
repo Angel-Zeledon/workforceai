@@ -222,3 +222,350 @@ def test_refresh_busts_the_remote_profile_cache(client: TestClient, monkeypatch)
     after = client.get(profile, headers=headers).json()
     assert calls["n"] == 2  # refresh dropped the cached entry
     assert after["shape"]["rows"] == 4
+
+
+class _FakeDriver:
+    """Records the config it was handed and returns a canned sample."""
+
+    kind = "fake"
+    last_config: dict | None = None
+    rows_returned = 100
+
+    def introspect(self, *, config, secret_value, sample_rows=20):
+        from pycaret_server.datasources.base import SchemaDescription
+
+        _FakeDriver.last_config = dict(config)
+        # A misbehaving driver returns more than asked; the route must cap it.
+        rows = [{"a": i} for i in range(self.rows_returned)]
+        return SchemaDescription(
+            columns=[{"name": "a", "dtype": "int64", "nullable": True, "sample": 0}],
+            row_count=100,
+            byte_count=None,
+            sample_rows=rows,
+        )
+
+
+def _setup_conn(client: TestClient, monkeypatch, kind: str = "postgres"):
+    from pycaret_server.api import connections as conn_mod
+
+    tokens = _bootstrap(client)
+    headers = _auth(tokens)
+    ws_id = _workspace_id(client, headers)
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections",
+        headers=headers,
+        json={"name": "pg", "kind": kind, "config": {"host": "h", "database": "d"}},
+    )
+    cid = r.json()["id"]
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _FakeDriver())
+    return headers, ws_id, cid
+
+
+def test_preview_and_register_by_query(client: TestClient, monkeypatch) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    base = f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview"
+
+    r = client.post(base, headers=headers, json={"table": "public.orders", "limit": 3})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["row_count"] == 100
+    assert len(body["sample_rows"]) == 3  # capped even if the driver over-returns
+    assert _FakeDriver.last_config["schema"] == "public"
+    assert _FakeDriver.last_config["table"] == "orders"
+    assert "query" not in _FakeDriver.last_config
+
+    r = client.post(base, headers=headers, json={"query": "SELECT 1"})
+    assert r.status_code == 200
+    assert _FakeDriver.last_config["query"] == "SELECT 1"
+    assert "table" not in _FakeDriver.last_config
+
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "query": "SELECT 1", "name": "q1"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["config"]["query"] == "SELECT 1"
+    assert "table" not in r.json()["config"]
+
+
+def test_table_pick_pops_stale_query_from_connection_config(
+    client: TestClient, monkeypatch
+) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    # A connection config that (wrongly) carries a query must not leak into a table source.
+    from pycaret_server.db import Connection
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        c = db.get(Connection, cid)
+        c.config = {**c.config, "query": "SELECT secret FROM t"}
+        db.commit()
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "table": "public.orders"},
+    )
+    assert r.status_code == 201, r.text
+    assert "query" not in r.json()["config"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT 1 -- LIMIT bypass",
+        "SELECT 1 /* c */",
+        "SELECT 1; DROP TABLE t",
+        "SELECT 1;",
+        "DELETE FROM t",
+        "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d",
+        "SELECT * INTO new_t FROM t",
+        "x" * 20_001,
+    ],
+)
+def test_unsafe_queries_are_rejected_422(client: TestClient, monkeypatch, query: str) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    _FakeDriver.last_config = None
+    for url, body in (
+        (f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview", {"query": query}),
+        (
+            f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+            {"connection_id": cid, "query": query},
+        ),
+    ):
+        r = client.post(url, headers=headers, json=body)
+        assert r.status_code == 422, (url, r.text)
+    assert _FakeDriver.last_config is None  # never reached the driver
+
+
+def test_table_and_query_together_is_422(client: TestClient, monkeypatch) -> None:
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    url = f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview"
+    r = client.post(url, headers=headers, json={"table": "t", "query": "SELECT 1"})
+    assert r.status_code == 422
+    assert "not both" in r.text
+    assert client.post(url, headers=headers, json={}).status_code == 422
+
+
+def test_driver_errors_are_sanitised(client: TestClient, monkeypatch) -> None:
+    from pycaret_server.api import connections as conn_mod
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+
+    class _Boom(_FakeDriver):
+        def introspect(self, **_kw):
+            raise RuntimeError(
+                'connection to server at "10.1.2.3", port 5432 failed: FATAL: password '
+                'authentication failed for user "svc_admin"'
+            )
+
+        def test_connection(self, **_kw):
+            return False, "OperationalError: could not translate host name db.internal.corp"
+
+        def list_tables(self, **_kw):
+            raise RuntimeError("dsn=postgresql://svc_admin:pw@10.1.2.3/db failed")
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Boom())
+    base = f"/api/v1/workspaces/{ws_id}/connections/{cid}"
+    for r in (
+        client.post(f"{base}/preview", headers=headers, json={"table": "t"}),
+        client.post(f"{base}/test", headers=headers),
+        client.get(f"{base}/tables", headers=headers),
+    ):
+        for leak in ("10.1.2.3", "svc_admin", "db.internal.corp", "postgresql://", "pw@"):
+            assert leak not in r.text
+    r = client.post(f"{base}/test", headers=headers)
+    assert r.json()["ok"] is False
+    assert "Could not reach" in r.json()["error"]
+    stored = client.get(f"/api/v1/workspaces/{ws_id}/connections", headers=headers).json()
+    assert "db.internal.corp" not in str(stored)
+
+
+def test_viewer_cannot_run_sql(client: TestClient, monkeypatch) -> None:
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    _headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    with sess_mod.session_factory() as db:
+        u = User(
+            email="viewer@example.com",
+            display_name="Viewer",
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=ws_id, user_id=u.id, role="viewer"))
+        db.commit()
+        token = create_access_token(user_id=u.id, email=u.email, is_superuser=False)
+    vh = {"Authorization": f"Bearer {token}"}
+    base = f"/api/v1/workspaces/{ws_id}/connections/{cid}"
+    assert client.post(f"{base}/preview", headers=vh, json={"query": "SELECT 1"}).status_code == 403
+    assert client.post(f"{base}/test", headers=vh).status_code == 403
+    assert client.get(f"{base}/tables", headers=vh).status_code == 403
+    assert (
+        client.post(
+            f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+            headers=vh,
+            json={"connection_id": cid, "table": "t"},
+        ).status_code
+        == 403
+    )
+
+
+def _member_headers(ws_id: str | None, email: str, role: str = "viewer") -> dict:
+    """Create a non-superuser (optionally a member of ``ws_id``) and return headers."""
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        u = User(
+            email=email,
+            display_name=email.split("@")[0],
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.flush()
+        if ws_id:
+            db.add(WorkspaceMember(workspace_id=ws_id, user_id=u.id, role=role))
+        db.commit()
+        token = create_access_token(user_id=u.id, email=u.email, is_superuser=False)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _query_source(client: TestClient, headers: dict, ws_id: str, cid: str) -> str:
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "query": "SELECT 1 AS a", "name": "q"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_refresh_of_a_sql_source_needs_the_sql_role(client: TestClient, monkeypatch) -> None:
+    from pycaret_server import datasources as ds_pkg
+    from pycaret_server.api import connections as conn_mod
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _FakeDriver())
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _FakeDriver())
+    vh = _member_headers(ws_id, "viewer2@example.com")
+    assert client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=vh).status_code == 403
+    r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers)
+    assert r.status_code == 201, r.text
+
+
+def test_profile_and_analyses_rerun_sql_only_for_the_sql_role(
+    client: TestClient, monkeypatch
+) -> None:
+    """Profiling or analysing a database source re-runs its SQL: same gate as refresh."""
+    import pandas as pd
+
+    from pycaret_server import datasources as ds_pkg
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    runs: list[str] = []
+
+    class _Reader(_FakeDriver):
+        def read_full(self, **_kw):
+            runs.append("read")
+            return pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0], "b": [2.0, 1.0, 4.0, 3.0]})
+
+    class _Result:
+        def to_dict(self) -> dict:
+            return {"ok": True}
+
+    from pycaret_server.api import analyses as analyses_mod
+
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Reader())
+    # Only the access gate and the data load matter here, not the statistics.
+    monkeypatch.setattr(analyses_mod, "run_analysis", lambda *_a: _Result())
+    viewer = _member_headers(ws_id, "viewer3@example.com")
+    member = _member_headers(ws_id, "member3@example.com", role="member")
+    body = {"kind": "ttest", "params": {"a": "a", "b": "b"}, "data_source_id": ds_id}
+
+    assert client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=viewer).status_code == 403
+    assert client.post("/api/v1/analyses/run-once", headers=viewer, json=body).status_code == 403
+    assert runs == []  # the viewer never caused the SQL to run
+
+    r = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=member)
+    assert r.status_code == 200, r.text
+    r = client.post("/api/v1/analyses/run-once", headers=member, json=body)
+    assert r.status_code == 200, r.text
+    assert runs  # the member's requests did read the source
+
+
+def test_refresh_profile_and_analysis_errors_are_sanitised(client: TestClient, monkeypatch) -> None:
+    from pycaret_server import datasources as ds_pkg
+    from pycaret_server.api import connections as conn_mod
+    from pycaret_server.datasources.sql_guard import QueryRejectedError
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    secret = 'password authentication failed for user "svc_admin" at 10.1.2.3'
+
+    class _Boom(_FakeDriver):
+        def introspect(self, **_kw):
+            raise RuntimeError(secret)
+
+        def read_full(self, **_kw):
+            raise RuntimeError(secret)
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Boom())
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Boom())
+    responses = [
+        client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers),
+        client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers),
+        client.post(
+            "/api/v1/analyses/run-once",
+            headers=headers,
+            json={"kind": "ttest", "params": {}, "data_source_id": ds_id},
+        ),
+    ]
+    for r in responses:
+        assert r.status_code >= 400
+        for leak in ("10.1.2.3", "svc_admin"):
+            assert leak not in r.text, r.text
+    assert "Authentication failed" in responses[0].text
+
+    # Messages the server wrote itself (query rejected) are passed through as 422.
+    class _Rejecting(_FakeDriver):
+        def introspect(self, **_kw):
+            raise QueryRejectedError("Only SELECT queries are allowed.")
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Rejecting())
+    r = client.post(f"/api/v1/data-sources/{ds_id}/refresh", headers=headers)
+    assert r.status_code == 422 and "Only SELECT" in r.text
+
+
+def test_analysis_run_once_checks_the_data_source_workspace(
+    client: TestClient, monkeypatch
+) -> None:
+    from pycaret_server import datasources as ds_pkg
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    ds_id = _query_source(client, headers, ws_id, cid)
+    called: list[int] = []
+
+    class _Spy(_FakeDriver):
+        def read_full(self, **_kw):
+            called.append(1)
+            raise AssertionError("must not run for an outsider")
+
+    monkeypatch.setattr(ds_pkg, "get_driver", lambda k: _Spy())
+    outsider = _member_headers(None, "outsider@example.com")
+    r = client.post(
+        "/api/v1/analyses/run-once",
+        headers=outsider,
+        json={"kind": "ttest", "params": {}, "data_source_id": ds_id},
+    )
+    assert r.status_code == 403
+    assert called == []

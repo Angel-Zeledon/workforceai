@@ -572,15 +572,34 @@ export const connectionsApi = {
     workspace_id: string,
     body: {
       connection_id: string;
-      table: string;
+      table?: string;
+      query?: string;
       name?: string;
       description?: string;
     },
   ) =>
     api
-      .post(`/workspaces/${workspace_id}/data-sources/from-connection`, body)
+      .post<DataSource>(`/workspaces/${workspace_id}/data-sources/from-connection`, body)
+      .then((r) => r.data),
+  /** First rows of a table or SQL query, without registering anything. */
+  preview: (
+    workspace_id: string,
+    connection_id: string,
+    body: { table?: string; query?: string; limit?: number },
+  ) =>
+    api
+      .post<ConnectionPreview>(
+        `/workspaces/${workspace_id}/connections/${connection_id}/preview`,
+        body,
+      )
       .then((r) => r.data),
 };
+
+export interface ConnectionPreview {
+  columns: { name: string; dtype: string }[];
+  row_count: number | null;
+  sample_rows: Record<string, unknown>[];
+}
 
 export const datasetsApi = {
   list: (data_source_id: string) =>
@@ -1511,6 +1530,27 @@ export const auditApi = {
       .then((r) => r.data),
 };
 
+function uploadFile(
+  workspace_id: string,
+  route: 'upload' | 'upload-excel' | 'upload-parquet',
+  file: File,
+  name: string,
+  description?: string,
+  onProgress?: (fraction: number) => void,
+) {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('name', name);
+  if (description) fd.append('description', description);
+  return api
+    .post<DataSource>(`/workspaces/${workspace_id}/data-sources/${route}`, fd, {
+      onUploadProgress: (e) => {
+        if (onProgress && e.total) onProgress(Math.min(1, e.loaded / e.total));
+      },
+    })
+    .then((r) => r.data);
+}
+
 export const dataSourcesApi = {
   list: (workspace_id: string) =>
     api
@@ -1522,15 +1562,28 @@ export const dataSourcesApi = {
    * CSV upload — multipart/form-data. Returns the new DataSource row.
    * Axios sets the Content-Type + boundary automatically when we pass FormData.
    */
-  uploadCsv: (workspace_id: string, file: File, name: string, description?: string) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('name', name);
-    if (description) fd.append('description', description);
-    return api
-      .post<DataSource>(`/workspaces/${workspace_id}/data-sources/upload`, fd)
-      .then((r) => r.data);
-  },
+  uploadCsv: (
+    workspace_id: string,
+    file: File,
+    name: string,
+    description?: string,
+    onProgress?: (fraction: number) => void,
+  ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress),
+  /** Excel upload (.xlsx/.xls). The server reads the first sheet. */
+  uploadExcel: (
+    workspace_id: string,
+    file: File,
+    name: string,
+    description?: string,
+    onProgress?: (fraction: number) => void,
+  ) => uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress),
+  uploadParquet: (
+    workspace_id: string,
+    file: File,
+    name: string,
+    description?: string,
+    onProgress?: (fraction: number) => void,
+  ) => uploadFile(workspace_id, 'upload-parquet', file, name, description, onProgress),
   profile: (id: string, sampleRows = 10, targetColumn?: string) =>
     api
       .get<DatasetProfile>(`/data-sources/${id}/profile`, {
