@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -48,6 +49,7 @@ from pycaret_server.db import (
     Workspace,
     WorkspaceMember,
     get_db,
+    get_session,
 )
 from pycaret_server.db import (
     Session as UserSession,
@@ -56,6 +58,7 @@ from pycaret_server.ratelimit import enforce_limit, limit_by_ip, normalize_email
 from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+_log = logging.getLogger(__name__)
 
 
 @router.get("/config", response_model=AuthConfigResponse)
@@ -531,83 +534,122 @@ def _hash_reset_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+def _issue_reset(email: str) -> None:
+    """Background task: look up the account, mint a token, store it, send mail.
+
+    Runs after the 202 response with its own DB session, so the request does
+    the same work (none) whether or not the address has an account; every
+    failure is logged and swallowed.
+    """
+    try:
+        settings = get_settings()
+        with get_session() as db:
+            user = db.scalar(select(User).where(func.lower(User.email) == email))
+            if user is None or not user.is_active or user.password_hash is None:
+                return
+            now = datetime.now(UTC)
+            # Only the newest link works: invalidate older outstanding tokens,
+            # and drop long-spent rows.
+            for old in db.scalars(
+                select(PasswordResetToken).where(
+                    PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
+                )
+            ):
+                old.used_at = now
+            db.execute(
+                delete(PasswordResetToken)
+                .where(PasswordResetToken.expires_at < now - timedelta(days=1))
+                .execution_options(synchronize_session=False)
+            )
+            token = secrets.token_urlsafe(32)
+            ttl = settings.password_reset_ttl_minutes
+            db.add(
+                PasswordResetToken(
+                    user_id=user.id,
+                    token_hash=_hash_reset_token(token),
+                    expires_at=now + timedelta(minutes=ttl),
+                )
+            )
+            db.commit()
+            to = user.email
+        link = f"{mailer.web_base_url()}/reset-password?token={token}"
+        subject, text, page = mailer.password_reset_message(link, ttl)
+        mailer.send_email(to, subject, text, page)
+    except Exception:  # noqa: BLE001 - nothing here may reach the caller
+        _log.exception("password reset issue failed")
 
 
-def _send_reset_email(to: str, link: str, ttl_minutes: int) -> None:
-    subject, text, page = mailer.password_reset_message(link, ttl_minutes)
-    mailer.send_email(to, subject, text, page)
-
-
-def _noop() -> None:
-    """Background task for unknown emails, so both paths schedule one task."""
-
-
-@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(limit_by_ip("reset", "rate_limit_reset_ip", "rate_limit_reset_window_seconds"))
+    ],
+)
 def forgot_password(
     payload: ForgotPasswordRequest,
+    request: Request,
     background: BackgroundTasks,
-    db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
     """Email a single-use reset link.
 
-    The response never reveals whether the address has an account: it is
-    identical in every case, and the email goes out after the response.
+    The response never reveals whether the address has an account: the request
+    path does no per-account work at all (lookup, token write and send all
+    happen in one background task), so body, status and timing are identical.
+    Rate limited per IP and per normalised email.
     """
-    # TODO(task-37): apply auth rate limiter (per email + per IP) here.
     settings = get_settings()
     if not mailer.email_enabled():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "email is not configured")
-
-    generic = {"detail": "If an account exists for that email, a reset link is on its way."}
-    email = str(payload.email).lower()
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
-    token = secrets.token_urlsafe(32)
-    if user is None or not user.is_active or user.password_hash is None:
-        _hash_reset_token(token)  # keep the work comparable
-        background.add_task(_noop)
-        return generic
-
-    now = datetime.now(UTC)
-    # Only the newest link works: invalidate older outstanding tokens.
-    for old in db.scalars(
-        select(PasswordResetToken).where(
-            PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)
-        )
-    ):
-        old.used_at = now
-    ttl = settings.password_reset_ttl_minutes
-    db.add(
-        PasswordResetToken(
-            user_id=user.id,
-            token_hash=_hash_reset_token(token),
-            expires_at=now + timedelta(minutes=ttl),
-        )
+    email = normalize_email(str(payload.email))
+    enforce_limit(
+        request,
+        "reset:email",
+        email,
+        settings.rate_limit_reset_email,
+        settings.rate_limit_reset_window_seconds,
     )
-    db.commit()
-    link = f"{mailer.web_base_url()}/reset-password?token={token}"
-    background.add_task(_send_reset_email, user.email, link, ttl)
-    return generic
+    background.add_task(_issue_reset, email)
+    return {"detail": "If an account exists for that email, a reset link is on its way."}
 
 
-@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        Depends(
+            limit_by_ip("reset-confirm", "rate_limit_reset_ip", "rate_limit_reset_window_seconds")
+        )
+    ],
+)
 def reset_password(
     payload: ResetPasswordRequest,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    """Set a new password from a reset token, then revoke every session."""
+    """Set a new password from a reset token, then revoke every session.
+
+    The token is consumed with one conditional UPDATE, so two concurrent
+    requests with the same token cannot both succeed.
+    """
     invalid = HTTPException(status.HTTP_400_BAD_REQUEST, "this reset link is invalid or expired")
     now = datetime.now(UTC)
-    row = db.scalar(
-        select(PasswordResetToken).where(
-            PasswordResetToken.token_hash == _hash_reset_token(payload.token)
+    token_hash = _hash_reset_token(payload.token)
+    claimed = db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > now,
         )
-    )
-    if row is None or row.used_at is not None or _aware(row.expires_at) <= now:
+        .values(used_at=now)
+    ).rowcount
+    if claimed != 1:
+        db.rollback()
         raise invalid
-    user = db.get(User, row.user_id)
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+    user = db.get(User, row.user_id) if row is not None else None
     if user is None or not user.is_active:
+        db.rollback()
         raise invalid
 
     user.password_hash = hash_password(payload.new_password)

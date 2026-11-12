@@ -110,6 +110,13 @@ def run_drift_check(
     window_start = baseline_logs[-1].created_at
     window_end = current_logs[0].created_at if current_logs else datetime.now(UTC)
 
+    prev_status = db.scalar(
+        select(DriftReport.drift_status)
+        .where(DriftReport.deployment_id == deployment_id)
+        .order_by(DriftReport.created_at.desc())
+        .limit(1)
+    )
+
     row = DriftReport(
         deployment_id=deployment_id,
         baseline_artifact_id=None,
@@ -143,9 +150,12 @@ def run_drift_check(
             )
         except Exception:  # noqa: BLE001
             _log.exception("drift.alert webhook fan-out failed for %s", deployment_id)
-        from pycaret_server.notifications import notify_drift_alert
+        # Email only when the status changed, so a deployment that stays
+        # drifted does not mail its creator on every scheduled check.
+        if prev_status != row.drift_status:
+            from pycaret_server.notifications import notify_drift_alert
 
-        notify_drift_alert(db, deployment_id, row.drift_score, row.drift_status)
+            notify_drift_alert(db, deployment_id, row.drift_score, row.drift_status)
 
     return row
 

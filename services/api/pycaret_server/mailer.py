@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import logging
 import smtplib
+import ssl
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 
@@ -24,24 +25,44 @@ _SMTP_TIMEOUT_SECONDS = 10
 
 
 def email_enabled() -> bool:
-    """Whether SMTP is configured (account email features are on)."""
-    return bool(get_settings().smtp_host)
+    """Whether account email is on: SMTP host set AND a public web base URL."""
+    settings = get_settings()
+    return bool(settings.smtp_host and settings.public_base_url)
 
 
 def web_base_url() -> str:
     """Base URL of the web app for links in emails (never the request Host)."""
-    settings = get_settings()
-    base = settings.public_base_url or (settings.cors_origins[0] if settings.cors_origins else "")
-    return base.rstrip("/")
+    return (get_settings().public_base_url or "").rstrip("/")
+
+
+def shutdown() -> None:
+    """Drop queued sends and stop the worker pool (app shutdown)."""
+    _executor.shutdown(wait=False, cancel_futures=True)
+
+
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
 def deliver(msg: EmailMessage) -> None:
     """Send one message over SMTP. Raises on failure."""
     settings = get_settings()
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=_SMTP_TIMEOUT_SECONDS) as s:
-        if settings.smtp_use_tls:
-            s.starttls()
-        if settings.smtp_username and settings.smtp_password:
+    host = settings.smtp_host or ""
+    # Always verify the server certificate and hostname.
+    context = ssl.create_default_context()
+    encrypted = settings.smtp_ssl or settings.smtp_use_tls
+    has_login = bool(settings.smtp_username and settings.smtp_password)
+    if has_login and not encrypted and host not in _LOOPBACK:
+        raise RuntimeError("refusing SMTP login over an unencrypted connection")
+    if settings.smtp_ssl:
+        client: smtplib.SMTP = smtplib.SMTP_SSL(
+            host, settings.smtp_port, timeout=_SMTP_TIMEOUT_SECONDS, context=context
+        )
+    else:
+        client = smtplib.SMTP(host, settings.smtp_port, timeout=_SMTP_TIMEOUT_SECONDS)
+    with client as s:
+        if settings.smtp_use_tls and not settings.smtp_ssl:
+            s.starttls(context=context)
+        if has_login:
             s.login(settings.smtp_username, settings.smtp_password)
         s.send_message(msg)
 
@@ -53,15 +74,16 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
         return False
     try:
         msg = EmailMessage()
-        msg["Subject"] = subject
+        msg["Subject"] = " ".join(subject.split())[:200]
         msg["From"] = settings.smtp_from or settings.smtp_username or "pycaret@localhost"
         msg["To"] = to
         msg.set_content(text)
         msg.add_alternative(html_body, subtype="html")
         deliver(msg)
         return True
-    except Exception:  # noqa: BLE001 - a mail outage must never surface to callers
-        _log.exception("failed to send email %r", subject)
+    except Exception as exc:  # noqa: BLE001 - a mail outage must never surface to callers
+        # Type only: recipient-refused errors would put addresses in the logs.
+        _log.error("failed to send email %r: %s", subject[:80], type(exc).__name__)
         return False
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -186,13 +187,21 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
+    # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
+    smtp_ssl: bool = False
     # Studio v2 account email (password reset + notifications) is enabled
-    # exactly when ``smtp_host`` is set. Links in those emails are built from
-    # this base URL of the *web app* (PYCARET_PUBLIC_BASE_URL), never from the
-    # request Host header; unset falls back to the first CORS origin.
+    # exactly when ``smtp_host`` AND ``public_base_url`` are set. Links in
+    # those emails are built from this absolute http(s) base URL of the *web
+    # app* (PYCARET_PUBLIC_BASE_URL), never from the request Host header or
+    # the CORS origins. Prod refuses to boot with SMTP but no base URL.
     public_base_url: str | None = None
-    # Lifetime of a password-reset link.
-    password_reset_ttl_minutes: int = 30
+    # Lifetime of a password-reset link (minutes).
+    password_reset_ttl_minutes: int = Field(30, ge=5, le=1440)
+    # Password-reset rate limits (Task 37 limiter): per IP and per email on the
+    # request route, per IP on the confirm route.
+    rate_limit_reset_ip: int = Field(5, ge=0)
+    rate_limit_reset_email: int = Field(3, ge=0)
+    rate_limit_reset_window_seconds: int = Field(3600, ge=1)
 
     @field_validator("environment", mode="before")
     @classmethod
@@ -212,6 +221,29 @@ class Settings(BaseSettings):
         rejected by that check rather than quietly disarming the guard.
         """
         return v.strip().lower() if isinstance(v, str) else v
+
+    @field_validator("public_base_url", mode="before")
+    @classmethod
+    def _validate_public_base_url(cls, v: object) -> object:
+        """Require an absolute http(s) URL with no query or fragment."""
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            return v
+        v = v.strip()
+        if not v:
+            return None
+        parts = urlsplit(v)
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.netloc
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError(
+                "PYCARET_PUBLIC_BASE_URL must be an absolute http(s) URL without query or fragment"
+            )
+        return v.rstrip("/")
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
@@ -247,6 +279,11 @@ class Settings(BaseSettings):
                 "PYCARET_SECRETS_KEY is unset; generate one with "
                 '`python -c "from cryptography.fernet import Fernet; '
                 'print(Fernet.generate_key().decode())"`'
+            )
+        if self.smtp_host and not self.public_base_url:
+            problems.append(
+                "PYCARET_PUBLIC_BASE_URL is unset while PYCARET_SMTP_HOST is set; "
+                "reset links need the web app's public URL (e.g. https://studio.example.com)"
             )
         if problems:
             raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))

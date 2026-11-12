@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CircleCheck } from 'lucide-react';
@@ -12,7 +12,11 @@ const MAX_PASSWORD_BYTES = 72;
 /** Public page: choose a new password from an emailed reset link. */
 export function ResetPassword() {
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  // Keep the token in state and scrub it from the address bar / history.
+  const [token] = useState(() => params.get('token') ?? '');
+  useEffect(() => {
+    if (token) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [token]);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
 
@@ -53,8 +57,8 @@ export function ResetPassword() {
           <CircleCheck size={20} aria-hidden className="text-accent-600" />
           <h1 className="h-page">Password updated</h1>
           <p className="text-sm">
-            Your password was changed and you were signed out everywhere. Sign in with the new
-            one.
+            Your password was changed. Sign in with the new one; your other sessions are signed
+            out.
           </p>
           <Link to="/login" className="btn-accent w-full">
             Go to sign in
