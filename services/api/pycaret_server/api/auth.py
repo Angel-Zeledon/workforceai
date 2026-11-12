@@ -6,7 +6,7 @@ import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -45,6 +45,7 @@ from pycaret_server.db import (
 from pycaret_server.db import (
     Session as UserSession,
 )
+from pycaret_server.ratelimit import enforce_limit, limit_by_ip, normalize_email
 from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -94,7 +95,14 @@ def _create_personal_workspace(
     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "could not allocate a workspace")
 
 
-@router.post("/signup", response_model=TokenPairResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/signup",
+    response_model=TokenPairResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(limit_by_ip("signup", "rate_limit_signup_ip", "rate_limit_signup_window_seconds"))
+    ],
+)
 def signup(
     payload: SignupRequest,
     db: Annotated[Session, Depends(get_db)],
@@ -150,13 +158,31 @@ def signup(
     )
 
 
-@router.post("/login", response_model=TokenPairResponse)
+@router.post(
+    "/login",
+    response_model=TokenPairResponse,
+    dependencies=[
+        Depends(limit_by_ip("login", "rate_limit_login_ip", "rate_limit_login_window_seconds"))
+    ],
+)
 def login(
     payload: LoginRequest,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
 ) -> TokenPairResponse:
-    """Email + password login. Returns access + refresh tokens."""
+    """Email + password login. Returns access + refresh tokens.
+
+    Rate limited per IP and per (normalised) email; the 429 is identical
+    whether or not the account exists.
+    """
     settings = get_settings()
+    enforce_limit(
+        request,
+        "login:email",
+        normalize_email(str(payload.email)),
+        settings.rate_limit_login_email,
+        settings.rate_limit_login_window_seconds,
+    )
 
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is None or user.password_hash is None:

@@ -53,6 +53,13 @@ x-backend-env: &backend-env
   PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:?set PYCARET_JWT_SECRET}
   PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:?set PYCARET_SECRETS_KEY}
   PYCARET_ENVIRONMENT: prod
+  # Rate limiting of /auth/login + /auth/signup is per client IP, shared via
+  # the Redis above. The request reaches the api through two proxies (caddy,
+  # then the web container's nginx), each appending to X-Forwarded-For, so the
+  # real client is the 2nd entry from the right. Only safe because the api is
+  # not published; never enable this on an api reachable directly.
+  PYCARET_TRUST_FORWARDED_FOR: "true"
+  PYCARET_FORWARDED_FOR_HOPS: "2"
 
 services:
   postgres:
