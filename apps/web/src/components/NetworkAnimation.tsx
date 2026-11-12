@@ -77,7 +77,11 @@ export function NetworkAnimation({ className = '' }: { className?: string }) {
       }
     };
 
+    const canRun = (): boolean => width > 0 && height > 0 && !document.hidden;
+
     const step = (): void => {
+      raf = 0;
+      if (!canRun()) return; // paused; resume() restarts the loop
       for (const p of points) {
         p.x += p.vx;
         p.y += p.vy;
@@ -88,11 +92,16 @@ export function NetworkAnimation({ className = '' }: { className?: string }) {
       raf = requestAnimationFrame(step);
     };
 
+    const resume = (): void => {
+      if (!reduce && raf === 0 && canRun()) raf = requestAnimationFrame(step);
+    };
+
     const resize = (): void => {
       const rect = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       width = rect.width;
       height = rect.height;
+      if (width === 0 || height === 0) return; // not laid out yet: no seed/draw
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -103,6 +112,7 @@ export function NetworkAnimation({ className = '' }: { className?: string }) {
           p.y = Math.min(p.y, height);
         }
       if (reduce) draw();
+      else resume();
     };
 
     resize();
@@ -110,12 +120,13 @@ export function NetworkAnimation({ className = '' }: { className?: string }) {
       typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
     ro?.observe(canvas);
     window.addEventListener('resize', resize);
-    if (!reduce) raf = requestAnimationFrame(step);
+    document.addEventListener('visibilitychange', resume);
 
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, []);
 

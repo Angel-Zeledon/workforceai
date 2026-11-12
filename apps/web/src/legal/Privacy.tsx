@@ -27,8 +27,9 @@ const sections: LegalSection[] = [
           deployments.
         </li>
         <li>
-          Operational logs: sign-in and audit events, job logs and error logs,
-          which may include IP addresses and timestamps.
+          Operational logs: audit events record the action, the user, a
+          timestamp, the IP address and the browser user agent of the request;
+          job and error logs record technical details of runs.
         </li>
       </ul>
     ),

@@ -9,6 +9,7 @@ import { AuthShell } from '@/pages/Login';
 import { Checkbox } from '@/components/ui/Checkbox';
 
 const MIN_PASSWORD = 10;
+const MAX_PASSWORD_BYTES = 72;
 
 export function Signup() {
   const nav = useNavigate();
@@ -26,11 +27,14 @@ export function Signup() {
   const [show, setShow] = useState(false);
   const [agree, setAgree] = useState(false);
 
+  const tooLong =
+    new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES;
   const mismatch = confirm.length > 0 && password !== confirm;
   const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
   const valid =
     email.length > 0 &&
     password.length >= MIN_PASSWORD &&
+    !tooLong &&
     password === confirm &&
     agree;
 
@@ -134,9 +138,11 @@ export function Signup() {
             </button>
           </div>
           <p
-            className={`mt-1 text-xs ${tooShort ? 'text-red-600' : 'text-ink-500'}`}
+            className={`mt-1 text-xs ${tooShort || tooLong ? 'text-red-600' : 'text-ink-500'}`}
           >
-            At least {MIN_PASSWORD} characters.
+            {tooLong
+              ? `Password must be at most ${MAX_PASSWORD_BYTES} bytes.`
+              : `At least ${MIN_PASSWORD} characters, at most ${MAX_PASSWORD_BYTES} bytes.`}
           </p>
         </div>
         <div>
@@ -156,13 +162,8 @@ export function Signup() {
             <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>
           )}
         </div>
-        <div className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
-          <Checkbox
-            checked={agree}
-            onChange={setAgree}
-            aria-label="I agree to the Terms of Use and Privacy Policy"
-            className="mt-0.5"
-          />
+        <label className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
+          <Checkbox checked={agree} onChange={setAgree} className="mt-0.5" />
           <span>
             I agree to the{' '}
             <Link
@@ -182,7 +183,7 @@ export function Signup() {
             </Link>
             .
           </span>
-        </div>
+        </label>
         {signup.error && <p className="error">{errorMessage(signup.error)}</p>}
         <button
           type="submit"

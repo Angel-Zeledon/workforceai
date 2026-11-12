@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError } from 'axios';
+import type { InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Login } from '@/pages/Login';
@@ -137,6 +139,115 @@ describe('signup', () => {
     expect(mocks.signup).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'a@b.co', accept_terms: true }),
     );
+  });
+
+  const httpError = (status: number, data: unknown) => {
+    const config = { headers: {} } as InternalAxiosRequestConfig;
+    return new AxiosError('failed', 'ERR_BAD_REQUEST', config, null, {
+      data,
+      status,
+      statusText: '',
+      headers: {},
+      config,
+    });
+  };
+
+  async function submit(user: ReturnType<typeof userEvent.setup>) {
+    await fill(user, 'longenough123');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+  }
+
+  it('shows 409 email-exists', async () => {
+    mocks.signup.mockRejectedValue(
+      httpError(409, { detail: 'Email already registered' }),
+    );
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await submit(user);
+    expect(
+      await screen.findByText('Email already registered'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows 403 signup-disabled', async () => {
+    mocks.signup.mockRejectedValue(
+      httpError(403, { detail: 'Public sign-up is disabled' }),
+    );
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await submit(user);
+    expect(
+      await screen.findByText('Public sign-up is disabled'),
+    ).toBeInTheDocument();
+  });
+
+  it('renders a 422 array detail as readable text', async () => {
+    mocks.signup.mockRejectedValue(
+      httpError(422, {
+        detail: [
+          { loc: ['body', 'email'], msg: 'value is not a valid email address' },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await submit(user);
+    expect(
+      await screen.findByText('email: value is not a valid email address'),
+    ).toBeInTheDocument();
+  });
+
+  it('disables submit for a short password', async () => {
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await screen.findByRole('heading', { name: /create your account/i });
+    await user.type(screen.getByLabelText('Email'), 'a@b.co');
+    await user.type(screen.getByLabelText('Password'), 'short');
+    await user.type(screen.getByLabelText('Confirm password'), 'short');
+    await user.click(screen.getByRole('checkbox'));
+    expect(
+      screen.getByRole('button', { name: 'Create account' }),
+    ).toBeDisabled();
+  });
+
+  it('blocks passwords over 72 bytes', async () => {
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await screen.findByRole('heading', { name: /create your account/i });
+    const long = 'x'.repeat(73);
+    await user.type(screen.getByLabelText('Email'), 'a@b.co');
+    await user.type(screen.getByLabelText('Password'), long);
+    await user.type(screen.getByLabelText('Confirm password'), long);
+    await user.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/at most 72 bytes/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Create account' }),
+    ).toBeDisabled();
+  });
+
+  it('omits display_name when blank and toggles terms via label text', async () => {
+    mocks.signup.mockResolvedValue({
+      access_token: 'A',
+      refresh_token: 'R',
+      token_type: 'bearer',
+      expires_in: 1,
+    });
+    const user = userEvent.setup();
+    renderAt('/signup');
+    await fill(user, 'longenough123');
+    await user.click(screen.getByText(/i agree to the/i));
+    expect(screen.getByRole('checkbox')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(mocks.signup).toHaveBeenCalled());
+    expect(mocks.signup.mock.calls[0]![0]).not.toHaveProperty(
+      'display_name',
+      'x',
+    );
+    expect(mocks.signup.mock.calls[0]![0].display_name).toBeUndefined();
   });
 
   it('shows a notice when signup is disabled', async () => {

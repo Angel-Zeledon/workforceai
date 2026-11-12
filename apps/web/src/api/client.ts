@@ -61,11 +61,39 @@ function createClient(): AxiosInstance {
 
 export const api = createClient();
 
-/** Pretty-print an axios error for toast/form display. */
+/** Flatten a FastAPI/Pydantic `detail` (string, array or object) to text. */
+function detailToString(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail || null;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const { msg, loc } = item as { msg?: unknown; loc?: unknown };
+          if (typeof msg === 'string') {
+            const field = Array.isArray(loc) ? loc[loc.length - 1] : undefined;
+            return typeof field === 'string' ? `${field}: ${msg}` : msg;
+          }
+        }
+        return null;
+      })
+      .filter((p): p is string => !!p);
+    return parts.length ? parts.join('; ') : null;
+  }
+  if (detail && typeof detail === 'object') {
+    const o = detail as { message?: unknown; detail?: unknown; msg?: unknown };
+    return (
+      detailToString(o.message) ?? detailToString(o.msg) ?? detailToString(o.detail)
+    );
+  }
+  return null;
+}
+
+/** Pretty-print an axios error for toast/form display. Always a string. */
 export function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const detail = err.response?.data as { detail?: string } | undefined;
-    return detail?.detail ?? err.message;
+    const data = err.response?.data as { detail?: unknown } | undefined;
+    return detailToString(data?.detail) ?? err.message;
   }
   return err instanceof Error ? err.message : String(err);
 }
