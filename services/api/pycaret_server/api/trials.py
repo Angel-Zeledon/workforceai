@@ -59,6 +59,7 @@ def _serialise(t: Trial) -> dict:
         "status": t.status,
         "rank": t.rank,
         "is_best": bool(t.is_best),
+        "is_baseline": bool(t.is_baseline),
         "metrics": dict(t.metrics or {}),
         "params": dict(t.params or {}),
         "started_at": t.started_at.isoformat() if t.started_at else None,

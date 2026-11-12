@@ -16,6 +16,7 @@ import json
 from typing import Any
 
 from pycaret_server.llm.schemas import LLMAdvice
+from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
 
 SYSTEM = (
     "You are a senior ML engineer reviewing a completed PyCaret run. You see "
@@ -26,6 +27,11 @@ SYSTEM = (
     "  3. Suspicious signals (e.g. tiny margin between top-2 models, "
     "CV-std larger than mean-diff, AUC=1.0 on a real-world dataset).\n"
     "  4. Concrete next experiments, prioritised.\n"
+    "\n"
+    "`leaderboard` lists the ranked candidates best-first and `best_model` is the "
+    "winner. `baseline` (when present) is a dummy reference model that always "
+    "guesses the majority class / the mean: it is never the winner, use it only "
+    "to judge how much the candidates beat guessing.\n"
     "\n"
     "Ground every claim in the data provided. Don't invent models or metrics. "
     "Keep reasoning_summary to 3-6 sentences. In suggested_config_json, shape "
@@ -90,12 +96,17 @@ def build_prompt(
     error: str | None,
 ) -> tuple[str, str]:
     """Return (system, user) prompt for the run explainer."""
+    # The baseline row can sort first; keep it out of the ranked list so
+    # the model never reads it as the winner.
+    ranked, baseline = split_baseline(leaderboard)
     user_payload = {
         "status": status,
         "duration_ms": duration_ms,
         "error": error,
         "snapshot": run_snapshot or {},
-        "leaderboard": leaderboard or [],
+        "leaderboard": ranked,
+        "best_model": best_leaderboard_row(ranked),
+        "baseline": baseline,
         "events_tail": _truncate_events(events, 50),
     }
     user = json.dumps(user_payload, indent=2, default=str)

@@ -34,6 +34,7 @@ from sqlalchemy import select
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
 from pycaret_server.runs.broker import event_broker
+from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
 from pycaret_server.runs.plans import (
     PlanName,
@@ -746,12 +747,12 @@ def _leaderboard_to_json(lb: pd.DataFrame | None) -> list[dict[str, Any]] | None
 def _summarise_metrics(
     leaderboard: list[dict[str, Any]] | None,
 ) -> dict[str, Any] | None:
-    """Very small summary: number of rows + best row (first entry post-rank)."""
+    """Very small summary: number of rows + best non-baseline row."""
     if not leaderboard:
         return None
     return {
         "rows": len(leaderboard),
-        "best": leaderboard[0] if leaderboard else None,
+        "best": best_leaderboard_row(leaderboard),
     }
 
 
@@ -997,8 +998,10 @@ def execute_trial_job(job_id: str) -> None:
                             for k, v in tm.loc["Mean"].to_dict().items()
                         }
 
+            # The baseline shares model_id "dummy" with a user-selected dummy
+            # trial; key its artifact on "baseline" so they never collide.
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
-                run_id, trial.model_id, model
+                run_id, "baseline" if trial.is_baseline else trial.model_id, model
             )
 
             # Pluck this trial's row out of the engine's leaderboard
@@ -1126,8 +1129,12 @@ def reconcile_run_status(session, run_id: str) -> None:
     # grouping by Variant the way ``execute_search_plan`` used to.
     succeeded = [t for t in trials if t.status == "succeeded" and t.metrics]
     leaderboard: list[dict[str, Any]] = []
+    row_trials: dict[int, Trial] = {}
     for t in succeeded:
         row: dict[str, Any] = {"Model": t.model_id}
+        if t.is_baseline:
+            row["Baseline"] = True
+        row_trials[id(row)] = t
         if t.name and t.name.startswith("variant-"):
             parts = t.name.split("-", 2)
             if len(parts) >= 2 and parts[1].isdigit():
@@ -1152,12 +1159,15 @@ def reconcile_run_status(session, run_id: str) -> None:
     leaderboard.sort(key=_sort_key)
     run.leaderboard = leaderboard
     # Stamp ranks back on the Trial rows.
-    for rank, row in enumerate(leaderboard, start=1):
-        for t in trials:
-            if t.model_id == row.get("Model") and t.status == "succeeded":
-                t.rank = rank
-                t.is_best = rank == 1
-                break
+    # The baseline appears in the leaderboard but is never ranked / best.
+    rank = 0
+    for row in leaderboard:
+        t = row_trials[id(row)]
+        if t.is_baseline:
+            continue
+        rank += 1
+        t.rank = rank
+        t.is_best = rank == 1
     session.commit()
     _fire_run_event(run_id, f"run.{run.status}")
     # Guarded scheduled retrain: settle its pending promotion decision now
