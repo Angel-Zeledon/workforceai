@@ -215,6 +215,18 @@ describe('<RunResults>', () => {
     expect(screen.getByText('+2 more')).toBeInTheDocument();
   });
 
+  it('tabs: All models by default; Deploy & export swaps the panel and back', async () => {
+    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
+    renderPage();
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    const deploy = screen.getByRole('tab', { name: /deploy & export/i });
+    await userEvent.click(deploy);
+    expect(deploy).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /all models/i }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
   it('Train again goes to the pipeline studio spec', async () => {
     setTrials([trial('a', { metrics: { R2: 0.9 } })]);
     renderPage();

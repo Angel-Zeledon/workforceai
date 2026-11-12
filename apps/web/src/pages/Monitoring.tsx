@@ -18,6 +18,9 @@ import type {
   AlertDestination,
   AlertRule,
 } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
 const DESTINATIONS: AlertDestination[] = ['slack', 'email', 'webhook'];
@@ -43,24 +46,21 @@ export function Monitoring() {
     refetchInterval: 15_000,
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, rules.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Monitoring</h1>
-          <p className="muted small">
-            Alert rules + deployment metric time-series. Phase 10.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New rule
-        </button>
-      </header>
+      <PageHeader
+        title="Monitoring"
+        subtitle="Alert rules and deployment metric time-series."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New rule
+          </button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section>
@@ -80,7 +80,7 @@ export function Monitoring() {
           )}
           {rules.data && rules.data.length > 0 && (
             <ul className="space-y-2">
-              {rules.data.map((r) => (
+              {paginate(rules.data, page).map((r) => (
                 <RuleRow
                   key={r.id}
                   rule={r}
@@ -104,6 +104,7 @@ export function Monitoring() {
               ))}
             </ul>
           )}
+          <Pagination page={page} total={rules.data?.length ?? 0} onPage={setPage} />
         </section>
 
         <section>

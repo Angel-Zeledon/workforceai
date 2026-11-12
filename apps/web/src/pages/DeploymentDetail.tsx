@@ -8,6 +8,7 @@
  *  - Right: sticky actions (delete for v1; pause / rollback later).
  */
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
@@ -17,6 +18,8 @@ import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 
 const STATUS_TONE: Record<string, string> = {
   active: 'text-success-500',
@@ -27,6 +30,7 @@ const STATUS_TONE: Record<string, string> = {
 export function DeploymentDetail() {
   const { deploymentId = '' } = useParams<{ deploymentId: string }>();
   const nav = useNavigate();
+  const [depTab, setDepTab] = useState<'test' | 'versions' | 'predictions' | 'drift'>('test');
   const qc = useQueryClient();
 
   const deployment = useQuery({
@@ -59,33 +63,11 @@ export function DeploymentDetail() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <BackButton />
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          {d ? (
+      <PageHeader
+        title={<span className="font-mono">{d?.endpoint_slug ?? 'Loading…'}</span>}
+        subtitle={
+          d ? (
             <>
-              <Link
-                to={`/workspaces/${d.workspace_id}/deployments`}
-                className="hover:text-ink-900"
-              >
-                Deployments
-              </Link>
-              <span className="mx-1">/</span>
-            </>
-          ) : null}
-          <span className="font-mono">{d?.endpoint_slug ?? '…'}</span>
-        </nav>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold font-mono">
-              {d?.endpoint_slug ?? 'Loading…'}
-            </h1>
-            {d && (
-              <p className="mt-1 text-sm text-ink-500">
                 <span className={STATUS_TONE[d.status] ?? ''}>{d.status}</span>
                 {' · '}
                 <span className="font-mono">{d.auth_mode}</span>
@@ -104,11 +86,35 @@ export function DeploymentDetail() {
                     </Link>
                   </>
                 )}
-              </p>
-            )}
-          </div>
+            </>
+          ) : undefined
+        }
+        breadcrumb={
+          <>
+            <BackButton />
+            <nav className="text-xs text-ink-500">
+          <Link to="/" className="hover:text-ink-900">
+            Workspaces
+          </Link>
+          <span className="mx-1">/</span>
+          {d ? (
+            <>
+              <Link
+                to={`/workspaces/${d.workspace_id}/deployments`}
+                className="hover:text-ink-900"
+              >
+                Deployments
+              </Link>
+              <span className="mx-1">/</span>
+            </>
+          ) : null}
+          <span className="font-mono">{d?.endpoint_slug ?? '…'}</span>
+        </nav>
+          </>
+        }
+        actions={
           <button
-            className="btn-danger shrink-0"
+            className="btn-danger"
             onClick={() => {
               if (
                 window.confirm(
@@ -122,12 +128,10 @@ export function DeploymentDetail() {
           >
             {remove.isPending ? 'Deleting…' : 'Delete'}
           </button>
-        </div>
-        {deployment.error && (
-          <p className="error mt-2">{errorMessage(deployment.error)}</p>
-        )}
-        {remove.error && <p className="error mt-2">{errorMessage(remove.error)}</p>}
-      </header>
+        }
+      />
+      {deployment.error && <p className="error">{errorMessage(deployment.error)}</p>}
+      {remove.error && <p className="error">{errorMessage(remove.error)}</p>}
 
       {d && (
         <div className="grid gap-8 md:grid-cols-[1fr_22rem]">
@@ -159,23 +163,27 @@ export function DeploymentDetail() {
               </p>
             </section>
 
-            {/* ────────── test form */}
-            <PredictTester
-              endpointSlug={d.endpoint_slug}
-              pipelineId={d.pipeline_id}
-            />
-
-            {/* ────────── versions + rollback (session 24) */}
-            <DeploymentVersionsCard
-              deploymentId={d.id}
-              currentPipelineId={d.pipeline_id}
-            />
-
-            {/* ────────── recent predictions (session 22) */}
-            <PredictionLogsCard deploymentId={d.id} />
-
-            {/* ────────── drift reports (session 21) */}
-            <DriftReportsCard deploymentId={d.id} />
+            <Tabs
+              aria-label="Deployment sections"
+              value={depTab}
+              onChange={setDepTab}
+              tabs={[
+                { value: 'test', label: 'Test' },
+                { value: 'versions', label: 'Versions' },
+                { value: 'predictions', label: 'Predictions' },
+                { value: 'drift', label: 'Drift' },
+              ]}
+            >
+              {/* Kept mounted (hidden) so the form state survives tab switches. */}
+              <div hidden={depTab !== 'test'}>
+                <PredictTester endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} />
+              </div>
+              {depTab === 'versions' && (
+                <DeploymentVersionsCard deploymentId={d.id} currentPipelineId={d.pipeline_id} />
+              )}
+              {depTab === 'predictions' && <PredictionLogsCard deploymentId={d.id} />}
+              {depTab === 'drift' && <DriftReportsCard deploymentId={d.id} />}
+            </Tabs>
           </div>
 
           {/* ────────── right column — metadata */}

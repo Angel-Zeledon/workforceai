@@ -14,6 +14,9 @@ import { membersApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -91,27 +94,28 @@ export function WorkspaceMembers() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['members', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, members.data?.length ?? 0);
+
   return (
     <div className="space-y-8">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>Members</span>
-        </nav>
-        <h1 className="text-xl font-semibold">Members</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          {isAdmin
-            ? 'Invite existing users + manage roles. Email invites (with account creation) land in V2.'
-            : 'Read-only view — only workspace admins can change membership.'}
-        </p>
-      </header>
+      <PageHeader
+        title="Members"
+        subtitle={isAdmin ? 'Invite existing users and manage roles.' : 'Read-only view: only workspace admins can change membership.'}
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1">/</span>
+              <span>Members</span>
+            </nav>
+        }
+      />
 
       {/* ────────── invite form (admins only) */}
       {isAdmin && (
@@ -191,7 +195,7 @@ export function WorkspaceMembers() {
                 </tr>
               </thead>
               <tbody>
-                {members.data.map((m) => {
+                {paginate(members.data, page).map((m) => {
                   const isMe = m.user_id === me?.id;
                   const isLastAdmin =
                     ADMIN_WORKSPACE_ROLES.has(m.role) && adminCount <= 1;
@@ -222,6 +226,7 @@ export function WorkspaceMembers() {
             </table>
           </div>
         )}
+        <Pagination page={page} total={members.data?.length ?? 0} onPage={setPage} />
         {changeRole.error && (
           <p className="error mt-3">{errorMessage(changeRole.error)}</p>
         )}

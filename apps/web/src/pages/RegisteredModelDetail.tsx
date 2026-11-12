@@ -20,6 +20,7 @@ import type {
   RegisteredModelVersion,
   RegisteredModelVersionStatus,
 } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -135,25 +136,19 @@ export function RegisteredModelDetail() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">{model.data?.name ?? '…'}</h1>
-        {model.data?.description && (
-          <p className="muted small mt-1">{model.data.description}</p>
-        )}
-        <p className="text-xs text-ink-500 mt-2">
-          Current version:{' '}
-          {model.data?.current_version_id ? (
-            <code>{model.data.current_version_id.slice(0, 8)}…</code>
-          ) : (
-            'none'
-          )}{' '}
-          ·{' '}
-          <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
-            back to list
-          </Link>
-        </p>
-      </header>
+      <PageHeader
+        title={model.data?.name ?? '…'}
+        subtitle={<>
+            {model.data?.description ? <>{model.data.description} · </> : null}
+            Current version:{' '}
+            {model.data?.current_version_id ? <code>{model.data.current_version_id.slice(0, 8)}…</code> : 'none'}
+            {' · '}
+            <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
+              back to list
+            </Link>
+          </>}
+        breadcrumb={<BackButton />}
+      />
 
       {/* Phase 12 approval banner — shows after the user has opened
           a "request promotion" workflow on a version. Either auto-

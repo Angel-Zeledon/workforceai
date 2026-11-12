@@ -23,6 +23,7 @@ import { Link, useParams } from 'react-router-dom';
 import { llmApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 type ProviderChoice = {
   value: LLMProviderName;
@@ -127,27 +128,27 @@ export function LLMSettings() {
     !save.isPending;
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>LLM</span>
-        </nav>
-        <h1 className="text-xl font-semibold">LLM provider settings</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Configure which LLM answers dataset + experiment consultations for this
-          workspace. The LLM is <strong>advisory</strong>: it proposes configs +
-          risk flags, and the deterministic engine executes what you approve.
-        </p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="LLM provider settings"
+        subtitle="Which LLM answers dataset and experiment consultations. Advisory only: the deterministic engine executes what you approve."
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1">/</span>
+              <span>LLM</span>
+            </nav>
+        }
+      />
 
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+      <div className="space-y-4">
       {/* Status banner — always visible so user knows what state they're in. */}
       {settings.isLoading ? (
         <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
@@ -245,6 +246,8 @@ export function LLMSettings() {
       {clear.error && (
         <p className="error">Clear failed: {errorMessage(clear.error)}</p>
       )}
+
+      </div>
 
       <form
         onSubmit={(e) => {
@@ -355,6 +358,7 @@ export function LLMSettings() {
           </button>
         </div>
       </form>
+      </div>
     </div>
   );
 }

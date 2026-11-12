@@ -18,10 +18,11 @@ import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import type { RunStats } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import type { RunStats } from '@/api/types';
 
 export function ProjectDetail() {
   const { wsId = '', projectId = '' } = useParams<{
@@ -52,9 +53,26 @@ export function ProjectDetail() {
   return (
     <div className="space-y-5">
       {/* ─── Header ──────────────────────────────────────────── */}
-      <header className="space-y-2">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
+      <PageHeader
+        title={project.data?.name ?? 'Loading…'}
+        subtitle={
+          <>
+            {project.data?.description}
+            {project.data && project.data.tags.length > 0 && (
+              <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+                {project.data.tags.map((t) => (
+                  <span key={t} className="kbd">
+                    {t}
+                  </span>
+                ))}
+              </span>
+            )}
+          </>
+        }
+        breadcrumb={
+          <>
+            <BackButton />
+            <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             Workspaces
           </Link>
@@ -70,23 +88,10 @@ export function ProjectDetail() {
             {project.data?.name ?? '…'}
           </span>
         </nav>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h1 className="h-page">{project.data?.name ?? 'Loading…'}</h1>
-            {project.data?.description && (
-              <p className="mt-2 text-sm text-ink-500">{project.data.description}</p>
-            )}
-            {project.data && project.data.tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {project.data.tags.map((t) => (
-                  <span key={t} className="kbd">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+          </>
+        }
+        actions={
+          <>
             <Link
               to={`/workspaces/${wsId}/projects/${projectId}/analyses`}
               className="btn-secondary"
@@ -115,9 +120,9 @@ export function ProjectDetail() {
               <PlusIcon />
               New experiment
             </Link>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <Tabs
         aria-label="Project sections"

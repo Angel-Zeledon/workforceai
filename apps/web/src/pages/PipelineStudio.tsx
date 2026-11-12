@@ -20,7 +20,7 @@
  *     `Run.status` / `Trial.status` read back from the API.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -55,6 +55,7 @@ import type {
   PipelineSpecValidateResponse,
   StepCard,
 } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -322,6 +323,42 @@ export function PipelineStudio() {
   );
 
   const selectedStep = steps.find((s) => s.id === selectedBlockId);
+  const selectedStepId = selectedStep?.id ?? null;
+
+  // Config drawer a11y: Escape closes it; focus moves in on open (when it is a
+  // drawer, i.e. below xl) and returns to the previously focused element on close.
+  const configRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!selectedStepId) return;
+    const box = configRef.current;
+    const drawer =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 1279px)').matches
+        : true;
+    if (drawer) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      box?.focus();
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Only when focus is in the drawer or nowhere in particular (body);
+      // another dialog / control owns Escape otherwise.
+      const t = e.target as Node | null;
+      if (t === document.body || t === document.documentElement || box?.contains(t)) {
+        setSelectedBlockId(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const back = returnFocusRef.current;
+      returnFocusRef.current = null;
+      const active = document.activeElement;
+      const focusLost = !active || active === document.body || !!box?.contains(active);
+      if (focusLost && back && document.contains(back)) back.focus();
+    };
+  }, [selectedStepId]);
 
   if (spec.isLoading) {
     return <p className="text-sm text-ink-500">Loading pipeline…</p>;
@@ -334,8 +371,41 @@ export function PipelineStudio() {
     // Workspace layout: at lg+ the page fits the viewport and panels scroll inside.
     <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
       <header className="space-y-2 shrink-0">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
+        <PageHeader
+          title={spec.data.name}
+          subtitle={
+            <span className="inline-flex flex-wrap items-center gap-2 align-middle">
+              {versions.data && versions.data.length > 1 ? (
+                <select
+                  aria-label="Version"
+                  className="input text-xs w-auto"
+                  value={spec.data.id}
+                  onChange={(e) => {
+                    nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
+                  }}
+                >
+                  {versions.data.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.version}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="pill-accent text-[10px] uppercase tracking-wide">
+                  v{spec.data.version}
+                </span>
+              )}
+              {dirty && (
+                <span className="pill-neutral text-[10px] uppercase tracking-wide">
+                  unsaved changes
+                </span>
+              )}
+            </span>
+          }
+          breadcrumb={
+            <>
+              <BackButton />
+              <nav className="text-xs text-ink-500">
           <Link
             to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
@@ -345,36 +415,10 @@ export function PipelineStudio() {
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
           <span className="text-ink-700 dark:text-ink-300">{spec.data.name}</span>
         </nav>
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <h1 className="h-page">{spec.data.name}</h1>
-            {versions.data && versions.data.length > 1 ? (
-              <select
-                aria-label="Version"
-                className="input text-xs w-auto"
-                value={spec.data.id}
-                onChange={(e) => {
-                  nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
-                }}
-              >
-                {versions.data.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    v{v.version}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="pill-accent text-[10px] uppercase tracking-wide">
-                v{spec.data.version}
-              </span>
-            )}
-            {dirty && (
-              <span className="pill-neutral text-[10px] uppercase tracking-wide">
-                unsaved changes
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+            </>
+          }
+          actions={
+            <>
             <button
               type="button"
               className="btn-secondary"
@@ -400,8 +444,9 @@ export function PipelineStudio() {
             >
               {executeAction.isPending ? 'Starting…' : 'Execute'}
             </button>
-          </div>
-        </div>
+            </>
+          }
+        />
         {backgroundRunId && (
           <TrainingChip runId={backgroundRunId} onDismiss={() => setBackgroundRunId(null)} />
         )}
@@ -499,10 +544,15 @@ export function PipelineStudio() {
         {/* Below xl the config panel is a right-side drawer over the canvas
             (own scroll); at xl it is the third grid column. */}
         <div
+          ref={configRef}
           data-testid="step-config-container"
+          tabIndex={-1}
+          {...(selectedStep
+            ? { role: 'complementary', 'aria-label': 'Step configuration' }
+            : {})}
           className={
             selectedStep
-              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0'
+              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0 focus:outline-none'
               : 'xl:h-full xl:min-h-0'
           }
         >

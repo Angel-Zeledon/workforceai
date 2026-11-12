@@ -78,7 +78,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   clear: () => {
     invalidateFlight();
     localStorage.removeItem(REFRESH_KEY);
-    set({ accessToken: null, refreshToken: null, user: null });
+    set({ accessToken: null, refreshToken: null, user: null, lastRefreshError: null });
   },
 
   refresh: () => {
@@ -88,6 +88,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!token) return Promise.resolve(false);
     if (token !== get().refreshToken) set({ refreshToken: token });
 
+    set({ lastRefreshError: null });
     const myGen = generation;
     const flight: Promise<boolean> = (async () => {
       let sent = token;
