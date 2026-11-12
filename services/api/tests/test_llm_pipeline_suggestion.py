@@ -210,6 +210,124 @@ def test_build_prompt_sends_no_extremes_and_no_stats_for_id_like_columns() -> No
     assert '"min"' not in user and '"max"' not in user
 
 
+def _numeric(name: str, unique: int, stats: dict, **extra) -> dict:
+    return {
+        "name": name,
+        "dtype": "int64",
+        "kind": "numeric",
+        "unique": unique,
+        "stats": stats,
+        **extra,
+    }
+
+
+def test_build_prompt_withholds_stats_that_solve_back_to_cell_values() -> None:
+    profile = {
+        "shape": {"rows": 500},
+        "columns": [
+            # Constant: mean *is* the value.
+            _numeric(
+                "branch_code", 1, {"mean": 40213.0, "std": 0.0, "skew": 0.0}, is_constant=True
+            ),
+            # Two-valued codes: skew gives the split, mean + std give both codes.
+            _numeric("plan_code", 2, {"mean": 7731.4, "std": 1234.5678, "skew": 0.8765}),
+            # A 0/1 flag.
+            _numeric("churned", 2, {"mean": 0.1234, "std": 0.3289, "skew": 2.2903}),
+            # Five distinct values: still low-cardinality.
+            _numeric("rating", 5, {"mean": 3.1717, "std": 1.0101, "skew": -0.4242}),
+            # Few non-null rows (500 rows, 489 missing).
+            _numeric("bonus", 11, {"mean": 913.37, "std": 45.45, "skew": 0.3131}, missing=489),
+            # Ordinary feature: allowed.
+            _numeric("visits", 80, {"mean": 12.5, "std": 4.25, "skew": 0.5}),
+            # All-distinct float is a normal continuous feature, not an identifier.
+            {
+                "name": "price",
+                "dtype": "float64",
+                "kind": "numeric",
+                "unique": 500,
+                "is_id_like": True,
+                "stats": {"mean": 99.5, "std": 10.25, "skew": 0.125},
+            },
+        ],
+    }
+    _system, user = ps.build_prompt(profile, task="classification", target=None)
+    cols = {c["name"]: c for c in json.loads(user)["columns"]}
+    for name in ("branch_code", "plan_code", "churned", "rating", "bonus"):
+        assert "stats" not in cols[name], name
+    for raw in ("40213", "7731.4", "1234.5678", "0.8765", "0.1234", "0.3289", "2.2903"):
+        assert raw not in user
+    for raw in ("3.1717", "1.0101", "-0.4242", "913.37", "45.45", "0.3131"):
+        assert raw not in user
+    assert cols["visits"]["stats"] == {"mean": 12.5, "std": 4.25, "skew": 0.5}
+    assert cols["price"]["stats"] == {"mean": 99.5, "std": 10.25, "skew": 0.125}
+
+
+def test_build_prompt_withholds_stats_without_a_row_count() -> None:
+    profile = {"columns": [_numeric("visits", 80, {"mean": 12.5, "std": 4.25, "skew": 0.5})]}
+    _system, user = ps.build_prompt(profile, task="classification", target=None)
+    assert "stats" not in json.loads(user)["columns"][0]
+
+
+def test_colliding_long_names_get_unique_prompt_names_and_resolve_one_to_one() -> None:
+    prefix = "Q12: How satisfied are you with the following aspect of our service " * 3
+    a = prefix + " - delivery speed"
+    b = prefix + " - packaging"
+    names = [a, b]
+    naive_a = ps.prompt_name_map(names)[a]
+    # A real, short column whose name equals what ``a`` would be shown as.
+    c = naive_a
+    shown = ps.prompt_name_map([a, b, c])
+    assert len(set(shown.values())) == 3
+    assert shown[c] == c
+    assert shown[a] != c and shown[a] != shown[b]
+    assert all(len(v) <= ps.MAX_COLUMN_NAME_CHARS + 10 for v in shown.values())
+
+    profile = {"columns": [{"name": n, "kind": "categorical"} for n in (a, b, c)]}
+    payload = json.loads(ps.build_prompt(profile, task="classification", target=None)[1])
+    assert [col["name"] for col in payload["columns"]] == [shown[a], shown[b], shown[c]]
+    assert a not in json.dumps(payload) and b not in json.dumps(payload)
+
+    kinds = {a: "categorical", b: "categorical", c: "categorical"}
+    cfg, flags = ps.sanitize_suggestion(
+        {
+            "steps": [
+                {"type": "one_hot_encoding", "columns": [shown[b]]},
+                {"type": "frequency_encoding", "columns": [c]},
+                {"type": "label_encoding", "columns": [shown[a]]},
+                # The old ambiguous form (bare prefix) matches nothing.
+                {"type": "ordinal_encoding", "columns": [prefix[:120] + "..."]},
+            ]
+        },
+        task="classification",
+        column_kinds=kinds,
+        target=None,
+    )
+    assert [s["columns"] for s in cfg["steps"]] == [[b], [c], [a]]
+    assert any(f.startswith("unknown_column_dropped") for f in flags)
+
+
+def test_column_params_resolve_prompt_names() -> None:
+    long_name = "customer region as captured by the legacy CRM export " * 4
+    shown = ps.prompt_name_map([long_name])[long_name]
+    cfg, flags = ps.sanitize_suggestion(
+        {
+            "steps": [
+                {
+                    "type": "rename_columns",
+                    "columns": [shown],
+                    "params": {"mapping": {shown: "region"}},
+                }
+            ]
+        },
+        task="classification",
+        column_kinds={long_name: "categorical", "y": "categorical"},
+        target="y",
+    )
+    assert flags == []
+    assert cfg["steps"][0]["columns"] == [long_name]
+    assert cfg["steps"][0]["params"] == {"mapping": {long_name: "region"}}
+
+
 def test_long_column_names_are_capped_in_prompt_and_resolved_back() -> None:
     long_name = "x" * 400
     profile = {"columns": [{"name": long_name, "kind": "numeric", "stats": {"mean": 1.0}}]}

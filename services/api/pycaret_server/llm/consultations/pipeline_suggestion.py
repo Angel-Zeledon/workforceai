@@ -1,12 +1,16 @@
 """Pipeline assistant -- suggests Pipeline Studio steps + algorithms.
 
 Privacy contract: the prompt is built from the dataset *profile* only. It
-carries column names (each capped at ``MAX_COLUMN_NAME_CHARS``, at most
-``MAX_COLUMNS_IN_PROMPT`` columns), dtype kinds, missing %, cardinality, the
-target column, the task and, for numeric columns that are not ID-like, the
-aggregate ``mean`` / ``std`` / ``skew``. It never carries raw rows, sample
-values, top values, histograms, quantiles or ``min`` / ``max``: an extreme is a
-single real cell value (one person's salary, a literal account number).
+carries column names (each capped at ``MAX_COLUMN_NAME_CHARS`` and made
+unique, at most ``MAX_COLUMNS_IN_PROMPT`` columns), dtype kinds, missing %,
+cardinality, the target column, the task and, only where they cannot reveal a
+cell value, the aggregate ``mean`` / ``std`` / ``skew`` of numeric columns
+(see ``_may_send_stats``). It never carries raw rows, sample values, top
+values, histograms, quantiles or ``min`` / ``max``: an extreme is a single
+real cell value (one person's salary, a literal account number). The
+aggregates are withheld for constant and low-cardinality columns (their mean,
+std and skew solve back to the exact values), for columns with few non-null
+rows, and for ID-like integer columns.
 
 Output contract: the standard ``LLMAdvice`` envelope whose
 ``suggested_config_json`` is ``{"steps": [...], "algorithms": [...]}``. The
@@ -34,6 +38,10 @@ from pycaret_server.llm.schemas import LLMAdvice
 
 MAX_COLUMNS_IN_PROMPT = 200
 MAX_COLUMN_NAME_CHARS = 120
+# Aggregates of a column with this few distinct values (or rows) solve back to
+# the exact cell values, so they are withheld.
+MIN_DISTINCT_FOR_STATS = 6
+MIN_NON_NULL_FOR_STATS = 20
 # Aggregates only: no statistic that is itself one cell's value.
 NUMERIC_STATS_IN_PROMPT = ("mean", "std", "skew")
 MAX_STEPS = 20
@@ -112,19 +120,68 @@ def _stat(stats: dict | None, key: str) -> Any:
     return round(v, 4) if isinstance(v, float) else v
 
 
-def prompt_column_name(name: str) -> str:
-    """The (possibly shortened) name a column carries in the prompt."""
-    if len(name) <= MAX_COLUMN_NAME_CHARS:
-        return name
-    return name[:MAX_COLUMN_NAME_CHARS] + "..."
+def prompt_name_map(names: list[str]) -> dict[str, str]:
+    """Real column name -> the unique name it carries in the prompt.
+
+    Short names are sent as-is. A name longer than ``MAX_COLUMN_NAME_CHARS``
+    is cut and tagged with its position (``<prefix>...#<index>``), so two long
+    names sharing a prefix stay distinct; a tag is extended until it collides
+    with no real name and no other prompt name. The result is one-to-one,
+    which ``sanitize_suggestion`` relies on to map the model's answer back.
+    ``names`` must be in profile order (the same list on both sides).
+    """
+    real = set(names)
+    used: set[str] = set()
+    out: dict[str, str] = {}
+    for i, name in enumerate(names):
+        if name in out:
+            continue
+        if len(name) <= MAX_COLUMN_NAME_CHARS:
+            shown = name
+        else:
+            shown = f"{name[: MAX_COLUMN_NAME_CHARS - 10]}...#{i}"
+            while shown in real or shown in used:
+                shown += f"#{i}"
+        used.add(shown)
+        out[name] = shown
+    return out
+
+
+def _is_float_dtype(dtype: str) -> bool:
+    return dtype.lower().startswith("float")
+
+
+def _may_send_stats(c: dict, rows: Any) -> bool:
+    """Whether a column's mean / std / skew can go out without revealing a cell.
+
+    Not for: non-numeric columns; constant or low-cardinality columns (with
+    k distinct values, mean / std / skew solve back to the values; with one
+    they *are* the value); columns with few non-null rows (unknown row count
+    counts as few); ID-like integer columns (identifiers). An all-distinct
+    float column is a normal continuous feature and is allowed.
+    """
+    if c.get("kind") != "numeric" or c.get("is_constant"):
+        return False
+    unique = c.get("unique")
+    if not isinstance(unique, int) or unique < MIN_DISTINCT_FOR_STATS:
+        return False
+    if not isinstance(rows, int):
+        return False
+    non_null = rows - int(c.get("missing") or 0)
+    if non_null < MIN_NON_NULL_FOR_STATS:
+        return False
+    return not (c.get("is_id_like") and not _is_float_dtype(str(c.get("dtype"))))
 
 
 def profile_columns(profile: dict) -> list[dict[str, Any]]:
     """Profile columns reduced to the fields the prompt may carry."""
+    all_columns = profile.get("columns") or []
+    names = prompt_name_map([str(c.get("name")) for c in all_columns])
+    rows = (profile.get("shape") or {}).get("rows")
     out: list[dict[str, Any]] = []
-    for c in (profile.get("columns") or [])[:MAX_COLUMNS_IN_PROMPT]:
+    for c in all_columns[:MAX_COLUMNS_IN_PROMPT]:
         item: dict[str, Any] = {
-            "name": prompt_column_name(str(c.get("name"))),
+            "name": names[str(c.get("name"))],
             "dtype": str(c.get("dtype")),
             "kind": c.get("kind"),
             "missing_pct": round(float(c.get("missing_pct") or 0.0), 4),
@@ -133,9 +190,7 @@ def profile_columns(profile: dict) -> list[dict[str, Any]]:
             "is_constant": bool(c.get("is_constant")),
             "is_id_like": bool(c.get("is_id_like")),
         }
-        # ID-like numeric columns get no statistics at all: even a mean of
-        # identifiers says nothing useful and leaks their range.
-        if c.get("kind") == "numeric" and not item["is_id_like"]:
+        if _may_send_stats(c, rows):
             item["stats"] = {k: _stat(c.get("stats"), k) for k in NUMERIC_STATS_IN_PROMPT}
         out.append(item)
     return out
@@ -171,9 +226,10 @@ def build_prompt(profile: dict, *, task: str, target: str | None) -> tuple[str, 
     """Serialise the profile + catalogues into ``(system, user)`` prompts."""
     shape = profile.get("shape") or {}
     all_columns = profile.get("columns") or []
+    names = prompt_name_map([str(c.get("name")) for c in all_columns])
     payload = {
         "task": task,
-        "target": prompt_column_name(target) if target else None,
+        "target": names.get(target, target[:MAX_COLUMN_NAME_CHARS]) if target else None,
         "rows": shape.get("rows"),
         "columns_total": len(all_columns),
         "columns": profile_columns(profile),
@@ -190,52 +246,64 @@ MAX_FREE_STRING_CHARS = 200
 MAX_FREE_LIST_ITEMS = 50
 
 
-def _free_param_ok(
-    p: ParameterCard, value: Any, column_kinds: dict[str, str], target: str | None
-) -> bool:
-    """Shape check for the param kinds ``_check_value`` accepts unchecked.
+_INVALID = object()
+
+
+def _free_param(
+    p: ParameterCard, value: Any, resolve: Callable[[Any], str | None], target: str | None
+) -> Any:
+    """Shape-check a param kind ``_check_value`` accepts unchecked.
 
     ``_check_value`` validates ENUM / INT / FLOAT / BOOL only; the free-form
     kinds (``fill_value``, ``parts``, ``mapping``...) would otherwise take any
-    JSON the model emits.
+    JSON the model emits. Column references go through the same resolver as a
+    step's ``columns`` (prompt names map back to real ones). Returns the value
+    to keep, or ``_INVALID``.
     """
     kind = getattr(p.kind, "value", str(p.kind))
     if kind == ParameterKind.STRING:
         if isinstance(value, str):
-            return len(value) <= MAX_FREE_STRING_CHARS
-        return value is None or isinstance(value, _SCALARS)
+            return value if len(value) <= MAX_FREE_STRING_CHARS else _INVALID
+        return value if value is None or isinstance(value, _SCALARS) else _INVALID
     if kind == ParameterKind.LIST:
         if not isinstance(value, list) or len(value) > MAX_FREE_LIST_ITEMS:
-            return False
+            return _INVALID
         if not all(isinstance(v, _SCALARS) for v in value):
-            return False
-        return not p.choices or all(v in p.choices for v in value)
+            return _INVALID
+        if p.choices and not all(v in p.choices for v in value):
+            return _INVALID
+        return value
     if kind == ParameterKind.COLUMN:
-        return isinstance(value, str) and value in column_kinds and value != target
+        real = resolve(value)
+        return real if real is not None and real != target else _INVALID
     if kind == ParameterKind.COLUMNS:
-        return isinstance(value, list) and all(
-            isinstance(v, str) and v in column_kinds and v != target for v in value
-        )
+        if not isinstance(value, list):
+            return _INVALID
+        cols = [resolve(v) for v in value]
+        if any(c is None or c == target for c in cols):
+            return _INVALID
+        return cols
     if kind == ParameterKind.UNKNOWN:
         if isinstance(p.default, dict):
             # A column mapping (``rename_columns.mapping``): known, non-target
             # keys to short non-empty names that do not collide with the target.
-            return isinstance(value, dict) and all(
-                isinstance(k, str)
-                and k in column_kinds
-                and k != target
-                and isinstance(v, str)
-                and 0 < len(v) <= MAX_COLUMN_NAME_CHARS
-                and v != target
-                for k, v in value.items()
-            )
-        return value is None or isinstance(value, _SCALARS)
-    return True
-
-
-def _resolve_column(name: Any, aliases: dict[str, str]) -> str | None:
-    """Map a column the model named (full or prompt-shortened) to a real one."""
-    return aliases.get(name) if isinstance(name, str) else None
+            if not isinstance(value, dict):
+                return _INVALID
+            mapping: dict[str, str] = {}
+            for k, v in value.items():
+                real = resolve(k)
+                if (
+                    real is None
+                    or real == target
+                    or not isinstance(v, str)
+                    or not 0 < len(v) <= MAX_COLUMN_NAME_CHARS
+                    or v == target
+                ):
+                    return _INVALID
+                mapping[real] = v
+            return mapping
+        return value if value is None or isinstance(value, _SCALARS) else _INVALID
+    return value
 
 
 def sanitize_suggestion(
@@ -260,12 +328,22 @@ def sanitize_suggestion(
     if not isinstance(raw, dict):
         flag("suggestion_not_an_object")
 
-    # Real names, plus the shortened form each long name carried in the prompt.
-    aliases: dict[str, str] = {}
-    for real in column_kinds:
-        aliases.setdefault(prompt_column_name(real), real)
-    for real in column_kinds:
-        aliases[real] = real
+    # Every name the model may use for a column: the real name and the
+    # (unique) prompt name. A string that maps to more than one column is
+    # ambiguous and dropped rather than guessed.
+    lookup: dict[str, set[str]] = {}
+    for real, shown in prompt_name_map(list(column_kinds)).items():
+        lookup.setdefault(real, set()).add(real)
+        lookup.setdefault(shown, set()).add(real)
+
+    def resolve(name: Any) -> str | None:
+        hits = lookup.get(name) if isinstance(name, str) else None
+        if not hits:
+            return None
+        if len(hits) > 1:
+            flag(f"ambiguous_column_dropped: {str(name)[:60]}")
+            return None
+        return next(iter(hits))
 
     # ---- steps
     cards = {c.id: c for c in list_steps()}
@@ -292,9 +370,10 @@ def sanitize_suggestion(
             continue
         cols: list[str] = []
         for c in raw_cols:
-            real = _resolve_column(c, aliases)
+            real = resolve(c)
             if real is None:
-                flag(f"unknown_column_dropped: {str(c)[:60]}")
+                if not (isinstance(c, str) and len(lookup.get(c, ())) > 1):
+                    flag(f"unknown_column_dropped: {str(c)[:60]}")
             elif real == target:
                 flag(f"target_column_removed_from_step: {kind}")
             elif real not in cols:
@@ -322,7 +401,8 @@ def sanitize_suggestion(
             except HTTPException:
                 flag(f"invalid_param_dropped: {kind}.{name}")
                 continue
-            if not _free_param_ok(p, value, column_kinds, target):
+            value = _free_param(p, value, resolve, target)
+            if value is _INVALID:
                 flag(f"invalid_param_dropped: {kind}.{name}")
                 continue
             params[name] = value
