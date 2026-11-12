@@ -7,6 +7,9 @@
  */
 
 import { useState } from 'react';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { webhooksApi, type Webhook } from '@/api/endpoints';
@@ -53,18 +56,17 @@ export function Webhooks() {
       qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'webhooks'] }),
   });
 
-  return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="h-page">Webhooks</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Outgoing HTTP POSTs fired on platform events. HMAC-SHA256 signed
-          via the configured secret (sent as{' '}
-          <code className="font-mono text-xs">X-PyCaret-Signature</code>).
-        </p>
-      </header>
+  const [page, setPage] = useState(0);
 
-      <NewWebhookForm workspaceId={workspaceId} />
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Webhooks"
+        subtitle="Outgoing HTTP POSTs on platform events, HMAC-SHA256 signed via the configured secret."
+      />
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <NewWebhookForm workspaceId={workspaceId} />
 
       <section>
         <h2 className="h-section mb-4">Subscriptions</h2>
@@ -89,7 +91,7 @@ export function Webhooks() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.items.map((w: Webhook) => (
+                {paginate(list.data.items, clampPage(page, list.data.items.length)).map((w: Webhook) => (
                   <tr
                     key={w.id}
                     className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -174,7 +176,14 @@ export function Webhooks() {
             </table>
           </div>
         )}
+        <Pagination
+          page={clampPage(page, list.data?.items.length ?? 0)}
+          total={list.data?.items.length ?? 0}
+          onPage={setPage}
+          className="mt-3"
+        />
       </section>
+      </div>
     </div>
   );
 }

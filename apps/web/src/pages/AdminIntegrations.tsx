@@ -9,6 +9,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Link, useParams } from 'react-router-dom';
 import { llmApi } from '@/api/endpoints';
 
@@ -27,12 +28,10 @@ export function AdminIntegrations() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="h-page">Integrations</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Third-party services connected to this workspace.
-        </p>
-      </header>
+      <PageHeader
+        title="Integrations"
+        subtitle="Third-party services connected to this workspace."
+      />
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <IntegrationCard

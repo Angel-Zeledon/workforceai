@@ -10,6 +10,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { notebooksApi } from '@/api/endpoints';
@@ -56,22 +57,18 @@ export function Notebooks() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Notebooks</h1>
-          <p className="muted small">
-            JupyterLab containers spawned per session. Phase 8.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New notebook
-        </button>
-      </header>
+      <PageHeader
+        title="Notebooks"
+        subtitle="JupyterLab containers spawned per session."
+        actions={
+          <>
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New notebook
+          </button>
+          </>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
       {list.data && list.data.length === 0 && (

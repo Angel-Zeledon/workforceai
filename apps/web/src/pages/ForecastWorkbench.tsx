@@ -11,6 +11,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { Link, useParams } from 'react-router-dom';
 
 import { plotsApi, runsApi } from '../api/endpoints';
@@ -42,22 +43,18 @@ export function ForecastWorkbench() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <nav style={{ fontSize: 12, color: '#94A3B8' }}>
-          <Link to={`/runs/${runId}`} style={{ color: 'inherit' }}>
-            Run {runId.slice(0, 8)}…
-          </Link>{' '}
-          / Forecast workbench
-        </nav>
-        <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: '#0F172A' }}>
-          Forecast workbench
-        </h1>
-        <p style={{ color: '#64748B', fontSize: 13, margin: 0 }}>
-          {run.data?.status === 'succeeded'
-            ? 'Diagnostics for the time-series model.'
-            : 'Awaiting run completion…'}
-        </p>
-      </header>
+      <PageHeader
+        title="Forecast workbench"
+        subtitle={run.data?.status === 'succeeded' ? 'Diagnostics for the time-series model.' : 'Awaiting run completion…'}
+        breadcrumb={
+          <nav style={{ fontSize: 12, color: '#94A3B8' }}>
+              <Link to={`/runs/${runId}`} style={{ color: 'inherit' }}>
+                Run {runId.slice(0, 8)}…
+              </Link>{' '}
+              / Forecast workbench
+            </nav>
+        }
+      />
 
       <PlotlyFigure
         figure={forecast.data?.figure}

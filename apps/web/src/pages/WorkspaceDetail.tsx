@@ -7,6 +7,7 @@
  * scanning, and the empty state has a clear single CTA.
  */
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -61,35 +62,27 @@ export function WorkspaceDetail() {
   return (
     <div className="space-y-10">
       {/* ─── Hero ─────────────────────────────────────────────── */}
-      <header className="space-y-4">
-        <nav className="text-xs text-ink-500">
-          <Link to="/" className="hover:text-ink-900 dark:text-ink-50 transition-colors">
-            Workspaces
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? '…'}</span>
-        </nav>
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0">
-            <h1 className="h-page truncate">
-              {ws.data?.name ?? 'Loading…'}
-            </h1>
-            {ws.data?.description && (
-              <p className="mt-2 text-sm text-ink-600 dark:text-ink-400 dark:text-ink-500 max-w-2xl">
-                {ws.data.description}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setNewProjectOpen(true)}
-            className="btn-primary shrink-0"
-          >
+      <PageHeader
+        title={ws.data?.name ?? 'Loading…'}
+        subtitle={ws.data?.description || undefined}
+        actions={
+          <>
+          <button type="button" onClick={() => setNewProjectOpen(true)} className="btn-primary shrink-0">
             <PlusIcon />
             New project
           </button>
-        </div>
-      </header>
+          </>
+        }
+        breadcrumb={
+          <nav className="text-xs text-ink-500">
+              <Link to="/" className="hover:text-ink-900 dark:text-ink-50 transition-colors">
+                Workspaces
+              </Link>
+              <span className="mx-1.5 text-ink-300">/</span>
+              <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? '…'}</span>
+            </nav>
+        }
+      />
 
       {/* ─── Stats strip ─────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden bg-ink-200 dark:bg-ink-800 border border-ink-200 dark:border-ink-800">

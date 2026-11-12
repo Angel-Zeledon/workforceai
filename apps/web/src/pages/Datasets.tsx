@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Camera, RefreshCw } from 'lucide-react';
@@ -53,26 +54,26 @@ export function Datasets() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">
-            {dataSource.data?.name ?? 'Dataset versions'}
-          </h1>
-          <p className="muted small">
-            DataSource <code>{dataSourceId.slice(0, 8)}…</code> ·{' '}
+      <PageHeader
+        title={dataSource.data?.name ?? 'Dataset versions'}
+        subtitle={
+          <>
+            Data source <code>{dataSourceId.slice(0, 8)}…</code> ·{' '}
             <span className="pill-neutral">{dataSource.data?.kind}</span>
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          icon={RefreshCw}
-          onClick={() => refresh.mutate()}
-          disabled={refresh.isPending}
-        >
-          {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
-        </Button>
-      </header>
+          </>
+        }
+        actions={
+          <Button
+            variant="primary"
+            icon={RefreshCw}
+            onClick={() => refresh.mutate()}
+            disabled={refresh.isPending}
+          >
+            {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
+          </Button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {refresh.error && (
         <Card>

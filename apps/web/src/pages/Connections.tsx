@@ -11,6 +11,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -111,23 +112,18 @@ export function Connections() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Connections</h1>
-          <p className="muted small">
-            Credentialed links to data backends. Phase 4. DataSources
-            reference a Connection + a specific table.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New connection
-        </button>
-      </header>
+      <PageHeader
+        title="Connections"
+        subtitle="Credentialed links to data backends. Data sources reference a connection and a table."
+        actions={
+          <>
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New connection
+          </button>
+          </>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>

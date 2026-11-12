@@ -11,6 +11,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -102,20 +103,18 @@ export function DriftDashboard() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <nav style={{ fontSize: 12, color: '#94A3B8' }}>
-          <Link to={`/workspaces/${wsId}/home`} style={{ color: 'inherit' }}>
-            Workspace
-          </Link>{' '}
-          / Drift dashboard
-        </nav>
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0F172A', margin: 0 }}>
-          Drift monitoring
-        </h1>
-        <p style={{ color: '#64748B', fontSize: 13, margin: 0 }}>
-          Distribution shifts across deployed pipelines. Sorted by recency.
-        </p>
-      </header>
+      <PageHeader
+        title="Drift monitoring"
+        subtitle="Distribution shifts across deployed pipelines. Sorted by recency."
+        breadcrumb={
+          <nav style={{ fontSize: 12, color: '#94A3B8' }}>
+              <Link to={`/workspaces/${wsId}/home`} style={{ color: 'inherit' }}>
+                Workspace
+              </Link>{' '}
+              / Drift dashboard
+            </nav>
+        }
+      />
 
       <div
         style={{

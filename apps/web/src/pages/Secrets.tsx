@@ -10,6 +10,7 @@
  */
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -57,23 +58,18 @@ export function Secrets() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Secrets</h1>
-          <p className="muted small">
-            Encrypted-at-rest credentials scoped to this workspace. Used
-            by Connections, Git repositories, and other drivers.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New secret
-        </button>
-      </header>
+      <PageHeader
+        title="Secrets"
+        subtitle="Encrypted-at-rest credentials used by connections, Git repositories and other drivers."
+        actions={
+          <>
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New secret
+          </button>
+          </>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>

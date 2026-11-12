@@ -15,6 +15,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
@@ -64,14 +65,11 @@ export function Analyses() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">Analyses</h1>
-        <p className="muted small">
-          Statistical procedures over a DataSource — t-tests, ANOVA,
-          regression, survival, forecasting. Phase 11.
-        </p>
-      </header>
+      <PageHeader
+        title="Analyses"
+        subtitle="Statistical procedures over a data source: t-tests, ANOVA, regression, survival, forecasting."
+        breadcrumb={<BackButton />}
+      />
 
       {mode.kind === 'list' && (
         <AnalysisList

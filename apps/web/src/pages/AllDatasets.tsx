@@ -15,6 +15,7 @@
  */
 
 import { Link, useParams } from 'react-router-dom';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { workspacesApi } from '@/api/endpoints';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
@@ -30,27 +31,26 @@ export function AllDatasets() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link
-            to={`/workspaces/${wsId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>Datasets</span>
-        </nav>
-        <h1 className="h-page">Datasets</h1>
-        <p className="muted small mt-1">
-          CSV uploads and registered remote sources for this workspace.
-          Experiments in any project can reference these.
-        </p>
-      </header>
+      <PageHeader
+        title="Datasets"
+        subtitle="Uploaded files and registered remote sources. Experiments in any project can reference these."
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <Link
+                to={`/workspaces/${wsId}`}
+                className="hover:text-ink-900 dark:hover:text-ink-50"
+              >
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1">/</span>
+              <span>Datasets</span>
+            </nav>
+        }
+      />
 
       <DataSourcesSection workspaceId={wsId} />
     </div>

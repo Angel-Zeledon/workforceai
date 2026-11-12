@@ -9,6 +9,9 @@
  */
 
 import { useState } from 'react';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
@@ -52,16 +55,17 @@ export function Schedules() {
       qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] }),
   });
 
-  return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="h-page">Schedules</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Drift monitors and retraining cron jobs. Run in-process via APScheduler.
-        </p>
-      </header>
+  const [page, setPage] = useState(0);
 
-      <NewScheduleForm workspaceId={workspaceId} />
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Schedules"
+        subtitle="Drift monitors and retraining cron jobs, run in-process via APScheduler."
+      />
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <NewScheduleForm workspaceId={workspaceId} />
 
       <section>
         <h2 className="h-section mb-3">Active schedules</h2>
@@ -88,7 +92,7 @@ export function Schedules() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.items.map((s: Schedule) => (
+                {paginate(list.data.items, clampPage(page, list.data.items.length)).map((s: Schedule) => (
                   <tr
                     key={s.id}
                     className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -161,7 +165,14 @@ export function Schedules() {
             </table>
           </div>
         )}
+        <Pagination
+          page={clampPage(page, list.data?.items.length ?? 0)}
+          total={list.data?.items.length ?? 0}
+          onPage={setPage}
+          className="mt-3"
+        />
       </section>
+      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -54,24 +55,18 @@ export function GitRepositories() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Git repositories</h1>
-          <p className="muted small">
-            Project ↔ Git repo sync. Phase 5. Publishes Experiments /
-            Trials / Runs as YAML manifests; artifact URIs only (never
-            raw model bytes).
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          Link repository
-        </button>
-      </header>
+      <PageHeader
+        title="Git repositories"
+        subtitle="Project to Git repo sync. Publishes experiments, trials and runs as YAML manifests (artifact URIs only)."
+        actions={
+          <>
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            Link repository
+          </button>
+          </>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {lastPublish && (
         <div

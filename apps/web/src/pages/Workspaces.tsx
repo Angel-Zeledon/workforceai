@@ -6,6 +6,7 @@
  * grid of workspace cards.
  */
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { workspacesApi } from '@/api/endpoints';
@@ -21,25 +22,20 @@ export function Workspaces() {
   return (
     <div className="space-y-8">
       {/* ─── Hero ─────────────────────────────────────────────── */}
-      <header className="flex items-end justify-between gap-6">
-        <div>
-          <h1 className="h-page">Workspaces</h1>
-          <p className="mt-2 text-sm text-ink-500">
-            A workspace groups projects, datasets, pipelines, and deployments
-            for a team or environment.
-          </p>
-        </div>
-        {count > 0 && (
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="btn-primary shrink-0"
-          >
-            <PlusIcon />
-            New workspace
-          </button>
-        )}
-      </header>
+      <PageHeader
+        title="Workspaces"
+        subtitle="A workspace groups projects, datasets, pipelines and deployments for a team or environment."
+        actions={
+          <>
+          {count > 0 && (
+            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary shrink-0">
+              <PlusIcon />
+              New workspace
+            </button>
+          )}
+          </>
+        }
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>

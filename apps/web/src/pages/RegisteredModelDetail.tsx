@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -135,25 +136,19 @@ export function RegisteredModelDetail() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">{model.data?.name ?? '…'}</h1>
-        {model.data?.description && (
-          <p className="muted small mt-1">{model.data.description}</p>
-        )}
-        <p className="text-xs text-ink-500 mt-2">
-          Current version:{' '}
-          {model.data?.current_version_id ? (
-            <code>{model.data.current_version_id.slice(0, 8)}…</code>
-          ) : (
-            'none'
-          )}{' '}
-          ·{' '}
-          <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
-            back to list
-          </Link>
-        </p>
-      </header>
+      <PageHeader
+        title={model.data?.name ?? '…'}
+        subtitle={<>
+            {model.data?.description ? <>{model.data.description} · </> : null}
+            Current version:{' '}
+            {model.data?.current_version_id ? <code>{model.data.current_version_id.slice(0, 8)}…</code> : 'none'}
+            {' · '}
+            <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
+              back to list
+            </Link>
+          </>}
+        breadcrumb={<BackButton />}
+      />
 
       {/* Phase 12 approval banner — shows after the user has opened
           a "request promotion" workflow on a version. Either auto-

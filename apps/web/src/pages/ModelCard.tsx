@@ -15,6 +15,7 @@
  * with a single empty state + "Promote this run" button (modal).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -383,38 +384,38 @@ export function ModelCard() {
   return (
     <div className="space-y-8">
       {/* ─── Hero ─────────────────────────────────────────────── */}
-      <header className="space-y-2">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
-            Workspaces
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <Link
-            to={`/runs/${runId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
-          >
-            Run {runId.slice(0, 8)}…
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">Model card</span>
-        </nav>
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0">
-            <h1 className="h-page">Model card</h1>
-            <p className="mt-2 text-sm text-ink-500">
-              {run.data?.status === 'succeeded'
-                ? `Diagnostics for the model produced by run ${runId.slice(0, 8)}.`
-                : 'Awaiting run completion…'}
-            </p>
-          </div>
+      <PageHeader
+        title="Model card"
+        subtitle={run.data?.status === 'succeeded' ? `Diagnostics for the model produced by run ${runId.slice(0, 8)}.` : 'Awaiting run completion…'}
+        actions={
+          <>
           {!needsPromotion && (
             <Link to={`/runs/${runId}`} className="btn-secondary shrink-0">
-              ← Back to run
+              Back to run
             </Link>
           )}
-        </div>
-      </header>
+          </>
+        }
+        breadcrumb={
+          <>
+          <BackButton />
+          <nav className="text-xs text-ink-500">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
+                Workspaces
+              </Link>
+              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+              <Link
+                to={`/runs/${runId}`}
+                className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
+              >
+                Run {runId.slice(0, 8)}…
+              </Link>
+              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+              <span className="text-ink-700 dark:text-ink-300">Model card</span>
+            </nav>
+          </>
+        }
+      />
 
       {/* ─── KPI strip ────────────────────────────────────────── */}
       <KpiStrip leaderboard={run.data?.leaderboard} />

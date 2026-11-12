@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { governanceApi } from '@/api/endpoints';
@@ -60,14 +61,11 @@ export function Approvals() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">Approvals</h1>
-        <p className="muted small">
-          Governance gates for sensitive actions (Phase 12). Approve,
-          reject, or execute pending requests.
-        </p>
-      </header>
+      <PageHeader
+        title="Approvals"
+        subtitle="Governance gates for sensitive actions. Approve, reject, or execute pending requests."
+        breadcrumb={<BackButton />}
+      />
 
       <div className="flex gap-2">
         {(['pending', 'approved', 'executed', 'rejected', 'cancelled', ''] as const).map(

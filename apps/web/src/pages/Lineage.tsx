@@ -13,6 +13,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -154,15 +155,11 @@ export function Lineage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">Lineage</h1>
-        <p className="muted small">
-          {focusNode
-            ? `Subgraph around ${focusNode.kind}:${focusNode.id.slice(0, 8)}… (depth 2)`
-            : 'Every edge across this workspace. Click a node to focus.'}
-        </p>
-      </header>
+      <PageHeader
+        title="Lineage"
+        subtitle={focusNode ? `Subgraph around ${focusNode.kind}:${focusNode.id.slice(0, 8)}… (depth 2)` : 'Every edge across this workspace. Click a node to focus.'}
+        breadcrumb={<BackButton />}
+      />
 
       {focusNode && (
         <button

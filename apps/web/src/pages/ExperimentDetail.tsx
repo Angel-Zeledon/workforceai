@@ -28,6 +28,10 @@ import {
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { Tabs } from '@/components/ui/Tabs';
 import { Dialog } from '@/components/Dialog';
 import type { Run, RunCreate, RunPlan } from '@/api/types';
 
@@ -89,6 +93,8 @@ export function ExperimentDetail() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [runDialogOpen, setRunDialogOpen] = useState(false);
+  const [expTab, setExpTab] = useState<'runs' | 'setup'>('runs');
+  const [runsPageRaw, setRunsPage] = useState(0);
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -219,15 +225,34 @@ export function ExperimentDetail() {
     },
   });
 
+  const runsPage = clampPage(runsPageRaw, runs.data?.length ?? 0);
   const setupEntries = Object.entries(experiment.data?.setup_params ?? {});
   const noCsvs = !dataSources.isLoading && csvs.length === 0;
 
   return (
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
-      <header className="space-y-2">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
+      <PageHeader
+        title={experiment.data?.name ?? 'Loading…'}
+        subtitle={
+          experiment.data ? (
+            <>
+              <span className="pill-neutral">{experiment.data.task}</span>
+              {experiment.data.target && (
+                <span className="ml-2">
+                  target:{' '}
+                  <span className="font-mono text-ink-700 dark:text-ink-300">
+                    {experiment.data.target}
+                  </span>
+                </span>
+              )}
+            </>
+          ) : undefined
+        }
+        breadcrumb={
+          <>
+            <BackButton />
+            <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             Workspaces
           </Link>
@@ -250,62 +275,23 @@ export function ExperimentDetail() {
             {experiment.data?.name ?? '…'}
           </span>
         </nav>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h1 className="h-page">{experiment.data?.name ?? 'Loading…'}</h1>
-            {experiment.data && (
-              <div className="mt-2 flex items-center gap-2">
-                <span className="pill-neutral">{experiment.data.task}</span>
-                {experiment.data.target && (
-                  <span className="text-sm text-ink-500">
-                    target:{' '}
-                    <span className="font-mono text-ink-700 dark:text-ink-300">
-                      {experiment.data.target}
-                    </span>
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      {/* ─── Main (single column) ────────────────────────────── */}
-      <div className="space-y-8">
-        {/* Setup parameters */}
+      {/* ─── Main ────────────────────────────────────────────── */}
+      <Tabs
+        tabs={[
+          { value: 'runs', label: 'Runs', badge: runs.data?.length ?? '' },
+          { value: 'setup', label: 'Setup parameters', badge: setupEntries.length },
+        ]}
+        value={expTab}
+        onChange={setExpTab}
+        aria-label="Experiment sections"
+      >
+        {expTab === 'runs' ? (
         <section>
-          <h2 className="h-section mb-3">Setup parameters</h2>
-          {setupEntries.length === 0 ? (
-            <p className="text-sm text-ink-500">
-              Using engine defaults for every parameter (none overridden).
-            </p>
-          ) : (
-            <dl className="card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
-              {setupEntries.map(([k, v]) => (
-                <div
-                  key={k}
-                  className="flex items-baseline justify-between gap-3 text-sm"
-                >
-                  <dt className="text-ink-500 font-mono text-xs">{k}</dt>
-                  <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs truncate">
-                    {typeof v === 'object' ? JSON.stringify(v) : String(v)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
-
-        {/* Runs */}
-        <section>
-          <header className="mb-4 flex items-baseline justify-between">
-            <h2 className="h-section">
-              Runs{' '}
-              <span className="text-ink-400 font-normal">
-                ({runs.data?.length ?? 0})
-              </span>
-            </h2>
-          </header>
+          <h2 className="sr-only">Runs</h2>
 
           {runs.isLoading && (
             <div className="card text-sm text-ink-500">Loading…</div>
@@ -328,7 +314,7 @@ export function ExperimentDetail() {
           )}
 
             {runs.data && runs.data.length > 0 && (
-              <div className="card overflow-hidden p-0 mb-8">
+              <div className="card overflow-hidden p-0 mb-3">
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
@@ -340,7 +326,7 @@ export function ExperimentDetail() {
                     </tr>
                   </thead>
                   <tbody>
-                    {runs.data.map((r) => {
+                    {paginate(runs.data, runsPage).map((r) => {
                       const snapshot = (r.snapshot ?? {}) as {
                         plan?: string;
                         sklearn_dataset?: string;
@@ -386,13 +372,36 @@ export function ExperimentDetail() {
                 </table>
               </div>
             )}
+          {runs.data && (
+            <Pagination page={runsPage} total={runs.data.length} onPage={setRunsPage} />
+          )}
         </section>
+        ) : (
+        <section>
+          <h2 className="sr-only">Setup parameters</h2>
+          {setupEntries.length === 0 ? (
+            <p className="text-sm text-ink-500">
+              Using engine defaults for every parameter (none overridden).
+            </p>
+          ) : (
+            <dl className="card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              {setupEntries.map(([k, v]) => (
+                <div
+                  key={k}
+                  className="flex items-baseline justify-between gap-3 text-sm"
+                >
+                  <dt className="text-ink-500 font-mono text-xs">{k}</dt>
+                  <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs truncate">
+                    {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+        )}
+      </Tabs>
 
-        {/* Trials live one level down (per-run leaderboard on the Run
-            Detail page). Keeping them off the Experiment page makes the
-            two levels distinct: Experiment = config + run history;
-            Run = the actual results. */}
-      </div>
 
       {/* ─── New-run dialog (opens from header CTA) ──────────── */}
       <Dialog

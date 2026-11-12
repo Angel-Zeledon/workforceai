@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { llmApi, workspacesApi } from '@/api/endpoints';
@@ -128,25 +129,23 @@ export function LLMSettings() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>LLM</span>
-        </nav>
-        <h1 className="text-xl font-semibold">LLM provider settings</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Configure which LLM answers dataset + experiment consultations for this
-          workspace. The LLM is <strong>advisory</strong>: it proposes configs +
-          risk flags, and the deterministic engine executes what you approve.
-        </p>
-      </header>
+      <PageHeader
+        title="LLM provider settings"
+        subtitle="Which LLM answers dataset and experiment consultations. Advisory only: the deterministic engine executes what you approve."
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1">/</span>
+              <span>LLM</span>
+            </nav>
+        }
+      />
 
       {/* Status banner — always visible so user knows what state they're in. */}
       {settings.isLoading ? (

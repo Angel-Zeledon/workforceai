@@ -8,6 +8,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { BackButton } from '@/components/BackButton';
 import { queueAdminApi } from '@/api/endpoints';
 
@@ -43,14 +44,11 @@ export function QueueAdmin() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">Queues & workers</h1>
-        <p className="muted small">
-          Phase 14 control surface. Per-class queue depth and active
-          worker locks. Auto-refreshes every 5s.
-        </p>
-      </header>
+      <PageHeader
+        title="Queues & workers"
+        subtitle="Per-class queue depth and active worker locks. Auto-refreshes every 5s."
+        breadcrumb={<BackButton />}
+      />
 
       <section>
         <h2 className="h-section mb-3">System capabilities</h2>

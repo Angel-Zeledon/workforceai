@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { membersApi, workspacesApi } from '@/api/endpoints';
@@ -93,25 +94,23 @@ export function WorkspaceMembers() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>Members</span>
-        </nav>
-        <h1 className="text-xl font-semibold">Members</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          {isAdmin
-            ? 'Invite existing users + manage roles. Email invites (with account creation) land in V2.'
-            : 'Read-only view — only workspace admins can change membership.'}
-        </p>
-      </header>
+      <PageHeader
+        title="Members"
+        subtitle={isAdmin ? 'Invite existing users and manage roles.' : 'Read-only view: only workspace admins can change membership.'}
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1">/</span>
+              <span>Members</span>
+            </nav>
+        }
+      />
 
       {/* ────────── invite form (admins only) */}
       {isAdmin && (

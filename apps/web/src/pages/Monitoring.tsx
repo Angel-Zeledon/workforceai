@@ -7,6 +7,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -45,22 +46,18 @@ export function Monitoring() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Monitoring</h1>
-          <p className="muted small">
-            Alert rules + deployment metric time-series. Phase 10.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New rule
-        </button>
-      </header>
+      <PageHeader
+        title="Monitoring"
+        subtitle="Alert rules and deployment metric time-series."
+        actions={
+          <>
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New rule
+          </button>
+          </>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section>

@@ -33,6 +33,7 @@ import {
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
@@ -328,8 +329,41 @@ export function PipelineStudio() {
     // Workspace layout: at lg+ the page fits the viewport and panels scroll inside.
     <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
       <header className="space-y-2 shrink-0">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
+        <PageHeader
+          title={
+            <span className="inline-flex items-center gap-3 align-middle">
+              {spec.data.name}
+              {versions.data && versions.data.length > 1 ? (
+                <select
+                  aria-label="Version"
+                  className="input text-xs w-auto"
+                  value={spec.data.id}
+                  onChange={(e) => {
+                    nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
+                  }}
+                >
+                  {versions.data.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      v{v.version}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="pill-accent text-[10px] uppercase tracking-wide">
+                  v{spec.data.version}
+                </span>
+              )}
+              {dirty && (
+                <span className="pill-neutral text-[10px] uppercase tracking-wide">
+                  unsaved changes
+                </span>
+              )}
+            </span>
+          }
+          breadcrumb={
+            <>
+              <BackButton />
+              <nav className="text-xs text-ink-500">
           <Link
             to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
@@ -339,36 +373,10 @@ export function PipelineStudio() {
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
           <span className="text-ink-700 dark:text-ink-300">{spec.data.name}</span>
         </nav>
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <h1 className="h-page">{spec.data.name}</h1>
-            {versions.data && versions.data.length > 1 ? (
-              <select
-                aria-label="Version"
-                className="input text-xs w-auto"
-                value={spec.data.id}
-                onChange={(e) => {
-                  nav(`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${e.target.value}`);
-                }}
-              >
-                {versions.data.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    v{v.version}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="pill-accent text-[10px] uppercase tracking-wide">
-                v{spec.data.version}
-              </span>
-            )}
-            {dirty && (
-              <span className="pill-neutral text-[10px] uppercase tracking-wide">
-                unsaved changes
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+            </>
+          }
+          actions={
+            <>
             <button
               type="button"
               className="btn-secondary"
@@ -394,8 +402,9 @@ export function PipelineStudio() {
             >
               {executeAction.isPending ? 'Starting…' : 'Execute'}
             </button>
-          </div>
-        </div>
+            </>
+          }
+        />
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}

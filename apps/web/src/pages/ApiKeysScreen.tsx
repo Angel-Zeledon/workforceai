@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { apiKeysApi } from '@/api/endpoints';
@@ -60,22 +61,19 @@ export function ApiKeysScreen() {
 
   return (
     <div className="max-w-3xl space-y-8">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <span>API keys</span>
-        </nav>
-        <h1 className="text-xl font-semibold">API keys</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Personal programmatic-access tokens for CI pipelines + scripts. Revoking
-          a key soft-deletes it; the audit trail stays. Middleware that accepts
-          keys via <code className="font-mono">X-PyCaret-Key</code> lands in
-          session 20.
-        </p>
-      </header>
+      <PageHeader
+        title="API keys"
+        subtitle="Personal tokens for CI pipelines and scripts. Revoking a key keeps the audit trail."
+        breadcrumb={
+          <nav className="text-xs text-ink-500 mb-2">
+              <Link to="/" className="hover:text-ink-900">
+                Workspaces
+              </Link>
+              <span className="mx-1">/</span>
+              <span>API keys</span>
+            </nav>
+        }
+      />
 
       {/* ────────── one-time plaintext panel */}
       {justCreated && (

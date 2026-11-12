@@ -47,6 +47,8 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
@@ -84,7 +86,8 @@ type Tab =
   | 'plots'
   | 'predict'
   | 'validation'
-  | 'artifact';
+  | 'artifact'
+  | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
 
 // Mirrors apps/web/src/pages/ModelCard.tsx so behaviour stays consistent
@@ -325,50 +328,44 @@ export function TrialDetail() {
     { id: 'predict', label: 'Predict' },
     { id: 'validation', label: 'Validation' },
     { id: 'artifact', label: 'Artifact' },
+    { id: 'deploy', label: 'Deploy & export' },
   ];
 
   return (
     <div className="space-y-8">
       {/* ─── Header ─── */}
-      <header>
-        <BackButton to={`/runs/${runId}`} />
-        <Lineage run={run.data} runId={runId} trialModelId={t.model_id} />
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="h-page">{friendlyName || t.model_id}</h1>
+      <PageHeader
+        breadcrumb={
+          <>
+            <BackButton to={`/runs/${runId}`} />
+            <Lineage run={run.data} runId={runId} trialModelId={t.model_id} />
+          </>
+        }
+        title={
+          <span className="inline-flex items-center gap-3 align-middle">
+            {friendlyName || t.model_id}
+            <span className={`pill-${t.is_best ? 'success' : 'neutral'} capitalize`}>
+              Rank #{t.rank}
+              {t.is_best && ' · Best'}
+            </span>
+            {t.kind && t.kind !== 'compare' && (
               <span
-                className={`pill-${t.is_best ? 'success' : 'neutral'} capitalize`}
+                className={`${TRIAL_KIND_CHIP[t.kind]} capitalize`}
+                title={
+                  t.parent_trial_ids && t.parent_trial_ids.length > 0
+                    ? `Built from ${t.parent_trial_ids.length} source trial${t.parent_trial_ids.length === 1 ? '' : 's'}`
+                    : t.kind
+                }
               >
-                Rank #{t.rank}
-                {t.is_best && ' · Best'}
+                {t.kind}
               </span>
-              {t.kind && t.kind !== 'compare' && (
-                <span
-                  className={`${TRIAL_KIND_CHIP[t.kind]} capitalize`}
-                  title={
-                    t.parent_trial_ids && t.parent_trial_ids.length > 0
-                      ? `Built from ${t.parent_trial_ids.length} source trial${t.parent_trial_ids.length === 1 ? '' : 's'}`
-                      : t.kind
-                  }
-                >
-                  {t.kind}
-                </span>
-              )}
-              {t.fitted_pipeline_id && (
-                <span className="pill-accent">Promoted</span>
-              )}
-            </div>
-            <p className="mt-2 text-sm text-ink-500 font-mono">{t.model_id}</p>
-            {t.parent_trial_ids && t.parent_trial_ids.length > 0 && (
-              <ParentLineage
-                runId={runId}
-                parentTrialIds={t.parent_trial_ids}
-                kind={t.kind}
-              />
             )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
+            {t.fitted_pipeline_id && <span className="pill-accent">Promoted</span>}
+          </span>
+        }
+        subtitle={<span className="font-mono">{t.model_id}</span>}
+        actions={
+          <>
             <ModelCardExportButton trial={t} modelName={friendlyName || t.model_id} />
             <button
               type="button"
@@ -468,9 +465,13 @@ export function TrialDetail() {
                 Promote
               </button>
             )}
-          </div>
-        </div>
-        {unpromote.error && (
+          </>
+        }
+      />
+      {t.parent_trial_ids && t.parent_trial_ids.length > 0 && (
+        <ParentLineage runId={runId} parentTrialIds={t.parent_trial_ids} kind={t.kind} />
+      )}
+      {unpromote.error && (
           <p className="mt-2 text-xs text-danger-600">
             Withdraw failed: {errorMessage(unpromote.error)}
           </p>
@@ -480,7 +481,6 @@ export function TrialDetail() {
             Download failed: {errorMessage(download.error)}
           </p>
         )}
-      </header>
 
       {/* ─── KPI strip ─── */}
       {numericMetrics.length > 0 && (
@@ -519,36 +519,13 @@ export function TrialDetail() {
 
       {/* ─── Tabs ─── */}
       <section>
-        <div className="border-b border-ink-200 dark:border-ink-800 mb-6">
-          <nav className="flex gap-6 -mb-px" aria-label="Trial sections">
-            {tabs.map((tt) => (
-              <button
-                key={tt.id}
-                type="button"
-                onClick={() => setTab(tt.id)}
-                className={`relative pb-3 text-sm font-medium transition-colors ${
-                  tab === tt.id
-                    ? 'text-ink-900 dark:text-ink-50'
-                    : 'text-ink-500 hover:text-ink-700 dark:hover:text-ink-300'
-                }`}
-              >
-                {tt.label}
-                {typeof tt.count === 'number' && (
-                  <span
-                    className={`ml-1.5 text-xs ${
-                      tab === tt.id ? 'text-ink-500' : 'text-ink-400'
-                    }`}
-                  >
-                    ({tt.count})
-                  </span>
-                )}
-                {tab === tt.id && (
-                  <span className="absolute -bottom-px left-0 right-0 h-0.5 bg-accent-500" />
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
+        <Tabs
+          tabs={tabs.map((tt) => ({ value: tt.id, label: tt.label, badge: tt.count }))}
+          value={tab}
+          onChange={setTab}
+          aria-label="Trial sections"
+        />
+        <div className="pt-4">
 
         {tab === 'overview' && (
           <OverviewTab
@@ -594,6 +571,12 @@ export function TrialDetail() {
           />
         )}
         {tab === 'artifact' && <ArtifactTab trial={t} />}
+        {tab === 'deploy' && (
+          <div>
+            {/* DeployExportPanel mounts here (Task 44) */}
+          </div>
+        )}
+        </div>
       </section>
 
       {/* ─── Promote dialog — creates Pipeline + RegisteredModelVersion ─── */}
