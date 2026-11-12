@@ -320,13 +320,20 @@ def start_retrain(db: Session, schedule: ScheduledJob) -> RetrainDecision:
         )
     stopping = timed_out_run_still_active(db, dep.id, timeout_hours=cfg["timeout_hours"])
     if stopping:
-        return _settle(
-            db,
-            _new("skipped"),
-            "skipped",
+        reason = (
             f"The timed-out retrain run {stopping} has not stopped yet; a new retrain "
-            "starts once it has, so two never train at the same time.",
+            "starts once it has, so two never train at the same time."
         )
+        # Log the wait once, not on every tick until the run stops.
+        last = db.scalars(
+            select(RetrainDecision)
+            .where(RetrainDecision.deployment_id == dep.id)
+            .order_by(RetrainDecision.created_at.desc())
+            .limit(1)
+        ).first()
+        if last is not None and last.status == "skipped" and last.reason == reason:
+            return last
+        return _settle(db, _new("skipped"), "skipped", reason)
 
     if dep.status == "external":
         return _settle(

@@ -621,6 +621,67 @@ def test_wide_model_without_drift_raises_no_alert_at_defaults(client, fired):
     assert fired == [] and _alerts(client, tok, dep)["total"] == 0
 
 
+def test_flat_high_cardinality_categoricals_stay_quiet_but_a_real_shift_alerts(client, fired):
+    """Zip/SKU-like columns (100 and 1000 equally likely levels) at the defaults.
+
+    Picking "top" levels from the reference used to select noise winners that
+    were often absent next window (1000 levels: ~96% of no-drift checks
+    breached). A skewed column whose mix really changes must still alert.
+    """
+    import random
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep)  # defaults: 500 / 500 / 500
+    rng = random.Random(31)
+    zips = [f"Z{i:03d}" for i in range(100)]
+    skus = [f"S{i:04d}" for i in range(1000)]
+    channels = [f"C{i}" for i in range(30)]
+    zipf = [1.0 / (i + 1) for i in range(30)]
+
+    def batch(channel_weights: list[float]) -> list[dict]:
+        return [
+            {
+                "zip": rng.choice(zips),
+                "sku": rng.choice(skus),
+                "channel": rng.choices(channels, channel_weights)[0],
+            }
+            for _ in range(500)
+        ]
+
+    _log_rows(ws, dep, batch(zipf))  # the pinned reference
+    for _ in range(4):
+        _log_rows(ws, dep, batch(zipf))
+        body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+        fd = body["report"]["feature_drift_json"]
+        assert max(fd[f]["psi"] for f in ("zip", "sku", "channel")) < 0.16, fd
+        assert body["alert"] is None
+    assert fired == []
+
+    _log_rows(ws, dep, batch(list(reversed(zipf))))  # the channel mix really shifts
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    assert [b["feature"] for b in body["alert"]["breached_features"]] == ["channel"]
+    assert [e for e, _ in fired] == ["drift.alert"]
+
+
+def test_categorical_psi_pools_rare_levels_and_keeps_two_level_behaviour():
+    import random
+
+    from pycaret_server.drift_monitor import _psi_categorical
+
+    rng = random.Random(5)
+    # Two levels: a 10% -> 90% flip is a huge shift; the same mix is ~0.
+    assert _psi_categorical([1] * 50 + [0] * 450, [1] * 450 + [0] * 50) > 1.0
+    assert _psi_categorical(["a", "b"] * 250, ["a", "b"] * 250) == pytest.approx(0.0)
+    # A common level that loses its share breaches even among 1000 rare levels.
+    rare = [f"S{i}" for i in range(1000)]
+    ref = ["top"] * 200 + rng.choices(rare, k=300)
+    cur = ["top"] * 50 + rng.choices(rare, k=450)
+    assert _psi_categorical(ref, cur) > 0.2
+    # Flat 1000 levels, no drift: every level is under 5%, one pooled bucket.
+    assert _psi_categorical(rng.choices(rare, k=500), rng.choices(rare, k=500)) == 0.0
+
+
 def test_null_false_breach_rate_is_low_at_default_sample_size():
     """Seeded simulation: checks of 20 unchanged features each."""
     import random
@@ -1277,7 +1338,13 @@ def test_stale_retrain_times_out_and_unblocks_the_schedule(client, fake_dispatch
     newest = _decisions(client, tok, dep)[0]
     assert newest["status"] == "skipped" and "has not stopped yet" in newest["reason"]
     run_deployment_retrain(job_id=sched_id)
+    run_deployment_retrain(job_id=sched_id)
     assert len(fake_dispatch.calls) == 1
+    # The wait is logged once, not on every tick.
+    waits = [
+        d for d in _decisions(client, tok, dep) if "has not stopped yet" in (d["reason"] or "")
+    ]
+    assert len(waits) == 1
 
     # Once the cancelled run has stopped, the next tick retrains.
     _set_run_status(stuck["run_id"], "cancelled")

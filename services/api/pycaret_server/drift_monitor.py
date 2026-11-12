@@ -17,8 +17,11 @@ Algorithm:
    (``<= PSI_BINS`` distinct reference values: flags, one-hot columns,
    small integer codes), which get a category-frequency PSI because
    deduplicated quantile edges would collapse them into one bucket.
-   Categorical features get Cramer's V as ``score`` plus a frequency PSI over
-   the ``PSI_BINS`` most frequent reference levels and one "other" bucket.
+   Categorical features get Cramer's V as ``score`` plus a frequency PSI.
+   In both frequency PSIs a level has its own bucket only when it holds at
+   least ``MIN_LEVEL_SHARE`` (5%) of the reference, at most ``PSI_BINS`` of
+   them; all other levels share one "other" bucket, and bucket shares are
+   smoothed (+``LEVEL_SMOOTHING`` per bucket) rather than floored.
 4. ``drift_score`` is the mean of the scored features' ``score`` (capped at
    1), bucketed by ``bucket_status``.
 
@@ -27,17 +30,22 @@ Sample sizes. With no drift, PSI over ``k`` buckets is approximately
 PSI crosses 0.2 about 2% of the time per feature, so a 30-feature model
 breaches on about half of all checks. At the defaults (500 per side) a null
 breach needs ``chi2(9) > 50`` (about 1e-7 per feature) and a clean check
-(every PSI below 0.16) fails about 1e-5 of the time, so wide models stay
-quiet. Capping categorical PSI at ``PSI_BINS + 1`` buckets keeps long-tail
-categoricals on the same footing (with one bucket per level, rare levels
-missing from one window inflate PSI whatever the sample size).
+(every PSI below 0.16) fails about 1e-5 of the time for numeric features.
+Categoricals need the pooling above: with one bucket per level (or the top
+levels by reference count), rare or noise-selected levels that are missing
+from one window inflate PSI whatever the sample size, so a flat
+high-cardinality column (zip codes, SKUs) breached on almost every check.
+Pooled, such a column is one bucket and stays quiet; the price is that a
+shift *among* rare levels (each under 5%) is not detected, only a change in
+how much of the traffic the common levels carry.
 
 Persists one ``DriftReport`` row per check that scored at least one feature.
 A check where every feature is below ``min_samples`` is not stored (it would
 read as "no drift" for something never measured); its reason is returned
-instead. The caller (the scheduler) decides cadence. :func:`evaluate_drift_report` then compares each feature's
-``psi`` with the deployment's thresholds (all knobs on the deployment's
-``drift_monitor`` schedule spec, see :class:`DriftConfig`) and opens, updates
+instead. The caller (the scheduler) decides cadence.
+:func:`evaluate_drift_report` then compares each feature's ``psi`` with the
+deployment's thresholds (all knobs on the deployment's ``drift_monitor``
+schedule spec, see :class:`DriftConfig`) and opens, updates
 or (after ``resolve_after`` consecutive clean checks below
 ``resolve_ratio x threshold``) resolves a ``DriftAlert``. External
 deployments share ``prediction_logs`` storage, so they get the same path.
@@ -78,6 +86,10 @@ PSI_BINS = 10
 TRAINING_SAMPLE_ROWS = 5000
 DEFAULT_PSI_THRESHOLD = 0.2
 DEFAULT_MIN_SAMPLES = 500
+# Categorical PSI: a level needs this reference share for its own bucket;
+# bucket counts get this additive smoothing (see _psi_categorical).
+MIN_LEVEL_SHARE = 0.05
+LEVEL_SMOOTHING = 0.5
 DEFAULT_RESOLVE_RATIO = 0.8
 DEFAULT_RESOLVE_AFTER = 2
 OPEN_ALERT_STATUSES = ("open", "acknowledged")
@@ -575,17 +587,27 @@ _OTHER_LEVEL = object()
 
 
 def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
-    """PSI over category frequencies (empty categories floored at 1e-6).
+    """PSI over category frequencies, with rare levels pooled and smoothing.
 
-    Only the ``PSI_BINS`` most frequent reference levels get their own bucket;
-    every other level (rare reference levels and levels new in the current
-    window) shares one "other" bucket. With one bucket per level, rare levels
-    that happen to be missing from one window inflate PSI on their own, a
-    false alarm on long-tail categoricals; a level that becomes common still
-    moves the "other" bucket.
+    A level gets its own bucket only when it holds at least
+    ``MIN_LEVEL_SHARE`` of the reference (at most ``PSI_BINS`` such levels);
+    every other level, including levels new in the current window, shares one
+    "other" bucket. Bucket shares use additive smoothing
+    (``LEVEL_SMOOTHING`` per bucket on both sides) instead of a 1e-6 floor.
+
+    Why: in a flat high-cardinality column (zip codes, SKUs) the most frequent
+    reference levels are noise winners that are often absent from the next
+    window, and a floored empty bucket alone adds ~0.05 PSI, so per-level
+    buckets alert on every check with no drift. Pooling keeps such a column in
+    one bucket (no false alarm), while a level that becomes or stops being
+    common still moves its own bucket or "other".
     """
-    ranked = sorted(Counter(str(v) for v in baseline).items(), key=lambda kv: (-kv[1], kv[0]))
-    keep = {level for level, _ in ranked[:PSI_BINS]}
+    base_all = Counter(str(v) for v in baseline)
+    base_n = sum(base_all.values())
+    if not base_n or not current:
+        return 0.0
+    ranked = sorted(base_all.items(), key=lambda kv: (-kv[1], kv[0]))
+    keep = {level for level, n in ranked[:PSI_BINS] if n / base_n >= MIN_LEVEL_SHARE}
 
     def bucket(value: Any) -> Any:
         level = str(value)
@@ -593,14 +615,16 @@ def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
 
     base = Counter(bucket(v) for v in baseline)
     cur = Counter(bucket(v) for v in current)
-    base_total = sum(base.values())
-    cur_total = sum(cur.values())
-    if not base_total or not cur_total:
+    buckets = set(base) | set(cur)
+    if len(buckets) < 2:
         return 0.0
+    k = len(buckets)
+    base_total = sum(base.values()) + LEVEL_SMOOTHING * k
+    cur_total = sum(cur.values()) + LEVEL_SMOOTHING * k
     psi = 0.0
-    for c in set(base) | set(cur):
-        b_pct = max(base.get(c, 0) / base_total, 1e-6)
-        c_pct = max(cur.get(c, 0) / cur_total, 1e-6)
+    for c in buckets:
+        b_pct = (base.get(c, 0) + LEVEL_SMOOTHING) / base_total
+        c_pct = (cur.get(c, 0) + LEVEL_SMOOTHING) / cur_total
         psi += (c_pct - b_pct) * math.log(c_pct / b_pct)
     return abs(psi)
 
