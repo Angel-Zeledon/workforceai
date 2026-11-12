@@ -27,7 +27,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 const ICONS: Record<string, LucideIcon> = {
   'churn-prediction': UserMinus,
   'price-regression': Receipt,
-  'fraud-risk': ShieldAlert,
+  'credit-default': ShieldAlert,
   'customer-segmentation': ChartScatter,
 };
 
@@ -58,7 +58,10 @@ export function UseCaseTemplates() {
     onMutate: (templateId) => setPendingId(templateId),
     onSettled: () => setPendingId(null),
     onSuccess: async (res) => {
-      await qc.invalidateQueries();
+      // Only the workspace's lists (projects, data, pipelines, onboarding).
+      await qc.invalidateQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes(wsId),
+      });
       navigate(
         `/workspaces/${wsId}/projects/${res.project_id}/pipeline-studio/${res.pipeline_spec_id}`,
       );
@@ -79,7 +82,18 @@ export function UseCaseTemplates() {
       ) : null}
 
       {list.isPending ? (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <ul
+          aria-busy="true"
+          aria-label="Loading templates"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+        >
+          {[0, 1, 2].map((i) => (
+            <li
+              key={i}
+              className="h-56 animate-pulse rounded-xl border border-[#ececef] bg-ink-100 dark:border-ink-800 dark:bg-ink-800"
+            />
+          ))}
+        </ul>
       ) : list.isError ? (
         <div role="alert" className={ALERT}>
           {errorMessage(list.error)}

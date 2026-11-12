@@ -86,14 +86,16 @@ def use_use_case_template(
 
     Everything is staged in one transaction (see the sample quickstart); an
     existing data source registered from the same sample is reused. Requires a
-    workspace role that can write.
+    workspace role that can write. Not idempotent: every call creates a new
+    project (a repeat gets a numbered name such as "Churn prediction (2)").
     """
     template = get_template(template_id)
     if template is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+    # Membership first, so non-members cannot probe which workspace ids exist.
+    member = _require_access(user, db, workspace_id)
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    member = _require_access(user, db, workspace_id)
     if not user.is_superuser and (member is None or member.role not in _WRITE_ROLES):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

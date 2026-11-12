@@ -110,10 +110,10 @@ TEMPLATES: tuple[UseCaseTemplate, ...] = (
         ),
     ),
     UseCaseTemplate(
-        id="fraud-risk",
+        id="credit-default",
         version=1,
-        title="Fraud and risk detection",
-        description="Flag risky accounts: predict credit-card payment default as a stand-in for fraud.",
+        title="Credit default risk",
+        description="Predict which credit-card clients will default on their next payment.",
         task="classification",
         sample_dataset="credit",
         target="default",

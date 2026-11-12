@@ -139,3 +139,57 @@ def test_unknown_template_404_and_viewer_403(client: TestClient) -> None:
     assert client.post(f"{url}/churn-prediction/use", headers=vh).status_code == 403
     with sess_mod.session_factory() as db:
         assert db.scalar(select(func.count()).select_from(Project)) == 0
+
+
+def test_repeat_call_creates_a_second_project(client: TestClient) -> None:
+    headers, ws = _auth(client)
+    url = f"/api/v1/workspaces/{ws}/use-case-templates/churn-prediction/use"
+    a = client.post(url, headers=headers).json()
+    b = client.post(url, headers=headers).json()
+    assert a["project_id"] != b["project_id"]
+    assert a["data_source_id"] == b["data_source_id"]
+    assert b["project_name"].endswith("(2)")
+
+
+def test_non_member_gets_403_even_for_unknown_workspace(client: TestClient) -> None:
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User
+    from pycaret_server.db import session as sess_mod
+
+    headers, ws = _auth(client)
+    with sess_mod.session_factory() as db:
+        u = User(
+            email="out@example.com",
+            display_name="Out",
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.commit()
+        uid = u.id
+    oh = {
+        "Authorization": f"Bearer {create_access_token(user_id=uid, email='out@example.com', is_superuser=False)}"
+    }
+    path = "use-case-templates/churn-prediction/use"
+    assert client.post(f"/api/v1/workspaces/{ws}/{path}", headers=oh).status_code == 403
+    assert client.post(f"/api/v1/workspaces/nope/{path}", headers=oh).status_code == 403
+    assert client.post(f"/api/v1/workspaces/nope/{path}", headers=headers).status_code == 404
+
+
+def test_missing_sample_csv_is_410_without_side_effects(client: TestClient, monkeypatch) -> None:
+    from pycaret_server.api import sample_data
+    from pycaret_server.db import DataSource, Project
+    from pycaret_server.db import session as sess_mod
+
+    headers, ws = _auth(client)
+    real = sample_data._read_catalog()
+    broken = [s.model_copy(update={"available": False}) for s in real]
+    monkeypatch.setattr("pycaret_server.api.use_case_templates._read_catalog", lambda: broken)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/use-case-templates/churn-prediction/use", headers=headers
+    )
+    assert r.status_code == 410
+    with sess_mod.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Project)) == 0
+        assert db.scalar(select(func.count()).select_from(DataSource)) == 0
