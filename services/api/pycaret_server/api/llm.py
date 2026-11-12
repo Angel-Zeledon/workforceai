@@ -1,18 +1,25 @@
 """LLM advisory routes.
 
-Six endpoints under ``/api/v1/``:
+Endpoints under ``/api/v1/``:
 
   GET   /workspaces/{id}/llm/settings          current active setting
   PUT   /workspaces/{id}/llm/settings          upsert the enabled provider
+  DELETE /workspaces/{id}/llm/settings         remove the stored provider
   POST  /workspaces/{id}/llm/test-connection   round-trip probe
   POST  /llm/analyze-dataset                   dataset consultant
+  POST  /llm/design-experiment                 experiment designer
+  POST  /llm/explain-run                       run explainer
+  POST  /llm/debug-run                         failure debugger
+  POST  /llm/review-deployment                 deployment risk review
+  POST  /llm/analyze-drift                     drift analysis
   POST  /llm/suggest-pipeline                  Pipeline Studio assistant (advisory)
   POST  /llm/consultations/{id}/decision       record accept / reject (audit)
   GET   /workspaces/{id}/llm/consultations     audit history
   GET   /llm/consultations/{id}                single consultation
 
 Any workspace member can read settings / run consultations. Writing settings
-requires admin (gated by ``_require_admin``).
+requires admin (gated by ``_require_admin``); the pipeline assistant and its
+decision route require a role that can edit pipelines.
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ from pycaret_server.db import (
     PipelineSpec,
     Project,
     Run,
+    User,
     Workspace,
     get_db,
 )
@@ -670,7 +678,7 @@ def analyze_drift(
 _EDIT_ROLES = ADMIN_ROLES | frozenset({"ml_engineer", "data_scientist", "member"})
 
 
-def _require_editor(user, db: Session, workspace_id: str) -> None:
+def _require_editor(user: User, db: Session, workspace_id: str) -> None:
     member = _require_access(user, db, workspace_id)
     if not user.is_superuser and (member is None or member.role not in _EDIT_ROLES):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot edit pipelines")
@@ -684,10 +692,16 @@ def suggest_pipeline(
 ) -> LLMConsultationRead:
     """Suggest Pipeline Studio steps + algorithms from the dataset profile.
 
-    Advisory only: nothing is saved to the spec. The prompt carries the
-    statistical profile (never rows or sample values) and the model output is
-    re-validated against the real step and model catalogues. A provider or
-    parsing failure still returns the persisted consultation, with ``error`` set.
+    Advisory only: nothing is saved to the spec and nothing runs. The prompt
+    carries the aggregate profile (see ``pipeline_suggestion`` for the privacy
+    contract: no rows, sample values, quantiles or min/max) and the model
+    output is re-validated against the real step and model catalogues.
+
+    Error contract: unlike the older consultation routes (502), a provider or
+    parsing failure returns **200 with the persisted consultation and its
+    ``error`` field set**, so the Studio can show the audited failure and offer
+    a retry. Clients must check ``error`` rather than the status code. No
+    provider configured is still a 400.
     """
     from pycaret_server.api import data_sources
     from pycaret_server.api.pipeline_specs import _data_source_ids
@@ -749,11 +763,29 @@ def record_decision(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
-    """Record that the user accepted or rejected a suggestion (audit only)."""
-    row = db.get(LLMConsultation, consultation_id)
+    """Record that the user accepted or rejected a pipeline suggestion.
+
+    Audit only: it never applies anything. Only successful
+    ``pipeline_recommendation`` consultations take a decision (400 otherwise),
+    and only once (409 on a second call), so the recorded decision cannot be
+    silently overwritten. It is stored under ``response_json["decision"]``
+    beside the untouched advice fields.
+    """
+    row = db.scalar(
+        select(LLMConsultation).where(LLMConsultation.id == consultation_id).with_for_update()
+    )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "consultation not found")
     _require_editor(user, db, row.workspace_id)
+    if row.type != "pipeline_recommendation" or row.error:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "only a successful pipeline suggestion can be accepted or rejected",
+        )
+    if (row.response_json or {}).get("decision"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "a decision was already recorded for this suggestion"
+        )
     body = dict(row.response_json or {})
     body["decision"] = {
         "status": payload.decision,

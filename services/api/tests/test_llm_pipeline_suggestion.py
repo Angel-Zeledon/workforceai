@@ -14,12 +14,19 @@ from io import BytesIO
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
+from pycaret_server.db import User
 from pycaret_server.llm.consultations import pipeline_suggestion as ps
 
-COLUMN_KINDS = {"age": "numeric", "income": "numeric", "city": "categorical", "y": "categorical"}
+COLUMN_KINDS = {
+    "age": "numeric",
+    "income": "numeric",
+    "city": "categorical",
+    "signup": "datetime",
+    "y": "categorical",
+}
 
 
 def _sanitize(raw):
@@ -161,6 +168,117 @@ def test_build_prompt_carries_profile_only_no_values() -> None:
     assert "Never invent" in system
 
 
+def test_build_prompt_sends_no_extremes_and_no_stats_for_id_like_columns() -> None:
+    profile = {
+        "shape": {"rows": 1000},
+        "columns": [
+            {
+                "name": "salary",
+                "dtype": "float64",
+                "kind": "numeric",
+                "unique": 900,
+                "is_id_like": False,
+                "stats": {
+                    "min": 18234.5,
+                    "max": 987654.25,
+                    "median": 55555.5,
+                    "q1": 41111.5,
+                    "q3": 66666.5,
+                    "mean": 60000.0,
+                    "std": 9000.0,
+                    "skew": 1.5,
+                },
+            },
+            {
+                "name": "account_number",
+                "dtype": "int64",
+                "kind": "numeric",
+                "unique": 1000,
+                "is_id_like": True,
+                "stats": {"min": 4000123, "max": 4999877, "mean": 4500321.0, "std": 1.0},
+            },
+        ],
+    }
+    _system, user = ps.build_prompt(profile, task="regression", target=None)
+    for raw in ("18234.5", "987654.25", "55555.5", "41111.5", "66666.5"):
+        assert raw not in user
+    for raw in ("4000123", "4999877", "4500321"):
+        assert raw not in user
+    cols = {c["name"]: c for c in json.loads(user)["columns"]}
+    assert cols["salary"]["stats"] == {"mean": 60000.0, "std": 9000.0, "skew": 1.5}
+    assert "stats" not in cols["account_number"]
+    assert '"min"' not in user and '"max"' not in user
+
+
+def test_long_column_names_are_capped_in_prompt_and_resolved_back() -> None:
+    long_name = "x" * 400
+    profile = {"columns": [{"name": long_name, "kind": "numeric", "stats": {"mean": 1.0}}]}
+    _system, user = ps.build_prompt(profile, task="classification", target=None)
+    shown = json.loads(user)["columns"][0]["name"]
+    assert len(shown) <= ps.MAX_COLUMN_NAME_CHARS + 3
+    assert long_name not in user
+    cfg, flags = ps.sanitize_suggestion(
+        {"steps": [{"type": "standard_scaler", "columns": [shown]}]},
+        task="classification",
+        column_kinds={long_name: "numeric"},
+        target=None,
+    )
+    assert flags == []
+    assert cfg["steps"][0]["columns"] == [long_name]
+
+
+def test_build_prompt_caps_column_count() -> None:
+    cols = [{"name": f"c{i}", "kind": "categorical"} for i in range(ps.MAX_COLUMNS_IN_PROMPT + 5)]
+    payload = json.loads(ps.build_prompt({"columns": cols}, task="classification", target=None)[1])
+    assert len(payload["columns"]) == ps.MAX_COLUMNS_IN_PROMPT
+    assert payload["columns_total"] == ps.MAX_COLUMNS_IN_PROMPT + 5
+
+
+def test_sanitize_drops_step_without_columns() -> None:
+    cfg, flags = _sanitize({"steps": [{"type": "standard_scaler", "columns": []}]})
+    assert cfg["steps"] == []
+    assert "step_dropped_no_columns: standard_scaler" in flags
+
+
+def test_sanitize_type_checks_free_form_params() -> None:
+    cfg, flags = _sanitize(
+        {
+            "steps": [
+                {"type": "imputation", "columns": ["age"], "params": {"fill_value": {"a": 1}}},
+                {"type": "imputation", "columns": ["income"], "params": {"fill_value": 0}},
+                {"type": "date_extraction", "columns": ["signup"], "params": {"parts": ["eon"]}},
+                {"type": "rename_columns", "columns": ["city"], "params": {"mapping": {"y": "z"}}},
+            ]
+        }
+    )
+    params = {s["type"] + ":" + ",".join(s["columns"]): s["params"] for s in cfg["steps"]}
+    assert params["imputation:age"] == {}
+    assert params["imputation:income"] == {"fill_value": 0}
+    assert params["date_extraction:signup"] == {}
+    assert params["rename_columns:city"] == {}
+    assert "invalid_param_dropped: imputation.fill_value" in flags
+    assert "invalid_param_dropped: date_extraction.parts" in flags
+    assert "invalid_param_dropped: rename_columns.mapping" in flags
+
+    ok, ok_flags = _sanitize(
+        {
+            "steps": [
+                {"type": "date_extraction", "columns": ["signup"], "params": {"parts": ["year"]}},
+                {
+                    "type": "rename_columns",
+                    "columns": ["city"],
+                    "params": {"mapping": {"city": "town"}},
+                },
+            ]
+        }
+    )
+    assert [s["params"] for s in ok["steps"]] == [
+        {"parts": ["year"]},
+        {"mapping": {"city": "town"}},
+    ]
+    assert ok_flags == []
+
+
 # ========================================================== integration
 
 CANNED = {
@@ -293,6 +411,7 @@ def test_suggest_pipeline_persists_validated_consultation(client: TestClient) ->
     prompt = json.loads(body["prompt"])
     assert {c["name"] for c in prompt["columns"]} == {"age", "income", "city", "y"}
     assert "paris" not in body["prompt"]
+    assert '"min"' not in body["prompt"] and '"max"' not in body["prompt"]
 
     # Advisory only: the spec is unchanged and no run was started.
     after = client.get(f"/api/v1/pipeline-specs/{spec_id}", headers=headers).json()
@@ -366,3 +485,100 @@ def test_record_decision(client: TestClient) -> None:
         "/api/v1/llm/consultations/nope/decision", json={"decision": "rejected"}, headers=headers
     )
     assert missing.status_code == 404
+
+    # Recorded once: a second decision cannot overwrite the first.
+    again = client.post(
+        f"/api/v1/llm/consultations/{cid}/decision", json={"decision": "rejected"}, headers=headers
+    )
+    assert again.status_code == 409
+    got = client.get(f"/api/v1/llm/consultations/{cid}", headers=headers).json()
+    assert got["response_json"]["decision"]["status"] == "accepted"
+
+
+def test_decision_only_on_successful_pipeline_suggestions(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pycaret_server.db import LLMConsultation
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.llm import providers
+
+    headers, ws, spec_id = _setup(client)
+    with sess_mod.session_factory() as db:
+        other = LLMConsultation(
+            workspace_id=ws,
+            type="dataset_analysis",
+            provider="anthropic",
+            model_name="fake",
+            prompt="{}",
+            response_json={},
+            created_by=db.scalars(select(User.id)).first(),
+        )
+        db.add(other)
+        db.commit()
+        other_id = other.id
+    r = client.post(
+        f"/api/v1/llm/consultations/{other_id}/decision",
+        json={"decision": "accepted"},
+        headers=headers,
+    )
+    assert r.status_code == 400
+
+    class _Boom:
+        def complete(self, **_kwargs):
+            raise TimeoutError("provider down")
+
+    monkeypatch.setitem(providers._FACTORIES, "anthropic", lambda **_kw: _Boom())
+    failed = client.post(
+        "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=headers
+    ).json()
+    assert failed["error"]
+    r = client.post(
+        f"/api/v1/llm/consultations/{failed['id']}/decision",
+        json={"decision": "accepted"},
+        headers=headers,
+    )
+    assert r.status_code == 400
+
+
+def _user_headers(ws: str, role: str | None, email: str) -> dict:
+    """A non-superuser; a member of ``ws`` with ``role`` unless ``role`` is None."""
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        u = User(
+            email=email,
+            display_name=email,
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.flush()
+        if role is not None:
+            db.add(WorkspaceMember(workspace_id=ws, user_id=u.id, role=role))
+        db.commit()
+        uid = u.id
+    token = create_access_token(user_id=uid, email=email, is_superuser=False)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("role", ["viewer", None])
+def test_viewer_and_non_member_get_403(client: TestClient, role: str | None) -> None:
+    headers, ws, spec_id = _setup(client)
+    cid = client.post(
+        "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=headers
+    ).json()["id"]
+    other = _user_headers(ws, role, f"{role or 'outsider'}@example.com")
+
+    r = client.post(
+        "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=other
+    )
+    assert r.status_code == 403
+    r = client.post(
+        f"/api/v1/llm/consultations/{cid}/decision", json={"decision": "accepted"}, headers=other
+    )
+    assert r.status_code == 403
+    got = client.get(f"/api/v1/llm/consultations/{cid}", headers=headers).json()
+    assert "decision" not in got["response_json"]

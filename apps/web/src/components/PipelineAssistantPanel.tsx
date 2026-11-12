@@ -158,9 +158,11 @@ export function PipelineAssistantPanel({
         <span>Pipeline assistant</span>
       </button>
       <InfoTooltip label="About the pipeline assistant">
-        Sends this dataset&rsquo;s profile (column names, types, missing values and summary
-        statistics, never rows) to your workspace&rsquo;s LLM provider. The suggestion is checked
-        against the real step and algorithm catalogues, and nothing changes until you accept it.
+        Sends this dataset&rsquo;s profile to your workspace&rsquo;s LLM provider: column names,
+        types, missing values, cardinality and averages / spread of numeric columns. It never
+        sends rows, individual values, minimums or maximums, or statistics of ID-like columns.
+        The suggestion is checked against the real step and algorithm catalogues, and nothing
+        changes until you accept it.
       </InfoTooltip>
       <Button
         icon={Wand2}
