@@ -10,19 +10,32 @@ Algorithm:
    showing up instead of becoming the new normal. With too few logs for that
    (but at least ``MIN_ROWS_FOR_CHECK``), the training data of the run that
    produced the model is used as the reference when it can be loaded.
-2. **Current window.** The latest ``WINDOW_ROWS`` logs after the reference.
-3. **Per feature** (both sides need ``min_samples`` values, default 200, else
-   the feature is reported as ``insufficient_data`` and not scored):
+2. **Current window.** The latest ``window_rows`` logs after the reference.
+3. **Per feature** (both sides need ``min_samples`` values, else the feature
+   is reported as ``insufficient_data`` and not scored):
    numeric features get a quantile-bucket PSI, except low-cardinality ones
    (``<= PSI_BINS`` distinct reference values: flags, one-hot columns,
    small integer codes), which get a category-frequency PSI because
    deduplicated quantile edges would collapse them into one bucket.
-   Categorical features get Cramer's V as ``score`` plus a frequency PSI.
+   Categorical features get Cramer's V as ``score`` plus a frequency PSI over
+   the ``PSI_BINS`` most frequent reference levels and one "other" bucket.
 4. ``drift_score`` is the mean of the scored features' ``score`` (capped at
    1), bucketed by ``bucket_status``.
 
-Persists one ``DriftReport`` row per call; the caller (the scheduler)
-decides cadence. :func:`evaluate_drift_report` then compares each feature's
+Sample sizes. With no drift, PSI over ``k`` buckets is approximately
+``(1/n_ref + 1/n_cur) * chi2(k - 1)``. At 200 values per side a 10-bucket
+PSI crosses 0.2 about 2% of the time per feature, so a 30-feature model
+breaches on about half of all checks. At the defaults (500 per side) a null
+breach needs ``chi2(9) > 50`` (about 1e-7 per feature) and a clean check
+(every PSI below 0.16) fails about 1e-5 of the time, so wide models stay
+quiet. Capping categorical PSI at ``PSI_BINS + 1`` buckets keeps long-tail
+categoricals on the same footing (with one bucket per level, rare levels
+missing from one window inflate PSI whatever the sample size).
+
+Persists one ``DriftReport`` row per check that scored at least one feature.
+A check where every feature is below ``min_samples`` is not stored (it would
+read as "no drift" for something never measured); its reason is returned
+instead. The caller (the scheduler) decides cadence. :func:`evaluate_drift_report` then compares each feature's
 ``psi`` with the deployment's thresholds (all knobs on the deployment's
 ``drift_monitor`` schedule spec, see :class:`DriftConfig`) and opens, updates
 or (after ``resolve_after`` consecutive clean checks below
@@ -58,13 +71,13 @@ from pycaret_server.db import (
 
 _log = logging.getLogger(__name__)
 
-BASELINE_ROWS = 200
-WINDOW_ROWS = 200
+BASELINE_ROWS = 500
+WINDOW_ROWS = 500
 MIN_ROWS_FOR_CHECK = 50
 PSI_BINS = 10
 TRAINING_SAMPLE_ROWS = 5000
 DEFAULT_PSI_THRESHOLD = 0.2
-DEFAULT_MIN_SAMPLES = 200
+DEFAULT_MIN_SAMPLES = 500
 DEFAULT_RESOLVE_RATIO = 0.8
 DEFAULT_RESOLVE_AFTER = 2
 OPEN_ALERT_STATUSES = ("open", "acknowledged")
@@ -78,6 +91,7 @@ class DriftConfig:
     feature_thresholds: dict[str, float] = field(default_factory=dict)
     min_samples: int = DEFAULT_MIN_SAMPLES
     reference_rows: int = BASELINE_ROWS
+    window_rows: int = WINDOW_ROWS
     resolve_ratio: float = DEFAULT_RESOLVE_RATIO
     resolve_after: int = DEFAULT_RESOLVE_AFTER
 
@@ -107,6 +121,7 @@ def drift_config(spec: dict[str, Any] | None) -> DriftConfig:
         feature_thresholds=overrides,
         min_samples=int(_num(spec.get("min_samples"), DEFAULT_MIN_SAMPLES, cast=int)),
         reference_rows=int(_num(spec.get("reference_rows"), BASELINE_ROWS, cast=int)),
+        window_rows=int(_num(spec.get("window_rows"), WINDOW_ROWS, cast=int)),
         resolve_ratio=min(1.0, float(_num(spec.get("resolve_ratio"), DEFAULT_RESOLVE_RATIO))),
         resolve_after=int(_num(spec.get("resolve_after"), DEFAULT_RESOLVE_AFTER, cast=int)),
     )
@@ -133,6 +148,44 @@ def thresholds_from_spec(spec: dict[str, Any] | None) -> tuple[float, dict[str, 
     return cfg.psi_threshold, dict(cfg.feature_thresholds)
 
 
+@dataclass(frozen=True)
+class DriftCheckResult:
+    """Outcome of one drift check: the stored report, or why there is none."""
+
+    report: DriftReport | None
+    reason: str | None = None
+
+
+def min_logs_for_check(cfg: DriftConfig) -> int:
+    """Prediction logs needed since go-live before one-row traffic is scored.
+
+    The reference is at most half of the logs and both sides need
+    ``min_samples`` values. Batch requests carry several values per log and
+    can get there sooner.
+    """
+    return max(MIN_ROWS_FOR_CHECK * 2, 2 * cfg.min_samples)
+
+
+def _log_filter(dep: Deployment) -> tuple[list[Any], datetime | None]:
+    # External deployments may backfill records stamped before registration,
+    # so only an explicit go-live instant bounds them.
+    live_since = dep.live_since or (None if dep.status == "external" else dep.created_at)
+    conds: list[Any] = [
+        PredictionLog.deployment_id == dep.id,
+        PredictionLog.status == "ok",
+        PredictionLog.request_sample.isnot(None),
+    ]
+    if live_since is not None:
+        conds.append(PredictionLog.created_at >= live_since)
+    return conds, live_since
+
+
+def logs_since_live(db: Session, dep: Deployment) -> int:
+    """Successful prediction logs (with a request sample) since ``dep`` went live."""
+    conds, _ = _log_filter(dep)
+    return db.scalar(select(func.count()).select_from(PredictionLog).where(*conds)) or 0
+
+
 def run_drift_check(
     db: Session,
     deployment_id: str,
@@ -140,24 +193,24 @@ def run_drift_check(
 ) -> DriftReport | None:
     """Snapshot drift for ``deployment_id`` and persist a ``DriftReport``.
 
-    Returns the new row, or ``None`` if there isn't enough data to compare.
+    Returns the new row, or ``None`` if no feature could be scored.
     """
+    return check_drift(db, deployment_id, user_id).report
+
+
+def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCheckResult:
+    """Run one drift check (see the module docstring) and say why when nothing is stored."""
     dep = db.get(Deployment, deployment_id)
     if dep is None:
         raise ValueError(f"deployment {deployment_id!r} not found")
     cfg = config_for(db, dep.id)
-    # External deployments may backfill records stamped before registration,
-    # so only an explicit go-live instant bounds them.
-    live_since = dep.live_since or (None if dep.status == "external" else dep.created_at)
-
-    conds = [
-        PredictionLog.deployment_id == deployment_id,
-        PredictionLog.status == "ok",
-        PredictionLog.request_sample.isnot(None),
-    ]
-    if live_since is not None:
-        conds.append(PredictionLog.created_at >= live_since)
+    conds, live_since = _log_filter(dep)
     total = db.scalar(select(func.count()).select_from(PredictionLog).where(*conds)) or 0
+    not_enough = (
+        f"Not enough logged predictions since this model went live: {total} of "
+        f"{min_logs_for_check(cfg)} needed with one-row requests "
+        f"({cfg.min_samples} values per feature on each side). Nothing was recorded."
+    )
 
     reference: dict[str, list[Any]] | None = None
     current_logs: list[PredictionLog] = []
@@ -175,32 +228,36 @@ def run_drift_check(
                 select(PredictionLog)
                 .where(*conds)
                 .order_by(PredictionLog.created_at.desc(), PredictionLog.id.desc())
-                .limit(min(WINDOW_ROWS, total - ref_n))
+                .limit(min(cfg.window_rows, total - ref_n))
             ).all()
         )
         reference = _flatten_request_samples(list(reference_logs))
         window_start = reference_logs[0].created_at
     elif total >= MIN_ROWS_FOR_CHECK:
-        reference = _training_reference(db, dep)
         current_logs = list(
             db.scalars(
                 select(PredictionLog)
                 .where(*conds)
                 .order_by(PredictionLog.created_at.desc(), PredictionLog.id.desc())
-                .limit(WINDOW_ROWS)
+                .limit(cfg.window_rows)
             ).all()
         )
+        # Loading the training data only pays off when the current side can
+        # be scored at all (batch requests; one-row traffic cannot be yet).
+        flat = _flatten_request_samples(current_logs)
+        if max((len(v) for v in flat.values()), default=0) >= cfg.min_samples:
+            reference = _training_reference(db, dep)
     if not reference:
         _log.info(
             "drift_check skipped for deployment %s: only %d logs since it went live",
             deployment_id,
             total,
         )
-        return None
+        return DriftCheckResult(None, not_enough)
 
     current = _flatten_request_samples(current_logs)
     if not current:
-        return None
+        return DriftCheckResult(None, not_enough)
 
     feature_drift: dict[str, dict[str, Any]] = {}
     scores: list[float] = []
@@ -239,7 +296,22 @@ def run_drift_check(
         }
         scores.append(score)
 
-    drift_score = round(sum(scores) / len(scores), 4) if scores else 0.0
+    if not scores:
+        # Nothing was measured: a stored 0.0 / "none" would read as "no drift".
+        short = sum(1 for e in feature_drift.values() if e["kind"] == "insufficient_data")
+        _log.info(
+            "drift_check for deployment %s scored no feature (%d below min_samples)",
+            deployment_id,
+            short,
+        )
+        return DriftCheckResult(
+            None,
+            f"No feature has {cfg.min_samples} values on both sides yet: {short} "
+            f"feature(s) below the minimum after {total} logged predictions since this "
+            "model went live. Nothing was recorded.",
+        )
+
+    drift_score = round(sum(scores) / len(scores), 4)
     window_end = current_logs[0].created_at if current_logs else datetime.now(UTC)
 
     row = DriftReport(
@@ -264,7 +336,7 @@ def run_drift_check(
         _log.exception("drift alert evaluation failed for %s", deployment_id)
         db.rollback()
 
-    return row
+    return DriftCheckResult(row)
 
 
 def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | None:
@@ -499,10 +571,28 @@ def _bucketize(values: list[float], edges: list[float]) -> list[int]:
     return counts
 
 
+_OTHER_LEVEL = object()
+
+
 def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
-    """PSI over category frequencies (empty categories floored at 1e-6)."""
-    base = Counter(str(v) for v in baseline)
-    cur = Counter(str(v) for v in current)
+    """PSI over category frequencies (empty categories floored at 1e-6).
+
+    Only the ``PSI_BINS`` most frequent reference levels get their own bucket;
+    every other level (rare reference levels and levels new in the current
+    window) shares one "other" bucket. With one bucket per level, rare levels
+    that happen to be missing from one window inflate PSI on their own, a
+    false alarm on long-tail categoricals; a level that becomes common still
+    moves the "other" bucket.
+    """
+    ranked = sorted(Counter(str(v) for v in baseline).items(), key=lambda kv: (-kv[1], kv[0]))
+    keep = {level for level, _ in ranked[:PSI_BINS]}
+
+    def bucket(value: Any) -> Any:
+        level = str(value)
+        return level if level in keep else _OTHER_LEVEL
+
+    base = Counter(bucket(v) for v in baseline)
+    cur = Counter(bucket(v) for v in current)
     base_total = sum(base.values())
     cur_total = sum(cur.values())
     if not base_total or not cur_total:

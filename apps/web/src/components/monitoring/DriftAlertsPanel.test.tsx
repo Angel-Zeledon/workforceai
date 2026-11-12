@@ -40,12 +40,14 @@ const SETTINGS: DriftSettings = {
   psi_threshold: 0.2,
   default_psi_threshold: 0.2,
   feature_thresholds: {},
-  min_samples: 200,
-  reference_rows: 200,
+  min_samples: 500,
+  reference_rows: 500,
+  window_rows: 500,
   resolve_ratio: 0.8,
   resolve_after: 2,
   live_since: '2026-11-01T00:00:00Z',
-  min_rows: 100,
+  min_rows: 1000,
+  logs_since_live: 240,
   last_run_at: null,
   last_status: null,
   last_error: null,
@@ -101,8 +103,9 @@ describe('<DriftAlertsPanel>', () => {
         enabled: true,
         psi_threshold: 0.25,
         feature_thresholds: { age: 0.5 },
-        min_samples: 200,
-        reference_rows: 200,
+        min_samples: 500,
+        reference_rows: 500,
+        window_rows: 500,
         resolve_ratio: 0.8,
         resolve_after: 2,
         interval_seconds: 6 * 3600,
@@ -125,12 +128,30 @@ describe('<DriftAlertsPanel>', () => {
     checkMock.mockResolvedValue({
       report: null,
       alert: null,
-      message: 'Not enough logged predictions yet (need 100).',
+      message: 'No feature has 500 values on both sides yet. Nothing was recorded.',
     });
     const user = userEvent.setup();
     render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
     await user.click(await screen.findByRole('button', { name: /check now/i }));
-    expect(await screen.findByText(/need 100/i)).toBeInTheDocument();
+    expect(await screen.findByText(/nothing was recorded/i)).toBeInTheDocument();
+  });
+
+  it('states the real minimum from the settings and how many predictions are logged', async () => {
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    expect(
+      await screen.findByText(/scoring starts after 1000 one-row predictions/i),
+    ).toHaveTextContent(/240 logged so far/i);
+  });
+
+  it('rejects a minimum larger than the current window without calling the API', async () => {
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    const win = await screen.findByLabelText(/current window/i);
+    await user.clear(win);
+    await user.type(win, '300');
+    await user.click(screen.getByRole('button', { name: /save thresholds/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/cannot exceed/i);
+    expect(saveMock).not.toHaveBeenCalled();
   });
 
   it('shows the empty state when there are no alerts', async () => {

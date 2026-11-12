@@ -876,10 +876,15 @@ export interface DriftSettings {
   min_samples: number;
   /** Prediction logs after go-live that form the pinned reference window. */
   reference_rows: number;
+  /** Most recent prediction logs that form the current window. */
+  window_rows: number;
   resolve_ratio: number;
   resolve_after: number;
   live_since: string | null;
+  /** Logs needed since go-live before one-row traffic is scored. */
   min_rows: number;
+  /** Logged predictions since the model went live. */
+  logs_since_live: number;
   last_run_at: string | null;
   last_status: string | null;
   last_error: string | null;
@@ -895,6 +900,7 @@ export interface DriftSettingsUpdate {
   feature_thresholds: Record<string, number>;
   min_samples: number;
   reference_rows: number;
+  window_rows: number;
   resolve_ratio: number;
   resolve_after: number;
 }

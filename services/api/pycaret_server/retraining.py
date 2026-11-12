@@ -318,6 +318,15 @@ def start_retrain(db: Session, schedule: ScheduledJob) -> RetrainDecision:
             "skipped",
             f"A previous retrain (run {in_flight[0].run_id}) is still running.",
         )
+    stopping = timed_out_run_still_active(db, dep.id, timeout_hours=cfg["timeout_hours"])
+    if stopping:
+        return _settle(
+            db,
+            _new("skipped"),
+            "skipped",
+            f"The timed-out retrain run {stopping} has not stopped yet; a new retrain "
+            "starts once it has, so two never train at the same time.",
+        )
 
     if dep.status == "external":
         return _settle(
@@ -447,7 +456,53 @@ def expire_stale_decision(db: Session, decision: RetrainDecision, *, timeout_hou
         return False
     db.refresh(decision)
     _settle(db, decision, "failed", reason)
+    if decision.run_id:
+        _request_cancel(decision.run_id)
     return True
+
+
+def _request_cancel(run_id: str) -> None:
+    """Best-effort cooperative cancel of a timed-out retrain run."""
+    try:
+        from pycaret_server.runs.orchestrator import get_orchestrator
+
+        get_orchestrator().cancel(run_id)
+    except Exception:  # noqa: BLE001 — the decision is already settled
+        _log.warning("could not request cancel of retrain run %s", run_id, exc_info=True)
+
+
+def timed_out_run_still_active(
+    db: Session, deployment_id: str, *, timeout_hours: float
+) -> str | None:
+    """Run id of a timed-out retrain that is still queued or running, if any.
+
+    A timeout settles the decision and requests a cooperative cancel, but the
+    run only stops at its next stage boundary. Until it does, the schedule
+    must not start a second, concurrent retrain. Runs orphaned by a server
+    restart never reach a terminal state, so the wait is bounded: decisions
+    older than ``2 x timeout_hours`` no longer block.
+    """
+    horizon = _now() - timedelta(hours=2 * timeout_hours)
+    rows = db.scalars(
+        select(RetrainDecision)
+        .where(
+            RetrainDecision.deployment_id == deployment_id,
+            RetrainDecision.status == "failed",
+            RetrainDecision.run_id.isnot(None),
+        )
+        .order_by(RetrainDecision.created_at.desc())
+        .limit(5)
+    ).all()
+    for row in rows:
+        created = _aware(row.created_at)
+        if created is None or created < horizon:
+            continue
+        run = db.get(Run, row.run_id)
+        if run is not None:
+            db.refresh(run)
+        if run is not None and run.status not in TERMINAL_RUN_STATUSES:
+            return run.id
+    return None
 
 
 def finalize_retrain_decision(db: Session, decision: RetrainDecision) -> bool:

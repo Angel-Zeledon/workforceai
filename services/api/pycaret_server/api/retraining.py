@@ -195,13 +195,19 @@ def put_retrain_settings(
         # reports any, one the engine knows for its task): a typo would
         # otherwise log "kept" on every retrain.
         known = set(_numeric_metrics(current_model_metrics(db, dep)))
+        source = "the deployed model reports"
         if not known:
-            known = set(engine_metric_directions(deployment_task(db, dep)))
+            task = deployment_task(db, dep)
+            known = set(engine_metric_directions(task))
+            source = (
+                f"the deployed model reports no metrics; the engine's {task} metrics are"
+                if task
+                else "the deployed model reports no metrics; the engine's metrics are"
+            )
         if known and spec["primary_metric"] not in known:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
-                f"unknown primary_metric {spec['primary_metric']!r}; "
-                f"the deployed model reports {sorted(known)}",
+                f"unknown primary_metric {spec['primary_metric']!r}; {source} {sorted(known)}",
             )
     if (
         spec["pipeline_spec_id"]

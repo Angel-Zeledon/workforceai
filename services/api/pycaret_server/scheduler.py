@@ -137,7 +137,7 @@ def run_drift_monitor(job_id: str) -> None:
     feature, and writes a ``DriftReport`` row. UI surfaces it in
     ``/workspaces/{ws}/drift`` automatically.
     """
-    from pycaret_server.drift_monitor import run_drift_check
+    from pycaret_server.drift_monitor import check_drift
 
     with get_session() as s:
         job = s.get(ScheduledJob, job_id)
@@ -148,10 +148,11 @@ def run_drift_monitor(job_id: str) -> None:
             _log.warning("drift_monitor job %s has no target_id; skipping", job_id)
             return
         try:
-            run_drift_check(s, deployment_id, job.created_by)
+            result = check_drift(s, deployment_id, job.created_by)
             job.last_run_at = datetime.now(UTC)
-            job.last_status = "ok"
-            job.last_error = None
+            # Nothing scored (too few values): say so instead of a silent "ok".
+            job.last_status = "ok" if result.report is not None else "skipped"
+            job.last_error = result.reason
         except Exception as exc:  # noqa: BLE001
             _log.exception("drift_monitor job %s failed", job_id)
             job.last_run_at = datetime.now(UTC)

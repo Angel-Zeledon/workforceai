@@ -44,11 +44,13 @@ from pycaret_server.drift_monitor import (
     DEFAULT_PSI_THRESHOLD,
     DEFAULT_RESOLVE_AFTER,
     DEFAULT_RESOLVE_RATIO,
-    MIN_ROWS_FOR_CHECK,
+    WINDOW_ROWS,
+    check_drift,
     drift_config,
     drift_schedule_for,
     feature_psi,
-    run_drift_check,
+    logs_since_live,
+    min_logs_for_check,
 )
 from pycaret_server.scheduler import schedule_job
 
@@ -68,12 +70,20 @@ class DriftSettingsUpdate(BaseModel):
     min_samples: int = Field(
         default=DEFAULT_MIN_SAMPLES,
         ge=1,
-        description="Values each side needs before a feature is scored.",
+        description=(
+            "Values each side needs before a feature is scored. At most reference_rows "
+            "and window_rows."
+        ),
     )
     reference_rows: int = Field(
         default=BASELINE_ROWS,
         ge=1,
         description="Prediction logs after go-live that form the pinned reference window.",
+    )
+    window_rows: int = Field(
+        default=WINDOW_ROWS,
+        ge=1,
+        description="Most recent prediction logs that form the current window.",
     )
     resolve_ratio: float = Field(
         default=DEFAULT_RESOLVE_RATIO,
@@ -164,10 +174,13 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
         "feature_thresholds": dict(cfg.feature_thresholds),
         "min_samples": cfg.min_samples,
         "reference_rows": cfg.reference_rows,
+        "window_rows": cfg.window_rows,
         "resolve_ratio": cfg.resolve_ratio,
         "resolve_after": cfg.resolve_after,
         "live_since": _iso(dep.live_since or dep.created_at),
-        "min_rows": MIN_ROWS_FOR_CHECK * 2,
+        # One-row traffic; batch requests carry more values per log.
+        "min_rows": min_logs_for_check(cfg),
+        "logs_since_live": logs_since_live(db, dep),
         "last_run_at": _iso(sched.last_run_at) if sched else None,
         "last_status": sched.last_status if sched else None,
         "last_error": sched.last_error if sched else None,
@@ -209,6 +222,7 @@ def put_drift_settings(
         },
         "min_samples": payload.min_samples,
         "reference_rows": payload.reference_rows,
+        "window_rows": payload.window_rows,
         "resolve_ratio": payload.resolve_ratio,
         "resolve_after": payload.resolve_after,
     }
@@ -241,7 +255,8 @@ def check_drift_now(
     """Compute a drift report from the prediction logs right now."""
     dep = _deployment(db, deployment_id)
     _require_admin(user, db, dep.workspace_id)
-    report = run_drift_check(db, dep.id, user.id)
+    result = check_drift(db, dep.id, user.id)
+    report = result.report
     open_alert = None
     if report is not None:
         open_alert = db.scalars(
@@ -256,12 +271,7 @@ def check_drift_now(
     return {
         "report": _serialise_report(report).model_dump(mode="json") if report else None,
         "alert": serialise_alert(open_alert, _label(db, dep)) if open_alert else None,
-        "message": None
-        if report
-        else (
-            "Not enough logged predictions since this model went live "
-            f"(need {MIN_ROWS_FOR_CHECK * 2})."
-        ),
+        "message": None if report else result.reason,
     }
 
 

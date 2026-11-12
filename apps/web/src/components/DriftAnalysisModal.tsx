@@ -108,7 +108,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
                     <td className="py-1 font-mono text-ink-900">{name}</td>
                     <td className="py-1 font-mono text-ink-500">{entry.kind}</td>
                     <td className="py-1 text-right font-mono">
-                      {entry.score.toFixed(3)}
+                      {entry.kind === 'insufficient_data' ? 'not scored' : entry.score.toFixed(3)}
                     </td>
                   </tr>
                 ))}

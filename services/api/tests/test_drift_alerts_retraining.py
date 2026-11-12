@@ -506,46 +506,165 @@ def test_binary_feature_shift_alerts(client, fired):
 
 
 def test_features_below_min_samples_are_not_scored(client, fired):
+    """A check that scores no feature stores nothing instead of a 0.0 "none" report."""
+    from pycaret_server.db import DriftReport
+    from pycaret_server.scheduler import run_drift_monitor
+
     tok, ws = _bootstrap(client)
     dep = _seed(ws)["deployment"]
-    _log_predictions(ws, dep, drift=True)  # 60 values per side < default 200
+    _log_predictions(ws, dep, drift=True)  # 60 values per side < default 500
 
     r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
+    assert r.status_code == 200, r.text
     body = r.json()
-    entry = body["report"]["feature_drift_json"]["x"]
-    assert entry["kind"] == "insufficient_data" and entry["psi"] is None
-    assert entry["n_reference"] == 60 and entry["n_current"] == 60
-    assert body["alert"] is None and fired == []
+    assert body["report"] is None and body["alert"] is None and fired == []
+    assert "No feature has 500 values" in body["message"]
+    assert "Nothing was recorded" in body["message"]
+
+    sched_id = _settings(client, tok, dep)["schedule_id"]
+    run_drift_monitor(job_id=sched_id)
+    sched = client.get(f"/api/v1/schedules/{sched_id}", headers=_auth(tok)).json()
+    assert sched["last_status"] == "skipped" and "No feature has" in sched["last_error"]
+
+    s = _session()
+    try:
+        assert s.scalars(select(DriftReport)).all() == []
+    finally:
+        s.close()
     settings = client.get(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok)).json()
-    assert settings["min_samples"] == 200
-    assert {f["name"]: f["insufficient"] for f in settings["features"]}["x"] is True
+    assert settings["min_samples"] == 500 and settings["window_rows"] == 500
+    assert settings["min_rows"] == 1000 and settings["logs_since_live"] == 120
 
 
-def test_no_drift_noise_at_minimum_does_not_flap(client, fired):
-    """Same-distribution traffic at exactly min_samples per side cannot flap.
+def test_partially_scored_report_keeps_under_sampled_features_unscored(client, fired):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=50, reference_rows=60, window_rows=60)
+    # "rare" only appears in every tenth log: below the minimum on both sides.
+    rows = []
+    for i in range(120):
+        row = {"x": (i % 20) / 20.0}
+        if i % 10 == 0:
+            row["rare"] = 1.0
+        rows.append(row)
+    _log_rows(ws, dep, rows)
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    report = body["report"]
+    assert report["feature_drift_json"]["x"]["psi"] is not None
+    rare = report["feature_drift_json"]["rare"]
+    assert rare["kind"] == "insufficient_data" and rare["psi"] is None
+    # The mean only covers the scored feature.
+    assert report["drift_score"] == report["feature_drift_json"]["x"]["score"]
 
-    PSI noise at 200 values per side still crosses 0.2 about 2% of the time
-    per feature, so a stray breach may open one alert; hysteresis must keep
-    it from resolving and re-opening (and re-notifying) check after check.
+
+def test_windows_follow_the_settings_and_min_samples_must_fit(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=50, reference_rows=60, window_rows=80)
+    _log_rows(ws, dep, [{"x": (i % 20) / 20.0} for i in range(200)])
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    entry = body["report"]["feature_drift_json"]["x"]
+    assert entry["n_reference"] == 60 and entry["n_current"] == 80
+
+    for bad in (
+        {"min_samples": 600},  # > default reference_rows / window_rows (500)
+        {"min_samples": 300, "reference_rows": 1000, "window_rows": 200},
+        {"min_samples": 300, "reference_rows": 200, "window_rows": 1000},
+    ):
+        r = client.put(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok), json=bad)
+        assert r.status_code == 422, r.text
+        assert "cannot exceed" in r.json()["detail"]
+    sched_id = _settings(client, tok, dep)["schedule_id"]
+    r = client.patch(
+        f"/api/v1/schedules/{sched_id}",
+        headers=_auth(tok),
+        json={"spec": {"min_samples": 800, "reference_rows": 1000}},  # window stays 500
+    )
+    assert r.status_code == 422 and "window_rows" in r.json()["detail"]
+    ok = _settings(client, tok, dep, min_samples=800, reference_rows=1000, window_rows=1000)
+    assert ok["min_rows"] == 1600
+
+
+def test_wide_model_without_drift_raises_no_alert_at_defaults(client, fired):
+    """24 unchanged features (numeric and long-tail categorical) stay quiet.
+
+    At the old 200-per-side defaults about half of all checks on a model this
+    wide breached somewhere; at 500 per side a null breach is ~1e-7 per feature.
     """
     import random
 
     tok, ws = _bootstrap(client)
     dep = _seed(ws)["deployment"]
-    _settings(client, tok, dep)  # defaults: min_samples 200, reference_rows 200
-    rng = random.Random(24)
+    _settings(client, tok, dep)  # defaults: 500 / 500 / 500
+    rng = random.Random(2024)
+    levels = [f"L{i}" for i in range(30)]
+    weights = [1.0 / (i + 1) for i in range(30)]  # Zipf-like long tail
 
     def batch() -> list[dict]:
-        return [{"g": rng.gauss(0, 1), "u": rng.random()} for _ in range(200)]
+        out = []
+        for _ in range(500):
+            row: dict[str, Any] = {f"g{j}": rng.gauss(0, 1) for j in range(12)}
+            row.update({f"u{j}": rng.random() for j in range(8)})
+            row.update({f"c{j}": rng.choices(levels, weights)[0] for j in range(4)})
+            out.append(row)
+        return out
 
     _log_rows(ws, dep, batch())  # the pinned reference
-    for _ in range(6):
+    for _ in range(4):
         _log_rows(ws, dep, batch())
-        r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
-        entry = r.json()["report"]["feature_drift_json"]["g"]
-        assert entry["n_reference"] == 200 and entry["n_current"] == 200
-    assert len(fired) <= 1
-    assert _alerts(client, tok, dep)["total"] <= 1
+        body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+        fd = body["report"]["feature_drift_json"]
+        assert len(fd) == 24 and all(e["psi"] is not None for e in fd.values())
+        assert all(e["n_reference"] == 500 and e["n_current"] == 500 for e in fd.values())
+        assert max(e["psi"] for e in fd.values()) < 0.16  # every check is clean
+        assert body["alert"] is None
+    assert fired == [] and _alerts(client, tok, dep)["total"] == 0
+
+
+def test_null_false_breach_rate_is_low_at_default_sample_size():
+    """Seeded simulation: checks of 20 unchanged features each."""
+    import random
+
+    from pycaret_server.drift_monitor import DEFAULT_MIN_SAMPLES, _psi, _psi_categorical
+
+    rng = random.Random(7)
+    levels = [f"L{i}" for i in range(40)]
+    weights = [1.0 / (i + 1) for i in range(40)]
+
+    def breaching_checks(n: int, trials: int = 25) -> int:
+        hits = 0
+        for _ in range(trials):
+            psis = [
+                _psi([rng.gauss(0, 1) for _ in range(n)], [rng.gauss(0, 1) for _ in range(n)])
+                for _ in range(16)
+            ]
+            psis += [
+                _psi_categorical(
+                    rng.choices(levels, weights, k=n), rng.choices(levels, weights, k=n)
+                )
+                for _ in range(4)
+            ]
+            hits += max(psis) > 0.2
+        return hits
+
+    assert breaching_checks(DEFAULT_MIN_SAMPLES) == 0
+    # The test discriminates: the old 200-per-side default breaches often.
+    assert breaching_checks(200) >= 3
+
+
+def test_training_reference_is_not_loaded_when_the_current_side_is_too_small(
+    client, fired, monkeypatch
+):
+    import pycaret_server.drift_monitor as dm
+
+    calls: list[str] = []
+    monkeypatch.setattr(dm, "_training_reference", lambda db, dep: calls.append(dep.id))
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws, training_rows=[{"x": 0.1, "y": 0}] * 50)["deployment"]
+    _log_rows(ws, dep, [{"x": 0.5} for _ in range(70)])  # 70 values < default 500
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    assert body["report"] is None and "70 of 1000" in body["message"]
+    assert calls == []
 
 
 def test_hysteresis_keeps_alert_open_inside_the_band(client, fired):
@@ -655,6 +774,62 @@ def test_second_drift_monitor_schedule_is_rejected(client):
         json={"kind": "drift_monitor", "target_id": dep, "schedule": {"interval_seconds": 60}},
     )
     assert r.status_code == 409, r.text
+
+
+def _member_headers(ws: str, email: str, role: str) -> dict:
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User, WorkspaceMember
+
+    s = _session()
+    try:
+        u = User(
+            email=email,
+            display_name=email.split("@")[0],
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        s.add(u)
+        s.flush()
+        s.add(WorkspaceMember(workspace_id=ws, user_id=u.id, role=role))
+        s.commit()
+        token = create_access_token(user_id=u.id, email=u.email, is_superuser=False)
+    finally:
+        s.close()
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_read_only_roles_cannot_acknowledge_but_members_can(client, fired):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _post_report(client, tok, dep, {"x": {"psi": 0.5, "score": 0.5, "kind": "psi"}})
+    alert_id = _alerts(client, tok, dep)["items"][0]["id"]
+    for role in ("viewer", "service_account"):
+        h = _member_headers(ws, f"{role}@example.com", role)
+        r = client.post(f"/api/v1/drift-alerts/{alert_id}/acknowledge", headers=h)
+        assert r.status_code == 403, (role, r.text)
+        assert client.get(f"/api/v1/deployments/{dep}/drift-alerts", headers=h).status_code == 200
+    assert _alerts(client, tok, dep)["items"][0]["status"] == "open"
+    h = _member_headers(ws, "member@example.com", "member")
+    r = client.post(f"/api/v1/drift-alerts/{alert_id}/acknowledge", headers=h)
+    assert r.status_code == 200 and r.json()["status"] == "acknowledged"
+
+
+def test_second_deployment_retrain_schedule_is_rejected(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _retrain_schedule(client, tok, dep)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/schedules",
+        headers=_auth(tok),
+        json={
+            "kind": "deployment_retrain",
+            "target_id": dep,
+            "schedule": {"interval_seconds": 3600},
+        },
+    )
+    assert r.status_code == 409, r.text
+    assert "deployment_retrain" in r.json()["detail"]
 
 
 # ================================================================= retrain
@@ -1052,32 +1227,66 @@ def test_retrain_settings_reject_unknown_metric_and_large_relative_margin(client
     assert ok.status_code == 200 and ok.json()["timeout_hours"] == 2
 
 
-def test_stale_retrain_times_out_and_unblocks_the_schedule(client, fake_dispatch):
+def _set_run_status(run_id: str, status: str) -> None:
+    from pycaret_server.db import Run
+
+    s = _session()
+    try:
+        s.get(Run, run_id).status = status
+        s.commit()
+    finally:
+        s.close()
+
+
+def _age_decision(decision_id: str, hours: float) -> None:
     from pycaret_server.db import RetrainDecision
+
+    s = _session()
+    try:
+        s.get(RetrainDecision, decision_id).created_at = datetime.now(UTC) - timedelta(hours=hours)
+        s.commit()
+    finally:
+        s.close()
+
+
+def _pending(client, tok, dep) -> dict:
+    return next(d for d in _decisions(client, tok, dep) if d["status"] == "pending")
+
+
+def test_stale_retrain_times_out_and_unblocks_the_schedule(client, fake_dispatch, monkeypatch):
+    from pycaret_server.db import RetrainDecision
+    from pycaret_server.runs.orchestrator import get_orchestrator
     from pycaret_server.scheduler import run_deployment_retrain
 
+    cancelled: list[str] = []
+    monkeypatch.setattr(get_orchestrator(), "cancel", lambda rid: cancelled.append(rid) or True)
     tok, ws = _bootstrap(client)
     dep = _seed(ws)["deployment"]
     sched_id = _retrain_schedule(client, tok, dep, timeout_hours=6)
     run_deployment_retrain(job_id=sched_id)
-    stuck = _decisions(client, tok, dep)[0]
-    assert stuck["status"] == "pending"
+    stuck = _pending(client, tok, dep)
 
-    s = _session()
-    try:
-        row = s.get(RetrainDecision, stuck["id"])
-        row.created_at = datetime.now(UTC) - timedelta(hours=7)
-        s.commit()
-    finally:
-        s.close()
+    _age_decision(stuck["id"], 7)
     run_deployment_retrain(job_id=sched_id)
     by_id = {d["id"]: d for d in _decisions(client, tok, dep)}
     assert by_id[stuck["id"]]["status"] == "failed"
     assert "Timed out" in by_id[stuck["id"]]["reason"]
-    assert len(fake_dispatch.calls) == 2  # a fresh retrain was dispatched, not skipped
+    assert cancelled == [stuck["run_id"]]
+    # The timed-out run is still queued: no second, concurrent retrain.
+    assert len(fake_dispatch.calls) == 1
+    newest = _decisions(client, tok, dep)[0]
+    assert newest["status"] == "skipped" and "has not stopped yet" in newest["reason"]
+    run_deployment_retrain(job_id=sched_id)
+    assert len(fake_dispatch.calls) == 1
 
-    # A decision stuck in "deciding" (crash mid-decision) is settled too.
-    latest = _decisions(client, tok, dep)[0]
+    # Once the cancelled run has stopped, the next tick retrains.
+    _set_run_status(stuck["run_id"], "cancelled")
+    run_deployment_retrain(job_id=sched_id)
+    assert len(fake_dispatch.calls) == 2
+
+    # A decision stuck in "deciding" (crash mid-decision, its run finished) is settled too.
+    latest = _pending(client, tok, dep)
+    _set_run_status(latest["run_id"], "succeeded")
     s = _session()
     try:
         row = s.get(RetrainDecision, latest["id"])
@@ -1095,3 +1304,24 @@ def test_stale_retrain_times_out_and_unblocks_the_schedule(client, fake_dispatch
     by_id = {d["id"]: d for d in _decisions(client, tok, dep)}
     assert by_id[latest["id"]]["status"] == "failed"
     assert len(fake_dispatch.calls) == 3
+
+    # A run orphaned by a restart never stops; after 2 x timeout it stops blocking.
+    orphan = _pending(client, tok, dep)
+    _age_decision(orphan["id"], 13)
+    run_deployment_retrain(job_id=sched_id)
+    assert {d["id"]: d for d in _decisions(client, tok, dep)}[orphan["id"]]["status"] == "failed"
+    assert len(fake_dispatch.calls) == 4
+
+
+def test_unknown_metric_message_names_the_engine_catalogue_fallback(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws, current_metrics={})["deployment"]  # the model reports no metrics
+    r = client.put(
+        f"/api/v1/deployments/{dep}/retrain-settings",
+        headers=_auth(tok),
+        json={"primary_metric": "Acuracy"},
+    )
+    assert r.status_code == 422, r.text
+    detail = r.json()["detail"]
+    assert "reports no metrics" in detail and "classification" in detail
+    assert "Accuracy" in detail

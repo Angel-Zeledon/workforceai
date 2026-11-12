@@ -21,8 +21,9 @@ Two ``kind`` values supported in v1:
                           the current value, 0.05 = 5%)
 
 ``drift_monitor`` specs may carry ``{psi_threshold, feature_thresholds,
-min_samples, reference_rows, resolve_ratio, resolve_after}`` (per-feature
-PSI alert thresholds, default 0.2; see ``drift_monitor.DriftConfig``).
+min_samples, reference_rows, window_rows, resolve_ratio, resolve_after}``
+(per-feature PSI alert thresholds, default 0.2; ``min_samples`` may not exceed
+either window; see ``drift_monitor.DriftConfig``).
 At most one ``drift_monitor`` / ``deployment_retrain`` row per deployment.
 
 Admin-only writes; any workspace member can read.
@@ -195,13 +196,14 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
                 )
             for name, value in overrides.items():
                 _positive_number(value, f"spec.feature_thresholds.{name}")
-        for key in ("min_samples", "reference_rows", "resolve_after"):
+        for key in ("min_samples", "reference_rows", "window_rows", "resolve_after"):
             if key in spec:
                 value = spec[key]
                 if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                     raise HTTPException(
                         status.HTTP_400_BAD_REQUEST, f"spec.{key} must be an integer >= 1"
                     )
+        _check_window_sizes(spec)
         if "resolve_ratio" in spec:
             ratio = _positive_number(spec["resolve_ratio"], "spec.resolve_ratio")
             if ratio > 1:
@@ -231,6 +233,26 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
         for key in ("primary_metric", "pipeline_spec_id"):
             if spec.get(key) is not None and not isinstance(spec[key], str):
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, f"spec.{key} must be a string")
+
+
+def _check_window_sizes(spec: dict[str, Any]) -> None:
+    """``min_samples`` must fit in both windows, or drift checks never score.
+
+    A window of N one-row prediction logs holds only N values per feature, so
+    a larger minimum would silently mark every feature ``insufficient_data``.
+    """
+    from pycaret_server.drift_monitor import drift_config
+
+    cfg = drift_config(spec)
+    for key, size in (("reference_rows", cfg.reference_rows), ("window_rows", cfg.window_rows)):
+        if cfg.min_samples > size:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                f"spec.min_samples ({cfg.min_samples}) cannot exceed spec.{key} ({size}): "
+                f"a window of {size} one-row predictions holds at most {size} values per "
+                f"feature, so no feature would ever be scored. Raise {key} or lower "
+                "min_samples.",
+            )
 
 
 def _validate_schedule(schedule: dict[str, Any]) -> None:
