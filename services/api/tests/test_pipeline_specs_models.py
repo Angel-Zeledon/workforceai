@@ -156,6 +156,7 @@ def test_mistyped_card_and_default_shortcut(client):
 def test_default_equality_shortcut_and_enum_typing():
     from fastapi import HTTPException
     from pycaret.api.cards import ParameterCard, ParameterKind
+
     from pycaret_server.api.model_selection import _check_value
 
     def card(kind, default, choices=None):
@@ -315,6 +316,7 @@ def test_tuning_without_search_space_rejected(client, monkeypatch):
 
 def test_tuning_not_available_for_other_tasks():
     from fastapi import HTTPException
+
     from pycaret_server.api.model_selection import validate_model_selection
 
     with pytest.raises(HTTPException) as exc:
