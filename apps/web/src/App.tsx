@@ -36,6 +36,7 @@ import { AdminWorkspace } from '@/pages/AdminWorkspace';
 import { AdminIntegrations } from '@/pages/AdminIntegrations';
 import { Schedules } from '@/pages/Schedules';
 import { ExperimentTemplates } from '@/pages/ExperimentTemplates';
+import { UseCaseTemplates } from '@/pages/UseCaseTemplates';
 import { Webhooks } from '@/pages/Webhooks';
 // Phase 0/14 admin/observability surfaces shipped post-MVP.
 import { QueueAdmin } from '@/pages/QueueAdmin';
@@ -128,6 +129,7 @@ export default function App() {
             element={<AdminIntegrations />}
           />
           <Route path="/workspaces/:wsId/schedules" element={<Schedules />} />
+          <Route path="/workspaces/:wsId/use-cases" element={<UseCaseTemplates />} />
           <Route
             path="/workspaces/:wsId/templates"
             element={<ExperimentTemplates />}

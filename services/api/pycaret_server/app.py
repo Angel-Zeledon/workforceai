@@ -53,6 +53,7 @@ from pycaret_server.api import (
     setup,
     templates,
     trials,
+    use_case_templates,
     webhooks,
     workspaces,
 )
@@ -211,6 +212,7 @@ def create_app() -> FastAPI:
         pipeline_steps.router,
         # Sub-project C — deterministic (rule-based) recommendation engine.
         recommendations.router,
+        use_case_templates.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

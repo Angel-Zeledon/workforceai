@@ -31,6 +31,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LayoutTemplate,
+  Lightbulb,
   LogOut,
   Monitor,
   Moon,
@@ -353,6 +354,7 @@ function buildNavGroups(
         { to: `${w}/home`, icon: LayoutDashboard, label: 'Dashboard' },
         { to: w, exact: true, icon: Folder, label: 'Projects' },
         { to: `${w}/datasets`, icon: Database, label: 'Datasets' },
+        { to: `${w}/use-cases`, icon: Lightbulb, label: 'Use cases' },
       ],
     });
     // Models: registry -> deployment -> post-deploy ops.

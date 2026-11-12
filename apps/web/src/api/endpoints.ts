@@ -1656,6 +1656,34 @@ export const onboardingApi = {
       .then((r) => r.data),
 };
 
+export interface UseCaseTemplate {
+  id: string;
+  version: number;
+  title: string;
+  description: string;
+  task: TaskType;
+  sample_dataset: string;
+  target: string | null;
+  algorithms: string[];
+  preprocessing: Array<{ id: string; type: string; columns: string[] }>;
+}
+
+export interface UseCaseTemplateResult extends QuickstartSampleResult {
+  template_id: string;
+  template_version: number;
+}
+
+export const useCaseTemplatesApi = {
+  list: () => api.get<UseCaseTemplate[]>('/use-case-templates').then((r) => r.data),
+  /** One transactional call: project + dataset + pipeline from a template. */
+  use: (workspace_id: string, template_id: string) =>
+    api
+      .post<UseCaseTemplateResult>(
+        `/workspaces/${workspace_id}/use-case-templates/${template_id}/use`,
+      )
+      .then((r) => r.data),
+};
+
 export interface QuickstartSampleResult {
   project_id: string;
   project_name: string;

@@ -302,9 +302,25 @@ def _unique_project_name(db: Session, workspace_id: str, base: str) -> str:
 
 
 def _stage_quickstart(
-    db: Session, user_id: str, workspace_id: str, sample: SampleDataset, task: str
+    db: Session,
+    user_id: str,
+    workspace_id: str,
+    sample: SampleDataset,
+    task: str,
+    *,
+    target: str | None = None,
+    steps: list[dict] | None = None,
+    model_selection: dict | None = None,
+    project_name: str | None = None,
+    pipeline_name: str | None = None,
+    description: str | None = None,
 ) -> QuickstartSampleResponse:
-    """Stage and commit every quickstart row in a single transaction."""
+    """Stage and commit every quickstart row in a single transaction.
+
+    The keyword arguments let the use-case template gallery reuse this flow
+    with its own target, preprocessing steps and model selection; the defaults
+    keep the plain sample quickstart unchanged.
+    """
     ds = db.scalar(
         select(DataSource).where(
             DataSource.workspace_id == workspace_id, DataSource.name == sample.name
@@ -347,19 +363,19 @@ def _stage_quickstart(
 
     project = Project(
         workspace_id=workspace_id,
-        name=_unique_project_name(db, workspace_id, f"Sample - {sample.name}"),
-        description=f"Created from the bundled {sample.name} sample dataset.",
+        name=_unique_project_name(db, workspace_id, project_name or f"Sample - {sample.name}"),
+        description=description or f"Created from the bundled {sample.name} sample dataset.",
         created_by=user_id,
     )
     db.add(project)
     db.flush()
 
-    pipeline_name = f"{sample.name} baseline"
+    pipeline_name = pipeline_name or f"{sample.name} baseline"
     experiment = Experiment(
         project_id=project.id,
         name=f"pipeline-studio:{pipeline_name}",
         task=task,
-        target=sample.target_1,
+        target=target if target is not None else sample.target_1,
         setup_params={},
         created_by=user_id,
     )
@@ -372,8 +388,8 @@ def _stage_quickstart(
         name=pipeline_name,
         family_id=str(uuid.uuid4()),
         version=1,
-        steps_json=[],
-        model_selection_json={"mode": "single", "model_id": "lr"},
+        steps_json=list(steps or []),
+        model_selection_json=model_selection or {"mode": "single", "model_id": "lr"},
         created_by=user_id,
     )
     db.add(spec)
