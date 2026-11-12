@@ -156,6 +156,7 @@ def test_mistyped_card_and_default_shortcut(client):
 def test_default_equality_shortcut_and_enum_typing():
     from fastapi import HTTPException
     from pycaret.api.cards import ParameterCard, ParameterKind
+
     from pycaret_server.api.model_selection import _check_value
 
     def card(kind, default, choices=None):
@@ -276,3 +277,152 @@ def test_execute_gives_each_trial_only_its_own_params(client):
     assert client.get(f"/api/v1/runs/{run_id}", headers=headers).json()["status"] == "succeeded"
     assert trials["rf"].params["n_estimators"] == 50
     assert trials["lr"].params.get("n_estimators") is None
+
+
+def _tuned(model_id: str, tuning: dict, **extra) -> dict:
+    return {"models": [{"id": model_id, "mode": "auto", "params": {}, "tuning": tuning, **extra}]}
+
+
+@pytest.mark.parametrize(
+    ("model_id", "tuning", "needle"),
+    [
+        ("rf", {"method": "bayes"}, "method"),
+        ("rf", {"method": "random", "n_iter": 0}, "n_iter"),
+        ("rf", {"method": "random", "n_iter": 201}, "n_iter"),
+        ("rf", {"method": "random", "folds": 1}, "folds"),
+        ("rf", {"method": "random", "folds": 11}, "folds"),
+        ("rf", {"method": "random", "extra": 1}, "unknown"),
+        ("rf", {"method": "grid"}, "combinations"),
+    ],
+)
+def test_invalid_tuning_rejected(client, model_id, tuning, needle):
+    headers, pid = _bootstrap_and_project(client)
+    r = _create(client, headers, pid, _tuned(model_id, tuning))
+    assert r.status_code == 422, r.text
+    assert needle in str(r.json())
+
+
+def test_tuning_without_search_space_rejected(client, monkeypatch):
+    from pycaret_server.api import model_selection
+
+    monkeypatch.setattr(
+        model_selection, "tuning_space", lambda *_a, **_k: {"params": [], "grid_sizes": {}}
+    )
+    headers, pid = _bootstrap_and_project(client)
+    r = _create(client, headers, pid, _tuned("lr", {"method": "random"}))
+    assert r.status_code == 422, r.text
+    assert "search space" in str(r.json())
+
+
+def test_tuning_not_available_for_other_tasks():
+    from fastapi import HTTPException
+
+    from pycaret_server.api.model_selection import validate_model_selection
+
+    with pytest.raises(HTTPException) as exc:
+        validate_model_selection("time_series", _tuned("naive", {"method": "random"}))
+    assert exc.value.status_code == 422
+
+
+def test_valid_tuning_accepted_and_none_is_noop(client):
+    headers, pid = _bootstrap_and_project(client)
+    ok = _create(client, headers, pid, _tuned("lr", {"method": "random", "n_iter": 5, "folds": 3}))
+    assert ok.status_code == 201, ok.text
+    none = _create(client, headers, pid, _tuned("lr", {"method": "none"}))
+    assert none.status_code == 201, none.text
+
+
+def test_run_plan_carries_only_tuned_models():
+    from pycaret_server.api.model_selection import run_plan_from_selection
+
+    _, _, params = run_plan_from_selection(
+        {
+            "models": [
+                {"id": "lr", "mode": "auto", "tuning": {"method": "random"}},
+                {"id": "rf", "mode": "auto", "tuning": {"method": "none"}},
+                {"id": "dt", "mode": "auto"},
+            ]
+        }
+    )
+    assert params["model_tuning"] == {"lr": {"method": "random", "folds": 5, "n_iter": 10}}
+
+
+def test_execute_runs_tune_after_create_with_manual_params_fixed(client):
+    headers, pid = _bootstrap_and_project(client)
+    selection = {
+        "models": [
+            {
+                "id": "dt",
+                "mode": "manual",
+                "params": {"criterion": "entropy"},
+                "tuning": {"method": "random", "n_iter": 3, "folds": 3},
+            },
+            {"id": "lr", "mode": "auto", "params": {}},
+        ]
+    }
+    spec_id = _create(client, headers, pid, selection).json()["id"]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+
+    from pycaret_server.db import Job, Trial
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    get_orchestrator().wait_for(run_id, timeout=120)
+
+    with sess_mod.session_factory() as db:
+        jobs = {
+            j.payload["model_id"]: j.payload
+            for j in db.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial"))
+        }
+        trials = {t.model_id: t for t in db.scalars(select(Trial).where(Trial.run_id == run_id))}
+
+    assert "tuning" not in jobs["lr"]
+    assert jobs["dt"]["tuning"]["method"] == "random"
+    assert jobs["dt"]["fixed_params"] == ["criterion"]
+    assert all("model_tuning" not in j["plan_params"] for j in jobs.values())
+    assert trials["dt"].status == "succeeded", trials["dt"].error
+    tuning = trials["dt"].params["_tuning"]
+    assert tuning["method"] == "random" and tuning["folds"] == 3
+    assert "criterion" not in tuning["best_params"]
+    assert trials["dt"].params["criterion"] == "entropy"
+    assert "_tuning" not in (trials["lr"].params or {})
+
+
+def test_tuning_with_no_search_space_is_not_recorded_as_tuned(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from pycaret.core.supervised import SupervisedExperiment
+
+    def fake_tune(self, estimator, **_kw):
+        return SimpleNamespace(
+            pipeline=estimator, search=None, best_params={}, cv_results=None, metrics=None
+        )
+
+    monkeypatch.setattr(SupervisedExperiment, "tune_model", fake_tune)
+    headers, pid = _bootstrap_and_project(client)
+    selection = _tuned("lr", {"method": "random", "n_iter": 2, "folds": 3})
+    spec_id = _create(client, headers, pid, selection).json()["id"]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    get_orchestrator().wait_for(run_id, timeout=120)
+    with sess_mod.session_factory() as db:
+        trial = db.scalars(select(Trial).where(Trial.run_id == run_id)).one()
+    assert trial.status == "succeeded", trial.error
+    assert "_tuning" not in trial.params
+    assert trial.params["_tuning_skipped"] == "no search space"

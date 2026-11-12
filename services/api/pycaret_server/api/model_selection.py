@@ -13,10 +13,22 @@ from typing import Any
 
 from fastapi import HTTPException
 from pycaret.api.cards import ParameterCard, ParameterKind
-from pycaret.api.catalogue import model_card
+from pycaret.api.catalogue import model_card, tuning_space
 from pycaret.core.tasks import TaskType
 
+from pycaret_server.tuning_limits import (
+    DEFAULT_TUNING_FOLDS,
+    DEFAULT_TUNING_ITER,
+    MAX_GRID_COMBINATIONS,
+    MAX_TUNING_FOLDS,
+    MAX_TUNING_ITER,
+    MIN_TUNING_FOLDS,
+    MIN_TUNING_ITER,
+)
+
 _MODES = ("auto", "manual")
+_TUNING_METHODS = ("none", "random", "grid")
+_TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
 
 
 def _unprocessable(detail: str) -> HTTPException:
@@ -59,6 +71,67 @@ def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
         raise _unprocessable(f"{where}: expected a boolean, got {value!r}")
 
 
+def _int_in(value: Any, low: int, high: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
+def normalise_tuning(tuning: Any) -> dict[str, Any]:
+    """Defaults-filled tuning dict: ``{method, n_iter, folds}`` (``n_iter`` for random)."""
+    t = dict(tuning or {})
+    method = t.get("method", "none")
+    out: dict[str, Any] = {"method": method}
+    if method != "none":
+        out["folds"] = t.get("folds", DEFAULT_TUNING_FOLDS)
+    if method == "random":
+        out["n_iter"] = t.get("n_iter", DEFAULT_TUNING_ITER)
+    return out
+
+
+def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set[str]) -> None:
+    """Raise 422 for a malformed or unsatisfiable per-model ``tuning`` block."""
+    where = f"model {model_id!r} tuning"
+    if not isinstance(tuning, dict):
+        raise _unprocessable(f"{where} must be an object")
+    method = tuning.get("method", "none")
+    if method not in _TUNING_METHODS:
+        raise _unprocessable(f"{where}: method must be one of {list(_TUNING_METHODS)}")
+    unknown = set(tuning) - {"method", "n_iter", "folds"}
+    if unknown:
+        raise _unprocessable(f"{where}: unknown keys {sorted(unknown)}")
+    if "n_iter" in tuning and not _int_in(tuning["n_iter"], MIN_TUNING_ITER, MAX_TUNING_ITER):
+        raise _unprocessable(
+            f"{where}: n_iter must be an integer from {MIN_TUNING_ITER} to {MAX_TUNING_ITER}"
+        )
+    if "folds" in tuning and not _int_in(tuning["folds"], MIN_TUNING_FOLDS, MAX_TUNING_FOLDS):
+        raise _unprocessable(
+            f"{where}: folds must be an integer from {MIN_TUNING_FOLDS} to {MAX_TUNING_FOLDS}"
+        )
+    if method == "none":
+        return
+    if task_type not in _TUNING_TASKS:
+        raise _unprocessable(f"{where}: tuning is only available for classification and regression")
+    space = tuning_space(task_type, model_id, fixed)
+    if space is None or not space["params"]:
+        raise _unprocessable(
+            f"{where}: {model_id!r} has no search space"
+            + (" left after your manual parameters" if fixed else "")
+        )
+    if method == "grid":
+        grid = space["grid_sizes"]
+        size = 1
+        for n in grid.values():
+            size *= max(n, 1)
+        if not grid:
+            raise _unprocessable(
+                f"{where}: grid search has no discrete grid for {model_id!r}; use random search"
+            )
+        if size > MAX_GRID_COMBINATIONS:
+            raise _unprocessable(
+                f"{where}: grid search would try {size} combinations "
+                f"(limit {MAX_GRID_COMBINATIONS}); use random search or fix more parameters manually"
+            )
+
+
 def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
     """Validate the optional ``models`` list of a model selection (422 on error)."""
     models = (selection or {}).get("models")
@@ -91,14 +164,16 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
         card = model_card(task_type, model_id)
         if card is None:
             raise _unprocessable(f"unknown model {model_id!r} for task {task!r}")
-        if mode != "manual":
-            continue
-        by_name = {p.name: p for p in card.hyperparameters}
-        for name, value in params.items():
-            param = by_name.get(name)
-            if param is None:
-                raise _unprocessable(f"model {model_id!r} has no parameter {name!r}")
-            _check_value(model_id, param, value)
+        if mode == "manual":
+            by_name = {p.name: p for p in card.hyperparameters}
+            for name, value in params.items():
+                param = by_name.get(name)
+                if param is None:
+                    raise _unprocessable(f"model {model_id!r} has no parameter {name!r}")
+                _check_value(model_id, param, value)
+        if entry.get("tuning") is not None:
+            fixed = set(params) if mode == "manual" else set()
+            _validate_tuning(task_type, model_id, entry["tuning"], fixed)
 
 
 def run_plan_from_selection(
@@ -123,6 +198,13 @@ def run_plan_from_selection(
         }
         if model_params:
             plan_params["model_params"] = model_params
+        model_tuning = {
+            m["id"]: normalise_tuning(m["tuning"])
+            for m in models
+            if (m.get("tuning") or {}).get("method", "none") != "none"
+        }
+        if model_tuning:
+            plan_params["model_tuning"] = model_tuning
         return "compare", None, plan_params
     mode = selection.get("mode", "single")
     plan_params = {k: v for k, v in selection.items() if k not in ("mode", "model_id")}
