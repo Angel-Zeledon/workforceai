@@ -1,8 +1,8 @@
 """Add ``trials.is_baseline`` (baseline dummy-model trial flag).
 
 Revision ID: 7c3e9a5d2b84
-Revises: a8b9c0d1e2f3
-Create Date: 2026-11-11 15:00:00.000000+00:00
+Revises: e70c762be3f4
+Create Date: 2026-11-11 19:00:00.000000+00:00
 
 Additive: one non-null boolean column defaulting to false, so existing
 trials are unaffected.
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 
 revision = "7c3e9a5d2b84"
-down_revision = "a8b9c0d1e2f3"
+down_revision = "e70c762be3f4"
 branch_labels = None
 depends_on = None
 
