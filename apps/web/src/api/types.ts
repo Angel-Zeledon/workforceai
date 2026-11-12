@@ -135,6 +135,8 @@ export interface Trial {
   status: TrialStatus;
   rank: number | null;
   is_best: boolean;
+  /** True for the baseline-model reference trial (never a deploy candidate). */
+  is_baseline?: boolean;
   metrics: Record<string, number>;
   params: Record<string, unknown>;
   started_at: string | null;
@@ -1126,3 +1128,26 @@ export type PipelineNode =
   | PipelineCompositeNode
   | PipelineColumnTransformerNode
   | PipelineFeatureUnionNode;
+
+/** Externally hosted model registered for monitoring (no key). */
+export interface ExternalDeployment {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  trial_id: string;
+  name: string;
+  platform: string;
+  url: string | null;
+  key_prefix: string | null;
+  key_active: boolean;
+  key_rotated_at: string | null;
+  last_ingest_at: string | null;
+  record_count: number;
+  created_at: string | null;
+  monitor_url: string;
+}
+
+/** Create / rotate-key response: the plaintext ingestion key is shown once. */
+export interface ExternalDeploymentWithKey extends ExternalDeployment {
+  key: string;
+}

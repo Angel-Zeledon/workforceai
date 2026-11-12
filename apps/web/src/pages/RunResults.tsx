@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { TaskType } from '@/api/types';
+import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import {
@@ -131,10 +132,11 @@ export function RunResults() {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
+  const contenders = useMemo(() => items.filter((t) => !t.is_baseline), [items]);
   const best = byServerRank
-    ? (sortByServerRank(items).find((t) => t.status === 'succeeded' && t.rank != null) ?? null)
+    ? (sortByServerRank(contenders).find((t) => t.status === 'succeeded' && t.rank != null) ?? null)
     : primary
-      ? pickBest(items, primary, isLowerBetter(primary, cards))
+      ? pickBest(contenders, primary, isLowerBetter(primary, cards))
       : null;
 
   const rows = useMemo(() => {
@@ -306,6 +308,13 @@ export function RunResults() {
           </p>
         </Card>
       )}
+
+      <DeployExportPanel
+        runId={runId}
+        workspaceId={r.workspace_id}
+        trials={items}
+        defaultTrialId={best?.id}
+      />
 
       <Card
         header={

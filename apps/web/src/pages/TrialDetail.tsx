@@ -45,6 +45,7 @@ import {
   EnsembleDialog,
   TuneDialog,
 } from '@/components/TrialActionDialog';
+import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -481,6 +482,22 @@ export function TrialDetail() {
           </p>
         )}
       </header>
+
+      <DeployExportPanel
+        runId={runId}
+        workspaceId={run.data?.workspace_id ?? t.workspace_id}
+        trials={[
+          {
+            id: t.id,
+            model_id: t.model_id,
+            name: null,
+            status: t.has_artifact ? 'succeeded' : 'unavailable',
+            has_artifact: t.has_artifact,
+            is_baseline: t.is_baseline,
+          },
+        ]}
+        defaultTrialId={t.id}
+      />
 
       {/* ─── KPI strip ─── */}
       {numericMetrics.length > 0 && (

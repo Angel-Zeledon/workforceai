@@ -115,11 +115,23 @@ describe('<RunResults>', () => {
     renderPage();
     expect(await screen.findByText('Best model')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('lasso');
-    expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^download$/i })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Best model' })).toBeInTheDocument();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /show error/i }));
     expect(screen.getByText(/ValueError: boom/)).toBeInTheDocument();
+  });
+
+  it('never picks a baseline trial as the best model', async () => {
+    setTrials([
+      trial('dummy', { metrics: { R2: 0.99 }, is_baseline: true }),
+      trial('real', { metrics: { R2: 0.6 } }),
+    ]);
+    renderPage();
+    await screen.findByText('Best model');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('real');
+    // The export panel does not offer the baseline either.
+    expect(screen.queryByLabelText('Model to export')).not.toBeInTheDocument();
   });
 
   it('regression: R2 beats a leading MAE key when nothing else says otherwise', async () => {

@@ -14,6 +14,8 @@ import type {
   BootstrapRequest,
   DataSource,
   Deployment,
+  ExternalDeployment,
+  ExternalDeploymentWithKey,
   DriftReportCreate,
   DriftReportRead,
   Experiment,
@@ -178,9 +180,24 @@ export type TrialExportFormat =
   | 'python_script'
   | 'notebook'
   | 'joblib'
+  | 'pickle'
   | 'onnx'
   | 'mlflow'
-  | 'bundle';
+  | 'bundle'
+  | 'kit';
+
+/** Deployment-kit targets accepted by `export/kit?target=`. */
+export type KitTarget =
+  | 'docker'
+  | 'aws-ecs'
+  | 'aws-sagemaker'
+  | 'azure-containerapps'
+  | 'gcp-cloudrun'
+  | 'kubernetes';
+
+/** Relative API path (with query) of a deployment kit download. */
+export const trialKitPath = (run_id: string, trial_id: string, target: KitTarget): string =>
+  `${trialExportPath(run_id, trial_id, 'kit')}?target=${encodeURIComponent(target)}`;
 
 /** Relative API path of a trial's export (the portable model bundle is `bundle`). */
 export const trialExportPath = (
@@ -288,6 +305,7 @@ export const runsApi = {
         size_bytes: number | null;
         has_artifact: boolean;
         kind: TrialKind;
+        is_baseline?: boolean;
         parent_trial_ids: string[];
         created_at: string | null;
       }>(`/runs/${run_id}/trials/${trial_id}`)
@@ -310,6 +328,13 @@ export const runsApi = {
     filename: string,
   ): Promise<void> =>
     downloadBlob(trialExportPath(run_id, trial_id, format), filename),
+  /** Download a deployment kit (zip) for one platform target. */
+  trialKit: (
+    run_id: string,
+    trial_id: string,
+    target: KitTarget,
+    filename: string,
+  ): Promise<void> => downloadBlob(trialKitPath(run_id, trial_id, target), filename),
   trialPlot: (run_id: string, trial_id: string, kind: string) =>
     api
       .get<PlotEnvelope>(
@@ -1035,6 +1060,27 @@ export interface PredictResponse {
   latency_ms: number;
   request_id: string;
 }
+
+export const externalDeploymentsApi = {
+  list: (workspace_id: string) =>
+    api
+      .get<ExternalDeployment[]>(`/workspaces/${workspace_id}/external-deployments`)
+      .then((r) => r.data),
+  /** The response carries the ingestion key once; never cache it. */
+  create: (
+    workspace_id: string,
+    body: { name: string; trial_id: string; platform: string; url?: string | null },
+  ) =>
+    api
+      .post<ExternalDeploymentWithKey>(`/workspaces/${workspace_id}/external-deployments`, body)
+      .then((r) => r.data),
+  rotateKey: (external_id: string) =>
+    api
+      .post<ExternalDeploymentWithKey>(`/external-deployments/${external_id}/rotate-key`)
+      .then((r) => r.data),
+  remove: (external_id: string) =>
+    api.delete<void>(`/external-deployments/${external_id}`).then((r) => r.data),
+};
 
 export const deploymentsApi = {
   list: (workspace_id: string) =>
