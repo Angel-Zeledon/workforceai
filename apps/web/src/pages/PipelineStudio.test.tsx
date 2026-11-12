@@ -16,6 +16,7 @@ const catalogMock = vi.fn();
 const modelsMock = vi.fn();
 const metricsMock = vi.fn();
 const profileMock = vi.fn();
+const recommendationsMock = vi.fn();
 const listForExperimentMock = vi.fn();
 const getRunMock = vi.fn();
 const runTrialsMock = vi.fn();
@@ -34,7 +35,10 @@ vi.mock('@/api/endpoints', () => ({
     models: (task: string) => modelsMock(task),
     metrics: (task: string) => metricsMock(task),
   },
-  dataSourcesApi: { profile: (id: string) => profileMock(id) },
+  dataSourcesApi: {
+    profile: (id: string) => profileMock(id),
+    recommendations: (id: string, opts?: unknown) => recommendationsMock(id, opts),
+  },
   runsApi: {
     listForExperiment: (id: string) => listForExperimentMock(id),
     get: (id: string) => getRunMock(id),
@@ -152,6 +156,11 @@ beforeEach(() => {
     created_at: '',
     created_by: 'u',
     run_stats: RUN_STATS,
+  });
+  recommendationsMock.mockResolvedValue({
+    data_source_id: 'src-1',
+    target_column: 'target',
+    recommendations: [],
   });
   profileMock.mockResolvedValue({
     name: 'iris.csv',
@@ -530,5 +539,120 @@ describe('<PipelineStudio>', () => {
       expect.stringContaining('/pipeline-studio/spec-2'),
       { replace: true },
     );
+  });
+
+  // ── Recommendations (collapsible card in the canvas column) ─────────
+
+  const RECOMMENDED_STEP = {
+    id: 'rec-step-1',
+    type: 'standard_scaler',
+    columns: ['age'],
+    params: {},
+    enabled: true,
+  };
+  const RECOMMENDATION_REASON =
+    'age (skew=0.12, kurtosis=-0.35) — approximately normal distribution; StandardScaler recommended.';
+  function mockOneRecommendation() {
+    recommendationsMock.mockResolvedValue({
+      data_source_id: 'src-1',
+      target_column: 'target',
+      recommendations: [
+        { rule: 'standard_scaler_normal', step: RECOMMENDED_STEP, reasoning: RECOMMENDATION_REASON },
+      ],
+    });
+  }
+
+  it('fetches recommendations for the data source, holding out the target', async () => {
+    render(wrap());
+    await waitFor(() =>
+      expect(recommendationsMock).toHaveBeenCalledWith('src-1', { target_column: 'target' }),
+    );
+    expect(await screen.findByText(/no transformations recommended/i)).toBeInTheDocument();
+  });
+
+  it('Accept appends the engine step into the PATCH and navigates to the new version', async () => {
+    mockOneRecommendation();
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    const user = userEvent.setup();
+    render(wrap());
+
+    expect(await screen.findByText(RECOMMENDATION_REASON)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /accept standard scaler/i }));
+
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    const [id, body] = updateSpecMock.mock.calls[0];
+    expect(id).toBe('spec-1');
+    expect(body.steps).toEqual([RECOMMENDED_STEP]);
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith(
+        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2',
+        { replace: true },
+      ),
+    );
+  });
+
+  it('Accepting twice adds the step once and shows it as Added', async () => {
+    mockOneRecommendation();
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /accept standard scaler/i }));
+    expect(await screen.findByText('Added')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /accept standard scaler/i })).not.toBeInTheDocument();
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalledTimes(1));
+    expect(updateSpecMock.mock.calls[0][1].steps).toHaveLength(1);
+  });
+
+  it('Edit columns adds the step and opens the config drawer without saving', async () => {
+    mockOneRecommendation();
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(
+      await screen.findByRole('button', { name: /edit columns for standard scaler/i }),
+    );
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: /step configuration/i })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /age/i })).toBeChecked();
+  });
+
+  it('Dismiss hides the recommendation without saving', async () => {
+    mockOneRecommendation();
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /dismiss standard scaler/i }));
+    expect(screen.queryByText(RECOMMENDATION_REASON)).not.toBeInTheDocument();
+    expect(updateSpecMock).not.toHaveBeenCalled();
+  });
+
+  it('the card collapses and expands from its header button', async () => {
+    mockOneRecommendation();
+    const user = userEvent.setup();
+    render(wrap());
+
+    await screen.findByText(RECOMMENDATION_REASON);
+    const toggle = screen.getByRole('button', { name: /recommendations/i, expanded: true });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(RECOMMENDATION_REASON)).not.toBeVisible();
+    await user.click(toggle);
+    expect(screen.getByText(RECOMMENDATION_REASON)).toBeVisible();
+  });
+
+  it('surfaces a failing recommendations endpoint without breaking the canvas or the stepper', async () => {
+    recommendationsMock.mockRejectedValue(new Error('recommendations exploded'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    expect(await screen.findByText(/could not load recommendations/i)).toHaveTextContent(
+      'recommendations exploded',
+    );
+    // Algorithms step still opens (the panel gives way to it).
+    await user.click(await screen.findByText('Pick an algorithm'));
+    expect(await screen.findByRole('button', { name: /^train/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('recommendations-panel')).not.toBeInTheDocument();
   });
 });

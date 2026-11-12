@@ -97,10 +97,10 @@ def _drop_constant_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | No
     if not names:
         return None
     cols_str = ", ".join(names)
-    verb = "es constante" if len(names) == 1 else "son constantes"
+    verb = "is constant" if len(names) == 1 else "are constant"
     reasoning = (
-        f"{cols_str} {verb} (1 solo valor único) — no aportan señal predictiva; "
-        "se recomienda eliminarla(s) antes de entrenar."
+        f"{cols_str} {verb} (only 1 unique value) — carries no predictive signal; "
+        "dropping it before training is recommended."
     )
     return _recommendation("drop_constant_columns", _new_step("drop_columns", names), reasoning)
 
@@ -117,10 +117,10 @@ def _drop_id_like_columns(columns: list[dict[str, Any]]) -> dict[str, Any] | Non
     if not names:
         return None
     cols_str = ", ".join(names)
-    verb = "tiene" if len(names) == 1 else "tienen"
+    verb = "has" if len(names) == 1 else "have"
     reasoning = (
-        f"{cols_str} {verb} un valor único por fila (posible columna ID) — "
-        "no generaliza; se recomienda eliminarla(s) antes de entrenar."
+        f"{cols_str} {verb} a unique value per row (likely an ID column) — "
+        "it does not generalise; dropping it before training is recommended."
     )
     return _recommendation("drop_id_like_columns", _new_step("drop_columns", names), reasoning)
 
@@ -157,9 +157,9 @@ def _drop_highly_correlated_columns(
     involved = sorted({name for a, b, _ in pairs for name in (a, b)})
     pair_str = ", ".join(f"{a}~{b} (r={r:.2f})" for a, b, r in pairs)
     reasoning = (
-        f"Columnas altamente correlacionadas: {pair_str} "
-        f"(umbral {HIGH_CORRELATION_THRESHOLD}) — se recomienda eliminar una de "
-        "cada par para reducir redundancia."
+        f"Highly correlated columns: {pair_str} "
+        f"(threshold {HIGH_CORRELATION_THRESHOLD}) — dropping one of "
+        "each pair is recommended to reduce redundancy."
     )
     step = _new_step("correlation_removal", involved, {"threshold": HIGH_CORRELATION_THRESHOLD})
     return _recommendation("drop_highly_correlated_columns", step, reasoning)
@@ -175,11 +175,11 @@ def _impute_numeric(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         return None
     names = [c["name"] for c in matches]
     details = ", ".join(
-        f"{c['name']} ({c['missing']} faltantes, {c['missing_pct'] * 100:.1f}%)" for c in matches
+        f"{c['name']} ({c['missing']} missing, {c['missing_pct'] * 100:.1f}%)" for c in matches
     )
     reasoning = (
-        f"{details} — imputación con la mediana (robusta a outliers y asimetría) "
-        "recomendada para columnas numéricas con datos faltantes."
+        f"{details} — median imputation (robust to outliers and skew) "
+        "is recommended for numeric columns with missing values."
     )
     step = _new_step("imputation", names, {"strategy": "median"})
     return _recommendation("impute_numeric", step, reasoning)
@@ -197,11 +197,11 @@ def _impute_categorical(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
         return None
     names = [c["name"] for c in matches]
     details = ", ".join(
-        f"{c['name']} ({c['missing']} faltantes, {c['missing_pct'] * 100:.1f}%)" for c in matches
+        f"{c['name']} ({c['missing']} missing, {c['missing_pct'] * 100:.1f}%)" for c in matches
     )
     reasoning = (
-        f"{details} — imputación con el valor más frecuente recomendada para "
-        "columnas categóricas con datos faltantes."
+        f"{details} — most-frequent-value imputation is recommended for "
+        "categorical columns with missing values."
     )
     step = _new_step("imputation", names, {"strategy": "most_frequent"})
     return _recommendation("impute_categorical", step, reasoning)
@@ -218,10 +218,10 @@ def _one_hot_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not matches:
         return None
     names = [c["name"] for c in matches]
-    details = ", ".join(f"{c['name']} ({c['unique']} categorías)" for c in matches)
+    details = ", ".join(f"{c['name']} ({c['unique']} categories)" for c in matches)
     reasoning = (
-        f"{details} — baja cardinalidad (<= {LOW_CARDINALITY_MAX_UNIQUE} categorías); "
-        "One-Hot Encoding recomendado."
+        f"{details} — low cardinality (<= {LOW_CARDINALITY_MAX_UNIQUE} categories); "
+        "One-Hot Encoding recommended."
     )
     step = _new_step("one_hot_encoding", names)
     return _recommendation("one_hot_low_cardinality", step, reasoning)
@@ -238,10 +238,10 @@ def _frequency_encoding(columns: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not matches:
         return None
     names = [c["name"] for c in matches]
-    details = ", ".join(f"{c['name']} ({c['unique']} valores únicos)" for c in matches)
+    details = ", ".join(f"{c['name']} ({c['unique']} unique values)" for c in matches)
     reasoning = (
-        f"{details} — alta cardinalidad (> {HIGH_CARDINALITY_MIN_UNIQUE} valores únicos); "
-        "One-Hot Encoding explotaría el número de columnas, Frequency Encoding recomendado."
+        f"{details} — high cardinality (> {HIGH_CARDINALITY_MIN_UNIQUE} unique values); "
+        "One-Hot Encoding would explode the column count, Frequency Encoding recommended."
     )
     step = _new_step("frequency_encoding", names)
     return _recommendation("frequency_high_cardinality", step, reasoning)
@@ -282,12 +282,12 @@ def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]
     if robust:
         names = [name for name, _, _ in robust]
         details = ", ".join(
-            f"{name} ({outliers} outliers, {pct * 100:.1f}% de las filas)"
+            f"{name} ({outliers} outliers, {pct * 100:.1f}% of rows)"
             for name, outliers, pct in robust
         )
         reasoning = (
-            f"{details} — muchos outliers (umbral {MANY_OUTLIERS_PCT * 100:.0f}% de las filas); "
-            "RobustScaler recomendado en vez de StandardScaler."
+            f"{details} — many outliers (threshold {MANY_OUTLIERS_PCT * 100:.0f}% of rows); "
+            "RobustScaler recommended instead of StandardScaler."
         )
         recs.append(
             _recommendation("robust_scaler_outliers", _new_step("robust_scaler", names), reasoning)
@@ -299,8 +299,8 @@ def _scalers(columns: list[dict[str, Any]], n_rows: int) -> list[dict[str, Any]]
             for name, skew, kurtosis in standard
         )
         reasoning = (
-            f"{details} — distribución aproximadamente normal (skew y curtosis "
-            "cercanos a 0); StandardScaler recomendado."
+            f"{details} — approximately normal distribution (skew and kurtosis "
+            "close to 0); StandardScaler recommended."
         )
         recs.append(
             _recommendation(
@@ -322,8 +322,8 @@ def _pca(columns: list[dict[str, Any]], total_cols: int) -> dict[str, Any] | Non
     # features, floored at 2 and capped at 50.
     n_components = min(50, max(2, len(names) // 5))
     reasoning = (
-        f"El dataset tiene {total_cols} columnas ({len(names)} numéricas) — "
-        f"PCA recomendado para reducir dimensionalidad a {n_components} componentes."
+        f"The dataset has {total_cols} columns ({len(names)} numeric) — "
+        f"PCA recommended to reduce dimensionality to {n_components} components."
     )
     step = _new_step("pca", names, {"n_components": n_components})
     return _recommendation("pca_many_variables", step, reasoning)

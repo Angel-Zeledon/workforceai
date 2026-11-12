@@ -44,6 +44,7 @@ import type {
   PipelineTemplate,
   PlotEnvelope,
   Project,
+  RecommendationResponse,
   Run,
   RunCreate,
   RunEvent,
@@ -1601,6 +1602,32 @@ export const dataSourcesApi = {
         params: {
           sample_rows: sampleRows,
           ...(targetColumn !== undefined ? { target_column: targetColumn } : {}),
+        },
+      })
+      .then((r) => r.data),
+  /**
+   * Deterministic (rule-based, no LLM) Pipeline Studio step
+   * recommendations for this dataset, each carrying the reasoning that
+   * produced it. See `services/api/pycaret_server/api/recommendations.py`.
+   *
+   * Both query params are optional and only sent when supplied, so the
+   * server's own defaults stay authoritative:
+   *   - `target_column` — the supervised label to hold out of every rule.
+   *     Omit it and the server resolves the label itself from the
+   *     Experiments bound to this DataSource; pass `''` to explicitly opt
+   *     out of that resolution (the server treats `null`, not `''`, as
+   *     "not supplied").
+   *   - `sample_rows` — forwarded to the underlying profile computation.
+   */
+  recommendations: (
+    id: string,
+    opts?: { target_column?: string | null; sample_rows?: number },
+  ) =>
+    api
+      .get<RecommendationResponse>(`/data-sources/${id}/recommendations`, {
+        params: {
+          ...(opts?.target_column != null ? { target_column: opts.target_column } : {}),
+          ...(opts?.sample_rows != null ? { sample_rows: opts.sample_rows } : {}),
         },
       })
       .then((r) => r.data),
