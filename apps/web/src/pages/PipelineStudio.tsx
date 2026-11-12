@@ -209,6 +209,7 @@ export function PipelineStudio() {
 
   /** Append and persist in one action. */
   function handleAcceptRecommendation(step: PipelineSpecStep) {
+    if (steps.some((s) => s.id === step.id)) return;
     const next = [...steps, step];
     setSteps(next);
     save.mutate({ steps: next });
@@ -217,6 +218,10 @@ export function PipelineStudio() {
   /** Append without persisting and select the block, so the step config
    *  panel opens on it and the column scope can be adjusted before Save. */
   function handleEditRecommendationColumns(step: PipelineSpecStep) {
+    if (steps.some((s) => s.id === step.id)) {
+      setSelectedBlockId(step.id);
+      return;
+    }
     setSteps((prev) => [...prev, step]);
     setSelectedBlockId(step.id);
   }
@@ -544,6 +549,7 @@ export function PipelineStudio() {
           catalogById={catalogById}
           onAccept={handleAcceptRecommendation}
           onEditColumns={handleEditRecommendationColumns}
+          appliedStepIds={steps.map((s) => s.id)}
           disabled={save.isPending}
         />
         <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">

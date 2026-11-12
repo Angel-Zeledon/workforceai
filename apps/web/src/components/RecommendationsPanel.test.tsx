@@ -20,11 +20,11 @@ vi.mock('@/api/endpoints', () => ({
  *  all — the test is worthless if it asserts a prettified paraphrase the
  *  product would never actually receive. */
 const OUTLIER_REASON =
-  'income (184 outliers, 12.3% de las filas) — muchos outliers (umbral 5% de las ' +
-  'filas); RobustScaler recomendado en vez de StandardScaler.';
+  'income (184 outliers, 12.3% of rows) — many outliers (threshold 5% of rows); ' +
+  'RobustScaler recommended instead of StandardScaler.';
 const CONSTANT_REASON =
-  'flag_const es constante (1 solo valor único) — no aportan señal predictiva; ' +
-  'se recomienda eliminarla(s) antes de entrenar.';
+  'flag_const is constant (only 1 unique value) — carries no predictive signal; ' +
+  'dropping it before training is recommended.';
 
 const RESPONSE: RecommendationResponse = {
   data_source_id: 'src-1',
@@ -92,6 +92,7 @@ function wrap(props: Partial<Parameters<typeof RecommendationsPanel>[0]> = {}) {
         catalogById={CATALOG}
         onAccept={vi.fn()}
         onEditColumns={vi.fn()}
+        appliedStepIds={[]}
         {...props}
       />
     </QueryClientProvider>
@@ -229,5 +230,16 @@ describe('<RecommendationsPanel>', () => {
 
     expect(recommendationsMock).not.toHaveBeenCalled();
     expect(screen.getByText(/nothing to analyse/i)).toBeInTheDocument();
+  });
+
+  it('marks an already-applied recommendation as Added and disables its actions', async () => {
+    render(wrap({ appliedStepIds: ['rec-step-2'] }));
+
+    await screen.findByText(OUTLIER_REASON);
+    expect(screen.getByText('Added')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /accept robust scaler/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit columns for robust scaler/i })).not.toBeInTheDocument();
+    // The other recommendation is still actionable.
+    expect(screen.getByRole('button', { name: /accept drop columns/i })).toBeEnabled();
   });
 });

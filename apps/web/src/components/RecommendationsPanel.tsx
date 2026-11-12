@@ -20,7 +20,7 @@
  * workspace.
  */
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronRight, Columns3, Lightbulb, RefreshCw, X } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
@@ -42,6 +42,8 @@ export interface RecommendationsPanelProps {
   onAccept: (step: PipelineSpecStep) => void;
   /** Append it and open the step config panel so the column scope can be adjusted. */
   onEditColumns: (step: PipelineSpecStep) => void;
+  /** Ids of steps already in the pipeline; matching recommendations show as Added. */
+  appliedStepIds?: string[];
   disabled?: boolean;
   className?: string;
 }
@@ -52,9 +54,11 @@ export function RecommendationsPanel({
   catalogById,
   onAccept,
   onEditColumns,
+  appliedStepIds = [],
   disabled,
   className = '',
 }: RecommendationsPanelProps) {
+  const bodyId = useId();
   const query = useQuery({
     queryKey: ['data-sources', dataSourceId, 'recommendations', targetColumn ?? null],
     queryFn: () =>
@@ -82,7 +86,7 @@ export function RecommendationsPanel({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="recommendations-body"
+        aria-controls={bodyId}
         onClick={() => setOpen((o) => !o)}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
       >
@@ -111,7 +115,7 @@ export function RecommendationsPanel({
 
   return (
     <Card header={header} className={className}>
-      <div data-testid="recommendations-panel" id="recommendations-body" hidden={!open}>
+      <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
         <div className="max-h-64 overflow-y-auto pr-1">
           {!dataSourceId ? (
             <p className="text-sm text-ink-500">
@@ -149,6 +153,7 @@ export function RecommendationsPanel({
                   rec={rec}
                   card={catalogById.get(rec.step.type)}
                   disabled={disabled}
+                  applied={appliedStepIds.includes(rec.step.id)}
                   onAccept={() => onAccept(rec.step)}
                   onEditColumns={() => onEditColumns(rec.step)}
                   onDismiss={() => setDismissedRules((prev) => [...prev, rec.rule])}
@@ -166,6 +171,7 @@ function RecommendationItem({
   rec,
   card,
   disabled,
+  applied,
   onAccept,
   onEditColumns,
   onDismiss,
@@ -173,6 +179,7 @@ function RecommendationItem({
   rec: StepRecommendation;
   card?: StepCard;
   disabled?: boolean;
+  applied?: boolean;
   onAccept: () => void;
   onEditColumns: () => void;
   onDismiss: () => void;
@@ -216,6 +223,13 @@ function RecommendationItem({
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {applied ? (
+              <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-500 dark:border-ink-700">
+                <Check className="h-4 w-4" aria-hidden />
+                Added
+              </span>
+            ) : (
+              <>
             <Button
               variant="primary"
               icon={Check}
@@ -235,6 +249,8 @@ function RecommendationItem({
             >
               Edit columns
             </Button>
+              </>
+            )}
             <Button
               variant="ghost"
               icon={X}

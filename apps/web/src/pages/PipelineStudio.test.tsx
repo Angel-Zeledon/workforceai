@@ -551,7 +551,7 @@ describe('<PipelineStudio>', () => {
     enabled: true,
   };
   const RECOMMENDATION_REASON =
-    'age (skew=0.12, kurtosis=-0.35) — distribución aproximadamente normal; StandardScaler recomendado.';
+    'age (skew=0.12, kurtosis=-0.35) — approximately normal distribution; StandardScaler recommended.';
   function mockOneRecommendation() {
     recommendationsMock.mockResolvedValue({
       data_source_id: 'src-1',
@@ -589,6 +589,19 @@ describe('<PipelineStudio>', () => {
         { replace: true },
       ),
     );
+  });
+
+  it('Accepting twice adds the step once and shows it as Added', async () => {
+    mockOneRecommendation();
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /accept standard scaler/i }));
+    expect(await screen.findByText('Added')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /accept standard scaler/i })).not.toBeInTheDocument();
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalledTimes(1));
+    expect(updateSpecMock.mock.calls[0][1].steps).toHaveLength(1);
   });
 
   it('Edit columns adds the step and opens the config drawer without saving', async () => {
