@@ -1,8 +1,8 @@
 """Add drift_alerts and retrain_decisions.
 
 Revision ID: e70c762be3f4
-Revises: 3c8f1a9d27b4
-Create Date: 2026-11-11 17:00:00.000000+00:00
+Revises: a4e7c2b9d150
+Create Date: 2026-11-11 18:00:00.000000+00:00
 
 Additive: fired drift-threshold alerts (one row per incident), the audit
 log of guarded scheduled retrains (promoted / kept / failed / skipped) and
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 
 revision = "e70c762be3f4"
-down_revision = "3c8f1a9d27b4"
+down_revision = "a4e7c2b9d150"
 branch_labels = None
 depends_on = None
 
