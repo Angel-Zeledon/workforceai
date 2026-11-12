@@ -235,6 +235,39 @@ export interface Trial {
   updated_at: string | null;
 }
 
+// ─────────────────────────────────────────── Blend / Stack ensembles
+
+export type EnsembleKind = 'blend' | 'stack';
+
+/** `GET /runs/{id}/ensembles/options` — what the results screen may offer. */
+export interface EnsembleOptions {
+  supported: boolean;
+  /** Why ensembles are unavailable for the whole run (task / run status). */
+  reason: string | null;
+  task: string;
+  min_members: number;
+  max_members: number;
+  /** Classification: soft / hard voting. Regression: average. */
+  blend_methods: Array<{ id: string; label: string; description: string }>;
+  /** Stacking meta-learners (engine registry ids); first is the default. */
+  meta_learners: Array<{ id: string; name: string }>;
+  trials: Array<{
+    id: string;
+    eligible: boolean;
+    reason: string | null;
+    /** Classification only; null for other tasks. */
+    supports_proba: boolean | null;
+  }>;
+}
+
+/** Body of `POST /runs/{id}/ensembles`. */
+export interface EnsembleCreate {
+  kind: EnsembleKind;
+  trial_ids: string[];
+  method?: string;
+  meta_learner?: string;
+}
+
 // ─────────────────────────────────────────── Phase 4 data catalog
 
 export interface Secret {
@@ -1157,6 +1190,42 @@ export interface PipelineSpecExecuteRequest {
   sklearn_dataset?: string | null;
   data_inline?: Record<string, unknown>[] | null;
   data_source_id?: string | null;
+}
+
+// ──────────────────────────────────── deterministic recommendations (§6)
+
+/** One item of `GET /data-sources/:id/recommendations`.
+ *
+ *  Mirrors an element of the engine's
+ *  `pycaret.steps.recommender.recommend_steps()` output exactly: a
+ *  ready-to-paste `PipelineSpecStep`, the id of the rule that produced it,
+ *  and `reasoning` — a human-readable sentence interpolating the *actual*
+ *  column names and statistics that triggered the rule
+ *  ("`income` (184 outliers, 12.3% de las filas) — muchos outliers …").
+ *
+ *  `reasoning` is the whole point of the feature for a user whose scarce
+ *  resource is ML judgement: render it **verbatim**, never paraphrased,
+ *  summarised or truncated. */
+export interface StepRecommendation {
+  step: PipelineSpecStep;
+  rule: string;
+  reasoning: string;
+}
+
+/** `GET /data-sources/:id/recommendations` response — matches the server's
+ *  `RecommendationResponse` (`api/schemas.py`).
+ *
+ *  `target_column` echoes back the label the rules actually held out —
+ *  either the caller's `target_column` query param or the one the server
+ *  resolved from the Experiments bound to this DataSource — so the UI can
+ *  state which column was excluded instead of silently guessing.
+ *
+ *  An empty `recommendations` list is a real, meaningful answer: the
+ *  deterministic rules found nothing to flag. It is not an error state. */
+export interface RecommendationResponse {
+  data_source_id: string;
+  target_column: string | null;
+  recommendations: StepRecommendation[];
 }
 
 export interface PlotKindDetail {

@@ -1,0 +1,622 @@
+"""Blend / Stack ensembles built from a finished run's trials.
+
+The results screen lets a user pick 2-10 succeeded trials of one run and
+combine them. The combination runs as a *new trial in the same run*:
+
+1. ``POST /runs/{run_id}/ensembles`` validates the request
+   (:func:`resolve_ensemble`) and persists a queued ``Trial`` (kind
+   ``blended`` / ``stacked``, ``parent_trial_ids`` = the members) plus one
+   ``Job(kind="ensemble")`` (:func:`create_ensemble_trial`).
+2. :func:`execute_ensemble_job` re-fits the experiment with the run's own
+   snapshot (same data, same setup params, same ``session_id``) so the
+   train/holdout split and CV folds match the members', loads the members'
+   fitted pipelines from the object store and calls the engine's
+   ``blend_models`` / ``stack_models``. The member artifacts are only read,
+   never rewritten; the ensemble gets its own artifact key.
+
+Run status contract: an ensemble is only accepted on a ``succeeded`` run and
+never touches ``Run.status`` afterwards. If the ensemble fails, the run stays
+``succeeded`` and only the ensemble trial shows ``failed`` with its error.
+
+Validation and the options payload are engine-free (the soft-voting lookup
+is injected), so they are unit-testable without fitting anything.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from pycaret_server.db import Job, Run, Trial, get_session
+
+_log = logging.getLogger(__name__)
+
+MIN_MEMBERS = 2
+MAX_MEMBERS = 10
+
+#: Tasks whose engine has native ``blend_models`` / ``stack_models``.
+SUPPORTED_TASKS = frozenset({"classification", "regression"})
+
+#: Trial kinds that are themselves ensembles; nesting them is not offered.
+ENSEMBLE_TRIAL_KINDS = frozenset({"blended", "stacked"})
+
+BLEND_METHODS: dict[str, list[dict[str, str]]] = {
+    "classification": [
+        {
+            "id": "soft",
+            "label": "Soft voting",
+            "description": "Averages the predicted class probabilities of every model.",
+        },
+        {
+            "id": "hard",
+            "label": "Hard voting",
+            "description": "Each model casts one vote; the majority class wins.",
+        },
+    ],
+    "regression": [
+        {
+            "id": "average",
+            "label": "Averaging",
+            "description": "Averages the predictions of every model.",
+        },
+    ],
+}
+
+#: Meta-learners offered for stacking, by engine registry id. The first entry
+#: is the default (it matches the engine's own ``stack_models`` default).
+META_LEARNERS: dict[str, list[dict[str, str]]] = {
+    "classification": [
+        {"id": "lr", "name": "Logistic Regression"},
+        {"id": "rf", "name": "Random Forest"},
+        {"id": "dt", "name": "Decision Tree"},
+    ],
+    "regression": [
+        {"id": "lr", "name": "Linear Regression"},
+        {"id": "ridge", "name": "Ridge Regression"},
+        {"id": "rf", "name": "Random Forest"},
+    ],
+}
+
+_METHOD_LABEL = {"soft": "soft voting", "hard": "hard voting", "average": "averaging"}
+
+
+class EnsembleRequestError(ValueError):
+    """A request the user can fix (mapped to HTTP 422)."""
+
+
+@dataclass(frozen=True)
+class ResolvedEnsemble:
+    """A validated ensemble request, ready to persist."""
+
+    kind: str  # "blend" | "stack"
+    task: str
+    member_ids: list[str]
+    method: str | None  # blend: soft | hard | average
+    meta_learner: str | None  # stack: engine registry id
+    name: str
+    model_id: str
+
+    @property
+    def trial_kind(self) -> str:
+        return "blended" if self.kind == "blend" else "stacked"
+
+    def describe(self, member_model_ids: list[str]) -> dict[str, Any]:
+        """Recorded on the trial's ``params["_ensemble"]`` for the UI / audit."""
+        return {
+            "kind": self.kind,
+            "method": self.method,
+            "meta_learner": self.meta_learner,
+            "member_trial_ids": list(self.member_ids),
+            "member_model_ids": list(member_model_ids),
+        }
+
+
+# ------------------------------------------------------------- validation
+
+
+def _task_of(run: Run) -> str:
+    snap = run.snapshot or {}
+    return str(snap.get("task") or snap.get("task_type") or "").lower()
+
+
+def unreproducible_plan_params(plan_params: dict[str, Any] | None) -> str | None:
+    """Evaluation settings the members used that ``blend_models`` /
+    ``stack_models`` can't reproduce, described for the user (or ``None``).
+
+    Members are fitted with ``create_model(model_id, **plan_params)``; an
+    ensemble scored without the same settings would not be comparable.
+    """
+    pp = plan_params or {}
+    if pp.get("cross_validation") is False:
+        return "holdout-only scoring (cross-validation turned off)"
+    if pp.get("probability_threshold") is not None:
+        return "a custom probability threshold"
+    if pp.get("groups") is not None:
+        return "group-aware folds (groups)"
+    return None
+
+
+def ensemble_cv_kwargs(plan_params: dict[str, Any] | None) -> dict[str, Any]:
+    """The run's ``plan_params`` the ensemble verbs re-apply (fold / round / fit_kwargs)."""
+    pp = plan_params or {}
+    out: dict[str, Any] = {}
+    if pp.get("fold") is not None:
+        out["fold"] = pp["fold"]
+    if isinstance(pp.get("round"), int) and not isinstance(pp.get("round"), bool):
+        out["round"] = pp["round"]
+    if isinstance(pp.get("fit_kwargs"), dict):
+        out["fit_kwargs"] = dict(pp["fit_kwargs"])
+    return out
+
+
+def unsupported_reason(run: Run) -> str | None:
+    """Why ensembles can't be built on ``run`` at all, or ``None`` if they can."""
+    task = _task_of(run)
+    if task not in SUPPORTED_TASKS:
+        label = task.replace("_", " ") or "this"
+        return f"Blend and stack are only available for classification and regression, not {label} runs."
+    if run.status != "succeeded":
+        return (
+            f"The run is {run.status}; wait for it to finish successfully before combining models."
+        )
+    blocker = unreproducible_plan_params((run.snapshot or {}).get("plan_params"))
+    if blocker:
+        return (
+            f"This run evaluated its models with {blocker}; ensembles can't reproduce it, "
+            "so their scores wouldn't be comparable."
+        )
+    return None
+
+
+def trial_ineligibility(trial: Trial, run_id: str) -> str | None:
+    """Why ``trial`` can't be an ensemble member, or ``None`` if it can."""
+    if trial.run_id != run_id:
+        return "This model belongs to a different run."
+    if getattr(trial, "is_baseline", False):
+        return "Baseline reference models can't be part of an ensemble."
+    if (trial.kind or "") in ENSEMBLE_TRIAL_KINDS:
+        return "Ensembles can't be nested inside another ensemble."
+    if trial.status != "succeeded":
+        return "Only models that trained successfully can be combined."
+    if not trial.stored_path:
+        return "This model has no saved pipeline to combine."
+    return None
+
+
+@lru_cache(maxsize=4)
+def soft_voting_model_ids(task: str) -> frozenset[str]:
+    """Registry ids whose estimator exposes ``predict_proba`` (engine lookup, cached)."""
+    if task != "classification":
+        return frozenset()
+    from pycaret.api import catalogue
+    from pycaret.core.tasks import TaskType
+
+    containers = catalogue.model_containers(TaskType(task))
+    return frozenset(
+        mid for mid, c in containers.items() if getattr(c, "is_soft_voting_supported", False)
+    )
+
+
+def _supports_proba(trial: Trial, proba_ids: Iterable[str]) -> bool:
+    return trial.model_id in set(proba_ids)
+
+
+def _name_for(kind: str, n: int, method: str | None, meta_learner: str | None, task: str) -> str:
+    if kind == "blend":
+        return f"Blend ({n} models, {_METHOD_LABEL.get(method or '', method or '')})"
+    meta_name = next(
+        (m["name"] for m in META_LEARNERS.get(task, []) if m["id"] == meta_learner),
+        meta_learner or "",
+    )
+    return f"Stack ({n} models, meta: {meta_name})"
+
+
+def resolve_ensemble(
+    *,
+    run: Run,
+    trials_by_id: dict[str, Trial],
+    kind: str,
+    trial_ids: list[str],
+    method: str | None,
+    meta_learner: str | None,
+    proba_ids: Iterable[str],
+) -> ResolvedEnsemble:
+    """Validate an ensemble request. Raises :class:`EnsembleRequestError`.
+
+    ``trials_by_id`` must hold every requested id that exists (any run);
+    missing ids are reported as unknown.
+    """
+    reason = unsupported_reason(run)
+    if reason:
+        raise EnsembleRequestError(reason)
+    task = _task_of(run)
+    if kind not in ("blend", "stack"):
+        raise EnsembleRequestError("kind must be 'blend' or 'stack'.")
+
+    ids: list[str] = []
+    for tid in trial_ids:
+        if tid not in ids:
+            ids.append(tid)
+    if len(ids) < MIN_MEMBERS:
+        raise EnsembleRequestError(f"Select at least {MIN_MEMBERS} different models to combine.")
+    if len(ids) > MAX_MEMBERS:
+        raise EnsembleRequestError(f"An ensemble can combine at most {MAX_MEMBERS} models.")
+
+    members: list[Trial] = []
+    for tid in ids:
+        t = trials_by_id.get(tid)
+        if t is None:
+            raise EnsembleRequestError(f"Model {tid!r} was not found in this run.")
+        why = trial_ineligibility(t, run.id)
+        if why:
+            raise EnsembleRequestError(f"{t.name or t.model_id}: {why}")
+        members.append(t)
+
+    proba = frozenset(proba_ids)
+    if kind == "blend":
+        allowed = [m["id"] for m in BLEND_METHODS[task]]
+        if method is None:
+            if task == "classification":
+                method = "soft" if all(_supports_proba(t, proba) for t in members) else "hard"
+            else:
+                method = "average"
+        if method not in allowed:
+            raise EnsembleRequestError(
+                f"Blend method {method!r} is not valid for {task}; use one of: {', '.join(allowed)}."
+            )
+        if method == "soft":
+            lacking = [t.name or t.model_id for t in members if not _supports_proba(t, proba)]
+            if lacking:
+                raise EnsembleRequestError(
+                    "Soft voting needs class probabilities, which these models don't provide: "
+                    f"{', '.join(lacking)}. Use hard voting instead."
+                )
+        meta_learner = None
+    else:
+        allowed = [m["id"] for m in META_LEARNERS[task]]
+        meta_learner = meta_learner or allowed[0]
+        if meta_learner not in allowed:
+            raise EnsembleRequestError(
+                f"Meta-learner {meta_learner!r} is not offered for {task}; "
+                f"use one of: {', '.join(allowed)}."
+            )
+        method = None
+
+    return ResolvedEnsemble(
+        kind=kind,
+        task=task,
+        member_ids=[t.id for t in members],
+        method=method,
+        meta_learner=meta_learner,
+        name=_name_for(kind, len(members), method, meta_learner, task),
+        model_id=kind,
+    )
+
+
+def ensemble_options(run: Run, trials: list[Trial], proba_ids: Iterable[str]) -> dict[str, Any]:
+    """What the results screen may offer for ``run`` (engine-free)."""
+    task = _task_of(run)
+    reason = unsupported_reason(run)
+    proba = frozenset(proba_ids)
+    return {
+        "supported": reason is None,
+        "reason": reason,
+        "task": task,
+        "min_members": MIN_MEMBERS,
+        "max_members": MAX_MEMBERS,
+        "blend_methods": BLEND_METHODS.get(task, []) if reason is None else [],
+        "meta_learners": META_LEARNERS.get(task, []) if reason is None else [],
+        "trials": [
+            {
+                "id": t.id,
+                "eligible": reason is None and trial_ineligibility(t, run.id) is None,
+                "reason": reason or trial_ineligibility(t, run.id),
+                "supports_proba": _supports_proba(t, proba) if task == "classification" else None,
+            }
+            for t in trials
+        ],
+    }
+
+
+def member_setup_override(db: Session, members: list[Trial]) -> dict[str, Any]:
+    """The setup-param override the members were trained with.
+
+    Search runs train each trial on a preprocessing *variant*; members of an
+    ensemble must share one so they see the same features. Plain runs have no
+    override (``{}``).
+    """
+    from sqlalchemy import select
+
+    overrides: dict[str, dict[str, Any]] = {}
+    for t in members:
+        job = db.scalars(
+            select(Job).where(Job.correlation_id == t.id, Job.kind == "trial").limit(1)
+        ).first()
+        overrides[t.id] = dict(((job.payload or {}) if job else {}).get("variant_override") or {})
+    distinct = {repr(sorted(o.items())) for o in overrides.values()}
+    if len(distinct) > 1:
+        raise EnsembleRequestError(
+            "These models were trained with different preprocessing variants; "
+            "pick models from the same variant."
+        )
+    return next(iter(overrides.values()), {})
+
+
+# ------------------------------------------------------------- persistence
+
+
+def create_ensemble_trial(
+    db: Session,
+    run: Run,
+    resolved: ResolvedEnsemble,
+    members: list[Trial],
+    setup_override: dict[str, Any],
+    *,
+    user_id: str | None = None,
+) -> Trial:
+    """Persist the queued ensemble Trial + its Job, then submit the Job."""
+    from pycaret_server.config import get_settings
+
+    snapshot = dict(run.snapshot or {})
+    workspace_id = members[0].workspace_id
+    trial = Trial(
+        run_id=run.id,
+        experiment_id=run.experiment_id,
+        workspace_id=workspace_id,
+        name=resolved.name,
+        model_id=resolved.model_id,
+        kind=resolved.trial_kind,
+        status="queued",
+        is_best=False,
+        parent_trial_ids=list(resolved.member_ids),
+        params={"_ensemble": resolved.describe([t.model_id for t in members])},
+        created_by_action_id=str(uuid.uuid4()),
+    )
+    db.add(trial)
+    db.flush()  # assigns trial.id; trial + job commit together below
+
+    setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
+    queue = "gpu" if setup_params.get("use_gpu") else "default"
+    job = Job(
+        kind="ensemble",
+        status="queued",
+        run_id=run.id,
+        queue=queue,
+        correlation_id=trial.id,
+        requested_resources={"gpu": 1} if queue == "gpu" else None,
+        payload={
+            **snapshot,
+            "setup_params": setup_params,
+            "run_id": run.id,
+            "trial_id": trial.id,
+            "experiment_id": run.experiment_id,
+            "requested_by": user_id,
+            "ensemble": {
+                "kind": resolved.kind,
+                "method": resolved.method,
+                "meta_learner": resolved.meta_learner,
+                "member_trial_ids": list(resolved.member_ids),
+            },
+        },
+    )
+    db.add(job)
+    db.commit()
+    db.refresh(trial)
+    db.refresh(job)
+
+    try:
+        from pycaret_server.api.connections import record_lineage
+
+        for t in members:
+            record_lineage(
+                db,
+                workspace_id=workspace_id,
+                source_kind="trial",
+                source_id=t.id,
+                target_kind="trial",
+                target_id=trial.id,
+                relation=resolved.trial_kind,
+                metadata={"model_id": t.model_id},
+            )
+    except Exception:  # noqa: BLE001 — lineage is best-effort
+        pass
+
+    settings = get_settings()
+    if settings.runs_backend == "redis":
+        try:
+            from pycaret_server.runs.queue_redis import enqueue_job
+
+            enqueue_job(job.id, queue=job.queue, redis_url=settings.redis_url)
+            return trial
+        except Exception:  # noqa: BLE001
+            _log.warning("redis backend selected but enqueue failed; running in-process")
+
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    try:
+        get_orchestrator().submit_job(job.id, execute_ensemble_job)
+    except Exception as exc:  # noqa: BLE001 — never leave a trial queued forever
+        _log.exception("could not submit ensemble job %s", job.id)
+        trial.status = "failed"
+        trial.error = f"Could not start the ensemble: {type(exc).__name__}: {exc}"
+        trial.finished_at = datetime.now(UTC)
+        db.commit()
+    return trial
+
+
+# --------------------------------------------------------------- execution
+
+
+def _load_pipeline(uri: str) -> Any:
+    try:
+        import cloudpickle
+    except ImportError:  # cloudpickle is a server core dep; safety net only
+        import pickle as cloudpickle  # type: ignore[no-redef]
+    from pycaret_server.storage import get_object_store
+
+    if "://" in uri:
+        return cloudpickle.loads(get_object_store().get_bytes(uri))
+    return cloudpickle.loads(Path(uri).read_bytes())
+
+
+def _comparable_metrics(metrics_df: Any) -> dict[str, Any]:
+    """Pick the metrics row exactly the way ``execute_trial_job`` does for members.
+
+    Member trials store the *first* row of the engine's CV table (see
+    ``execute_trial_job``), so the ensemble uses the same rule; otherwise the
+    leaderboard would compare different statistics. If that rule changes
+    (e.g. to the ``Mean`` row), change it here too.
+    """
+    from pycaret_server.runs.orchestrator import _leaderboard_to_json
+
+    records = _leaderboard_to_json(metrics_df) or []
+    if not records or not isinstance(records[0], dict):
+        return {}
+    return {k: v for k, v in records[0].items() if k not in ("Model", "index")}
+
+
+def _check_soft_voting(pipelines: list[Any], names: list[str]) -> None:
+    lacking = []
+    for p, n in zip(pipelines, names, strict=True):
+        est = p.steps[-1][1] if hasattr(p, "steps") else p
+        if not hasattr(est, "predict_proba"):
+            lacking.append(n)
+    if lacking:
+        raise ValueError(
+            "Soft voting needs class probabilities, which these models don't provide: "
+            + ", ".join(lacking)
+        )
+
+
+def execute_ensemble_job(job_id: str) -> None:
+    """Fit one ensemble trial. Shared by the in-process executor and the worker.
+
+    Never changes ``Run.status``: a failure lands on the ensemble trial only.
+    """
+    from pycaret.core.tasks import TaskType
+
+    from pycaret_server.runs.logger_bridge import DBEventLogger
+    from pycaret_server.runs.orchestrator import (
+        RunSpec,
+        _build_experiment,
+        _duration_ms,
+        _extract_params,
+        _fire_run_event,
+        get_orchestrator,
+    )
+    from pycaret_server.storage import get_object_store
+
+    session = get_session()
+    try:
+        job = session.get(Job, job_id)
+        if job is None:
+            return
+        payload = job.payload or {}
+        spec_in = payload.get("ensemble") or {}
+        trial = session.get(Trial, payload.get("trial_id"))
+        run = session.get(Run, payload.get("run_id"))
+        if trial is None or run is None:
+            return
+        if trial.status not in ("queued", "running"):
+            return  # already terminal (e.g. a retried redis delivery)
+
+        trial.status = "running"
+        trial.started_at = trial.started_at or datetime.now(UTC)
+        session.commit()
+
+        try:
+            members = [session.get(Trial, tid) for tid in spec_in.get("member_trial_ids") or []]
+            if any(m is None or not m.stored_path for m in members):
+                raise ValueError("a member model or its saved pipeline no longer exists")
+            spec = RunSpec(
+                run_id=run.id,
+                experiment_id=run.experiment_id,
+                task=TaskType(payload.get("task") or payload.get("task_type")),
+                target=payload.get("target"),
+                setup_params=dict(payload.get("setup_params") or {}),
+                sklearn_dataset=payload.get("sklearn_dataset"),
+                data_inline=payload.get("data_inline"),
+                data_source_path=payload.get("data_source_path"),
+                target_override=payload.get("target_override"),
+                pipeline_spec_steps=payload.get("pipeline_spec_steps"),
+            )
+            df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
+            setup_params = dict(spec.setup_params)
+            # sklearn's Voting/Stacking meta-estimators fan out over a loky
+            # process pool when n_jobs != 1; inside a server worker thread
+            # that pool can't unpickle members loaded via cloudpickle (seen
+            # on Windows) and it multiplies memory. Parallelism doesn't change
+            # the metrics, so always fit the ensemble in-process.
+            setup_params["n_jobs"] = 1
+            if spec.pipeline_spec_steps is not None:
+                setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+                setup_params["_pipeline_spec_columns"] = list(df.columns)
+            exp = _build_experiment(spec.task, target or spec.target, setup_params)
+            exp.logger = DBEventLogger(run_id=run.id, experiment_id=run.experiment_id)
+            exp.fit(df)
+
+            pipelines = [_load_pipeline(m.stored_path) for m in members]  # type: ignore[union-attr]
+            names = [m.name or m.model_id for m in members]  # type: ignore[union-attr]
+            cv_kwargs = ensemble_cv_kwargs(payload.get("plan_params"))
+
+            if spec_in.get("kind") == "blend":
+                method = spec_in.get("method") or "auto"
+                if method == "soft":
+                    _check_soft_voting(pipelines, names)
+                engine_method = method if method in ("soft", "hard") else "auto"
+                result = exp.blend_models(pipelines, method=engine_method, **cv_kwargs)
+            elif spec_in.get("kind") == "stack":
+                result = exp.stack_models(
+                    pipelines, meta_model=spec_in.get("meta_learner") or None, **cv_kwargs
+                )
+            else:
+                raise ValueError(f"unknown ensemble kind {spec_in.get('kind')!r}")
+
+            pipeline = getattr(result, "pipeline", None)
+            if pipeline is None:
+                raise RuntimeError("the engine returned no fitted ensemble")
+
+            try:
+                import cloudpickle
+            except ImportError:
+                import pickle as cloudpickle  # type: ignore[no-redef]
+            blob = cloudpickle.dumps(pipeline)
+            # Keyed by the trial id: a fresh, never-reused key, so no earlier
+            # artifact (member or ensemble) is ever overwritten.
+            uri = get_object_store().put_bytes(
+                f"runs/{run.id}/trials/ensemble-{trial.id}.pkl", blob
+            )
+
+            finished = datetime.now(UTC)
+            trial.metrics = _comparable_metrics(getattr(result, "metrics", None))
+            trial.stored_path = uri
+            trial.sha256 = hashlib.sha256(blob).hexdigest()
+            trial.size_bytes = len(blob)
+            trial.params = {**dict(trial.params or {}), **_extract_params(pipeline)}
+            trial.status = "succeeded"
+            trial.error = None
+            trial.finished_at = finished
+            trial.duration_ms = _duration_ms(trial.started_at, finished)
+            session.commit()
+            _fire_run_event(run.id, "trial.succeeded")
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("ensemble job %s failed", job_id)
+            session.rollback()
+            finished = datetime.now(UTC)
+            trial.status = "failed"
+            trial.error = f"{type(exc).__name__}: {exc}"
+            trial.finished_at = finished
+            trial.duration_ms = _duration_ms(trial.started_at, finished)
+            session.commit()
+            _fire_run_event(run.id, "trial.failed")
+    finally:
+        session.close()

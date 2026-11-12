@@ -18,6 +18,8 @@ import type {
   ExternalDeploymentWithKey,
   DriftReportCreate,
   DriftReportRead,
+  EnsembleCreate,
+  EnsembleOptions,
   Experiment,
   ExperimentCreate,
   InviteRequest,
@@ -51,6 +53,7 @@ import type {
   CommentList,
   CommentRead,
   CommentTargetType,
+  RecommendationResponse,
   Run,
   RunCreate,
   RunEvent,
@@ -452,38 +455,25 @@ export const runsApi = {
         status: string;
       }>(`/runs/${run_id}/trials/${trial_id}/ensemble`, body)
       .then((r) => r.data),
-  runBlend: (
-    run_id: string,
-    body: {
-      source_trial_ids: string[];
-      method?: 'auto' | 'hard' | 'soft';
-      weights?: number[];
-      fold?: number;
-    },
-  ) =>
+  /** Blend / Stack options for the results screen (eligibility per trial). */
+  ensembleOptions: (run_id: string) =>
     api
-      .post<{
-        action: string;
-        run_id: string;
-        source_trial_ids: string[];
-        status: string;
-      }>(`/runs/${run_id}/blend`, body)
+      .get<EnsembleOptions>(`/runs/${encodeURIComponent(run_id)}/ensembles/options`)
       .then((r) => r.data),
-  runStack: (
-    run_id: string,
-    body: {
-      source_trial_ids: string[];
-      meta_model?: string;
-      fold?: number;
-    },
-  ) =>
+  /**
+   * Queue a Blend / Stack ensemble as a new trial of the same run. Returns the
+   * queued trial; poll `trials` to see it run. 422 = invalid selection.
+   */
+  createEnsemble: (run_id: string, body: EnsembleCreate) =>
     api
       .post<{
-        action: string;
-        run_id: string;
-        source_trial_ids: string[];
+        id: string;
+        name: string | null;
+        model_id: string;
         status: string;
-      }>(`/runs/${run_id}/stack`, body)
+        kind: TrialKind;
+        parent_trial_ids: string[];
+      }>(`/runs/${encodeURIComponent(run_id)}/ensembles`, body)
       .then((r) => r.data),
   trialPatch: (
     run_id: string,
@@ -1511,6 +1501,16 @@ export const llmApi = {
       .then((r) => r.data),
   analyzeDrift: (body: { drift_report_id: string }) =>
     api.post<LLMConsultationRead>('/llm/analyze-drift', body).then((r) => r.data),
+  /** Advisory only: returns the persisted consultation (its `error` is set
+   *  when the provider failed); never touches the spec. */
+  suggestPipeline: (body: { pipeline_spec_id: string }) =>
+    api
+      .post<LLMConsultationRead>('/llm/suggest-pipeline', body)
+      .then((r) => r.data),
+  recordDecision: (id: string, decision: 'accepted' | 'rejected') =>
+    api
+      .post<LLMConsultationRead>(`/llm/consultations/${id}/decision`, { decision })
+      .then((r) => r.data),
   listConsultations: (workspace_id: string, limit = 50) =>
     api
       .get<LLMConsultationRead[]>(
@@ -1650,6 +1650,32 @@ export const dataSourcesApi = {
         params: {
           sample_rows: sampleRows,
           ...(targetColumn !== undefined ? { target_column: targetColumn } : {}),
+        },
+      })
+      .then((r) => r.data),
+  /**
+   * Deterministic (rule-based, no LLM) Pipeline Studio step
+   * recommendations for this dataset, each carrying the reasoning that
+   * produced it. See `services/api/pycaret_server/api/recommendations.py`.
+   *
+   * Both query params are optional and only sent when supplied, so the
+   * server's own defaults stay authoritative:
+   *   - `target_column` — the supervised label to hold out of every rule.
+   *     Omit it and the server resolves the label itself from the
+   *     Experiments bound to this DataSource; pass `''` to explicitly opt
+   *     out of that resolution (the server treats `null`, not `''`, as
+   *     "not supplied").
+   *   - `sample_rows` — forwarded to the underlying profile computation.
+   */
+  recommendations: (
+    id: string,
+    opts?: { target_column?: string | null; sample_rows?: number },
+  ) =>
+    api
+      .get<RecommendationResponse>(`/data-sources/${id}/recommendations`, {
+        params: {
+          ...(opts?.target_column != null ? { target_column: opts.target_column } : {}),
+          ...(opts?.sample_rows != null ? { sample_rows: opts.sample_rows } : {}),
         },
       })
       .then((r) => r.data),

@@ -115,7 +115,7 @@ def test_drop_constant_columns():
     assert rec["step"]["columns"] == ["region"]
     assert rec["step"]["enabled"] is True
     assert "region" in rec["reasoning"]
-    assert "constante" in rec["reasoning"].lower()
+    assert "constant" in rec["reasoning"].lower()
 
 
 def test_drop_id_like_columns():

@@ -39,6 +39,8 @@ import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { TrainingChip } from '@/components/TrainingChip';
+import { RecommendationsPanel } from '@/components/RecommendationsPanel';
+import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
@@ -205,13 +207,51 @@ export function PipelineStudio() {
     setSteps((prev) => updateStepColumns(prev, selectedBlockId, columns));
   }
 
+  // ── Recommendations ───────────────────────────────────────────────
+  //
+  // Accepting copies the engine's step dict into `steps_json` unchanged, so
+  // no new endpoint is needed: both handlers append `step` as-is.
+
+  /** Append and persist in one action. */
+  function handleAcceptRecommendation(step: PipelineSpecStep) {
+    if (steps.some((s) => s.id === step.id)) return;
+    const next = [...steps, step];
+    setSteps(next);
+    save.mutate({ steps: next });
+  }
+
+  /** Append without persisting and select the block, so the step config
+   *  panel opens on it and the column scope can be adjusted before Save. */
+  function handleEditRecommendationColumns(step: PipelineSpecStep) {
+    if (steps.some((s) => s.id === step.id)) {
+      setSelectedBlockId(step.id);
+      return;
+    }
+    setSteps((prev) => [...prev, step]);
+    setSelectedBlockId(step.id);
+  }
+
+  // ── LLM pipeline assistant ───────────────────────────────────────
+  //
+  // Accepting only replaces the local edit state; the user still Saves (new
+  // version) and Executes. The LLM never persists or runs anything.
+
+  function handleApplySuggestion(next: { steps: PipelineSpecStep[]; modelSelection: ModelSelection }) {
+    setSteps(next.steps);
+    setModelSelection(next.modelSelection);
+    setSelectedBlockId(null);
+    setValidation(null);
+  }
+
   // ── Save / Validate / Execute ────────────────────────────────────
 
+  /** `steps` is passed in so a caller that has just computed the next array
+   *  (accepting a recommendation) persists it in the same tick. */
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (vars: { steps: PipelineSpecStep[] }) =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
-        steps,
+        steps: vars.steps,
         model_selection: modelSelection,
       }),
     onSuccess: (updated) => {
@@ -226,7 +266,7 @@ export function PipelineStudio() {
    *  first if there are local edits, otherwise reuse the current id. */
   async function ensureSaved(): Promise<{ id: string }> {
     if (!dirty) return { id: specId };
-    const updated = await save.mutateAsync();
+    const updated = await save.mutateAsync({ steps });
     return { id: updated.id };
   }
 
@@ -436,7 +476,7 @@ export function PipelineStudio() {
               type="button"
               className="btn-secondary"
               disabled={!dirty || save.isPending}
-              onClick={() => save.mutate()}
+              onClick={() => save.mutate({ steps })}
             >
               {save.isPending ? 'Saving…' : 'Save'}
             </button>
@@ -528,6 +568,27 @@ export function PipelineStudio() {
         />
 
         <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
+        <PipelineAssistantPanel
+          className="mb-3"
+          workspaceId={wsId}
+          pipelineSpecId={spec.data.id}
+          steps={steps}
+          modelSelection={modelSelection}
+          catalogById={catalogById}
+          models={models.data ?? []}
+          onApply={handleApplySuggestion}
+          disabled={save.isPending}
+        />
+        <RecommendationsPanel
+          className="mb-3"
+          dataSourceId={dataSourceId}
+          targetColumn={target}
+          catalogById={catalogById}
+          onAccept={handleAcceptRecommendation}
+          onEditColumns={handleEditRecommendationColumns}
+          appliedStepIds={steps.map((s) => s.id)}
+          disabled={save.isPending}
+        />
         <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
           Pipeline <span className="font-normal text-ink-400">({steps.length} steps)</span>
         </div>

@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog } from './Dialog';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -379,12 +379,15 @@ export function BlendDialog({
 
   const mut = useMutation({
     mutationFn: () =>
-      runsApi.runBlend(runId, {
-        source_trial_ids: sourceIds,
-        method,
+      runsApi.createEnsemble(runId, {
+        kind: 'blend',
+        trial_ids: sourceIds,
+        // `auto`: the server picks soft when every model has probabilities.
+        ...(method === 'auto' ? {} : { method }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      qc.invalidateQueries({ queryKey: ['runs', runId, 'ensemble-options'] });
       onClose();
       onSubmitted?.();
     },
@@ -461,7 +464,6 @@ export function StackDialog({
   initialSelectedIds,
   nameOf,
   primaryMetric,
-  task,
 }: {
   open: boolean;
   onClose: () => void;
@@ -471,7 +473,6 @@ export function StackDialog({
   initialSelectedIds?: string[];
   nameOf: (id: string) => string;
   primaryMetric: string | null;
-  task: string | null | undefined;
 }) {
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
@@ -480,23 +481,26 @@ export function StackDialog({
 
   const mut = useMutation({
     mutationFn: () =>
-      runsApi.runStack(runId, {
-        source_trial_ids: sourceIds,
-        ...(meta ? { meta_model: meta } : {}),
+      runsApi.createEnsemble(runId, {
+        kind: 'stack',
+        trial_ids: sourceIds,
+        ...(meta ? { meta_learner: meta } : {}),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      qc.invalidateQueries({ queryKey: ['runs', runId, 'ensemble-options'] });
       onClose();
       onSubmitted?.();
     },
   });
 
-  const metaChoices =
-    task === 'classification'
-      ? ['lr', 'rf', 'lightgbm', 'xgboost']
-      : task === 'regression'
-        ? ['lr', 'rf', 'lightgbm', 'xgboost']
-        : [];
+  // Meta-learners the server accepts for this run's task.
+  const options = useQuery({
+    queryKey: ['runs', runId, 'ensemble-options'],
+    queryFn: () => runsApi.ensembleOptions(runId),
+    enabled: open,
+  });
+  const metaChoices = options.data?.meta_learners ?? [];
 
   const canSubmit = sourceIds.length >= 2 && !mut.isPending;
 
@@ -531,8 +535,8 @@ export function StackDialog({
           >
             <option value="">— engine default (logistic / linear) —</option>
             {metaChoices.map((m) => (
-              <option key={m} value={m}>
-                {m}
+              <option key={m.id} value={m.id}>
+                {m.name}
               </option>
             ))}
           </select>

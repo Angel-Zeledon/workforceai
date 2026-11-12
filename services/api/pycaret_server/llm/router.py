@@ -20,6 +20,7 @@ import logging
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,10 +49,22 @@ class ConsultationContext:
     project_id: str | None = None
     experiment_id: str | None = None
     run_id: str | None = None
+    # Optional hook applied to the normalised advice *before* it is persisted
+    # (e.g. strict validation of ``suggested_config_json`` against a catalogue).
+    # An exception inside it is recorded as a malformed response.
+    postprocess: Callable[[LLMAdvice], LLMAdvice] | None = None
 
 
 class NoLLMConfigured(RuntimeError):
     """Raised when a workspace has no enabled LLM provider."""
+
+
+class ConsultationFailed(RuntimeError):
+    """A consultation failed after its audit row was persisted (``row``)."""
+
+    def __init__(self, message: str, row: LLMConsultation) -> None:
+        super().__init__(message)
+        self.row = row
 
 
 class LLMRouter:
@@ -139,6 +152,16 @@ class LLMRouter:
         else:
             advice = LLMAdvice(risk_flags=["provider_error"])
 
+        if raw is not None and ctx.postprocess is not None:
+            try:
+                advice = ctx.postprocess(advice)
+            except Exception as exc:  # noqa: BLE001
+                error = error or f"postprocess_error: {exc}"
+                advice = LLMAdvice(
+                    reasoning_summary="(LLM response could not be validated)",
+                    risk_flags=["malformed_response"],
+                )
+
         row = LLMConsultation(
             id=str(uuid.uuid4()),
             workspace_id=ctx.workspace_id,
@@ -161,7 +184,7 @@ class LLMRouter:
 
         if error:
             # Persist first, then surface to the caller.
-            raise RuntimeError(error)
+            raise ConsultationFailed(error, row)
         return advice, row
 
     def test_connection(self, setting: LLMProviderSetting) -> tuple[bool, str | None, float | None]:

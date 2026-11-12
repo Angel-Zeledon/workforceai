@@ -1059,9 +1059,9 @@ def unpromote_trial(
 
 # ─────────────────────────────────────────────── follow-on actions
 #
-# Tune / Ensemble / Blend / Stack run against existing trial(s) and land
-# their result as a *new trial* in the same Run with ``kind`` set and
-# ``parent_trial_ids`` back-linking the source(s). No new Run row is
+# Tune / Ensemble run against an existing trial and land their result as
+# a *new trial* in the same Run with ``kind`` set and ``parent_trial_ids``
+# back-linking the source (Blend / Stack: ``api/ensembles.py``). No new Run row is
 # created — events stream into the source run's existing event channel so
 # whatever drawer the user has open keeps updating.
 
@@ -1175,44 +1175,6 @@ def _build_action_spec_from_trial(
     )
 
 
-def _build_action_spec_from_run(
-    run: Run,
-    source_trials: list[Trial],
-    *,
-    action: str,
-    action_params: dict,
-    db: Session,
-) -> TrialActionSpec:
-    paths: list[str] = []
-    missing: list[str] = []
-    for t in source_trials:
-        sp = _trial_stored_path(t)
-        if not sp:
-            missing.append(t.id)
-        else:
-            paths.append(sp)
-    if missing:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"source trials missing stored pipelines: {missing}",
-        )
-    snap = run.snapshot or {}
-    return TrialActionSpec(
-        run_id=run.id,
-        experiment_id=run.experiment_id,
-        workspace_id=_workspace_id_for_run(run, db),
-        task=TaskType(snap.get("task") or snap.get("task_type")),
-        target=snap.get("target"),
-        setup_params=_experiment_setup(run, db),
-        action=action,
-        action_params=action_params,
-        source_stored_paths=paths,
-        source_trial_ids=[t.id for t in source_trials],
-        source_model_id=source_trials[0].model_id,
-        **_spec_data_fields_from_run(run, db),
-    )
-
-
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/tune",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1286,95 +1248,8 @@ def ensemble_trial(
     }
 
 
-def _resolve_source_trials(run_id: str, source_trial_ids: list[str], db: Session) -> list[Trial]:
-    if not isinstance(source_trial_ids, list) or len(source_trial_ids) < 2:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "blend/stack require at least 2 source_trial_ids",
-        )
-    rows: list[Trial] = []
-    for tid in source_trial_ids:
-        t = db.get(Trial, tid)
-        # Phase 0: trials are grouped under the umbrella Run via
-        # created_by_action_id, not via the old ``run_id`` FK.
-        if t is None or t.created_by_action_id != run_id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"trial {tid!r} not found in run")
-        rows.append(t)
-    return rows
-
-
-@router.post(
-    "/runs/{run_id}/blend",
-    status_code=status.HTTP_202_ACCEPTED,
-)
-def blend_run_trials(
-    run_id: str,
-    payload: dict,
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
-) -> dict:
-    """Voting ensemble across N trials. Body: ``{source_trial_ids, method, weights?}``."""
-    r = _run_access(run_id, user, db, "editor")
-    if r.status != "succeeded":
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"run status is {r.status!r}",
-        )
-    sources = _resolve_source_trials(run_id, payload.get("source_trial_ids") or [], db)
-    action_params: dict = {}
-    method = payload.get("method")
-    if method in ("auto", "hard", "soft"):
-        action_params["method"] = method
-    if isinstance(payload.get("weights"), list):
-        action_params["weights"] = [float(w) for w in payload["weights"]]
-    if "fold" in payload:
-        action_params["fold"] = payload["fold"]
-    spec = _build_action_spec_from_run(
-        r, sources, action="blend", action_params=action_params, db=db
-    )
-    get_orchestrator().submit_trial_action(spec)
-    return {
-        "action": "blend",
-        "run_id": run_id,
-        "source_trial_ids": [t.id for t in sources],
-        "status": "queued",
-    }
-
-
-@router.post(
-    "/runs/{run_id}/stack",
-    status_code=status.HTTP_202_ACCEPTED,
-)
-def stack_run_trials(
-    run_id: str,
-    payload: dict,
-    user: CurrentUser,
-    db: Annotated[Session, Depends(get_db)],
-) -> dict:
-    """Stacking ensemble with optional meta-learner. Body:
-    ``{source_trial_ids, meta_model?, restack?}``."""
-    r = _run_access(run_id, user, db, "editor")
-    if r.status != "succeeded":
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            f"run status is {r.status!r}",
-        )
-    sources = _resolve_source_trials(run_id, payload.get("source_trial_ids") or [], db)
-    action_params: dict = {}
-    if "meta_model" in payload and payload["meta_model"] not in (None, ""):
-        action_params["meta_model"] = payload["meta_model"]
-    if "fold" in payload:
-        action_params["fold"] = payload["fold"]
-    spec = _build_action_spec_from_run(
-        r, sources, action="stack", action_params=action_params, db=db
-    )
-    get_orchestrator().submit_trial_action(spec)
-    return {
-        "action": "stack",
-        "run_id": run_id,
-        "source_trial_ids": [t.id for t in sources],
-        "status": "queued",
-    }
+# Blend / Stack across N trials live in ``api/ensembles.py``
+# (``POST /runs/{run_id}/ensembles``).
 
 
 # ─────────────────────────────────────────────── trial annotations

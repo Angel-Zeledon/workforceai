@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('@/api/endpoints', () => ({
-  runsApi: { get: vi.fn(), trials: vi.fn(), trialDownload: vi.fn() },
+  runsApi: {
+    get: vi.fn(),
+    trials: vi.fn(),
+    trialDownload: vi.fn(),
+    ensembleOptions: vi.fn(),
+    createEnsemble: vi.fn(),
+  },
   experimentsApi: { get: vi.fn() },
   describeApi: { models: vi.fn(), metrics: vi.fn() },
   pipelineSpecsApi: { get: vi.fn() },
@@ -54,6 +60,19 @@ function setRun(over: Record<string, unknown> = {}) {
 function setTrials(items: unknown[]) {
   vi.mocked(runsApi.trials).mockResolvedValue({ run_id: 'r1', items } as never);
 }
+function setEnsembleOptions(over: Record<string, unknown> = {}) {
+  vi.mocked(runsApi.ensembleOptions).mockResolvedValue({
+    supported: false,
+    reason: null,
+    task: 'regression',
+    min_members: 2,
+    max_members: 10,
+    blend_methods: [],
+    meta_learners: [],
+    trials: [],
+    ...over,
+  } as never);
+}
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -85,6 +104,7 @@ describe('<RunResults>', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setRun();
+    setEnsembleOptions();
     vi.mocked(experimentsApi.get).mockResolvedValue({
       name: 'House prices',
       task: 'regression',
@@ -264,5 +284,169 @@ describe('<RunResults>', () => {
     renderPage();
     expect(await screen.findByText(/no models were trained/i)).toBeInTheDocument();
     expect(screen.getByText(/no model finished successfully/i)).toBeInTheDocument();
+  });
+});
+
+describe('<RunResults> ensembles', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setRun({ snapshot: { task: 'classification' } });
+    vi.mocked(experimentsApi.get).mockResolvedValue({
+      name: 'Iris',
+      task: 'classification',
+      target: 'species',
+    } as never);
+    vi.mocked(describeApi.models).mockResolvedValue([]);
+    vi.mocked(describeApi.metrics).mockResolvedValue([]);
+    vi.mocked(pipelineSpecsApi.get).mockResolvedValue({
+      model_selection: { mode: 'compare' },
+    } as never);
+    setTrials([
+      trial('lr', { metrics: { Accuracy: 0.95 } }),
+      trial('ridge', { metrics: { Accuracy: 0.9 } }),
+      trial('nb', { metrics: { Accuracy: 0.8 } }),
+      trial('broken', { status: 'failed', has_artifact: false, error: 'x' }),
+    ]);
+    setEnsembleOptions({
+      supported: true,
+      task: 'classification',
+      blend_methods: [
+        { id: 'soft', label: 'Soft voting', description: 'Averages probabilities.' },
+        { id: 'hard', label: 'Hard voting', description: 'Majority vote.' },
+      ],
+      meta_learners: [
+        { id: 'lr', name: 'Logistic Regression' },
+        { id: 'rf', name: 'Random Forest' },
+      ],
+      trials: [
+        { id: 'lr', eligible: true, reason: null, supports_proba: true },
+        { id: 'ridge', eligible: true, reason: null, supports_proba: false },
+        { id: 'nb', eligible: true, reason: null, supports_proba: true },
+        {
+          id: 'broken',
+          eligible: false,
+          reason: 'Only models that trained successfully can be combined.',
+          supports_proba: true,
+        },
+      ],
+    });
+  });
+
+  const box = (name: string) =>
+    screen.getByRole('checkbox', { name: `Select ${name} for an ensemble` });
+  const bar = () => screen.queryByRole('region', { name: /ensemble actions/i });
+
+  it('selects rows (keyboard too) and shows the action bar from two models', async () => {
+    renderPage();
+    await screen.findByText(/select 2 to 10 models/i);
+    expect(box('broken')).toBeDisabled();
+    expect(box('broken').parentElement).toHaveAttribute(
+      'title',
+      'Only models that trained successfully can be combined.',
+    );
+    // The reason is also exposed to assistive tech (disabled boxes can't be focused).
+    expect(box('broken')).toHaveAccessibleDescription(
+      'Only models that trained successfully can be combined.',
+    );
+
+    await userEvent.click(box('lr'));
+    expect(box('lr')).toHaveAttribute('aria-checked', 'true');
+    expect(bar()).not.toBeInTheDocument();
+
+    box('nb').focus();
+    await userEvent.keyboard(' ');
+    expect(box('nb')).toHaveAttribute('aria-checked', 'true');
+    expect(bar()).toHaveTextContent('2 models selected');
+
+    await userEvent.click(within(bar()!).getByRole('button', { name: /clear/i }));
+    expect(bar()).not.toBeInTheDocument();
+  });
+
+  it('blend: soft voting is disabled with a reason when a member lacks probabilities', async () => {
+    vi.mocked(runsApi.createEnsemble).mockResolvedValue({ id: 'new' } as never);
+    renderPage();
+    await screen.findByText(/select 2 to 10 models/i);
+    await userEvent.click(box('lr'));
+    await userEvent.click(box('ridge'));
+    await userEvent.click(within(bar()!).getByRole('button', { name: /^blend$/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('radio', { name: /soft voting/i })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(dialog).getByRole('radio', { name: /hard voting/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(within(dialog).getByText(/ridge doesn't provide/i)).toBeInTheDocument();
+
+    const callsBefore = vi.mocked(runsApi.trials).mock.calls.length;
+    const optionCallsBefore = vi.mocked(runsApi.ensembleOptions).mock.calls.length;
+    await userEvent.click(within(dialog).getByRole('button', { name: /start blend/i }));
+    expect(runsApi.createEnsemble).toHaveBeenCalledWith('r1', {
+      kind: 'blend',
+      trial_ids: ['lr', 'ridge'],
+      method: 'hard',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(vi.mocked(runsApi.trials).mock.calls.length).toBeGreaterThan(callsBefore);
+    // Options are refreshed too, so the new ensemble row gets its eligibility.
+    expect(vi.mocked(runsApi.ensembleOptions).mock.calls.length).toBeGreaterThan(
+      optionCallsBefore,
+    );
+    expect(bar()).not.toBeInTheDocument();
+  });
+
+  it('stack: sends the chosen meta-learner and surfaces server errors', async () => {
+    vi.mocked(runsApi.createEnsemble).mockRejectedValue(
+      new Error('An ensemble can combine at most 10 models.'),
+    );
+    renderPage();
+    await screen.findByText(/select 2 to 10 models/i);
+    await userEvent.click(box('lr'));
+    await userEvent.click(box('nb'));
+    await userEvent.click(within(bar()!).getByRole('button', { name: /^stack$/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Meta-learner'), 'rf');
+    await userEvent.click(within(dialog).getByRole('button', { name: /start stack/i }));
+    expect(runsApi.createEnsemble).toHaveBeenCalledWith('r1', {
+      kind: 'stack',
+      trial_ids: ['lr', 'nb'],
+      meta_learner: 'rf',
+    });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'An ensemble can combine at most 10 models.',
+    );
+  });
+
+  it('hides the selection hint when fewer than two models are eligible', async () => {
+    setTrials([
+      trial('lr', { metrics: { Accuracy: 0.95 } }),
+      trial('broken', { status: 'failed', has_artifact: false, error: 'x' }),
+    ]);
+    setEnsembleOptions({
+      supported: true,
+      task: 'classification',
+      trials: [
+        { id: 'lr', eligible: true, reason: null, supports_proba: true },
+        { id: 'broken', eligible: false, reason: 'Failed.', supports_proba: true },
+      ],
+    });
+    renderPage();
+    await screen.findByText('Best model');
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByText(/select 2 to 10 models/i)).not.toBeInTheDocument();
+  });
+
+  it('explains why ensembles are unavailable and shows no checkboxes', async () => {
+    setEnsembleOptions({
+      supported: false,
+      reason: 'Blend and stack are only available for classification and regression.',
+    });
+    renderPage();
+    expect(await screen.findByText(/only available for classification/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 });
