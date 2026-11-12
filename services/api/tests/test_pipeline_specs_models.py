@@ -390,3 +390,37 @@ def test_execute_runs_tune_after_create_with_manual_params_fixed(client):
     assert "criterion" not in tuning["best_params"]
     assert trials["dt"].params["criterion"] == "entropy"
     assert "_tuning" not in (trials["lr"].params or {})
+
+
+def test_tuning_with_no_search_space_is_not_recorded_as_tuned(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from pycaret.core.supervised import SupervisedExperiment
+
+    def fake_tune(self, estimator, **_kw):
+        return SimpleNamespace(
+            pipeline=estimator, search=None, best_params={}, cv_results=None, metrics=None
+        )
+
+    monkeypatch.setattr(SupervisedExperiment, "tune_model", fake_tune)
+    headers, pid = _bootstrap_and_project(client)
+    selection = _tuned("lr", {"method": "random", "n_iter": 2, "folds": 3})
+    spec_id = _create(client, headers, pid, selection).json()["id"]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs.orchestrator import get_orchestrator
+
+    get_orchestrator().wait_for(run_id, timeout=120)
+    with sess_mod.session_factory() as db:
+        trial = db.scalars(select(Trial).where(Trial.run_id == run_id)).one()
+    assert trial.status == "succeeded", trial.error
+    assert "_tuning" not in trial.params
+    assert trial.params["_tuning_skipped"] == "no search space"

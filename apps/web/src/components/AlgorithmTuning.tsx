@@ -3,8 +3,12 @@ import type { ModelSelectionEntry, TuningConfig, TuningMethod } from '@/api/type
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 
+/** Mirrors services/api/pycaret_server/tuning_limits.py. */
 export const DEFAULT_TUNING_ITER = 10;
 export const DEFAULT_TUNING_FOLDS = 5;
+export const TUNING_ITER_RANGE = { min: 1, max: 200 } as const;
+export const TUNING_FOLDS_RANGE = { min: 2, max: 10 } as const;
+export const MAX_GRID_COMBINATIONS = 500;
 
 const inputCls =
   'w-16 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -90,7 +94,7 @@ export function AlgorithmTuning({ name, entry, onChange, disabledReason }: Algor
         Tuning
         <InfoTooltip label={`About tuning ${name}`}>
           Searches this algorithm's own hyperparameter ranges after training. Random search tries a
-          set number of combinations; grid search tries every combination (at most 500). Parameters
+          set number of combinations; grid search tries every combination (at most {MAX_GRID_COMBINATIONS}). Parameters
           you set manually stay fixed and are not searched.
         </InfoTooltip>
       </span>
@@ -111,8 +115,8 @@ export function AlgorithmTuning({ name, entry, onChange, disabledReason }: Algor
           <IntBox
             id={itersId}
             value={tuning?.n_iter ?? DEFAULT_TUNING_ITER}
-            low={1}
-            high={200}
+            low={TUNING_ITER_RANGE.min}
+            high={TUNING_ITER_RANGE.max}
             onCommit={(n) => update({ method, folds: tuning?.folds, n_iter: n })}
           />
         </label>
@@ -123,8 +127,8 @@ export function AlgorithmTuning({ name, entry, onChange, disabledReason }: Algor
           <IntBox
             id={foldsId}
             value={tuning?.folds ?? DEFAULT_TUNING_FOLDS}
-            low={2}
-            high={10}
+            low={TUNING_FOLDS_RANGE.min}
+            high={TUNING_FOLDS_RANGE.max}
             onCommit={(n) => update({ method, n_iter: tuning?.n_iter, folds: n })}
           />
         </label>

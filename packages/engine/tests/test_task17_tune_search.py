@@ -16,11 +16,42 @@ def _exp():
     return ClassificationExperiment(target="Purchase", session_id=42, n_jobs=1, fold=3).fit(df)
 
 
-def test_random_space_uses_scipy_for_distributions():
-    container = model_containers(TaskType.CLASSIFICATION)["lr"]
+def test_random_space_samples_within_distribution_bounds():
+    from types import SimpleNamespace
+
+    import numpy as np
+    from pycaret.internal.distributions import (
+        CategoricalDistribution,
+        IntUniformDistribution,
+        UniformDistribution,
+    )
+
+    container = SimpleNamespace(
+        tune_grid={"fallback": [1, 2]},
+        tune_distribution={
+            "u": UniformDistribution(0.5, 2.0),
+            "lu": UniformDistribution(1e-4, 1e-1, log=True),
+            "i": IntUniformDistribution(1, 5),
+            "li": IntUniformDistribution(2, 64, log=True),
+            "c": CategoricalDistribution(["a", "b"]),
+        },
+    )
     space = _random_search_space(container)
-    assert "C" in space
-    assert hasattr(space["C"], "rvs")  # a sampler, not the discrete grid
+    rng = np.random.RandomState(0)
+    u = space["u"].rvs(size=300, random_state=rng)
+    assert u.min() >= 0.5 and u.max() <= 2.0 and u.max() - u.min() > 1.0
+    lu = space["lu"].rvs(size=300, random_state=rng)
+    assert lu.min() >= 1e-4 and lu.max() <= 1e-1
+    assert (lu < 1e-2).sum() > 50  # log-uniform: a third of draws per decade
+    i = space["i"].rvs(size=500, random_state=rng)
+    assert set(np.unique(i)) == {1, 2, 3, 4, 5}  # both endpoints reachable
+    assert np.issubdtype(np.asarray(i).dtype, np.integer)
+    li = np.asarray(space["li"].rvs(size=300, random_state=rng))
+    assert li.min() >= 2 and li.max() <= 64 and np.issubdtype(li.dtype, np.integer)
+    assert space["c"] == ["a", "b"] and space["fallback"] == [1, 2]
+    # real container: C is a sampler, not grid points
+    lr = _random_search_space(model_containers(TaskType.CLASSIFICATION)["lr"])
+    assert hasattr(lr["C"], "rvs")
 
 
 def test_tuning_space_excludes_fixed():

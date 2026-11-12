@@ -457,7 +457,7 @@ class SupervisedExperiment(Experiment):
         verbose: bool = False,
         search_algorithm: str = "random",
         fixed_params: Iterable[str] | None = None,
-        max_grid_size: int = 500,
+        max_grid_size: int = 500,  # keep in sync with pycaret_server.tuning_limits
     ) -> TuneResult:
         """Hyperparameter search via ``RandomizedSearchCV`` or ``GridSearchCV``.
 

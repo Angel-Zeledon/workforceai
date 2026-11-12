@@ -16,13 +16,19 @@ from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.api.catalogue import model_card, tuning_space
 from pycaret.core.tasks import TaskType
 
+from pycaret_server.tuning_limits import (
+    DEFAULT_TUNING_FOLDS,
+    DEFAULT_TUNING_ITER,
+    MAX_GRID_COMBINATIONS,
+    MAX_TUNING_FOLDS,
+    MAX_TUNING_ITER,
+    MIN_TUNING_FOLDS,
+    MIN_TUNING_ITER,
+)
+
 _MODES = ("auto", "manual")
 _TUNING_METHODS = ("none", "random", "grid")
 _TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
-#: Grid search is refused above this many combinations (422, not a silent cap).
-MAX_GRID_COMBINATIONS = 500
-DEFAULT_TUNING_ITER = 10
-DEFAULT_TUNING_FOLDS = 5
 
 
 def _unprocessable(detail: str) -> HTTPException:
@@ -92,10 +98,14 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
     unknown = set(tuning) - {"method", "n_iter", "folds"}
     if unknown:
         raise _unprocessable(f"{where}: unknown keys {sorted(unknown)}")
-    if "n_iter" in tuning and not _int_in(tuning["n_iter"], 1, 200):
-        raise _unprocessable(f"{where}: n_iter must be an integer from 1 to 200")
-    if "folds" in tuning and not _int_in(tuning["folds"], 2, 10):
-        raise _unprocessable(f"{where}: folds must be an integer from 2 to 10")
+    if "n_iter" in tuning and not _int_in(tuning["n_iter"], MIN_TUNING_ITER, MAX_TUNING_ITER):
+        raise _unprocessable(
+            f"{where}: n_iter must be an integer from {MIN_TUNING_ITER} to {MAX_TUNING_ITER}"
+        )
+    if "folds" in tuning and not _int_in(tuning["folds"], MIN_TUNING_FOLDS, MAX_TUNING_FOLDS):
+        raise _unprocessable(
+            f"{where}: folds must be an integer from {MIN_TUNING_FOLDS} to {MAX_TUNING_FOLDS}"
+        )
     if method == "none":
         return
     if task_type not in _TUNING_TASKS:

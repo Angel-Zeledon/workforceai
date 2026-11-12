@@ -43,6 +43,11 @@ from pycaret_server.runs.plans import (
     load_inline,
     load_sklearn_dataset,
 )
+from pycaret_server.tuning_limits import (
+    DEFAULT_TUNING_FOLDS,
+    DEFAULT_TUNING_ITER,
+    MAX_GRID_COMBINATIONS,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -935,37 +940,44 @@ def execute_trial_job(job_id: str) -> None:
             # search space is searched. Baseline trials are never tuned.
             tuning = payload.get("tuning") or {}
             tuned_info: dict[str, Any] | None = None
+            tuning_skipped: str | None = None
             cv_history: dict[str, list] | None = None
             tuned_metrics: dict[str, Any] | None = None
             if tuning.get("method") in ("random", "grid") and not payload.get("is_baseline"):
                 tune_kwargs: dict[str, Any] = {
                     "search_algorithm": tuning["method"],
-                    "fold": int(tuning.get("folds") or 5),
+                    "fold": int(tuning.get("folds") or DEFAULT_TUNING_FOLDS),
                     "fixed_params": list(payload.get("fixed_params") or []),
+                    "max_grid_size": MAX_GRID_COMBINATIONS,
                     "optimize": _configured_metric(
                         (run.snapshot or {}).get("plan_params"), spec.plan_params
                     ),
                 }
                 if tuning["method"] == "random":
-                    tune_kwargs["n_iter"] = int(tuning.get("n_iter") or 10)
+                    tune_kwargs["n_iter"] = int(tuning.get("n_iter") or DEFAULT_TUNING_ITER)
                 tune_result = exp.tune_model(model, **tune_kwargs)
-                model = tune_result.pipeline
-                tuned_info = {
-                    "method": tuning["method"],
-                    "folds": tune_kwargs["fold"],
-                    "n_iter": tune_kwargs.get("n_iter"),
-                    "fixed_params": tune_kwargs["fixed_params"],
-                    "best_params": _jsonable_dict(tune_result.best_params),
-                }
-                cv_results = getattr(tune_result, "cv_results", None)
-                if cv_results is not None:
-                    cv_history = _shrink_cv_history(cv_results)
-                tm = getattr(tune_result, "metrics", None)
-                if tm is not None and hasattr(tm, "index") and "Mean" in tm.index:
-                    tuned_metrics = {
-                        k: (float(v) if isinstance(v, (int, float)) else v)
-                        for k, v in tm.loc["Mean"].to_dict().items()
+                if getattr(tune_result, "search", None) is None:
+                    # The engine found nothing to search and just refit: do not
+                    # present this trial as tuned.
+                    tuning_skipped = "no search space"
+                else:
+                    model = tune_result.pipeline
+                    tuned_info = {
+                        "method": tuning["method"],
+                        "folds": tune_kwargs["fold"],
+                        "n_iter": tune_kwargs.get("n_iter"),
+                        "fixed_params": tune_kwargs["fixed_params"],
+                        "best_params": _jsonable_dict(tune_result.best_params),
                     }
+                    cv_results = getattr(tune_result, "cv_results", None)
+                    if cv_results is not None:
+                        cv_history = _shrink_cv_history(cv_results)
+                    tm = getattr(tune_result, "metrics", None)
+                    if tm is not None and hasattr(tm, "index") and "Mean" in tm.index:
+                        tuned_metrics = {
+                            k: (float(v) if isinstance(v, (int, float)) else v)
+                            for k, v in tm.loc["Mean"].to_dict().items()
+                        }
 
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
                 run_id, trial.model_id, model
@@ -985,6 +997,8 @@ def execute_trial_job(job_id: str) -> None:
             if tuned_metrics:
                 metrics_dict = tuned_metrics
             trial_params = dict(artifact["params"] or {})
+            if tuning_skipped is not None:
+                trial_params["_tuning_skipped"] = tuning_skipped
             if tuned_info is not None:
                 trial_params["_tuning"] = tuned_info
                 # Same keys the follow-on tune action writes, so the existing

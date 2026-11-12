@@ -35,7 +35,18 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
 
   const { primary, advanced } = splitParameters(card.data?.hyperparameters ?? []);
   const changed = Object.keys(entry.params).length;
-  const tuningReason = tuningDisabledReason(task, card.data?.hyperparameters, entry);
+  const tuningReason = tuningDisabledReason(
+    task,
+    card.data?.hyperparameters,
+    entry,
+    card.isError,
+  );
+  // A disabled row shows None, so a stale choice must not stay in the payload.
+  useEffect(() => {
+    if (tuningReason !== null && entry.tuning) {
+      onChange({ id: entry.id, mode: entry.mode, params: entry.params });
+    }
+  }, [tuningReason, entry, onChange]);
 
   // A 422 must be visible: open the card, and the Advanced section when the
   // offending parameter lives there.

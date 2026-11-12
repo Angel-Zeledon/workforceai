@@ -130,10 +130,12 @@ export function tuningDisabledReason(
   task: TaskType,
   hyperparameters: ModelParameterCard[] | undefined,
   entry: ModelSelectionEntry,
+  loadFailed = false,
 ): string | null {
   if (task !== 'classification' && task !== 'regression') {
     return 'Tuning is available for classification and regression.';
   }
+  if (loadFailed) return "Couldn't load this algorithm's parameters.";
   if (!hyperparameters) return null;
   const searched = hyperparameters.filter((p) => p.group === 'Search space');
   if (searched.length === 0) return 'This algorithm has no search space to tune.';
