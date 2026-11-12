@@ -5,8 +5,8 @@
  * results page when the run succeeds.
  */
 
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { useRunProgress } from '@/hooks/useRunProgress';
 
@@ -33,11 +33,32 @@ export function TrainingOverlay({
   const nav = useNavigate();
   const p = useRunProgress(runId);
 
+  const navigated = useRef(false);
   useEffect(() => {
-    if (p.status === 'succeeded') nav(`/runs/${runId}/results`);
+    if (p.status === 'succeeded' && !navigated.current) {
+      navigated.current = true;
+      nav(`/runs/${runId}/results`, { replace: true });
+    }
   }, [p.status, runId, nav]);
 
   const failed = p.status === 'failed' || p.status === 'cancelled';
+
+  // Screen-reader announcement, only when the algorithm index changes.
+  const [announce, setAnnounce] = useState('');
+  const lastK = useRef(0);
+  useEffect(() => {
+    if (p.algoTotal > 0 && p.runningModel && p.algoIndex !== lastK.current) {
+      lastK.current = p.algoIndex;
+      setAnnounce(`Training algorithm ${p.algoIndex} of ${p.algoTotal}: ${p.runningModel}`);
+    }
+  }, [p.algoIndex, p.algoTotal, p.runningModel]);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (failed) headingRef.current?.focus();
+  }, [failed]);
+
+  const lostContact = !!p.queryError && !failed;
   const pct = p.total > 0 ? Math.min(100, (p.finished / p.total) * 100) : 0;
 
   let line: string;
@@ -52,14 +73,30 @@ export function TrainingOverlay({
     >
       <NetworkAnimation />
       <div className="relative w-full max-w-sm rounded-2xl border border-ink-200 bg-white/80 p-6 text-center backdrop-blur dark:border-ink-800 dark:bg-ink-900/80">
-        <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+        <div aria-live="polite" role="status" className="sr-only">
+          {announce}
+        </div>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-base font-semibold text-ink-900 outline-none dark:text-ink-50"
+        >
           {failed ? 'Training failed' : 'Training'}
         </h2>
         {failed ? (
           <div className="mt-3 space-y-3">
             <p className="error break-words text-left text-sm">
-              {p.error ?? 'The run did not finish.'}
+              {p.error ??
+                (p.status === 'cancelled' ? 'The run was cancelled.' : 'The run did not finish.')}
             </p>
+            {p.firstTrialError && (
+              <p className="line-clamp-3 break-words text-left text-xs text-ink-500">
+                {p.firstTrialError}
+              </p>
+            )}
+            <Link to={`/runs/${runId}`} className="block text-xs text-accent-600 hover:underline">
+              View run log
+            </Link>
             <button type="button" className="btn-primary" onClick={onBackToAlgorithms}>
               Back to algorithms
             </button>
@@ -84,6 +121,16 @@ export function TrainingOverlay({
                 ? `About ${formatEta(p.etaMs)} left`
                 : 'Estimating time left…'}
             </p>
+            {lostContact && (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                Lost contact with the server {'—'} retrying{'…'}
+                {p.queryFailures >= 3 && (
+                  <button type="button" className="btn-ghost ml-2 text-xs" onClick={p.retry}>
+                    Retry
+                  </button>
+                )}
+              </p>
+            )}
             <div
               role="progressbar"
               aria-valuemin={0}

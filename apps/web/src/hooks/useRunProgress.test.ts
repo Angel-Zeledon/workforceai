@@ -37,6 +37,14 @@ describe('computeProgress', () => {
     expect(p.etaMs).toBe(3000);
   });
 
+  it('ignores a running baseline in the ETA divisor', () => {
+    const p = computeProgress(
+      [t('dummy', 'running', null, true), t('lr', 'succeeded', 2000), t('rf', 'running'), t('knn', 'queued')],
+      'running',
+    );
+    expect(p.etaMs).toBe(6000);
+  });
+
   it('flags baseline-only running', () => {
     const p = computeProgress([t('dummy', 'running', null, true), t('lr', 'queued')], 'running');
     expect(p.baselineRunning).toBe(true);

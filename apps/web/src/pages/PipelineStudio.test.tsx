@@ -334,8 +334,9 @@ describe('<PipelineStudio>', () => {
       }),
     );
 
-    // The whole point of the polling work: we do NOT navigate away.
+    // We stay on the studio while training: no navigation yet.
     expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1');
+    expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1/results', expect.anything());
     // The training loading screen takes over the panel.
     expect(await screen.findByTestId('training-overlay')).toBeInTheDocument();
   });
@@ -364,8 +365,8 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
     const panel = await screen.findByTestId('training-overlay');
-    await waitFor(() => expect(within(panel).getByText(/2 of 3/)).toBeInTheDocument());
-    expect(within(panel).getByText(/rf/)).toBeInTheDocument();
+    await waitFor(() => expect(within(panel).getAllByText(/2 of 3/).length).toBeGreaterThan(0));
+    expect(within(panel).getAllByText(/rf/).length).toBeGreaterThan(0);
   });
 
   it('surfaces a failed trial’s error instead of failing silently', async () => {

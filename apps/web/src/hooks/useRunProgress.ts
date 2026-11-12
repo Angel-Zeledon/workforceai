@@ -16,6 +16,7 @@ export interface ProgressTrial {
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   duration_ms: number | null;
   is_baseline?: boolean;
+  error?: string | null;
 }
 
 export interface RunProgress {
@@ -34,6 +35,8 @@ export interface RunProgress {
   algoIndex: number;
   etaMs: number | null;
   status: RunStatus | null;
+  /** Error of the first failed trial, if any. */
+  firstTrialError: string | null;
 }
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
@@ -50,6 +53,7 @@ export function computeProgress(
     (t) => t.status === 'queued' || t.status === 'running',
   ).length;
   const runningUser = running.find((t) => !t.is_baseline);
+  const runningUserCount = running.filter((t) => !t.is_baseline).length;
   const userFinished = user.filter((t) => TERMINAL.has(t.status)).length;
 
   const durations = user
@@ -58,7 +62,7 @@ export function computeProgress(
   const etaMs =
     durations.length > 0 && remaining > 0
       ? ((durations.reduce((a, b) => a + b, 0) / durations.length) * remaining) /
-        Math.max(1, running.length)
+        Math.max(1, runningUserCount)
       : null;
 
   return {
@@ -71,6 +75,7 @@ export function computeProgress(
     algoIndex: Math.min(user.length, userFinished + 1),
     etaMs,
     status,
+    firstTrialError: trials.find((t) => t.status === 'failed' && t.error)?.error ?? null,
   };
 }
 
@@ -83,7 +88,9 @@ export function useRunProgress(runId: string) {
     queryKey: ['runs', runId],
     queryFn: () => runsApi.get(runId),
     enabled: !!runId,
-    refetchInterval: (q) => (isRunPending(q.state.data?.status) ? 2000 : false),
+    // Keep polling while the run is unknown (e.g. a transient error).
+    refetchInterval: (q) =>
+      q.state.data === undefined || isRunPending(q.state.data.status) ? 2000 : false,
   });
   const terminal = !!run.data && !isRunPending(run.data.status);
   const trials = useQuery({
@@ -102,5 +109,16 @@ export function useRunProgress(runId: string) {
     (trials.data?.items ?? []) as ProgressTrial[],
     run.data?.status ?? null,
   );
-  return { ...progress, error: run.data?.error ?? null, queryError: run.error };
+  const queryError = run.error ?? trials.error;
+  return {
+    ...progress,
+    error: run.data?.error ?? null,
+    queryError,
+    /** Failed fetches so far (only relevant while queryError is set). */
+    queryFailures: Math.max(run.errorUpdateCount, trials.errorUpdateCount),
+    retry: () => {
+      void run.refetch();
+      void trials.refetch();
+    },
+  };
 }
