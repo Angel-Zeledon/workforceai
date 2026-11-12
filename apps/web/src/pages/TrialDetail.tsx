@@ -287,7 +287,10 @@ export function TrialDetail() {
     mutationFn: async () => {
       const t = trial.data;
       if (!t) return;
-      const safe = (t.model_id || 'trial').replace(/[^a-zA-Z0-9._-]/g, '_');
+      // Matches the server's Content-Disposition: the baseline downloads as
+      // baseline.pkl so it never shares a name with a user-selected dummy.
+      const stem = t.is_baseline ? 'baseline' : t.model_id || 'trial';
+      const safe = stem.replace(/[^a-zA-Z0-9._-]/g, '_');
       await runsApi.trialDownload(runId, trialId, `${safe}.pkl`);
     },
   });
@@ -346,7 +349,7 @@ export function TrialDetail() {
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             <span className={`pill-${t.is_best ? 'success' : 'neutral'} capitalize`}>
-              Rank #{t.rank}
+              {rankLabel(t)}
               {t.is_best && ' · Best'}
             </span>
             {t.kind && t.kind !== 'compare' && (
@@ -1512,10 +1515,17 @@ function NotesCard({
 
 // ─── Model card export ──────────────────────────────────────────
 
+/** Rank shown to users; the baseline reference trial is never ranked. */
+function rankLabel(t: { rank: number | null; is_baseline?: boolean }): string {
+  if (t.is_baseline) return 'Baseline';
+  return t.rank != null ? `Rank #${t.rank}` : 'Unranked';
+}
+
 interface ExportTrial {
   model_id: string;
-  rank: number;
+  rank: number | null;
   is_best: boolean;
+  is_baseline?: boolean;
   metrics: Record<string, number | string>;
   params: Record<string, unknown>;
   pipeline_steps?: Array<{
@@ -1535,7 +1545,11 @@ function buildModelCardMarkdown(t: ExportTrial, modelName: string): string {
   lines.push(`# Model card — ${modelName}`);
   lines.push('');
   lines.push(`- **Model id:** \`${t.model_id}\``);
-  lines.push(`- **Rank:** #${t.rank}${t.is_best ? ' (best)' : ''}`);
+  if (t.is_baseline) {
+    lines.push('- **Rank:** baseline (reference model, never ranked)');
+  } else if (t.rank != null) {
+    lines.push(`- **Rank:** #${t.rank}${t.is_best ? ' (best)' : ''}`);
+  }
   if (t.sha256) lines.push(`- **SHA-256:** \`${t.sha256}\``);
   if (t.size_bytes != null) lines.push(`- **Pipeline size:** ${t.size_bytes} bytes`);
   lines.push('');
@@ -1628,6 +1642,7 @@ interface TrialListItem {
   model_id: string;
   rank: number | null;
   is_best: boolean;
+  is_baseline?: boolean;
 }
 
 function CompareDialog({
@@ -1669,7 +1684,7 @@ function CompareDialog({
                     {x.model_id}
                   </div>
                   <div className="text-xs text-ink-500">
-                    Rank #{x.rank}
+                    {rankLabel(x)}
                     {x.is_best && ' · Best'}
                   </div>
                 </div>

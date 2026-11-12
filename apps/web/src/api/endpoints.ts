@@ -305,7 +305,7 @@ export const runsApi = {
         run_id: string;
         workspace_id: string;
         model_id: string;
-        rank: number;
+        rank: number | null;
         metrics: Record<string, number>;
         is_best: boolean;
         fitted_pipeline_id: string | null;
