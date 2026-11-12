@@ -16,10 +16,19 @@ import type {
   Deployment,
   ExternalDeployment,
   ExternalDeploymentWithKey,
+  DriftAlert,
+  DriftAlertList,
+  DriftAlertStatus,
+  DriftCheckResult,
   DriftReportCreate,
   DriftReportRead,
+  DriftSettings,
+  DriftSettingsUpdate,
   EnsembleCreate,
   EnsembleOptions,
+  RetrainDecisionList,
+  RetrainSettings,
+  RetrainSettingsUpdate,
   Experiment,
   ExperimentCreate,
   InviteRequest,
@@ -1166,7 +1175,8 @@ export type ScheduleKind =
   | 'retrain'
   | 'drift_check'
   | 'batch_predict'
-  | 'dataset_refresh';
+  | 'dataset_refresh'
+  | 'deployment_retrain';
 
 export interface Schedule {
   id: string;
@@ -1526,6 +1536,50 @@ export const driftApi = {
       .then((r) => r.data),
   get: (report_id: string) =>
     api.get<DriftReportRead>(`/drift-reports/${report_id}`).then((r) => r.data),
+};
+
+/** Per-deployment PSI thresholds, on-demand checks and the drift alert log. */
+export const driftAlertsApi = {
+  settings: (deployment_id: string) =>
+    api.get<DriftSettings>(`/deployments/${deployment_id}/drift-settings`).then((r) => r.data),
+  saveSettings: (deployment_id: string, body: DriftSettingsUpdate) =>
+    api
+      .put<DriftSettings>(`/deployments/${deployment_id}/drift-settings`, body)
+      .then((r) => r.data),
+  checkNow: (deployment_id: string) =>
+    api.post<DriftCheckResult>(`/deployments/${deployment_id}/drift-check`).then((r) => r.data),
+  list: (
+    deployment_id: string,
+    params: { status?: DriftAlertStatus; limit?: number; offset?: number } = {},
+  ) =>
+    api
+      .get<DriftAlertList>(`/deployments/${deployment_id}/drift-alerts`, { params })
+      .then((r) => r.data),
+  listForWorkspace: (
+    workspace_id: string,
+    params: { status?: DriftAlertStatus; limit?: number; offset?: number } = {},
+  ) =>
+    api
+      .get<DriftAlertList>(`/workspaces/${workspace_id}/drift-alerts`, { params })
+      .then((r) => r.data),
+  acknowledge: (alert_id: string) =>
+    api.post<DriftAlert>(`/drift-alerts/${alert_id}/acknowledge`).then((r) => r.data),
+};
+
+/** Guarded scheduled retraining: schedule settings + decision log. */
+export const retrainApi = {
+  settings: (deployment_id: string) =>
+    api
+      .get<RetrainSettings>(`/deployments/${deployment_id}/retrain-settings`)
+      .then((r) => r.data),
+  saveSettings: (deployment_id: string, body: RetrainSettingsUpdate) =>
+    api
+      .put<RetrainSettings>(`/deployments/${deployment_id}/retrain-settings`, body)
+      .then((r) => r.data),
+  decisions: (deployment_id: string, params: { limit?: number; offset?: number } = {}) =>
+    api
+      .get<RetrainDecisionList>(`/deployments/${deployment_id}/retrain-decisions`, { params })
+      .then((r) => r.data),
 };
 
 export const auditApi = {

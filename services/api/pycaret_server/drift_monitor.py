@@ -1,28 +1,57 @@
 """Automated drift detection on top of ``prediction_logs``.
 
-Algorithm (kept deliberately simple for v1):
+Algorithm:
 
-1. Pull the most recent ``BASELINE_ROWS`` successful predictions for the
-   deployment — these are the "current window".
-2. Pull the next-oldest ``BASELINE_ROWS`` successful predictions — these
-   are the "baseline window". (First-pass before there's a real baseline
-   artifact.)
-3. For each numeric feature present in both windows, compute a Population
-   Stability Index (PSI). Cap per-feature PSI at 1.0 to keep scores in
-   [0, 1]. Aggregate the feature-level scores into a single
-   ``drift_score`` = mean.
-4. Bucket via the existing ``bucket_status(score)`` helper.
+1. **Reference window, pinned.** The first ``reference_rows`` successful
+   prediction logs after the deployment's current model went live
+   (``Deployment.live_since``; ``created_at`` when unset). While fewer than
+   ``2 * reference_rows`` logs exist it is the older half of them, so it only
+   grows until it is full and then never slides: a sustained shift keeps
+   showing up instead of becoming the new normal. With too few logs for that
+   (but at least ``MIN_ROWS_FOR_CHECK``), the training data of the run that
+   produced the model is used as the reference when it can be loaded.
+2. **Current window.** The latest ``window_rows`` logs after the reference.
+3. **Per feature** (both sides need ``min_samples`` values, else the feature
+   is reported as ``insufficient_data`` and not scored):
+   numeric features get a quantile-bucket PSI, except low-cardinality ones
+   (``<= PSI_BINS`` distinct reference values: flags, one-hot columns,
+   small integer codes), which get a category-frequency PSI because
+   deduplicated quantile edges would collapse them into one bucket.
+   Categorical features get Cramer's V as ``score`` plus a frequency PSI.
+   In both frequency PSIs a level has its own bucket only when it holds at
+   least ``MIN_LEVEL_SHARE`` (5%) of the reference, at most ``PSI_BINS`` of
+   them; all other levels share one "other" bucket, and bucket shares are
+   smoothed (+``LEVEL_SMOOTHING`` per bucket) rather than floored.
+4. ``drift_score`` is the mean of the scored features' ``score`` (capped at
+   1), bucketed by ``bucket_status``.
 
-Persists one ``DriftReport`` row per call. Idempotent: caller (the
-scheduler) decides cadence; this function just snapshots.
+Sample sizes. With no drift, PSI over ``k`` buckets is approximately
+``(1/n_ref + 1/n_cur) * chi2(k - 1)``. At 200 values per side a 10-bucket
+PSI crosses 0.2 about 2% of the time per feature, so a 30-feature model
+breaches on about half of all checks. At the defaults (500 per side) a null
+breach needs ``chi2(9) > 50`` (about 1e-7 per feature) and a clean check
+(every PSI below 0.16) fails about 1e-5 of the time for numeric features.
+Categoricals need the pooling above: with one bucket per level (or the top
+levels by reference count), rare or noise-selected levels that are missing
+from one window inflate PSI whatever the sample size, so a flat
+high-cardinality column (zip codes, SKUs) breached on almost every check.
+Pooled, such a column is one bucket and stays quiet; the price is that a
+shift *among* rare levels (each under 5%) is not detected, only a change in
+how much of the traffic the common levels carry.
 
-Limitations called out in code:
-- No prediction-distribution drift yet (would require ground-truth labels
-  arriving asynchronously).
-- Categorical features handled via simple frequency-table chi-square,
-  capped the same way.
-- Baseline-vs-window split is naive; a richer flow would persist a
-  reference distribution at deployment time and compare against it.
+Persists one ``DriftReport`` row per check that scored at least one feature.
+A check where every feature is below ``min_samples`` is not stored (it would
+read as "no drift" for something never measured); its reason is returned
+instead. The caller (the scheduler) decides cadence.
+:func:`evaluate_drift_report` then compares each feature's ``psi`` with the
+deployment's thresholds (all knobs on the deployment's ``drift_monitor``
+schedule spec, see :class:`DriftConfig`) and opens, updates
+or (after ``resolve_after`` consecutive clean checks below
+``resolve_ratio x threshold``) resolves a ``DriftAlert``. External
+deployments share ``prediction_logs`` storage, so they get the same path.
+
+Limitations: no prediction-distribution drift yet (needs ground truth), and
+features missing from one window are not scored.
 """
 
 from __future__ import annotations
@@ -30,20 +59,143 @@ from __future__ import annotations
 import logging
 import math
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.drift import bucket_status
-from pycaret_server.db import Deployment, DriftReport, PredictionLog
+from pycaret_server.db import (
+    Deployment,
+    DriftAlert,
+    DriftReport,
+    Pipeline,
+    PredictionLog,
+    Run,
+    ScheduledJob,
+)
 
 _log = logging.getLogger(__name__)
 
-BASELINE_ROWS = 200
-WINDOW_ROWS = 200
+BASELINE_ROWS = 500
+WINDOW_ROWS = 500
 MIN_ROWS_FOR_CHECK = 50
+PSI_BINS = 10
+TRAINING_SAMPLE_ROWS = 5000
+DEFAULT_PSI_THRESHOLD = 0.2
+DEFAULT_MIN_SAMPLES = 500
+# Categorical PSI: a level needs this reference share for its own bucket;
+# bucket counts get this additive smoothing (see _psi_categorical).
+MIN_LEVEL_SHARE = 0.05
+LEVEL_SMOOTHING = 0.5
+DEFAULT_RESOLVE_RATIO = 0.8
+DEFAULT_RESOLVE_AFTER = 2
+OPEN_ALERT_STATUSES = ("open", "acknowledged")
+
+
+@dataclass(frozen=True)
+class DriftConfig:
+    """Drift knobs read from a ``drift_monitor`` schedule spec (with defaults)."""
+
+    psi_threshold: float = DEFAULT_PSI_THRESHOLD
+    feature_thresholds: dict[str, float] = field(default_factory=dict)
+    min_samples: int = DEFAULT_MIN_SAMPLES
+    reference_rows: int = BASELINE_ROWS
+    window_rows: int = WINDOW_ROWS
+    resolve_ratio: float = DEFAULT_RESOLVE_RATIO
+    resolve_after: int = DEFAULT_RESOLVE_AFTER
+
+    def threshold_for(self, feature: str) -> float:
+        return self.feature_thresholds.get(feature, self.psi_threshold)
+
+
+def _num(value: Any, default: float, *, cast: type = float) -> Any:
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        out = cast(value)
+    except (TypeError, ValueError):
+        return default
+    return out if out > 0 else default
+
+
+def drift_config(spec: dict[str, Any] | None) -> DriftConfig:
+    spec = spec or {}
+    overrides: dict[str, float] = {}
+    for name, value in dict(spec.get("feature_thresholds") or {}).items():
+        v = _num(value, -1.0)
+        if v > 0:
+            overrides[str(name)] = float(v)
+    return DriftConfig(
+        psi_threshold=float(_num(spec.get("psi_threshold"), DEFAULT_PSI_THRESHOLD)),
+        feature_thresholds=overrides,
+        min_samples=int(_num(spec.get("min_samples"), DEFAULT_MIN_SAMPLES, cast=int)),
+        reference_rows=int(_num(spec.get("reference_rows"), BASELINE_ROWS, cast=int)),
+        window_rows=int(_num(spec.get("window_rows"), WINDOW_ROWS, cast=int)),
+        resolve_ratio=min(1.0, float(_num(spec.get("resolve_ratio"), DEFAULT_RESOLVE_RATIO))),
+        resolve_after=int(_num(spec.get("resolve_after"), DEFAULT_RESOLVE_AFTER, cast=int)),
+    )
+
+
+def drift_schedule_for(db: Session, deployment_id: str) -> ScheduledJob | None:
+    """The deployment's ``drift_monitor`` schedule (newest wins), if any."""
+    return db.scalars(
+        select(ScheduledJob)
+        .where(ScheduledJob.kind == "drift_monitor", ScheduledJob.target_id == deployment_id)
+        .order_by(ScheduledJob.created_at.desc())
+        .limit(1)
+    ).first()
+
+
+def config_for(db: Session, deployment_id: str) -> DriftConfig:
+    sched = drift_schedule_for(db, deployment_id)
+    return drift_config(sched.spec if sched else None)
+
+
+def thresholds_from_spec(spec: dict[str, Any] | None) -> tuple[float, dict[str, float]]:
+    """Read ``(psi_threshold, feature_thresholds)`` from a schedule spec."""
+    cfg = drift_config(spec)
+    return cfg.psi_threshold, dict(cfg.feature_thresholds)
+
+
+@dataclass(frozen=True)
+class DriftCheckResult:
+    """Outcome of one drift check: the stored report, or why there is none."""
+
+    report: DriftReport | None
+    reason: str | None = None
+
+
+def min_logs_for_check(cfg: DriftConfig) -> int:
+    """Prediction logs needed since go-live before one-row traffic is scored.
+
+    The reference is at most half of the logs and both sides need
+    ``min_samples`` values. Batch requests carry several values per log and
+    can get there sooner.
+    """
+    return max(MIN_ROWS_FOR_CHECK * 2, 2 * cfg.min_samples)
+
+
+def _log_filter(dep: Deployment) -> tuple[list[Any], datetime | None]:
+    # External deployments may backfill records stamped before registration,
+    # so only an explicit go-live instant bounds them.
+    live_since = dep.live_since or (None if dep.status == "external" else dep.created_at)
+    conds: list[Any] = [
+        PredictionLog.deployment_id == dep.id,
+        PredictionLog.status == "ok",
+        PredictionLog.request_sample.isnot(None),
+    ]
+    if live_since is not None:
+        conds.append(PredictionLog.created_at >= live_since)
+    return conds, live_since
+
+
+def logs_since_live(db: Session, dep: Deployment) -> int:
+    """Successful prediction logs (with a request sample) since ``dep`` went live."""
+    conds, _ = _log_filter(dep)
+    return db.scalar(select(func.count()).select_from(PredictionLog).where(*conds)) or 0
 
 
 def run_drift_check(
@@ -53,69 +205,126 @@ def run_drift_check(
 ) -> DriftReport | None:
     """Snapshot drift for ``deployment_id`` and persist a ``DriftReport``.
 
-    Returns the new row, or ``None`` if there isn't enough data to compare.
+    Returns the new row, or ``None`` if no feature could be scored.
     """
+    return check_drift(db, deployment_id, user_id).report
+
+
+def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCheckResult:
+    """Run one drift check (see the module docstring) and say why when nothing is stored."""
     dep = db.get(Deployment, deployment_id)
     if dep is None:
         raise ValueError(f"deployment {deployment_id!r} not found")
+    cfg = config_for(db, dep.id)
+    conds, live_since = _log_filter(dep)
+    total = db.scalar(select(func.count()).select_from(PredictionLog).where(*conds)) or 0
+    not_enough = (
+        f"Not enough logged predictions since this model went live: {total} of "
+        f"{min_logs_for_check(cfg)} needed with one-row requests "
+        f"({cfg.min_samples} values per feature on each side). Nothing was recorded."
+    )
 
-    rows = db.scalars(
-        select(PredictionLog)
-        .where(
-            PredictionLog.deployment_id == deployment_id,
-            PredictionLog.status == "ok",
-            PredictionLog.request_sample.isnot(None),
+    reference: dict[str, list[Any]] | None = None
+    current_logs: list[PredictionLog] = []
+    window_start = live_since or datetime.now(UTC)
+    if total >= MIN_ROWS_FOR_CHECK * 2:
+        ref_n = min(cfg.reference_rows, total // 2)
+        reference_logs = db.scalars(
+            select(PredictionLog)
+            .where(*conds)
+            .order_by(PredictionLog.created_at.asc(), PredictionLog.id.asc())
+            .limit(ref_n)
+        ).all()
+        current_logs = list(
+            db.scalars(
+                select(PredictionLog)
+                .where(*conds)
+                .order_by(PredictionLog.created_at.desc(), PredictionLog.id.desc())
+                .limit(min(cfg.window_rows, total - ref_n))
+            ).all()
         )
-        .order_by(PredictionLog.created_at.desc())
-        .limit(BASELINE_ROWS + WINDOW_ROWS)
-    ).all()
-
-    if len(rows) < MIN_ROWS_FOR_CHECK * 2:
+        reference = _flatten_request_samples(list(reference_logs))
+        window_start = reference_logs[0].created_at
+    elif total >= MIN_ROWS_FOR_CHECK:
+        current_logs = list(
+            db.scalars(
+                select(PredictionLog)
+                .where(*conds)
+                .order_by(PredictionLog.created_at.desc(), PredictionLog.id.desc())
+                .limit(cfg.window_rows)
+            ).all()
+        )
+        # Loading the training data only pays off when the current side can
+        # be scored at all (batch requests; one-row traffic cannot be yet).
+        flat = _flatten_request_samples(current_logs)
+        if max((len(v) for v in flat.values()), default=0) >= cfg.min_samples:
+            reference = _training_reference(db, dep)
+    if not reference:
         _log.info(
-            "drift_check skipped for deployment %s: only %d logs (need %d)",
+            "drift_check skipped for deployment %s: only %d logs since it went live",
             deployment_id,
-            len(rows),
-            MIN_ROWS_FOR_CHECK * 2,
+            total,
         )
-        return None
+        return DriftCheckResult(None, not_enough)
 
-    half = len(rows) // 2
-    current_logs = rows[:half]
-    baseline_logs = rows[half:]
+    current = _flatten_request_samples(current_logs)
+    if not current:
+        return DriftCheckResult(None, not_enough)
 
-    current_features = _flatten_request_samples(current_logs)
-    baseline_features = _flatten_request_samples(baseline_logs)
-    if not current_features or not baseline_features:
-        return None
-
-    feature_names = sorted(set(current_features.keys()) & set(baseline_features.keys()))
     feature_drift: dict[str, dict[str, Any]] = {}
     scores: list[float] = []
-
-    for name in feature_names:
-        current = current_features[name]
-        baseline = baseline_features[name]
-        if _looks_numeric(current) and _looks_numeric(baseline):
-            score = _psi(_to_floats(baseline), _to_floats(current))
+    for name in sorted(set(current) & set(reference)):
+        base_vals = reference[name]
+        cur_vals = current[name]
+        n_ref, n_cur = len(base_vals), len(cur_vals)
+        if n_ref < cfg.min_samples or n_cur < cfg.min_samples:
+            feature_drift[name] = {
+                "score": 0.0,
+                "kind": "insufficient_data",
+                "psi": None,
+                "n_reference": n_ref,
+                "n_current": n_cur,
+            }
+            continue
+        if _looks_numeric(cur_vals) and _looks_numeric(base_vals):
+            b = _to_floats(base_vals)
+            c = _to_floats(cur_vals)
+            # Few distinct levels: quantile edges would dedupe into a single
+            # bucket and hide any shift, so compare level frequencies.
+            psi = _psi_categorical(b, c) if len(set(b)) <= PSI_BINS else _psi(b, c)
+            score = psi
             kind = "psi"
         else:
-            score = _chi2_categorical(baseline, current)
+            score = _chi2_categorical(base_vals, cur_vals)
+            psi = _psi_categorical(base_vals, cur_vals)
             kind = "chi2"
         score = max(0.0, min(1.0, score))
-        feature_drift[name] = {"score": round(score, 4), "kind": kind}
+        feature_drift[name] = {
+            "score": round(score, 4),
+            "kind": kind,
+            "psi": round(psi, 4),
+            "n_reference": n_ref,
+            "n_current": n_cur,
+        }
         scores.append(score)
 
-    drift_score = round(sum(scores) / max(1, len(scores)), 4)
+    if not scores:
+        # Nothing was measured: a stored 0.0 / "none" would read as "no drift".
+        short = sum(1 for e in feature_drift.values() if e["kind"] == "insufficient_data")
+        _log.info(
+            "drift_check for deployment %s scored no feature (%d below min_samples)",
+            deployment_id,
+            short,
+        )
+        return DriftCheckResult(
+            None,
+            f"No feature has {cfg.min_samples} values on both sides yet: {short} "
+            f"feature(s) below the minimum after {total} logged predictions since this "
+            "model went live. Nothing was recorded.",
+        )
 
-    window_start = baseline_logs[-1].created_at
+    drift_score = round(sum(scores) / len(scores), 4)
     window_end = current_logs[0].created_at if current_logs else datetime.now(UTC)
-
-    prev_status = db.scalar(
-        select(DriftReport.drift_status)
-        .where(DriftReport.deployment_id == deployment_id)
-        .order_by(DriftReport.created_at.desc())
-        .limit(1)
-    )
 
     row = DriftReport(
         deployment_id=deployment_id,
@@ -133,31 +342,167 @@ def run_drift_check(
     db.commit()
     db.refresh(row)
 
-    # Fire drift.alert webhook on moderate / severe scores. Best-effort.
-    if row.drift_status in ("moderate", "severe"):
-        try:
-            from pycaret_server.webhooks import fire_event_async
+    try:
+        evaluate_drift_report(db, row)
+    except Exception:  # noqa: BLE001 — alerting must never lose the report
+        _log.exception("drift alert evaluation failed for %s", deployment_id)
+        db.rollback()
 
-            fire_event_async(
-                "drift.alert",
-                {
-                    "workspace_id": dep.workspace_id,
-                    "deployment_id": deployment_id,
-                    "drift_score": row.drift_score,
-                    "drift_status": row.drift_status,
-                    "report_id": row.id,
-                },
-            )
-        except Exception:  # noqa: BLE001
-            _log.exception("drift.alert webhook fan-out failed for %s", deployment_id)
-        # Email only when the status changed, so a deployment that stays
-        # drifted does not mail its creator on every scheduled check.
-        if prev_status != row.drift_status:
-            from pycaret_server.notifications import notify_drift_alert
+    return DriftCheckResult(row)
 
-            notify_drift_alert(db, deployment_id, row.drift_score, row.drift_status)
 
-    return row
+def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | None:
+    """Feature columns from the training data of the run behind ``dep``.
+
+    Fallback reference for deployments with too few logs since going live.
+    ``None`` when the run or its data cannot be loaded (external deployments,
+    deleted data sources, ...).
+    """
+    run: Run | None = None
+    if dep.pipeline_id:
+        pipe = db.get(Pipeline, dep.pipeline_id)
+        if pipe is not None and pipe.origin_run_id:
+            run = db.get(Run, pipe.origin_run_id)
+    if run is None and dep.run_id:
+        run = db.get(Run, dep.run_id)
+    snap = dict((run.snapshot if run else None) or {})
+    if not snap:
+        return None
+    try:
+        from pycaret_server.runs.plans import load_csv, load_inline, load_sklearn_dataset
+
+        target = snap.get("target")
+        if snap.get("data_source_path"):
+            df = load_csv(snap["data_source_path"])
+        elif snap.get("sklearn_dataset"):
+            df, target = load_sklearn_dataset(snap["sklearn_dataset"])
+        elif snap.get("data_inline"):
+            df = load_inline(snap["data_inline"])
+        else:
+            return None
+        if target and target in df.columns:
+            df = df.drop(columns=[target])
+        if len(df) > TRAINING_SAMPLE_ROWS:
+            df = df.sample(n=TRAINING_SAMPLE_ROWS, random_state=0)
+        return {str(c): df[c].tolist() for c in df.columns}
+    except Exception:  # noqa: BLE001
+        _log.info("training reference unavailable for deployment %s", dep.id, exc_info=True)
+        return None
+
+
+# ----------------------------------------------------------------- alerts
+
+
+def feature_psi(entry: Any) -> float | None:
+    """PSI for one ``feature_drift_json`` entry, or ``None`` when not scored.
+
+    Reports computed here carry ``psi`` (``None`` for features with too few
+    samples); reports POSTed by external tools may only have ``score`` with
+    ``kind="psi"``, which is accepted too.
+    """
+    if not isinstance(entry, dict):
+        return None
+    value = entry.get("psi")
+    if value is None and entry.get("kind") == "psi":
+        value = entry.get("score")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def evaluate_drift_report(db: Session, report: DriftReport) -> DriftAlert | None:
+    """Open, update or resolve the deployment's drift alert for ``report``.
+
+    - No feature with a PSI (all ``insufficient_data``, or a report that only
+      carries other scores): no-op, the open alert (if any) is untouched.
+    - A feature breaches when its PSI is strictly above its threshold. A new
+      breach opens an alert and notifies; while it persists the open (or
+      acknowledged) alert is updated in place and nobody is re-notified.
+    - Hysteresis: a check with no breach counts as *clean* only when every
+      scored feature is below ``resolve_ratio x threshold``; the alert
+      resolves after ``resolve_after`` consecutive clean checks. A check in
+      between resets the streak, so noise around the threshold cannot make
+      the alert flap.
+
+    Returns the alert that is open after this report, or ``None``.
+    """
+    dep = db.get(Deployment, report.deployment_id)
+    if dep is None:
+        return None
+    cfg = config_for(db, dep.id)
+
+    evaluated: list[tuple[str, float, float]] = []
+    for name, entry in dict(report.feature_drift_json or {}).items():
+        psi = feature_psi(entry)
+        if psi is not None:
+            evaluated.append((name, psi, cfg.threshold_for(name)))
+
+    current = db.scalars(
+        select(DriftAlert)
+        .where(
+            DriftAlert.deployment_id == dep.id,
+            DriftAlert.status.in_(OPEN_ALERT_STATUSES),
+        )
+        .order_by(DriftAlert.created_at.desc())
+        .limit(1)
+    ).first()
+    if not evaluated:
+        return current
+
+    breached = [
+        {"feature": name, "psi": round(psi, 4), "threshold": thr}
+        for name, psi, thr in evaluated
+        if psi > thr
+    ]
+    breached.sort(key=lambda b: b["psi"], reverse=True)
+    now = datetime.now(UTC)
+
+    if not breached:
+        if current is None:
+            return None
+        clean = all(psi < cfg.resolve_ratio * thr for _, psi, thr in evaluated)
+        current.clean_streak = (current.clean_streak or 0) + 1 if clean else 0
+        if current.clean_streak >= cfg.resolve_after:
+            current.status = "resolved"
+            current.resolved_at = now
+            db.commit()
+            return None
+        db.commit()
+        return current
+
+    max_psi = breached[0]["psi"]
+    if current is not None:
+        current.occurrences = (current.occurrences or 1) + 1
+        current.clean_streak = 0
+        current.last_seen_at = now
+        current.drift_report_id = report.id
+        current.breached_features = breached
+        current.max_psi = max_psi
+        current.psi_threshold = cfg.psi_threshold
+        db.commit()
+        return current
+
+    alert = DriftAlert(
+        workspace_id=dep.workspace_id,
+        deployment_id=dep.id,
+        drift_report_id=report.id,
+        status="open",
+        psi_threshold=cfg.psi_threshold,
+        breached_features=breached,
+        max_psi=max_psi,
+        occurrences=1,
+        clean_streak=0,
+        first_seen_at=now,
+        last_seen_at=now,
+    )
+    db.add(alert)
+    db.flush()
+    from pycaret_server.notifications import notify_drift_alert
+
+    notify_drift_alert(db, alert, report)
+    db.commit()
+    db.refresh(alert)
+    return alert
 
 
 # ----------------------------------------------------------------- helpers
@@ -236,6 +581,52 @@ def _bucketize(values: list[float], edges: list[float]) -> list[int]:
         else:
             counts[-1] += 1
     return counts
+
+
+_OTHER_LEVEL = object()
+
+
+def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
+    """PSI over category frequencies, with rare levels pooled and smoothing.
+
+    A level gets its own bucket only when it holds at least
+    ``MIN_LEVEL_SHARE`` of the reference (at most ``PSI_BINS`` such levels);
+    every other level, including levels new in the current window, shares one
+    "other" bucket. Bucket shares use additive smoothing
+    (``LEVEL_SMOOTHING`` per bucket on both sides) instead of a 1e-6 floor.
+
+    Why: in a flat high-cardinality column (zip codes, SKUs) the most frequent
+    reference levels are noise winners that are often absent from the next
+    window, and a floored empty bucket alone adds ~0.05 PSI, so per-level
+    buckets alert on every check with no drift. Pooling keeps such a column in
+    one bucket (no false alarm), while a level that becomes or stops being
+    common still moves its own bucket or "other".
+    """
+    base_all = Counter(str(v) for v in baseline)
+    base_n = sum(base_all.values())
+    if not base_n or not current:
+        return 0.0
+    ranked = sorted(base_all.items(), key=lambda kv: (-kv[1], kv[0]))
+    keep = {level for level, n in ranked[:PSI_BINS] if n / base_n >= MIN_LEVEL_SHARE}
+
+    def bucket(value: Any) -> Any:
+        level = str(value)
+        return level if level in keep else _OTHER_LEVEL
+
+    base = Counter(bucket(v) for v in baseline)
+    cur = Counter(bucket(v) for v in current)
+    buckets = set(base) | set(cur)
+    if len(buckets) < 2:
+        return 0.0
+    k = len(buckets)
+    base_total = sum(base.values()) + LEVEL_SMOOTHING * k
+    cur_total = sum(cur.values()) + LEVEL_SMOOTHING * k
+    psi = 0.0
+    for c in buckets:
+        b_pct = (base.get(c, 0) + LEVEL_SMOOTHING) / base_total
+        c_pct = (cur.get(c, 0) + LEVEL_SMOOTHING) / cur_total
+        psi += (c_pct - b_pct) * math.log(c_pct / b_pct)
+    return abs(psi)
 
 
 def _chi2_categorical(baseline: list[Any], current: list[Any]) -> float:

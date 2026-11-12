@@ -14,6 +14,17 @@ Two ``kind`` values supported in v1:
   * ``"drift_monitor"`` — schedule.target_id = deployment_id
   * ``"retrain"``       — schedule.target_id = experiment_id; spec carries
                           run-creation params (data_source_id, plan, model_id)
+  * ``"deployment_retrain"`` — schedule.target_id = deployment_id; spec
+                          carries ``{pipeline_spec_id?, primary_metric?,
+                          margin, margin_type, timeout_hours?}`` (guarded
+                          promotion; a ``relative`` margin is a fraction of
+                          the current value, 0.05 = 5%)
+
+``drift_monitor`` specs may carry ``{psi_threshold, feature_thresholds,
+min_samples, reference_rows, window_rows, resolve_ratio, resolve_after}``
+(per-feature PSI alert thresholds, default 0.2; ``min_samples`` may not exceed
+either window; see ``drift_monitor.DriftConfig``).
+At most one ``drift_monitor`` / ``deployment_retrain`` row per deployment.
 
 Admin-only writes; any workspace member can read.
 """
@@ -43,6 +54,8 @@ _VALID_KINDS = {
     "drift_check",
     "batch_predict",
     "dataset_refresh",
+    # Task 24 — guarded retrain + promotion of a deployment.
+    "deployment_retrain",
 }
 
 
@@ -128,6 +141,18 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
                 status.HTTP_400_BAD_REQUEST,
                 f"deployment {target_id!r} not in workspace {workspace_id!r}",
             )
+    elif kind == "deployment_retrain":
+        d = db.get(Deployment, target_id)
+        if d is None or d.workspace_id != workspace_id:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                f"deployment {target_id!r} not in workspace {workspace_id!r}",
+            )
+        if d.status == "external":
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "external deployments cannot be retrained and promoted from Studio",
+            )
     elif kind == "dataset_refresh":
         from pycaret_server.db import DataSource
 
@@ -142,6 +167,92 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
             status.HTTP_400_BAD_REQUEST,
             f"unknown kind {kind!r}; must be one of {sorted(_VALID_KINDS)}",
         )
+
+
+def _positive_number(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number")
+    try:
+        n = float(value)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number") from exc
+    if not n > 0 or n == float("inf"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be greater than 0")
+    return n
+
+
+def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
+    """Reject malformed drift-threshold / guarded-retrain knobs up front."""
+    if not spec:
+        return
+    if kind == "drift_monitor":
+        if "psi_threshold" in spec:
+            _positive_number(spec["psi_threshold"], "spec.psi_threshold")
+        overrides = spec.get("feature_thresholds")
+        if overrides is not None:
+            if not isinstance(overrides, dict):
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.feature_thresholds must be an object"
+                )
+            for name, value in overrides.items():
+                _positive_number(value, f"spec.feature_thresholds.{name}")
+        for key in ("min_samples", "reference_rows", "window_rows", "resolve_after"):
+            if key in spec:
+                value = spec[key]
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise HTTPException(
+                        status.HTTP_400_BAD_REQUEST, f"spec.{key} must be an integer >= 1"
+                    )
+        _check_window_sizes(spec)
+        if "resolve_ratio" in spec:
+            ratio = _positive_number(spec["resolve_ratio"], "spec.resolve_ratio")
+            if ratio > 1:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.resolve_ratio must be in (0, 1]"
+                )
+    elif kind == "deployment_retrain":
+        if "margin" in spec:
+            margin = spec["margin"]
+            if isinstance(margin, bool) or not isinstance(margin, (int, float)) or margin < 0:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.margin must be a number >= 0"
+                )
+        if spec.get("margin_type", "absolute") not in ("absolute", "relative"):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "spec.margin_type must be 'absolute' or 'relative'",
+            )
+        if spec.get("margin_type") == "relative" and float(spec.get("margin") or 0) > 1:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "a relative spec.margin is a fraction of the current value (0.05 = 5%); "
+                "it must be <= 1",
+            )
+        if "timeout_hours" in spec:
+            _positive_number(spec["timeout_hours"], "spec.timeout_hours")
+        for key in ("primary_metric", "pipeline_spec_id"):
+            if spec.get(key) is not None and not isinstance(spec[key], str):
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"spec.{key} must be a string")
+
+
+def _check_window_sizes(spec: dict[str, Any]) -> None:
+    """``min_samples`` must fit in both windows, or drift checks never score.
+
+    A window of N one-row prediction logs holds only N values per feature, so
+    a larger minimum would silently mark every feature ``insufficient_data``.
+    """
+    from pycaret_server.drift_monitor import drift_config
+
+    cfg = drift_config(spec)
+    for key, size in (("reference_rows", cfg.reference_rows), ("window_rows", cfg.window_rows)):
+        if cfg.min_samples > size:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                f"spec.min_samples ({cfg.min_samples}) cannot exceed spec.{key} ({size}): "
+                f"a window of {size} one-row predictions holds at most {size} values per "
+                f"feature, so no feature would ever be scored. Raise {key} or lower "
+                "min_samples.",
+            )
 
 
 def _validate_schedule(schedule: dict[str, Any]) -> None:
@@ -206,6 +317,21 @@ def create_schedule(
         )
     _validate_target(db, payload.kind, payload.target_id, workspace_id)
     _validate_schedule(payload.schedule)
+    validate_spec(payload.kind, payload.spec)
+    if payload.kind in ("drift_monitor", "deployment_retrain"):
+        # One per deployment: its spec carries the deployment's thresholds /
+        # retrain policy, so a second row would silently be ignored.
+        dup = db.scalar(
+            select(ScheduledJob.id).where(
+                ScheduledJob.kind == payload.kind,
+                ScheduledJob.target_id == payload.target_id,
+            )
+        )
+        if dup:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"deployment already has a {payload.kind} schedule ({dup}); update it instead",
+            )
 
     row = ScheduledJob(
         workspace_id=workspace_id,
@@ -253,6 +379,7 @@ def patch_schedule(
         _validate_schedule(payload.schedule)
         row.schedule = payload.schedule
     if payload.spec is not None:
+        validate_spec(row.kind, payload.spec)
         row.spec = payload.spec
     if payload.enabled is not None:
         row.enabled = payload.enabled

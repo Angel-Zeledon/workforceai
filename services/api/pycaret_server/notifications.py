@@ -1,32 +1,168 @@
-"""Per-user email notifications (run finished / run failed / drift alert).
+"""Notifications: the drift/retrain fan-out seam and per-user email switches.
 
-Defaults: only **run failed** is on; the other two are opt-in so a new user
-is never emailed about routine success. Every entry point is best-effort: a
-lookup or send failure is logged and swallowed so it can never affect a run.
+Drift alerts and retrain decisions
+----------------------------------
+Webhooks always fire (the workspace's ``WebhookSubscription`` rows decide who
+listens). Email is optional at runtime: a mail module registers itself with
+:func:`register_email_notifier`; until one does, email delivery reports
+``"not_configured"``. Nothing here raises — a notification outage must never
+break the drift check or the retrain that triggered it.
 
-``notify_drift_alert`` is called by ``drift_monitor.run_drift_check`` when a
-report lands in ``moderate`` / ``severe``; other alert producers can call it
-too (it notifies the deployment creator).
+Email hook contract: ``notifier(db, kind, payload) -> str`` where ``kind`` is
+``"drift_alert"`` or ``"retrain_decision"`` and ``payload`` is the same JSON
+dict sent to webhooks. Return a short status (``"sent"``, ``"skipped"``, ...).
+Raising is caught and reported as ``"failed: <error>"``.
+
+Per-user email switches
+-----------------------
+Defaults: only **run failed** is on; run finished and drift alert are opt-in
+so a new user is never emailed about routine success. Every entry point is
+best-effort: a lookup or send failure is logged and swallowed so it can never
+affect a run.
 """
 
 from __future__ import annotations
 
+import importlib
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import mailer
 from pycaret_server.db import (
-    Deployment,
+    DriftAlert,
+    DriftReport,
     Experiment,
     NotificationPreference,
+    RetrainDecision,
     Run,
     User,
     get_session,
 )
 
 _log = logging.getLogger(__name__)
+
+# ----------------------------------------------------------- fan-out seam
+
+EmailNotifier = Callable[[Session, str, dict[str, Any]], str]
+
+_email_notifier: EmailNotifier | None = None
+
+
+def register_email_notifier(fn: EmailNotifier | None) -> None:
+    """Install (or clear, with ``None``) the email delivery hook."""
+    global _email_notifier
+    _email_notifier = fn
+
+
+def _resolve_email_notifier() -> EmailNotifier | None:
+    """Return the registered hook, else one exported by an email module.
+
+    The fallback lets a mail module that exposes ``notify(db, kind, payload)``
+    work without an explicit registration call.
+    """
+    if _email_notifier is not None:
+        return _email_notifier
+    for name in ("pycaret_server.email", "pycaret_server.emails"):
+        try:
+            mod = importlib.import_module(name)
+        except ImportError:
+            continue
+        fn = getattr(mod, "notify", None)
+        if callable(fn):
+            return fn  # type: ignore[return-value]
+    return None
+
+
+def _send_email(db: Session, kind: str, payload: dict[str, Any]) -> str:
+    notifier = _resolve_email_notifier()
+    if notifier is None:
+        return "not_configured"
+    try:
+        return str(notifier(db, kind, payload) or "sent")
+    except Exception as exc:  # noqa: BLE001 — best-effort channel
+        _log.exception("email notification %s failed", kind)
+        return f"failed: {type(exc).__name__}: {exc}"
+
+
+def _fire_webhook(event_type: str, payload: dict[str, Any]) -> str:
+    try:
+        from pycaret_server.webhooks import fire_event_async
+
+        fire_event_async(event_type, payload)
+        return "queued"
+    except Exception as exc:  # noqa: BLE001
+        _log.exception("webhook %s fan-out failed", event_type)
+        return f"failed: {type(exc).__name__}: {exc}"
+
+
+def drift_alert_payload(alert: DriftAlert, report: DriftReport | None = None) -> dict[str, Any]:
+    """JSON body shared by the ``drift.alert`` webhook and the email hook.
+
+    A superset of the pre-threshold payload (``workspace_id``,
+    ``deployment_id``, ``drift_score``, ``drift_status``, ``report_id``) so
+    existing subscribers keep working; the per-feature fields are new.
+    """
+    return {
+        "event": "opened",
+        "workspace_id": alert.workspace_id,
+        "deployment_id": alert.deployment_id,
+        "drift_score": report.drift_score if report is not None else None,
+        "drift_status": report.drift_status if report is not None else None,
+        "alert_id": alert.id,
+        "report_id": alert.drift_report_id,
+        "status": alert.status,
+        "psi_threshold": alert.psi_threshold,
+        "max_psi": alert.max_psi,
+        "breached_features": list(alert.breached_features or []),
+    }
+
+
+def notify_drift_alert(
+    db: Session, alert: DriftAlert, report: DriftReport | None = None
+) -> dict[str, str]:
+    """Fan a new drift alert out to webhooks and (if configured) email.
+
+    Returns the per-channel outcome, also stamped on ``alert.notifications``
+    (the caller commits).
+    """
+    if report is None and alert.drift_report_id:
+        report = db.get(DriftReport, alert.drift_report_id)
+    payload = drift_alert_payload(alert, report)
+    outcome = {
+        "webhook": _fire_webhook("drift.alert", payload),
+        "email": _send_email(db, "drift_alert", payload),
+    }
+    alert.notifications = outcome
+    return outcome
+
+
+def notify_retrain_decision(db: Session, decision: RetrainDecision) -> dict[str, str]:
+    """Announce a settled retrain decision (``retrain.decision`` webhook + email)."""
+    payload = {
+        "workspace_id": decision.workspace_id,
+        "deployment_id": decision.deployment_id,
+        "decision_id": decision.id,
+        "status": decision.status,
+        "run_id": decision.run_id,
+        "primary_metric": decision.primary_metric,
+        "current_value": decision.current_value,
+        "candidate_value": decision.candidate_value,
+        "margin": decision.margin,
+        "margin_type": decision.margin_type,
+        "new_pipeline_id": decision.new_pipeline_id,
+        "reason": decision.reason,
+    }
+    return {
+        "webhook": _fire_webhook("retrain.decision", payload),
+        "email": _send_email(db, "retrain_decision", payload),
+    }
+
+
+# ------------------------------------------------------- per-user switches
 
 DEFAULT_PREFS: dict[str, bool] = {"run_finished": False, "run_failed": True, "drift_alert": False}
 
@@ -92,41 +228,3 @@ def notify_run_finished(run_id: str) -> None:
         mailer.send_async(to, subject, text, page)
     except Exception:  # noqa: BLE001 - never let a notification affect the run
         _log.exception("run notification failed for run %s", run_id)
-
-
-def notify_drift_alert(
-    db: Session, deployment_id: str, drift_score: float, drift_status: str
-) -> None:
-    """Email the deployment's creator about a drift alert, per their switches.
-
-    Parameters
-    ----------
-    db
-        Open session (read only here).
-    deployment_id
-        Deployment that drifted.
-    drift_score, drift_status
-        Aggregate score and bucket (``moderate`` / ``severe``).
-    """
-    if not mailer.email_enabled():
-        return
-    try:
-        dep = db.get(Deployment, deployment_id)
-        if dep is None:
-            return
-        user = _recipient(db, dep.created_by, "drift_alert")
-        if user is None:
-            return
-        base = mailer.web_base_url()
-        link = f"{base}/deployments/{dep.id}" if base else None
-        subject = f"Drift alert ({drift_status}): {dep.endpoint_slug}"
-        lines = [
-            f"Input drift on deployment {dep.endpoint_slug} is {drift_status}.",
-            f"Drift score: {drift_score:.2f} (0 = none, 1 = maximal).",
-        ]
-        text, page = mailer.notification_message(
-            heading=subject, lines=lines, link=link, link_label="View the deployment"
-        )
-        mailer.send_async(user.email, subject, text, page)
-    except Exception:  # noqa: BLE001
-        _log.exception("drift notification failed for deployment %s", deployment_id)

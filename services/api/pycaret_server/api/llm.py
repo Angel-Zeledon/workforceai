@@ -628,7 +628,16 @@ def analyze_drift(
         "window_end": report.window_end.isoformat(),
         "drift_score": report.drift_score,
         "drift_status": report.drift_status,
-        "feature_drift": dict(report.feature_drift_json or {}),
+        # Under-sampled features carry a placeholder score of 0; drop it so
+        # the analyst cannot read "not measured" as "no drift".
+        "feature_drift": {
+            name: (
+                {k: v for k, v in entry.items() if k != "score"}
+                if isinstance(entry, dict) and entry.get("kind") == "insufficient_data"
+                else entry
+            )
+            for name, entry in dict(report.feature_drift_json or {}).items()
+        },
         "prediction_drift": dict(report.prediction_drift_json)
         if report.prediction_drift_json
         else None,

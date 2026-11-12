@@ -413,6 +413,7 @@ def create_deployment(
         endpoint_slug=slug,
         status="active",
         auth_mode=auth_mode,
+        live_since=datetime.now(UTC),
         created_by=user.id,
     )
     db.add(d)
@@ -485,6 +486,7 @@ def create_deployment_from_version(
         endpoint_slug=slug,
         status="active",
         auth_mode=auth_mode,
+        live_since=datetime.now(UTC),
         created_by=user.id,
     )
     db.add(d)
@@ -608,6 +610,8 @@ def rollback_deployment(
         )
 
     d.pipeline_id = target.id
+    # A new model is now serving: drift references restart from here.
+    d.live_since = datetime.now(UTC)
     db.commit()
     db.refresh(d)
     get_registry().evict(d.endpoint_slug)

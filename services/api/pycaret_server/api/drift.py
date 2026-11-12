@@ -26,6 +26,7 @@ SPEC references: § 4.12 (DriftReport schema), § 11.2 (drift monitoring),
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -156,6 +157,15 @@ def create_drift_report(
     db.add(row)
     db.commit()
     db.refresh(row)
+    # Externally computed reports (CI, notebooks) alert on the same
+    # thresholds as scheduled checks. Best-effort: the report is kept.
+    try:
+        from pycaret_server.drift_monitor import evaluate_drift_report
+
+        evaluate_drift_report(db, row)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("drift alert evaluation failed for report %s", row.id)
+        db.rollback()
     return _serialise(row)
 
 

@@ -861,11 +861,15 @@ export interface PatchRoleRequest {
 
 export type DriftStatus = 'none' | 'mild' | 'moderate' | 'severe';
 
-export type DriftKind = 'psi' | 'ks' | 'chi2' | 'missing_rate';
+export type DriftKind = 'psi' | 'ks' | 'chi2' | 'missing_rate' | 'insufficient_data';
 
 export interface FeatureDriftEntry {
   score: number;
   kind: DriftKind;
+  /** Uncapped PSI; null when the feature had too few samples to score. */
+  psi?: number | null;
+  n_reference?: number;
+  n_current?: number;
 }
 
 export interface PredictionDrift {
@@ -898,6 +902,163 @@ export interface DriftReportCreate {
   prediction_drift_json?: PredictionDrift | null;
   sample_size?: number | null;
   baseline_artifact_id?: string | null;
+}
+
+// ───────────────────────────────────── drift alerts + guarded retraining
+
+export interface DriftSettings {
+  deployment_id: string;
+  deployment_label: string;
+  external: boolean;
+  schedule_id: string | null;
+  enabled: boolean;
+  interval_seconds: number | null;
+  cron: string | null;
+  psi_threshold: number;
+  default_psi_threshold: number;
+  feature_thresholds: Record<string, number>;
+  /** Values each side needs before a feature is scored. */
+  min_samples: number;
+  /** Prediction logs after go-live that form the pinned reference window. */
+  reference_rows: number;
+  /** Most recent prediction logs that form the current window. */
+  window_rows: number;
+  resolve_ratio: number;
+  resolve_after: number;
+  live_since: string | null;
+  /** Logs needed since go-live before one-row traffic is scored. */
+  min_rows: number;
+  /** Logged predictions since the model went live. */
+  logs_since_live: number;
+  last_run_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  latest_report_at: string | null;
+  features: { name: string; psi: number | null; insufficient: boolean }[];
+}
+
+export interface DriftSettingsUpdate {
+  enabled: boolean;
+  interval_seconds?: number | null;
+  cron?: string | null;
+  psi_threshold: number;
+  feature_thresholds: Record<string, number>;
+  min_samples: number;
+  reference_rows: number;
+  window_rows: number;
+  resolve_ratio: number;
+  resolve_after: number;
+}
+
+export type DriftAlertStatus = 'open' | 'acknowledged' | 'resolved';
+
+export interface DriftAlert {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  deployment_label: string | null;
+  drift_report_id: string | null;
+  status: DriftAlertStatus;
+  psi_threshold: number;
+  breached_features: { feature: string; psi: number; threshold: number }[];
+  max_psi: number;
+  occurrences: number;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  resolved_at: string | null;
+  notifications: Record<string, string>;
+  created_at: string | null;
+}
+
+export interface DriftAlertList {
+  items: DriftAlert[];
+  total: number;
+}
+
+export interface DriftCheckResult {
+  report: DriftReportRead | null;
+  alert: DriftAlert | null;
+  message: string | null;
+}
+
+export interface PipelineRef {
+  id: string;
+  name: string;
+  version: number;
+}
+
+export interface RetrainSettings {
+  deployment_id: string;
+  schedule_id: string | null;
+  enabled: boolean;
+  interval_seconds: number | null;
+  cron: string | null;
+  pipeline_spec_id: string | null;
+  primary_metric: string | null;
+  effective_primary_metric: string | null;
+  higher_is_better: boolean | null;
+  margin: number;
+  margin_type: 'absolute' | 'relative';
+  timeout_hours: number;
+  current_pipeline: PipelineRef | null;
+  resolved_pipeline_spec: PipelineRef | null;
+  resolved_dataset: { id: string; name: string | null; version: number } | null;
+  current_metrics: Record<string, number>;
+  problems: string[];
+  last_run_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+}
+
+export interface RetrainSettingsUpdate {
+  enabled: boolean;
+  interval_seconds?: number | null;
+  cron?: string | null;
+  pipeline_spec_id?: string | null;
+  primary_metric?: string | null;
+  margin: number;
+  margin_type: 'absolute' | 'relative';
+  timeout_hours: number;
+}
+
+export type RetrainDecisionStatus =
+  | 'pending'
+  | 'deciding'
+  | 'promoted'
+  | 'kept'
+  | 'failed'
+  | 'skipped';
+
+export interface RetrainDecision {
+  id: string;
+  deployment_id: string;
+  schedule_id: string | null;
+  run_id: string | null;
+  status: RetrainDecisionStatus;
+  primary_metric: string | null;
+  higher_is_better: boolean | null;
+  margin: number;
+  margin_type: 'absolute' | 'relative';
+  current_value: number | null;
+  candidate_value: number | null;
+  candidate_trial_id: string | null;
+  candidate_model_id: string | null;
+  previous_pipeline: PipelineRef | null;
+  new_pipeline: PipelineRef | null;
+  pipeline_spec_id: string | null;
+  pipeline_spec_version: number | null;
+  dataset_id: string | null;
+  dataset_version: number | null;
+  reason: string | null;
+  created_at: string | null;
+  decided_at: string | null;
+}
+
+export interface RetrainDecisionList {
+  items: RetrainDecision[];
+  total: number;
 }
 
 // ──────────────────────────────────────────────────────────── audit logs

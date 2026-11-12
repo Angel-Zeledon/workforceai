@@ -16,6 +16,8 @@ import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
+import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
+import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -30,7 +32,9 @@ const STATUS_TONE: Record<string, string> = {
 export function DeploymentDetail() {
   const { deploymentId = '' } = useParams<{ deploymentId: string }>();
   const nav = useNavigate();
-  const [depTab, setDepTab] = useState<'test' | 'versions' | 'predictions' | 'drift'>('test');
+  const [depTab, setDepTab] = useState<
+    'test' | 'versions' | 'predictions' | 'drift' | 'retraining'
+  >('test');
   const qc = useQueryClient();
 
   const deployment = useQuery({
@@ -172,6 +176,7 @@ export function DeploymentDetail() {
                 { value: 'versions', label: 'Versions' },
                 { value: 'predictions', label: 'Predictions' },
                 { value: 'drift', label: 'Drift' },
+                { value: 'retraining', label: 'Retraining' },
               ]}
             >
               {/* Kept mounted (hidden) so the form state survives tab switches. */}
@@ -182,7 +187,13 @@ export function DeploymentDetail() {
                 <DeploymentVersionsCard deploymentId={d.id} currentPipelineId={d.pipeline_id} />
               )}
               {depTab === 'predictions' && <PredictionLogsCard deploymentId={d.id} />}
-              {depTab === 'drift' && <DriftReportsCard deploymentId={d.id} />}
+              {depTab === 'drift' && (
+                <div className="space-y-6">
+                  <DriftAlertsPanel deploymentId={d.id} />
+                  <DriftReportsCard deploymentId={d.id} />
+                </div>
+              )}
+              {depTab === 'retraining' && <RetrainingPanel deploymentId={d.id} />}
             </Tabs>
           </div>
 

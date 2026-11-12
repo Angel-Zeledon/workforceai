@@ -571,6 +571,10 @@ class Deployment(UUIDMixin, TimestampMixin, Base):
     p50_latency_ms: Mapped[float | None] = mapped_column(Float)
     p95_latency_ms: Mapped[float | None] = mapped_column(Float)
     error_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # When the currently served Pipeline went live (create, rollback or a
+    # retrain promotion). Drift checks pin their reference window to the
+    # first prediction logs after this instant; NULL means ``created_at``.
+    live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
@@ -1663,6 +1667,113 @@ class ExternalDeployment(UUIDMixin, TimestampMixin, Base):
     key_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     key_revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_ingest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+
+
+# -----------------------------------------------------------------------------
+# drift alerts + guarded retraining (Studio v2, Task 24)
+# -----------------------------------------------------------------------------
+
+
+class DriftAlert(UUIDMixin, TimestampMixin, Base):
+    """A breach of a deployment's per-feature PSI threshold.
+
+    Thresholds live on the deployment's ``drift_monitor`` ``ScheduledJob``
+    spec (``psi_threshold`` + optional ``feature_thresholds``); the existing
+    ``AlertRule`` table models metric-window rules and keeps no history, so
+    fired drift alerts get their own record here. One row stays ``open`` (or
+    ``acknowledged``) while the breach persists: later breaching checks bump
+    ``occurrences`` instead of creating new rows, so notifications fire once
+    per incident. A clean check resolves it.
+    """
+
+    __tablename__ = "drift_alerts"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    drift_report_id: Mapped[str | None] = mapped_column(
+        ForeignKey("drift_reports.id", ondelete="SET NULL"), index=True
+    )
+    # open | acknowledged | resolved
+    status: Mapped[str] = mapped_column(String(16), default="open", nullable=False, index=True)
+    psi_threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    # [{"feature": str, "psi": float, "threshold": float}], worst first.
+    breached_features: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    max_psi: Mapped[float] = mapped_column(Float, nullable=False)
+    occurrences: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # Consecutive clean checks (every evaluated feature below the resolve
+    # ratio x threshold). The alert resolves once it reaches ``resolve_after``.
+    clean_streak: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_by: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Delivery outcome per channel, e.g. {"webhook": "queued", "email": "not_configured"}.
+    notifications: Mapped[dict | None] = mapped_column(JSON)
+
+
+class RetrainDecision(UUIDMixin, TimestampMixin, Base):
+    """Audit row for one guarded retrain of a deployment.
+
+    Created ``pending`` when the retrain Run is dispatched, then settled to
+    ``promoted`` (a new Pipeline version now backs the deployment), ``kept``
+    (the candidate did not beat the current model by the margin, or a metric
+    was missing) or ``failed`` (the run failed / produced no candidate).
+    ``skipped`` records ticks that did not dispatch (a retrain still in
+    flight, external deployment). ``reason`` always says why.
+    """
+
+    __tablename__ = "retrain_decisions"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    deployment_id: Mapped[str] = mapped_column(
+        ForeignKey("deployments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    schedule_id: Mapped[str | None] = mapped_column(
+        ForeignKey("scheduled_jobs.id", ondelete="SET NULL"), index=True
+    )
+    run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True
+    )
+    # pending | promoted | kept | failed | skipped
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)
+    primary_metric: Mapped[str | None] = mapped_column(String(64))
+    higher_is_better: Mapped[bool | None] = mapped_column(Boolean)
+    margin: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    # absolute | relative
+    margin_type: Mapped[str] = mapped_column(String(16), default="absolute", nullable=False)
+    current_value: Mapped[float | None] = mapped_column(Float)
+    candidate_value: Mapped[float | None] = mapped_column(Float)
+    candidate_trial_id: Mapped[str | None] = mapped_column(
+        ForeignKey("trials.id", ondelete="SET NULL"), index=True
+    )
+    previous_pipeline_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
+    )
+    new_pipeline_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipelines.id", ondelete="SET NULL"), index=True
+    )
+    pipeline_spec_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipeline_specs.id", ondelete="SET NULL"), index=True
+    )
+    pipeline_spec_version: Mapped[int | None] = mapped_column(Integer)
+    dataset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), index=True
+    )
+    dataset_version: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )

@@ -14,7 +14,7 @@ Admin-only writes; member can read.
 Supported event types (v1):
   - ``run.succeeded`` / ``run.failed`` / ``run.cancelled``
   - ``deployment.created`` / ``deployment.deleted`` / ``deployment.rollback``
-  - ``drift.alert``
+  - ``drift.alert`` / ``retrain.decision``
   - ``schedule.failed``
 """
 
@@ -42,6 +42,7 @@ VALID_EVENT_TYPES = {
     "deployment.deleted",
     "deployment.rollback",
     "drift.alert",
+    "retrain.decision",
     "schedule.failed",
 }
 

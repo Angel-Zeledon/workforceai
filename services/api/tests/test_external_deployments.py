@@ -199,6 +199,13 @@ def test_drift_check_runs_on_external_logs(env):
     client, tok, ws = env
     ext = _register(client, tok, ws)
     assert _post(client, ext, [_rec(i) for i in range(120)]).json()["accepted"] == 120
+    # 60 values per side: below the default minimum, which would store nothing.
+    r = client.put(
+        f"/api/v1/deployments/{ext['deployment_id']}/drift-settings",
+        headers=_auth(tok),
+        json={"min_samples": 50},
+    )
+    assert r.status_code == 200, r.text
 
     from pycaret_server.db import get_session
     from pycaret_server.drift_monitor import run_drift_check
