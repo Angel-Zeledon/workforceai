@@ -46,6 +46,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Dialog } from './Dialog';
+import { errorMessage } from '@/api/client';
 import { dataSourcesApi, type DatasetColumn, type DatasetProfile } from '@/api/endpoints';
 
 export interface DatasetExploreModalProps {
@@ -141,7 +142,7 @@ export function DatasetExploreModal({
         )}
         {profile.error && (
           <div className="flex-1 grid place-items-center text-sm text-danger-600">
-            Profile failed: {(profile.error as Error).message}
+            Profile failed: {errorMessage(profile.error)}
           </div>
         )}
         {profile.data && <ExploreBody profile={profile.data} />}

@@ -63,7 +63,7 @@ def _build_url(config: dict[str, Any], secret_value: str | None) -> Any:
         svc = checked_name(service_name, "service name")
         return build_sql_url("oracle+oracledb", **parts, query={"service_name": svc})
     if sid:
-        return build_sql_url("oracle+oracledb", **parts, database=sid)
+        return build_sql_url("oracle+oracledb", **parts, database=checked_name(sid, "SID"))
     raise DatasourceDriverError("oracle config needs 'service_name' or 'sid'")
 
 

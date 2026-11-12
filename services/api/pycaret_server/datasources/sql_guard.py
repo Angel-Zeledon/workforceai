@@ -237,7 +237,11 @@ class _Tok:
     text: str  # upper-cased word / quoted content, or the punctuation char
     depth: int  # paren depth at the token
     follow: str = ""  # next non-blank character after the token ("" at the end)
-    lead: str = ""  # previous non-blank character before the token
+    # The word is a qualified name part: immediately preceded by "." (no blank)
+    # which is itself immediately preceded by an identifier or quoted identifier
+    # token, never by a number ("1. INTO" / "a. INTO" are not qualified).
+    qualified: bool = False
+    end: int = 0  # index just past the token in the query text
 
 
 def _follow(sql: str, j: int) -> str:
@@ -343,7 +347,7 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 )
             end, content = _scan_quoted(sql, i, c, dialect)
             if c != "'":
-                toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end)))
+                toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end), end=end))
             i = end
             continue
         if c == "[" and dialect == "sqlserver":
@@ -355,7 +359,7 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
                 raise _reject("']]' inside a [bracketed identifier] is not allowed.")
             if any(q in content for q in ("'", '"', "[", "`")):
                 raise _reject("Quotes inside a [bracketed identifier] are not allowed.")
-            toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end + 1)))
+            toks.append(_Tok("qident", content.upper(), depth, _follow(sql, end + 1), end=end + 1))
             i = end + 1
             continue
         if c == "(":
@@ -384,11 +388,25 @@ def _lex(sql: str, dialect: str) -> list[_Tok]:
             continue
         m = word_re.match(sql, i)
         if m:
-            k = i - 1
-            while k >= 0 and sql[k] in _WS:
-                k -= 1
-            lead = sql[k] if k >= 0 else ""
-            toks.append(_Tok("word", m.group(0).upper(), depth, _follow(sql, m.end()), lead))
+            # Numbers and string literals add no token, so "the last token ends
+            # right before the period" proves the period follows a name.
+            qualified = (
+                i >= 2
+                and sql[i - 1] == "."
+                and bool(toks)
+                and toks[-1].kind in ("word", "qident")
+                and toks[-1].end == i - 1
+            )
+            toks.append(
+                _Tok(
+                    "word",
+                    m.group(0).upper(),
+                    depth,
+                    _follow(sql, m.end()),
+                    qualified=qualified,
+                    end=m.end(),
+                )
+            )
             i = m.end()
             continue
         if ord(c) < 32 or ord(c) == 127:
@@ -448,16 +466,19 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
         raise _reject("Only SELECT queries (optionally starting with WITH) are allowed.")
 
     extra = _SQLSERVER_FORBIDDEN if dialect == "sqlserver" else frozenset()
-    # On Postgres / Redshift / MySQL a word after a period is always an identifier
-    # (``alias.load``), never a statement keyword; a qualified name that is *called*
-    # (``pg_catalog.set_config(``) is still checked. Elsewhere, quote it.
+    # On Postgres / Redshift / MySQL a word glued to a period that is glued to a
+    # name (``alias.load``, ``"t".load``) is always an identifier, never a statement
+    # keyword; a qualified name that is *called* (``pg_catalog.set_config(``) is
+    # still checked. Not exempt: a period after a number (``1. INTO`` is the number
+    # ``1.`` then INTO) or with blanks around it (MySQL reads ``a. INTO`` as the
+    # keyword INTO). Elsewhere, quote it.
     qualified_ok = dialect in ("postgres", "redshift", "mysql")
     keywords = sorted(
         {
             t.text
             for t in words
             if (t.text in _FORBIDDEN or t.text in extra)
-            and not (qualified_ok and t.lead == "." and t.follow != "(")
+            and not (qualified_ok and t.qualified and t.follow != "(")
         }
     )
 
@@ -472,6 +493,9 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
         return _is_call_or_qualifier(t)
 
     bad = sorted({t.text for t in words if _prefixed_call(t)})
+    # Quoting only helps a bare T-SQL sp_ / xp_ name: calls, qualifiers and
+    # quoted names used as calls are rejected quoted or not.
+    quotable = sorted({t.text for t in words if _prefixed_call(t) and not _is_call_or_qualifier(t)})
     for k, t in enumerate(toks):
         nxt = toks[k + 1] if k + 1 < len(toks) else None
         if t.kind == "qident" and _is_call_or_qualifier(t) and _forbidden_call(t.text):
@@ -494,11 +518,14 @@ def validate_readonly_query(query: str, *, dialect: str) -> str:
             f"quote it, for example {example}."
         )
     if bad:
+        hint = (
+            f" If it is a column name, quote it, for example {_quote_hint(dialect, quotable[0])}."
+            if quotable
+            else ""
+        )
         raise _reject(
             f"The query uses {', '.join(sorted(set(bad)))}, which is not allowed in a "
-            "data-source query (it can change data or reach outside the database). "
-            "If it is a column name, quote it, for example "
-            f"{_quote_hint(dialect, sorted(set(bad))[0])}."
+            "data-source query (it can change data or reach outside the database)." + hint
         )
 
     if dialect == "sqlserver":

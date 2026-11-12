@@ -468,6 +468,16 @@ def test_qualified_keyword_columns_on_postgres_and_mysql() -> None:
     # After a period the word is always an identifier there; calls are still checked.
     assert validate_readonly_query("SELECT a.load, a.export FROM t a", dialect="postgres")
     assert validate_readonly_query("SELECT a.load FROM t a", dialect="mysql")
+    for dialect in ("postgres", "redshift", "mysql"):
+        for q in (
+            "SELECT t.load, t.lo_count FROM t",
+            "SELECT a.export FROM t a",
+            "SELECT db.schema.table FROM db.schema.table",
+            "SELECT t.into FROM t",
+        ):
+            assert validate_readonly_query(q, dialect=dialect)
+    assert validate_readonly_query('SELECT "t".load FROM t', dialect="postgres")
+    assert validate_readonly_query("SELECT `t`.load FROM t", dialect="mysql")
     with pytest.raises(QueryRejectedError):
         validate_readonly_query("SELECT pg_catalog.set_config('a', 'b', true)", dialect="postgres")
     with pytest.raises(QueryRejectedError):
@@ -933,10 +943,15 @@ def _builders() -> list[tuple[str, Any, dict]]:
         ("host", "db.internal/orders?options=-c%20default_transaction_read_only%3Doff"),
         ("host", "db.internal options=-cdefault_transaction_read_only=off"),
         ("host", "evil@db.internal"),
-        ("database", "orders?charset=sjis"),
-        ("database", "orders options=-cdefault_transaction_read_only=off"),
-        ("database", "host=evil dbname=orders"),
-        ("database", "orders;Encrypt=no"),
+        ("host", "fe80::1%eth0"),
+        ("host", "[fe80::1%eth0]"),
+        ("host", "[::1"),
+        ("host", "::1]"),
+        ("host", "[db.internal]"),
+        ("host", ":::"),
+        ("database", "orders\x00x"),
+        ("database", "orders\nx"),
+        ("database", " "),
         ("service_name", "ORCL?x=y"),
         ("sid", "ORCL/x"),
         ("port", "1234?charset=sjis"),
@@ -973,3 +988,121 @@ def test_sqlserver_odbc_driver_name_is_validated() -> None:
     cfg = {"database": "orders", "driver": "ODBC Driver 18 for SQL Server};Encrypt=no;{x"}
     with pytest.raises(DatasourceDriverError):
         mssql_driver._build_url(cfg, "pw")
+
+
+# ------------------------------- qualified-keyword exemption (fix round 4)
+
+# A period after a NUMBER is a decimal point ("1." is a number), and MySQL reads
+# "a. INTO" (blank after the period) as the keyword INTO: neither is a qualifier.
+NOT_QUALIFIED = [
+    "SELECT 1. INTO OUTFILE '/tmp/x'",
+    "SELECT a FROM t WHERE a=1. INTO @v",
+    "SELECT a FROM t WHERE a=1. LOCK IN SHARE MODE",
+    "SELECT a. INTO OUTFILE '/tmp/x' FROM t a",
+    "SELECT 1. INTO newt",
+    "SELECT a .INTO newt FROM t a",
+    "SELECT a . INTO newt FROM t a",
+    "SELECT 1.5. INTO newt",
+    "SELECT 'x'.INTO newt",
+    "SELECT .5 .INTO newt",
+    "SELECT a FROM t WHERE a=1.e5 INTO @v",
+    "SELECT (a).INTO newt FROM t a",
+    "SELECT * .INTO newt FROM t",
+    "SELECT t.*.INTO newt FROM t",
+]
+
+
+@pytest.mark.parametrize("dialect", sorted(sql_guard.SQL_DIALECTS))
+@pytest.mark.parametrize("query", NOT_QUALIFIED)
+def test_keyword_after_a_number_or_a_spaced_period_is_rejected(dialect: str, query: str) -> None:
+    if dialect not in ("mysql", "bigquery") and "`" in query:
+        pytest.skip("backticks")
+    with pytest.raises(QueryRejectedError):
+        validate_readonly_query(query, dialect=dialect)
+
+
+def test_qualified_keyword_that_is_called_is_still_rejected() -> None:
+    for dialect in ("postgres", "redshift", "mysql"):
+        with pytest.raises(QueryRejectedError):
+            validate_readonly_query("SELECT t.load(1) FROM t", dialect=dialect)
+
+
+def test_quote_hint_only_when_quoting_would_help() -> None:
+    # Quoted names used as calls / qualifiers are rejected quoted or not: no hint.
+    for q in ("SELECT \"lo_import\"('/etc/passwd')", 'SELECT "pg_catalog"."set_config"(1)'):
+        with pytest.raises(QueryRejectedError) as ei:
+            validate_readonly_query(q, dialect="postgres")
+        assert "quote it" not in str(ei.value)
+    with pytest.raises(QueryRejectedError) as ei:
+        validate_readonly_query("SELECT lo_export(1, '/tmp/x')", dialect="postgres")
+    assert "quote it" not in str(ei.value)
+    # A bare T-SQL procedure name used as a column: quoting does help.
+    with pytest.raises(QueryRejectedError, match=r"quote it, for example \[sp_x\]"):
+        validate_readonly_query("SELECT sp_x FROM t", dialect="sqlserver")
+
+
+# --------------------------------------------- hosts and names (fix round 4)
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("::1", "::1"),
+        ("[::1]", "::1"),
+        ("2001:DB8::10", "2001:db8::10"),
+        ("[2001:db8::10]", "2001:db8::10"),
+        ("::ffff:10.0.0.1", "::ffff:a00:1"),
+        ("db.internal", "db.internal"),
+        ("10.0.0.5", "10.0.0.5"),
+    ],
+)
+def test_ipv6_hosts_are_accepted_bare(host: str, expected: str) -> None:
+    for kind, build, cfg in _builders():
+        url = build({**cfg, "host": host}, "pw")
+        assert url.host == expected, kind
+        args, kwargs = _driver_args(url)
+        if kind == "postgres" or kind == "mysql":
+            assert kwargs["host"] == expected
+        if kind == "sqlserver":
+            assert f"Server={expected},1234;" in args[0]
+
+
+def _driver_args(url: Any) -> tuple[Any, dict]:
+    """What SQLAlchemy hands the DBAPI ``connect`` (no DBAPI import needed)."""
+    if url.drivername.startswith("oracle"):
+        return (), {}
+    return url.get_dialect()().create_connect_args(url)
+
+
+@pytest.mark.parametrize("database", ["my db", "Ventas Año", "my-db", "analytics.prod", "a;b"])
+def test_database_names_with_spaces_and_unicode_are_accepted(database: str) -> None:
+    for kind, build, cfg in _builders():
+        if "database" not in cfg:
+            continue
+        url = build({**cfg, "database": database}, "pw")
+        assert url.database == database, kind
+
+
+def test_hostile_database_names_stay_inert() -> None:
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+    from pycaret_server.datasources import mssql_driver, mysql_driver, postgres_driver
+
+    base = {"host": "db.internal", "port": 1234, "user": "app"}
+    evil_pg = "x options=-csearch_path=evil"
+    _, kw = _driver_args(postgres_driver._build_url({**base, "database": evil_pg}, "pw"))
+    conninfo = make_conninfo("", **kw)
+    assert "dbname='x options=-csearch_path=evil'" in conninfo
+    parsed = conninfo_to_dict(conninfo)
+    assert parsed["dbname"] == evil_pg and "options" not in parsed
+
+    evil_odbc = "db;Encrypt=no"
+    args, _ = _driver_args(mssql_driver._build_url({**base, "database": evil_odbc}, "pw"))
+    assert "Database={db;Encrypt=no};" in args[0]
+    assert args[0].count("Encrypt=") == 2  # the braced name + the real option
+    assert "Encrypt=yes" in args[0]
+    args, _ = _driver_args(mssql_driver._build_url({**base, "database": "{x}"}, "pw"))
+    assert "Database={{x}}};" in args[0]
+
+    _, kw = _driver_args(mysql_driver._build_url({**base, "database": "x?charset=sjis"}, "pw"))
+    assert kw["database"] == "x?charset=sjis" and "charset" not in kw

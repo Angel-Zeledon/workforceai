@@ -9,6 +9,7 @@ fourth copy.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any
 from urllib.parse import quote_plus
@@ -25,28 +26,60 @@ def quote_userinfo(value: str | None) -> str | None:
     return quote_plus(value)
 
 
-# Hostnames, IPv4 and bracketed IPv6 only: nothing that could carry a query
-# string (``?charset=sjis``), a path or extra connection options.
-_HOST_OK = re.compile(r"[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\]")
-# Database / service / SID names: no URL, conninfo (``options=``, spaces) or
-# ODBC (``;``, ``{}``) syntax characters.
+# Hostnames and IPv4 only (IPv6 is checked with ``ipaddress``): nothing that
+# could carry a query string (``?charset=sjis``), a path or connection options.
+_HOSTNAME_OK = re.compile(r"[A-Za-z0-9._-]+")
+# Oracle service names / SIDs end up inside a TNS descriptor
+# ``(CONNECT_DATA=(SERVICE_NAME=...))``: no descriptor syntax characters.
 _NAME_OK = re.compile(r"[A-Za-z0-9_.$#-]+")
 _ODBC_DRIVER_OK = re.compile(r"[A-Za-z0-9 ._()+-]+")
+_HOST_ERROR = (
+    "The host must be a plain hostname or an IPv4 / IPv6 address "
+    "(IPv6 zone ids such as %eth0 are not supported)."
+)
 
 
 def checked_host(value: Any) -> str:
+    """A hostname, IPv4 address or IPv6 address (brackets optional, stripped).
+
+    IPv6 is returned bare (``::1``): every driver takes the address as its
+    own argument, so URL brackets would reach it as part of the name. Zone
+    ids (``fe80::1%eth0``) are rejected: the text after ``%`` is free-form.
+    """
     host = str(value)
-    if not _HOST_OK.fullmatch(host):
-        raise DatasourceDriverError(
-            "The host must be a plain hostname or IP address (letters, digits, '.', '-')."
-        )
-    return host
+    if _HOSTNAME_OK.fullmatch(host):
+        return host
+    bare = host[1:-1] if host.startswith("[") and host.endswith("]") else host
+    if ":" not in bare or "%" in bare:
+        raise DatasourceDriverError(_HOST_ERROR)
+    try:
+        return str(ipaddress.IPv6Address(bare))
+    except ValueError as exc:
+        raise DatasourceDriverError(_HOST_ERROR) from exc
 
 
 def checked_name(value: Any, what: str) -> str:
+    """Strict check for Oracle service names / SIDs (TNS descriptor text)."""
     name = str(value)
     if not _NAME_OK.fullmatch(name):
         raise DatasourceDriverError(f"The {what} may only contain letters, digits and _ . $ # -.")
+    return name
+
+
+def checked_database(value: Any) -> str:
+    """A database name: anything printable.
+
+    The name is passed to the driver as its own argument (``URL.create``):
+    psycopg quotes it in the conninfo string, pyodbc wraps it in braces when
+    it holds ``;`` and pymysql sends it in the handshake, so spaces, ``;``,
+    ``=`` or non-ASCII letters cannot add options. Only NUL and control
+    characters (which some drivers truncate at or mangle) are refused.
+    """
+    name = str(value)
+    if not name.strip() or any(ord(ch) < 32 or 127 <= ord(ch) < 160 for ch in name):
+        raise DatasourceDriverError(
+            "The database name must not be blank or contain control characters."
+        )
     return name
 
 
@@ -92,7 +125,7 @@ def build_sql_url(
         password=password or None,
         host=checked_host(host),
         port=checked_port(port),
-        database=checked_name(database, "database name") if database else None,
+        database=checked_database(database) if database else None,
         query=query or {},
     )
 
