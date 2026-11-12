@@ -232,6 +232,17 @@ class RunOrchestrator:
             self._futures.setdefault(job_id, fut)
         return fut
 
+    def submit_job(self, job_id: str, fn: Any) -> Future:
+        """Submit ``fn(job_id)`` for any other Job kind (e.g. ``ensemble``).
+
+        Tracked under ``job_id`` like a Trial-Job so ``wait_for`` and
+        shutdown see it.
+        """
+        fut = self._executor.submit(fn, job_id)
+        with self._lock:
+            self._futures.setdefault(job_id, fut)
+        return fut
+
     def cancel(self, run_id: str) -> bool:
         """Signal cooperative cancellation. Returns True if a worker was notified.
 
@@ -273,7 +284,9 @@ class RunOrchestrator:
 
         with get_session() as s:
             job_ids = list(
-                s.scalars(select(Job.id).where(Job.run_id == run_id, Job.kind == "trial")).all()
+                s.scalars(
+                    select(Job.id).where(Job.run_id == run_id, Job.kind.in_(("trial", "ensemble")))
+                ).all()
             )
         for jid in job_ids:
             with self._lock:
