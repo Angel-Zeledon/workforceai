@@ -39,12 +39,16 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.drift_monitor import (
+    BASELINE_ROWS,
+    DEFAULT_MIN_SAMPLES,
     DEFAULT_PSI_THRESHOLD,
+    DEFAULT_RESOLVE_AFTER,
+    DEFAULT_RESOLVE_RATIO,
     MIN_ROWS_FOR_CHECK,
+    drift_config,
     drift_schedule_for,
     feature_psi,
     run_drift_check,
-    thresholds_from_spec,
 )
 from pycaret_server.scheduler import schedule_job
 
@@ -52,6 +56,7 @@ router = APIRouter(tags=["drift-alerts"])
 
 DEFAULT_INTERVAL_SECONDS = 3600
 _ALERT_STATUSES = {"open", "acknowledged", "resolved"}
+_READ_ONLY_ROLES = {"viewer", "service_account"}
 
 
 class DriftSettingsUpdate(BaseModel):
@@ -60,6 +65,27 @@ class DriftSettingsUpdate(BaseModel):
     cron: str | None = None
     psi_threshold: float = Field(default=DEFAULT_PSI_THRESHOLD, gt=0)
     feature_thresholds: dict[str, float] = Field(default_factory=dict)
+    min_samples: int = Field(
+        default=DEFAULT_MIN_SAMPLES,
+        ge=1,
+        description="Values each side needs before a feature is scored.",
+    )
+    reference_rows: int = Field(
+        default=BASELINE_ROWS,
+        ge=1,
+        description="Prediction logs after go-live that form the pinned reference window.",
+    )
+    resolve_ratio: float = Field(
+        default=DEFAULT_RESOLVE_RATIO,
+        gt=0,
+        le=1,
+        description="A check is clean when every PSI is below ratio x threshold.",
+    )
+    resolve_after: int = Field(
+        default=DEFAULT_RESOLVE_AFTER,
+        ge=1,
+        description="Consecutive clean checks that resolve an open alert.",
+    )
 
 
 def _deployment(db: Session, deployment_id: str) -> Deployment:
@@ -106,7 +132,7 @@ def serialise_alert(a: DriftAlert, label: str | None = None) -> dict[str, Any]:
 
 
 def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) -> dict[str, Any]:
-    default, overrides = thresholds_from_spec(sched.spec if sched else None)
+    cfg = drift_config(sched.spec if sched else None)
     latest = db.scalars(
         select(DriftReport)
         .where(DriftReport.deployment_id == dep.id)
@@ -116,7 +142,14 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
     features = []
     if latest is not None:
         for name, entry in sorted(dict(latest.feature_drift_json or {}).items()):
-            features.append({"name": name, "psi": feature_psi(entry)})
+            features.append(
+                {
+                    "name": name,
+                    "psi": feature_psi(entry),
+                    "insufficient": isinstance(entry, dict)
+                    and entry.get("kind") == "insufficient_data",
+                }
+            )
     schedule = dict(sched.schedule or {}) if sched else {}
     return {
         "deployment_id": dep.id,
@@ -126,9 +159,14 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
         "enabled": bool(sched.enabled) if sched else False,
         "interval_seconds": schedule.get("interval_seconds"),
         "cron": schedule.get("cron"),
-        "psi_threshold": default,
+        "psi_threshold": cfg.psi_threshold,
         "default_psi_threshold": DEFAULT_PSI_THRESHOLD,
-        "feature_thresholds": overrides,
+        "feature_thresholds": dict(cfg.feature_thresholds),
+        "min_samples": cfg.min_samples,
+        "reference_rows": cfg.reference_rows,
+        "resolve_ratio": cfg.resolve_ratio,
+        "resolve_after": cfg.resolve_after,
+        "live_since": _iso(dep.live_since or dep.created_at),
         "min_rows": MIN_ROWS_FOR_CHECK * 2,
         "last_run_at": _iso(sched.last_run_at) if sched else None,
         "last_status": sched.last_status if sched else None,
@@ -169,6 +207,10 @@ def put_drift_settings(
         "feature_thresholds": {
             k.strip(): v for k, v in payload.feature_thresholds.items() if k.strip()
         },
+        "min_samples": payload.min_samples,
+        "reference_rows": payload.reference_rows,
+        "resolve_ratio": payload.resolve_ratio,
+        "resolve_after": payload.resolve_after,
     }
     validate_spec("drift_monitor", spec)
 
@@ -216,7 +258,10 @@ def check_drift_now(
         "alert": serialise_alert(open_alert, _label(db, dep)) if open_alert else None,
         "message": None
         if report
-        else f"Not enough logged predictions yet (need {MIN_ROWS_FOR_CHECK * 2}).",
+        else (
+            "Not enough logged predictions since this model went live "
+            f"(need {MIN_ROWS_FOR_CHECK * 2})."
+        ),
     }
 
 
@@ -302,7 +347,9 @@ def acknowledge_alert(
     alert = db.get(DriftAlert, alert_id)
     if alert is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "drift alert not found")
-    _require_access(user, db, alert.workspace_id)
+    member = _require_access(user, db, alert.workspace_id)
+    if member is not None and member.role in _READ_ONLY_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "read-only role cannot acknowledge alerts")
     if alert.status == "resolved":
         raise HTTPException(status.HTTP_409_CONFLICT, "alert is already resolved")
     if alert.status == "open":

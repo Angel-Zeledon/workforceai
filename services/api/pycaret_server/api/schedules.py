@@ -16,10 +16,14 @@ Two ``kind`` values supported in v1:
                           run-creation params (data_source_id, plan, model_id)
   * ``"deployment_retrain"`` — schedule.target_id = deployment_id; spec
                           carries ``{pipeline_spec_id?, primary_metric?,
-                          margin, margin_type}`` (guarded promotion)
+                          margin, margin_type, timeout_hours?}`` (guarded
+                          promotion; a ``relative`` margin is a fraction of
+                          the current value, 0.05 = 5%)
 
-``drift_monitor`` specs may carry ``{psi_threshold, feature_thresholds}``
-(per-feature PSI alert thresholds; default 0.2).
+``drift_monitor`` specs may carry ``{psi_threshold, feature_thresholds,
+min_samples, reference_rows, resolve_ratio, resolve_after}`` (per-feature
+PSI alert thresholds, default 0.2; see ``drift_monitor.DriftConfig``).
+At most one ``drift_monitor`` / ``deployment_retrain`` row per deployment.
 
 Admin-only writes; any workspace member can read.
 """
@@ -191,6 +195,19 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
                 )
             for name, value in overrides.items():
                 _positive_number(value, f"spec.feature_thresholds.{name}")
+        for key in ("min_samples", "reference_rows", "resolve_after"):
+            if key in spec:
+                value = spec[key]
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise HTTPException(
+                        status.HTTP_400_BAD_REQUEST, f"spec.{key} must be an integer >= 1"
+                    )
+        if "resolve_ratio" in spec:
+            ratio = _positive_number(spec["resolve_ratio"], "spec.resolve_ratio")
+            if ratio > 1:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.resolve_ratio must be in (0, 1]"
+                )
     elif kind == "deployment_retrain":
         if "margin" in spec:
             margin = spec["margin"]
@@ -203,6 +220,14 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
                 status.HTTP_400_BAD_REQUEST,
                 "spec.margin_type must be 'absolute' or 'relative'",
             )
+        if spec.get("margin_type") == "relative" and float(spec.get("margin") or 0) > 1:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "a relative spec.margin is a fraction of the current value (0.05 = 5%); "
+                "it must be <= 1",
+            )
+        if "timeout_hours" in spec:
+            _positive_number(spec["timeout_hours"], "spec.timeout_hours")
         for key in ("primary_metric", "pipeline_spec_id"):
             if spec.get(key) is not None and not isinstance(spec[key], str):
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, f"spec.{key} must be a string")
@@ -271,6 +296,20 @@ def create_schedule(
     _validate_target(db, payload.kind, payload.target_id, workspace_id)
     _validate_schedule(payload.schedule)
     validate_spec(payload.kind, payload.spec)
+    if payload.kind in ("drift_monitor", "deployment_retrain"):
+        # One per deployment: its spec carries the deployment's thresholds /
+        # retrain policy, so a second row would silently be ignored.
+        dup = db.scalar(
+            select(ScheduledJob.id).where(
+                ScheduledJob.kind == payload.kind,
+                ScheduledJob.target_id == payload.target_id,
+            )
+        )
+        if dup:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"deployment already has a {payload.kind} schedule ({dup}); update it instead",
+            )
 
     row = ScheduledJob(
         workspace_id=workspace_id,

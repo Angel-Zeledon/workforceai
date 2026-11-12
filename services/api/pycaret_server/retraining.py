@@ -25,7 +25,7 @@ failures, is a ``RetrainDecision`` row with a human-readable ``reason``.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
@@ -50,10 +50,33 @@ _log = logging.getLogger(__name__)
 
 TRIGGERED_BY = "retrain_schedule"
 TERMINAL_RUN_STATUSES = ("succeeded", "failed", "cancelled")
-LOWER_IS_BETTER = {"mae", "mse", "rmse", "rmsle", "mape", "log loss", "logloss", "tt (sec)"}
+# Fallback direction for metrics the engine catalogue cannot describe (task
+# extras not installed, custom metrics) or describes wrongly (the engine's
+# Davies-Bouldin container claims greater_is_better). Lower is better.
+KNOWN_LOWER_IS_BETTER = {
+    "mae",
+    "mse",
+    "rmse",
+    "rmsle",
+    "mape",
+    "smape",
+    "mase",
+    "rmsse",
+    "medae",
+    "log loss",
+    "logloss",
+    "davies-bouldin",
+    "tt (sec)",
+}
 # Default primary metric: first of these the current model reports.
 PREFERRED_METRICS = ("Accuracy", "AUC", "F1", "R2", "MAE", "RMSE", "MSE")
 MARGIN_TYPES = ("absolute", "relative")
+DEFAULT_TIMEOUT_HOURS = 6.0
+# A ``deciding`` row older than this crashed mid-decision.
+DECIDING_STALE_AFTER = timedelta(hours=1)
+# A ``pending`` row is committed before its run is dispatched; give that
+# window a grace period before treating a missing run as orphaned.
+DISPATCH_GRACE = timedelta(minutes=5)
 
 
 # ----------------------------------------------------------------- config
@@ -70,17 +93,66 @@ def retrain_config(spec: dict[str, Any] | None) -> dict[str, Any]:
     if margin_type not in MARGIN_TYPES:
         margin_type = "absolute"
     metric = spec.get("primary_metric")
+    try:
+        timeout = float(spec.get("timeout_hours", DEFAULT_TIMEOUT_HOURS))
+    except (TypeError, ValueError):
+        timeout = DEFAULT_TIMEOUT_HOURS
     return {
         "pipeline_spec_id": spec.get("pipeline_spec_id") or None,
         "primary_metric": str(metric) if metric else None,
         "margin": max(0.0, margin),
         "margin_type": margin_type,
+        "timeout_hours": timeout if timeout > 0 else DEFAULT_TIMEOUT_HOURS,
     }
 
 
-def higher_is_better(metric: str) -> bool:
-    """Metric direction: errors (RMSE, MAE, ...) are lower-is-better."""
-    return metric.strip().lower() not in LOWER_IS_BETTER
+def engine_metric_directions(task: str | None) -> dict[str, bool]:
+    """``{metric display name: greater_is_better}`` from the engine catalogue.
+
+    Empty when the task is unknown or its metric containers cannot be loaded
+    (e.g. time-series extras not installed).
+    """
+    if not task:
+        return {}
+    try:
+        from pycaret.api.catalogue import metric_cards
+        from pycaret.core.tasks import TaskType
+
+        return {c.id: bool(c.greater_is_better) for c in metric_cards(TaskType(task))}
+    except Exception:  # noqa: BLE001 — direction falls back to the known set
+        _log.debug("metric catalogue unavailable for task %r", task, exc_info=True)
+        return {}
+
+
+def higher_is_better(metric: str, task: str | None = None) -> bool:
+    """Metric direction, from the engine's metric containers when possible.
+
+    A metric in ``KNOWN_LOWER_IS_BETTER`` is always lower-is-better (that set
+    only grows the engine's answer, it never flips a lower-is-better metric).
+    """
+    name = metric.strip()
+    if name.lower() in KNOWN_LOWER_IS_BETTER:
+        return False
+    directions = engine_metric_directions(task)
+    for key, greater in directions.items():
+        if key.lower() == name.lower():
+            return greater
+    return True
+
+
+def deployment_task(db: Session, dep: Deployment) -> str | None:
+    """Engine task of the model behind ``dep`` (via its run's experiment)."""
+    run_id: str | None = None
+    pipe = current_pipeline(db, dep)
+    if pipe is not None and pipe.origin_run_id:
+        run_id = pipe.origin_run_id
+    run_id = run_id or dep.run_id
+    run = db.get(Run, run_id) if run_id else None
+    exp = db.get(Experiment, run.experiment_id) if run is not None else None
+    if exp is None and pipe is not None and pipe.pipeline_spec_id:
+        spec = db.get(PipelineSpec, pipe.pipeline_spec_id)
+        exp = db.get(Experiment, spec.experiment_id) if spec is not None else None
+    return exp.task if exp is not None else None
 
 
 def _numeric(value: Any) -> float | None:
@@ -216,7 +288,9 @@ def start_retrain(db: Session, schedule: ScheduledJob) -> RetrainDecision:
             status=status,
             primary_metric=cfg["primary_metric"],
             higher_is_better=(
-                higher_is_better(cfg["primary_metric"]) if cfg["primary_metric"] else None
+                higher_is_better(cfg["primary_metric"], deployment_task(db, dep))
+                if cfg["primary_metric"]
+                else None
             ),
             margin=cfg["margin"],
             margin_type=cfg["margin_type"],
@@ -234,8 +308,9 @@ def start_retrain(db: Session, schedule: ScheduledJob) -> RetrainDecision:
         )
     ).all()
     for row in pending:
-        finalize_retrain_decision(db, row)
-    in_flight = [r for r in pending if r.status == "pending"]
+        if not finalize_retrain_decision(db, row):
+            expire_stale_decision(db, row, timeout_hours=cfg["timeout_hours"])
+    in_flight = [r for r in pending if r.status in ("pending", "deciding")]
     if in_flight:
         return _settle(
             db,
@@ -328,6 +403,53 @@ def _dispatch(
     )
 
 
+def _aware(dt: datetime | None) -> datetime | None:
+    """SQLite hands datetimes back naive; they are stored as UTC."""
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def expire_stale_decision(db: Session, decision: RetrainDecision, *, timeout_hours: float) -> bool:
+    """Settle an in-flight decision that can no longer finish on its own.
+
+    ``pending`` older than ``timeout_hours`` (the run never reached a terminal
+    state, e.g. the server restarted mid-training) and ``deciding`` older than
+    ``DECIDING_STALE_AFTER`` (crashed mid-decision) become ``failed`` so the
+    schedule keeps working. Returns True when the row was settled.
+    """
+    db.refresh(decision)
+    now = _now()
+    if decision.status == "pending":
+        started = _aware(decision.created_at)
+        if started is None or now - started < timedelta(hours=timeout_hours):
+            return False
+        reason = (
+            f"Timed out: the retrain run did not finish within {timeout_hours:g} h; "
+            "kept the current model."
+        )
+    elif decision.status == "deciding":
+        touched = _aware(decision.updated_at) or _aware(decision.created_at)
+        if touched is None or now - touched < DECIDING_STALE_AFTER:
+            return False
+        reason = (
+            "Timed out while deciding (the server stopped mid-decision); kept the current model."
+        )
+    else:
+        return False
+    claimed = db.execute(
+        update(RetrainDecision)
+        .where(RetrainDecision.id == decision.id, RetrainDecision.status == decision.status)
+        .values(status="deciding")
+    ).rowcount
+    db.commit()
+    if not claimed:
+        return False
+    db.refresh(decision)
+    _settle(db, decision, "failed", reason)
+    return True
+
+
 def finalize_retrain_decision(db: Session, decision: RetrainDecision) -> bool:
     """Settle ``decision`` if its run is terminal. Returns True once settled.
 
@@ -342,6 +464,10 @@ def finalize_retrain_decision(db: Session, decision: RetrainDecision) -> bool:
         db.refresh(run)
     if run is not None and run.status not in TERMINAL_RUN_STATUSES:
         return False
+    if run is None and decision.run_id is None:
+        created = _aware(decision.created_at)
+        if created is not None and _now() - created < DISPATCH_GRACE:
+            return False  # still being dispatched by another tick
     claimed = db.execute(
         update(RetrainDecision)
         .where(RetrainDecision.id == decision.id, RetrainDecision.status == "pending")
@@ -388,6 +514,8 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
         return
 
     current = current_model_metrics(db, dep)
+    experiment = db.get(Experiment, run.experiment_id)
+    task = experiment.task if experiment is not None else None
     metric = pick_primary_metric(decision.primary_metric, current)
     if metric is None:
         _settle(
@@ -398,7 +526,7 @@ def _decide(db: Session, decision: RetrainDecision, run: Run | None) -> None:
             "compared; kept the current model.",
         )
         return
-    hib = higher_is_better(metric)
+    hib = higher_is_better(metric, task)
     decision.primary_metric = metric
     decision.higher_is_better = hib
     cur = _numeric((current or {}).get(metric))
@@ -488,10 +616,15 @@ def _promote(
     db.flush()
     trial.fitted_pipeline_id = pipe.id
 
+    decision.previous_pipeline_id = prev.id
     rmv_id: str | None = None
     if dep.registered_model_id:
         rm = db.get(RegisteredModel, dep.registered_model_id)
         if rm is not None:
+            # Only move the registry's "current" pointer (used by the
+            # /inference alias route) when this deployment was serving it;
+            # a canary or second-region deployment must not take it over.
+            was_current = rm.current_version_id in (None, dep.registered_model_version_id)
             rmv = RegisteredModelVersion(
                 registered_model_id=rm.id,
                 version=version,
@@ -509,7 +642,8 @@ def _promote(
             )
             db.add(rmv)
             db.flush()
-            rm.current_version_id = rmv.id
+            if was_current:
+                rm.current_version_id = rmv.id
             rmv_id = rmv.id
 
     dep.pipeline_id = pipe.id
@@ -517,8 +651,24 @@ def _promote(
     dep.run_id = run.id
     if rmv_id:
         dep.registered_model_version_id = rmv_id
+    dep.live_since = _now()
     decision.new_pipeline_id = pipe.id
     db.commit()
+    try:
+        from pycaret_server.api.connections import record_lineage
+
+        record_lineage(
+            db,
+            workspace_id=dep.workspace_id,
+            source_kind="run",
+            source_id=run.id,
+            target_kind="registered_model_version" if rmv_id else "pipeline",
+            target_id=rmv_id or pipe.id,
+            relation="produced",
+            metadata={"trial_id": trial.id, "version": version, "retrain_decision": decision.id},
+        )
+    except Exception:  # noqa: BLE001 — lineage is decorative here
+        _log.debug("lineage record failed for retrain %s", decision.id, exc_info=True)
     try:
         from pycaret_server.serving import get_registry
 

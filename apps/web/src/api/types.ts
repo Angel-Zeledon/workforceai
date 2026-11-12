@@ -816,11 +816,15 @@ export interface PatchRoleRequest {
 
 export type DriftStatus = 'none' | 'mild' | 'moderate' | 'severe';
 
-export type DriftKind = 'psi' | 'ks' | 'chi2' | 'missing_rate';
+export type DriftKind = 'psi' | 'ks' | 'chi2' | 'missing_rate' | 'insufficient_data';
 
 export interface FeatureDriftEntry {
   score: number;
   kind: DriftKind;
+  /** Uncapped PSI; null when the feature had too few samples to score. */
+  psi?: number | null;
+  n_reference?: number;
+  n_current?: number;
 }
 
 export interface PredictionDrift {
@@ -868,12 +872,19 @@ export interface DriftSettings {
   psi_threshold: number;
   default_psi_threshold: number;
   feature_thresholds: Record<string, number>;
+  /** Values each side needs before a feature is scored. */
+  min_samples: number;
+  /** Prediction logs after go-live that form the pinned reference window. */
+  reference_rows: number;
+  resolve_ratio: number;
+  resolve_after: number;
+  live_since: string | null;
   min_rows: number;
   last_run_at: string | null;
   last_status: string | null;
   last_error: string | null;
   latest_report_at: string | null;
-  features: { name: string; psi: number | null }[];
+  features: { name: string; psi: number | null; insufficient: boolean }[];
 }
 
 export interface DriftSettingsUpdate {
@@ -882,6 +893,10 @@ export interface DriftSettingsUpdate {
   cron?: string | null;
   psi_threshold: number;
   feature_thresholds: Record<string, number>;
+  min_samples: number;
+  reference_rows: number;
+  resolve_ratio: number;
+  resolve_after: number;
 }
 
 export type DriftAlertStatus = 'open' | 'acknowledged' | 'resolved';
@@ -935,6 +950,7 @@ export interface RetrainSettings {
   higher_is_better: boolean | null;
   margin: number;
   margin_type: 'absolute' | 'relative';
+  timeout_hours: number;
   current_pipeline: PipelineRef | null;
   resolved_pipeline_spec: PipelineRef | null;
   resolved_dataset: { id: string; name: string | null; version: number } | null;
@@ -953,6 +969,7 @@ export interface RetrainSettingsUpdate {
   primary_metric?: string | null;
   margin: number;
   margin_type: 'absolute' | 'relative';
+  timeout_hours: number;
 }
 
 export type RetrainDecisionStatus =

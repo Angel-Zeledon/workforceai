@@ -40,12 +40,17 @@ const SETTINGS: DriftSettings = {
   psi_threshold: 0.2,
   default_psi_threshold: 0.2,
   feature_thresholds: {},
+  min_samples: 200,
+  reference_rows: 200,
+  resolve_ratio: 0.8,
+  resolve_after: 2,
+  live_since: '2026-11-01T00:00:00Z',
   min_rows: 100,
   last_run_at: null,
   last_status: null,
   last_error: null,
   latest_report_at: null,
-  features: [{ name: 'age', psi: 0.4 }],
+  features: [{ name: 'age', psi: 0.4, insufficient: false }],
 };
 
 const ALERT: DriftAlert = {
@@ -96,6 +101,10 @@ describe('<DriftAlertsPanel>', () => {
         enabled: true,
         psi_threshold: 0.25,
         feature_thresholds: { age: 0.5 },
+        min_samples: 200,
+        reference_rows: 200,
+        resolve_ratio: 0.8,
+        resolve_after: 2,
         interval_seconds: 6 * 3600,
       }),
     );
@@ -146,6 +155,39 @@ describe('<DriftAlertList>', () => {
     await user.click(within(row).getByRole('button', { name: /acknowledge/i }));
     await waitFor(() => expect(ackMock).toHaveBeenCalledWith('a-1'));
     expect(listWsMock).toHaveBeenCalledWith('w-1', { status: undefined, limit: 20, offset: 0 });
+  });
+
+  it('steps back a page when acknowledging the last alert on the last page', async () => {
+    const firstPage = Array.from({ length: 20 }, (_, i) => ({ ...ALERT, id: `a-${i + 10}` }));
+    const last = { ...ALERT, id: 'a-last', deployment_label: 'last-one' };
+    let acked = false;
+    listWsMock.mockImplementation((_id: string, params: { offset: number }) => {
+      if (acked) {
+        // One fewer open alert: page 2 no longer exists.
+        return Promise.resolve({ items: params.offset === 0 ? firstPage : [], total: 20 });
+      }
+      return Promise.resolve({ items: params.offset === 0 ? firstPage : [last], total: 21 });
+    });
+    ackMock.mockImplementation(() => {
+      acked = true;
+      return Promise.resolve({ ...last, status: 'acknowledged' });
+    });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertList workspaceId="w-1" />));
+    await screen.findAllByText('prod-eu');
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    const row = (await screen.findByText('last-one')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: /acknowledge/i }));
+
+    await waitFor(() =>
+      expect(listWsMock).toHaveBeenLastCalledWith('w-1', {
+        status: undefined,
+        limit: 20,
+        offset: 0,
+      }),
+    );
+    expect((await screen.findAllByText('prod-eu')).length).toBe(20);
+    expect(screen.queryByText('No drift alerts')).not.toBeInTheDocument();
   });
 
   it('filters by status', async () => {

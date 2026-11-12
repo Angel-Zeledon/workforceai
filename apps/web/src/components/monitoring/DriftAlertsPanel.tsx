@@ -4,7 +4,7 @@
  * `DriftAlertList` is also used workspace-wide on the drift dashboard.
  */
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Check, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
@@ -83,6 +83,9 @@ function ThresholdsCard({
       value: String(v),
     })),
   );
+  const [minSamples, setMinSamples] = useState(String(settings.min_samples));
+  const [referenceRows, setReferenceRows] = useState(String(settings.reference_rows));
+  const [resolveAfter, setResolveAfter] = useState(String(settings.resolve_after));
   const [formError, setFormError] = useState<string | null>(null);
   const [checkNote, setCheckNote] = useState<string | null>(null);
 
@@ -104,10 +107,27 @@ function ThresholdsCard({
         if (v == null) throw new Error(`The threshold for "${name}" must be greater than 0.`);
         feature_thresholds[name] = v;
       }
+      const ints = { minSamples, referenceRows, resolveAfter };
+      const parsed: Record<keyof typeof ints, number> = {
+        minSamples: 0,
+        referenceRows: 0,
+        resolveAfter: 0,
+      };
+      for (const [key, raw] of Object.entries(ints) as [keyof typeof ints, string][]) {
+        const n = parsePositive(raw);
+        if (n == null || !Number.isInteger(n)) {
+          throw new Error('Samples, reference size and clean checks must be whole numbers above 0.');
+        }
+        parsed[key] = n;
+      }
       return driftAlertsApi.saveSettings(deploymentId, {
         enabled,
         psi_threshold: psi,
         feature_thresholds,
+        min_samples: parsed.minSamples,
+        reference_rows: parsed.referenceRows,
+        resolve_ratio: settings.resolve_ratio,
+        resolve_after: parsed.resolveAfter,
         ...frequencyToBody(frequency),
       });
     },
@@ -147,11 +167,14 @@ function ThresholdsCard({
           <Bell className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
           <span>Drift thresholds</span>
           <InfoTooltip label="About drift thresholds">
-            Each check compares the newer half of recent logged predictions with the older half
-            using the Population Stability Index (PSI) per feature. A feature whose PSI is above
-            its threshold opens an alert, which notifies the workspace webhooks (and email when
-            configured). Common guidance: below 0.1 is stable, 0.1 to 0.2 is a moderate shift,
-            above 0.2 is significant.
+            Each check compares recent predictions with a reference: the first predictions logged
+            after this model went live (or its training data while there are too few), using the
+            Population Stability Index (PSI) per feature. Features with fewer values than the
+            minimum are not scored. A feature above its threshold opens one alert per incident,
+            which notifies the workspace webhooks (and email when configured); it resolves after
+            the set number of consecutive checks with every feature well below its threshold.
+            Common guidance: below 0.1 is stable, 0.1 to 0.2 is a moderate shift, above 0.2 is
+            significant.
           </InfoTooltip>
         </>
       }
@@ -193,6 +216,36 @@ function ThresholdsCard({
             <span id={`${listId}-default`} className="mt-1 block font-normal text-ink-500">
               Default {settings.default_psi_threshold}
             </span>
+          </label>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className={LABEL}>
+            Min. values per feature
+            <input
+              className={`mt-1 ${INPUT}`}
+              inputMode="numeric"
+              value={minSamples}
+              onChange={(e) => setMinSamples(e.target.value)}
+            />
+          </label>
+          <label className={LABEL}>
+            Reference size (predictions)
+            <input
+              className={`mt-1 ${INPUT}`}
+              inputMode="numeric"
+              value={referenceRows}
+              onChange={(e) => setReferenceRows(e.target.value)}
+            />
+          </label>
+          <label className={LABEL}>
+            Clean checks to resolve
+            <input
+              className={`mt-1 ${INPUT}`}
+              inputMode="numeric"
+              value={resolveAfter}
+              onChange={(e) => setResolveAfter(e.target.value)}
+            />
           </label>
         </div>
 
@@ -278,7 +331,11 @@ function ThresholdsCard({
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-[12px] text-ink-500">
-            Needs at least {settings.min_rows} logged predictions.
+            Needs at least {settings.min_rows} logged predictions since this model went live
+            {settings.live_since ? ` (${formatDateTime(settings.live_since)})` : ''}.
+            {settings.features.some((f) => f.insufficient)
+              ? ` ${settings.features.filter((f) => f.insufficient).length} feature(s) had too few values in the last report.`
+              : ''}
           </span>
           <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
             {check.isPending ? 'Checking...' : 'Check now'}
@@ -343,6 +400,11 @@ export function DriftAlertList({
   const total = alerts.data?.total ?? 0;
   const page = clampPage(pageRaw, total);
   const items = alerts.data?.items ?? [];
+  // The offset is server-side: when the list shrinks under the current page
+  // (e.g. acknowledging the last open alert), step back to a page that exists.
+  useEffect(() => {
+    if (alerts.data && page !== pageRaw) setPage(page);
+  }, [alerts.data, page, pageRaw]);
 
   return (
     <Card

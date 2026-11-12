@@ -4,7 +4,7 @@
  * records every promoted / kept / failed / skipped retrain with its numbers.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, History, Play, RotateCw, Save } from 'lucide-react';
@@ -81,6 +81,7 @@ function ScheduleCard({
       ? String(+(settings.margin * 100).toFixed(4))
       : String(settings.margin),
   );
+  const [timeoutHours, setTimeoutHours] = useState(String(settings.timeout_hours));
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmRun, setConfirmRun] = useState(false);
 
@@ -103,12 +104,20 @@ function ScheduleCard({
     mutationFn: () => {
       const raw = Number(margin.trim() || '0');
       if (!Number.isFinite(raw) || raw < 0) throw new Error('The margin must be 0 or more.');
+      if (marginType === 'relative' && raw > 100) {
+        throw new Error('A relative margin must be 100% or less.');
+      }
+      const timeout = Number(timeoutHours.trim());
+      if (!Number.isFinite(timeout) || timeout <= 0) {
+        throw new Error('The timeout must be a number of hours above 0.');
+      }
       return retrainApi.saveSettings(deploymentId, {
         enabled,
         pipeline_spec_id: settings.pipeline_spec_id,
         primary_metric: metric || null,
         margin: marginType === 'relative' ? raw / 100 : raw,
         margin_type: marginType,
+        timeout_hours: timeout,
         ...frequencyToBody(frequency),
       });
     },
@@ -245,6 +254,16 @@ function ScheduleCard({
               onChange={(v) => setMarginType(v as 'absolute' | 'relative')}
             />
           </label>
+          <label className={LABEL}>
+            Give up after (hours)
+            <input
+              className={`mt-1 ${INPUT}`}
+              inputMode="decimal"
+              aria-label="Retrain timeout in hours"
+              value={timeoutHours}
+              onChange={(e) => setTimeoutHours(e.target.value)}
+            />
+          </label>
         </div>
 
         {settings.last_status === 'error' && settings.last_error && (
@@ -339,6 +358,9 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
   const total = decisions.data?.total ?? 0;
   const page = clampPage(pageRaw, total);
   const items = decisions.data?.items ?? [];
+  useEffect(() => {
+    if (decisions.data && page !== pageRaw) setPage(page);
+  }, [decisions.data, page, pageRaw]);
 
   return (
     <Card

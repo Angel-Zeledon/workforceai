@@ -103,8 +103,18 @@ def _user_id(s) -> str:
     return s.scalars(select(User).limit(1)).one().id
 
 
-def _seed(ws: str, *, current_metrics: dict | None = None) -> dict[str, str]:
-    """Workspace graph: recipe v1/v2, dataset v1/v2, deployed pipeline v1."""
+def _seed(
+    ws: str,
+    *,
+    current_metrics: dict | None = None,
+    task: str = "classification",
+    training_rows: list[dict] | None = None,
+) -> dict[str, str]:
+    """Workspace graph: recipe v1/v2, dataset v1/v2, deployed pipeline v1.
+
+    The deployment went live a day ago; ``training_rows`` attaches a training
+    run (inline data) to it for the drift reference fallback.
+    """
     from pycaret_server.db import (
         Dataset,
         DataSource,
@@ -113,6 +123,7 @@ def _seed(ws: str, *, current_metrics: dict | None = None) -> dict[str, str]:
         Pipeline,
         PipelineSpec,
         Project,
+        Run,
         Trial,
     )
 
@@ -122,9 +133,7 @@ def _seed(ws: str, *, current_metrics: dict | None = None) -> dict[str, str]:
         proj = Project(workspace_id=ws, name="p", created_by=uid)
         s.add(proj)
         s.flush()
-        exp = Experiment(
-            project_id=proj.id, name="e", task="classification", target="y", created_by=uid
-        )
+        exp = Experiment(project_id=proj.id, name="e", task=task, target="y", created_by=uid)
         ds = DataSource(
             workspace_id=ws, name="d", kind="csv_upload", config={"path": "x.csv"}, created_by=uid
         )
@@ -178,12 +187,25 @@ def _seed(ws: str, *, current_metrics: dict | None = None) -> dict[str, str]:
         )
         s.add(cur)
         s.flush()
+        run_id = None
+        if training_rows is not None:
+            run = Run(
+                experiment_id=exp.id,
+                status="succeeded",
+                created_by=uid,
+                snapshot={"data_inline": training_rows, "target": "y"},
+            )
+            s.add(run)
+            s.flush()
+            run_id = run.id
         dep = Deployment(
             workspace_id=ws,
             pipeline_id=pipe.id,
             trial_id=cur.id,
+            run_id=run_id,
             endpoint_slug="churn-prod",
             status="active",
+            live_since=datetime.now(UTC) - timedelta(days=1),
             created_by=uid,
         )
         s.add(dep)
@@ -204,14 +226,31 @@ def _seed(ws: str, *, current_metrics: dict | None = None) -> dict[str, str]:
 
 def _log_predictions(ws: str, dep_id: str, *, drift: bool, n: int = 60) -> None:
     """Older half ~ x in [0, 1); newer half shifted far away when ``drift``."""
+    _log_rows(
+        ws,
+        dep_id,
+        [
+            {
+                "x": (i % 10) / 10.0 + (5.0 if (drift and i >= n) else 0.0),
+                "stable": float(i % 7),
+                "color": ["a", "b"][i % 2],
+            }
+            for i in range(2 * n)
+        ],
+    )
+
+
+_LOG_CLOCK = {"t": datetime.now(UTC) - timedelta(hours=12)}
+
+
+def _log_rows(ws: str, dep_id: str, rows: list[dict]) -> None:
+    """One prediction log per row, timestamps strictly increasing across calls."""
     from pycaret_server.db import PredictionLog
 
     s = _session()
     try:
-        t0 = datetime.now(UTC) - timedelta(hours=2)
-        for i in range(2 * n):
-            newer = i >= n
-            x = (i % 10) / 10.0 + (5.0 if (drift and newer) else 0.0)
+        for i, row in enumerate(rows):
+            _LOG_CLOCK["t"] += timedelta(seconds=1)
             s.add(
                 PredictionLog(
                     deployment_id=dep_id,
@@ -219,13 +258,40 @@ def _log_predictions(ws: str, dep_id: str, *, drift: bool, n: int = 60) -> None:
                     request_id=f"r{i}",
                     n_rows=1,
                     status="ok",
-                    request_sample=[{"x": x, "stable": float(i % 7), "color": ["a", "b"][i % 2]}],
-                    created_at=t0 + timedelta(seconds=i),
+                    request_sample=[row],
+                    created_at=_LOG_CLOCK["t"],
                 )
             )
         s.commit()
     finally:
         s.close()
+
+
+def _settings(client, tok, dep, **body) -> dict:
+    r = client.put(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok), json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _post_report(client, tok, dep, features: dict) -> None:
+    now = datetime.now(UTC)
+    r = client.post(
+        f"/api/v1/deployments/{dep}/drift-reports",
+        headers=_auth(tok),
+        json={
+            "window_start": (now - timedelta(days=1)).isoformat(),
+            "window_end": now.isoformat(),
+            "drift_score": 0.1,
+            "feature_drift_json": features,
+        },
+    )
+    assert r.status_code == 201, r.text
+
+
+def _alerts(client, tok, dep) -> dict:
+    r = client.get(f"/api/v1/deployments/{dep}/drift-alerts", headers=_auth(tok))
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
 # ===================================================================== drift
@@ -283,9 +349,7 @@ def test_scheduled_check_opens_alert_once_and_notifies(client, fired):
     ids = _seed(ws)
     dep = ids["deployment"]
     _log_predictions(ws, dep, drift=True)
-    sched_id = client.put(
-        f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok), json={}
-    ).json()["schedule_id"]
+    sched_id = _settings(client, tok, dep, min_samples=50)["schedule_id"]
 
     run_drift_monitor(job_id=sched_id)
 
@@ -298,7 +362,13 @@ def test_scheduled_check_opens_alert_once_and_notifies(client, fired):
     assert a["max_psi"] > 0.2
     assert a["notifications"] == {"webhook": "queued", "email": "sent"}
     assert [e for e, _ in fired] == ["drift.alert"]
-    assert fired[0][1]["deployment_id"] == dep and fired[0][1]["alert_id"] == a["id"]
+    payload = fired[0][1]
+    assert payload["deployment_id"] == dep and payload["alert_id"] == a["id"]
+    # Superset of the pre-threshold payload: legacy keys are still there.
+    assert payload["event"] == "opened" and payload["workspace_id"] == ws
+    assert payload["drift_status"] in {"none", "mild", "moderate", "severe"}
+    assert payload["drift_score"] > 0 and payload["report_id"]
+    assert payload["breached_features"][0]["feature"] == "x"
     assert [k for k, _ in emails] == ["drift_alert"]
 
     # The breach persists: same alert, bumped, nobody re-notified.
@@ -310,19 +380,10 @@ def test_scheduled_check_opens_alert_once_and_notifies(client, fired):
     sched = client.get(f"/api/v1/schedules/{sched_id}", headers=_auth(tok)).json()
     assert sched["last_status"] == "ok"
 
-    # A clean report (here: externally POSTed) resolves the incident.
-    now = datetime.now(UTC)
-    r = client.post(
-        f"/api/v1/deployments/{dep}/drift-reports",
-        headers=_auth(tok),
-        json={
-            "window_start": (now - timedelta(days=1)).isoformat(),
-            "window_end": now.isoformat(),
-            "drift_score": 0.01,
-            "feature_drift_json": {"x": {"score": 0.01, "kind": "psi"}},
-        },
-    )
-    assert r.status_code == 201, r.text
+    # Two consecutive clean reports (here: externally POSTed) resolve it.
+    _post_report(client, tok, dep, {"x": {"score": 0.01, "kind": "psi"}})
+    assert _alerts(client, tok, dep)["items"][0]["status"] == "open"
+    _post_report(client, tok, dep, {"x": {"score": 0.01, "kind": "psi"}})
     s = _session()
     try:
         row = s.scalars(select(DriftAlert)).one()
@@ -341,7 +402,7 @@ def test_feature_override_suppresses_alert_and_email_seam_is_optional(client, fi
     sched_id = client.put(
         f"/api/v1/deployments/{dep}/drift-settings",
         headers=_auth(tok),
-        json={"psi_threshold": 0.2, "feature_thresholds": {"x": 100.0}},
+        json={"psi_threshold": 0.2, "feature_thresholds": {"x": 100.0}, "min_samples": 50},
     ).json()["schedule_id"]
     run_drift_monitor(job_id=sched_id)
     assert (
@@ -354,7 +415,7 @@ def test_feature_override_suppresses_alert_and_email_seam_is_optional(client, fi
     client.put(
         f"/api/v1/deployments/{dep}/drift-settings",
         headers=_auth(tok),
-        json={"psi_threshold": 0.2, "feature_thresholds": {"x": 0.5}},
+        json={"psi_threshold": 0.2, "feature_thresholds": {"x": 0.5}, "min_samples": 50},
     )
     run_drift_monitor(job_id=sched_id)
     items = client.get(f"/api/v1/deployments/{dep}/drift-alerts", headers=_auth(tok)).json()[
@@ -397,6 +458,7 @@ def test_external_deployment_drift_alert_and_acknowledge(client, fired):
     )
     assert r.status_code == 200, r.text
     dep = ext["deployment_id"]
+    _settings(client, tok, dep, min_samples=50)
 
     r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
     assert r.status_code == 200, r.text
@@ -425,6 +487,174 @@ def test_external_deployment_drift_alert_and_acknowledge(client, fired):
         client.get(f"/api/v1/deployments/{dep}/retrain-settings", headers=_auth(tok)).status_code
         == 404
     )
+
+
+def test_binary_feature_shift_alerts(client, fired):
+    """A 0/1 flag moving from 10% to 90% ones must alert (single-bucket PSI bug)."""
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=50)
+    ref = [{"flag": 1 if i % 10 == 0 else 0} for i in range(100)]
+    cur = [{"flag": 0 if i % 10 == 0 else 1} for i in range(100)]
+    _log_rows(ws, dep, ref + cur)
+
+    r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
+    assert r.status_code == 200, r.text
+    entry = r.json()["report"]["feature_drift_json"]["flag"]
+    assert entry["kind"] == "psi" and entry["psi"] > 1.0
+    assert r.json()["alert"]["breached_features"][0]["feature"] == "flag"
+
+
+def test_features_below_min_samples_are_not_scored(client, fired):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _log_predictions(ws, dep, drift=True)  # 60 values per side < default 200
+
+    r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
+    body = r.json()
+    entry = body["report"]["feature_drift_json"]["x"]
+    assert entry["kind"] == "insufficient_data" and entry["psi"] is None
+    assert entry["n_reference"] == 60 and entry["n_current"] == 60
+    assert body["alert"] is None and fired == []
+    settings = client.get(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok)).json()
+    assert settings["min_samples"] == 200
+    assert {f["name"]: f["insufficient"] for f in settings["features"]}["x"] is True
+
+
+def test_no_drift_noise_at_minimum_does_not_flap(client, fired):
+    """Same-distribution traffic at exactly min_samples per side cannot flap.
+
+    PSI noise at 200 values per side still crosses 0.2 about 2% of the time
+    per feature, so a stray breach may open one alert; hysteresis must keep
+    it from resolving and re-opening (and re-notifying) check after check.
+    """
+    import random
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep)  # defaults: min_samples 200, reference_rows 200
+    rng = random.Random(24)
+
+    def batch() -> list[dict]:
+        return [{"g": rng.gauss(0, 1), "u": rng.random()} for _ in range(200)]
+
+    _log_rows(ws, dep, batch())  # the pinned reference
+    for _ in range(6):
+        _log_rows(ws, dep, batch())
+        r = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok))
+        entry = r.json()["report"]["feature_drift_json"]["g"]
+        assert entry["n_reference"] == 200 and entry["n_current"] == 200
+    assert len(fired) <= 1
+    assert _alerts(client, tok, dep)["total"] <= 1
+
+
+def test_hysteresis_keeps_alert_open_inside_the_band(client, fired):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, resolve_ratio=0.8, resolve_after=2)
+
+    def psi(v: float) -> dict:
+        return {"x": {"psi": v, "score": min(v, 1.0), "kind": "psi"}}
+
+    _post_report(client, tok, dep, psi(0.30))  # opens
+    _post_report(client, tok, dep, psi(0.18))  # below 0.2 but above 0.16: not clean
+    _post_report(client, tok, dep, psi(0.10))  # clean streak 1
+    assert _alerts(client, tok, dep)["items"][0]["status"] == "open"
+    _post_report(client, tok, dep, psi(0.25))  # breach again: same incident, streak reset
+    _post_report(client, tok, dep, psi(0.10))
+    items = _alerts(client, tok, dep)["items"]
+    assert len(items) == 1 and items[0]["status"] == "open" and items[0]["occurrences"] == 2
+    _post_report(client, tok, dep, psi(0.10))  # second consecutive clean check
+    assert _alerts(client, tok, dep)["items"][0]["status"] == "resolved"
+    assert [e for e, _ in fired] == ["drift.alert"]
+
+
+def test_report_without_psi_values_is_a_no_op(client, fired):
+    from pycaret_server.db import DriftAlert
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _post_report(client, tok, dep, {"x": {"psi": 0.5, "score": 0.5, "kind": "psi"}})
+    for _ in range(3):  # chi2-only / insufficient-data reports carry no PSI
+        _post_report(
+            client,
+            tok,
+            dep,
+            {
+                "c": {"score": 0.01, "kind": "chi2"},
+                "x": {"score": 0.0, "kind": "insufficient_data", "psi": None},
+            },
+        )
+    s = _session()
+    try:
+        row = s.scalars(select(DriftAlert)).one()
+        assert row.status == "open" and row.clean_streak == 0 and row.occurrences == 1
+    finally:
+        s.close()
+
+
+def test_sustained_drift_keeps_alert_open_with_pinned_reference(client, fired):
+    """Once drifted traffic fills a sliding window the old check self-resolved."""
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=50, reference_rows=60)
+    normal = [{"x": (i % 20) / 20.0} for i in range(60)]
+    shifted = [{"x": 5.0 + (i % 20) / 20.0} for i in range(60)]
+    _log_rows(ws, dep, normal + shifted)
+    assert client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()["alert"]
+    for _ in range(3):  # 180 more drifted logs: only drifted data in any recent window
+        _log_rows(ws, dep, shifted)
+        body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+        assert body["alert"]["status"] == "open"
+    assert _alerts(client, tok, dep)["items"][0]["occurrences"] == 4
+    assert len(fired) == 1
+
+
+def test_reference_restarts_when_a_new_model_goes_live(client, fired):
+    """Logs from before ``live_since`` are not part of the reference."""
+    from pycaret_server.db import Deployment
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=50, reference_rows=60)
+    _log_rows(ws, dep, [{"x": (i % 20) / 20.0} for i in range(120)])
+    s = _session()
+    try:
+        s.get(Deployment, dep).live_since = _LOG_CLOCK["t"] + timedelta(seconds=1)
+        s.commit()
+    finally:
+        s.close()
+    shifted = [{"x": 5.0 + (i % 20) / 20.0} for i in range(120)]
+    _log_rows(ws, dep, shifted)
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    # The new model's own traffic is the reference: no drift.
+    assert body["alert"] is None and body["report"]["feature_drift_json"]["x"]["psi"] < 0.2
+
+
+def test_training_sample_reference_when_few_logs(client, fired):
+    tok, ws = _bootstrap(client)
+    rows = [{"x": (i % 20) / 20.0, "y": i % 2} for i in range(300)]
+    dep = _seed(ws, training_rows=rows)["deployment"]
+    _settings(client, tok, dep, min_samples=50)
+    _log_rows(ws, dep, [{"x": 5.0 + (i % 20) / 20.0} for i in range(70)])  # < 100 logs
+
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    report = body["report"]
+    assert report is not None and "y" not in report["feature_drift_json"]
+    assert report["feature_drift_json"]["x"]["n_reference"] == 300
+    assert body["alert"]["breached_features"][0]["feature"] == "x"
+
+
+def test_second_drift_monitor_schedule_is_rejected(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/schedules",
+        headers=_auth(tok),
+        json={"kind": "drift_monitor", "target_id": dep, "schedule": {"interval_seconds": 60}},
+    )
+    assert r.status_code == 409, r.text
 
 
 # ================================================================= retrain
@@ -653,7 +883,16 @@ def test_retrain_absent_metric_failed_run_and_inflight_are_logged(client, fake_d
     tok, ws = _bootstrap(client)
     ids = _seed(ws)
     dep = ids["deployment"]
-    sched_id = _retrain_schedule(client, tok, dep, primary_metric="AUC")
+    sched_id = _retrain_schedule(client, tok, dep)
+    # The settings route rejects a metric the model does not report; a policy
+    # can still go stale (rollback to a model without it), simulated here by
+    # writing the schedule spec directly.
+    r = client.patch(
+        f"/api/v1/schedules/{sched_id}",
+        headers=_auth(tok),
+        json={"spec": {"primary_metric": "AUC", "margin": 0.0, "margin_type": "absolute"}},
+    )
+    assert r.status_code == 200, r.text
 
     # Configured metric absent on the current model -> kept with a reason.
     run_deployment_retrain(job_id=sched_id)
@@ -760,3 +999,99 @@ def test_retrain_never_picks_a_baseline_trial(client, fake_dispatch, monkeypatch
     d = _decisions(client, tok, dep)[0]
     assert d["status"] == "promoted", d["reason"]
     assert d["candidate_model_id"] == "rf" and d["candidate_value"] == pytest.approx(0.85)
+
+
+def test_metric_direction_comes_from_the_engine_with_fallback():
+    from pycaret_server.retraining import higher_is_better
+
+    assert higher_is_better("R2", "regression") is True
+    assert higher_is_better("MAE", "regression") is False  # engine container
+    assert higher_is_better("Accuracy", "classification") is True
+    assert higher_is_better("MedAE", "regression") is False
+    assert higher_is_better("SMAPE", "time_series") is False
+    assert higher_is_better("MASE", None) is False
+    # The engine's container claims greater_is_better; it is an error score.
+    assert higher_is_better("Davies-Bouldin", "clustering") is False
+    assert higher_is_better("Silhouette", "clustering") is True
+
+
+def test_retrain_medae_worse_candidate_is_kept(client, fake_dispatch):
+    from pycaret_server.scheduler import run_deployment_retrain
+
+    tok, ws = _bootstrap(client)
+    ids = _seed(ws, current_metrics={"MedAE": 5.0, "R2": 0.5}, task="regression")
+    dep = ids["deployment"]
+    sched_id = _retrain_schedule(client, tok, dep, primary_metric="MedAE")
+    run_deployment_retrain(job_id=sched_id)
+    run_id = _decisions(client, tok, dep)[0]["run_id"]
+    _finish_run(run_id, [{"metrics": {"MedAE": 6.0, "R2": 0.9}}])
+    d = _decisions(client, tok, dep)[0]
+    assert d["status"] == "kept" and d["higher_is_better"] is False, d["reason"]
+
+
+def test_retrain_settings_reject_unknown_metric_and_large_relative_margin(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    r = client.put(
+        f"/api/v1/deployments/{dep}/retrain-settings",
+        headers=_auth(tok),
+        json={"primary_metric": "Acuracy"},
+    )
+    assert r.status_code == 422 and "Accuracy" in r.text
+    r = client.put(
+        f"/api/v1/deployments/{dep}/retrain-settings",
+        headers=_auth(tok),
+        json={"margin": 5, "margin_type": "relative"},
+    )
+    assert r.status_code == 400 and "fraction" in r.text
+    ok = client.put(
+        f"/api/v1/deployments/{dep}/retrain-settings",
+        headers=_auth(tok),
+        json={"primary_metric": "Accuracy", "timeout_hours": 2},
+    )
+    assert ok.status_code == 200 and ok.json()["timeout_hours"] == 2
+
+
+def test_stale_retrain_times_out_and_unblocks_the_schedule(client, fake_dispatch):
+    from pycaret_server.db import RetrainDecision
+    from pycaret_server.scheduler import run_deployment_retrain
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    sched_id = _retrain_schedule(client, tok, dep, timeout_hours=6)
+    run_deployment_retrain(job_id=sched_id)
+    stuck = _decisions(client, tok, dep)[0]
+    assert stuck["status"] == "pending"
+
+    s = _session()
+    try:
+        row = s.get(RetrainDecision, stuck["id"])
+        row.created_at = datetime.now(UTC) - timedelta(hours=7)
+        s.commit()
+    finally:
+        s.close()
+    run_deployment_retrain(job_id=sched_id)
+    by_id = {d["id"]: d for d in _decisions(client, tok, dep)}
+    assert by_id[stuck["id"]]["status"] == "failed"
+    assert "Timed out" in by_id[stuck["id"]]["reason"]
+    assert len(fake_dispatch.calls) == 2  # a fresh retrain was dispatched, not skipped
+
+    # A decision stuck in "deciding" (crash mid-decision) is settled too.
+    latest = _decisions(client, tok, dep)[0]
+    s = _session()
+    try:
+        row = s.get(RetrainDecision, latest["id"])
+        row.status = "deciding"
+        s.commit()
+        s.execute(
+            RetrainDecision.__table__.update()
+            .where(RetrainDecision.id == latest["id"])
+            .values(updated_at=datetime.now(UTC) - timedelta(hours=2))
+        )
+        s.commit()
+    finally:
+        s.close()
+    run_deployment_retrain(job_id=sched_id)
+    by_id = {d["id"]: d for d in _decisions(client, tok, dep)}
+    assert by_id[latest["id"]]["status"] == "failed"
+    assert len(fake_dispatch.calls) == 3

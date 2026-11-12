@@ -23,7 +23,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from pycaret_server.db import DriftAlert, RetrainDecision
+from pycaret_server.db import DriftAlert, DriftReport, RetrainDecision
 
 _log = logging.getLogger(__name__)
 
@@ -79,11 +79,19 @@ def _fire_webhook(event_type: str, payload: dict[str, Any]) -> str:
         return f"failed: {type(exc).__name__}: {exc}"
 
 
-def drift_alert_payload(alert: DriftAlert) -> dict[str, Any]:
-    """JSON body shared by the ``drift.alert`` webhook and the email hook."""
+def drift_alert_payload(alert: DriftAlert, report: DriftReport | None = None) -> dict[str, Any]:
+    """JSON body shared by the ``drift.alert`` webhook and the email hook.
+
+    A superset of the pre-threshold payload (``workspace_id``,
+    ``deployment_id``, ``drift_score``, ``drift_status``, ``report_id``) so
+    existing subscribers keep working; the per-feature fields are new.
+    """
     return {
+        "event": "opened",
         "workspace_id": alert.workspace_id,
         "deployment_id": alert.deployment_id,
+        "drift_score": report.drift_score if report is not None else None,
+        "drift_status": report.drift_status if report is not None else None,
         "alert_id": alert.id,
         "report_id": alert.drift_report_id,
         "status": alert.status,
@@ -93,13 +101,17 @@ def drift_alert_payload(alert: DriftAlert) -> dict[str, Any]:
     }
 
 
-def notify_drift_alert(db: Session, alert: DriftAlert) -> dict[str, str]:
+def notify_drift_alert(
+    db: Session, alert: DriftAlert, report: DriftReport | None = None
+) -> dict[str, str]:
     """Fan a new drift alert out to webhooks and (if configured) email.
 
     Returns the per-channel outcome, also stamped on ``alert.notifications``
     (the caller commits).
     """
-    payload = drift_alert_payload(alert)
+    if report is None and alert.drift_report_id:
+        report = db.get(DriftReport, alert.drift_report_id)
+    payload = drift_alert_payload(alert, report)
     outcome = {
         "webhook": _fire_webhook("drift.alert", payload),
         "email": _send_email(db, "drift_alert", payload),

@@ -43,6 +43,7 @@ const SETTINGS: RetrainSettings = {
   higher_is_better: false,
   margin: 0.05,
   margin_type: 'relative',
+  timeout_hours: 6,
   current_pipeline: { id: 'p-1', name: 'churn-model', version: 3 },
   resolved_pipeline_spec: { id: 'ps-2', name: 'churn', version: 2 },
   resolved_dataset: { id: 'ds-2', name: null, version: 4 },
@@ -108,6 +109,7 @@ describe('<RetrainingPanel>', () => {
         primary_metric: 'R2',
         margin: 0.1,
         margin_type: 'relative',
+        timeout_hours: 6,
         interval_seconds: 7 * 86400,
       }),
     );

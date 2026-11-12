@@ -545,6 +545,10 @@ class Deployment(UUIDMixin, TimestampMixin, Base):
     p50_latency_ms: Mapped[float | None] = mapped_column(Float)
     p95_latency_ms: Mapped[float | None] = mapped_column(Float)
     error_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # When the currently served Pipeline went live (create, rollback or a
+    # retrain promotion). Drift checks pin their reference window to the
+    # first prediction logs after this instant; NULL means ``created_at``.
+    live_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
@@ -1677,6 +1681,9 @@ class DriftAlert(UUIDMixin, TimestampMixin, Base):
     breached_features: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     max_psi: Mapped[float] = mapped_column(Float, nullable=False)
     occurrences: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # Consecutive clean checks (every evaluated feature below the resolve
+    # ratio x threshold). The alert resolves once it reaches ``resolve_after``.
+    clean_streak: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

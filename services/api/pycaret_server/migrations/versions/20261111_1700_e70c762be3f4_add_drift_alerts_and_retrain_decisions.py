@@ -4,8 +4,10 @@ Revision ID: e70c762be3f4
 Revises: 3c8f1a9d27b4
 Create Date: 2026-11-11 17:00:00.000000+00:00
 
-Additive: fired drift-threshold alerts (one row per incident) and the audit
-log of guarded scheduled retrains (promoted / kept / failed / skipped).
+Additive: fired drift-threshold alerts (one row per incident), the audit
+log of guarded scheduled retrains (promoted / kept / failed / skipped) and
+``deployments.live_since`` (when the served pipeline went live; drift checks
+pin their reference window to the logs right after it).
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ def _fk(name: str, target: str, ondelete: str, nullable: bool = True) -> sa.Colu
 
 
 def upgrade() -> None:
+    op.add_column("deployments", sa.Column("live_since", sa.DateTime(timezone=True), nullable=True))
     op.create_table(
         "drift_alerts",
         sa.Column("id", sa.String(length=36), primary_key=True),
@@ -43,6 +46,7 @@ def upgrade() -> None:
         sa.Column("breached_features", sa.JSON(), nullable=False),
         sa.Column("max_psi", sa.Float(), nullable=False),
         sa.Column("occurrences", sa.Integer(), nullable=False),
+        sa.Column("clean_streak", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("first_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("acknowledged_at", sa.DateTime(timezone=True), nullable=True),
@@ -99,3 +103,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("retrain_decisions")
     op.drop_table("drift_alerts")
+    op.drop_column("deployments", "live_since")

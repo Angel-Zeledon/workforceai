@@ -32,8 +32,11 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.retraining import (
+    DEFAULT_TIMEOUT_HOURS,
     current_model_metrics,
     current_pipeline,
+    deployment_task,
+    engine_metric_directions,
     higher_is_better,
     pick_primary_metric,
     resolve_latest_dataset,
@@ -53,8 +56,20 @@ class RetrainSettingsUpdate(BaseModel):
     cron: str | None = None
     pipeline_spec_id: str | None = None
     primary_metric: str | None = None
-    margin: float = Field(default=0.0, ge=0)
+    margin: float = Field(
+        default=0.0,
+        ge=0,
+        description=(
+            "Required improvement. Metric units when margin_type is 'absolute'; a "
+            "fraction of the current value when 'relative' (0.05 = 5%, at most 1)."
+        ),
+    )
     margin_type: str = "absolute"
+    timeout_hours: float = Field(
+        default=DEFAULT_TIMEOUT_HOURS,
+        gt=0,
+        description="A retrain still running after this long is settled as failed.",
+    )
 
 
 def _deployment(db: Session, deployment_id: str) -> Deployment:
@@ -116,7 +131,10 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
         "pipeline_spec_id": cfg["pipeline_spec_id"],
         "primary_metric": cfg["primary_metric"],
         "effective_primary_metric": effective,
-        "higher_is_better": higher_is_better(effective) if effective else None,
+        "higher_is_better": (
+            higher_is_better(effective, deployment_task(db, dep)) if effective else None
+        ),
+        "timeout_hours": cfg["timeout_hours"],
         "margin": cfg["margin"],
         "margin_type": cfg["margin_type"],
         "current_pipeline": (
@@ -169,8 +187,22 @@ def put_retrain_settings(
         "primary_metric": (payload.primary_metric or "").strip() or None,
         "margin": payload.margin,
         "margin_type": payload.margin_type,
+        "timeout_hours": payload.timeout_hours,
     }
     validate_spec("deployment_retrain", spec)
+    if spec["primary_metric"]:
+        # The metric must be one the deployed model reports (or, before it
+        # reports any, one the engine knows for its task): a typo would
+        # otherwise log "kept" on every retrain.
+        known = set(_numeric_metrics(current_model_metrics(db, dep)))
+        if not known:
+            known = set(engine_metric_directions(deployment_task(db, dep)))
+        if known and spec["primary_metric"] not in known:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                f"unknown primary_metric {spec['primary_metric']!r}; "
+                f"the deployed model reports {sorted(known)}",
+            )
     if (
         spec["pipeline_spec_id"]
         and resolve_pipeline_spec(db, dep, spec["pipeline_spec_id"]) is None
