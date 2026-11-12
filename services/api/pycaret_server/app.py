@@ -104,9 +104,20 @@ async def _lifespan(app: FastAPI):
 
         logging.getLogger(__name__).exception("scheduler hydration failed")
 
+    if settings.smtp_host and not settings.public_base_url:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "PYCARET_SMTP_HOST is set but PYCARET_PUBLIC_BASE_URL is not: "
+            "account email (password reset, notifications) is disabled"
+        )
+
     try:
         yield
     finally:
+        from pycaret_server import mailer
+
+        mailer.shutdown()
         # Tear down the run-orchestrator singleton so worker threads stop,
         # drop the in-memory deployment registry so cached pipelines don't
         # carry across processes (matters in reload mode), and reset the LLM

@@ -130,9 +130,17 @@ export function Login() {
             </Link>
           </p>
         )}
-        <p>
-          Forgot your password? Ask your workspace administrator to reset it.
-        </p>
+        {config.data?.email_enabled ? (
+          <p>
+            <Link to="/forgot-password" className="text-accent-600 hover:underline">
+              Forgot password?
+            </Link>
+          </p>
+        ) : (
+          <p>
+            Forgot your password? Ask your workspace administrator to reset it.
+          </p>
+        )}
       </div>
     </AuthShell>
   );

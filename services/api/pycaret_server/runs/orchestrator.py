@@ -775,6 +775,11 @@ def _fire_run_event(run_id: str, event_type: str) -> None:
         fire_event_async(event_type, payload)
     except Exception:  # noqa: BLE001
         _log.exception("failed to fire webhook %s for run %s", event_type, run_id)
+    if event_type in ("run.succeeded", "run.failed"):
+        # Email notification per the creator's preferences; best-effort.
+        from pycaret_server.notifications import notify_run_finished
+
+        notify_run_finished(run_id)
 
 
 def _duration_ms(started_at: datetime | None, finished_at: datetime) -> float:

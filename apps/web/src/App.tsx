@@ -4,6 +4,8 @@ import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
 import { Login } from '@/pages/Login';
 import { Signup } from '@/pages/Signup';
+import { ForgotPassword } from '@/pages/ForgotPassword';
+import { ResetPassword } from '@/pages/ResetPassword';
 import { Terms } from '@/legal/Terms';
 import { Privacy } from '@/legal/Privacy';
 import { Cookies } from '@/legal/Cookies';
@@ -59,6 +61,8 @@ export default function App() {
         <Route path="/setup" element={<Setup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/legal/terms" element={<Terms />} />
         <Route path="/legal/privacy" element={<Privacy />} />
         <Route path="/legal/cookies" element={<Cookies />} />

@@ -5,13 +5,15 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Download, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Switch } from '@/components/ui/Switch';
+import type { NotificationPrefs } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { useAuthStore } from '@/state/auth';
 import { useUIPrefs, type Theme } from '@/state/uiPrefs';
@@ -140,6 +142,67 @@ function ThemeCard() {
   );
 }
 
+const NOTIFICATION_ROWS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
+  { key: 'run_failed', label: 'Run failed', hint: 'Email me when one of my runs fails.' },
+  { key: 'run_finished', label: 'Run finished', hint: 'Email me when one of my runs completes successfully.' },
+  { key: 'drift_alert', label: 'Drift alert', hint: 'Email me when a deployment I created drifts.' },
+];
+
+function NotificationsCard() {
+  const qc = useQueryClient();
+  const prefs = useQuery({ queryKey: ['auth', 'notifications'], queryFn: authApi.getNotificationPrefs });
+  const save = useMutation({
+    mutationFn: (next: NotificationPrefs) => authApi.setNotificationPrefs(next),
+    onSuccess: (data) => qc.setQueryData(['auth', 'notifications'], data),
+  });
+  const current = save.data ?? prefs.data;
+  const toggle = (key: keyof NotificationPrefs, value: boolean) => {
+    if (!current) return;
+    save.mutate({
+      run_finished: current.run_finished,
+      run_failed: current.run_failed,
+      drift_alert: current.drift_alert,
+      [key]: value,
+    });
+  };
+  return (
+    <Card header="Notifications">
+      {prefs.isError && (
+        <p role="alert" className="text-sm text-red-600">{errorMessage(prefs.error)}</p>
+      )}
+      {prefs.isLoading && <p className="text-sm text-ink-500">Loading...</p>}
+      {current && (
+        <div className="space-y-3">
+          {!current.email_enabled && (
+            <p className="text-sm text-ink-500">
+              Email is not set up on this server, so these preferences have no effect yet.
+            </p>
+          )}
+          <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+            {NOTIFICATION_ROWS.map((row) => (
+              <li key={row.key} className="flex items-center justify-between gap-4 py-3">
+                <div>
+                  <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{row.label}</p>
+                  <p className="text-xs text-ink-500">{row.hint}</p>
+                </div>
+                <Switch
+                  aria-label={row.label}
+                  checked={current[row.key]}
+                  disabled={save.isPending}
+                  onChange={(v) => toggle(row.key, v)}
+                />
+              </li>
+            ))}
+          </ul>
+          {save.isError && (
+            <p role="alert" className="text-xs text-red-600">{errorMessage(save.error)}</p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function DataCard() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
@@ -234,6 +297,7 @@ export function AccountSettings() {
         </div>
         <div className="space-y-4">
           <ThemeCard />
+          <NotificationsCard />
       <Card header="API keys">
         <Link to="/account/api-keys"
           className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400">
