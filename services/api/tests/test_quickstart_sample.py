@@ -334,6 +334,27 @@ def test_onboarding_counts_and_succeeded_run(client: TestClient, bundled) -> Non
     assert out["succeeded_run_id"] == ok_id
 
 
+def test_onboarding_datasets_counts_all_data_source_kinds(client: TestClient, bundled) -> None:
+    from pycaret_server.db import DataSource
+    from pycaret_server.db import session as sess_mod
+
+    headers, ws = _auth(client)
+    url = f"/api/v1/workspaces/{ws}/onboarding"
+    with sess_mod.session_factory() as db:
+        uid = client.get("/api/v1/auth/me", headers=headers).json()["id"]
+        for name, kind in [
+            ("a", "csv_upload"),
+            ("b", "excel_upload"),
+            ("c", "parquet_upload"),
+            ("d", "postgres"),
+        ]:
+            db.add(DataSource(workspace_id=ws, name=name, kind=kind, config={}, created_by=uid))
+        db.commit()
+    assert client.get(url, headers=headers).json()["datasets"] == 4
+    listed = client.get(f"/api/v1/workspaces/{ws}/data-sources", headers=headers).json()
+    assert len(listed) == 4
+
+
 def test_onboarding_non_member_403(client: TestClient, bundled) -> None:
     _headers, ws = _auth(client)
     other = _outsider_headers(client)

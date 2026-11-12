@@ -13,6 +13,9 @@ import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { gitApi, projectsApi, secretsApi } from '@/api/endpoints';
 import type { GitProvider, GitRepository, PublishResult } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'github', label: 'GitHub' },
@@ -52,26 +55,21 @@ export function GitRepositories() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['git-repos', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Git repositories</h1>
-          <p className="muted small">
-            Project ↔ Git repo sync. Phase 5. Publishes Experiments /
-            Trials / Runs as YAML manifests; artifact URIs only (never
-            raw model bytes).
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          Link repository
-        </button>
-      </header>
+      <PageHeader
+        title="Git repositories"
+        subtitle="Project to Git repo sync. Publishes experiments, trials and runs as YAML manifests (artifact URIs only)."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            Link repository
+          </button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {lastPublish && (
         <div
@@ -107,7 +105,7 @@ export function GitRepositories() {
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
-          {list.data.map((r) => (
+          {paginate(list.data, page).map((r) => (
             <RepoRow
               key={r.id}
               repo={r}
@@ -129,6 +127,7 @@ export function GitRepositories() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <NewRepoDialog
         open={createOpen}

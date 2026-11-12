@@ -16,6 +16,9 @@ import { notebooksApi } from '@/api/endpoints';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import type { Notebook, NotebookSessionStart } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Notebooks() {
   const { projectId = '' } = useParams<{
@@ -54,24 +57,21 @@ export function Notebooks() {
     onSuccess: (data) => setActiveSession(data),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Notebooks</h1>
-          <p className="muted small">
-            JupyterLab containers spawned per session. Phase 8.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New notebook
-        </button>
-      </header>
+      <PageHeader
+        title="Notebooks"
+        subtitle="JupyterLab containers spawned per session."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New notebook
+          </button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
       {list.data && list.data.length === 0 && (
@@ -101,7 +101,7 @@ export function Notebooks() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((n) => (
+              {paginate(list.data, page).map((n) => (
                 <NotebookRow
                   key={n.id}
                   notebook={n}
@@ -115,6 +115,7 @@ export function Notebooks() {
           </table>
         </div>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <Dialog
         open={createOpen}

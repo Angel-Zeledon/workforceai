@@ -22,12 +22,13 @@ import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
 import { TrialsCard } from '@/components/TrialsCard';
 import { RunRunningCard } from '@/components/RunRunningCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
-import { Tabs } from '@/components/ui/Tabs';
 import { effectiveRunTab, runTabs } from './runDetail.helpers';
 import { TrainingChart } from '@/components/TrainingChart';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { useEffect, useState } from 'react';
 import type { Run, Pipeline } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -104,9 +105,29 @@ export function RunDetail() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <BackButton />
-        <nav className="text-xs text-ink-500 mb-2">
+      <PageHeader
+        title="Run"
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-2 align-middle">
+            {r?.status && (
+              <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
+                {r.status}
+              </span>
+            )}
+            {r?.duration_ms != null && (
+              <span>
+                ran for{' '}
+                <span className="font-mono text-ink-700 dark:text-ink-300">
+                  {formatDuration(r.duration_ms)}
+                </span>
+              </span>
+            )}
+          </span>
+        }
+        breadcrumb={
+          <>
+            <BackButton />
+            <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             Workspaces
           </Link>
@@ -115,31 +136,10 @@ export function RunDetail() {
             Run · {runId}
           </span>
         </nav>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="h-page">Run</h1>
-              {r?.status && (
-                <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
-                  {r.status}
-                </span>
-              )}
-            </div>
-            {r?.duration_ms != null && (
-              <p className="mt-2 text-sm text-ink-500">
-                ran for{' '}
-                <span className="font-mono text-ink-700 dark:text-ink-300">
-                  {formatDuration(r.duration_ms)}
-                </span>
-              </p>
-            )}
-            {r?.error && (
-              <pre className="mt-3 card text-xs whitespace-pre-wrap text-danger-600 dark:text-danger-500">
-                {r.error}
-              </pre>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+          </>
+        }
+        actions={
+          <>
             <button
               type="button"
               className="btn-secondary inline-flex items-center gap-2"
@@ -187,11 +187,16 @@ export function RunDetail() {
                 {cancel.isPending ? 'Cancelling…' : 'Cancel'}
               </button>
             )}
-          </div>
-        </div>
-        {run.error && <p className="error mt-2">{errorMessage(run.error)}</p>}
-        {cancel.error && <p className="error mt-2">{errorMessage(cancel.error)}</p>}
-      </header>
+          </>
+        }
+      />
+      {r?.error && (
+        <pre className="card text-xs whitespace-pre-wrap text-danger-600 dark:text-danger-500">
+          {r.error}
+        </pre>
+      )}
+      {run.error && <p className="error">{errorMessage(run.error)}</p>}
+      {cancel.error && <p className="error">{errorMessage(cancel.error)}</p>}
 
       <Tabs
         aria-label="Run sections"

@@ -18,6 +18,9 @@ import { Card } from '@/components/ui/Card';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Datasets() {
   const { dataSourceId = '' } = useParams<{
@@ -26,6 +29,7 @@ export function Datasets() {
   }>();
   const qc = useQueryClient();
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  const [versionsPageRaw, setVersionsPage] = useState(0);
 
   const dataSource = useQuery({
     queryKey: ['data-source', dataSourceId],
@@ -47,6 +51,7 @@ export function Datasets() {
     },
   });
 
+  const versionsPage = clampPage(versionsPageRaw, versions.data?.length ?? 0);
   const active =
     versions.data?.find((v) => v.id === selectedVersion) ??
     versions.data?.[0] ??
@@ -54,26 +59,26 @@ export function Datasets() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">
-            {dataSource.data?.name ?? 'Dataset versions'}
-          </h1>
-          <p className="muted small">
-            DataSource <code>{dataSourceId.slice(0, 8)}…</code> ·{' '}
+      <PageHeader
+        title={dataSource.data?.name ?? 'Dataset versions'}
+        subtitle={
+          <>
+            Data source <code>{dataSourceId.slice(0, 8)}…</code> ·{' '}
             <span className="pill-neutral">{dataSource.data?.kind}</span>
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          icon={RefreshCw}
-          onClick={() => refresh.mutate()}
-          disabled={refresh.isPending}
-        >
-          {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
-        </Button>
-      </header>
+          </>
+        }
+        actions={
+          <Button
+            variant="primary"
+            icon={RefreshCw}
+            onClick={() => refresh.mutate()}
+            disabled={refresh.isPending}
+          >
+            {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
+          </Button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {refresh.error && (
         <Card>
@@ -101,7 +106,7 @@ export function Datasets() {
           )}
           {versions.data && versions.data.length > 0 && (
             <ul className="space-y-2">
-              {versions.data.map((v) => (
+              {paginate(versions.data, versionsPage).map((v) => (
                 <li key={v.id}>
                   <button
                     type="button"
@@ -129,6 +134,12 @@ export function Datasets() {
               ))}
             </ul>
           )}
+          <Pagination
+            page={versionsPage}
+            total={versions.data?.length ?? 0}
+            onPage={setVersionsPage}
+            className="mt-3"
+          />
         </section>
 
         <section className="md:col-span-2">

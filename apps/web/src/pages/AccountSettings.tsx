@@ -17,6 +17,7 @@ import type { NotificationPrefs } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { useAuthStore } from '@/state/auth';
 import { useUIPrefs, type Theme } from '@/state/uiPrefs';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
@@ -287,12 +288,16 @@ function DataCard() {
 
 export function AccountSettings() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
-      <h1 className="text-xl font-semibold text-ink-900 dark:text-ink-50">Account</h1>
-      <ProfileCard />
-      <PasswordCard />
-      <ThemeCard />
-      <NotificationsCard />
+    <div className="space-y-5">
+      <PageHeader title="Account" subtitle="Profile, password, theme, API keys and your data." />
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <div className="space-y-4">
+          <ProfileCard />
+          <PasswordCard />
+        </div>
+        <div className="space-y-4">
+          <ThemeCard />
+          <NotificationsCard />
       <Card header="API keys">
         <Link to="/account/api-keys"
           className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400">
@@ -300,7 +305,9 @@ export function AccountSettings() {
           <ChevronRight size={14} aria-hidden />
         </Link>
       </Card>
-      <DataCard />
+          <DataCard />
+        </div>
+      </div>
     </div>
   );
 }

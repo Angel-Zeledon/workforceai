@@ -21,6 +21,7 @@ import {
 import { Play } from 'lucide-react';
 import { GetStartedChecklist } from '@/components/GetStartedChecklist';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const STATUS_PILL: Record<string, string> = {
   succeeded: 'pill-success',
@@ -157,19 +158,19 @@ export function WorkspaceHome() {
   return (
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
-      <header className="space-y-1">
-        <nav className="text-xs text-ink-500">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? ''}</span>
-        </nav>
-        <h1 className="h-page">{ws.data?.name ?? 'Workspace'}</h1>
-        <p className="text-sm text-ink-500">
-          Overview of activity, models, and deployments.
-        </p>
-      </header>
+      <PageHeader
+        title={ws.data?.name ?? 'Workspace'}
+        subtitle="Overview of activity, models, and deployments."
+        breadcrumb={
+          <nav className="text-xs text-ink-500">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+                Workspaces
+              </Link>
+              <span className="mx-1.5 text-ink-300">/</span>
+              <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? ''}</span>
+            </nav>
+        }
+      />
 
       <GetStartedChecklist wsId={wsId} />
 

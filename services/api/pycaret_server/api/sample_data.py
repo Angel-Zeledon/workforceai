@@ -462,17 +462,16 @@ def get_onboarding(
 ) -> OnboardingResponse:
     """Aggregate first-run progress with COUNT / LIMIT-1 queries.
 
-    ``datasets`` counts ``csv_upload`` data sources, matching what the
-    datasets list page shows.
+    ``datasets`` counts every data source in the workspace (CSV / Excel /
+    Parquet uploads and registered database or remote sources), matching
+    ``GET /workspaces/{id}/data-sources``.
     """
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, workspace_id)
 
     datasets = db.scalar(
-        select(func.count())
-        .select_from(DataSource)
-        .where(DataSource.workspace_id == workspace_id, DataSource.kind == "csv_upload")
+        select(func.count()).select_from(DataSource).where(DataSource.workspace_id == workspace_id)
     )
     spec_scope = (
         select(PipelineSpec.id, Project.id.label("project_id"))

@@ -16,6 +16,9 @@ import { Link, useParams } from 'react-router-dom';
 
 import { deploymentsApi, driftApi } from '../api/endpoints';
 import type { DriftReportRead } from '../api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 function severity(report: DriftReportRead): 'low' | 'medium' | 'high' {
   // Heuristic: count features with score > 0.25 (moderate drift threshold).
@@ -33,33 +36,15 @@ function _features(report: DriftReportRead): Array<{ psi: number }> {
 }
 
 function SeverityBadge({ s }: { s: 'low' | 'medium' | 'high' }) {
-  const palette: Record<string, [string, string]> = {
-    low: ['#22C55E', 'rgba(34,197,94,0.12)'],
-    medium: ['#F59E0B', 'rgba(245,158,11,0.12)'],
-    high: ['#EF4444', 'rgba(239,68,68,0.12)'],
-  };
-  const [fg, bg] = palette[s];
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 600,
-        textTransform: 'uppercase',
-        padding: '2px 8px',
-        borderRadius: 999,
-        color: fg,
-        background: bg,
-      }}
-    >
-      {s}
-    </span>
-  );
+  const cls = { low: 'pill-success', medium: 'pill-warn', high: 'pill-danger' }[s];
+  return <span className={`${cls} uppercase`}>{s}</span>;
 }
 
 export function DriftDashboard() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [q, setQ] = useState('');
   const [filterSev, setFilterSev] = useState<'all' | 'low' | 'medium' | 'high'>('all');
+  const [pageRaw, setPage] = useState(0);
 
   const deployments = useQuery({
     queryKey: ['deployments', wsId],
@@ -90,6 +75,8 @@ export function DriftDashboard() {
       });
   }, [reports.data, filterSev, q, deploymentName]);
 
+  const page = clampPage(pageRaw, filtered.length);
+
   const counts = useMemo(() => {
     const all = reports.data ?? [];
     return {
@@ -101,59 +88,57 @@ export function DriftDashboard() {
   }, [reports.data]);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <nav style={{ fontSize: 12, color: '#94A3B8' }}>
-          <Link to={`/workspaces/${wsId}/home`} style={{ color: 'inherit' }}>
-            Workspace
-          </Link>{' '}
-          / Drift dashboard
-        </nav>
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0F172A', margin: 0 }}>
-          Drift monitoring
-        </h1>
-        <p style={{ color: '#64748B', fontSize: 13, margin: 0 }}>
-          Distribution shifts across deployed pipelines. Sorted by recency.
-        </p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        title="Drift monitoring"
+        subtitle="Distribution shifts across deployed pipelines. Sorted by recency."
+        breadcrumb={
+          <nav>
+            <Link
+              to={`/workspaces/${wsId}/home`}
+              className="hover:text-ink-900 dark:hover:text-ink-50"
+            >
+              Workspace
+            </Link>{' '}
+            / Drift dashboard
+          </nav>
+        }
+      />
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(140px, 1fr))',
-          gap: 12,
-        }}
-      >
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: 'Total reports', value: counts.total, color: '#0F172A' },
-          { label: 'High severity', value: counts.high, color: '#EF4444' },
-          { label: 'Medium', value: counts.medium, color: '#F59E0B' },
-          { label: 'Low / clean', value: counts.low, color: '#22C55E' },
+          { label: 'Total reports', value: counts.total, tone: 'text-ink-900 dark:text-ink-50' },
+          { label: 'High severity', value: counts.high, tone: 'text-danger-600 dark:text-danger-500' },
+          { label: 'Medium', value: counts.medium, tone: 'text-warn-600 dark:text-warn-500' },
+          { label: 'Low / clean', value: counts.low, tone: 'text-success-600 dark:text-success-500' },
         ].map((t) => (
-          <div key={t.label} className="card" style={{ padding: 14 }}>
-            <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#64748B' }}>
+          <div key={t.label} className="card-tight">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-ink-500">
               {t.label}
             </div>
-            <div style={{ fontSize: 26, fontWeight: 700, color: t.color, marginTop: 4 }}>
-              {t.value}
-            </div>
+            <div className={`mt-1 text-2xl font-bold tabular-nums ${t.tone}`}>{t.value}</div>
           </div>
         ))}
       </div>
 
       <div className="card">
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
           <input
             placeholder="Filter by deployment / id…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="input"
-            style={{ flex: 1, minWidth: 220 }}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(0);
+            }}
+            className="input min-w-[220px] flex-1"
           />
           <select
             value={filterSev}
-            onChange={(e) => setFilterSev(e.target.value as typeof filterSev)}
-            className="input"
+            onChange={(e) => {
+              setFilterSev(e.target.value as typeof filterSev);
+              setPage(0);
+            }}
+            className="input w-auto"
           >
             <option value="all">All severities</option>
             <option value="high">High</option>
@@ -163,51 +148,54 @@ export function DriftDashboard() {
         </div>
 
         {reports.isLoading ? (
-          <div style={{ color: '#94A3B8', fontSize: 13 }}>Loading…</div>
+          <div className="text-[13px] text-ink-500">Loading…</div>
         ) : filtered.length === 0 ? (
-          <div style={{ color: '#94A3B8', fontSize: 13, padding: 24, textAlign: 'center' }}>
+          <div className="p-6 text-center text-[13px] text-ink-500">
             No drift reports match the current filter.
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>
-                <th style={{ padding: '8px 12px' }}>Severity</th>
-                <th style={{ padding: '8px 12px' }}>Deployment</th>
-                <th style={{ padding: '8px 12px' }}>Date</th>
-                <th style={{ padding: '8px 12px' }}>Drifted features</th>
-                <th style={{ padding: '8px 12px' }}>Avg PSI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r) => {
-                const features = _features(r);
-                const avgPsi = features.length
-                  ? features.reduce((a, b) => a + b.psi, 0) / features.length
-                  : 0;
-                const drifted = features.filter((f) => f.psi > 0.1).length;
-                return (
-                  <tr key={r.id} style={{ borderTop: '1px solid rgba(148,163,184,0.15)' }}>
-                    <td style={{ padding: '10px 12px' }}>
-                      <SeverityBadge s={severity(r)} />
-                    </td>
-                    <td style={{ padding: '10px 12px' }}>
-                      {deploymentName[r.deployment_id ?? ''] ?? '—'}
-                    </td>
-                    <td style={{ padding: '10px 12px', color: '#64748B' }}>
-                      {new Date(r.created_at).toLocaleString()}
-                    </td>
-                    <td style={{ padding: '10px 12px' }}>
-                      {drifted} / {features.length}
-                    </td>
-                    <td style={{ padding: '10px 12px', fontVariantNumeric: 'tabular-nums' }}>
-                      {avgPsi.toFixed(3)}
-                    </td>
+          <>
+            <div className="max-h-[60vh] overflow-auto">
+              <table className="w-full border-collapse text-[13px]">
+                <thead className="sticky top-0 bg-white dark:bg-ink-900">
+                  <tr className="text-left text-[11px] uppercase text-ink-500">
+                    <th className="px-3 py-2">Severity</th>
+                    <th className="px-3 py-2">Deployment</th>
+                    <th className="px-3 py-2">Date</th>
+                    <th className="px-3 py-2">Drifted features</th>
+                    <th className="px-3 py-2">Avg PSI</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {paginate(filtered, page).map((r) => {
+                    const features = _features(r);
+                    const avgPsi = features.length
+                      ? features.reduce((a, b) => a + b.psi, 0) / features.length
+                      : 0;
+                    const drifted = features.filter((f) => f.psi > 0.1).length;
+                    return (
+                      <tr key={r.id} className="border-t border-ink-200 dark:border-ink-800">
+                        <td className="px-3 py-2.5">
+                          <SeverityBadge s={severity(r)} />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {deploymentName[r.deployment_id ?? ''] ?? '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-ink-500">
+                          {new Date(r.created_at).toLocaleString()}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {drifted} / {features.length}
+                        </td>
+                        <td className="px-3 py-2.5 tabular-nums">{avgPsi.toFixed(3)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={page} total={filtered.length} onPage={setPage} className="mt-3" />
+          </>
         )}
       </div>
     </div>

@@ -981,11 +981,22 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
+export type TuningMethod = 'none' | 'random' | 'grid';
+
+/** Per-algorithm tuning, run after training. `n_iter` applies to random search only. */
+export interface TuningConfig {
+  method: TuningMethod;
+  n_iter?: number;
+  folds?: number;
+}
+
 export interface ModelSelectionEntry {
   id: string;
   mode: 'auto' | 'manual';
   /** Estimator kwargs; only sent for `manual` entries. */
   params: Record<string, unknown>;
+  /** Omitted (or `method: 'none'`) means no tuning. */
+  tuning?: TuningConfig;
 }
 
 /** `PipelineSpec.model_selection`. `mode: 'single'` uses `model_id`;

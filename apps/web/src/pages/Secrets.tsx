@@ -15,6 +15,9 @@ import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { secretsApi } from '@/api/endpoints';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const KIND_OPTIONS = [
   { value: 'opaque', label: 'Opaque (generic)' },
@@ -55,25 +58,21 @@ export function Secrets() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['secrets', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Secrets</h1>
-          <p className="muted small">
-            Encrypted-at-rest credentials scoped to this workspace. Used
-            by Connections, Git repositories, and other drivers.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New secret
-        </button>
-      </header>
+      <PageHeader
+        title="Secrets"
+        subtitle="Encrypted-at-rest credentials used by connections, Git repositories and other drivers."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New secret
+          </button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>
@@ -101,7 +100,7 @@ export function Secrets() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((s) => (
+              {paginate(list.data, page).map((s) => (
                 <tr
                   key={s.id}
                   className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -141,6 +140,7 @@ export function Secrets() {
           </table>
         </div>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <Dialog
         open={createOpen}

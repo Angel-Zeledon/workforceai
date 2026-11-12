@@ -13,6 +13,9 @@ import { useParams } from 'react-router-dom';
 import { governanceApi } from '@/api/endpoints';
 import { BackButton } from '@/components/BackButton';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const STATUS_PILL: Record<ApprovalStatus, string> = {
   pending: 'pill-accent',
@@ -58,24 +61,27 @@ export function Approvals() {
     onSettled,
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header>
-        <BackButton />
-        <h1 className="h-page mt-2">Approvals</h1>
-        <p className="muted small">
-          Governance gates for sensitive actions (Phase 12). Approve,
-          reject, or execute pending requests.
-        </p>
-      </header>
+      <PageHeader
+        title="Approvals"
+        subtitle="Governance gates for sensitive actions. Approve, reject, or execute pending requests."
+        breadcrumb={<BackButton />}
+      />
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(['pending', 'approved', 'executed', 'rejected', 'cancelled', ''] as const).map(
           (f) => (
             <button
               key={f || 'all'}
               type="button"
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                setPage(0);
+              }}
               className={`pill ${
                 filter === f
                   ? 'bg-accent-500 text-white'
@@ -88,7 +94,7 @@ export function Approvals() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section>
           <h2 className="h-section mb-3">
             {list.data?.length ?? 0} request{(list.data?.length ?? 0) === 1 ? '' : 's'}
@@ -101,7 +107,7 @@ export function Approvals() {
           )}
           {list.data && list.data.length > 0 && (
             <ul className="space-y-2">
-              {list.data.map((a) => (
+              {paginate(list.data, page).map((a) => (
                 <ApprovalRow
                   key={a.id}
                   approval={a}
@@ -111,6 +117,7 @@ export function Approvals() {
               ))}
             </ul>
           )}
+          <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
         </section>
 
         <section>

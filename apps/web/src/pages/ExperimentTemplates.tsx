@@ -11,6 +11,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { templatesApi, type ExperimentTemplate } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 
@@ -31,17 +34,17 @@ export function ExperimentTemplates() {
       qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'templates'] }),
   });
 
-  return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="h-page">Experiment templates</h1>
-        <p className="mt-2 text-sm text-ink-500">
-          Saved (task, setup, plan) bundles. Pickable on the New Experiment
-          screen as a starting point.
-        </p>
-      </header>
+  const [page, setPage] = useState(0);
 
-      <NewTemplateForm workspaceId={workspaceId} />
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Experiment templates"
+        subtitle="Saved task, setup and plan bundles, pickable as a starting point on New Experiment."
+      />
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <NewTemplateForm workspaceId={workspaceId} />
 
       <section>
         <h2 className="h-section mb-4">Saved templates</h2>
@@ -66,7 +69,7 @@ export function ExperimentTemplates() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.items.map((t: ExperimentTemplate) => (
+                {paginate(list.data.items, clampPage(page, list.data.items.length)).map((t: ExperimentTemplate) => (
                   <tr
                     key={t.id}
                     className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -101,7 +104,14 @@ export function ExperimentTemplates() {
             </table>
           </div>
         )}
+        <Pagination
+          page={clampPage(page, list.data?.items.length ?? 0)}
+          total={list.data?.items.length ?? 0}
+          onPage={setPage}
+          className="mt-3"
+        />
       </section>
+      </div>
     </div>
   );
 }

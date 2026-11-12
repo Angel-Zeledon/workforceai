@@ -12,7 +12,7 @@
  * detail page. This is a "spot the difference" surface, nothing more.
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { describeApi, runsApi } from '@/api/endpoints';
@@ -21,6 +21,8 @@ import { BackButton } from '@/components/BackButton';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { TaskType } from '@/api/types';
+import { Tabs } from '@/components/ui/Tabs';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -55,6 +57,7 @@ export function TrialCompare() {
     enabled: !!task,
     staleTime: 10 * 60 * 1000,
   });
+  const [tab, setTab] = useState<'metrics' | 'pipeline' | 'diagnostics'>('metrics');
   const friendly = (id: string | undefined): string => {
     if (!id) return '';
     const m = (models.data ?? []).find((x) => x.id === id);
@@ -96,20 +99,31 @@ export function TrialCompare() {
   const A = trialA.data;
   const B = trialB.data;
   const plotKinds = task ? SIDE_BY_SIDE_PLOTS[task] ?? [] : [];
+  const compareTabs = [
+    ...(metrics.length > 0 ? [{ value: 'metrics' as const, label: 'Metrics', badge: metrics.length }] : []),
+    { value: 'pipeline' as const, label: 'Pipeline structure' },
+    ...(plotKinds.length > 0 ? [{ value: 'diagnostics' as const, label: 'Diagnostics', badge: plotKinds.length }] : []),
+  ];
+  const activeTab = compareTabs.some((t) => t.value === tab) ? tab : compareTabs[0]!.value;
 
   return (
     <div className="space-y-8">
-      <header>
-        <BackButton to={`/runs/${runId}`} />
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to={`/runs/${runId}`} className="hover:text-ink-900 dark:hover:text-ink-50 font-mono">
-            Run · {runId.slice(0, 8)}
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300">Compare</span>
-        </nav>
-        <h1 className="h-page">Compare trials</h1>
-      </header>
+      <PageHeader
+        title="Compare trials"
+        subtitle="Side-by-side metrics and parameters for two trials of the same run."
+        breadcrumb={
+          <>
+            <BackButton to={`/runs/${runId}`} />
+            <nav className="mb-2">
+              <Link to={`/runs/${runId}`} className="hover:text-ink-900 dark:hover:text-ink-50 font-mono">
+                Run · {runId.slice(0, 8)}
+              </Link>
+              <span className="mx-1.5 text-ink-300">/</span>
+              <span className="text-ink-700 dark:text-ink-300">Compare</span>
+            </nav>
+          </>
+        }
+      />
 
       <section className="grid grid-cols-2 gap-4">
         <TrialCard
@@ -128,9 +142,10 @@ export function TrialCompare() {
         />
       </section>
 
-      {metrics.length > 0 && (
+      <Tabs tabs={compareTabs} value={activeTab} onChange={setTab} aria-label="Comparison sections">
+      {activeTab === 'metrics' && (
         <section>
-          <h2 className="h-section mb-3">Metrics</h2>
+          <h2 className="sr-only">Metrics</h2>
           <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
@@ -200,17 +215,19 @@ export function TrialCompare() {
         </section>
       )}
 
+      {activeTab === 'pipeline' && (
       <section>
-        <h2 className="h-section mb-3">Pipeline structure</h2>
+        <h2 className="sr-only">Pipeline structure</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <PipelineDiagram tree={A?.pipeline_tree ?? null} />
           <PipelineDiagram tree={B?.pipeline_tree ?? null} />
         </div>
       </section>
+      )}
 
-      {plotKinds.length > 0 && (
+      {activeTab === 'diagnostics' && (
         <section>
-          <h2 className="h-section mb-3">Diagnostics</h2>
+          <h2 className="sr-only">Diagnostics</h2>
           <div className="space-y-6">
             {plotKinds.map((kind) => (
               <div key={kind} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -231,6 +248,7 @@ export function TrialCompare() {
           </div>
         </section>
       )}
+      </Tabs>
     </div>
   );
 }

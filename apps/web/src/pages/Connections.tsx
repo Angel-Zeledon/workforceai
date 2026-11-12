@@ -25,6 +25,9 @@ import {
   useMaturity,
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export function Connections() {
   const { wsId = '' } = useParams<{ wsId: string }>();
@@ -49,25 +52,21 @@ export function Connections() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['connections', wsId] }),
   });
 
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, list.data?.length ?? 0);
+
   return (
     <div className="space-y-6">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <BackButton />
-          <h1 className="h-page mt-2">Connections</h1>
-          <p className="muted small">
-            Credentialed links to data backends. Phase 4. DataSources
-            reference a Connection + a specific table.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => setCreateOpen(true)}
-        >
-          New connection
-        </button>
-      </header>
+      <PageHeader
+        title="Connections"
+        subtitle="Credentialed links to data backends. Data sources reference a connection and a table."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+            New connection
+          </button>
+        }
+        breadcrumb={<BackButton />}
+      />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">Loading…</div>
@@ -83,7 +82,7 @@ export function Connections() {
       )}
       {list.data && list.data.length > 0 && (
         <ul className="space-y-2">
-          {list.data.map((c) => (
+          {paginate(list.data, page).map((c) => (
             <ConnectionRow
               key={c.id}
               connection={c}
@@ -102,6 +101,7 @@ export function Connections() {
           ))}
         </ul>
       )}
+      <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
 
       <NewConnectionDialog
         open={createOpen}

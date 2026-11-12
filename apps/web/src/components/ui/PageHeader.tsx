@@ -26,7 +26,7 @@ export function PageHeader({
         <div className="min-w-0">
           <h1 className="h-page truncate">{title}</h1>
           {subtitle ? (
-            <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400 truncate">{subtitle}</p>
+            <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400 md:truncate">{subtitle}</p>
           ) : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

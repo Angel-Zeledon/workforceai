@@ -19,6 +19,8 @@ import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -60,6 +62,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   );
 
   const csvs = list.data ?? [];
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, csvs.length);
 
   return (
     <section>
@@ -107,8 +111,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
 
       {csvs.length > 0 && (
+        <>
         <ul className="divide-y divide-[#f1f1f3] rounded-xl border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
-          {csvs.map((d) => {
+          {paginate(csvs, page).map((d) => {
             const cfg = d.config as {
               rows?: number;
               size_bytes?: number;
@@ -184,6 +189,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             );
           })}
         </ul>
+        <Pagination page={page} total={csvs.length} onPage={setPage} className="mt-3" />
+        </>
       )}
 
       <AddDataDialog
