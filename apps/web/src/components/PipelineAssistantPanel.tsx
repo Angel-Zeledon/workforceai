@@ -161,7 +161,7 @@ export function PipelineAssistantPanel({
         Sends this dataset&rsquo;s profile to your workspace&rsquo;s LLM provider: column names
         (long ones shortened), types, missing values, cardinality and the average / spread of
         numeric columns with many distinct values. It never sends rows, individual values,
-        minimums or maximums, or statistics of constant, few-valued, sparse or ID-like columns.
+        minimums or maximums, or statistics of constant, few-valued, sparse or ID-like integer and text columns.
         The suggestion is checked against the real step and algorithm catalogues, and nothing
         changes until you accept it.
       </InfoTooltip>
