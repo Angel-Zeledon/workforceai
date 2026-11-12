@@ -1,0 +1,110 @@
+/**
+ * Full-panel training loading screen shown after "Train N algorithms".
+ * Purely aesthetic network animation (shared `NetworkAnimation`) behind a
+ * glass card with real progress from `useRunProgress`; navigates to the
+ * results page when the run succeeds.
+ */
+
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { NetworkAnimation } from '@/components/NetworkAnimation';
+import { useRunProgress } from '@/hooks/useRunProgress';
+
+function formatEta(ms: number): string {
+  const s = Math.max(1, Math.round(ms / 1000));
+  if (s < 60) return `${s} sec`;
+  const m = Math.round(s / 60);
+  return `${m} min`;
+}
+
+export interface TrainingOverlayProps {
+  runId: string;
+  /** Hide the overlay without cancelling the run. */
+  onBackground: () => void;
+  /** Failure path: return to the algorithm picker. */
+  onBackToAlgorithms: () => void;
+}
+
+export function TrainingOverlay({
+  runId,
+  onBackground,
+  onBackToAlgorithms,
+}: TrainingOverlayProps) {
+  const nav = useNavigate();
+  const p = useRunProgress(runId);
+
+  useEffect(() => {
+    if (p.status === 'succeeded') nav(`/runs/${runId}/results`);
+  }, [p.status, runId, nav]);
+
+  const failed = p.status === 'failed' || p.status === 'cancelled';
+  const pct = p.total > 0 ? Math.min(100, (p.finished / p.total) * 100) : 0;
+
+  let line: string;
+  if (p.baselineRunning) line = 'Preparing baseline';
+  else if (p.algoTotal === 0) line = 'Preparing algorithms';
+  else line = `Algorithm ${p.algoIndex} of ${p.algoTotal}`;
+
+  return (
+    <div
+      data-testid="training-overlay"
+      className="relative flex min-h-[400px] flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-ink-200 bg-[radial-gradient(circle_at_50%_40%,#ffffff,#f4f6fb)] px-4 py-10 dark:border-ink-800 dark:bg-[radial-gradient(circle_at_50%_40%,#09090b,#0b1020)]"
+    >
+      <NetworkAnimation />
+      <div className="relative w-full max-w-sm rounded-2xl border border-ink-200 bg-white/80 p-6 text-center backdrop-blur dark:border-ink-800 dark:bg-ink-900/80">
+        <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+          {failed ? 'Training failed' : 'Training'}
+        </h2>
+        {failed ? (
+          <div className="mt-3 space-y-3">
+            <p className="error break-words text-left text-sm">
+              {p.error ?? 'The run did not finish.'}
+            </p>
+            <button type="button" className="btn-primary" onClick={onBackToAlgorithms}>
+              Back to algorithms
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-ink-700 dark:text-ink-300">
+              {p.baselineRunning || p.algoTotal === 0 ? (
+                line
+              ) : (
+                <>
+                  Algorithm{' '}
+                  <strong>
+                    {p.algoIndex} of {p.algoTotal}
+                  </strong>
+                  {p.runningModel ? ` · ${p.runningModel}` : ''}
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-xs text-ink-500">
+              {p.etaMs != null
+                ? `About ${formatEta(p.etaMs)} left`
+                : 'Estimating time left…'}
+            </p>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(pct)}
+              className="mt-4 h-1 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800"
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-500"
+                style={{
+                  width: `${pct}%`,
+                  background: 'linear-gradient(135deg, #2563eb, #06b6d4)',
+                }}
+              />
+            </div>
+            <button type="button" className="btn-ghost mt-4 text-xs" onClick={onBackground}>
+              Run in background
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

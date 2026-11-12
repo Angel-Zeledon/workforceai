@@ -336,13 +336,8 @@ describe('<PipelineStudio>', () => {
 
     // The whole point of the polling work: we do NOT navigate away.
     expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1');
-    // The live status attaches itself to the model-selection block…
-    expect(await screen.findByTestId('pipeline-run-status')).toBeInTheDocument();
-    // …and the full run page stays one click away.
-    expect(screen.getByRole('link', { name: /open full run/i })).toHaveAttribute(
-      'href',
-      '/runs/run-1',
-    );
+    // The training loading screen takes over the panel.
+    expect(await screen.findByTestId('training-overlay')).toBeInTheDocument();
   });
 
   it('shows every trial’s live status on the model-selection block once a run is in flight', async () => {
@@ -368,11 +363,9 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
     await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
-    const panel = await screen.findByTestId('pipeline-run-status');
-    await waitFor(() => expect(within(panel).getByText('rf')).toBeInTheDocument());
-    expect(within(panel).getByText('training…')).toBeInTheDocument();
-    expect(within(panel).getByText('waiting')).toBeInTheDocument();
-    expect(within(panel).getByText(/1 running · 1 queued · 1\/3 done/)).toBeInTheDocument();
+    const panel = await screen.findByTestId('training-overlay');
+    await waitFor(() => expect(within(panel).getByText(/2 of 3/)).toBeInTheDocument());
+    expect(within(panel).getByText(/rf/)).toBeInTheDocument();
   });
 
   it('surfaces a failed trial’s error instead of failing silently', async () => {
@@ -398,15 +391,9 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
     await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
 
-    const panel = await screen.findByTestId('pipeline-run-status');
-    // Trial-level failure detail…
-    await waitFor(() =>
-      expect(within(panel).getByText('ValueError: y contains NaN')).toBeInTheDocument(),
-    );
-    expect(within(panel).getByText(/1 trial failed/)).toBeInTheDocument();
-    // …and the run-level error, which is the only signal available when a
-    // run dies before scheduling any trial at all.
-    expect(within(panel).getByText('run blew up')).toBeInTheDocument();
+    const panel = await screen.findByTestId('training-overlay');
+    await waitFor(() => expect(within(panel).getByText('run blew up')).toBeInTheDocument());
+    expect(within(panel).getByRole('button', { name: 'Back to algorithms' })).toBeInTheDocument();
   });
 
   it('adopts an already in-flight run when the Studio is reopened mid-execution', async () => {

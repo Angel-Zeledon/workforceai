@@ -37,6 +37,7 @@ import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
@@ -128,6 +129,7 @@ export function PipelineStudio() {
   /** The Run this session's Execute dispatched. Watched live on the
    *  model-selection block instead of navigating away. */
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
+  const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
@@ -255,6 +257,7 @@ export function PipelineStudio() {
    *  the id of the run "Train" just started. */
   function onTrainStarted(runId: string) {
     setExecutedRunId(runId);
+    setTrainingRunId(runId);
     qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
   }
 
@@ -423,7 +426,16 @@ export function PipelineStudio() {
         )}
       </header>
 
-      {selectedBlockId === 'model' && experiment.data ? (
+      {trainingRunId ? (
+        <TrainingOverlay
+          runId={trainingRunId}
+          onBackground={() => setTrainingRunId(null)}
+          onBackToAlgorithms={() => {
+            setTrainingRunId(null);
+            setSelectedBlockId('model');
+          }}
+        />
+      ) : selectedBlockId === 'model' && experiment.data ? (
         <AlgorithmsStep
           key={spec.data.id}
           task={experiment.data.task}
