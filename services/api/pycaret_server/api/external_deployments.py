@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_trial_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -210,6 +211,8 @@ def create_external_deployment(
     trial = db.get(Trial, payload.trial_id)
     if trial is None or trial.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found in this workspace")
+    # Registering a project's model for external serving is a write on that project.
+    require_trial_role(db, user, trial.id, "editor")
 
     dep = Deployment(
         workspace_id=workspace_id,

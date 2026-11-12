@@ -21,30 +21,25 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server.api.project_access import (
+    ProjectRole,
+    require_experiment_role,
+    require_trial_role,
+)
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Experiment, Project, Trial, get_db
+from pycaret_server.db import Experiment, Trial, get_db
 
 router = APIRouter(tags=["trials"])
 
 
-def _experiment_workspace(experiment_id: str, user, db: Session) -> tuple[Experiment, str]:
-    e = db.get(Experiment, experiment_id)
-    if e is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
-    p = db.get(Project, e.project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
-    return e, p.workspace_id
+def _experiment_workspace(experiment_id: str, user, db: Session) -> Experiment:
+    e, _p = require_experiment_role(db, user, experiment_id, "viewer")
+    return e
 
 
-def _trial_workspace(trial_id: str, user, db: Session) -> Trial:
-    t = db.get(Trial, trial_id)
-    if t is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found")
-    _require_access(user, db, t.workspace_id)
-    return t
+def _trial_workspace(trial_id: str, user, db: Session, min_role: ProjectRole) -> Trial:
+    """Trial by id, checked against its owning project (trial -> run -> project)."""
+    return require_trial_role(db, user, trial_id, min_role)
 
 
 def _serialise(t: Trial) -> dict:
@@ -120,7 +115,7 @@ def get_trial_direct(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Fetch a Trial by id, no Run umbrella required."""
-    return _serialise(_trial_workspace(trial_id, user, db))
+    return _serialise(_trial_workspace(trial_id, user, db, "viewer"))
 
 
 @router.get("/trials/{trial_id}/explain")
@@ -130,7 +125,7 @@ def get_trial_explain(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Explainability record: 200 with status ok/failed/skipped, 404 if none exists."""
-    t = _trial_workspace(trial_id, user, db)
+    t = _trial_workspace(trial_id, user, db, "viewer")
     if not t.explain:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no explainability data for this trial")
     return dict(t.explain)
@@ -144,7 +139,7 @@ def patch_trial_direct(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Mutate ``name`` / ``notes``. Other fields are workflow-derived."""
-    t = _trial_workspace(trial_id, user, db)
+    t = _trial_workspace(trial_id, user, db, "editor")
     if "name" in payload:
         name = payload["name"]
         if name is not None and not isinstance(name, str):
@@ -168,7 +163,7 @@ def delete_trial(
 ) -> None:
     """Delete a Trial. Refused if a Pipeline still references it via
     ``fitted_pipeline_id`` — un-promote first."""
-    t = _trial_workspace(trial_id, user, db)
+    t = _trial_workspace(trial_id, user, db, "editor")
     if t.fitted_pipeline_id:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

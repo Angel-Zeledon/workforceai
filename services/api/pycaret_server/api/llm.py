@@ -18,9 +18,14 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import (
+    require_project_role,
+    require_run_role,
+    visible_project_ids,
+)
 from pycaret_server.api.schemas import SetupStatusResponse  # noqa: F401 — keeps import graph stable
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
@@ -32,11 +37,9 @@ from pycaret_server.db import (
     Deployment,
     DriftReport,
     Event,
-    Experiment,
     LLMConsultation,
     LLMProviderSetting,
     Pipeline,
-    Project,
     Run,
     Workspace,
     get_db,
@@ -374,25 +377,9 @@ def explain_run(
     asks the LLM for a plain-prose explanation + concrete next actions.
     Guarded: only runs in terminal states can be explained.
     """
-    run = db.get(Run, payload.run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-
-    # Access control traverses run → experiment → project → workspace.
-    exp = db.get(Experiment, run.experiment_id)
-    if exp is None:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "run has no experiment — data integrity issue",
-        )
-    proj = db.get(Project, exp.project_id)
-    workspace_id = proj.workspace_id if proj else None
-    if workspace_id is None:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "run has no workspace — data integrity issue",
-        )
-    _require_access(user, db, workspace_id)
+    # Access control traverses run → experiment → project (viewer: advisory read).
+    run, exp, proj = require_run_role(db, user, payload.run_id, "viewer")
+    workspace_id = proj.workspace_id
 
     if run.status not in ("succeeded", "failed", "cancelled"):
         raise HTTPException(
@@ -459,18 +446,8 @@ def debug_run(
     Only runs in ``status='failed'`` can be debugged; succeeded runs get
     `explain-run`, in-flight runs have nothing to debug yet.
     """
-    run = db.get(Run, payload.run_id)
-    if run is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    exp = db.get(Experiment, run.experiment_id)
-    proj = db.get(Project, exp.project_id) if exp else None
-    workspace_id = proj.workspace_id if proj else None
-    if workspace_id is None:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "run has no workspace — data integrity issue",
-        )
-    _require_access(user, db, workspace_id)
+    run, exp, proj = require_run_role(db, user, payload.run_id, "viewer")
+    workspace_id = proj.workspace_id
 
     if run.status != "failed":
         raise HTTPException(
@@ -669,11 +646,15 @@ def list_consultations(
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, workspace_id)
+    stmt = select(LLMConsultation).where(LLMConsultation.workspace_id == workspace_id)
+    visible = visible_project_ids(db, user, workspace_id)
+    if visible is not None:
+        # Hide advice about runs in projects the caller cannot read.
+        stmt = stmt.where(
+            or_(LLMConsultation.project_id.is_(None), LLMConsultation.project_id.in_(visible))
+        )
     rows = db.scalars(
-        select(LLMConsultation)
-        .where(LLMConsultation.workspace_id == workspace_id)
-        .order_by(LLMConsultation.created_at.desc())
-        .limit(max(1, min(limit, 500)))
+        stmt.order_by(LLMConsultation.created_at.desc()).limit(max(1, min(limit, 500)))
     ).all()
     return [_serialise_consultation(r) for r in rows]
 
@@ -688,4 +669,6 @@ def get_consultation(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "consultation not found")
     _require_access(user, db, row.workspace_id)
+    if row.project_id:
+        require_project_role(db, user, row.project_id, "viewer", not_found="consultation not found")
     return _serialise_consultation(row)

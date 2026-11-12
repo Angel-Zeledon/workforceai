@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Notebook, NotebookSession, Project, get_db
 from pycaret_server.notebooks import get_notebook_manager
@@ -73,12 +73,27 @@ def _serialise_session(s: NotebookSession) -> dict:
     }
 
 
-def _project_access(project_id: str, user, db: Session) -> Project:
-    p = db.get(Project, project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
-    return p
+def _project_access(project_id: str, user, db: Session, min_role: ProjectRole) -> Project:
+    return require_project_role(db, user, project_id, min_role)
+
+
+def _notebook_access(notebook_id: str, user, db: Session, min_role: ProjectRole) -> Notebook:
+    """Notebook by id, checked against its project's role."""
+    n = db.get(Notebook, notebook_id)
+    if n is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
+    require_project_role(db, user, n.project_id, min_role, not_found="notebook not found")
+    return n
+
+
+def _session_access(session_id: str, user, db: Session, min_role: ProjectRole) -> NotebookSession:
+    """Notebook session by id, checked against its notebook's project."""
+    s = db.get(NotebookSession, session_id)
+    n = db.get(Notebook, s.notebook_id) if s is not None else None
+    if s is None or n is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
+    require_project_role(db, user, n.project_id, min_role, not_found="session not found")
+    return s
 
 
 # ─────────────────────────────────────────────── notebook CRUD
@@ -90,7 +105,7 @@ def list_notebooks(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    _project_access(project_id, user, db)
+    _project_access(project_id, user, db, "viewer")
     rows = db.scalars(
         select(Notebook)
         .where(Notebook.project_id == project_id)
@@ -110,7 +125,7 @@ def create_notebook(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{name, kernel?, path?, description?, tags?}``."""
-    p = _project_access(project_id, user, db)
+    p = _project_access(project_id, user, db, "editor")
     name = payload.get("name")
     if not name or not isinstance(name, str):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "name required")
@@ -137,10 +152,7 @@ def get_notebook(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "viewer")
     return _serialise_notebook(n)
 
 
@@ -151,10 +163,7 @@ def patch_notebook(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "editor")
     for key in ("name", "description", "kernel", "path"):
         if key in payload and (payload[key] is None or isinstance(payload[key], str)):
             setattr(n, key, payload[key])
@@ -171,10 +180,7 @@ def delete_notebook(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "editor")
     # Stop any live session attached to it first.
     sessions = db.scalars(
         select(NotebookSession).where(
@@ -221,10 +227,7 @@ def start_session(
     response that surfaces the JupyterLab token; subsequent reads omit
     it for security.
     """
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "editor")
     body = payload or {}
 
     # Reuse a live session if one exists for this (user, notebook).
@@ -317,10 +320,7 @@ def list_sessions(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    _notebook_access(notebook_id, user, db, "viewer")
     rows = db.scalars(
         select(NotebookSession)
         .where(NotebookSession.notebook_id == notebook_id)
@@ -349,10 +349,7 @@ def stop_session(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    s = db.get(NotebookSession, session_id)
-    if s is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
-    _require_access(user, db, s.workspace_id)
+    s = _session_access(session_id, user, db, "editor")
     if s.container_id:
         try:
             get_notebook_manager().stop(s.container_id)
@@ -397,10 +394,7 @@ def get_notebook_content(
     """
     import json
 
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "viewer")
     if not n.object_uri:
         return {
             "notebook_id": notebook_id,
@@ -454,10 +448,7 @@ def save_notebook_content(
     import hashlib
     import json
 
-    n = db.get(Notebook, notebook_id)
-    if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
-    _require_access(user, db, n.workspace_id)
+    n = _notebook_access(notebook_id, user, db, "editor")
     content = payload.get("content")
     if not isinstance(content, dict):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "content must be a JSON object")
@@ -510,10 +501,7 @@ def session_health(
     crashed out-of-band shows ``alive=False`` even if the row is still
     ``running``.
     """
-    s = db.get(NotebookSession, session_id)
-    if s is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
-    _require_access(user, db, s.workspace_id)
+    s = _session_access(session_id, user, db, "viewer")
     manager = get_notebook_manager()
     alive = False
     if s.container_id and s.status == "running":

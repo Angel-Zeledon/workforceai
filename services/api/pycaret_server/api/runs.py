@@ -32,8 +32,12 @@ from pycaret.core.tasks import TaskType
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import (
+    ProjectRole,
+    require_experiment_role,
+    require_run_role,
+)
 from pycaret_server.api.schemas import EventResponse, RunCreate, RunResponse
-from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.tokens import decode_token
 from pycaret_server.db import (
@@ -108,23 +112,15 @@ def _serialise_event(e: Event) -> EventResponse:
     )
 
 
-def _experiment_access(experiment_id: str, user, db: Session) -> Experiment:
-    """Resolve experiment + verify the user can read its workspace."""
-    e = db.get(Experiment, experiment_id)
-    if e is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
-    p = db.get(Project, e.project_id)
-    _require_access(user, db, p.workspace_id)
+def _experiment_access(experiment_id: str, user, db: Session, min_role: ProjectRole) -> Experiment:
+    """Resolve an experiment and enforce ``min_role`` on its project."""
+    e, _p = require_experiment_role(db, user, experiment_id, min_role)
     return e
 
 
-def _run_access(run_id: str, user, db: Session) -> Run:
-    r = db.get(Run, run_id)
-    if r is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    e = db.get(Experiment, r.experiment_id)
-    p = db.get(Project, e.project_id)
-    _require_access(user, db, p.workspace_id)
+def _run_access(run_id: str, user, db: Session, min_role: ProjectRole) -> Run:
+    """Resolve a run and enforce ``min_role`` on its experiment's project."""
+    r, _e, _p = require_run_role(db, user, run_id, min_role)
     return r
 
 
@@ -143,7 +139,7 @@ def submit_run(
     db: Annotated[Session, Depends(get_db)],
 ) -> RunResponse:
     """Enqueue a run. Returns 202 with a Run row in status='queued'."""
-    e = _experiment_access(experiment_id, user, db)
+    e = _experiment_access(experiment_id, user, db, "editor")
     return _serialise_run(dispatch_run(db, e, payload, user_id=user.id), db)
 
 
@@ -159,7 +155,7 @@ def cancel_run(
     next stage boundary. If the run is already in a terminal state, the current
     row is returned unchanged.
     """
-    r = _run_access(run_id, user, db)
+    r = _run_access(run_id, user, db, "editor")
     if r.status in ("succeeded", "failed", "cancelled"):
         return _serialise_run(r, db)
     get_orchestrator().cancel(run_id)
@@ -177,7 +173,7 @@ def list_runs(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[RunResponse]:
-    _experiment_access(experiment_id, user, db)
+    _experiment_access(experiment_id, user, db, "viewer")
     rows = db.scalars(
         select(Run).where(Run.experiment_id == experiment_id).order_by(Run.created_at.desc())
     ).all()
@@ -193,7 +189,7 @@ def get_run(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> RunResponse:
-    return _serialise_run(_run_access(run_id, user, db), db)
+    return _serialise_run(_run_access(run_id, user, db, "viewer"), db)
 
 
 def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict:
@@ -239,7 +235,7 @@ def list_trials(
     ``Trial.run_id``. Sorted by ``rank`` when set (after Run finishes)
     and by ``created_at`` otherwise.
     """
-    _run_access(run_id, user, db)
+    _run_access(run_id, user, db, "viewer")
     trials = db.scalars(
         select(Trial)
         .where(Trial.run_id == run_id)
@@ -257,9 +253,11 @@ def list_trials(
     }
 
 
-def _trial_access(run_id: str, trial_id: str, user, db: Session) -> tuple[Run, Trial]:
+def _trial_access(
+    run_id: str, trial_id: str, user, db: Session, min_role: ProjectRole
+) -> tuple[Run, Trial]:
     """Resolve (run, trial). The Trial must belong to the Run via ``run_id``."""
-    r = _run_access(run_id, user, db)
+    r = _run_access(run_id, user, db, min_role)
     t = db.get(Trial, trial_id)
     if t is None or t.run_id != run_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found")
@@ -278,7 +276,7 @@ def get_trial(
     Phase 0-v2: the Trial owns its artifact + metrics + params + status
     directly. No more Run-1 indirection.
     """
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
 
     stored_path = t.stored_path
     metrics = dict(t.metrics or {})
@@ -611,7 +609,7 @@ def download_trial(
     """
     from pycaret_server.storage import get_object_store
 
-    _, t = _trial_access(run_id, trial_id, user, db)
+    _, t = _trial_access(run_id, trial_id, user, db, "viewer")
     if not t.stored_path:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -753,6 +751,7 @@ def export_trial(
             f"unknown export_format {export_format!r}; must be one of {_EXPORT_FORMATS}",
         )
 
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     if export_format == "kit":
         from pycaret_server.exports.kit import KIT_TARGETS
 
@@ -762,7 +761,6 @@ def export_trial(
                 f"format=kit requires ?target= one of {KIT_TARGETS}; got {target!r}",
             )
 
-    r, t = _trial_access(run_id, trial_id, user, db)
     if not t.stored_path:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -849,7 +847,7 @@ def promote_trial(
     step so the two tables read the same number for the same artifact —
     the user doesn't need to mentally map them.
     """
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if t.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1014,7 +1012,7 @@ def unpromote_trial(
     """
     from pycaret_server.db import Deployment
 
-    _r, t = _trial_access(run_id, trial_id, user, db)
+    _r, t = _trial_access(run_id, trial_id, user, db, "editor")
     pipe_id = t.fitted_pipeline_id
     if not pipe_id:
         # Already not promoted — idempotent 204.
@@ -1235,7 +1233,7 @@ def tune_trial(
 
     Returns 202 immediately; the new trial lands when the worker finishes.
     """
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if r.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1259,7 +1257,7 @@ def ensemble_trial(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Bag or Boost a single trial. Body: ``{method, n_estimators}``."""
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if r.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1316,7 +1314,7 @@ def blend_run_trials(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Voting ensemble across N trials. Body: ``{source_trial_ids, method, weights?}``."""
-    r = _run_access(run_id, user, db)
+    r = _run_access(run_id, user, db, "editor")
     if r.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1355,7 +1353,7 @@ def stack_run_trials(
 ) -> dict:
     """Stacking ensemble with optional meta-learner. Body:
     ``{source_trial_ids, meta_model?, restack?}``."""
-    r = _run_access(run_id, user, db)
+    r = _run_access(run_id, user, db, "editor")
     if r.status != "succeeded":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -1395,7 +1393,7 @@ def patch_trial(
     Empty string clears the notes; ``None`` (omitted key) leaves them
     unchanged. Returns the updated value so optimistic UIs can confirm.
     """
-    _r, t = _trial_access(run_id, trial_id, user, db)
+    _r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if "notes" in payload:
         notes = payload["notes"]
         if notes is not None and not isinstance(notes, str):
@@ -1424,7 +1422,7 @@ def predict_trial(
     when the estimator supports it). Lets users sanity-check a candidate
     without going through the deploy → predict path.
     """
-    _r, t = _trial_access(run_id, trial_id, user, db)
+    _r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
         raise HTTPException(
@@ -1513,7 +1511,7 @@ def trial_cv(
 
     folds = max(2, min(folds, 10))
 
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
         raise HTTPException(
@@ -1633,7 +1631,7 @@ def trial_cohorts(
     """
     from pycaret_server.api.plots import _load_dataset_frame, _resolve_run_task
 
-    r, t = _trial_access(run_id, trial_id, user, db)
+    r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
         raise HTTPException(
@@ -1792,7 +1790,7 @@ def list_events(
     recent activity even if the run has emitted hundreds of events.
     Result is always returned in chronological (ascending) order.
     """
-    _run_access(run_id, user, db)
+    _run_access(run_id, user, db, "viewer")
     bounded = max(1, min(limit, 5000))
     if tail:
         # Pull the latest N by emitted_at desc, then reverse so the response
@@ -1825,7 +1823,7 @@ def wait_for_run(
 ) -> RunResponse:
     """Block until the run finishes (or timeout). Useful in notebooks + tests;
     the UI uses the WebSocket to stay async."""
-    r = _run_access(run_id, user, db)
+    r = _run_access(run_id, user, db, "viewer")
     if r.status in ("succeeded", "failed", "cancelled"):
         return _serialise_run(r, db)
     try:
@@ -1873,7 +1871,7 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
             await websocket.close(code=4401)
             return
         try:
-            _run_access(run_id, user, session)
+            _run_access(run_id, user, session, "viewer")
         except HTTPException:
             await websocket.close(code=4403)  # forbidden
             return

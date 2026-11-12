@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_project_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import GitRepository, Project, get_db
@@ -64,6 +65,22 @@ def list_repos(
     return [_serialise(r) for r in rows]
 
 
+def _check_bindable_project(db: Session, user: Any, workspace_id: str, project_id: str) -> None:
+    """400 unless the project is in this workspace and visible to the caller."""
+    p = db.get(Project, project_id)
+    ok = p is not None and p.workspace_id == workspace_id
+    if ok:
+        try:
+            require_project_role(db, user, p, "viewer")
+        except HTTPException:
+            ok = False
+    if not ok:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "project_id doesn't belong to this workspace",
+        )
+
+
 @router.post(
     "/workspaces/{workspace_id}/git-repositories",
     status_code=status.HTTP_201_CREATED,
@@ -87,12 +104,7 @@ def create_repo(
         )
     project_id = payload.get("project_id")
     if project_id:
-        p = db.get(Project, project_id)
-        if p is None or p.workspace_id != workspace_id:
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST,
-                "project_id doesn't belong to this workspace",
-            )
+        _check_bindable_project(db, user, workspace_id, project_id)
     r = GitRepository(
         workspace_id=workspace_id,
         project_id=project_id,
@@ -137,12 +149,7 @@ def patch_repo(
     if "project_id" in payload:
         pid = payload["project_id"]
         if pid:
-            p = db.get(Project, pid)
-            if p is None or p.workspace_id != workspace_id:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST,
-                    "project_id doesn't belong to this workspace",
-                )
+            _check_bindable_project(db, user, workspace_id, pid)
         r.project_id = pid or None
     db.commit()
     db.refresh(r)
@@ -193,6 +200,11 @@ def publish_repo(
             status.HTTP_400_BAD_REQUEST,
             "repo isn't bound to a project; pass project_id in the body",
         )
+    # Publishing pushes the project's experiments/runs out of the platform.
+    p = db.get(Project, project_id)
+    if p is None or p.workspace_id != r.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    require_project_role(db, user, p, "editor")
     from pycaret_server.git.service import publish_project
 
     result = publish_project(

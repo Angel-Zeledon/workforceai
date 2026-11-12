@@ -161,6 +161,8 @@ class ProjectResponse(BaseModel):
     tags: list[str]
     created_at: datetime
     created_by: str
+    # The caller's effective project role (viewer | editor | owner).
+    my_role: str | None = None
 
 
 # ---------------------------------------------------------------- experiments

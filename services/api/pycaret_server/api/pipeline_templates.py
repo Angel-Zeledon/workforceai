@@ -20,6 +20,7 @@ from pycaret_server.api.pipeline_specs import (
     _serialize_one,
     create_spec_family,
 )
+from pycaret_server.api.project_access import require_project_role
 from pycaret_server.api.schemas import (
     PipelineFromTemplateRequest,
     PipelineSpecResponse,
@@ -137,8 +138,12 @@ def save_pipeline_as_template(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineTemplateResponse:
-    """Snapshot a pipeline's steps + model selection (no dataset) as a template."""
-    spec, exp, proj = _live_spec(db, spec_id, user)
+    """Snapshot a pipeline's steps + model selection (no dataset) as a template.
+
+    Reading the source pipeline is enough (viewer); the template itself is a
+    workspace-level resource like the rest of this module.
+    """
+    spec, exp, proj = _live_spec(db, spec_id, user, "viewer")
     t = PipelineTemplate(
         workspace_id=proj.workspace_id,
         name=(payload.name or "").strip() or spec.name,
@@ -185,10 +190,10 @@ def create_pipeline_from_template(
     """
     t = _template(db, template_id, user)
     project = db.get(Project, payload.project_id)
-    if project is None:
+    if project is None or project.workspace_id != t.workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    if project.workspace_id != t.workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    # Creates a pipeline (and its backing experiment) inside the project.
+    require_project_role(db, user, project, "editor")
     task = payload.task or t.task
     if (
         payload.dataset_id is not None
