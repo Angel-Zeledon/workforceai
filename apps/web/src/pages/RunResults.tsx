@@ -14,16 +14,19 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Info,
   Loader2,
   RotateCcw,
   Trophy,
   XCircle,
 } from 'lucide-react';
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import type { TaskType } from '@/api/types';
+import type { EnsembleKind, TaskType } from '@/api/types';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Checkbox } from '@/components/ui/Checkbox';
 import {
   formatBytes,
   formatDuration,
@@ -63,6 +66,41 @@ function StatusCell({ status }: { status: ResultTrial['status'] }) {
       </span>
     );
   return <span className="text-ink-500">Cancelled</span>;
+}
+
+/** Row checkbox for Blend / Stack; the wrapper's title says why it's disabled. */
+function PickBox({
+  label,
+  checked,
+  eligible,
+  reason,
+  max,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  eligible: boolean;
+  reason: string | null;
+  /** Set when the selection is full (blocks new picks, not un-picks). */
+  max: number | null;
+  onToggle: () => void;
+}) {
+  const full = !checked && max !== null;
+  const title = !eligible
+    ? (reason ?? undefined)
+    : full
+      ? `An ensemble can combine at most ${max} models.`
+      : undefined;
+  return (
+    <span title={title}>
+      <Checkbox
+        checked={checked}
+        onChange={onToggle}
+        disabled={!eligible || full}
+        aria-label={label}
+      />
+    </span>
+  );
 }
 
 const MAX_BEST_METRICS = 5;
@@ -160,6 +198,26 @@ export function RunResults() {
     }
     return sortTrials(items, sort.key, isLowerBetter(sort.key, cards), sort.desc);
   }, [items, sort, primary, byServerRank, cards]);
+
+  // Blend / Stack: which choices the server offers, and the picked members.
+  const ensembleOptions = useQuery({
+    queryKey: ['runs', runId, 'ensemble-options', run.data?.status],
+    queryFn: () => runsApi.ensembleOptions(runId),
+    enabled: !!run.data,
+  });
+  const ens = ensembleOptions.data?.supported ? ensembleOptions.data : null;
+  const eligibility = useMemo(
+    () => new Map((ens?.trials ?? []).map((t) => [t.id, t])),
+    [ens],
+  );
+  const [picked, setPicked] = useState<string[]>([]);
+  const [ensembleKind, setEnsembleKind] = useState<EnsembleKind | null>(null);
+  // Only keep picks that are (still) eligible, in leaderboard order.
+  const members = items
+    .filter((t) => picked.includes(t.id) && eligibility.get(t.id)?.eligible)
+    .map((t) => ({ id: t.id, name: nameOf(t) }));
+  const togglePicked = (id: string) =>
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const [resultsTab, setResultsTab] = useState<'models' | 'deploy'>('models');
   const [pageRaw, setModelsPage] = useState(0);
@@ -326,6 +384,16 @@ export function RunResults() {
       >
         {resultsTab === 'models' ? (
           <div className="space-y-3">
+        {ens ? (
+          <p className="text-[12.5px] text-ink-500">
+            Select {ens.min_members} to {ens.max_members} models to blend or stack them into a new
+            model.
+          </p>
+        ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {ensembleOptions.data.reason}
+          </p>
+        ) : null}
         <Card
           header={
             <>
@@ -381,7 +449,18 @@ export function RunResults() {
                   return (
                     <Fragment key={t.id}>
                       <tr className="border-t border-[#f1f1f3] dark:border-ink-800">
-                        <td className="w-8 pl-3.5">
+                        <td className="w-8 whitespace-nowrap pl-3.5">
+                          <span className="inline-flex items-center gap-2 align-middle">
+                          {ens && (
+                            <PickBox
+                              label={`Select ${nameOf(t)} for an ensemble`}
+                              checked={members.some((m) => m.id === t.id)}
+                              eligible={!!eligibility.get(t.id)?.eligible}
+                              reason={eligibility.get(t.id)?.reason ?? null}
+                              max={members.length >= ens.max_members ? ens.max_members : null}
+                              onToggle={() => togglePicked(t.id)}
+                            />
+                          )}
                           {failed && (
                             <button
                               type="button"
@@ -397,6 +476,7 @@ export function RunResults() {
                               )}
                             </button>
                           )}
+                          </span>
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2 font-medium text-ink-900 dark:text-ink-50">
                           {failed ? (
@@ -453,6 +533,29 @@ export function RunResults() {
           </div>
         </Card>
         <Pagination page={modelsPage} total={rows.length} onPage={setModelsPage} />
+        {ens && members.length >= ens.min_members && (
+          <EnsembleActionBar
+            count={members.length}
+            onBlend={() => setEnsembleKind('blend')}
+            onStack={() => setEnsembleKind('stack')}
+            onClear={() => setPicked([])}
+          />
+        )}
+        {ens && ensembleKind && (
+          <EnsembleDialog
+            key={`${ensembleKind}:${members.map((m) => m.id).join(',')}`}
+            open
+            kind={ensembleKind}
+            runId={runId}
+            options={ens}
+            members={members}
+            onClose={() => setEnsembleKind(null)}
+            onCreated={() => {
+              setEnsembleKind(null);
+              setPicked([]);
+            }}
+          />
+        )}
           </div>
         ) : (
           <DeployExportPanel

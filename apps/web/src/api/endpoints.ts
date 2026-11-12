@@ -18,6 +18,8 @@ import type {
   ExternalDeploymentWithKey,
   DriftReportCreate,
   DriftReportRead,
+  EnsembleCreate,
+  EnsembleOptions,
   Experiment,
   ExperimentCreate,
   InviteRequest,
@@ -425,6 +427,26 @@ export const runsApi = {
         source_trial_ids: string[];
         status: string;
       }>(`/runs/${run_id}/stack`, body)
+      .then((r) => r.data),
+  /** Blend / Stack options for the results screen (eligibility per trial). */
+  ensembleOptions: (run_id: string) =>
+    api
+      .get<EnsembleOptions>(`/runs/${encodeURIComponent(run_id)}/ensembles/options`)
+      .then((r) => r.data),
+  /**
+   * Queue a Blend / Stack ensemble as a new trial of the same run. Returns the
+   * queued trial; poll `trials` to see it run. 422 = invalid selection.
+   */
+  createEnsemble: (run_id: string, body: EnsembleCreate) =>
+    api
+      .post<{
+        id: string;
+        name: string | null;
+        model_id: string;
+        status: string;
+        kind: TrialKind;
+        parent_trial_ids: string[];
+      }>(`/runs/${encodeURIComponent(run_id)}/ensembles`, body)
       .then((r) => r.data),
   trialPatch: (
     run_id: string,
