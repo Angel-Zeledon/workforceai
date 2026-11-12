@@ -10,6 +10,9 @@
  */
 
 import { useMemo, useState } from 'react';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -84,50 +87,47 @@ export function PipelineStudioList() {
   }, [experiments.data]);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [listPage, setListPage] = useState(0);
   const [duplicating, setDuplicating] = useState<PipelineSpecRead | null>(null);
   const [templating, setTemplating] = useState<PipelineSpecRead | null>(null);
   const [deleting, setDeleting] = useState<PipelineSpecRead | null>(null);
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <BackButton />
-        <nav className="text-xs text-ink-500">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <Link
-            to={`/workspaces/${wsId}/projects/${projectId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {project.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">Pipeline Studio</span>
-        </nav>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h1 className="h-page">Pipeline Studio</h1>
-            <p className="mt-2 text-sm text-ink-500 max-w-2xl">
-              Build a visual, block-based preprocessing + model recipe. Every save creates a new
-              version — nothing is ever overwritten.
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            icon={Plus}
-            className="shrink-0"
-            onClick={() => setCreateOpen(true)}
-          >
+      <PageHeader
+        title="Pipeline Studio"
+        subtitle="Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten."
+        actions={
+          <>
+          <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
             New pipeline
           </Button>
-        </div>
-      </header>
+          </>
+        }
+        breadcrumb={
+          <>
+          <BackButton />
+          <nav className="text-xs text-ink-500">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+                Workspaces
+              </Link>
+              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
+                {ws.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+              <Link
+                to={`/workspaces/${wsId}/projects/${projectId}`}
+                className="hover:text-ink-900 dark:hover:text-ink-50"
+              >
+                {project.data?.name ?? '…'}
+              </Link>
+              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
+              <span className="text-ink-700 dark:text-ink-300">Pipeline Studio</span>
+            </nav>
+          </>
+        }
+      />
 
       {specs.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
       {specs.error && (
@@ -160,7 +160,7 @@ export function PipelineStudioList() {
       {specs.data && specs.data.length > 0 && (
         <Card className="overflow-hidden">
           <ul className="-mx-3.5 -my-3 divide-y divide-[#f1f1f3] dark:divide-ink-800">
-            {specs.data.map((spec) => (
+            {paginate(specs.data, clampPage(listPage, specs.data.length)).map((spec) => (
               <li
                 key={spec.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3 hover:bg-ink-50 dark:hover:bg-ink-950/40"
@@ -219,6 +219,13 @@ export function PipelineStudioList() {
             ))}
           </ul>
         </Card>
+      )}
+      {specs.data && (
+        <Pagination
+          page={clampPage(listPage, specs.data.length)}
+          total={specs.data.length}
+          onPage={setListPage}
+        />
       )}
 
       <TemplatesGallery

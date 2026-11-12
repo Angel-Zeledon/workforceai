@@ -266,6 +266,27 @@ describe('<PipelineStudio>', () => {
     expect(box.className).toContain('xl:h-full');
   });
 
+  it('config drawer: complementary landmark, focus moves in, Escape closes and restores focus', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    const addBtn = await screen.findByRole('button', { name: /add standard scaler/i });
+    await user.click(addBtn);
+    const box = screen.getByTestId('step-config-container');
+    expect(box).toHaveAttribute('role', 'complementary');
+    expect(box).toHaveAttribute('aria-label', 'Step configuration');
+    await waitFor(() => expect(box).toHaveFocus());
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByTestId('step-config-container')).not.toHaveAttribute('role'),
+    );
+    expect(addBtn).toHaveFocus();
+  });
+
+  it('shows the page header with the pipeline name', async () => {
+    render(wrap());
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
   it('adding a step marks the pipeline dirty; Save persists it and navigates to the new version', async () => {
     updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
     const user = userEvent.setup();

@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 import { BarChart3, Database, History, Sparkles, Trash2, Upload } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -57,6 +59,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   );
 
   const csvs = (list.data ?? []).filter((d) => d.kind === 'csv_upload');
+  const [pageRaw, setPage] = useState(0);
+  const page = clampPage(pageRaw, csvs.length);
 
   return (
     <section>
@@ -104,8 +108,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       )}
 
       {csvs.length > 0 && (
+        <>
         <ul className="divide-y divide-[#f1f1f3] rounded-xl border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
-          {csvs.map((d) => {
+          {paginate(csvs, page).map((d) => {
             const cfg = d.config as {
               rows?: number;
               size_bytes?: number;
@@ -189,6 +194,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
             );
           })}
         </ul>
+        <Pagination page={page} total={csvs.length} onPage={setPage} className="mt-3" />
+        </>
       )}
 
       <UploadDialog

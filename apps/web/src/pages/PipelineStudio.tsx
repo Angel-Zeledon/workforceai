@@ -20,7 +20,7 @@
  *     `Run.status` / `Trial.status` read back from the API.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -317,6 +317,33 @@ export function PipelineStudio() {
   );
 
   const selectedStep = steps.find((s) => s.id === selectedBlockId);
+  const selectedStepId = selectedStep?.id ?? null;
+
+  // Config drawer a11y: Escape closes it; focus moves in on open (when it is a
+  // drawer, i.e. below xl) and returns to the previously focused element on close.
+  const configRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!selectedStepId) return;
+    const drawer =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 1279px)').matches
+        : true;
+    if (drawer) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      configRef.current?.focus();
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setSelectedBlockId(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const back = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (back && document.contains(back)) back.focus();
+    };
+  }, [selectedStepId]);
 
   if (spec.isLoading) {
     return <p className="text-sm text-ink-500">Loading pipeline…</p>;
@@ -486,10 +513,15 @@ export function PipelineStudio() {
         {/* Below xl the config panel is a right-side drawer over the canvas
             (own scroll); at xl it is the third grid column. */}
         <div
+          ref={configRef}
           data-testid="step-config-container"
+          tabIndex={-1}
+          {...(selectedStep
+            ? { role: 'complementary', 'aria-label': 'Step configuration' }
+            : {})}
           className={
             selectedStep
-              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0'
+              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0 focus:outline-none'
               : 'xl:h-full xl:min-h-0'
           }
         >
