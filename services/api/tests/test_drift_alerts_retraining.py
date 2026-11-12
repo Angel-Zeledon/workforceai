@@ -426,6 +426,66 @@ def test_feature_override_suppresses_alert_and_email_seam_is_optional(client, fi
     assert items[0]["notifications"]["email"] == "not_configured"
 
 
+@pytest.mark.parametrize("opted_in", [True, False])
+def test_drift_alert_emails_once_through_account_email_preferences(
+    client, fired, monkeypatch, opted_in
+):
+    """Integration T24 x T25: the seam's email channel is account email.
+
+    One alert -> exactly one email to the deployment creator when their
+    ``drift_alert`` switch is on, none when it is off; a persisting breach
+    (second check, same incident) never re-mails.
+    """
+    from email.message import EmailMessage
+
+    from pycaret_server import mailer
+    from pycaret_server.config import get_settings
+    from pycaret_server.notifications import set_prefs
+    from pycaret_server.scheduler import run_drift_monitor
+
+    monkeypatch.setenv("PYCARET_SMTP_HOST", "smtp.test")
+    monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", "https://studio.example.com")
+    get_settings.cache_clear()
+    outbox: list[EmailMessage] = []
+    monkeypatch.setattr(mailer, "deliver", outbox.append)
+    monkeypatch.setattr(mailer, "send_async", mailer.send_email)
+
+    tok, ws = _bootstrap(client)
+    s = _session()
+    try:
+        set_prefs(
+            s,
+            _user_id(s),
+            {"run_finished": False, "run_failed": True, "drift_alert": opted_in},
+        )
+    finally:
+        s.close()
+    dep = _seed(ws)["deployment"]
+    _log_predictions(ws, dep, drift=True)
+    sched_id = _settings(client, tok, dep, min_samples=50)["schedule_id"]
+
+    run_drift_monitor(job_id=sched_id)
+    run_drift_monitor(job_id=sched_id)  # breach persists: same incident
+
+    alerts = _alerts(client, tok, dep)
+    assert alerts["total"] == 1
+    alert = alerts["items"][0]
+    assert alert["occurrences"] == 2
+    assert [e for e, _ in fired] == ["drift.alert"]
+    if opted_in:
+        assert alert["notifications"]["email"] == "sent"
+        assert len(outbox) == 1
+        msg = outbox[0]
+        assert msg["To"] == "admin@example.com"
+        assert msg["Subject"] == "Drift alert: churn-prod"
+        text = msg.get_body(("plain",)).get_content()
+        assert "x: PSI" in text
+        assert f"https://studio.example.com/deployments/{dep}" in text
+    else:
+        assert alert["notifications"]["email"] == "skipped"
+        assert outbox == []
+
+
 def test_external_deployment_drift_alert_and_acknowledge(client, fired):
     from pycaret_server.db import Trial
 

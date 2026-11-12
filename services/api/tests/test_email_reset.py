@@ -497,7 +497,7 @@ def test_run_notification_never_raises_and_off_without_smtp(no_smtp_client, outb
 
 def test_drift_alert_respects_preferences(client, outbox):
     from pycaret_server.db import Deployment, Run, get_session
-    from pycaret_server.notifications import notify_drift_alert
+    from pycaret_server.notifications import email_notifier
 
     h = _auth(_signup(client))
     run_id = _make_run("succeeded")
@@ -513,13 +513,20 @@ def test_drift_alert_respects_preferences(client, outbox):
 
         real_get = db.get
         db.get = lambda model, key: _Dep() if model is Deployment else real_get(model, key)
-        notify_drift_alert(db, "d1", 0.31, "moderate")  # default: off
+        payload = {
+            "deployment_id": "d1",
+            "breached_features": [{"feature": "age", "psi": 0.31, "threshold": 0.2}],
+        }
+        assert email_notifier(db, "drift_alert", payload) == "skipped"  # default: off
         assert outbox == []
         client.put(
             f"{API}/me/notifications",
             headers=h,
             json={"run_finished": False, "run_failed": True, "drift_alert": True},
         )
-        notify_drift_alert(db, "d1", 0.31, "moderate")
+        assert email_notifier(db, "drift_alert", payload) == "sent"
+        # No per-user switch covers retrain decisions: never emailed.
+        assert email_notifier(db, "retrain_decision", {"deployment_id": "d1"}) == "skipped"
     assert len(outbox) == 1
-    assert "churn-api" in outbox[0]["Subject"]
+    assert outbox[0]["Subject"] == "Drift alert: churn-api"
+    assert "age: PSI 0.31 (threshold 0.2)" in outbox[0].get_body(("plain",)).get_content()

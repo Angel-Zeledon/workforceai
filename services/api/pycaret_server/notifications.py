@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server import mailer
 from pycaret_server.db import (
+    Deployment,
     DriftAlert,
     DriftReport,
     Experiment,
@@ -194,6 +195,46 @@ def _recipient(db: Session, user_id: str | None, pref: str) -> User | None:
     if user is None or not user.is_active or user.email.endswith("@invalid"):
         return None
     return user if get_prefs(db, user.id).get(pref) else None
+
+
+def email_notifier(db: Session, kind: str, payload: dict[str, Any]) -> str:
+    """Account-email channel for the fan-out seam (installed by ``create_app``).
+
+    Drift alerts mail the deployment's creator when their ``drift_alert``
+    switch is on. The seam calls this once per incident (when the alert
+    opens), so a persisting breach never re-mails. Retrain decisions have no
+    per-user switch yet and are not emailed.
+
+    Returns ``"sent"`` (queued to the mail pool), ``"skipped"`` (nobody opted
+    in, or a kind without email) or ``"not_configured"`` (no SMTP / base URL).
+    """
+    if not mailer.email_enabled():
+        return "not_configured"
+    if kind != "drift_alert":
+        return "skipped"
+    dep = db.get(Deployment, payload.get("deployment_id") or "")
+    if dep is None:
+        return "skipped"
+    user = _recipient(db, dep.created_by, "drift_alert")
+    if user is None:
+        return "skipped"
+    breached = [b for b in payload.get("breached_features") or [] if isinstance(b, dict)]
+    subject = f"Drift alert: {dep.endpoint_slug}"
+    lines = [
+        f"{len(breached)} feature(s) on deployment {dep.endpoint_slug} crossed their "
+        "PSI drift threshold."
+    ]
+    for b in breached[:5]:
+        lines.append(f"{b.get('feature')}: PSI {b.get('psi')} (threshold {b.get('threshold')})")
+    if len(breached) > 5:
+        lines.append(f"... and {len(breached) - 5} more.")
+    base = mailer.web_base_url()
+    link = f"{base}/deployments/{dep.id}" if base else None
+    text, page = mailer.notification_message(
+        heading=subject, lines=lines, link=link, link_label="View the deployment"
+    )
+    mailer.send_async(user.email, subject, text, page)
+    return "sent"
 
 
 def notify_run_finished(run_id: str) -> None:

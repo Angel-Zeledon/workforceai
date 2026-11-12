@@ -273,6 +273,12 @@ def create_app() -> FastAPI:
             return {"ok": False, "database": "unavailable", "detail": str(exc)[:200]}
         return {"ok": True, "database": "ok"}
 
+    # Account email (Task 25) is the email channel of the drift / retrain
+    # notification seam (Task 24); it honours each user's switches.
+    from pycaret_server.notifications import email_notifier, register_email_notifier
+
+    register_email_notifier(email_notifier)
+
     return app
 
 
