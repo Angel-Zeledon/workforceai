@@ -1463,6 +1463,16 @@ export const llmApi = {
       .then((r) => r.data),
   analyzeDrift: (body: { drift_report_id: string }) =>
     api.post<LLMConsultationRead>('/llm/analyze-drift', body).then((r) => r.data),
+  /** Advisory only: returns the persisted consultation (its `error` is set
+   *  when the provider failed); never touches the spec. */
+  suggestPipeline: (body: { pipeline_spec_id: string }) =>
+    api
+      .post<LLMConsultationRead>('/llm/suggest-pipeline', body)
+      .then((r) => r.data),
+  recordDecision: (id: string, decision: 'accepted' | 'rejected') =>
+    api
+      .post<LLMConsultationRead>(`/llm/consultations/${id}/decision`, { decision })
+      .then((r) => r.data),
   listConsultations: (workspace_id: string, limit = 50) =>
     api
       .get<LLMConsultationRead[]>(

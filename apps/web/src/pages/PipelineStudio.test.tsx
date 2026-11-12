@@ -20,6 +20,9 @@ const recommendationsMock = vi.fn();
 const listForExperimentMock = vi.fn();
 const getRunMock = vi.fn();
 const runTrialsMock = vi.fn();
+const llmSettingsMock = vi.fn();
+const suggestPipelineMock = vi.fn();
+const recordDecisionMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   pipelineSpecsApi: {
@@ -43,6 +46,11 @@ vi.mock('@/api/endpoints', () => ({
     listForExperiment: (id: string) => listForExperimentMock(id),
     get: (id: string) => getRunMock(id),
     trials: (id: string) => runTrialsMock(id),
+  },
+  llmApi: {
+    getSettings: (ws: string) => llmSettingsMock(ws),
+    suggestPipeline: (body: unknown) => suggestPipelineMock(body),
+    recordDecision: (id: string, d: string) => recordDecisionMock(id, d),
   },
 }));
 
@@ -246,6 +254,8 @@ beforeEach(() => {
   listForExperimentMock.mockResolvedValue([]);
   getRunMock.mockResolvedValue(makeRun('run-1', 'running'));
   runTrialsMock.mockResolvedValue({ run_id: 'run-1', items: [] });
+  llmSettingsMock.mockResolvedValue(null);
+  recordDecisionMock.mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -654,5 +664,69 @@ describe('<PipelineStudio>', () => {
     await user.click(await screen.findByText('Pick an algorithm'));
     expect(await screen.findByRole('button', { name: /^train/i })).toBeInTheDocument();
     expect(screen.queryByTestId('recommendations-panel')).not.toBeInTheDocument();
+  });
+  it('hides the pipeline assistant when no LLM provider is configured', async () => {
+    render(wrap());
+    await screen.findByText('iris.csv');
+    await waitFor(() => expect(llmSettingsMock).toHaveBeenCalledWith('ws-1'));
+    expect(screen.queryByRole('button', { name: /suggest a pipeline/i })).toBeNull();
+  });
+
+  it('accepting an assistant suggestion edits the canvas locally without saving or running', async () => {
+    llmSettingsMock.mockResolvedValue({
+      id: 's',
+      workspace_id: 'ws-1',
+      provider: 'anthropic',
+      base_url: null,
+      model_name: 'claude-test',
+      enabled: true,
+      config: null,
+      has_api_key: true,
+      created_at: '',
+      created_by: 'u',
+    });
+    const cfg = {
+      steps: [
+        { id: 'sug-1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true },
+      ],
+      algorithms: [{ id: 'lr', mode: 'auto', params: {} }],
+    };
+    suggestPipelineMock.mockResolvedValue({
+      id: 'c-1',
+      workspace_id: 'ws-1',
+      project_id: 'proj-1',
+      experiment_id: null,
+      run_id: null,
+      type: 'pipeline_recommendation',
+      provider: 'anthropic',
+      model_name: 'claude-test',
+      prompt: '{}',
+      response_json: {
+        suggested_config_json: cfg,
+        suggested_action: 'Scale age and train lr.',
+        reasoning_summary: 'age is numeric with a wide range.',
+        risk_flags: [],
+      },
+      generated_config_json: cfg,
+      latency_ms: 1,
+      error: null,
+      created_at: '',
+      created_by: 'u',
+    });
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /suggest a pipeline/i }));
+    expect(suggestPipelineMock).toHaveBeenCalledWith({ pipeline_spec_id: 'spec-1' });
+    expect(await screen.findByText('age is numeric with a wide range.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+
+    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+    expect(screen.getByText('(1 steps)')).toBeInTheDocument();
+    // The model-selection block now summarises the suggested algorithm.
+    expect(screen.queryByText('Pick an algorithm')).toBeNull();
+    await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    expect(executeSpecMock).not.toHaveBeenCalled();
   });
 });
