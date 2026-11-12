@@ -36,6 +36,18 @@ export interface BootstrapRequest {
   workspace_name: string;
 }
 
+export interface AuthConfig {
+  allow_public_signup: boolean;
+  terms_version: string;
+}
+
+export interface SignupRequest {
+  email: string;
+  password: string;
+  display_name?: string;
+  accept_terms: true;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;

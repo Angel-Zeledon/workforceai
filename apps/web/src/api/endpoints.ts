@@ -25,6 +25,8 @@ import type {
   LLMProviderSettingRead,
   LLMProviderSettingWrite,
   LoginRequest,
+  AuthConfig,
+  SignupRequest,
   MemberRead,
   MetricCard,
   ModelCard,
@@ -88,6 +90,9 @@ export const setupApi = {
 
 export const authApi = {
   login: (body: LoginRequest) => api.post<TokenPair>('/auth/login', body).then((r) => r.data),
+  config: () => api.get<AuthConfig>('/auth/config').then((r) => r.data),
+  signup: (body: SignupRequest) =>
+    api.post<TokenPair>('/auth/signup', body).then((r) => r.data),
   refresh: (refresh_token: string) =>
     api.post<TokenPair>('/auth/refresh', { refresh_token }).then((r) => r.data),
   logout: () => api.post<void>('/auth/logout').then((r) => r.data),

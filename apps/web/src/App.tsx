@@ -3,6 +3,11 @@ import { AuthGate } from '@/components/AuthGate';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
 import { Login } from '@/pages/Login';
+import { Signup } from '@/pages/Signup';
+import { Terms } from '@/legal/Terms';
+import { Privacy } from '@/legal/Privacy';
+import { Cookies } from '@/legal/Cookies';
+import { CookieNotice } from '@/components/CookieNotice';
 import { Workspaces } from '@/pages/Workspaces';
 import { WorkspaceDetail } from '@/pages/WorkspaceDetail';
 import { ProjectDetail } from '@/pages/ProjectDetail';
@@ -49,133 +54,140 @@ import { PipelineStudio } from '@/pages/PipelineStudio';
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/setup" element={<Setup />} />
-      <Route path="/login" element={<Login />} />
-      <Route
-        element={
-          <AuthGate>
-            <Layout />
-          </AuthGate>
-        }
-      >
-        <Route index element={<Workspaces />} />
-        <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
+    <>
+      <Routes>
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/legal/terms" element={<Terms />} />
+        <Route path="/legal/privacy" element={<Privacy />} />
+        <Route path="/legal/cookies" element={<Cookies />} />
         <Route
-          path="/workspaces/:wsId/projects/:projectId"
-          element={<ProjectDetail />}
-        />
+          element={
+            <AuthGate>
+              <Layout />
+            </AuthGate>
+          }
+        >
+          <Route index element={<Workspaces />} />
+          <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
+          <Route
+            path="/workspaces/:wsId/projects/:projectId"
+            element={<ProjectDetail />}
+          />
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/experiments/new"
+            element={<NewExperiment />}
+          />
+          {/* Sub-project B — Pipeline Studio visual drag & drop editor. */}
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/pipeline-studio"
+            element={<PipelineStudioList />}
+          />
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId"
+            element={<PipelineStudio />}
+          />
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/experiments/:experimentId"
+            element={<ExperimentDetail />}
+          />
+          <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/runs/:runId/results" element={<RunResults />} />
+          <Route
+            path="/runs/:runId/trials/:trialId"
+            element={<TrialDetail />}
+          />
+          <Route path="/runs/:runId/compare" element={<TrialCompare />} />
+          <Route path="/runs/:runId/model-card" element={<ModelCard />} />
+          <Route path="/workspaces/:wsId/home" element={<WorkspaceHome />} />
+          <Route
+            path="/workspaces/:wsId/datasets/:dataSourceId/profile"
+            element={<DataProfile />}
+          />
+          <Route path="/runs/:runId/forecast" element={<ForecastWorkbench />} />
+          <Route path="/workspaces/:wsId/drift" element={<DriftDashboard />} />
+          <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
+          <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />
+          <Route path="/workspaces/:wsId/llm" element={<LLMSettings />} />
+          <Route
+            path="/workspaces/:wsId/members"
+            element={<WorkspaceMembers />}
+          />
+          <Route path="/account" element={<AccountSettings />} />
+          <Route path="/account/api-keys" element={<ApiKeysScreen />} />
+          <Route path="/admin/audit" element={<AuditLogViewer />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/workspaces/:wsId/admin" element={<AdminWorkspace />} />
+          <Route
+            path="/workspaces/:wsId/admin/integrations"
+            element={<AdminIntegrations />}
+          />
+          <Route path="/workspaces/:wsId/schedules" element={<Schedules />} />
+          <Route
+            path="/workspaces/:wsId/templates"
+            element={<ExperimentTemplates />}
+          />
+          <Route path="/workspaces/:wsId/webhooks" element={<Webhooks />} />
+          {/* Phase 7 — model registry. */}
+          <Route
+            path="/workspaces/:wsId/models"
+            element={<RegisteredModels />}
+          />
+          <Route
+            path="/workspaces/:wsId/models/:modelId"
+            element={<RegisteredModelDetail />}
+          />
+          {/* Phase 8 — notebooks (project-scoped). */}
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/notebooks"
+            element={<Notebooks />}
+          />
+          {/* Phase 10 — monitoring dashboard. */}
+          <Route
+            path="/workspaces/:wsId/monitoring"
+            element={<Monitoring />}
+          />
+          {/* Phase 11 — statistical analyses. */}
+          <Route
+            path="/workspaces/:wsId/projects/:projectId/analyses"
+            element={<Analyses />}
+          />
+          {/* Phase 12 — governance / approvals. */}
+          <Route
+            path="/workspaces/:wsId/approvals"
+            element={<Approvals />}
+          />
+          {/* Phase 4 / 12 — lineage graph. */}
+          <Route path="/workspaces/:wsId/lineage" element={<Lineage />} />
+          {/* Phase 14 — queue + worker admin. */}
+          <Route path="/admin/queues" element={<QueueAdmin />} />
+          {/* Phase 4 — secrets / connections / git / datasets. */}
+          <Route path="/workspaces/:wsId/secrets" element={<Secrets />} />
+          <Route
+            path="/workspaces/:wsId/connections"
+            element={<Connections />}
+          />
+          <Route path="/workspaces/:wsId/git" element={<GitRepositories />} />
+          <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
+          <Route
+            path="/workspaces/:wsId/datasets/:dataSourceId"
+            element={<Datasets />}
+          />
+        </Route>
         <Route
-          path="/workspaces/:wsId/projects/:projectId/experiments/new"
-          element={<NewExperiment />}
-        />
-        {/* Sub-project B — Pipeline Studio visual drag & drop editor. */}
-        <Route
-          path="/workspaces/:wsId/projects/:projectId/pipeline-studio"
-          element={<PipelineStudioList />}
-        />
-        <Route
-          path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId"
-          element={<PipelineStudio />}
-        />
-        <Route
-          path="/workspaces/:wsId/projects/:projectId/experiments/:experimentId"
-          element={<ExperimentDetail />}
-        />
-        <Route path="/runs/:runId" element={<RunDetail />} />
-        <Route path="/runs/:runId/results" element={<RunResults />} />
-        <Route
-          path="/runs/:runId/trials/:trialId"
-          element={<TrialDetail />}
-        />
-        <Route path="/runs/:runId/compare" element={<TrialCompare />} />
-        <Route path="/runs/:runId/model-card" element={<ModelCard />} />
-        <Route path="/workspaces/:wsId/home" element={<WorkspaceHome />} />
-        <Route
-          path="/workspaces/:wsId/datasets/:dataSourceId/profile"
-          element={<DataProfile />}
-        />
-        <Route path="/runs/:runId/forecast" element={<ForecastWorkbench />} />
-        <Route path="/workspaces/:wsId/drift" element={<DriftDashboard />} />
-        <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
-        <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />
-        <Route path="/workspaces/:wsId/llm" element={<LLMSettings />} />
-        <Route
-          path="/workspaces/:wsId/members"
-          element={<WorkspaceMembers />}
-        />
-        <Route path="/account" element={<AccountSettings />} />
-        <Route path="/account/api-keys" element={<ApiKeysScreen />} />
-        <Route path="/admin/audit" element={<AuditLogViewer />} />
-        <Route path="/admin/users" element={<AdminUsers />} />
-        <Route path="/workspaces/:wsId/admin" element={<AdminWorkspace />} />
-        <Route
-          path="/workspaces/:wsId/admin/integrations"
-          element={<AdminIntegrations />}
-        />
-        <Route path="/workspaces/:wsId/schedules" element={<Schedules />} />
-        <Route
-          path="/workspaces/:wsId/templates"
-          element={<ExperimentTemplates />}
-        />
-        <Route path="/workspaces/:wsId/webhooks" element={<Webhooks />} />
-        {/* Phase 7 — model registry. */}
-        <Route
-          path="/workspaces/:wsId/models"
-          element={<RegisteredModels />}
-        />
-        <Route
-          path="/workspaces/:wsId/models/:modelId"
-          element={<RegisteredModelDetail />}
-        />
-        {/* Phase 8 — notebooks (project-scoped). */}
-        <Route
-          path="/workspaces/:wsId/projects/:projectId/notebooks"
-          element={<Notebooks />}
-        />
-        {/* Phase 10 — monitoring dashboard. */}
-        <Route
-          path="/workspaces/:wsId/monitoring"
-          element={<Monitoring />}
-        />
-        {/* Phase 11 — statistical analyses. */}
-        <Route
-          path="/workspaces/:wsId/projects/:projectId/analyses"
-          element={<Analyses />}
-        />
-        {/* Phase 12 — governance / approvals. */}
-        <Route
-          path="/workspaces/:wsId/approvals"
-          element={<Approvals />}
-        />
-        {/* Phase 4 / 12 — lineage graph. */}
-        <Route path="/workspaces/:wsId/lineage" element={<Lineage />} />
-        {/* Phase 14 — queue + worker admin. */}
-        <Route path="/admin/queues" element={<QueueAdmin />} />
-        {/* Phase 4 — secrets / connections / git / datasets. */}
-        <Route path="/workspaces/:wsId/secrets" element={<Secrets />} />
-        <Route
-          path="/workspaces/:wsId/connections"
-          element={<Connections />}
-        />
-        <Route path="/workspaces/:wsId/git" element={<GitRepositories />} />
-        <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
-        <Route
-          path="/workspaces/:wsId/datasets/:dataSourceId"
-          element={<Datasets />}
-        />
-      </Route>
-      <Route
-        path="*"
-        element={
-          <div className="min-h-screen flex items-center justify-center">
-            <div className="text-center">
-              <h1 className="text-2xl font-semibold">Not found</h1>
-              <p className="mt-2 text-sm text-ink-500">That page doesn't exist.</p>
+          path="*"
+          element={
+            <div className="min-h-screen flex items-center justify-center">
+              <div className="text-center">
+                <h1 className="text-2xl font-semibold">Not found</h1>
+                <p className="mt-2 text-sm text-ink-500">That page doesn't exist.</p>
+              </div>
             </div>
-          </div>
-        }
-      />
-    </Routes>
+          }
+        />
+      </Routes>
+      <CookieNotice />
+    </>
   );
 }
