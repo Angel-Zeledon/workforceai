@@ -253,6 +253,19 @@ describe('<PipelineStudio>', () => {
     expect(screen.getByRole('button', { name: /^execute$/i })).toBeDisabled();
   });
 
+  it('config panel is a bounded drawer below xl and a grid column at xl', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    const addBtn = await screen.findByRole('button', { name: /add standard scaler/i });
+    // Nothing selected: no drawer styling.
+    expect(screen.getByTestId('step-config-container').className).not.toContain('max-xl:fixed');
+    await user.click(addBtn);
+    const box = screen.getByTestId('step-config-container');
+    expect(box.className).toContain('max-xl:fixed');
+    expect(box.className).toContain('max-xl:inset-y-0');
+    expect(box.className).toContain('xl:h-full');
+  });
+
   it('adding a step marks the pipeline dirty; Save persists it and navigates to the new version', async () => {
     updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
     const user = userEvent.setup();

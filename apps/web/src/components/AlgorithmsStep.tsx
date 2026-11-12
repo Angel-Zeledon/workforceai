@@ -60,14 +60,16 @@ export function AlgorithmsStep({
     <div className="space-y-4">
       <Stepper current="algorithms" resultsHref={resultsHref} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
-        <AlgorithmList
-          task={task}
-          models={models}
-          selectedIds={entries.map((e) => e.id)}
-          onToggle={toggle}
-          disabled={training}
-        />
-        <div>
+        <div className="lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto">
+          <AlgorithmList
+            task={task}
+            models={models}
+            selectedIds={entries.map((e) => e.id)}
+            onToggle={toggle}
+            disabled={training}
+          />
+        </div>
+        <div className="lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto lg:pr-1">
           <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500" aria-live="polite">
             {n} {n === 1 ? 'algorithm' : 'algorithms'} selected
           </p>
@@ -89,7 +91,7 @@ export function AlgorithmsStep({
               {err.message}
             </p>
           )}
-          <div className="flex justify-end gap-2 pt-1.5">
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
             <Button variant="secondary" onClick={onCancel} disabled={training}>
               Cancel
             </Button>

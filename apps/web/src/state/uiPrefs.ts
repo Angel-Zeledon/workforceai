@@ -18,8 +18,11 @@ import { persist } from 'zustand/middleware';
 export type Theme = 'light' | 'dark' | 'system';
 
 interface UIPrefsState {
-  /** @deprecated The sidebar toggle was removed with the icon rail; kept so the persisted key stays stable. */
-  sidebarCollapsed: boolean;
+  /**
+   * Sidebar collapse choice. `null` = no explicit choice yet: the shell
+   * auto-collapses between the md and xl breakpoints.
+   */
+  sidebarCollapsed: boolean | null;
   theme: Theme;
   toggleSidebar: () => void;
   setSidebar: (collapsed: boolean) => void;
@@ -29,14 +32,14 @@ interface UIPrefsState {
 export const useUIPrefs = create<UIPrefsState>()(
   persist(
     (set) => ({
-      sidebarCollapsed: false,
+      sidebarCollapsed: null,
       // Default to light. OS dark-mode preference was bleeding into
       // pages that aren't designed for dark surfaces yet (Setup,
       // Login). Users can flip to dark / system from the user menu
       // once those surfaces are reviewed.
       theme: 'light',
       toggleSidebar: () =>
-        set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+        set((s) => ({ sidebarCollapsed: s.sidebarCollapsed === null ? true : !s.sidebarCollapsed })),
       setSidebar: (collapsed) => set({ sidebarCollapsed: collapsed }),
       setTheme: (theme) => set({ theme }),
     }),
@@ -44,7 +47,13 @@ export const useUIPrefs = create<UIPrefsState>()(
       name: 'pycaret-ui-prefs',
       // Bump on default-value changes so the next page load discards
       // any stale persisted state and re-reads the in-code default.
-      version: 2,
+      version: 3,
+      // v2 persisted a meaningless `false` (the toggle did not exist); drop
+      // it so the responsive default applies.
+      migrate: (persisted) => ({
+        ...(persisted as object),
+        sidebarCollapsed: null,
+      }),
     },
   ),
 );

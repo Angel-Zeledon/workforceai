@@ -132,3 +132,40 @@ describe('DataProfile quality signals', () => {
     expect(await screen.findByText(/No target column is recorded/)).toBeInTheDocument();
   });
 });
+
+describe('DataProfile columns table', () => {
+  beforeEach(() => profileMock.mockReset());
+
+  const col = (name: string, missing_pct: number, unique: number) => ({
+    name,
+    dtype: 'float64',
+    kind: 'numeric' as const,
+    missing: 0,
+    missing_pct,
+    unique,
+    cardinality_pct: 0.5,
+    is_constant: false,
+    is_id_like: false,
+    stats: null,
+    histogram: [],
+    top_values: [],
+    sample_values: [],
+  });
+
+  it('lists columns in a sortable table with expandable details', async () => {
+    profileMock.mockResolvedValue(
+      baseProfile({ columns: [col('alpha', 0.1, 5), col('beta', 0.5, 9)] }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('radio', { name: /^Columns/ }));
+    const names = () =>
+      screen.getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
+    expect(names()[0]).toContain('alpha');
+    await userEvent.click(screen.getByRole('button', { name: 'Missing' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Missing' }));
+    expect(names()[0]).toContain('beta');
+    expect(screen.queryByText('Filled')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand beta' }));
+    expect(screen.getByText('Filled')).toBeInTheDocument();
+  });
+});

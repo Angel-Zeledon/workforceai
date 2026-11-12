@@ -325,8 +325,9 @@ export function PipelineStudio() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
+    // Workspace layout: at lg+ the page fits the viewport and panels scroll inside.
+    <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
+      <header className="space-y-2 shrink-0">
         <BackButton />
         <nav className="text-xs text-ink-500">
           <Link
@@ -438,13 +439,18 @@ export function PipelineStudio() {
           resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">
         <StepCatalogPanel
+          className="max-h-[50vh] lg:max-h-none lg:h-full"
           catalog={catalog.data ?? []}
           onAddStep={(card) => handleAddStep(card)}
           disabled={save.isPending}
         />
 
+        <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
+        <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+          Pipeline <span className="font-normal text-ink-400">({steps.length} steps)</span>
+        </div>
         <PipelineStudioCanvas
           steps={steps}
           catalogById={catalogById}
@@ -466,8 +472,18 @@ export function PipelineStudio() {
             watchedRunId ? <PipelineStudioRunStatus runId={watchedRunId} /> : undefined
           }
         />
+        </div>
 
-        <div className="xl:sticky xl:top-4">
+        {/* Below xl the config panel is a right-side drawer over the canvas
+            (own scroll); at xl it is the third grid column. */}
+        <div
+          data-testid="step-config-container"
+          className={
+            selectedStep
+              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0'
+              : 'xl:h-full xl:min-h-0'
+          }
+        >
           {selectedStep ? (
             <StepConfigPanel
               step={selectedStep}
@@ -489,17 +505,17 @@ export function PipelineStudio() {
       )}
 
       {/* ────────── Runs launched from this pipeline (any version) */}
-      <section>
-        <h2 className="h-section mb-3">
+      <details className="shrink-0">
+        <summary className="cursor-pointer select-none h-section">
           Runs{' '}
           <span className="text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
-        </h2>
+        </summary>
         {(runs.data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-ink-500">
+          <p className="mt-2 text-sm text-ink-500">
             No runs yet — click Execute above to dispatch one.
           </p>
         ) : (
-          <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
+          <ul className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
             {runs.data!.map((r) => (
               <li key={r.id}>
                 <Link
@@ -515,7 +531,7 @@ export function PipelineStudio() {
             ))}
           </ul>
         )}
-      </section>
+      </details>
     </div>
   );
 }

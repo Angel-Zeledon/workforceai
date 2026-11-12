@@ -7,6 +7,7 @@
  * §2.4) by `applicable_dtypes`.
  */
 
+import { X } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
@@ -60,8 +61,8 @@ export function StepConfigPanel({
   }
 
   return (
-    <div className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex flex-col overflow-hidden">
-      <header className="px-4 py-3 border-b border-ink-200 dark:border-ink-800 flex items-start justify-between gap-2">
+    <div className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex flex-col overflow-hidden max-h-full min-h-0">
+      <header className="shrink-0 px-4 py-3 border-b border-ink-200 dark:border-ink-800 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
             {card?.name ?? step.type}
@@ -76,11 +77,11 @@ export function StepConfigPanel({
           onClick={onClose}
           className="h-6 w-6 rounded flex items-center justify-center text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 shrink-0"
         >
-          ×
+          <X size={14} aria-hidden />
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-5">
         {!card && (
           <p className="text-xs text-danger-600 bg-danger-50 dark:bg-danger-500/10 rounded px-2 py-1.5">
             Unknown step type "{step.type}" — it may have been removed from the engine's

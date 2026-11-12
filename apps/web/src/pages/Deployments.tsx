@@ -5,12 +5,16 @@
  * at-a-glance p50 / p95 latency, inference count, and error count.
  */
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { deploymentsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Rocket } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { clampPage, paginate } from '@/components/ui/paginate';
 
 const STATUS_PILL: Record<string, 'success' | 'warn' | 'neutral'> = {
   active: 'success',
@@ -20,6 +24,7 @@ const STATUS_PILL: Record<string, 'success' | 'warn' | 'neutral'> = {
 
 export function Deployments() {
   const { wsId = '' } = useParams<{ wsId: string }>();
+  const [rawPage, setPage] = useState(0);
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -33,26 +38,25 @@ export function Deployments() {
     // Latency metrics update on every /predict; a 5 s poll keeps them alive-ish.
     refetchInterval: 5000,
   });
+  const page = clampPage(rawPage, deployments.data?.length ?? 0);
 
   return (
-    <div className="space-y-8">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
-            Workspaces
-          </Link>
-          <span className="mx-1">/</span>
-          <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>Deployments</span>
-        </nav>
-        <h1 className="text-xl font-semibold">Deployments</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Slug-addressable prediction endpoints backed by promoted pipelines.
-        </p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        breadcrumb={
+          <>
+            <Link to="/" className="hover:text-ink-900">
+              Workspaces
+            </Link>
+            <span className="mx-1">/</span>
+            <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
+              {ws.data?.name ?? '…'}
+            </Link>
+          </>
+        }
+        title="Deployments"
+        subtitle="Slug-addressable prediction endpoints backed by promoted pipelines."
+      />
 
       {deployments.isLoading && <p className="hint">Loading…</p>}
       {deployments.error && <p className="error">{errorMessage(deployments.error)}</p>}
@@ -82,7 +86,7 @@ export function Deployments() {
               </tr>
             </thead>
             <tbody className="text-ink-800 dark:text-ink-100">
-              {deployments.data.map((d) => (
+              {paginate(deployments.data, page).map((d) => (
                 <tr
                   key={d.id}
                   className="border-t border-ink-100 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-800/40 transition-colors"
@@ -122,6 +126,12 @@ export function Deployments() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={page}
+            total={deployments.data.length}
+            onPage={setPage}
+            className="border-t border-ink-100 dark:border-ink-800 px-4 py-2"
+          />
         </div>
       )}
     </div>

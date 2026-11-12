@@ -35,12 +35,36 @@ const CATALOG: StepCard[] = [
 ];
 
 describe('<StepCatalogPanel>', () => {
-  it('groups steps by category', () => {
+  it('groups steps in accordions: only the first category is open by default', async () => {
     render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
     expect(screen.getByText('Scaling')).toBeInTheDocument();
     expect(screen.getByText('Encoding')).toBeInTheDocument();
     expect(screen.getByText('Structural')).toBeInTheDocument();
     expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.queryByText('One-hot encoding')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /encoding/i }));
+    expect(screen.getByText('One-hot encoding')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /scaling/i }));
+    expect(screen.queryByText('Standard scaler')).not.toBeInTheDocument();
+  });
+
+  it('toggled categories do not invert when search starts and clears', async () => {
+    render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
+    // Collapse the default-open first category, then search and clear.
+    await userEvent.click(screen.getByRole('button', { name: /scaling/i }));
+    expect(screen.queryByText('Standard scaler')).not.toBeInTheDocument();
+    const box = screen.getByLabelText(/search steps/i);
+    await userEvent.type(box, 'scal');
+    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    await userEvent.clear(box);
+    // Back to defaults: first category open, others closed.
+    expect(screen.getByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.queryByText('One-hot encoding')).not.toBeInTheDocument();
+  });
+
+  it('search expands matching categories', async () => {
+    render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
+    await userEvent.type(screen.getByLabelText(/search steps/i), 'categorical');
     expect(screen.getByText('One-hot encoding')).toBeInTheDocument();
   });
 
