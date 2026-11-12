@@ -113,6 +113,10 @@ export interface ProjectMember {
   role: ProjectRole | null;
   source: 'workspace_admin' | 'explicit' | 'default';
   is_active: boolean;
+  /** Role this member gets without an explicit grant (`null` = no access). */
+  default_role: ProjectRole | null;
+  /** Read-only workspace role (viewer, service account): project viewer at most. */
+  workspace_read_only: boolean;
 }
 
 export interface ProjectMembers {

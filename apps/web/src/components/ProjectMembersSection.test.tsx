@@ -42,6 +42,8 @@ const m = (id: string, over: Partial<ProjectMember>): ProjectMember => ({
   role: 'editor',
   source: 'default',
   is_active: true,
+  default_role: 'editor',
+  workspace_read_only: false,
   ...over,
 });
 
@@ -52,6 +54,12 @@ const MEMBERS = {
     m('olive', { explicit_role: 'owner', role: 'owner', source: 'explicit' }),
     m('eddie', {}),
     m('vera', { explicit_role: 'viewer', role: 'viewer', source: 'explicit' }),
+    m('wendy', {
+      workspace_role: 'viewer',
+      role: 'viewer',
+      default_role: 'viewer',
+      workspace_read_only: true,
+    }),
   ],
 };
 
@@ -99,6 +107,19 @@ describe('<ProjectMembersSection>', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: /Olive/ }), 'default');
     expect(removeMock).toHaveBeenCalledWith('p1', 'olive');
+  });
+
+  it('shows the real default and caps read-only workspace roles at viewer', async () => {
+    accessMock.mockResolvedValue(access('owner'));
+    render(wrap(<ProjectMembersSection workspaceId="w1" projectId="p1" />));
+
+    const wendy = await screen.findByRole('combobox', { name: /Wendy/ });
+    expect(within(wendy).getByRole('option', { name: 'Viewer (default)' })).toBeInTheDocument();
+    expect(within(wendy).getByRole('option', { name: 'Editor' })).toBeDisabled();
+    expect(within(wendy).getByRole('option', { name: 'Owner' })).toBeDisabled();
+    const eddie = screen.getByRole('combobox', { name: /Eddie/ });
+    expect(within(eddie).getByRole('option', { name: 'Editor (default)' })).toBeInTheDocument();
+    expect(within(eddie).getByRole('option', { name: 'Owner' })).not.toBeDisabled();
   });
 
   it('is read-only for non-owners', async () => {

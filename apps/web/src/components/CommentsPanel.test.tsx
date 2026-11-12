@@ -53,6 +53,8 @@ const member = (handle: string, name: string): ProjectMember => ({
   role: 'editor',
   source: 'default',
   is_active: true,
+  default_role: 'editor',
+  workspace_read_only: false,
 });
 
 const comment = (over: Partial<CommentRead> = {}): CommentRead => ({

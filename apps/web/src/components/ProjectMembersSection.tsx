@@ -37,10 +37,9 @@ const ROLE_HELP: Record<ProjectRole, string> = {
 
 const DEFAULT = 'default';
 
-function defaultLabel(defaultRole: string): string {
-  return defaultRole === 'none'
-    ? 'No access (default)'
-    : `${ROLE_LABEL[defaultRole as ProjectRole] ?? defaultRole} (default)`;
+/** Label of the "no explicit role" option: what this member really gets. */
+function defaultLabel(role: ProjectRole | null): string {
+  return role ? `${ROLE_LABEL[role]} (default)` : 'No access (default)';
 }
 
 export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembersSectionProps) {
@@ -95,7 +94,8 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
               <span className="font-medium text-ink-900 dark:text-ink-50">
                 {ROLE_LABEL[defaultRole as ProjectRole] ?? defaultRole}
               </span>{' '}
-              access (workspace viewers stay read-only). Workspace admins own every project.
+              access. Workspace viewers and service accounts are read-only: they can only be
+              project viewers. Workspace admins own every project.
             </>
           )}
         </p>
@@ -166,10 +166,12 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
                         if (v !== value) setRole.mutate({ m, value: v });
                       }}
                       options={[
-                        { value: DEFAULT, label: defaultLabel(defaultRole) },
+                        { value: DEFAULT, label: defaultLabel(m.default_role) },
                         ...(Object.keys(ROLE_LABEL) as ProjectRole[]).map((r) => ({
                           value: r,
                           label: ROLE_LABEL[r],
+                          // Read-only workspace roles are capped at viewer (API: 400).
+                          disabled: m.workspace_read_only && r !== 'viewer',
                         })),
                       ]}
                     />
