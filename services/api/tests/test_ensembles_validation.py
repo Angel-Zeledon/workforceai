@@ -12,6 +12,7 @@ from pycaret_server.db import Run, Trial
 from pycaret_server.runs.ensembles import (
     MAX_MEMBERS,
     EnsembleRequestError,
+    ensemble_cv_kwargs,
     ensemble_options,
     resolve_ensemble,
     trial_ineligibility,
@@ -20,8 +21,11 @@ from pycaret_server.runs.ensembles import (
 PROBA = frozenset({"lr", "rf", "nb"})
 
 
-def _run(task: str = "classification", status: str = "succeeded") -> Run:
-    return Run(id="r1", experiment_id="e1", status=status, snapshot={"task": task})
+def _run(
+    task: str = "classification", status: str = "succeeded", plan_params: dict | None = None
+) -> Run:
+    snapshot = {"task": task, "plan_params": plan_params or {}}
+    return Run(id="r1", experiment_id="e1", status=status, snapshot=snapshot)
 
 
 def _trial(tid: str, model_id: str | None = None, **over) -> Trial:
@@ -150,3 +154,34 @@ def test_options_payload() -> None:
     assert unsupported["meta_learners"] == []
     assert unsupported["trials"][0]["eligible"] is False
     assert unsupported["trials"][0]["supports_proba"] is None
+
+
+@pytest.mark.parametrize(
+    ("plan_params", "message"),
+    [
+        ({"cross_validation": False}, "cross-validation turned off"),
+        ({"probability_threshold": 0.3}, "custom probability threshold"),
+        ({"groups": "store_id"}, "group-aware folds"),
+    ],
+)
+def test_runs_scored_in_ways_ensembles_cant_reproduce_are_rejected(
+    plan_params: dict, message: str
+) -> None:
+    run = _run(plan_params=plan_params)
+    with pytest.raises(EnsembleRequestError, match=message):
+        _resolve(run, [_trial("lr"), _trial("rf")])
+    opts = ensemble_options(run, [_trial("lr")], PROBA)
+    assert opts["supported"] is False and "can't reproduce" in opts["reason"]
+
+
+def test_fold_round_and_fit_kwargs_are_forwarded() -> None:
+    pp = {
+        "fold": 3,
+        "round": 2,
+        "fit_kwargs": {"sample_weight": None},
+        "verbose": False,
+        "include_models": ["lr"],
+    }
+    assert ensemble_cv_kwargs(pp) == {"fold": 3, "round": 2, "fit_kwargs": {"sample_weight": None}}
+    assert ensemble_cv_kwargs({"round": True, "fit_kwargs": "x"}) == {}
+    assert ensemble_cv_kwargs(None) == {}

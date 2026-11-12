@@ -344,6 +344,10 @@ describe('<RunResults> ensembles', () => {
       'title',
       'Only models that trained successfully can be combined.',
     );
+    // The reason is also exposed to assistive tech (disabled boxes can't be focused).
+    expect(box('broken')).toHaveAccessibleDescription(
+      'Only models that trained successfully can be combined.',
+    );
 
     await userEvent.click(box('lr'));
     expect(box('lr')).toHaveAttribute('aria-checked', 'true');
@@ -378,6 +382,7 @@ describe('<RunResults> ensembles', () => {
     expect(within(dialog).getByText(/ridge doesn't provide/i)).toBeInTheDocument();
 
     const callsBefore = vi.mocked(runsApi.trials).mock.calls.length;
+    const optionCallsBefore = vi.mocked(runsApi.ensembleOptions).mock.calls.length;
     await userEvent.click(within(dialog).getByRole('button', { name: /start blend/i }));
     expect(runsApi.createEnsemble).toHaveBeenCalledWith('r1', {
       kind: 'blend',
@@ -386,6 +391,10 @@ describe('<RunResults> ensembles', () => {
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(vi.mocked(runsApi.trials).mock.calls.length).toBeGreaterThan(callsBefore);
+    // Options are refreshed too, so the new ensemble row gets its eligibility.
+    expect(vi.mocked(runsApi.ensembleOptions).mock.calls.length).toBeGreaterThan(
+      optionCallsBefore,
+    );
     expect(bar()).not.toBeInTheDocument();
   });
 
@@ -410,6 +419,25 @@ describe('<RunResults> ensembles', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'An ensemble can combine at most 10 models.',
     );
+  });
+
+  it('hides the selection hint when fewer than two models are eligible', async () => {
+    setTrials([
+      trial('lr', { metrics: { Accuracy: 0.95 } }),
+      trial('broken', { status: 'failed', has_artifact: false, error: 'x' }),
+    ]);
+    setEnsembleOptions({
+      supported: true,
+      task: 'classification',
+      trials: [
+        { id: 'lr', eligible: true, reason: null, supports_proba: true },
+        { id: 'broken', eligible: false, reason: 'Failed.', supports_proba: true },
+      ],
+    });
+    renderPage();
+    await screen.findByText('Best model');
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByText(/select 2 to 10 models/i)).not.toBeInTheDocument();
   });
 
   it('explains why ensembles are unavailable and shows no checkboxes', async () => {

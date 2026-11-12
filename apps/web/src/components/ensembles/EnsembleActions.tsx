@@ -100,7 +100,11 @@ export function EnsembleDialog({
     mutationFn: () =>
       runsApi.createEnsemble(runId, buildEnsemblePayload(kind, members, { method, metaLearner })),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] }),
+        // The new trial needs its own eligibility row (nested ensembles: no).
+        qc.invalidateQueries({ queryKey: ['runs', runId, 'ensemble-options'] }),
+      ]);
       onCreated();
     },
   });

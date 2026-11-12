@@ -395,39 +395,6 @@ export const runsApi = {
         status: string;
       }>(`/runs/${run_id}/trials/${trial_id}/ensemble`, body)
       .then((r) => r.data),
-  runBlend: (
-    run_id: string,
-    body: {
-      source_trial_ids: string[];
-      method?: 'auto' | 'hard' | 'soft';
-      weights?: number[];
-      fold?: number;
-    },
-  ) =>
-    api
-      .post<{
-        action: string;
-        run_id: string;
-        source_trial_ids: string[];
-        status: string;
-      }>(`/runs/${run_id}/blend`, body)
-      .then((r) => r.data),
-  runStack: (
-    run_id: string,
-    body: {
-      source_trial_ids: string[];
-      meta_model?: string;
-      fold?: number;
-    },
-  ) =>
-    api
-      .post<{
-        action: string;
-        run_id: string;
-        source_trial_ids: string[];
-        status: string;
-      }>(`/runs/${run_id}/stack`, body)
-      .then((r) => r.data),
   /** Blend / Stack options for the results screen (eligibility per trial). */
   ensembleOptions: (run_id: string) =>
     api

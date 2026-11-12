@@ -128,6 +128,36 @@ def _task_of(run: Run) -> str:
     return str(snap.get("task") or snap.get("task_type") or "").lower()
 
 
+def unreproducible_plan_params(plan_params: dict[str, Any] | None) -> str | None:
+    """Evaluation settings the members used that ``blend_models`` /
+    ``stack_models`` can't reproduce, described for the user (or ``None``).
+
+    Members are fitted with ``create_model(model_id, **plan_params)``; an
+    ensemble scored without the same settings would not be comparable.
+    """
+    pp = plan_params or {}
+    if pp.get("cross_validation") is False:
+        return "holdout-only scoring (cross-validation turned off)"
+    if pp.get("probability_threshold") is not None:
+        return "a custom probability threshold"
+    if pp.get("groups") is not None:
+        return "group-aware folds (groups)"
+    return None
+
+
+def ensemble_cv_kwargs(plan_params: dict[str, Any] | None) -> dict[str, Any]:
+    """The run's ``plan_params`` the ensemble verbs re-apply (fold / round / fit_kwargs)."""
+    pp = plan_params or {}
+    out: dict[str, Any] = {}
+    if pp.get("fold") is not None:
+        out["fold"] = pp["fold"]
+    if isinstance(pp.get("round"), int) and not isinstance(pp.get("round"), bool):
+        out["round"] = pp["round"]
+    if isinstance(pp.get("fit_kwargs"), dict):
+        out["fit_kwargs"] = dict(pp["fit_kwargs"])
+    return out
+
+
 def unsupported_reason(run: Run) -> str | None:
     """Why ensembles can't be built on ``run`` at all, or ``None`` if they can."""
     task = _task_of(run)
@@ -137,6 +167,12 @@ def unsupported_reason(run: Run) -> str | None:
     if run.status != "succeeded":
         return (
             f"The run is {run.status}; wait for it to finish successfully before combining models."
+        )
+    blocker = unreproducible_plan_params((run.snapshot or {}).get("plan_params"))
+    if blocker:
+        return (
+            f"This run evaluated its models with {blocker}; ensembles can't reproduce it, "
+            "so their scores wouldn't be comparable."
         )
     return None
 
@@ -346,8 +382,7 @@ def create_ensemble_trial(
         created_by_action_id=str(uuid.uuid4()),
     )
     db.add(trial)
-    db.commit()
-    db.refresh(trial)
+    db.flush()  # assigns trial.id; trial + job commit together below
 
     setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
     queue = "gpu" if setup_params.get("use_gpu") else "default"
@@ -375,6 +410,7 @@ def create_ensemble_trial(
     )
     db.add(job)
     db.commit()
+    db.refresh(trial)
     db.refresh(job)
 
     try:
@@ -406,7 +442,14 @@ def create_ensemble_trial(
 
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().submit_job(job.id, execute_ensemble_job)
+    try:
+        get_orchestrator().submit_job(job.id, execute_ensemble_job)
+    except Exception as exc:  # noqa: BLE001 — never leave a trial queued forever
+        _log.exception("could not submit ensemble job %s", job.id)
+        trial.status = "failed"
+        trial.error = f"Could not start the ensemble: {type(exc).__name__}: {exc}"
+        trial.finished_at = datetime.now(UTC)
+        db.commit()
     return trial
 
 
@@ -497,7 +540,7 @@ def execute_ensemble_job(job_id: str) -> None:
             spec = RunSpec(
                 run_id=run.id,
                 experiment_id=run.experiment_id,
-                task=TaskType(payload.get("task")),
+                task=TaskType(payload.get("task") or payload.get("task_type")),
                 target=payload.get("target"),
                 setup_params=dict(payload.get("setup_params") or {}),
                 sklearn_dataset=payload.get("sklearn_dataset"),
@@ -523,10 +566,7 @@ def execute_ensemble_job(job_id: str) -> None:
 
             pipelines = [_load_pipeline(m.stored_path) for m in members]  # type: ignore[union-attr]
             names = [m.name or m.model_id for m in members]  # type: ignore[union-attr]
-            cv_kwargs: dict[str, Any] = {}
-            plan_fold = (payload.get("plan_params") or {}).get("fold")
-            if isinstance(plan_fold, int):
-                cv_kwargs["fold"] = plan_fold
+            cv_kwargs = ensemble_cv_kwargs(payload.get("plan_params"))
 
             if spec_in.get("kind") == "blend":
                 method = spec_in.get("method") or "auto"

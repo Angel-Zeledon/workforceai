@@ -183,7 +183,9 @@ def test_options_and_422s(client: TestClient) -> None:
 
     other_run, (other,) = _fake_run(client, headers, ["rf"])
     r = client.post(url, json={"kind": "blend", "trial_ids": [lr, other]}, headers=headers)
-    assert r.status_code == 422 and "different run" in r.json()["detail"]
+    # Trials of another run read as unknown, so their names never leak.
+    assert r.status_code == 422 and "not found in this run" in r.json()["detail"]
+    assert "rf" not in r.json()["detail"]
     assert other_run != run_id
 
     r = client.post(
@@ -292,3 +294,128 @@ def test_blend_and_stack_end_to_end(client: TestClient) -> None:
         s.close()
     assert after == before
     assert client.get(f"/api/v1/runs/{run_id}", headers=headers).json()["status"] == "succeeded"
+
+    # The ensemble's artifact downloads like any trial's.
+    dl = client.get(f"/api/v1/runs/{run_id}/trials/{blend.json()['id']}/download", headers=headers)
+    assert dl.status_code == 200 and len(dl.content) > 0
+
+
+def test_members_from_different_search_variants_are_rejected(client: TestClient) -> None:
+    from pycaret_server.db import Job, get_session
+
+    headers = _headers(client)
+    run_id, ids = _fake_run(client, headers, ["lr", "nb"])
+    s = get_session()
+    try:
+        for tid, override in zip(ids, ({}, {"normalize": True}), strict=True):
+            s.add(
+                Job(
+                    kind="trial",
+                    status="succeeded",
+                    run_id=run_id,
+                    correlation_id=tid,
+                    payload={"variant_override": override},
+                )
+            )
+        s.commit()
+    finally:
+        s.close()
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 422 and "preprocessing variants" in r.json()["detail"]
+
+
+def test_regression_average_end_to_end_reuses_round(client: TestClient) -> None:
+    """Averaging on diabetes; the run's ``round`` reaches the ensemble too."""
+    headers = _headers(client)
+    exp_id = _experiment(client, headers, "regression")
+    r = client.post(
+        f"/api/v1/experiments/{exp_id}/runs",
+        json={
+            "plan": "compare",
+            "sklearn_dataset": "diabetes",
+            "plan_params": {"include_models": ["lr", "ridge"], "round": 2, "verbose": False},
+        },
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    run_id = r.json()["id"]
+    run = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
+    assert run["status"] == "succeeded", run.get("error")
+    ids = [
+        t["id"]
+        for t in client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    ]
+
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    assert r.json()["name"] == "Blend (2 models, averaging)"
+    row = _wait_trial(client, headers, run_id, r.json()["id"])
+    assert row["status"] == "succeeded", row["error"]
+    assert "R2" in row["metrics"]
+    for v in row["metrics"].values():
+        assert round(v, 2) == v  # round=2 forwarded from the run's plan_params
+
+
+def test_run_scored_without_cv_is_rejected_with_a_reason(client: TestClient) -> None:
+    headers = _headers(client)
+    run_id, ids = _fake_run(
+        client,
+        headers,
+        ["lr", "nb"],
+        snapshot={"task": "classification", "plan_params": {"cross_validation": False}},
+    )
+    opts = client.get(f"/api/v1/runs/{run_id}/ensembles/options", headers=headers).json()
+    assert opts["supported"] is False and "cross-validation turned off" in opts["reason"]
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 422 and "can't reproduce" in r.json()["detail"]
+
+
+def test_submit_failure_marks_the_trial_failed_and_is_audited(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job that can't be submitted must not leave a trial queued forever."""
+    from sqlalchemy import select
+
+    from pycaret_server.db import AuditLog, Job, get_session
+    from pycaret_server.runs import orchestrator
+
+    class _Broken:
+        def submit_job(self, *_a, **_k):
+            raise RuntimeError("worker pool is down")
+
+    headers = _headers(client)
+    run_id, ids = _fake_run(client, headers, ["lr", "nb"])
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lambda: _Broken())
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    trial_id = r.json()["id"]
+    row = client.get(f"/api/v1/runs/{run_id}/trials/{trial_id}", headers=headers).json()
+    assert row["status"] == "failed"
+    assert "worker pool is down" in row["error"]
+
+    s = get_session()
+    try:
+        # Trial and job were committed together.
+        assert s.scalars(select(Job).where(Job.correlation_id == trial_id)).first() is not None
+        audited = s.scalars(
+            select(AuditLog).where(AuditLog.path == f"/api/v1/runs/{run_id}/ensembles")
+        ).all()
+    finally:
+        s.close()
+    assert len(audited) == 1 and audited[0].method == "POST"

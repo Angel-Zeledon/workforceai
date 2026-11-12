@@ -70,6 +70,7 @@ function StatusCell({ status }: { status: ResultTrial['status'] }) {
 
 /** Row checkbox for Blend / Stack; the wrapper's title says why it's disabled. */
 function PickBox({
+  id,
   label,
   checked,
   eligible,
@@ -77,6 +78,7 @@ function PickBox({
   max,
   onToggle,
 }: {
+  id: string;
   label: string;
   checked: boolean;
   eligible: boolean;
@@ -98,7 +100,14 @@ function PickBox({
         onChange={onToggle}
         disabled={!eligible || full}
         aria-label={label}
+        aria-describedby={title ? `pick-why-${id}` : undefined}
       />
+      {/* Disabled buttons aren't focusable; screen readers still get the reason. */}
+      {title && (
+        <span id={`pick-why-${id}`} className="sr-only">
+          {title}
+        </span>
+      )}
     </span>
   );
 }
@@ -384,7 +393,7 @@ export function RunResults() {
       >
         {resultsTab === 'models' ? (
           <div className="space-y-3">
-        {ens ? (
+        {ens && ens.trials.filter((t) => t.eligible).length >= ens.min_members ? (
           <p className="text-[12.5px] text-ink-500">
             Select {ens.min_members} to {ens.max_members} models to blend or stack them into a new
             model.
@@ -453,6 +462,7 @@ export function RunResults() {
                           <span className="inline-flex items-center gap-2 align-middle">
                           {ens && (
                             <PickBox
+                              id={t.id}
                               label={`Select ${nameOf(t)} for an ensemble`}
                               checked={members.some((m) => m.id === t.id)}
                               eligible={!!eligibility.get(t.id)?.eligible}

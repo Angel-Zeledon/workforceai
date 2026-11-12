@@ -13,6 +13,7 @@ Access: any member of the run's workspace. Logic lives in
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -26,6 +27,7 @@ from pycaret_server.db import Trial, get_db
 from pycaret_server.runs import ensembles as ens
 
 router = APIRouter(tags=["ensembles"])
+_log = logging.getLogger(__name__)
 
 
 class EnsembleCreate(BaseModel):
@@ -46,6 +48,7 @@ def _proba_ids(task: str) -> frozenset[str]:
     try:
         return ens.soft_voting_model_ids(task)
     except Exception:  # noqa: BLE001 — unknown task / engine import issue
+        _log.warning("soft-voting lookup failed for task %r", task, exc_info=True)
         return frozenset()
 
 
@@ -69,7 +72,11 @@ def create_ensemble(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     run = _run_access(run_id, user, db)
-    rows = db.scalars(select(Trial).where(Trial.id.in_(payload.trial_ids))).all()
+    # Only this run's trials: ids from elsewhere read as "not found", so a
+    # request can't probe other workspaces' trial names.
+    rows = db.scalars(
+        select(Trial).where(Trial.id.in_(payload.trial_ids), Trial.run_id == run_id)
+    ).all()
     by_id = {t.id: t for t in rows}
     task = ((run.snapshot or {}).get("task") or "").lower()
     try:
