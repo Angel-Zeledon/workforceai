@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
+import { errorMessage } from '@/api/client';
 import { connectionsApi, secretsApi } from '@/api/endpoints';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
 import {
@@ -261,7 +262,7 @@ function BrowseTablesDialog({
         )}
         {tables.error && (
           <div className="text-sm text-danger-600">
-            {(tables.error as Error).message}
+            {errorMessage(tables.error)}
           </div>
         )}
         {tables.data && tables.data.tables.length === 0 && (
@@ -334,7 +335,7 @@ function BrowseTablesDialog({
           </div>
         )}
         {register.error && (
-          <p className="error">{(register.error as Error).message}</p>
+          <p className="error">{errorMessage(register.error)}</p>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -464,7 +465,7 @@ function NewConnectionDialog({
           onNewPasswordChange={setNewPassword}
         />
         {save.error && (
-          <p className="text-xs text-danger-600">{(save.error as Error).message}</p>
+          <p className="text-xs text-danger-600">{errorMessage(save.error)}</p>
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>

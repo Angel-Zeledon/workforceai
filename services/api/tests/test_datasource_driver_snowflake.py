@@ -134,6 +134,22 @@ def test_list_tables_scoped_to_schema(fake_conn):
     assert fake_conn.executed == ['SHOW TABLES IN "DB"."PUBLIC"']
 
 
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"database": 'DB"; DROP DATABASE X; --'},
+        {"database": 'DB"'},
+        {"database": "DB", "schema": 'PUBLIC" ; SELECT 1 --'},
+        {"database": "DB\x00"},
+        {"database": "DB", "schema": "P\nX"},
+    ],
+)
+def test_list_tables_rejects_quotes_in_database_and_schema(fake_conn, config):
+    with pytest.raises(DatasourceDriverError):
+        SnowflakeDriver().list_tables(config=config, secret_value="pw")
+    assert fake_conn.executed == []
+
+
 def test_list_tables_requires_database():
     driver = SnowflakeDriver()
     try:

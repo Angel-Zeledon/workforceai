@@ -76,8 +76,8 @@ def _rollback(conn: Any) -> None:
 def _quote_ident(name: str) -> str:
     """Quote a Snowflake identifier with double-quotes.
 
-    Refuses anything with an embedded double-quote or NUL byte."""
-    if '"' in name or "\x00" in name:
+    Refuses anything with an embedded double-quote or a control character."""
+    if '"' in name or any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
         raise DatasourceDriverError(f"invalid identifier {name!r}")
     return '"' + name + '"'
 
@@ -120,15 +120,17 @@ class SnowflakeDriver(DatasourceDriver):
         database = config.get("database")
         if not database:
             raise DatasourceDriverError("snowflake config missing 'database'")
+        # Quoted with the same checks as table names (no embedded '"'), before
+        # any connection is opened.
+        scope = (
+            f"{_quote_ident(str(database))}.{_quote_ident(str(config['schema']))}"
+            if config.get("schema")
+            else _quote_ident(str(database))
+        )
         conn = _connect(config, secret_value)
         try:
             cur = conn.cursor()
             try:
-                scope = (
-                    f'"{database}"."{config["schema"]}"'
-                    if config.get("schema")
-                    else f'"{database}"'
-                )
                 cur.execute(f"SHOW TABLES IN {scope}")
                 rows = cur.fetchall()
                 # SHOW TABLES columns: (created_on, name, database_name,
