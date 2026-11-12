@@ -156,6 +156,14 @@ def create_drift_report(
     db.add(row)
     db.commit()
     db.refresh(row)
+    # Externally computed reports (CI, notebooks) alert on the same
+    # thresholds as scheduled checks. Best-effort: the report is kept.
+    try:
+        from pycaret_server.drift_monitor import evaluate_drift_report
+
+        evaluate_drift_report(db, row)
+    except Exception:  # noqa: BLE001
+        db.rollback()
     return _serialise(row)
 
 

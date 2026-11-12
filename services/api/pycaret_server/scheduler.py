@@ -12,6 +12,9 @@ Two job kinds today:
   drift is detected.
 - ``retrain``        — re-runs a configured experiment on its current data
   source so the deployed model stays fresh.
+- ``deployment_retrain`` — guarded retrain of a deployment: re-runs its
+  Pipeline Studio recipe on the latest dataset version and promotes only
+  when the candidate beats the current model (``pycaret_server.retraining``).
 
 Schedules live in the ``scheduled_jobs`` table; the scheduler hydrates
 from that table at startup. Additions / deletions go through the
@@ -322,10 +325,42 @@ def run_dataset_refresh(job_id: str) -> None:
     )
 
 
+def run_deployment_retrain(job_id: str) -> None:
+    """Guarded retrain tick: dispatch the deployment's recipe, promote only on a win.
+
+    Target is the deployment id. See ``pycaret_server.retraining``; every tick
+    leaves a ``RetrainDecision`` row (pending / promoted / kept / failed /
+    skipped). Tests drive this function directly instead of waiting on the
+    trigger.
+    """
+    from pycaret_server.retraining import start_retrain
+
+    with get_session() as s:
+        job = s.get(ScheduledJob, job_id)
+        if job is None or not job.enabled:
+            return
+        try:
+            decision = start_retrain(s, job)
+            job.last_status = "error" if decision.status == "failed" else "ok"
+            job.last_error = decision.reason if decision.status == "failed" else None
+            job.last_run_run_id = decision.run_id or job.last_run_run_id
+        except Exception as exc:  # noqa: BLE001
+            _log.exception("deployment_retrain job %s failed", job_id)
+            s.rollback()
+            job = s.get(ScheduledJob, job_id)
+            if job is None:
+                return
+            job.last_status = "error"
+            job.last_error = f"{type(exc).__name__}: {exc}"
+        job.last_run_at = datetime.now(UTC)
+        s.commit()
+
+
 JOB_HANDLERS = {
     "drift_monitor": run_drift_monitor,
     "retrain": run_retrain,
     "drift_check": run_drift_check,
     "batch_predict": run_batch_predict,
     "dataset_refresh": run_dataset_refresh,
+    "deployment_retrain": run_deployment_retrain,
 }

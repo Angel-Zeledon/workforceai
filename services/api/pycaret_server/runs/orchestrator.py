@@ -1142,6 +1142,15 @@ def reconcile_run_status(session, run_id: str) -> None:
                 break
     session.commit()
     _fire_run_event(run_id, f"run.{run.status}")
+    # Guarded scheduled retrain: settle its pending promotion decision now
+    # instead of waiting for the schedule's next tick.
+    if (run.snapshot or {}).get("triggered_by") == "retrain_schedule":
+        try:
+            from pycaret_server.retraining import finalize_for_run
+
+            finalize_for_run(session, run_id)
+        except Exception:  # noqa: BLE001
+            _log.exception("retrain decision finalisation failed for run %s", run_id)
     # Phase 5 auto-publish: when a Run lands in ``succeeded``, enqueue
     # one ``git_publish`` Job per linked repo with ``auto_publish=True``.
     # Failures are swallowed so a flaky Git remote can't corrupt run

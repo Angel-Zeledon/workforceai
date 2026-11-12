@@ -14,6 +14,12 @@ Two ``kind`` values supported in v1:
   * ``"drift_monitor"`` — schedule.target_id = deployment_id
   * ``"retrain"``       — schedule.target_id = experiment_id; spec carries
                           run-creation params (data_source_id, plan, model_id)
+  * ``"deployment_retrain"`` — schedule.target_id = deployment_id; spec
+                          carries ``{pipeline_spec_id?, primary_metric?,
+                          margin, margin_type}`` (guarded promotion)
+
+``drift_monitor`` specs may carry ``{psi_threshold, feature_thresholds}``
+(per-feature PSI alert thresholds; default 0.2).
 
 Admin-only writes; any workspace member can read.
 """
@@ -43,6 +49,8 @@ _VALID_KINDS = {
     "drift_check",
     "batch_predict",
     "dataset_refresh",
+    # Task 24 — guarded retrain + promotion of a deployment.
+    "deployment_retrain",
 }
 
 
@@ -128,6 +136,18 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
                 status.HTTP_400_BAD_REQUEST,
                 f"deployment {target_id!r} not in workspace {workspace_id!r}",
             )
+    elif kind == "deployment_retrain":
+        d = db.get(Deployment, target_id)
+        if d is None or d.workspace_id != workspace_id:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                f"deployment {target_id!r} not in workspace {workspace_id!r}",
+            )
+        if d.status == "external":
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "external deployments cannot be retrained and promoted from Studio",
+            )
     elif kind == "dataset_refresh":
         from pycaret_server.db import DataSource
 
@@ -142,6 +162,50 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
             status.HTTP_400_BAD_REQUEST,
             f"unknown kind {kind!r}; must be one of {sorted(_VALID_KINDS)}",
         )
+
+
+def _positive_number(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number")
+    try:
+        n = float(value)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number") from exc
+    if not n > 0 or n == float("inf"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be greater than 0")
+    return n
+
+
+def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
+    """Reject malformed drift-threshold / guarded-retrain knobs up front."""
+    if not spec:
+        return
+    if kind == "drift_monitor":
+        if "psi_threshold" in spec:
+            _positive_number(spec["psi_threshold"], "spec.psi_threshold")
+        overrides = spec.get("feature_thresholds")
+        if overrides is not None:
+            if not isinstance(overrides, dict):
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.feature_thresholds must be an object"
+                )
+            for name, value in overrides.items():
+                _positive_number(value, f"spec.feature_thresholds.{name}")
+    elif kind == "deployment_retrain":
+        if "margin" in spec:
+            margin = spec["margin"]
+            if isinstance(margin, bool) or not isinstance(margin, (int, float)) or margin < 0:
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "spec.margin must be a number >= 0"
+                )
+        if spec.get("margin_type", "absolute") not in ("absolute", "relative"):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "spec.margin_type must be 'absolute' or 'relative'",
+            )
+        for key in ("primary_metric", "pipeline_spec_id"):
+            if spec.get(key) is not None and not isinstance(spec[key], str):
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"spec.{key} must be a string")
 
 
 def _validate_schedule(schedule: dict[str, Any]) -> None:
@@ -206,6 +270,7 @@ def create_schedule(
         )
     _validate_target(db, payload.kind, payload.target_id, workspace_id)
     _validate_schedule(payload.schedule)
+    validate_spec(payload.kind, payload.spec)
 
     row = ScheduledJob(
         workspace_id=workspace_id,
@@ -253,6 +318,7 @@ def patch_schedule(
         _validate_schedule(payload.schedule)
         row.schedule = payload.schedule
     if payload.spec is not None:
+        validate_spec(row.kind, payload.spec)
         row.spec = payload.spec
     if payload.enabled is not None:
         row.enabled = payload.enabled
