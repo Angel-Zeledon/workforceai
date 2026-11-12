@@ -44,6 +44,13 @@ import type {
   PipelineTemplate,
   PlotEnvelope,
   Project,
+  ProjectAccess,
+  ProjectMember,
+  ProjectMembers,
+  ProjectRole,
+  CommentList,
+  CommentRead,
+  CommentTargetType,
   Run,
   RunCreate,
   RunEvent,
@@ -150,6 +157,48 @@ export const projectsApi = {
     api
       .delete<void>(`/workspaces/${workspace_id}/projects/${project_id}`)
       .then((r) => r.data),
+};
+
+// ───────────────────────────── project roles
+
+export const projectMembersApi = {
+  access: (project_id: string) =>
+    api.get<ProjectAccess>(`/projects/${project_id}/access`).then((r) => r.data),
+  list: (project_id: string) =>
+    api.get<ProjectMembers>(`/projects/${project_id}/members`).then((r) => r.data),
+  grant: (project_id: string, body: { user_id: string; role: ProjectRole }) =>
+    api.post<ProjectMember>(`/projects/${project_id}/members`, body).then((r) => r.data),
+  change: (project_id: string, user_id: string, role: ProjectRole) =>
+    api
+      .patch<ProjectMember>(`/projects/${project_id}/members/${user_id}`, { role })
+      .then((r) => r.data),
+  remove: (project_id: string, user_id: string) =>
+    api.delete<void>(`/projects/${project_id}/members/${user_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── comments (experiments, pipeline specs, runs)
+
+const COMMENT_BASE: Record<CommentTargetType, string> = {
+  experiment: 'experiments',
+  pipeline_spec: 'pipeline-specs',
+  run: 'runs',
+};
+
+export const commentsApi = {
+  list: (target: CommentTargetType, target_id: string) =>
+    api
+      .get<CommentList>(`/${COMMENT_BASE[target]}/${target_id}/comments`, {
+        params: { limit: 200 },
+      })
+      .then((r) => r.data),
+  create: (target: CommentTargetType, target_id: string, body: string) =>
+    api
+      .post<CommentRead>(`/${COMMENT_BASE[target]}/${target_id}/comments`, { body })
+      .then((r) => r.data),
+  update: (comment_id: string, body: string) =>
+    api.patch<CommentRead>(`/comments/${comment_id}`, { body }).then((r) => r.data),
+  remove: (comment_id: string) =>
+    api.delete<void>(`/comments/${comment_id}`).then((r) => r.data),
 };
 
 // ───────────────────────────── experiments

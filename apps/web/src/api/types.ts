@@ -83,6 +83,62 @@ export interface Project {
   tags: string[];
   created_at: string;
   created_by: string;
+  /** The caller's effective role on this project. */
+  my_role?: ProjectRole | null;
+}
+
+// ───────────────────────────────────────────────────────────── project roles + comments
+
+export type ProjectRole = 'viewer' | 'editor' | 'owner';
+
+export interface ProjectAccess {
+  project_id: string;
+  workspace_id: string;
+  role: ProjectRole;
+  can_edit: boolean;
+  can_manage: boolean;
+  /** Role for members without an explicit grant; `none` = private projects. */
+  default_role: ProjectRole | 'none';
+}
+
+export interface ProjectMember {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+  /** Token that @-mentions this user in comments. */
+  handle: string;
+  workspace_role: string;
+  explicit_role: ProjectRole | null;
+  /** `null` = no access (only when the default role is `none`). */
+  role: ProjectRole | null;
+  source: 'workspace_admin' | 'explicit' | 'default';
+  is_active: boolean;
+}
+
+export interface ProjectMembers {
+  default_role: ProjectRole | 'none';
+  items: ProjectMember[];
+}
+
+export type CommentTargetType = 'experiment' | 'pipeline_spec' | 'run';
+
+export interface CommentRead {
+  id: string;
+  project_id: string;
+  target_type: CommentTargetType;
+  target_id: string;
+  author: { id: string; display_name: string | null; email: string } | null;
+  body: string;
+  mentions: { user_id: string; display_name: string | null; handle: string }[];
+  created_at: string;
+  edited_at: string | null;
+  can_edit: boolean;
+  can_delete: boolean;
+}
+
+export interface CommentList {
+  items: CommentRead[];
+  total: number;
 }
 
 // ───────────────────────────────────────────────────────────── experiments + runs

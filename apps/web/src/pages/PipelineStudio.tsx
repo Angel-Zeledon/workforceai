@@ -56,6 +56,9 @@ import type {
   StepCard,
 } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Dialog } from '@/components/Dialog';
+import { CommentsPanel } from '@/components/CommentsPanel';
+import { MessageSquare } from 'lucide-react';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -127,6 +130,7 @@ export function PipelineStudio() {
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
   /** The Run this session's Execute dispatched. Watched live on the
    *  model-selection block instead of navigating away. */
@@ -422,6 +426,15 @@ export function PipelineStudio() {
             <button
               type="button"
               className="btn-secondary"
+              onClick={() => setCommentsOpen(true)}
+              title="Discuss this pipeline with your team"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden />
+              Comments
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
               disabled={!dirty || save.isPending}
               onClick={() => save.mutate()}
             >
@@ -575,6 +588,16 @@ export function PipelineStudio() {
         </div>
       </div>
       )}
+
+      <Dialog
+        open={commentsOpen}
+        onClose={() => setCommentsOpen(false)}
+        title="Comments"
+        description="One thread per pipeline, shared by all its versions."
+        size="md"
+      >
+        <CommentsPanel target="pipeline_spec" targetId={spec.data.id} projectId={projectId} />
+      </Dialog>
 
       {/* ────────── Runs launched from this pipeline (any version) */}
       <details className="shrink-0">

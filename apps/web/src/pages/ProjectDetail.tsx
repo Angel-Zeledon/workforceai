@@ -3,8 +3,10 @@
  *
  * Layout:
  *   - Breadcrumb + project header with primary "New experiment" CTA.
- *   - Tabs: Experiments (default, paginated) and Data sources (CSVs
- *     available to experiments here).
+ *   - Tabs: Experiments (default, paginated), Data sources (CSVs
+ *     available to experiments here) and Members (project roles).
+ *   - Create actions are hidden for read-only (viewer) members; the API
+ *     refuses them anyway.
  *
  * Data sources are workspace-scoped at the data layer, but conceptually
  * they "live" inside a project — uploads happen from this page so users
@@ -18,6 +20,7 @@ import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
+import { ProjectMembersSection } from '@/components/ProjectMembersSection';
 import type { RunStats } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
@@ -46,7 +49,9 @@ export function ProjectDetail() {
     enabled: !!projectId,
   });
 
-  const [tab, setTab] = useState<'experiments' | 'data'>('experiments');
+  const [tab, setTab] = useState<'experiments' | 'data' | 'members'>('experiments');
+  // Unknown until loaded: keep actions visible so editors see no flicker.
+  const readOnly = project.data?.my_role === 'viewer';
   const [rawPage, setPage] = useState(0);
   const page = clampPage(rawPage, experiments.data?.length ?? 0);
 
@@ -57,6 +62,9 @@ export function ProjectDetail() {
         title={project.data?.name ?? 'Loading…'}
         subtitle={
           <>
+            {readOnly && (
+              <span className="pill-neutral mr-2 align-middle">Read-only</span>
+            )}
             {project.data?.description}
             {project.data && project.data.tags.length > 0 && (
               <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
@@ -113,13 +121,15 @@ export function ProjectDetail() {
             >
               Pipeline Studio
             </Link>
-            <Link
-              to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
-              className="btn-primary"
-            >
-              <PlusIcon />
-              New experiment
-            </Link>
+            {!readOnly && (
+              <Link
+                to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
+                className="btn-primary"
+              >
+                <PlusIcon />
+                New experiment
+              </Link>
+            )}
           </>
         }
       />
@@ -131,9 +141,13 @@ export function ProjectDetail() {
         tabs={[
           { value: 'experiments', label: 'Experiments', badge: experiments.data?.length },
           { value: 'data', label: 'Data sources' },
+          { value: 'members', label: 'Members' },
         ]}
       >
         {tab === 'data' && <DataSourcesSection workspaceId={wsId} />}
+        {tab === 'members' && (
+          <ProjectMembersSection workspaceId={wsId} projectId={projectId} />
+        )}
 
         {tab === 'experiments' && (
         <section>
@@ -156,8 +170,11 @@ export function ProjectDetail() {
                 No experiments yet
               </h3>
               <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-                Pick a task, point it at a data source, and PyCaret runs the rest.
+                {readOnly
+                  ? 'Nothing has been created in this project yet.'
+                  : 'Pick a task, point it at a data source, and PyCaret runs the rest.'}
               </p>
+              {!readOnly && (
               <Link
                 to={`/workspaces/${wsId}/projects/${projectId}/experiments/new`}
                 className="btn-primary mt-5 inline-flex"
@@ -165,6 +182,7 @@ export function ProjectDetail() {
                 <PlusIcon />
                 Create your first experiment
               </Link>
+              )}
             </div>
           )}
 
