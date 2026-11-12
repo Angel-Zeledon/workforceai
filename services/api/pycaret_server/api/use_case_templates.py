@@ -1,0 +1,135 @@
+"""Use-case template gallery routes.
+
+- ``GET /use-case-templates`` lists the curated, versioned templates.
+- ``POST /workspaces/{ws}/use-case-templates/{id}/use`` creates a project,
+  dataset and pipeline from a template's bundled sample in one transaction.
+
+Distinct from ``/workspaces/{ws}/templates`` (saved experiment configs) and
+``/workspaces/{ws}/pipeline-templates`` (reusable steps without a dataset).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from pycaret_server.api.sample_data import (
+    QuickstartSampleResponse,
+    _read_catalog,
+    _stage_quickstart,
+)
+from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
+from pycaret_server.auth import CurrentUser
+from pycaret_server.db import Workspace, get_db
+from pycaret_server.use_case_templates import TEMPLATES, UseCaseTemplate, get_template
+
+router = APIRouter(tags=["use-case-templates"])
+
+# Roles that may create projects and pipelines; ``viewer`` and
+# ``service_account`` stay read-only.
+_WRITE_ROLES = ADMIN_ROLES | frozenset({"ml_engineer", "data_scientist", "member"})
+
+
+class UseCaseTemplateResponse(BaseModel):
+    id: str
+    version: int
+    title: str
+    description: str
+    task: str
+    sample_dataset: str
+    target: str | None
+    algorithms: list[str]
+    preprocessing: list[dict[str, Any]]
+
+
+def _serialize(t: UseCaseTemplate) -> UseCaseTemplateResponse:
+    return UseCaseTemplateResponse(
+        id=t.id,
+        version=t.version,
+        title=t.title,
+        description=t.description,
+        task=t.task,
+        sample_dataset=t.sample_dataset,
+        target=t.target,
+        algorithms=list(t.algorithms),
+        preprocessing=t.steps_list(),
+    )
+
+
+@router.get("/use-case-templates", response_model=list[UseCaseTemplateResponse])
+def list_use_case_templates(user: CurrentUser) -> list[UseCaseTemplateResponse]:  # noqa: ARG001
+    """Return the curated use-case templates."""
+    return [_serialize(t) for t in TEMPLATES]
+
+
+class UseTemplateResponse(QuickstartSampleResponse):
+    template_id: str
+    template_version: int
+
+
+@router.post(
+    "/workspaces/{workspace_id}/use-case-templates/{template_id}/use",
+    response_model=UseTemplateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def use_use_case_template(
+    workspace_id: str,
+    template_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> UseTemplateResponse:
+    """Create project, data source, dataset and pipeline from a template.
+
+    Everything is staged in one transaction (see the sample quickstart); an
+    existing data source registered from the same sample is reused. Requires a
+    workspace role that can write.
+    """
+    template = get_template(template_id)
+    if template is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+    if db.get(Workspace, workspace_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    member = _require_access(user, db, workspace_id)
+    if not user.is_superuser and (member is None or member.role not in _WRITE_ROLES):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "your workspace role cannot create projects or pipelines",
+        )
+
+    sample = {s.name: s for s in _read_catalog()}.get(template.sample_dataset)
+    if sample is None or not sample.available:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            f"sample dataset {template.sample_dataset!r} for this template is not available",
+        )
+
+    for attempt in range(2):
+        try:
+            res = _stage_quickstart(
+                db,
+                user.id,
+                workspace_id,
+                sample,
+                template.task,
+                target=template.target,
+                steps=template.steps_list(),
+                model_selection=template.model_selection(),
+                project_name=template.title,
+                pipeline_name=f"{template.title} v{template.version}",
+                description=f"Created from the {template.title} template: {template.description}",
+            )
+            return UseTemplateResponse(
+                **res.model_dump(), template_id=template.id, template_version=template.version
+            )
+        except IntegrityError:
+            db.rollback()
+            if attempt == 1:
+                break
+    raise HTTPException(
+        status.HTTP_409_CONFLICT,
+        "another request is creating this template's project right now; try again",
+    )
