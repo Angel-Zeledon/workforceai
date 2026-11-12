@@ -15,6 +15,7 @@ import {
 import { errorMessage } from '@/api/client';
 import { runsApi, trialsApi } from '@/api/endpoints';
 import type { KitTarget } from '@/api/endpoints';
+import { Dialog } from '@/components/Dialog';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
 import { Button } from '@/components/ui/Button';
 import { KIT_TARGETS, safeStem } from './deployExport.helpers';
@@ -50,13 +51,20 @@ function InHouseCard({
   const [error, setError] = useState<string | null>(null);
   const existing = trial.data?.fitted_pipeline_id ?? null;
 
-  const start = async () => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const start = () => {
     setError(null);
     if (existing) {
       setPipelineId(existing);
       setOpen(true);
-      return;
+    } else {
+      setConfirmOpen(true);
     }
+  };
+
+  const promoteThenDeploy = async () => {
+    setConfirmOpen(false);
     setBusy(true);
     try {
       const p = await runsApi.trialPromote(runId, trialId, { name });
@@ -84,7 +92,7 @@ function InHouseCard({
         variant="primary"
         icon={Rocket}
         disabled={busy}
-        onClick={() => void start()}
+        onClick={start}
       >
         {busy ? 'Promoting...' : 'Deploy on PyCaret'}
       </Button>
@@ -93,6 +101,25 @@ function InHouseCard({
           {error}
         </p>
       )}
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="Promote and deploy"
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={() => void promoteThenDeploy()}>
+              Promote and continue
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-ink-700 dark:text-ink-200">
+          This model is not a pipeline yet. Deploying creates a pipeline (and a registry version)
+          from it first, then asks for the endpoint details.
+        </p>
+      </Dialog>
       {pipelineId && (
         <DeployFromPipelineDialog
           open={open}

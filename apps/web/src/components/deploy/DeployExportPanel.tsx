@@ -46,7 +46,9 @@ export function DeployExportPanel({
     >
       {!trial ? (
         <p className="text-sm text-ink-500">
-          No deployable model yet. Baseline models cannot be exported or deployed.
+          {trials.some((t) => t.is_baseline)
+            ? 'Baseline models are reference points only and cannot be exported or deployed.'
+            : 'No stored model is available to export yet (the trial has no artifact or has not succeeded).'}
         </p>
       ) : (
         <div className="space-y-3">

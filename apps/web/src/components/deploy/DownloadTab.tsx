@@ -15,10 +15,34 @@ interface Format {
 }
 
 const FORMATS: Format[] = [
-  { format: 'joblib', label: 'joblib', hint: 'Python pipeline, recommended for scikit-learn.', ext: 'joblib', icon: Package },
-  { format: 'pickle', label: 'pickle', hint: 'Plain Python pickle of the fitted pipeline.', ext: 'pkl', icon: Package },
-  { format: 'onnx', label: 'ONNX', hint: 'Portable runtime format, when the model family supports it.', ext: 'onnx', icon: FileCode },
-  { format: 'bundle', label: 'Full bundle (zip)', hint: 'Pipeline, Python script, requirements, schema and README.', ext: 'zip', icon: FileArchive },
+  {
+    format: 'joblib',
+    label: 'joblib',
+    hint: 'Python pipeline, recommended for scikit-learn.',
+    ext: 'joblib',
+    icon: Package,
+  },
+  {
+    format: 'pickle',
+    label: 'pickle',
+    hint: 'Plain Python pickle of the fitted pipeline.',
+    ext: 'pkl',
+    icon: Package,
+  },
+  {
+    format: 'onnx',
+    label: 'ONNX',
+    hint: 'Portable runtime format, when the model family supports it.',
+    ext: 'onnx',
+    icon: FileCode,
+  },
+  {
+    format: 'bundle',
+    label: 'Full bundle (zip)',
+    hint: 'Pipeline, Python script, requirements, schema and README.',
+    ext: 'zip',
+    icon: FileArchive,
+  },
 ];
 
 export function DownloadTab({

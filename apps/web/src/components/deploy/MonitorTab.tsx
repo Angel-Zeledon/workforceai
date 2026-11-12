@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { externalDeploymentsApi } from '@/api/endpoints';
 import type { ExternalDeployment } from '@/api/types';
@@ -13,6 +13,7 @@ import { PLATFORM_OPTIONS, buildSdkSnippet } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
 interface Revealed {
+  id: string;
   name: string;
   monitorUrl: string;
   key: string;
@@ -42,6 +43,8 @@ export function MonitorTab({
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const [toDelete, setToDelete] = useState<ExternalDeployment | null>(null);
+  const [toRotate, setToRotate] = useState<ExternalDeployment | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
 
   if (!workspaceId) {
     return <p className="text-[13px] text-ink-500">Workspace is not available for this run.</p>;
@@ -57,7 +60,7 @@ export function MonitorTab({
         trial_id: trialId,
         platform,
       });
-      setRevealed({ name: res.name, monitorUrl: res.monitor_url, key: res.key });
+      setRevealed({ id: res.id, name: res.name, monitorUrl: res.monitor_url, key: res.key });
       await qc.invalidateQueries({ queryKey: listKey });
     } catch (err) {
       setError(errorMessage(err));
@@ -68,9 +71,10 @@ export function MonitorTab({
 
   const rotate = async (e: ExternalDeployment) => {
     setError(null);
+    setToRotate(null);
     try {
       const res = await externalDeploymentsApi.rotateKey(e.id);
-      setRevealed({ name: res.name, monitorUrl: res.monitor_url, key: res.key });
+      setRevealed({ id: res.id, name: res.name, monitorUrl: res.monitor_url, key: res.key });
       await qc.invalidateQueries({ queryKey: listKey });
     } catch (err) {
       setError(errorMessage(err));
@@ -81,7 +85,7 @@ export function MonitorTab({
     if (!toDelete) return;
     try {
       await externalDeploymentsApi.remove(toDelete.id);
-      if (revealed?.name === toDelete.name) setRevealed(null);
+      if (revealed?.id === toDelete.id) setRevealed(null);
       setToDelete(null);
       await qc.invalidateQueries({ queryKey: listKey });
     } catch (err) {
@@ -196,11 +200,39 @@ export function MonitorTab({
                       Drift
                     </Link>
                   </div>
+                  <button
+                    type="button"
+                    aria-expanded={shown === e.id}
+                    onClick={() => setShown(shown === e.id ? null : e.id)}
+                    className="mt-1 inline-flex items-center gap-1 text-[12px] text-accent-700 hover:underline dark:text-accent-400"
+                  >
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${shown === e.id ? 'rotate-180' : ''}`}
+                      aria-hidden
+                    />
+                    Connection details
+                  </button>
+                  {shown === e.id && (
+                    <div className="mt-2 space-y-2">
+                      <CopyField label={`Monitor URL for ${e.name}`} value={e.monitor_url} />
+                      <CopyField
+                        label={`Environment variables for ${e.name}`}
+                        multiline
+                        value={`PYCARET_MONITOR_URL=${e.monitor_url}
+PYCARET_MONITOR_KEY=<your key>`}
+                      />
+                      <CopyField
+                        label={`Python SDK snippet for ${e.name}`}
+                        multiline
+                        value={buildSdkSnippet(e.monitor_url)}
+                      />
+                    </div>
+                  )}
                 </div>
                 <Button
                   icon={RotateCw}
                   aria-label={`Rotate key for ${e.name}`}
-                  onClick={() => void rotate(e)}
+                  onClick={() => setToRotate(e)}
                 >
                   Rotate key
                 </Button>
@@ -216,6 +248,26 @@ export function MonitorTab({
           </ul>
         )}
       </div>
+
+      <Dialog
+        open={!!toRotate}
+        onClose={() => setToRotate(null)}
+        title="Rotate ingestion key"
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setToRotate(null)}>Cancel</Button>
+            <Button variant="primary" onClick={() => toRotate && void rotate(toRotate)}>
+              Rotate key
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-ink-700 dark:text-ink-200">
+          The current key for {toRotate?.name} stops working immediately. Update your serving
+          environment with the new key.
+        </p>
+      </Dialog>
 
       <Dialog
         open={!!toDelete}

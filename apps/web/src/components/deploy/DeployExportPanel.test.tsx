@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CopyField } from './CopyField';
 import { DeployExportPanel } from './DeployExportPanel';
 import { buildSdkSnippet, pickDefaultTrial, selectCandidates } from './deployExport.helpers';
 import { trialKitPath } from '@/api/endpoints';
@@ -111,6 +112,15 @@ describe('Download tab', () => {
     expect(Array.from(picker.options).map((o) => o.value)).toEqual(['t1', 't2']);
   });
 
+  it('downloads ONNX when the server allows it', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Download ONNX' }));
+    await waitFor(() => expect(m.trialExport).toHaveBeenCalledWith('r1', 't1', 'onnx', 'rf.onnx'));
+    expect(
+      (screen.getByRole('button', { name: 'Download ONNX' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it('disables ONNX with the server reason after a 422', async () => {
     m.trialExport.mockRejectedValueOnce({
       response: { status: 422, data: { detail: 'ONNX is not available for this model family' } },
@@ -153,6 +163,39 @@ describe('Deploy anywhere tab', () => {
   });
 });
 
+describe('In-house deploy and empty states', () => {
+  it('promotes only after the confirm dialog', async () => {
+    m.trialPromote.mockResolvedValue({ id: 'p1' });
+    renderPanel();
+    fireEvent.click(screen.getByRole('tab', { name: 'Deploy anywhere' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy on PyCaret' }));
+    const dlg = await screen.findByRole('dialog');
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    expect(m.trialPromote).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Deploy on PyCaret' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Promote and continue' }),
+    );
+    await waitFor(() => expect(m.trialPromote).toHaveBeenCalledWith('r1', 't1', { name: 'Random Forest' }));
+  });
+
+  it('distinguishes baseline-only from no-artifact', () => {
+    const qc = new QueryClient();
+    const wrap = (t: typeof trials) => (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <DeployExportPanel runId="r1" workspaceId="ws1" trials={t} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { unmount } = render(wrap([trials[0]!]));
+    expect(screen.getByText(/Baseline models are reference points/)).toBeTruthy();
+    unmount();
+    render(wrap([{ ...trials[1]!, has_artifact: false }]));
+    expect(screen.getByText(/No stored model is available/)).toBeTruthy();
+  });
+});
+
 describe('Monitor tab', () => {
   it('shows the key once, then hides it after leaving the tab', async () => {
     m.extCreate.mockResolvedValue({ ...ext, key: 'pcm_SECRETKEY' });
@@ -165,10 +208,12 @@ describe('Monitor tab', () => {
       trial_id: 't1',
       platform: 'docker',
     });
-    expect(screen.getByLabelText('Ingestion key').textContent).toContain('pcm_SECRETKEY');
-    const snippet = screen.getByLabelText('Python SDK snippet').textContent ?? '';
+    expect((screen.getByLabelText('Ingestion key') as HTMLTextAreaElement).value).toContain('pcm_SECRETKEY');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('pcm_SECRETKEY');
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('pcm_SECRETKEY');
+    const snippet = (screen.getByLabelText('Python SDK snippet') as HTMLTextAreaElement).value;
     expect(snippet).toContain(MONITOR_URL);
-    const env = screen.getByLabelText('Environment variables').textContent ?? '';
+    const env = (screen.getByLabelText('Environment variables') as HTMLTextAreaElement).value;
     expect(env).toContain('PYCARET_MONITOR_URL=');
     expect(env).toContain('PYCARET_MONITOR_KEY=');
 
@@ -178,23 +223,78 @@ describe('Monitor tab', () => {
     expect(screen.queryByLabelText('Ingestion key')).toBeNull();
   });
 
-  it('rotates a key and deletes after a dialog confirm', async () => {
+  it('rotates after confirm (also while a reveal is open), shows details, deletes after confirm', async () => {
     m.extList.mockResolvedValue([ext, { ...ext, id: 'e2', trial_id: 't2', name: 'other' }]);
-    m.extRotate.mockResolvedValue({ ...ext, key: 'pcm_ROTATED' });
+    m.extRotate
+      .mockResolvedValueOnce({ ...ext, key: 'pcm_ROTATED' })
+      .mockResolvedValueOnce({ ...ext, key: 'pcm_ROTATED2' });
     m.extRemove.mockResolvedValue(undefined);
     renderPanel();
     fireEvent.click(screen.getByRole('tab', { name: 'Monitor it' }));
     await screen.findByText('prod-ecs');
     expect(screen.queryByText('other')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rotate key for prod-ecs' }));
-    await waitFor(() => expect(m.extRotate).toHaveBeenCalledWith('e1'));
-    await waitFor(() => expect(screen.getByLabelText('Ingestion key').textContent).toContain('pcm_ROTATED'));
+    // Connection details survive without the one-time reveal; key is a placeholder.
+    fireEvent.click(screen.getByRole('button', { name: 'Connection details' }));
+    expect((screen.getByLabelText('Monitor URL for prod-ecs') as HTMLTextAreaElement).value).toBe(
+      MONITOR_URL,
+    );
+    const env = (screen.getByLabelText('Environment variables for prod-ecs') as HTMLTextAreaElement)
+      .value;
+    expect(env).toContain('PYCARET_MONITOR_KEY=<your key>');
+    expect(
+      (screen.getByLabelText('Python SDK snippet for prod-ecs') as HTMLTextAreaElement).value,
+    ).toContain(MONITOR_URL);
+
+    const rotateFlow = async (expected: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate key for prod-ecs' }));
+      const dlg = await screen.findByRole('dialog');
+      expect(within(dlg).getByText(/stops working immediately/)).toBeTruthy();
+      fireEvent.click(within(dlg).getByRole('button', { name: 'Rotate key' }));
+      await waitFor(() =>
+        expect((screen.getByLabelText('Ingestion key') as HTMLTextAreaElement).value).toBe(expected),
+      );
+    };
+    expect(m.extRotate).not.toHaveBeenCalled();
+    await rotateFlow('pcm_ROTATED');
+    await rotateFlow('pcm_ROTATED2');
+    expect(m.extRotate).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete prod-ecs' }));
     expect(m.extRemove).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete deployment' }));
     await waitFor(() => expect(m.extRemove).toHaveBeenCalledWith('e1'));
+    await waitFor(() => expect(screen.queryByLabelText('Ingestion key')).toBeNull());
+  });
+});
+
+describe('CopyField', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('copies via the clipboard API', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<CopyField label="Key" value="abc" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Key' }));
+    await screen.findByText('Copied', { selector: 'button' });
+    expect(writeText).toHaveBeenCalledWith('abc');
+  });
+
+  it('falls back to execCommand, then shows a manual-copy message on failure', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    });
+    const exec = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
+    Object.defineProperty(document, 'execCommand', { value: exec, configurable: true });
+    render(<CopyField label="Key" value="abc" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Key' }));
+    await screen.findByText('Copied', { selector: 'button' });
+    expect(exec).toHaveBeenCalledWith('copy');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Key' }));
+    await screen.findByText(/Copy failed - select the text and copy it manually/);
   });
 });
