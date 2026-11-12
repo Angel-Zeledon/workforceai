@@ -37,6 +37,8 @@ import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { TrainingOverlay } from '@/components/TrainingOverlay';
+import { TrainingChip } from '@/components/TrainingChip';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
   addStep,
@@ -128,6 +130,8 @@ export function PipelineStudio() {
   /** The Run this session's Execute dispatched. Watched live on the
    *  model-selection block instead of navigating away. */
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
+  const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
+  const [backgroundRunId, setBackgroundRunId] = useState<string | null>(null);
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
@@ -255,6 +259,8 @@ export function PipelineStudio() {
    *  the id of the run "Train" just started. */
   function onTrainStarted(runId: string) {
     setExecutedRunId(runId);
+    setTrainingRunId(runId);
+    setBackgroundRunId(null);
     qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
   }
 
@@ -396,6 +402,9 @@ export function PipelineStudio() {
             </button>
           </div>
         </div>
+        {backgroundRunId && (
+          <TrainingChip runId={backgroundRunId} onDismiss={() => setBackgroundRunId(null)} />
+        )}
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
         {validateAction.error && <p className="error">{errorMessage(validateAction.error)}</p>}
         {executeAction.error && <p className="error">{errorMessage(executeAction.error)}</p>}
@@ -423,7 +432,20 @@ export function PipelineStudio() {
         )}
       </header>
 
-      {selectedBlockId === 'model' && experiment.data ? (
+      {trainingRunId ? (
+        <TrainingOverlay
+          runId={trainingRunId}
+          onBackground={() => {
+            setBackgroundRunId(trainingRunId);
+            setTrainingRunId(null);
+          }}
+          onBackToAlgorithms={() => {
+            setTrainingRunId(null);
+            setExecutedRunId(null);
+            setSelectedBlockId('model');
+          }}
+        />
+      ) : selectedBlockId === 'model' && experiment.data ? (
         <AlgorithmsStep
           key={spec.data.id}
           task={experiment.data.task}

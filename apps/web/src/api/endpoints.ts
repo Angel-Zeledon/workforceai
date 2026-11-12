@@ -261,6 +261,7 @@ export const runsApi = {
           rank: number | null;
           metrics: Record<string, number>;
           is_best: boolean;
+          is_baseline?: boolean;
           status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
           started_at: string | null;
           finished_at: string | null;
