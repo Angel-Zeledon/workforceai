@@ -8,8 +8,9 @@
 # Persistence:
 #   - SQLite DB + uploaded CSVs + fitted .pkl files live in the named
 #     volume ``pycaret-data`` (mounted at /data inside api).
-#   - The Fernet encryption key for stored secrets is generated on first
-#     run and persisted to the same volume (see entrypoint.sh).
+#   - The Fernet encryption key for stored secrets and the JWT signing
+#     secret are generated on first run and persisted to the same volume
+#     (see entrypoint.sh).
 #   - ``docker compose down``  → containers gone, data + key preserved.
 #   - ``docker compose down -v`` → wipes EVERYTHING. You start fresh.
 #
@@ -38,10 +39,15 @@ services:
       # strip outer quotes, so we keep the default unquoted and rely on
       # YAML's flow-scalar interpretation.
       PYCARET_CORS_ORIGINS: ${PYCARET_CORS_ORIGINS:-["http://localhost:3020","http://127.0.0.1:3020"]}
-      PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:-dev-only-jwt-secret-CHANGE-IN-PROD}
+      # Empty by default: the entrypoint generates a random JWT secret on first
+      # run and persists it to /data/.secrets/jwt.secret (never ship a known
+      # signing key -- anyone could forge tokens with it).
+      PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:-}
       PYCARET_ENVIRONMENT: ${PYCARET_ENVIRONMENT:-dev}
       PYCARET_DEBUG: ${PYCARET_DEBUG:-false}
-      PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-true}
+      # Closed by default; the first user is created through /setup. Set true
+      # in .env to let anyone who can reach port 8020 create an account.
+      PYCARET_ALLOW_PUBLIC_SIGNUP: ${PYCARET_ALLOW_PUBLIC_SIGNUP:-false}
       # PYCARET_SECRETS_KEY is intentionally NOT set here — the entrypoint
       # generates one on first run and persists it to /data/.secrets/fernet.key.
       # Override only if you want to share a key across replicas.

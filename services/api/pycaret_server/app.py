@@ -64,7 +64,7 @@ from pycaret_server.api import (
     workspaces,
 )
 from pycaret_server.audit import AuditLogMiddleware
-from pycaret_server.config import get_settings
+from pycaret_server.config import get_settings, warn_on_weak_secrets
 from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
@@ -88,6 +88,7 @@ async def _lifespan(app: FastAPI):
       `alembic upgrade head` is required so schema drift is never silent.
     """
     settings = get_settings()
+    warn_on_weak_secrets(settings)
     # Resolve the engine at call time, not import time: a test module that
     # imports this module before its fixture sets PYCARET_DATABASE_URL would
     # otherwise leave us bound to the default engine / the wrong DB.
