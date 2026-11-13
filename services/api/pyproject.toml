@@ -111,6 +111,10 @@ prod = ["pycaret-server[postgres,s3,redis]"]
 # runtime — only the test suite does.
 export = ["skl2onnx>=1.16", "onnx>=1.16", "onnxruntime>=1.19"]
 
+# Bayesian (optuna / TPE) tuning on the Algorithms step. Without it the server
+# answers "optuna" tuning requests with a 422 that names this extra.
+tuning = ["pycaret[tuning]"]
+
 # Notebook-artifact rendering (HTML preview of Run notebooks).
 notebook = ["nbformat>=5.10", "nbconvert>=7.16", "jupyter-client>=8.6"]
 

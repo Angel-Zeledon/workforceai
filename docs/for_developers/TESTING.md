@@ -7,14 +7,21 @@ and they do **not** share an install scope:
 
 | Suite | Command | Install it needs |
 |---|---|---|
-| Engine (`pycaret`) | `uv run pytest packages/engine/tests/ -q` | `uv sync --all-packages --all-extras` |
-| Backend (`pycaret-server`) | `uv run --package pycaret-server pytest services/api/tests/ -q` | `uv sync --all-packages --all-extras` |
+| Engine (`pycaret`) | `uv run pytest packages/engine/tests/ -q` | `uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text` |
+| Backend (`pycaret-server`) | `uv run --package pycaret-server pytest services/api/tests/ -q` | `uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text` |
 
 **Install everything before you measure anything:**
 
 ```bash
-uv sync --all-packages --all-extras
+uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
 ```
+
+The `--no-extra` flags leave out the deep-learning (`deep`, `deep-torch`,
+`deep-keras`) and `text` extras: CPU torch, TensorFlow and
+sentence-transformers add 1-2 GB, and CI skips them too. Their real-model
+tests are opt-in (`PYCARET_RUN_DEEP_TESTS=1`, `PYCARET_RUN_TEXT_MODEL_TESTS=1`)
+and skip without the frameworks. To work on them, add `--extra deep-torch`,
+`--extra deep-keras` or `--extra text` to a normal sync.
 
 `--all-packages` is the part people miss. Without it `uv` syncs one
 workspace member, and the backend suite silently reports a pile of skips

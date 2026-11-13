@@ -162,7 +162,13 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
             Uses the algorithm's default values.
           </div>
         ))}
-        <AlgorithmTuning name={name} entry={entry} onChange={onChange} disabledReason={tuningReason} />
+        <AlgorithmTuning
+          name={name}
+          entry={entry}
+          onChange={onChange}
+          disabledReason={tuningReason}
+          bayesianAvailable={card.data?.tuning_methods?.includes('optuna') ?? false}
+        />
         </>
       )}
     </section>

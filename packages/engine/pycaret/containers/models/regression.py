@@ -1948,6 +1948,127 @@ class VotingRegressorContainer(RegressorContainer):
         )
 
 
+# ---------------------------------------------------------------------------
+# Deep-learning containers (optional extras).
+#
+# See the matching block in `containers/models/classification.py` for why these
+# are defined in this module rather than a shared one: `get_all_containers()`
+# scans THIS module's `globals()`, so a container defined elsewhere would never
+# be discovered.
+#
+# The bodies are thin — estimators, tuning grids and availability probes live
+# under `pycaret/deep/`. A missing framework deactivates the container instead
+# of raising at catalogue time. See the "Neural-network estimators
+# behind optional extras" entry in docs/revamp/DECISIONS.md.
+# ---------------------------------------------------------------------------
+
+
+class TorchMLPRegressorContainer(RegressorContainer):
+    def get_package_name(self) -> str:
+        """The framework that trains the network, not the ``pycaret.deep`` wrapper."""
+        return "torch"
+
+    def __init__(self, experiment):
+        logger = get_logger()
+        np.random.seed(experiment.seed)
+
+        from pycaret.deep._availability import torch_available, torch_missing_message
+
+        if not torch_available():
+            logger.info(torch_missing_message())
+            self.active = False
+            return
+
+        from pycaret.deep.torch_estimators import TorchMLPRegressor
+        from pycaret.deep.tuning import (
+            DEFAULT_HIDDEN_LAYERS,
+            deep_tune_distributions,
+            deep_tune_grid,
+        )
+
+        # CPU unless the experiment asked for a GPU: the extras install CPU
+        # wheels, and a CUDA build that happens to be present must not change
+        # where a default run trains.
+        gpu_param = getattr(experiment, "gpu_param", False)
+        device = "cuda" if gpu_param == "force" else ("auto" if gpu_param else "cpu")
+        # `hidden_layers` in its string spelling so the catalogue card's
+        # default is a JSON scalar and one of the grid's choices.
+        args = {
+            "random_state": experiment.seed,
+            "verbose": 0,
+            "hidden_layers": DEFAULT_HIDDEN_LAYERS,
+            "device": device,
+        }
+        tune_args = {}
+        tune_grid = deep_tune_grid()
+        tune_distributions = deep_tune_distributions()
+
+        leftover_parameters_to_categorical_distributions(tune_grid, tune_distributions)
+
+        super().__init__(
+            id="torch_mlp",
+            name="PyTorch MLP Regressor",
+            class_def=TorchMLPRegressor,
+            args=args,
+            tune_grid=tune_grid,
+            tune_distribution=tune_distributions,
+            tune_args=tune_args,
+            shap=False,
+            is_turbo=False,
+            is_gpu_enabled=bool(gpu_param),
+        )
+
+
+class KerasMLPRegressorContainer(RegressorContainer):
+    def get_package_name(self) -> str:
+        """The framework that trains the network, not the ``pycaret.deep`` wrapper."""
+        return "keras"
+
+    def __init__(self, experiment):
+        logger = get_logger()
+        np.random.seed(experiment.seed)
+
+        from pycaret.deep._availability import keras_available, keras_missing_message
+
+        if not keras_available():
+            logger.info(keras_missing_message())
+            self.active = False
+            return
+
+        from pycaret.deep.keras_estimators import KerasMLPRegressor
+        from pycaret.deep.tuning import (
+            DEFAULT_HIDDEN_LAYERS,
+            deep_tune_distributions,
+            deep_tune_grid,
+        )
+
+        # `hidden_layers` in its string spelling so the catalogue card's
+        # default is a JSON scalar and one of the grid's choices.
+        args = {
+            "random_state": experiment.seed,
+            "verbose": 0,
+            "hidden_layers": DEFAULT_HIDDEN_LAYERS,
+        }
+        tune_args = {}
+        tune_grid = deep_tune_grid()
+        tune_distributions = deep_tune_distributions()
+
+        leftover_parameters_to_categorical_distributions(tune_grid, tune_distributions)
+
+        super().__init__(
+            id="keras_mlp",
+            name="Keras MLP Regressor",
+            class_def=KerasMLPRegressor,
+            args=args,
+            tune_grid=tune_grid,
+            tune_distribution=tune_distributions,
+            tune_args=tune_args,
+            shap=False,
+            is_turbo=False,
+            is_gpu_enabled=False,
+        )
+
+
 def get_all_model_containers(
     experiment: Any, raise_errors: bool = True
 ) -> Dict[str, RegressorContainer]:

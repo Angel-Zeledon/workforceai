@@ -19,6 +19,54 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
+
+- **Decision:** `packages/engine` adds `tuning = ["optuna>=4.0; python_version >= '3.11'"]` (also pulled by `full`) and `services/api` adds `tuning = ["pycaret[tuning]"]`. `tune_model(search_algorithm="optuna")` drives optuna's ask-and-tell API with a seeded `TPESampler` and scores each candidate with sklearn's `cross_validate`; the engine imports optuna lazily, and the server only offers / accepts the method when `importlib.util.find_spec("optuna")` finds it (422 naming the extra otherwise). The relock added only `optuna` 5.0.0 and `colorlog`; its other dependencies (alembic, sqlalchemy, numpy, packaging, pyyaml, tqdm) were already locked.
+- **Alternatives considered:**
+  - **`optuna-integration`'s `OptunaSearchCV`** (rejected: a second package for one class, and its search loop hides per-trial timing and the stop reason the Trial page shows).
+  - **A core dependency** (rejected: the engine's core list is kept minimal; random and grid search cover the default path).
+  - **scikit-optimize or hyperopt** (rejected: both were removed with the old `tuners` extra; KILL_LIST keeps optuna as the one Bayesian backend).
+- **Why:**
+  - optuna is pure Python and its dependencies ship wheels or pure-Python sdists on every supported platform, so `uv sync --all-extras` resolves identically everywhere; the marker only restates the Python floor.
+  - Ask-and-tell keeps the CV loop in sklearn and lets the trial budget and the timeout be enforced and reported exactly (the first trial always runs; the timeout is checked before each later one).
+  - Known limitation: the timeout is soft. It is checked only between trials, so a trial in progress (one full cross-validation of the sampled model) always finishes and can run past the limit; the timeout is not a hard wall-clock bound for the worker.
+
+## 2026-11-12 · Neural-network estimators behind optional extras
+
+- **Decision:** `pycaret` gains PyTorch and Keras multi-layer perceptrons (`torch_mlp`, `keras_mlp`, classification and regression) in `pycaret.deep`, behind three optional extras: `deep-torch` (`torch>=2.2`, `skorch>=1.0`), `deep-keras` (`keras>=3.4`, `scikeras>=0.13`, `tensorflow-cpu>=2.16`, or `tensorflow` on macOS) and `deep` (both). `deep` is not part of `full`. The workspace pins `torch` to the explicit `https://download.pytorch.org/whl/cpu` index through `[tool.uv.sources]`. The models appear in the catalogue (family "Neural networks") only when the framework and its sklearn bridge are importable. Availability is probed with `importlib.util.find_spec`, so the catalogue never imports a framework, and the containers deactivate themselves otherwise.
+- **Platform and Python markers (so the extras never fail an install):** torch, TensorFlow and tensorflow-cpu publish no source distribution, so every deep requirement carries an environment marker listing only the platforms that have a wheel. `torch`/`skorch`: Linux x86_64 and aarch64, Windows AMD64, Windows ARM64 below Python 3.14, macOS arm64 (torch dropped macOS Intel). `tensorflow-cpu`: Linux x86_64 and Windows AMD64; `tensorflow`: macOS arm64; both below Python 3.14. `keras`/`scikeras` carry the union of the TensorFlow markers, because Keras 3 cannot import without its backend. Where a marker is false the extra installs nothing and the models report unavailable (Keras is therefore unavailable on Linux aarch64, Windows ARM64, macOS Intel and Python 3.14+), so `--all-extras` never fails because of them. Lift the Python bound when TensorFlow ships 3.14 wheels; Linux aarch64 `tensorflow` can be added once its wheel is checked.
+- **CPU-only torch index:** the PyPI `torch` wheel is CPU-only on Windows and macOS but bundles about 2.5 GB of CUDA runtime on Linux. The workspace resolves `torch` from the explicit PyTorch CPU index so `uv sync --extra deep` is the same size everywhere; `pip` users get the `--extra-index-url` instruction in the `deep-torch` comment of `packages/engine/pyproject.toml`. CI and the documented dev sync leave the deep extras out (`--no-extra deep --no-extra deep-torch --no-extra deep-keras`); real-training tests are opt-in via `PYCARET_RUN_DEEP_TESTS=1`.
+- **Alternatives considered:**
+  - **Core dependency** (rejected: CPU torch takes about 500 MB installed, measured on Windows with torch 2.13+cpu. TensorFlow adds more, and the CUDA build of torch on Linux is several GB. Most users never train a network on tabular data).
+  - **Only scikit-learn's `MLPClassifier`** (kept, but not enough: no dropout, no modern optimizers, no GPU, no export to a framework-native format).
+  - **Register `skorch.NeuralNet` / SciKeras directly** (rejected: their nested `module__…` / `optimizer__…` parameter names would leak into the tuning grid and the Studio form. Thin wrappers give a flat namespace shared by both backends, and keep the framework imports inside `fit`).
+  - **One backend only** (rejected: the WIP already shipped both behind separate extras, so a user can install either one. The tuning grids are shared, so the two compare like for like).
+  - **Hide the models with a flag instead of deactivating the containers** (rejected: the catalogue already treats "container inactive" as "not trainable here" for XGBoost, LightGBM and CatBoost).
+  - **Unmarked requirements, or `[tool.uv] required-environments`** (rejected: unmarked, `--all-extras` failed outright on Linux aarch64, Windows ARM64, macOS Intel and Python 3.14+; `required-environments` only moves the failure from install to lock).
+- **Why:**
+  - Users can rank a neural net on the same folds and metrics as the classical models, while the default install stays the same size.
+  - CPU-only by default keeps the extra at a few hundred MB on every platform. Users who want CUDA install torch themselves.
+  - `torch_mlp` and `keras_mlp` are left out of turbo `compare_models()`, because training N epochs on every fold would dominate the runtime. Pass them with `include=[...]`.
+  - `weight_decay` shares one name across backends but not one meaning for non-AdamW optimizers: torch Adam/SGD/RMSprop apply coupled L2, Keras 3 applies decoupled decay. Left unset it resolves to 0.01 for `adamw` and 0 otherwise on both.
+
+## 2026-11-12 · Real sentence embeddings behind an optional `text` extra; the old "Embeddings" step renamed to `svd_text_features`
+
+- **Decision:** The Pipeline Studio step registered as `embeddings` ("Embeddings (lite)") computed TF-IDF followed by TruncatedSVD, i.e. latent semantic analysis, not a learned embedding. It is renamed to `svd_text_features` ("SVD text features (LSA)"), and `embeddings` becomes a permanent alias (`pycaret.steps.base.STEP_ALIASES`) resolved by `get_step`. The API rewrites the retired id to the new one on every pipeline spec and template request and response. A new `sentence_embeddings` step encodes text with a pretrained sentence-transformer, behind a new optional engine extra `text` (`sentence-transformers>=3.0` plus a direct `torch>=2.2`, so the workspace's CPU-only torch index applies; both carry the same platform markers as `deep-torch`). The default model is `sentence-transformers/all-MiniLM-L6-v2` (about 90 MB, 384 dimensions), run on CPU. `model_name` is limited to an allowlist (default: `all-MiniLM-L6-v2` and `paraphrase-multilingual-MiniLM-L12-v2`; `PYCARET_TEXT_MODEL_ALLOWLIST` overrides it, `*` allows any) so a pipeline spec cannot trigger arbitrary downloads. The Hub revision is resolved at fit and pinned on the fitted step, and `transform` refuses a model whose width changed. Weights download once into `PYCARET_TEXT_MODEL_CACHE` or `~/.cache/pycaret/sentence-transformers`, and the model loads once per process. Pickled pipelines never carry the weights. The step is always registered. Without the extra, its catalogue card reports `available: false` with `requires_extra: "text"`, validation fails with the install command, and `build()` raises `MissingStepExtraError`, a `ModuleNotFoundError`. `text` is deliberately not part of `full`, and CI plus the documented dev sync leave it out (`--no-extra text`); real-model tests are opt-in via `PYCARET_RUN_TEXT_MODEL_TESTS=1`.
+- **Lock note:** the newest `huggingface-hub` (2.4) requires `click>=8.4.2`, and uv resolves one version across every extra, so the opt-in `text` extra would have moved the whole environment from click 8.3.3 to 8.5. The root `pyproject.toml` sets `[tool.uv] constraint-dependencies = ["click<8.4"]` (lock-only; published metadata is unaffected), which resolves `huggingface-hub` 1.16 and `transformers` 5.17 in the workspace lock. Drop the cap when click is bumped on purpose.
+- **Alternatives considered:**
+  - **Only rename, no real embeddings** (the gap analysis §6.4 recommendation; superseded because the Studio v2 plan, Task 33, asks for an opt-in real step). The extra keeps the default install free of torch, which was the gap analysis's actual objection.
+  - **A data migration that rewrites stored `steps_json`** (rejected: run snapshots, exported notebooks and SDK users also hold the old id, so an engine alias is needed anyway. Once it exists, a migration only adds an Alembic head that conflicts with parallel branches.)
+  - **Register the step only when the extra is installed**, as the deep-learning models are (rejected: a saved spec that uses it would then fail with "unknown step type" on a server without the extra, instead of an install hint).
+  - **Raw `transformers` + mean pooling** (rejected: more code to own for the same torch dependency; sentence-transformers handles pooling, normalisation and the model cache).
+  - **Hosted embedding APIs** (rejected: send user data off the box and need a key; the platform is self-hosted).
+  - **A larger default model** (rejected: the default has to be usable on a laptop CPU).
+- **Why:**
+  - Step names have to say what the step computes. TF-IDF + SVD captures word co-occurrence, not meaning, and the old name implied otherwise.
+  - Semantic text features are a real gain for free-text columns such as reviews and tickets, and users who want them accept the torch download.
+  - The core install and the Docker image are unchanged unless someone opts in.
+
+---
+
 ## 2026-11-11 · Self-hosted Geist fonts and lucide-react icons
 
 - **Decision:** `apps/web` adds three dependencies: `@fontsource-variable/geist`, `@fontsource-variable/geist-mono` (self-hosted variable fonts, imported once in `src/main.tsx`) and `lucide-react` (icons). Tailwind `fontFamily.sans` / `mono` become Geist Variable / Geist Mono Variable, and the `accent` and `ink` colour scales are remapped to Tailwind `blue` and `zinc` so every existing page restyles without per-page edits.

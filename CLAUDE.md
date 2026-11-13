@@ -75,7 +75,10 @@ runs the `issue-fixer` sub-agent end-to-end.
 
 ```bash
 # Install everything (engine + control plane + site)
-uv sync --all-packages --all-extras
+# The deep-learning (deep, deep-torch, deep-keras) and text extras pull CPU
+# torch / TensorFlow / sentence-transformers (1-2 GB), so the dev install and
+# CI leave them out. Add `--extra deep-torch` etc. to work on those features.
+uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
 cd apps/site && npm install && cd -
 cd apps/web && npm install && cd -
 
