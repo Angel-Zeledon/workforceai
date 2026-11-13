@@ -10,12 +10,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AdminIntegrations() {
   const { wsId } = useParams<{ wsId: string }>();
   const workspaceId = wsId ?? '';
+  const { t } = useTranslation('admin');
 
   const { data: llm } = useQuery({
     queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
@@ -29,42 +31,42 @@ export function AdminIntegrations() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Integrations"
-        subtitle="Third-party services connected to this workspace."
+        title={t('adminIntegrations.title')}
+        subtitle={t('adminIntegrations.subtitle')}
       />
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <IntegrationCard
-          title="LLM provider"
-          status={llm ? `${llm.provider} · ${llm.model_name}` : 'Not configured'}
+          title={t('adminIntegrations.llmTitle')}
+          status={llm ? `${llm.provider} · ${llm.model_name}` : t('adminIntegrations.llmNotConfigured')}
           state={llm ? 'connected' : 'not_set'}
           href={`/workspaces/${workspaceId}/llm`}
-          desc="Powers the 6 AI advisories. Keys encrypted at rest."
-          actionLabel={llm ? 'Manage' : 'Connect'}
+          desc={t('adminIntegrations.llmDesc')}
+          actionLabel={llm ? t('adminIntegrations.manage') : t('adminIntegrations.connect')}
         />
         <IntegrationCard
-          title="Webhooks"
-          status="Outgoing event hooks"
+          title={t('adminIntegrations.webhooksTitle')}
+          status={t('adminIntegrations.webhooksStatus')}
           state="ready"
           href={`/workspaces/${workspaceId}/webhooks`}
-          desc="HMAC-signed POSTs on run / deployment / drift events."
-          actionLabel="Configure"
+          desc={t('adminIntegrations.webhooksDesc')}
+          actionLabel={t('adminIntegrations.configure')}
         />
         <IntegrationCard
-          title="Object storage"
-          status="Per-data-source"
+          title={t('adminIntegrations.storageTitle')}
+          status={t('adminIntegrations.storageStatus')}
           state="ready"
           href={`/workspaces/${workspaceId}`}
-          desc="S3 connectors live on each data source. Workspace defaults are V2."
-          actionLabel="View data sources"
+          desc={t('adminIntegrations.storageDesc')}
+          actionLabel={t('adminIntegrations.viewDataSources')}
         />
         <IntegrationCard
-          title="Single sign-on"
-          status="Coming in V2"
+          title={t('adminIntegrations.ssoTitle')}
+          status={t('adminIntegrations.ssoStatus')}
           state="planned"
           href={null}
-          desc="SAML / OAuth / LDAP providers. Today, password + JWT only."
-          actionLabel="Roadmap"
+          desc={t('adminIntegrations.ssoDesc')}
+          actionLabel={t('adminIntegrations.roadmap')}
         />
       </section>
     </div>
@@ -86,11 +88,12 @@ function IntegrationCard({
   desc: string;
   actionLabel: string;
 }) {
+  const { t } = useTranslation('admin');
   const stateBadge = {
-    connected: <span className="pill-success">connected</span>,
-    ready: <span className="pill-neutral">available</span>,
-    not_set: <span className="pill-warn">not set</span>,
-    planned: <span className="pill-neutral">planned</span>,
+    connected: <span className="pill-success">{t('adminIntegrations.state.connected')}</span>,
+    ready: <span className="pill-neutral">{t('adminIntegrations.state.ready')}</span>,
+    not_set: <span className="pill-warn">{t('adminIntegrations.state.notSet')}</span>,
+    planned: <span className="pill-neutral">{t('adminIntegrations.state.planned')}</span>,
   }[state];
 
   const inner = (
