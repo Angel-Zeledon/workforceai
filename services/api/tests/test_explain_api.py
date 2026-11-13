@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled, scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -110,7 +111,7 @@ def _submit_and_wait(
     )
     assert r.status_code == 202, r.text
     run_id = r.json()["id"]
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert r.status_code == 200
     assert r.json()["status"] == "succeeded", r.json().get("error")
     trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
@@ -125,7 +126,7 @@ def _wait_explain(trial_id: str, timeout_s: float = 90.0) -> None:
     from pycaret_server.db import session as sess_mod
     from pycaret_server.db.models import Trial
 
-    deadline = time.monotonic() + timeout_s
+    deadline = time.monotonic() + scaled(timeout_s)
     while time.monotonic() < deadline:
         with sess_mod.session_factory() as db:
             t = db.get(Trial, trial_id)

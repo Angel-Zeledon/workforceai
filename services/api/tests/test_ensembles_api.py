@@ -16,6 +16,7 @@ import uuid
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled, scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -142,7 +143,7 @@ def _fake_run(
 
 
 def _wait_trial(client: TestClient, headers: dict, run_id: str, trial_id: str) -> dict:
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + scaled(120)
     while time.monotonic() < deadline:
         items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
         row = next(t for t in items if t["id"] == trial_id)
@@ -252,7 +253,9 @@ def test_blend_and_stack_end_to_end(client: TestClient) -> None:
     )
     assert r.status_code == 202, r.text
     run_id = r.json()["id"]
-    run = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
+    run = client.post(
+        f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers
+    ).json()
     assert run["status"] == "succeeded", run.get("error")
     members = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
     # The auto-added baseline (T20) is a reference model, never an ensemble member.
@@ -344,7 +347,9 @@ def test_regression_average_end_to_end_reuses_round(client: TestClient) -> None:
     )
     assert r.status_code == 202, r.text
     run_id = r.json()["id"]
-    run = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
+    run = client.post(
+        f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers
+    ).json()
     assert run["status"] == "succeeded", run.get("error")
     ids = [
         t["id"]

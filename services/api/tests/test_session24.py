@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -115,7 +116,7 @@ def _make_classification_experiment(client: TestClient, headers: dict) -> tuple[
 
 
 def _wait_for_run(client: TestClient, headers: dict, run_id: str, timeout: int = 180) -> dict:
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={timeout}", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(timeout)}", headers=headers)
     assert r.status_code == 200, r.text
     return r.json()
 

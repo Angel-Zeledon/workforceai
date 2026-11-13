@@ -10,6 +10,7 @@ import io
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -207,7 +208,9 @@ def _complete_a_run(client: TestClient, tokens: dict, ws_id: str) -> str:
         json={"plan": "create", "model_id": "lr", "sklearn_dataset": "iris"},
     ).json()
     run_id = r["id"]
-    term = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=_auth(tokens)).json()
+    term = client.post(
+        f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=_auth(tokens)
+    ).json()
     assert term["status"] == "succeeded", term
     return run_id
 
@@ -272,7 +275,7 @@ def test_explain_run_rejects_in_progress(client: TestClient) -> None:
     # prove the guard works — we just can't pin timing in a unit test.
     assert r.status_code in (400, 200)
     # Clean up: wait for the run so the fixture teardown is quiet.
-    client.post(f"/api/v1/runs/{run['id']}/wait?timeout_s=60", headers=_auth(tokens))
+    client.post(f"/api/v1/runs/{run['id']}/wait?timeout_s={scaled_s(60)}", headers=_auth(tokens))
 
 
 def test_explain_run_requires_configured_llm(client: TestClient) -> None:

@@ -9,6 +9,7 @@ from collections.abc import Generator
 import numpy as np
 import pandas as pd
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -143,7 +144,7 @@ def _post(client, tok, dep, name, blob, **params):
 
 
 def _wait(client, tok, batch_id) -> dict:
-    deadline = time.time() + 60
+    deadline = time.time() + scaled(60)
     while time.time() < deadline:
         body = client.get(f"/api/v1/batch-jobs/{batch_id}", headers=_auth(tok)).json()
         if body["status"] in ("succeeded", "failed"):

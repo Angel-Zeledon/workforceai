@@ -26,6 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -507,7 +508,7 @@ def test_docker_kit_builds_and_serves(env, tmp_path) -> None:
             .rsplit(":", 1)[1]
         )
         base = f"http://127.0.0.1:{port}"
-        deadline = time.time() + 90
+        deadline = time.time() + scaled(90)
         while True:
             try:
                 urllib.request.urlopen(base + "/health", timeout=3).close()

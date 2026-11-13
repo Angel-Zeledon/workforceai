@@ -7,6 +7,7 @@ from io import BytesIO
 import numpy as np
 import pandas as pd
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -222,7 +223,7 @@ def _execute_and_wait(client, headers, spec_id: str, body: dict) -> str:
     run_id = r.json()["id"]
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=300)
+    get_orchestrator().wait_for(run_id, timeout=scaled(300))
     return run_id
 
 

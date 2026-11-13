@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -113,7 +114,9 @@ def _classification_run(client: TestClient, headers: dict) -> str:
         json={"plan": "compare", "sklearn_dataset": "iris"},
         headers=headers,
     ).json()["id"]
-    body = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
+    body = client.post(
+        f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers
+    ).json()
     assert body["status"] == "succeeded", body.get("error")
     return run_id
 

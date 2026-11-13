@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -180,7 +181,7 @@ def test_optuna_run_persists_history_and_never_tunes_the_baseline(client):
     from pycaret_server.db import session as sess_mod
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=180)
+    get_orchestrator().wait_for(run_id, timeout=scaled(180))
     with sess_mod.session_factory() as db:
         jobs = {
             j.correlation_id: j.payload
@@ -244,7 +245,7 @@ def test_optuna_missing_at_run_time_fails_only_that_trial_clearly(client, monkey
     from pycaret_server.db import Trial
     from pycaret_server.db import session as sess_mod
 
-    orchestrator.get_orchestrator().wait_for(run_id, timeout=180)
+    orchestrator.get_orchestrator().wait_for(run_id, timeout=scaled(180))
     with sess_mod.session_factory() as db:
         trials = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     by_model = {t.model_id: t for t in trials if not t.is_baseline}

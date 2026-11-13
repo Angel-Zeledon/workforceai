@@ -10,6 +10,7 @@ import io
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -166,7 +167,7 @@ def test_csv_upload_and_run_from_it(client: TestClient, tmp_path) -> None:
     )
     assert run.status_code == 202, run.text
     run_id = run.json()["id"]
-    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert wait.json()["status"] == "succeeded", wait.json().get("error")
 
 
@@ -250,7 +251,7 @@ def test_cancel_queued_run(client: TestClient) -> None:
     assert cancel.status_code == 200
 
     # Wait for terminal state.
-    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=headers)
+    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=headers)
     body = wait.json()
     # Either cancelled (hit a checkpoint before completing) or succeeded if the
     # tiny iris setup won the race. We assert the happy path — cancellation
@@ -269,7 +270,7 @@ def test_cancel_terminal_run_is_noop(client: TestClient) -> None:
         json={"plan": "setup", "sklearn_dataset": "iris"},
     )
     run_id = submit.json()["id"]
-    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=headers)
+    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=headers)
 
     # Cancel after completion — route returns the current row, no state change.
     r = client.post(f"/api/v1/runs/{run_id}/cancel", headers=headers)
@@ -297,7 +298,7 @@ def test_promote_run_and_serve_predictions(client: TestClient) -> None:
         },
     )
     run_id = submit.json()["id"]
-    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert wait.json()["status"] == "succeeded", wait.json().get("error")
 
     # 2. Promote run -> pipeline.
@@ -377,7 +378,7 @@ def test_delete_pipeline_with_active_deployment_fails(client: TestClient) -> Non
         json={"plan": "create", "model_id": "lr", "sklearn_dataset": "iris"},
     )
     run_id = submit.json()["id"]
-    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
 
     pipeline_id = client.post(
         f"/api/v1/runs/{run_id}/promote",
@@ -405,7 +406,7 @@ def test_deployment_slug_collision(client: TestClient) -> None:
         json={"plan": "create", "model_id": "lr", "sklearn_dataset": "iris"},
     )
     run_id = submit.json()["id"]
-    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     pipeline_id = client.post(
         f"/api/v1/runs/{run_id}/promote",
         headers=headers,

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -115,7 +116,9 @@ def _fail_a_run(client: TestClient, tok: dict, ws: str) -> str:
         json={"plan": "create", "model_id": "zzzz_not_a_model", "sklearn_dataset": "iris"},
     ).json()
     run_id = r["id"]
-    term = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=_auth(tok)).json()
+    term = client.post(
+        f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=_auth(tok)
+    ).json()
     assert term["status"] == "failed", term
     return run_id
 
@@ -160,7 +163,7 @@ def test_debug_run_rejects_succeeded(client: TestClient) -> None:
         headers=_auth(tok),
         json={"plan": "setup", "sklearn_dataset": "iris"},
     ).json()["id"]
-    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=_auth(tok))
+    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=_auth(tok))
 
     r = client.post("/api/v1/llm/debug-run", headers=_auth(tok), json={"run_id": run_id})
     assert r.status_code == 400
@@ -194,7 +197,7 @@ def test_review_deployment_happy_path(client: TestClient) -> None:
         headers=_auth(tok),
         json={"plan": "create", "model_id": "lr", "sklearn_dataset": "iris"},
     ).json()["id"]
-    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=_auth(tok))
+    client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=_auth(tok))
     pipeline_id = client.post(
         f"/api/v1/runs/{run_id}/promote",
         headers=_auth(tok),

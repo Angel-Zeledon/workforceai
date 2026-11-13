@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -91,7 +92,7 @@ def _run(client, headers, pid, selection, dataset="iris", task="classification")
     run_id = r.json()["id"]
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=120)
+    get_orchestrator().wait_for(run_id, timeout=scaled(120))
     return run_id
 
 
@@ -186,7 +187,7 @@ def test_compare_only_knobs_not_leaked_into_trial_jobs(client):
     from pycaret_server.db import session as sess_mod
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=120)
+    get_orchestrator().wait_for(run_id, timeout=scaled(120))
     with sess_mod.session_factory() as db:
         run = db.get(Run, run_id)
         exp = db.get(Experiment, run.experiment_id)
@@ -204,7 +205,7 @@ def test_compare_only_knobs_not_leaked_into_trial_jobs(client):
             user_id=run.created_by,
         )
         new_id = new.id
-    get_orchestrator().wait_for(new_id, timeout=120)
+    get_orchestrator().wait_for(new_id, timeout=scaled(120))
     with sess_mod.session_factory() as db:
         jobs = db.scalars(select(Job).where(Job.run_id == new_id, Job.kind == "trial")).all()
         trials = db.scalars(select(Trial).where(Trial.run_id == new_id)).all()
