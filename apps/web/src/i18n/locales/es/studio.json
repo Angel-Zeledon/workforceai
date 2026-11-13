@@ -84,7 +84,7 @@
     "suggestError": "No se pudo obtener una sugerencia: {{error}}",
     "intro": "Obtén pasos de transformación y algoritmos sugeridos para este conjunto de datos. Revisas los cambios como un diff antes de aplicar nada.",
     "providerError": "Falló el proveedor de LLM: {{error}}",
-    "riskFlagsAria": "Alertas de riesgo",
+    "riskFlagsAria": "Señales de riesgo",
     "noUsable": "No hay una sugerencia utilizable: todos los pasos y algoritmos propuestos fallaron la validación.",
     "steps": "Pasos",
     "noSteps": "Sin pasos.",

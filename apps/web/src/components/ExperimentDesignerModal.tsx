@@ -13,8 +13,10 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { dataSourcesApi, llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatInteger } from '@/i18n/format';
 
 export interface ExperimentDesignerModalProps {
   workspaceId: string;
@@ -27,6 +29,7 @@ export function ExperimentDesignerModal({
   open,
   onClose,
 }: ExperimentDesignerModalProps) {
+  const { t } = useTranslation('experiments');
   // Only CSV uploads can be analysed — the consultation needs a column profile.
   const sources = useQuery({
     queryKey: ['data-sources', workspaceId],
@@ -69,16 +72,15 @@ export function ExperimentDesignerModal({
       >
         <header className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-sm font-medium text-ink-900">AI experiment designer</h2>
+            <h2 className="text-sm font-medium text-ink-900">{t('designer.title')}</h2>
             <p className="hint mt-1">
-              Describe what you want to do + pick a dataset; the LLM proposes a
-              full RunConfig.
+              {t('designer.intro')}
             </p>
           </div>
           <button
             onClick={onClose}
             className="btn-ghost text-xs"
-            aria-label="Close"
+            aria-label={t('actions.close', { ns: 'common' })}
           >
             ✕
           </button>
@@ -93,7 +95,7 @@ export function ExperimentDesignerModal({
         >
           <div>
             <label className="field" htmlFor="ds">
-              Dataset <span className="text-danger-500">*</span>
+              {t('designer.datasetLabel')} <span className="text-danger-500">*</span>
             </label>
             <select
               id="ds"
@@ -102,7 +104,7 @@ export function ExperimentDesignerModal({
               onChange={(e) => setDataSourceId(e.target.value)}
               required
             >
-              <option value="">— pick an uploaded CSV —</option>
+              <option value="">{t('designer.datasetPlaceholder')}</option>
               {csvs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -111,15 +113,14 @@ export function ExperimentDesignerModal({
             </select>
             {csvs.length === 0 && sources.isFetched && (
               <p className="hint mt-1">
-                No CSVs in this workspace yet. Upload one from the workspace
-                home page, then come back.
+                {t('designer.noCsvs')}
               </p>
             )}
           </div>
 
           <div>
             <label className="field" htmlFor="goal">
-              Goal <span className="text-danger-500">*</span>
+              {t('designer.goalLabel')} <span className="text-danger-500">*</span>
             </label>
             <textarea
               id="goal"
@@ -127,7 +128,7 @@ export function ExperimentDesignerModal({
               className="input"
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
-              placeholder="e.g. Predict churn with a high-recall model; compare logistic + tree-based baselines."
+              placeholder={t('designer.goalPlaceholder')}
               required
             />
           </div>
@@ -135,7 +136,7 @@ export function ExperimentDesignerModal({
           {design.error && <p className="error">{errorMessage(design.error)}</p>}
 
           <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
-            {design.isPending ? 'Designing…' : 'Design experiment'}
+            {design.isPending ? t('designer.submitting') : t('designer.submit')}
           </button>
         </form>
 
@@ -144,7 +145,7 @@ export function ExperimentDesignerModal({
             {advice.suggested_action && (
               <div>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Suggested action
+                  {t('designer.suggestedAction')}
                 </h3>
                 <p className="text-ink-900">{advice.suggested_action}</p>
               </div>
@@ -153,7 +154,7 @@ export function ExperimentDesignerModal({
             {advice.reasoning_summary && (
               <div>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Reasoning
+                  {t('designer.reasoning')}
                 </h3>
                 <p className="text-sm text-ink-600 whitespace-pre-wrap">
                   {advice.reasoning_summary}
@@ -164,7 +165,7 @@ export function ExperimentDesignerModal({
             {advice.risk_flags.length > 0 && (
               <div>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Risk flags
+                  {t('designer.riskFlags')}
                 </h3>
                 <div className="flex flex-wrap gap-1">
                   {advice.risk_flags.map((r) => (
@@ -181,22 +182,27 @@ export function ExperimentDesignerModal({
 
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Suggested RunConfig
+                {t('designer.suggestedConfig')}
               </h3>
-              <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
+              <pre data-i18n-ignore className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
                 {JSON.stringify(advice.suggested_config_json, null, 2)}
               </pre>
               <p className="hint mt-2">
-                Advisory — copy values into the wizard below. A one-click
-                apply lands once <code className="font-mono">RunConfig</code>{' '}
-                is a first-class Pydantic shape (ROADMAP MVP-1 exit).
+                <Trans
+                  t={t}
+                  i18nKey="designer.advisoryNote"
+                  components={{ code: <code className="font-mono" /> }}
+                />
               </p>
             </div>
 
             {design.data && (
               <p className="hint">
-                {design.data.provider} · {design.data.model_name} ·{' '}
-                {design.data.latency_ms?.toFixed(0)}ms
+                {t('designer.meta', {
+                  provider: design.data.provider,
+                  model: design.data.model_name,
+                  latency: formatInteger(design.data.latency_ms),
+                })}
               </p>
             )}
           </section>
@@ -204,7 +210,7 @@ export function ExperimentDesignerModal({
 
         <footer className="mt-6 flex justify-end">
           <button onClick={onClose} className="btn-secondary">
-            Close
+            {t('actions.close', { ns: 'common' })}
           </button>
         </footer>
       </div>

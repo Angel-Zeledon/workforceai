@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   describeApi,
@@ -30,7 +31,8 @@ import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { CommentsPanel } from '@/components/CommentsPanel';
-import type { Run, RunCreate, RunPlan } from '@/api/types';
+import type { Run, RunCreate, RunPlan, RunStatus, TaskType } from '@/api/types';
+import { EMPTY_VALUE, formatDateTime, formatDuration } from '@/i18n/format';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -38,14 +40,21 @@ import { Tabs } from '@/components/ui/Tabs';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
 
-function formatDuration(ms: number | null): string {
-  if (!ms) return '—';
-  if (ms < 1000) return `${ms.toFixed(0)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${(s - m * 60).toFixed(0)}s`;
-}
+const STATUS_KEY = {
+  queued: 'experimentDetail.status.queued',
+  running: 'experimentDetail.status.running',
+  succeeded: 'experimentDetail.status.succeeded',
+  failed: 'experimentDetail.status.failed',
+  cancelled: 'experimentDetail.status.cancelled',
+} as const satisfies Record<RunStatus, string>;
+
+const TASK_KEY = {
+  classification: 'experimentDetail.task.classification',
+  regression: 'experimentDetail.task.regression',
+  clustering: 'experimentDetail.task.clustering',
+  anomaly: 'experimentDetail.task.anomaly',
+  time_series: 'experimentDetail.task.time_series',
+} as const satisfies Record<TaskType, string>;
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -57,11 +66,11 @@ const STATUS_PILL: Record<string, string> = {
 
 /** Sklearn sample datasets — surfaced only when no CSVs are registered. */
 const SKLEARN_SAMPLES = [
-  { value: 'sklearn:iris', label: 'iris (classification)' },
-  { value: 'sklearn:wine', label: 'wine (classification)' },
-  { value: 'sklearn:breast_cancer', label: 'breast_cancer (classification)' },
-  { value: 'sklearn:diabetes', label: 'diabetes (regression)' },
-];
+  { value: 'sklearn:iris', name: 'iris', task: 'classification' },
+  { value: 'sklearn:wine', name: 'wine', task: 'classification' },
+  { value: 'sklearn:breast_cancer', name: 'breast_cancer', task: 'classification' },
+  { value: 'sklearn:diabetes', name: 'diabetes', task: 'regression' },
+] as const satisfies readonly { value: string; name: string; task: TaskType }[];
 
 /** Pick a sensible default source for the next run from prior runs + CSVs. */
 function pickDefaultSource(
@@ -95,6 +104,7 @@ export function ExperimentDetail() {
   } = useParams<{ wsId: string; projectId: string; experimentId: string }>();
   const qc = useQueryClient();
   const nav = useNavigate();
+  const { t } = useTranslation('experiments');
   const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [expTab, setExpTab] = useState<'runs' | 'setup' | 'comments'>('runs');
   const [runsPageRaw, setRunsPage] = useState(0);
@@ -183,12 +193,15 @@ export function ExperimentDetail() {
     const sklearnOpts = showSklearn
       ? SKLEARN_SAMPLES.map((s) => ({
           value: s.value,
-          label: s.label,
+          label: t('experimentDetail.newRun.sampleOption', {
+            name: s.name,
+            task: t(TASK_KEY[s.task]),
+          }),
           kind: 'sklearn' as const,
         }))
       : [];
     return { csvOpts, sklearnOpts };
-  }, [csvs, runs.data]);
+  }, [csvs, runs.data, t]);
 
   // Map data_source_id → friendly name for the runs table.
   const sourceLabelMap = useMemo(() => {
@@ -236,17 +249,25 @@ export function ExperimentDetail() {
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={experiment.data?.name ?? 'Loading…'}
+        title={experiment.data?.name ?? t('states.loading', { ns: 'common' })}
         subtitle={
           experiment.data ? (
             <>
-              <span className="pill-neutral">{experiment.data.task}</span>
+              <span className="pill-neutral">
+                {experiment.data.task in TASK_KEY
+                  ? t(TASK_KEY[experiment.data.task])
+                  : experiment.data.task}
+              </span>
               {experiment.data.target && (
                 <span className="ml-2">
-                  target:{' '}
-                  <span className="font-mono text-ink-700 dark:text-ink-300">
-                    {experiment.data.target}
-                  </span>
+                  <Trans
+                    t={t}
+                    i18nKey="experimentDetail.target"
+                    values={{ target: experiment.data.target }}
+                    components={{
+                      col: <span className="font-mono text-ink-700 dark:text-ink-300" />,
+                    }}
+                  />
                 </span>
               )}
             </>
@@ -257,7 +278,7 @@ export function ExperimentDetail() {
             <BackButton />
             <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
+            {t('items.workspaces', { ns: 'nav' })}
           </Link>
           <span className="mx-1.5 text-ink-300">/</span>
           <Link
@@ -285,20 +306,20 @@ export function ExperimentDetail() {
       {/* ─── Main ────────────────────────────────────────────── */}
       <Tabs
         tabs={[
-          { value: 'runs', label: 'Runs', badge: runs.data?.length ?? '' },
-          { value: 'setup', label: 'Setup parameters', badge: setupEntries.length },
-          { value: 'comments', label: 'Comments' },
+          { value: 'runs', label: t('experimentDetail.tabs.runs'), badge: runs.data?.length ?? '' },
+          { value: 'setup', label: t('experimentDetail.tabs.setup'), badge: setupEntries.length },
+          { value: 'comments', label: t('experimentDetail.tabs.comments') },
         ]}
         value={expTab}
         onChange={setExpTab}
-        aria-label="Experiment sections"
+        aria-label={t('experimentDetail.tabsAria')}
       >
         {expTab === 'runs' ? (
         <section>
-          <h2 className="sr-only">Runs</h2>
+          <h2 className="sr-only">{t('experimentDetail.tabs.runs')}</h2>
 
           {runs.isLoading && (
-            <div className="card text-sm text-ink-500">Loading…</div>
+            <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
           )}
           {runs.error && (
             <div className="card text-sm text-danger-600">
@@ -309,10 +330,10 @@ export function ExperimentDetail() {
           {runs.data && runs.data.length === 0 && (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
               <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-                No runs yet
+                {t('experimentDetail.runsEmptyTitle')}
               </h3>
               <p className="mt-1.5 text-sm text-ink-500">
-                The first run is submitted when you create the experiment.
+                {t('experimentDetail.runsEmptyBody')}
               </p>
             </div>
           )}
@@ -322,11 +343,11 @@ export function ExperimentDetail() {
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium">Status</th>
-                      <th className="px-4 py-2 text-left font-medium">Plan</th>
-                      <th className="px-4 py-2 text-left font-medium">Dataset</th>
-                      <th className="px-4 py-2 text-right font-medium">Duration</th>
-                      <th className="px-4 py-2 text-left font-medium">Created</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.plan')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.dataset')}</th>
+                      <th className="px-4 py-2 text-right font-medium">{t('experimentDetail.columns.duration')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -336,13 +357,13 @@ export function ExperimentDetail() {
                         sklearn_dataset?: string;
                         data_source_id?: string;
                       };
-                      const planText = snapshot.plan ?? '—';
+                      const planText = snapshot.plan ?? EMPTY_VALUE;
                       const dsText = snapshot.sklearn_dataset
                         ? snapshot.sklearn_dataset
                         : snapshot.data_source_id
                           ? sourceLabelMap[snapshot.data_source_id] ??
                             `${snapshot.data_source_id.slice(0, 8)}…`
-                          : '—';
+                          : EMPTY_VALUE;
                       return (
                         <tr
                           key={r.id}
@@ -353,7 +374,7 @@ export function ExperimentDetail() {
                               <span
                                 className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}
                               >
-                                {r.status}
+                                {r.status in STATUS_KEY ? t(STATUS_KEY[r.status]) : r.status}
                               </span>
                             </Link>
                           </td>
@@ -364,10 +385,10 @@ export function ExperimentDetail() {
                             {dsText}
                           </td>
                           <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
-                            {formatDuration(r.duration_ms)}
+                            {r.duration_ms ? formatDuration(r.duration_ms) : EMPTY_VALUE}
                           </td>
                           <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                            {new Date(r.created_at).toLocaleString()}
+                            {formatDateTime(r.created_at)}
                           </td>
                         </tr>
                       );
@@ -384,13 +405,13 @@ export function ExperimentDetail() {
           <CommentsPanel target="experiment" targetId={experimentId} projectId={projectId} />
         ) : (
         <section>
-          <h2 className="sr-only">Setup parameters</h2>
+          <h2 className="sr-only">{t('experimentDetail.tabs.setup')}</h2>
           {setupEntries.length === 0 ? (
             <p className="text-sm text-ink-500">
-              Using engine defaults for every parameter (none overridden).
+              {t('experimentDetail.setupEmpty')}
             </p>
           ) : (
-            <dl className="card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+            <dl data-i18n-ignore className="card grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
               {setupEntries.map(([k, v]) => (
                 <div
                   key={k}
@@ -413,14 +434,14 @@ export function ExperimentDetail() {
       <Dialog
         open={runDialogOpen}
         onClose={() => !submitRun.isPending && setRunDialogOpen(false)}
-        title="New run"
-        description={`Submit another run of "${experiment.data?.name ?? ''}".`}
+        title={t('experimentDetail.newRun.title')}
+        description={t('experimentDetail.newRun.description', { name: experiment.data?.name ?? '' })}
         size="md"
       >
         <div className="space-y-4">
           <div>
             <label className="field" htmlFor="plan">
-              Plan
+              {t('experimentDetail.newRun.planLabel')}
             </label>
             <select
               id="plan"
@@ -428,17 +449,17 @@ export function ExperimentDetail() {
               value={plan}
               onChange={(e) => setPlan(e.target.value as RunPlan)}
             >
-              <option value="compare">compare — leaderboard</option>
-              <option value="create">create — train one model</option>
-              <option value="search">search — preprocess × models</option>
-              <option value="setup">setup — preprocess only</option>
+              <option value="compare">{t('experimentDetail.newRun.plans.compare')}</option>
+              <option value="create">{t('experimentDetail.newRun.plans.create')}</option>
+              <option value="search">{t('experimentDetail.newRun.plans.search')}</option>
+              <option value="setup">{t('experimentDetail.newRun.plans.setup')}</option>
             </select>
           </div>
 
           {plan === 'create' && (
             <div>
               <label className="field" htmlFor="model">
-                Model
+                {t('experimentDetail.newRun.modelLabel')}
               </label>
               <select
                 id="model"
@@ -453,8 +474,12 @@ export function ExperimentDetail() {
                     value={m.id}
                     disabled={!m.is_available}
                   >
-                    {m.id} — {m.name}
-                    {!m.is_available ? ' (install required)' : ''}
+                    {t(
+                      m.is_available
+                        ? 'experimentDetail.newRun.modelOption'
+                        : 'experimentDetail.newRun.modelOptionUnavailable',
+                      { id: m.id, name: m.name },
+                    )}
                   </option>
                 ))}
               </select>
@@ -468,7 +493,7 @@ export function ExperimentDetail() {
 
           <div>
             <label className="field" htmlFor="source">
-              Data source
+              {t('experimentDetail.newRun.sourceLabel')}
             </label>
             <select
               id="source"
@@ -478,7 +503,7 @@ export function ExperimentDetail() {
               disabled={dataSources.isLoading}
             >
               {sourceOptions.csvOpts.length > 0 && (
-                <optgroup label="Workspace CSVs">
+                <optgroup label={t('experimentDetail.newRun.csvGroup')}>
                   {sourceOptions.csvOpts.map((s) => (
                     <option key={s.value} value={s.value}>
                       {s.label}
@@ -487,7 +512,7 @@ export function ExperimentDetail() {
                 </optgroup>
               )}
               {sourceOptions.sklearnOpts.length > 0 && (
-                <optgroup label="Built-in samples">
+                <optgroup label={t('experimentDetail.newRun.samplesGroup')}>
                   {sourceOptions.sklearnOpts.map((s) => (
                     <option key={s.value} value={s.value}>
                       {s.label}
@@ -498,18 +523,18 @@ export function ExperimentDetail() {
             </select>
             {noCsvs ? (
               <p className="text-xs text-ink-500 mt-1.5">
-                No CSVs in this workspace yet.{' '}
+                {t('experimentDetail.newRun.noCsvs')}{' '}
                 <Link
                   to={`/workspaces/${wsId}/projects/${projectId}`}
                   className="text-accent-600 hover:underline"
                   onClick={() => setRunDialogOpen(false)}
                 >
-                  Upload one →
+                  {t('experimentDetail.newRun.uploadOne')}
                 </Link>
               </p>
             ) : (
               <p className="text-xs text-ink-500 mt-1.5">
-                Defaults to whatever the previous run used.
+                {t('experimentDetail.newRun.defaultsHint')}
               </p>
             )}
           </div>
@@ -529,14 +554,16 @@ export function ExperimentDetail() {
               onClick={() => setRunDialogOpen(false)}
               disabled={submitRun.isPending}
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               className="btn-primary"
               disabled={submitRun.isPending || !source}
               onClick={() => submitRun.mutate()}
             >
-              {submitRun.isPending ? 'Submitting…' : 'Submit run'}
+              {submitRun.isPending
+                ? t('experimentDetail.newRun.submitting')
+                : t('experimentDetail.newRun.submit')}
             </button>
           </div>
         </div>

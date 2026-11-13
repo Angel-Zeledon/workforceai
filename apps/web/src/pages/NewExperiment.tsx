@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   describeApi,
@@ -38,17 +39,17 @@ import {
   stripDefaults,
   type ParamValues,
 } from '@/components/DynamicForm.helpers';
-import { taskLabel } from '@/components/dataQuality.helpers';
+import { formatInteger } from '@/i18n/format';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
 
 // ─── Task definitions ─────────────────────────────────────────────
 
+// Labels and descriptions live in the catalogue under
+// `newExperiment.tasks.<value>.{label,description,inSentence}`.
 interface TaskOption {
   value: TaskType;
-  label: string;
-  description: string;
   icon: React.ReactNode;
   needsTarget: boolean;
 }
@@ -56,36 +57,26 @@ interface TaskOption {
 const TASKS: TaskOption[] = [
   {
     value: 'classification',
-    label: 'Classification',
-    description: 'Predict a category or label.',
     icon: <ClassifyIcon />,
     needsTarget: true,
   },
   {
     value: 'regression',
-    label: 'Regression',
-    description: 'Predict a numeric value.',
     icon: <RegressIcon />,
     needsTarget: true,
   },
   {
     value: 'clustering',
-    label: 'Clustering',
-    description: 'Discover groups in unlabeled data.',
     icon: <ClusterIcon />,
     needsTarget: false,
   },
   {
     value: 'anomaly',
-    label: 'Anomaly detection',
-    description: 'Flag unusual rows.',
     icon: <AnomalyIcon />,
     needsTarget: false,
   },
   {
     value: 'time_series',
-    label: 'Time series',
-    description: 'Forecast a value over time.',
     icon: <TimeSeriesIcon />,
     needsTarget: true,
   },
@@ -123,18 +114,23 @@ function getCfg(d: DataSource): DataSourceConfig {
   return (d.config ?? {}) as DataSourceConfig;
 }
 
+/** Catalogue key explaining why the launch button is still disabled. */
 function canSubmitReason(
   name: string,
   needsTarget: boolean,
   target: string,
   dataSourceId: string,
   schema: unknown,
-): string {
-  if (!name.trim()) return 'Give the experiment a name to continue.';
-  if (!dataSourceId) return 'Pick a data source above to continue.';
-  if (needsTarget && !target.trim()) return 'Pick the target column to continue.';
-  if (!schema) return 'Loading the engine schema…';
-  return 'Ready when you are.';
+) {
+  if (!name.trim()) return 'newExperiment.launch.needName' as const;
+  if (!dataSourceId) return 'newExperiment.launch.needSource' as const;
+  if (needsTarget && !target.trim()) return 'newExperiment.launch.needTarget' as const;
+  if (!schema) return 'newExperiment.launch.loadingSchema' as const;
+  return 'newExperiment.launch.ready' as const;
+}
+
+function isKnownTask(task: string | null | undefined): task is TaskType {
+  return TASKS.some((x) => x.value === task);
 }
 
 // ─── Main page ────────────────────────────────────────────────────
@@ -146,6 +142,7 @@ export function NewExperiment() {
   }>();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const { t } = useTranslation('experiments');
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -177,7 +174,7 @@ export function NewExperiment() {
   const [params, setParams] = useState<ParamValues>({});
   const [askAI, setAskAI] = useState(false);
 
-  const taskCfg = TASKS.find((t) => t.value === task)!;
+  const taskCfg = TASKS.find((x) => x.value === task)!;
   const needsTarget = taskCfg.needsTarget;
 
   // Auto-pick the first CSV when the list loads.
@@ -225,7 +222,7 @@ export function NewExperiment() {
     if (!suggestion?.task || !suggestion.target || taskTouched) return;
     const key = `${dataSourceId}|${explicitTarget}`;
     if (appliedKey === key) return;
-    if (!TASKS.some((t) => t.value === suggestion.task)) return;
+    if (!isKnownTask(suggestion.task)) return;
     setTask(suggestion.task);
     setParams({});
     setAppliedKey(key);
@@ -258,7 +255,7 @@ export function NewExperiment() {
   // ── Submit: create experiment + start a run, in one go.
   const submit = useMutation({
     mutationFn: async () => {
-      if (!schema.data) throw new Error('Setup schema not loaded yet.');
+      if (!schema.data) throw new Error(t('newExperiment.launch.schemaNotLoaded'));
       const exp = await experimentsApi.create(projectId, {
         name: name.trim(),
         task,
@@ -296,7 +293,7 @@ export function NewExperiment() {
         <BackButton />
         <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
-            Workspaces
+            {t('items.workspaces', { ns: 'nav' })}
           </Link>
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
           <Link
@@ -313,23 +310,23 @@ export function NewExperiment() {
             {project.data?.name ?? '…'}
           </Link>
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">New experiment</span>
+          <span className="text-ink-700 dark:text-ink-300">{t('newExperiment.crumb')}</span>
         </nav>
         <div className="flex items-start justify-between gap-6">
           <div>
-            <h1 className="h-page">New experiment</h1>
+            <h1 className="h-page">{t('newExperiment.title')}</h1>
             <p className="mt-2 text-sm text-ink-500 max-w-2xl">
-              Configure the run, pick a dataset, and launch — all on one screen.
+              {t('newExperiment.subtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setAskAI(true)}
             className="btn-secondary shrink-0"
-            title="Ask AI to propose a configuration"
+            title={t('newExperiment.askAiTitle')}
           >
             <SparkIcon />
-            Ask AI
+            {t('newExperiment.askAi')}
           </button>
         </div>
       </header>
@@ -339,28 +336,27 @@ export function NewExperiment() {
         <section className="card">
           <div className="flex items-center gap-3">
             <span className="text-xs uppercase tracking-wider text-ink-500">
-              Start from template
+              {t('newExperiment.templateLabel')}
             </span>
             <select
               className="input flex-1 max-w-md"
               defaultValue=""
               onChange={(e) => {
-                const t = templates.data?.items.find((x) => x.id === e.target.value);
-                if (!t) return;
-                setParams(t.setup_params as ParamValues);
+                const tpl = templates.data?.items.find((x) => x.id === e.target.value);
+                if (!tpl) return;
+                setParams(tpl.setup_params as ParamValues);
               }}
             >
-              <option value="">— pick to pre-fill setup params —</option>
-              {templates.data.items.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">{t('newExperiment.templatePlaceholder')}</option>
+              {templates.data.items.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
                 </option>
               ))}
             </select>
           </div>
           <p className="hint mt-2">
-            Templates pre-fill the advanced configuration. You can still tweak any
-            param before submitting.
+            {t('newExperiment.templateHint')}
           </p>
         </section>
       )}
@@ -368,34 +364,34 @@ export function NewExperiment() {
       {/* ═══ STEP 1 — Identity & task ═══════════════════════════ */}
       <Section
         index="1"
-        title="Identity & task"
-        description="Give it a name and tell us what kind of model you want."
+        title={t('newExperiment.identity.title')}
+        description={t('newExperiment.identity.description')}
       >
         <div className="space-y-5">
           <div>
             <label className="field" htmlFor="name">
-              Experiment name <span className="text-danger-500">*</span>
+              {t('newExperiment.identity.nameLabel')} <span className="text-danger-500">*</span>
             </label>
             <input
               id="name"
               className="input max-w-md"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. baseline"
+              placeholder={t('newExperiment.identity.namePlaceholder')}
               required
             />
           </div>
 
           <div>
-            <div className="field mb-2">Task</div>
+            <div className="field mb-2">{t('newExperiment.identity.taskLabel')}</div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {TASKS.map((t) => (
+              {TASKS.map((opt) => (
                 <TaskPill
-                  key={t.value}
-                  task={t}
-                  selected={task === t.value}
+                  key={opt.value}
+                  task={opt}
+                  selected={task === opt.value}
                   onClick={() => {
-                    setTask(t.value);
+                    setTask(opt.value);
                     setParams({});
                     setTouchedFor(dataSourceId);
                   }}
@@ -406,14 +402,25 @@ export function NewExperiment() {
               <p data-testid="task-suggestion" className="hint mt-2">
                 {suggestion.task && suggestion.target ? (
                   <>
-                    Suggested for this dataset:{' '}
-                    <strong>{taskLabel(suggestion.task)}</strong>
-                    {task !== suggestion.task && ' (you chose a different task)'}.{' '}
+                    <Trans
+                      t={t}
+                      i18nKey={
+                        task !== suggestion.task
+                          ? 'newExperiment.suggestion.suggestedOther'
+                          : 'newExperiment.suggestion.suggested'
+                      }
+                      values={{
+                        task: isKnownTask(suggestion.task)
+                          ? t(`newExperiment.tasks.${suggestion.task}.label`)
+                          : suggestion.task,
+                      }}
+                      components={{ strong: <strong /> }}
+                    />{' '}
                   </>
                 ) : suggestion.task ? (
-                  <>Not pre-selected (no target known): </>
+                  <>{t('newExperiment.suggestion.notPreselected')} </>
                 ) : (
-                  <>No task suggested. </>
+                  <>{t('newExperiment.suggestion.noTask')} </>
                 )}
                 {suggestion.reason}
               </p>
@@ -425,11 +432,11 @@ export function NewExperiment() {
       {/* ═══ STEP 2 — Data source ═══════════════════════════════ */}
       <Section
         index="2"
-        title="Data source"
-        description="Pick a CSV from this workspace. Each experiment runs against one dataset."
+        title={t('newExperiment.data.title')}
+        description={t('newExperiment.data.description')}
       >
         {dataSources.isLoading && (
-          <div className="text-sm text-ink-500">Loading data sources…</div>
+          <div className="text-sm text-ink-500">{t('newExperiment.data.loading')}</div>
         )}
 
         {csvs.length === 0 && !dataSources.isLoading && (
@@ -438,17 +445,16 @@ export function NewExperiment() {
               <DataIcon />
             </div>
             <p className="text-sm font-medium text-ink-900 dark:text-ink-50">
-              No data sources in this workspace yet
+              {t('newExperiment.data.emptyTitle')}
             </p>
             <p className="text-xs text-ink-500 mt-1 max-w-sm mx-auto">
-              You need to upload a CSV before configuring an experiment. Head to
-              the workspace, drop a file in, then come back here.
+              {t('newExperiment.data.emptyBody')}
             </p>
             <Link
               to={`/workspaces/${wsId}`}
               className="btn-primary mt-4"
             >
-              Upload a CSV →
+              {t('newExperiment.data.uploadCta')}
             </Link>
           </div>
         )}
@@ -470,7 +476,7 @@ export function NewExperiment() {
             {needsTarget && selectedDS && (
               <div className="mt-5 pt-5 border-t border-ink-100 dark:border-ink-800">
                 <label className="field" htmlFor="target">
-                  Target column <span className="text-danger-500">*</span>
+                  {t('newExperiment.data.targetLabel')} <span className="text-danger-500">*</span>
                 </label>
                 <div className="flex items-center gap-2 max-w-md">
                   {cols && cols.length > 0 ? (
@@ -480,7 +486,7 @@ export function NewExperiment() {
                       value={target}
                       onChange={(e) => pickTarget(e.target.value)}
                     >
-                      <option value="">— pick a column —</option>
+                      <option value="">{t('newExperiment.data.targetPlaceholder')}</option>
                       {cols.map((c) => (
                         <option key={c} value={c}>
                           {c}
@@ -493,7 +499,7 @@ export function NewExperiment() {
                       className="input flex-1"
                       value={target}
                       onChange={(e) => pickTarget(e.target.value)}
-                      placeholder="e.g. churn"
+                      placeholder={t('newExperiment.data.targetInputPlaceholder')}
                     />
                   )}
                   <button
@@ -502,13 +508,16 @@ export function NewExperiment() {
                     onClick={() => setColumnPickerOpen(true)}
                     disabled={!selectedDS}
                   >
-                    Choose from data
+                    {t('newExperiment.data.chooseFromData')}
                   </button>
                 </div>
                 <p className="hint mt-1.5">
                   {target && cols?.includes(target)
-                    ? 'Auto-detected from the column names. Override above if you want a different column.'
-                    : `The column the model will learn to predict. ${selectedDS.name} has ${cols?.length ?? 0} columns.`}
+                    ? t('newExperiment.data.targetAutoHint')
+                    : t('newExperiment.data.targetHint', {
+                        name: selectedDS.name,
+                        count: cols?.length ?? 0,
+                      })}
                 </p>
                 <ColumnPickerModal
                   open={columnPickerOpen}
@@ -530,11 +539,11 @@ export function NewExperiment() {
       {/* ═══ STEP 3 — Configuration ═════════════════════════════ */}
       <Section
         index="3"
-        title="Configuration"
-        description="Train/test split, preprocessing, and cross-validation. Defaults are sensible — tweak what you need."
+        title={t('newExperiment.config.title')}
+        description={t('newExperiment.config.description')}
       >
         {schema.isLoading && (
-          <p className="text-sm text-ink-500">Loading schema from the engine…</p>
+          <p className="text-sm text-ink-500">{t('newExperiment.config.loading')}</p>
         )}
         {schema.error && <p className="error">{errorMessage(schema.error)}</p>}
         {schema.data && (
@@ -553,20 +562,34 @@ export function NewExperiment() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-white dark:text-ink-900">
-              Ready to launch?
+              {t('newExperiment.launch.title')}
             </h2>
             <p className="mt-1 text-sm text-ink-300 dark:text-ink-600">
               {!canSubmit
-                ? canSubmitReason(
-                    name,
-                    needsTarget,
-                    target,
-                    dataSourceId,
-                    schema.data,
+                ? t(
+                    canSubmitReason(
+                      name,
+                      needsTarget,
+                      target,
+                      dataSourceId,
+                      schema.data,
+                    ),
                   )
-                : `Will create "${name.trim()}", a ${taskCfg.label.toLowerCase()} experiment` +
-                  (needsTarget ? ` predicting ${target}` : '') +
-                  (selectedDS ? `, then compare models against ${selectedDS.name}.` : '.')}
+                : t(
+                    needsTarget
+                      ? selectedDS
+                        ? 'newExperiment.launch.summaryTargetSource'
+                        : 'newExperiment.launch.summaryTarget'
+                      : selectedDS
+                        ? 'newExperiment.launch.summarySource'
+                        : 'newExperiment.launch.summary',
+                    {
+                      name: name.trim(),
+                      task: t(`newExperiment.tasks.${taskCfg.value}.inSentence`),
+                      target,
+                      dataset: selectedDS?.name ?? '',
+                    },
+                  )}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -574,7 +597,7 @@ export function NewExperiment() {
               to={`/workspaces/${wsId}/projects/${projectId}`}
               className="btn-ghost text-white/70 hover:text-white hover:bg-white/10 dark:text-ink-600 dark:hover:bg-ink-100 dark:hover:text-ink-900"
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </Link>
             <button
               type="button"
@@ -582,7 +605,7 @@ export function NewExperiment() {
               onClick={() => submit.mutate()}
               disabled={!canSubmit}
             >
-              {submit.isPending ? 'Creating…' : 'Create & run experiment'}
+              {submit.isPending ? t('newExperiment.launch.submitting') : t('newExperiment.launch.submit')}
               <ArrowRightIcon />
             </button>
           </div>
@@ -674,6 +697,7 @@ function TaskPill({
   selected: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation('experiments');
   return (
     <button
       type="button"
@@ -699,9 +723,11 @@ function TaskPill({
           {/* Label always sharp — accent-700 looked washed out against
               the pale accent-50 selected background. */}
           <div className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-            {task.label}
+            {t(`newExperiment.tasks.${task.value}.label`)}
           </div>
-          <div className="text-xs text-ink-500 mt-0.5">{task.description}</div>
+          <div className="text-xs text-ink-500 mt-0.5">
+            {t(`newExperiment.tasks.${task.value}.description`)}
+          </div>
         </div>
       </div>
     </button>
@@ -721,6 +747,7 @@ function DataSourceCard({
   onSelect: () => void;
   wsId: string;
 }) {
+  const { t } = useTranslation('experiments');
   const cfg = getCfg(ds);
   // Use a div + role="button" so we can nest a real <Link> for the
   // Explore action without violating the no-button-in-button rule.
@@ -756,8 +783,12 @@ function DataSourceCard({
             {ds.name}
           </div>
           <div className="text-xs text-ink-500 mt-0.5 tabular-nums">
-            {cfg.rows != null && <>{cfg.rows.toLocaleString()} rows · </>}
-            {cfg.columns?.length != null && <>{cfg.columns.length} cols</>}
+            {cfg.rows != null && (
+              <>{t('newExperiment.data.rows', { count: cfg.rows, rows: formatInteger(cfg.rows) })} · </>
+            )}
+            {cfg.columns?.length != null && (
+              <>{t('newExperiment.data.cols', { count: cfg.columns.length })}</>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -767,9 +798,9 @@ function DataSourceCard({
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               className="text-[11px] text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 px-1.5 py-0.5 rounded hover:bg-ink-100 dark:hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-              title="Open EDA dashboard"
+              title={t('newExperiment.data.exploreTitle')}
             >
-              Explore →
+              {t('newExperiment.data.explore')}
             </Link>
           )}
           {selected && (
