@@ -363,9 +363,17 @@ def test_trials_persisted_for_compare_run(client: TestClient) -> None:
     trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers)
     assert trials.status_code == 200, trials.text
     items = trials.json()["items"]
-    assert len(items) >= 2, items
+    # Supervised compare runs also carry one baseline dummy trial, which is
+    # never ranked or best and is listed after the ranked trials.
+    baselines = [t for t in items if t["is_baseline"]]
+    ranked = [t for t in items if not t["is_baseline"]]
+    assert len(baselines) == 1, items
+    assert baselines[0]["rank"] is None
+    assert not baselines[0]["is_best"]
+    assert items[-1]["is_baseline"]
+    assert len(ranked) >= 2, items
     # Sorted by rank ascending.
-    ranks = [t["rank"] for t in items]
+    ranks = [t["rank"] for t in ranked]
     assert ranks == sorted(ranks)
     # Exactly one is_best.
     bests = [t for t in items if t["is_best"]]
