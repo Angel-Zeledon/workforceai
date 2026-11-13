@@ -894,6 +894,55 @@ def _cv_mean_metrics(metrics_df: Any) -> dict[str, Any]:
     return {str(k): v for k, v in values.items() if k not in ("Model", "index")}
 
 
+def _fit_experiment_from_payload(
+    payload: dict[str, Any],
+    run: Run,
+    *,
+    setup_override: dict[str, Any] | None = None,
+) -> tuple[Any, RunSpec]:
+    """Rebuild and fit the engine ``Experiment`` a trial / ensemble Job describes.
+
+    Member trials and the ensembles built from them must see the same data,
+    split and preprocessing for their metrics to be comparable, so both job
+    kinds fit through this one function. ``setup_params`` are layered as:
+    the Job's own, then a search-plan ``variant_override``, then
+    ``setup_override`` (e.g. ensembles force ``n_jobs=1``).
+
+    Returns
+    -------
+    tuple
+        The fitted experiment and the ``RunSpec`` it was built from.
+    """
+    snapshot = run.snapshot or {}
+    spec = RunSpec(
+        run_id=run.id,
+        experiment_id=payload.get("experiment_id") or run.experiment_id,
+        task=TaskType(payload.get("task") or payload.get("task_type") or snapshot.get("task")),
+        target=payload.get("target") or snapshot.get("target"),
+        setup_params={
+            **dict(payload.get("setup_params") or {}),
+            **dict(payload.get("variant_override") or {}),
+            **dict(setup_override or {}),
+        },
+        model_id=payload.get("model_id"),
+        plan_params=dict(payload.get("plan_params") or {}),
+        sklearn_dataset=payload.get("sklearn_dataset"),
+        data_inline=payload.get("data_inline"),
+        data_source_path=payload.get("data_source_path"),
+        target_override=payload.get("target_override"),
+        pipeline_spec_steps=payload.get("pipeline_spec_steps"),
+    )
+    df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
+    setup_params = dict(spec.setup_params)
+    if spec.pipeline_spec_steps is not None:
+        setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+        setup_params["_pipeline_spec_columns"] = list(df.columns)
+    exp = _build_experiment(spec.task, target or spec.target, setup_params)
+    exp.logger = DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
+    exp.fit(df)
+    return exp, spec
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -906,10 +955,6 @@ def execute_trial_job(job_id: str) -> None:
     ``orchestrator.submit_trial_job``) and the redis worker (via the
     ``trial`` handler registered in ``worker.py``).
     """
-    from pycaret.core.tasks import TaskType
-
-    from pycaret_server.runs.logger_bridge import DBEventLogger
-
     session = get_session()
     try:
         job = session.get(Job, job_id)
@@ -935,27 +980,6 @@ def execute_trial_job(job_id: str) -> None:
         session.commit()
         _fire_run_event(run_id, "trial.running")
 
-        # Build the engine + fit + create_model for this trial's id.
-        # Search-plan trials carry a ``variant_override`` that gets
-        # merged on top of the base setup_params before fit().
-        base_setup = dict(payload.get("setup_params") or {})
-        variant_override = dict(payload.get("variant_override") or {})
-        merged_setup = {**base_setup, **variant_override}
-        spec = RunSpec(
-            run_id=run_id,
-            experiment_id=payload.get("experiment_id", run.experiment_id),
-            task=TaskType(payload.get("task") or (run.snapshot or {}).get("task")),
-            target=payload.get("target") or (run.snapshot or {}).get("target"),
-            setup_params=merged_setup,
-            plan="create",
-            model_id=str(payload.get("model_id") or trial.model_id),
-            plan_params=dict(payload.get("plan_params") or {}),
-            sklearn_dataset=payload.get("sklearn_dataset"),
-            data_inline=payload.get("data_inline"),
-            data_source_path=payload.get("data_source_path"),
-            target_override=payload.get("target_override"),
-            pipeline_spec_steps=payload.get("pipeline_spec_steps"),
-        )
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
         try:
@@ -968,18 +992,11 @@ def execute_trial_job(job_id: str) -> None:
                 and not optuna_available()
             ):
                 raise RuntimeError(OPTUNA_MISSING)
-            df, target = orchestrator._load_data(spec)  # noqa: SLF001
-            effective_setup_params = dict(spec.setup_params)
-            if spec.pipeline_spec_steps is not None:
-                effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
-                effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
-            exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
-            exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
-            exp.fit(df)
+            exp, spec = _fit_experiment_from_payload(payload, run)
             outcome = execute_plan(
                 exp,
                 "create",
-                model_id=spec.model_id,
+                model_id=str(spec.model_id or trial.model_id),
                 plan_params=spec.plan_params,
             )
             # ``create`` always returns one model in outcome.models[0].

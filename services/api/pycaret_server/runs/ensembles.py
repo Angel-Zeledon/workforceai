@@ -486,17 +486,12 @@ def execute_ensemble_job(job_id: str) -> None:
 
     Never changes ``Run.status``: a failure lands on the ensemble trial only.
     """
-    from pycaret.core.tasks import TaskType
-
-    from pycaret_server.runs.logger_bridge import DBEventLogger
     from pycaret_server.runs.orchestrator import (
-        RunSpec,
-        _build_experiment,
         _cv_mean_metrics,
         _duration_ms,
         _extract_params,
         _fire_run_event,
-        get_orchestrator,
+        _fit_experiment_from_payload,
     )
     from pycaret_server.storage import get_object_store
 
@@ -522,32 +517,12 @@ def execute_ensemble_job(job_id: str) -> None:
             members = [session.get(Trial, tid) for tid in spec_in.get("member_trial_ids") or []]
             if any(m is None or not m.stored_path for m in members):
                 raise ValueError("a member model or its saved pipeline no longer exists")
-            spec = RunSpec(
-                run_id=run.id,
-                experiment_id=run.experiment_id,
-                task=TaskType(payload.get("task") or payload.get("task_type")),
-                target=payload.get("target"),
-                setup_params=dict(payload.get("setup_params") or {}),
-                sklearn_dataset=payload.get("sklearn_dataset"),
-                data_inline=payload.get("data_inline"),
-                data_source_path=payload.get("data_source_path"),
-                target_override=payload.get("target_override"),
-                pipeline_spec_steps=payload.get("pipeline_spec_steps"),
-            )
-            df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
-            setup_params = dict(spec.setup_params)
             # sklearn's Voting/Stacking meta-estimators fan out over a loky
             # process pool when n_jobs != 1; inside a server worker thread
             # that pool can't unpickle members loaded via cloudpickle (seen
             # on Windows) and it multiplies memory. Parallelism doesn't change
             # the metrics, so always fit the ensemble in-process.
-            setup_params["n_jobs"] = 1
-            if spec.pipeline_spec_steps is not None:
-                setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
-                setup_params["_pipeline_spec_columns"] = list(df.columns)
-            exp = _build_experiment(spec.task, target or spec.target, setup_params)
-            exp.logger = DBEventLogger(run_id=run.id, experiment_id=run.experiment_id)
-            exp.fit(df)
+            exp, _spec = _fit_experiment_from_payload(payload, run, setup_override={"n_jobs": 1})
 
             pipelines = [_load_pipeline(m.stored_path) for m in members]  # type: ignore[union-attr]
             names = [m.name or m.model_id for m in members]  # type: ignore[union-attr]
