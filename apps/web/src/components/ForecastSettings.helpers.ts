@@ -25,3 +25,35 @@ export function resolveForecast(f: ForecastSettings | undefined): ResolvedForeca
 export function minRowsForForecast(f: ResolvedForecast): number {
   return (f.fold + 1) * f.fh + 1;
 }
+
+export const NO_DATE_NOTICE = 'No date column: rows are treated as already in time order.';
+
+const DATE_PUNCTUATION = /[-/:]/;
+
+/** Profile columns that look like dates, mirroring the server's narrow rule
+ *  (a datetime column, or text whose every sampled value has a digit, date
+ *  punctuation and parses as a date). The server decides; this only guides
+ *  the picker and the notices. */
+export function likelyDateColumns(
+  columns: { name: string; kind: string; sample_values?: unknown[] }[],
+  target: string | null,
+): string[] {
+  return columns
+    .filter((c) => c.name !== target)
+    .filter((c) => {
+      if (c.kind === 'datetime') return true;
+      if (c.kind !== 'categorical' && c.kind !== 'text') return false;
+      const values = (c.sample_values ?? []).filter((v) => v != null);
+      return (
+        values.length > 0 &&
+        values.every(
+          (v) =>
+            typeof v === 'string' &&
+            /\d/.test(v) &&
+            DATE_PUNCTUATION.test(v) &&
+            !Number.isNaN(Date.parse(v)),
+        )
+      );
+    })
+    .map((c) => c.name);
+}

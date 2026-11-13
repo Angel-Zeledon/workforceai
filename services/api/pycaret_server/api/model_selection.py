@@ -42,6 +42,9 @@ FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column")
 #: Reserved setup-param key carrying the explicit date column to the worker
 #: (not a ``TimeSeriesExperiment`` argument; the worker pops it).
 DATE_COLUMN_SETUP_KEY = "_date_column"
+#: Reserved setup-param key recording, at execute, how the series is ordered:
+#: ``"date_column"`` or ``"row_order"`` (no date column; rows kept as given).
+TIME_INDEX_SETUP_KEY = "_time_index"
 DEFAULT_FH = 12
 DEFAULT_FORECAST_FOLDS = 3
 DEFAULT_FOLD_STRATEGY = "expanding"

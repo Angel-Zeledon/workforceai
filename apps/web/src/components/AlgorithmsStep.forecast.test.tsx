@@ -26,7 +26,12 @@ function card(id: string, name: string, task: TaskType): ModelCard {
   };
 }
 
-function setup(task: TaskType, selection: ModelSelection, datasetRows?: number) {
+function setup(
+  task: TaskType,
+  selection: ModelSelection,
+  datasetRows?: number,
+  dateCandidates: string[] = [],
+) {
   const onTrain = vi.fn();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -40,6 +45,7 @@ function setup(task: TaskType, selection: ModelSelection, datasetRows?: number) 
           onCancel={vi.fn()}
           datasetRows={datasetRows}
           dateColumns={['month', 'promo']}
+          dateCandidates={dateCandidates}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -99,6 +105,29 @@ describe('AlgorithmsStep forecast settings', () => {
       fold_strategy: 'expanding',
       date_column: 'month',
     });
+  });
+
+  it('says rows are taken as time order when no column looks like dates', () => {
+    setup('time_series', NAIVE);
+    expect(screen.getByTestId('no-date-notice')).toHaveTextContent(
+      'No date column: rows are treated as already in time order.',
+    );
+  });
+
+  it('offers the date-like columns first and asks to pick one when there are several', async () => {
+    setup('time_series', NAIVE, undefined, ['month', 'promo']);
+    expect(screen.queryByTestId('no-date-notice')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Several columns look like dates (month, promo)',
+    );
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options.slice(0, 3)).toEqual([
+      'Automatic',
+      'month (looks like dates)',
+      'promo (looks like dates)',
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText('Date column'), 'month');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('warns and blocks training when the dataset is too short', () => {

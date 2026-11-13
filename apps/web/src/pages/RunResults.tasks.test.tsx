@@ -146,12 +146,22 @@ describe('<RunResults> for anomaly and time-series runs', () => {
     expect(await screen.findByText(/Inline-data runs cannot be re-scored/)).toBeInTheDocument();
   });
 
+  it('says when a forecast used the row order because there was no date column', async () => {
+    setup('time_series', { setup_params: { fh: 3, fold: 2, _time_index: 'row_order' } }, [
+      trial('naive', { metrics: { MASE: 2.5 } }),
+    ]);
+    expect(await screen.findByTestId('no-date-notice')).toHaveTextContent(
+      'No date column: rows are treated as already in time order.',
+    );
+  });
+
   it('ranks forecasters by MASE (lower is better) and shows the forecast settings', async () => {
     setup('time_series', { setup_params: { fh: 6, fold: 2, fold_strategy: 'sliding' } }, [
       trial('naive', { metrics: { MASE: 2.5, MAE: 10 } }),
       trial('theta', { metrics: { MASE: 1.2, MAE: 12 } }),
     ]);
     expect(await screen.findByText(/horizon 6 · 2 sliding folds/)).toBeInTheDocument();
+    expect(screen.queryByTestId('no-date-notice')).not.toBeInTheDocument();
     expect(screen.getByText(/ranked by MASE/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'theta' })).toBeInTheDocument();
     expect(runsApi.trialPlot).not.toHaveBeenCalled();

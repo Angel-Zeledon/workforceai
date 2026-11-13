@@ -2,11 +2,12 @@
 
 A CSV is read with a plain ``RangeIndex`` and its date column as text. The
 forecasting engine needs the observations in time order, indexed by time.
-Every forecasting run therefore needs exactly one date column — named in the
-pipeline's forecast settings, or else detected — which becomes the sorted
-index. Anything that would leave the rows out of time order raises
-``TimeSeriesDataError`` with a plain-English message instead of silently
-training on file order.
+The date column (named in the pipeline's forecast settings, or else the only
+date-like column) becomes the sorted index. A dataset with no date column at
+all is forecast in row order, the long-standing PyCaret behaviour for an
+already-ordered series; that choice is reported in ``attrs["time_index"]`` so
+callers record and show it. Everything else that could leave rows out of
+time order raises ``TimeSeriesDataError`` with a plain-English message.
 """
 
 from __future__ import annotations
@@ -23,6 +24,11 @@ class TimeSeriesDataError(ValueError):
     """The data cannot be put in a reliable time order (shown to the user)."""
 
 
+#: ``time_index`` values: sorted by a date column, or the rows' own order.
+TIME_INDEX_DATE = "date_column"
+TIME_INDEX_ROW_ORDER = "row_order"
+
+
 def _column_kinds(df: pd.DataFrame) -> list[dict[str, Any]]:
     kinds: list[dict[str, Any]] = []
     for name in df.columns:
@@ -37,8 +43,14 @@ def _column_kinds(df: pd.DataFrame) -> list[dict[str, Any]]:
     return kinds
 
 
-def resolve_date_column(df: pd.DataFrame, target: str | None, explicit: str | None = None) -> str:
-    """The column that orders the series: ``explicit`` when given, else the only date column."""
+def resolve_date_column(
+    df: pd.DataFrame, target: str | None, explicit: str | None = None
+) -> str | None:
+    """The column that orders the series: ``explicit``, else the only date column.
+
+    ``None`` when the dataset has no date-like column at all (row order is the
+    time order). Several candidates without an explicit choice is an error.
+    """
     if explicit:
         if explicit not in df.columns:
             raise TimeSeriesDataError(
@@ -52,11 +64,7 @@ def resolve_date_column(df: pd.DataFrame, target: str | None, explicit: str | No
         return explicit
     candidates = [c for c in datetime_like_columns(df, _column_kinds(df)) if c != target]
     if not candidates:
-        raise TimeSeriesDataError(
-            "No date column was found. A time series needs one column of dates or timestamps "
-            "(for example 2024-01-31) to put the rows in time order; add one to the dataset "
-            "or choose it as the date column in the forecast settings."
-        )
+        return None
     if len(candidates) > 1:
         names = ", ".join(repr(c) for c in candidates)
         raise TimeSeriesDataError(
@@ -87,11 +95,18 @@ def prepare_time_series_frame(
 
     With a regular frequency the index becomes a ``PeriodIndex`` (what
     seasonality detection reads); otherwise the rows keep their time order on
-    a fresh ``RangeIndex`` so relative forecast horizons still work. Raises
-    ``TimeSeriesDataError`` when there is no single date column, a step uses
-    it, or it has missing / unparseable values or duplicate timestamps.
+    a fresh ``RangeIndex`` so relative forecast horizons still work. Without
+    any date column the rows keep their file order on a ``RangeIndex``. The
+    result's ``attrs["time_index"]`` says which (``TIME_INDEX_DATE`` /
+    ``TIME_INDEX_ROW_ORDER``). Raises ``TimeSeriesDataError`` when several
+    columns look like dates and none was chosen, a step uses the date column,
+    or it has missing / unparseable values or duplicate timestamps.
     """
     column = resolve_date_column(df, target, date_column)
+    if column is None:
+        out = df.reset_index(drop=True)
+        out.attrs["time_index"] = TIME_INDEX_ROW_ORDER
+        return out
     check_steps_avoid_date_column(steps, column)
     raw = df[column]
     stamps = pd.to_datetime(raw, errors="coerce")
@@ -116,9 +131,12 @@ def prepare_time_series_frame(
     out = out.sort_index()
     freq = pd.infer_freq(out.index) if len(out) >= 3 else None
     if freq is None:
-        return out.reset_index(drop=True)
-    try:
-        out.index = pd.DatetimeIndex(out.index, freq=freq).to_period()
-    except (TypeError, ValueError):
-        out.index = pd.DatetimeIndex(out.index, freq=freq)
+        out = out.reset_index(drop=True)
+    else:
+        try:
+            out.index = pd.DatetimeIndex(out.index, freq=freq).to_period()
+        except (TypeError, ValueError):
+            out.index = pd.DatetimeIndex(out.index, freq=freq)
+    out.attrs["time_index"] = TIME_INDEX_DATE
+    out.attrs["date_column"] = column
     return out

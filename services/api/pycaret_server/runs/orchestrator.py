@@ -161,6 +161,7 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     kwargs.pop("_server", None)
     # Consumed when the data is loaded (``RunOrchestrator._load_data``).
     kwargs.pop("_date_column", None)
+    kwargs.pop("_time_index", None)  # bookkeeping recorded at execute time
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
     # the PipelineSpec's steps + the dataset's initial column list through

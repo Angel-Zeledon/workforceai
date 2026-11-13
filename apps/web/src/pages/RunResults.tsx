@@ -23,6 +23,7 @@ import {
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { EnsembleKind, TaskType } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
+import { NO_DATE_NOTICE } from '@/components/ForecastSettings.helpers';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -147,7 +148,12 @@ export function RunResults() {
     task?: TaskType;
     sklearn_dataset?: string;
     plan_params?: Record<string, unknown> | null;
-    setup_params?: { fh?: number; fold?: number; fold_strategy?: string } | null;
+    setup_params?: {
+      fh?: number;
+      fold?: number;
+      fold_strategy?: string;
+      _time_index?: string;
+    } | null;
   };
   const planParams = snap.plan_params ?? null;
   const task = (snap.task ?? experiment.data?.task) as TaskType | undefined;
@@ -311,6 +317,14 @@ export function RunResults() {
         }
       />
 
+      {task === 'time_series' && snap.setup_params?._time_index === 'row_order' && (
+        <p
+          data-testid="no-date-notice"
+          className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300"
+        >
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {NO_DATE_NOTICE}
+        </p>
+      )}
       {trials.isError ? (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">

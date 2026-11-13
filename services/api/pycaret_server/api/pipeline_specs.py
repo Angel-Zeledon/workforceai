@@ -637,26 +637,28 @@ def _check_time_series_data(
     """422 before dispatch when the series cannot be put in time order or is too short.
 
     Runs the same date-column resolution the worker does (``prepare_time_series_frame``),
-    so a missing, ambiguous or step-referenced date column, unreadable dates or
-    duplicate timestamps are reported here instead of on every trial.
+    so an ambiguous or step-referenced date column, unreadable dates or
+    duplicate timestamps are reported here instead of on every trial. Records
+    how the series is ordered in ``setup`` (``TIME_INDEX_SETUP_KEY``), which
+    lands on the run snapshot.
     """
-    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY
+    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY, TIME_INDEX_SETUP_KEY
     from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
 
     df = _execute_frame(db, experiment, payload)
     rows: int | None = None
     if df is not None:
         try:
-            rows = len(
-                prepare_time_series_frame(
-                    df,
-                    experiment.target,
-                    date_column=setup.get(DATE_COLUMN_SETUP_KEY),
-                    steps=list(spec.steps_json or []),
-                )
+            prepared = prepare_time_series_frame(
+                df,
+                experiment.target,
+                date_column=setup.get(DATE_COLUMN_SETUP_KEY),
+                steps=list(spec.steps_json or []),
             )
         except TimeSeriesDataError as e:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+        rows = len(prepared)
+        setup[TIME_INDEX_SETUP_KEY] = prepared.attrs.get("time_index")
     else:
         dataset = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
         if dataset is not None and payload.data_source_id in (None, dataset.data_source_id):

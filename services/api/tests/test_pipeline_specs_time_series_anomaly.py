@@ -251,7 +251,12 @@ def test_time_series_pipeline_trains_with_forecast_settings_and_steps(client):
     run_id = _execute_and_wait(client, headers, spec.json()["id"], {"data_source_id": ds_id})
 
     run, trials, jobs = _rows(run_id)
-    assert run.snapshot["setup_params"] == {"fh": 6, "fold": 2, "fold_strategy": "sliding"}
+    assert run.snapshot["setup_params"] == {
+        "fh": 6,
+        "fold": 2,
+        "fold_strategy": "sliding",
+        "_time_index": "date_column",
+    }
     assert "forecast" not in run.snapshot["plan_params"]
     assert all("forecast" not in j.payload["plan_params"] for j in jobs)
     # No baseline for forecasting: it is a supervised tabular reference only.
@@ -359,8 +364,12 @@ def test_prepare_time_series_frame_never_falls_back_silently():
     from pycaret_server.runs.time_series import prepare_time_series_frame
 
     df = _series(24)
-    # No date column at all.
-    _bad(lambda: prepare_time_series_frame(df.drop(columns=["month"]), "sales"), "No date column")
+    # No date column at all: row order is the time order, and that is reported.
+    plain = df.drop(columns=["month"])
+    kept = prepare_time_series_frame(plain, "sales")
+    assert kept.attrs["time_index"] == "row_order"
+    np.testing.assert_allclose(kept["sales"].to_numpy(), plain["sales"].to_numpy())
+    assert prepare_time_series_frame(df, "sales").attrs["time_index"] == "date_column"
     # Two date-like columns: ambiguous.
     two = df.assign(shipped=df["month"])
     _bad(lambda: prepare_time_series_frame(two, "sales"), "Several columns look like dates")
@@ -407,8 +416,7 @@ def test_worker_load_fails_the_run_on_duplicate_timestamps():
 @pytest.mark.parametrize(
     ("frame", "steps", "forecast", "message"),
     [
-        ("no-date", [], {}, "No date column"),
-        ("two-dates", [], {}, "Several columns look like dates"),
+        ("two-dates", [], {}, "Several columns look like dates ('month', 'shipped')"),
         ("plain", [_step("s1", "standard_scaler", ["month"])], {}, "uses the date column"),
         ("dup", [], {}, "duplicate timestamp"),
     ],
@@ -418,9 +426,7 @@ def test_execute_rejects_series_without_reliable_time_order(
 ):
     headers, ws_id, pid = _bootstrap(client)
     df = _series(30)
-    if frame == "no-date":
-        df = df.drop(columns=["month"])
-    elif frame == "two-dates":
+    if frame == "two-dates":
         df = df.assign(shipped=df["month"])
     elif frame == "dup":
         df.loc[5, "month"] = df.loc[4, "month"]
@@ -473,3 +479,21 @@ def test_explicit_date_column_rules_are_checked_on_save(client):
         selection={"forecast": {"date_column": 3}},
     )
     assert r.status_code == 422
+
+
+@pytest.mark.slow
+def test_series_without_a_date_column_runs_in_row_order_and_says_so(client):
+    pytest.importorskip("sktime")
+    headers, _ws, pid = _bootstrap(client)
+    df = _series(40).drop(columns=["month"])
+    selection = {"mode": "compare", "models": [{"id": "naive"}], "forecast": {"fh": 3, "fold": 2}}
+    spec = _create(client, headers, pid, task="time_series", target="sales", selection=selection)
+    assert spec.status_code == 201, spec.text
+    run_id = _execute_and_wait(
+        client, headers, spec.json()["id"], {"data_inline": df.to_dict(orient="records")}
+    )
+    run, trials, _jobs = _rows(run_id)
+    assert run.snapshot["setup_params"]["_time_index"] == "row_order"
+    (trial,) = trials
+    assert trial.status == "succeeded", trial.error
+    assert trial.metrics

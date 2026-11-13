@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import {
   FH_RANGE,
   FORECAST_FOLDS_RANGE,
+  NO_DATE_NOTICE,
   minRowsForForecast,
   resolveForecast,
 } from './ForecastSettings.helpers';
@@ -73,6 +74,8 @@ export interface ForecastSettingsProps {
   rows?: number | null;
   /** Columns that may order the series (every column but the target). */
   dateColumns?: string[];
+  /** Of those, the ones that look like dates (offered first). */
+  dateCandidates?: string[];
   disabled?: boolean;
 }
 
@@ -81,6 +84,7 @@ export function ForecastSettings({
   onChange,
   rows,
   dateColumns = [],
+  dateCandidates = [],
   disabled,
 }: ForecastSettingsProps) {
   const fhId = useId();
@@ -89,6 +93,8 @@ export function ForecastSettings({
   const f = resolveForecast(value);
   const needed = minRowsForForecast(f);
   const tooShort = rows != null && rows < needed;
+  const auto = !f.date_column;
+  const others = dateColumns.filter((c) => !dateCandidates.includes(c));
 
   return (
     <Card
@@ -108,8 +114,9 @@ export function ForecastSettings({
           <InfoTooltip label="About the date column">
             The column of dates or timestamps that puts the rows in time order. It becomes the
             series&rsquo; time index, so no step may use it. Automatic picks the only column that
-            looks like dates; training stops with an explanation when there is none or more than
-            one, or when dates are missing or repeated.
+            looks like dates. With no date column the rows are taken to be in time order already;
+            with several you must pick one. Missing or repeated dates stop training with an
+            explanation.
           </InfoTooltip>
           <Select
             id={dateId}
@@ -122,7 +129,8 @@ export function ForecastSettings({
             }}
             options={[
               { value: '', label: 'Automatic' },
-              ...dateColumns.map((c) => ({ value: c, label: c })),
+              ...dateCandidates.map((c) => ({ value: c, label: `${c} (looks like dates)` })),
+              ...others.map((c) => ({ value: c, label: c })),
             ]}
           />
         </div>
@@ -183,6 +191,17 @@ export function ForecastSettings({
           />
         </div>
       </div>
+      {auto && dateCandidates.length === 0 && (
+        <p className="mt-2 text-[12px] text-ink-600 dark:text-ink-300" data-testid="no-date-notice">
+          {NO_DATE_NOTICE}
+        </p>
+      )}
+      {auto && dateCandidates.length > 1 && (
+        <p className="mt-2 text-[12px] text-danger-600 dark:text-danger-500" role="alert">
+          Several columns look like dates ({dateCandidates.join(', ')}). Pick the date column
+          that orders the series.
+        </p>
+      )}
       <p
         className={`mt-2 text-[12px] ${tooShort ? 'text-danger-600 dark:text-danger-500' : 'text-ink-500'}`}
         role={tooShort ? 'alert' : undefined}

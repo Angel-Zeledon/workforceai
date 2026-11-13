@@ -43,6 +43,8 @@ export interface AlgorithmsStepProps {
   datasetRows?: number | null;
   /** Time series: columns the user may pick as the date column. */
   dateColumns?: string[];
+  /** Time series: the columns that look like dates. */
+  dateCandidates?: string[];
 }
 
 export function AlgorithmsStep({
@@ -56,6 +58,7 @@ export function AlgorithmsStep({
   resultsHref,
   datasetRows,
   dateColumns,
+  dateCandidates,
 }: AlgorithmsStepProps) {
   const [entries, setEntries] = useState<ModelSelectionEntry[]>(() =>
     entriesFromSelection(modelSelection),
@@ -97,6 +100,7 @@ export function AlgorithmsStep({
               onChange={setForecast}
               rows={datasetRows}
               dateColumns={dateColumns}
+              dateCandidates={dateCandidates}
               disabled={training}
             />
           )}
