@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { taskLabelKey } from '@/components/dataQuality.helpers';
 import {
   dataSourcesApi,
   describeApi,
@@ -218,6 +219,7 @@ export function NewExperiment() {
     retry: false,
   });
   const suggestion = suggestionProfile.data?.suggested_task ?? null;
+  const suggestedTaskKey = suggestion?.task ? taskLabelKey(suggestion.task) : null;
   useEffect(() => {
     if (!suggestion?.task || !suggestion.target || taskTouched) return;
     const key = `${dataSourceId}|${explicitTarget}`;
@@ -410,8 +412,8 @@ export function NewExperiment() {
                           : 'newExperiment.suggestion.suggested'
                       }
                       values={{
-                        task: isKnownTask(suggestion.task)
-                          ? t(`newExperiment.tasks.${suggestion.task}.label`)
+                        task: suggestedTaskKey
+                          ? t(suggestedTaskKey, { ns: 'data' })
                           : suggestion.task,
                       }}
                       components={{ strong: <strong /> }}
