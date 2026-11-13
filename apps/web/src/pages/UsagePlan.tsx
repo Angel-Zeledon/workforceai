@@ -227,7 +227,7 @@ export function UsagePlan() {
           className="flex items-start gap-2.5 rounded-xl border border-accent-200 bg-accent-50 px-3.5 py-3 text-sm text-accent-900 dark:border-accent-900 dark:bg-accent-950/50 dark:text-accent-100"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>Payment received. Your plan changes as soon as Stripe confirms the subscription.</span>
+          <span>Checkout complete. Your plan changes as soon as Stripe confirms the subscription.</span>
         </div>
       ) : null}
 

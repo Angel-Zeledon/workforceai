@@ -19,7 +19,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
@@ -214,6 +216,29 @@ def get_billing(
     )
 
 
+def _ensure_customer(db: Session, ws: Workspace) -> str:
+    """Create the workspace's Stripe customer once, even under races.
+
+    Concurrent first checkouts send the same idempotency key, so Stripe hands
+    both the same customer. The row is then re-read under a lock and only
+    filled if still empty, so a customer stored meanwhile always wins.
+    """
+    customer_id = gateway.create_customer(workspace_id=ws.id, workspace_name=ws.name)
+    locked = db.scalar(
+        select(Workspace)
+        .where(Workspace.id == ws.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    if not locked.stripe_customer_id:
+        locked.stripe_customer_id = customer_id
+    stored = locked.stripe_customer_id
+    db.commit()
+    return stored
+
+
 @router.post("/workspaces/{workspace_id}/billing/checkout", response_model=RedirectResponse)
 def start_checkout(
     workspace_id: str,
@@ -235,13 +260,9 @@ def start_checkout(
     price_id = _price_id(payload.plan)
     if not price_id:
         raise gateway.BillingUnavailable(f"no Stripe price configured for the {payload.plan} plan")
-    if not ws.stripe_customer_id:
-        ws.stripe_customer_id = gateway.create_customer(
-            workspace_id=ws.id, workspace_name=ws.name, email=getattr(user, "email", None)
-        )
-        db.commit()
+    customer_id = ws.stripe_customer_id or _ensure_customer(db, ws)
     url = gateway.create_checkout_session(
-        customer_id=ws.stripe_customer_id,
+        customer_id=customer_id,
         price_id=price_id,
         workspace_id=ws.id,
         success_url=_billing_page_url(ws.id, "?checkout=success"),
@@ -274,14 +295,33 @@ async def stripe_webhook(
     """Receive a Stripe event. Unauthenticated: the signature is the auth."""
     if not get_settings().billing_enabled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "billing is not enabled on this server")
-    payload = await request.body()
+    payload = await _read_capped_body(request, get_settings().billing_webhook_max_body_bytes)
     try:
         event = gateway.verify_event(payload, request.headers.get("stripe-signature"))
     except gateway.InvalidSignature as exc:
         _log.warning("billing: rejected webhook delivery (%s)", exc)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid signature") from exc
     try:
-        applied = apply_event(db, event)
+        # Sync DB work and the Stripe re-fetch stay off the event loop.
+        applied = await run_in_threadpool(apply_event, db, event)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"received": True, "duplicate": not applied}
+
+
+async def _read_capped_body(request: Request, limit: int) -> bytes:
+    """Read the body, refusing anything over ``limit`` bytes with 413."""
+    too_large = HTTPException(
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"body exceeds {limit} bytes"
+    )
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit:
+        raise too_large
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            raise too_large
+        chunks.append(chunk)
+    return b"".join(chunks)

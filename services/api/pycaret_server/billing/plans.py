@@ -8,11 +8,17 @@ signed Stripe webhook) selects its limits from ``Settings.plan_limits``.
 A refused action raises :class:`PlanLimitExceeded`: HTTP 402 with a
 structured detail ``{code: "plan_limit", limit, current, max, plan, message}``
 so the web app can say "Limit reached — upgrade" and link to Usage & plan.
+
+Checks read counts and then act; they are not atomic, so two concurrent
+requests at ``max - 1`` can both pass. That overshoot by a request or two is
+accepted for quotas rather than serialising every upload and dispatch.
+Inline-data runs (``data_inline``) are not counted as datasets or storage.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import HTTPException, status
@@ -20,7 +26,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.config import PlanLimits, get_settings
-from pycaret_server.db import DataSource, Trial, Workspace, WorkspaceMember
+from pycaret_server.db import (
+    DataSource,
+    Experiment,
+    Job,
+    Project,
+    Run,
+    Trial,
+    Workspace,
+    WorkspaceMember,
+)
 
 SELF_HOSTED = "self_hosted"
 PAID_PLANS: tuple[str, ...] = ("pro", "team")
@@ -44,8 +59,11 @@ LIMIT_LABELS: dict[str, str] = {
     "gpu": "GPU training",
 }
 
-# Trial states that occupy a concurrency slot.
+# Trial / Job states that occupy a concurrency slot.
 ACTIVE_TRIAL_STATES = ("queued", "running")
+# Job kind recording an in-flight tune / bag / boost action, which has no
+# Trial row until it finishes (see ``reserve_action_slot``).
+ACTION_JOB_KIND = "trial_action"
 
 
 class PlanLimitExceeded(HTTPException):
@@ -178,18 +196,40 @@ def _artifact_bytes(db: Session, workspace_id: str) -> int:
     )
 
 
+def _fresh_cutoff() -> datetime:
+    return datetime.now(UTC) - timedelta(seconds=get_settings().plan_active_trial_max_age_seconds)
+
+
 def _active_trials(db: Session, workspace_id: str) -> int:
-    return int(
-        db.scalar(
-            select(func.count())
-            .select_from(Trial)
-            .where(
-                Trial.workspace_id == workspace_id,
-                Trial.status.in_(ACTIVE_TRIAL_STATES),
-            )
+    """Queued / running trials plus in-flight tune / bag / boost actions.
+
+    Only rows touched within ``plan_active_trial_max_age_seconds`` count, so
+    work stranded by a crash cannot hold slots forever.
+    """
+    cutoff = _fresh_cutoff()
+    trials = db.scalar(
+        select(func.count())
+        .select_from(Trial)
+        .where(
+            Trial.workspace_id == workspace_id,
+            Trial.status.in_(ACTIVE_TRIAL_STATES),
+            Trial.updated_at >= cutoff,
         )
-        or 0
     )
+    actions = db.scalar(
+        select(func.count())
+        .select_from(Job)
+        .join(Run, Run.id == Job.run_id)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .where(
+            Project.workspace_id == workspace_id,
+            Job.kind == ACTION_JOB_KIND,
+            Job.status.in_(ACTIVE_TRIAL_STATES),
+            Job.updated_at >= cutoff,
+        )
+    )
+    return int(trials or 0) + int(actions or 0)
 
 
 def _member_count(db: Session, workspace_id: str) -> int:
@@ -289,3 +329,21 @@ def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> N
         raise PlanLimitExceeded(
             limit="members", current=current, max_=limits.max_members, plan=plan
         )
+
+
+def reserve_action_slot(db: Session, *, run_id: str) -> str:
+    """Record an in-flight tune / bag / boost action so it holds a slot.
+
+    Returns the Job id; the orchestrator marks it running and then terminal.
+    Called after :func:`check_trial_dispatch` has admitted the action.
+    """
+    job = Job(
+        kind=ACTION_JOB_KIND,
+        status="queued",
+        run_id=run_id,
+        queue="default",
+        payload={"note": "concurrency slot for an in-process trial action"},
+    )
+    db.add(job)
+    db.commit()
+    return job.id

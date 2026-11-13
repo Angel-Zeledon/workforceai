@@ -159,7 +159,7 @@ describe('<UsagePlan>', () => {
     );
     portalMock.mockResolvedValue({ url: 'https://portal.example/p' });
     render(wrap('/workspaces/ws-1/billing?checkout=success'));
-    expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
+    expect(await screen.findByText(/Checkout complete/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /upgrade/i })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Manage billing' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://portal.example/p'));

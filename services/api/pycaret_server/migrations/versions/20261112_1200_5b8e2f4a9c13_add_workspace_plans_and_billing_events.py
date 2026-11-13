@@ -30,6 +30,7 @@ def upgrade() -> None:
         batch.add_column(sa.Column("plan_updated_at", sa.DateTime(timezone=True), nullable=True))
         batch.add_column(sa.Column("stripe_customer_id", sa.String(length=64), nullable=True))
         batch.add_column(sa.Column("stripe_subscription_id", sa.String(length=64), nullable=True))
+        batch.add_column(sa.Column("billing_event_created", sa.BigInteger(), nullable=True))
     op.create_index(
         "ix_workspaces_stripe_customer_id", "workspaces", ["stripe_customer_id"], unique=True
     )
@@ -62,6 +63,7 @@ def downgrade() -> None:
     op.drop_index("ix_workspaces_stripe_subscription_id", table_name="workspaces")
     op.drop_index("ix_workspaces_stripe_customer_id", table_name="workspaces")
     with op.batch_alter_table("workspaces") as batch:
+        batch.drop_column("billing_event_created")
         batch.drop_column("stripe_subscription_id")
         batch.drop_column("stripe_customer_id")
         batch.drop_column("plan_updated_at")

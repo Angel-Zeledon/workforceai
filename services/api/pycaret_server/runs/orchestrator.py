@@ -98,6 +98,29 @@ class RunSpec:
     cancel_event: Any | None = None
 
 
+def _set_slot_job(job_id: str | None, status: str) -> None:
+    """Move an action's concurrency-slot Job to ``status``. Best-effort."""
+    if not job_id:
+        return
+    session = get_session()
+    try:
+        job = session.get(Job, job_id)
+        if job is None or job.status in ("succeeded", "failed", "cancelled"):
+            return
+        now = datetime.now(UTC)
+        job.status = status
+        if status == "running":
+            job.started_at = job.started_at or now
+        else:
+            job.finished_at = now
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        _log.exception("could not update action slot job %s", job_id)
+    finally:
+        session.close()
+
+
 @dataclass
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
@@ -133,6 +156,9 @@ class TrialActionSpec:
     source_trial_ids: list[str] | None = None
     # Label of the first source, used to suggest a model_id on the result.
     source_model_id: str | None = None
+    # Job row holding this action's plan concurrency slot (billing T28);
+    # marked running, then terminal, by ``_execute_action``.
+    slot_job_id: str | None = None
 
 
 # -------------------------------------------------------------- engine factory
@@ -414,7 +440,18 @@ class RunOrchestrator:
             event_broker.close_run(spec.run_id)
 
     def _execute_action(self, spec: TrialActionSpec) -> None:
+        """Run an action, keeping its concurrency-slot Job (if any) current."""
+        _set_slot_job(spec.slot_job_id, "running")
+        ok = False
+        try:
+            ok = self._run_action(spec)
+        finally:
+            _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
+
+    def _run_action(self, spec: TrialActionSpec) -> bool:
         """Run a follow-on tune / ensemble / blend / stack action.
+
+        Returns True on success; failures are reported as a run event.
 
         Walks the same path the main worker does for compare: rebuild the
         engine `Experiment` from the source run's setup, re-fit on the
@@ -531,6 +568,7 @@ class RunOrchestrator:
                 params=extra_params,
             )
             _fire_run_event(run_id, f"trial.{action}.succeeded")
+            return True
         except Exception as exc:  # noqa: BLE001
             # Stack to stderr so dev users actually see why the action failed
             # even if uvicorn's reloader is muting the logging tree.
@@ -559,6 +597,7 @@ class RunOrchestrator:
                     f"[orchestrator] also failed to emit error event: {inner}",
                     flush=True,
                 )
+            return False
 
     def _insert_followon_trial(
         self,
@@ -903,6 +942,9 @@ def execute_trial_job(job_id: str) -> None:
         trial = session.get(Trial, trial_id)
         run = session.get(Run, run_id)
         if trial is None or run is None:
+            return
+        if trial.status in ("cancelled", "failed", "succeeded"):
+            # Cancelled (or reaped) before a worker got to it.
             return
 
         # Mark Trial running + bump Run to running on first Trial.

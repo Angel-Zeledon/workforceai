@@ -45,16 +45,38 @@ def _api_key() -> str:
     return key.get_secret_value()
 
 
-def create_customer(*, workspace_id: str, workspace_name: str, email: str | None) -> str:
-    """Create a Stripe customer for a workspace; return its id."""
+def customer_idempotency_key(workspace_id: str) -> str:
+    """One Stripe customer per workspace, even under concurrent checkouts."""
+    return f"workspace-{workspace_id}-customer"
+
+
+def create_customer(*, workspace_id: str, workspace_name: str) -> str:
+    """Create (or, on a repeated call, get back) the workspace's customer.
+
+    The idempotency key makes concurrent first checkouts resolve to the same
+    customer. The request parameters must not vary between those calls or
+    Stripe rejects the replay, so only workspace-derived values are sent;
+    Checkout collects the billing email itself.
+    """
     stripe = _sdk()
     customer = stripe.Customer.create(
         api_key=_api_key(),
+        idempotency_key=customer_idempotency_key(workspace_id),
         name=workspace_name,
-        email=email,
         metadata={"workspace_id": workspace_id},
     )
     return str(customer["id"])
+
+
+def retrieve_subscription(subscription_id: str) -> dict[str, Any]:
+    """Current state of a subscription, fetched from Stripe.
+
+    Webhook payloads are snapshots and may arrive late or out of order, so
+    plan changes are applied from this live copy instead.
+    """
+    stripe = _sdk()
+    sub = stripe.Subscription.retrieve(subscription_id, api_key=_api_key())
+    return sub.to_dict() if hasattr(sub, "to_dict") else dict(sub)
 
 
 def create_checkout_session(

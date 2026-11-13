@@ -276,6 +276,14 @@ class Settings(BaseSettings):
     # may name one plan and one key). JSON env, e.g.
     # PYCARET_PLAN_LIMITS='{"free": {"max_members": 5}}'. ``null`` = unlimited.
     plan_limits: dict[str, PlanLimits] = Field(default_factory=dict, validate_default=True)
+    # A queued / running trial (or tune / ensemble action) holds a
+    # concurrency slot only while its row was updated within this many
+    # seconds, so work stranded by a crash or restart cannot lock a
+    # workspace out of training. A trial running longer than this stops
+    # counting.
+    plan_active_trial_max_age_seconds: int = Field(7200, ge=60)
+    # Upper bound on a Stripe webhook body, refused with 413 before parsing.
+    billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 
     @field_validator("environment", mode="before")
     @classmethod
@@ -393,7 +401,11 @@ class Settings(BaseSettings):
                 "PYCARET_PUBLIC_BASE_URL is unset while PYCARET_SMTP_HOST is set; "
                 "reset links need the web app's public URL (e.g. https://studio.example.com)"
             )
-        if bool(self.stripe_secret_key) != bool(self.stripe_webhook_secret):
+
+        def _set(v: SecretStr | None) -> bool:
+            return bool(v and v.get_secret_value().strip())
+
+        if _set(self.stripe_secret_key) != _set(self.stripe_webhook_secret):
             # Half-configured billing silently stays off (unlimited plans).
             problems.append(
                 "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"

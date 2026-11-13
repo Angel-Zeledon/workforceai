@@ -34,6 +34,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     Float,
@@ -165,6 +166,9 @@ class Workspace(UUIDMixin, TimestampMixin, Base):
     plan_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stripe_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    # ``created`` (epoch seconds) of the last Stripe event applied to this
+    # workspace; older deliveries are skipped (Stripe does not order them).
+    billing_event_created: Mapped[int | None] = mapped_column(BigInteger)
 
     members: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
