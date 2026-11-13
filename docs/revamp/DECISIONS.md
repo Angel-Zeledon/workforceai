@@ -4,6 +4,18 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
+
+- **Decision:** `packages/engine` adds `tuning = ["optuna>=4.0; python_version >= '3.11'"]` (also pulled by `full`) and `services/api` adds `tuning = ["pycaret[tuning]"]`. `tune_model(search_algorithm="optuna")` drives optuna's ask-and-tell API with a seeded `TPESampler` and scores each candidate with sklearn's `cross_validate`; the engine imports optuna lazily, and the server only offers / accepts the method when `importlib.util.find_spec("optuna")` finds it (422 naming the extra otherwise). The relock added only `optuna` 5.0.0 and `colorlog`; its other dependencies (alembic, sqlalchemy, numpy, packaging, pyyaml, tqdm) were already locked.
+- **Alternatives considered:**
+  - **`optuna-integration`'s `OptunaSearchCV`** (rejected: a second package for one class, and its search loop hides per-trial timing and the stop reason the Trial page shows).
+  - **A core dependency** (rejected: the engine's core list is kept minimal; random and grid search cover the default path).
+  - **scikit-optimize or hyperopt** (rejected: both were removed with the old `tuners` extra; KILL_LIST keeps optuna as the one Bayesian backend).
+- **Why:**
+  - optuna is pure Python and its dependencies ship wheels or pure-Python sdists on every supported platform, so `uv sync --all-extras` resolves identically everywhere; the marker only restates the Python floor.
+  - Ask-and-tell keeps the CV loop in sklearn and lets the trial budget and the timeout be enforced and reported exactly (the first trial always runs; the timeout is checked before each later one).
+  - Known limitation: the timeout is soft. It is checked only between trials, so a trial in progress (one full cross-validation of the sampled model) always finishes and can run past the limit; the timeout is not a hard wall-clock bound for the worker.
+
 ## 2026-11-12 · Neural-network estimators behind optional extras
 
 - **Decision:** `pycaret` gains PyTorch and Keras multi-layer perceptrons (`torch_mlp`, `keras_mlp`, classification and regression) in `pycaret.deep`, behind three optional extras: `deep-torch` (`torch>=2.2`, `skorch>=1.0`), `deep-keras` (`keras>=3.4`, `scikeras>=0.13`, `tensorflow-cpu>=2.16`, or `tensorflow` on macOS) and `deep` (both). `deep` is not part of `full`. The workspace pins `torch` to the explicit `https://download.pytorch.org/whl/cpu` index through `[tool.uv.sources]`. The models appear in the catalogue (family "Neural networks") only when the framework and its sklearn bridge are importable. Availability is probed with `importlib.util.find_spec`, so the catalogue never imports a framework, and the containers deactivate themselves otherwise.

@@ -468,6 +468,7 @@ class SupervisedExperiment(Experiment):
         search_algorithm: str = "random",
         fixed_params: Iterable[str] | None = None,
         max_grid_size: int = 500,  # keep in sync with pycaret_server.tuning_limits
+        timeout: float | None = None,
     ) -> TuneResult:
         """Hyperparameter search via ``RandomizedSearchCV`` or ``GridSearchCV``.
 
@@ -487,7 +488,7 @@ class SupervisedExperiment(Experiment):
         fold : int or cross-validator, optional
             Defaults to the experiment's configured CV generator.
         n_iter : int, default=10
-            Random-search iterations.
+            Random-search iterations; for ``"optuna"`` the trial budget.
         custom_grid : dict, optional
             Replaces the registry's default search space. Use un-prefixed
             parameter names (we unwrap to the bare estimator first).
@@ -501,22 +502,30 @@ class SupervisedExperiment(Experiment):
             Decimal places for the returned metrics DataFrame.
         verbose : bool, default=False
             Reserved; currently ignored (legacy progress hook).
-        search_algorithm : {"random", "grid"}, default="random"
+        search_algorithm : {"random", "grid", "optuna"}, default="random"
             ``"random"`` samples ``n_iter`` candidates (continuous ranges are
             sampled from the registry's ``tune_distribution`` when present);
-            ``"grid"`` exhausts the registry's discrete ``tune_grid``.
+            ``"grid"`` exhausts the registry's discrete ``tune_grid``;
+            ``"optuna"`` runs a Bayesian (TPE) search of up to ``n_iter``
+            trials. It needs the ``tuning`` extra (``pycaret[tuning]``).
+            Unlike random/grid (which score a failing candidate 0.0), a
+            candidate whose CV fails is recorded as failed and never chosen.
         fixed_params : iterable of str, optional
             Parameter names held at the estimator's current value: they are
             removed from the search space.
         max_grid_size : int, default=500
             Grid search refuses a space with more combinations than this.
+        timeout : float, optional
+            ``"optuna"`` only: stop starting new trials after this many
+            seconds (the trial in flight finishes). ``None`` means no limit.
 
         Returns
         -------
         TuneResult
             - ``pipeline`` — fitted Pipeline with the tuned model.
             - ``best_params`` — dict of winning hyperparameters.
-            - ``search`` — the ``RandomizedSearchCV`` instance.
+            - ``search`` — the ``RandomizedSearchCV`` / ``GridSearchCV``
+              instance, or an ``OptunaSearch`` (its ``study`` holds every trial).
             - ``cv_results`` — DataFrame of sklearn's ``cv_results_``.
             - ``metrics`` — per-fold metrics (same shape as
               ``CreateResult.metrics``) for the tuned model.
@@ -547,6 +556,7 @@ class SupervisedExperiment(Experiment):
             search_algorithm=search_algorithm,
             fixed_params=frozenset(fixed_params or ()),
             max_grid_size=max_grid_size,
+            timeout=timeout,
         )
 
     # ---------------------- tune_model — native supervised path
@@ -565,6 +575,7 @@ class SupervisedExperiment(Experiment):
         search_algorithm: str = "random",
         fixed_params: frozenset[str] = frozenset(),
         max_grid_size: int = 500,
+        timeout: float | None = None,
     ) -> TuneResult:
         from copy import deepcopy
 
@@ -574,11 +585,16 @@ class SupervisedExperiment(Experiment):
 
         from pycaret.core.tasks import TaskType
 
-        if search_algorithm not in ("random", "grid"):
+        if search_algorithm not in ("random", "grid", "optuna"):
             raise ValueError(
-                f"search_algorithm must be 'random' or 'grid', got {search_algorithm!r}"
+                f"search_algorithm must be 'random', 'grid' or 'optuna', got {search_algorithm!r}"
             )
         grid = search_algorithm == "grid"
+        use_optuna = search_algorithm == "optuna"
+        if use_optuna:
+            from pycaret.core.optuna_search import require_optuna
+
+            require_optuna()  # fail before any work when the extra is missing
         t0 = time.perf_counter()
 
         # ---- resolve estimator → (bare model, model_id)
@@ -601,7 +617,12 @@ class SupervisedExperiment(Experiment):
 
         # ---- search space: custom_grid > registry.tune_distributions > tune_grid
         search_space = custom_grid
-        if search_space is None:
+        if use_optuna:
+            from pycaret.core.optuna_search import optuna_search_space
+
+            container = self._fit_state.get("model_registry", {}).get(model_id)
+            search_space = optuna_search_space(container, custom_grid)
+        elif search_space is None:
             registry = self._fit_state.get("model_registry", {})
             container = registry.get(model_id)
             if container is not None:
@@ -654,7 +675,23 @@ class SupervisedExperiment(Experiment):
         cv = fold if fold is not None else self._fit_state["fold_generator"]
 
         # ---- run the search
-        if grid:
+        if use_optuna:
+            from pycaret.core.optuna_search import run_optuna_search
+
+            search = run_optuna_search(
+                bare_model,
+                search_space,
+                X_train,
+                y_train,
+                cv=cv,
+                scoring=scoring,
+                n_trials=n_iter,
+                timeout=timeout,
+                seed=self.session_id,
+                n_jobs=self.n_jobs,
+                fit_kwargs=fit_kwargs,
+            )
+        elif grid:
             search = GridSearchCV(
                 estimator=deepcopy(bare_model),
                 param_grid=search_space,
@@ -676,7 +713,8 @@ class SupervisedExperiment(Experiment):
                 random_state=self.session_id,
                 error_score=0.0,
             )
-        search.fit(X_train, y_train, **fit_kwargs)
+        if not use_optuna:
+            search.fit(X_train, y_train, **fit_kwargs)
         best_params = _plain_params(search.best_params_)
 
         # ---- assemble the tuned Pipeline

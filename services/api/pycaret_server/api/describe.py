@@ -15,6 +15,8 @@ from pycaret.api import (
 )
 from pycaret.core.errors import ConfigurationError, UnknownModelError
 
+from pycaret_server.api.model_selection import tuning_methods
+
 router = APIRouter(prefix="/describe", tags=["describe"])
 
 
@@ -30,11 +32,15 @@ def list_models_route(task: str) -> list[dict]:
 @router.get("/models/{model_id}")
 def describe_model_route(task: str, model_id: str) -> dict:
     try:
-        return describe_model(task, model_id).to_dict()
+        card = describe_model(task, model_id).to_dict()
     except UnknownModelError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
     except ConfigurationError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+    # Which search methods this server can run, so the UI only offers those
+    # (Bayesian search needs the optional ``tuning`` extra).
+    card["tuning_methods"] = tuning_methods()
+    return card
 
 
 @router.get("/metrics")

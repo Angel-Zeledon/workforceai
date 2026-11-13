@@ -155,11 +155,19 @@ text = [
   "torch>=2.2; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.14') or (sys_platform == 'darwin' and platform_machine == 'arm64')",
 ]
 
+# Bayesian hyperparameter search (``tune_model(search_algorithm="optuna")``,
+# TPE sampler). optuna and its dependencies are pure Python or ship wheels for
+# every platform we support; the marker only restates the engine's Python floor
+# so `uv sync --all-extras` resolves the same set everywhere.
+tuning = [
+  "optuna>=4.0; python_version >= '3.11'",
+]
+
 # Everything a notebook / power user wants in one line.
 # NOTE: `deep` is deliberately NOT in `full`. `full` is meant to stay
 # installable on a laptop over hotel wifi; the deep-learning stack is opt-in.
 full = [
-  "pycaret[notebook,export,anomaly,timeseries,interpret]",
+  "pycaret[notebook,export,anomaly,timeseries,interpret,tuning]",
 ]
 
 # Developer tooling.

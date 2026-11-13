@@ -641,6 +641,8 @@ export interface ModelCard {
   hyperparameters: ModelParameterCard[];
   tags: string[];
   family: string;
+  /** Search methods this server can run; only sent by `GET /describe/models/{id}`. */
+  tuning_methods?: Exclude<TuningMethod, 'none'>[];
 }
 
 /** Plain-English note on a hyperparameter; the shape depends on `kind`. */
@@ -1275,13 +1277,16 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
-export type TuningMethod = 'none' | 'random' | 'grid';
+export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna';
 
-/** Per-algorithm tuning, run after training. `n_iter` applies to random search only. */
+/** Per-algorithm tuning, run after training. `n_iter` applies to random search
+ *  only; `n_trials` (trial budget) and `timeout` (seconds) to `optuna` only. */
 export interface TuningConfig {
   method: TuningMethod;
   n_iter?: number;
   folds?: number;
+  n_trials?: number;
+  timeout?: number;
 }
 
 export interface ModelSelectionEntry {

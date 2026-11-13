@@ -430,7 +430,10 @@ def test_tuning_with_no_search_space_is_not_recorded_as_tuned(client, monkeypatc
 
     get_orchestrator().wait_for(run_id, timeout=120)
     with sess_mod.session_factory() as db:
-        trial = db.scalars(select(Trial).where(Trial.run_id == run_id)).one()
+        # The run also carries a (never tuned) baseline trial since T20.
+        trial = db.scalars(
+            select(Trial).where(Trial.run_id == run_id, Trial.is_baseline.is_(False))
+        ).one()
     assert trial.status == "succeeded", trial.error
     assert "_tuning" not in trial.params
     assert trial.params["_tuning_skipped"] == "no search space"
