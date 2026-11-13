@@ -98,6 +98,29 @@ class RunSpec:
     cancel_event: Any | None = None
 
 
+def _set_slot_job(job_id: str | None, status: str) -> None:
+    """Move an action's concurrency-slot Job to ``status``. Best-effort."""
+    if not job_id:
+        return
+    session = get_session()
+    try:
+        job = session.get(Job, job_id)
+        if job is None or job.status in ("succeeded", "failed", "cancelled"):
+            return
+        now = datetime.now(UTC)
+        job.status = status
+        if status == "running":
+            job.started_at = job.started_at or now
+        else:
+            job.finished_at = now
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        _log.exception("could not update action slot job %s", job_id)
+    finally:
+        session.close()
+
+
 @dataclass
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
@@ -133,6 +156,9 @@ class TrialActionSpec:
     source_trial_ids: list[str] | None = None
     # Label of the first source, used to suggest a model_id on the result.
     source_model_id: str | None = None
+    # Job row holding this action's plan concurrency slot (billing T28);
+    # marked running, then terminal, by ``_execute_action``.
+    slot_job_id: str | None = None
 
 
 # -------------------------------------------------------------- engine factory
@@ -159,6 +185,9 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     kwargs: dict[str, Any] = dict(setup_params)
     # Pop any server-only keys we might sneak in later (none today, but reserved).
     kwargs.pop("_server", None)
+    # Consumed when the data is loaded (``RunOrchestrator._load_data``).
+    kwargs.pop("_date_column", None)
+    kwargs.pop("_time_index", None)  # bookkeeping recorded at execute time
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
     # the PipelineSpec's steps + the dataset's initial column list through
@@ -167,16 +196,35 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     # engine never needs to know about ``PipelineSpec`` at all.
     pipeline_spec_steps = kwargs.pop("_pipeline_spec_steps", None)
     if pipeline_spec_steps is not None:
-        from pycaret.steps.compiler import compile_pipeline_spec
-
         initial_columns = kwargs.pop("_pipeline_spec_columns", [])
-        kwargs["custom_preprocessing"] = compile_pipeline_spec(
-            pipeline_spec_steps, initial_columns=initial_columns
-        )
+        if cls is TimeSeriesExperiment:
+            # Forecasting splits the steps: target-series transforms (inverted
+            # on the forecasts) vs exogenous-column transforms.
+            from pycaret.steps.time_series import compile_time_series_spec
+
+            compiled = compile_time_series_spec(pipeline_spec_steps, initial_columns, target or "")
+            kwargs["exogenous_preprocessing"] = compiled.exogenous
+            kwargs["target_preprocessing"] = compiled.target
+        else:
+            from pycaret.steps.compiler import compile_pipeline_spec
+
+            kwargs["custom_preprocessing"] = compile_pipeline_spec(
+                pipeline_spec_steps, initial_columns=initial_columns
+            )
     else:
         kwargs.pop("_pipeline_spec_columns", None)
 
-    if target is not None and cls in (ClassificationExperiment, RegressionExperiment):
+    if cls is TimeSeriesExperiment:
+        # Trials of a run already execute in parallel, one worker thread each;
+        # sktime's cross-validation spinning up its own process pool per
+        # trial on top of that breaks with "executor ... has been shutdown".
+        kwargs.setdefault("n_jobs", 1)
+
+    if target is not None and cls in (
+        ClassificationExperiment,
+        RegressionExperiment,
+        TimeSeriesExperiment,
+    ):
         kwargs.setdefault("target", target)
     return cls(**kwargs)
 
@@ -415,7 +463,18 @@ class RunOrchestrator:
             event_broker.close_run(spec.run_id)
 
     def _execute_action(self, spec: TrialActionSpec) -> None:
+        """Run an action, keeping its concurrency-slot Job (if any) current."""
+        _set_slot_job(spec.slot_job_id, "running")
+        ok = False
+        try:
+            ok = self._run_action(spec)
+        finally:
+            _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
+
+    def _run_action(self, spec: TrialActionSpec) -> bool:
         """Run a follow-on tune / ensemble action.
+
+        Returns True on success; failures are reported as a run event.
 
         Walks the same path the main worker does for compare: rebuild the
         engine `Experiment` from the source run's setup, re-fit on the
@@ -524,6 +583,7 @@ class RunOrchestrator:
                 params=extra_params,
             )
             _fire_run_event(run_id, f"trial.{action}.succeeded")
+            return True
         except Exception as exc:  # noqa: BLE001
             # Stack to stderr so dev users actually see why the action failed
             # even if uvicorn's reloader is muting the logging tree.
@@ -552,6 +612,7 @@ class RunOrchestrator:
                     f"[orchestrator] also failed to emit error event: {inner}",
                     flush=True,
                 )
+            return False
 
     def _insert_followon_trial(
         self,
@@ -619,6 +680,22 @@ class RunOrchestrator:
     # ------------------------------------------------------ supporting methods
 
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
+        df, target = self._load_raw_data(spec)
+        if spec.task == TaskType.TIME_SERIES:
+            from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY
+            from pycaret_server.runs.time_series import prepare_time_series_frame
+
+            # Raises TimeSeriesDataError (the trial's error) rather than ever
+            # training on rows out of time order.
+            df = prepare_time_series_frame(
+                df,
+                target or spec.target,
+                date_column=(spec.setup_params or {}).get(DATE_COLUMN_SETUP_KEY),
+                steps=spec.pipeline_spec_steps or [],
+            )
+        return df, target
+
+    def _load_raw_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         if spec.sklearn_dataset:
             df, tgt = load_sklearn_dataset(spec.sklearn_dataset)
             # An explicit override wins (useful if the frame has the target
@@ -994,6 +1071,9 @@ def execute_trial_job(job_id: str) -> None:
         run = session.get(Run, run_id)
         if trial is None or run is None:
             return
+        if trial.status in ("cancelled", "failed", "succeeded"):
+            # Cancelled (or reaped) before a worker got to it.
+            return
 
         # Mark Trial running + bump Run to running on first Trial.
         now = datetime.now(UTC)
@@ -1110,31 +1190,45 @@ def execute_trial_job(job_id: str) -> None:
                 if cv_history:
                     trial_params["_cv_history"] = cv_history
             finished = datetime.now(UTC)
-            trial.metrics = metrics_dict
-            trial.stored_path = artifact["stored_path"]
-            trial.sha256 = artifact["sha256"]
-            trial.size_bytes = artifact["size_bytes"]
-            trial.params = trial_params
-            trial.status = "succeeded"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.succeeded")
-            explain_args = (
-                exp,
-                model,
-                spec.task,
-                _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
-            )
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "metrics": metrics_dict,
+                    "stored_path": artifact["stored_path"],
+                    "sha256": artifact["sha256"],
+                    "size_bytes": artifact["size_bytes"],
+                    "params": trial_params,
+                    "status": "succeeded",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.succeeded")
+                explain_args = (
+                    exp,
+                    model,
+                    spec.task,
+                    _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
+                )
+            else:
+                # Cancelled during the fit: not a result, so drop the artifact.
+                _discard_artifact(artifact["stored_path"])
         except Exception as exc:  # noqa: BLE001
             _log.exception("trial job %s failed", job_id)
+            session.rollback()
             finished = datetime.now(UTC)
-            trial.status = "failed"
-            trial.error = f"{type(exc).__name__}: {exc}"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.failed")
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.failed")
 
         # Last Trial standing? Flip the Run.
         reconcile_run_status(session, run_id)
@@ -1151,6 +1245,42 @@ def execute_trial_job(job_id: str) -> None:
                 _log.exception("could not persist explainability for trial %s", trial_id)
     finally:
         session.close()
+
+
+TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> bool:
+    """Write a trial's terminal state unless it already has one.
+
+    A trial cancelled while its fit was running must stay ``cancelled``; the
+    conditional UPDATE makes that race-free. Commits either way and returns
+    True only when this call wrote the row (the caller then runs side
+    effects such as events and explainability).
+    """
+    result = session.execute(
+        update(Trial)
+        .where(Trial.id == trial_id, Trial.status.notin_(TERMINAL_TRIAL_STATES))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    trial = session.get(Trial, trial_id)
+    if trial is not None:
+        session.refresh(trial)
+    return bool(result.rowcount)
+
+
+def _discard_artifact(uri: str | None) -> None:
+    """Best-effort delete of an artifact whose trial was cancelled mid-fit."""
+    if not uri:
+        return
+    try:
+        from pycaret_server.storage import get_object_store
+
+        get_object_store().delete(uri)
+    except Exception:  # noqa: BLE001
+        _log.warning("could not delete artifact of cancelled trial: %s", uri)
 
 
 def reconcile_run_status(session, run_id: str) -> None:
@@ -1371,8 +1501,10 @@ def _extract_params(model: Any) -> dict[str, Any]:
     render the field rather than 500ing on the column read.
     """
     estimator = model
-    if hasattr(model, "steps") and model.steps:
-        estimator = model.steps[-1][1]
+    # Forecasting pipelines nest the model one level deeper
+    # (ForecastingPipeline -> TransformedTargetForecaster -> model).
+    while hasattr(estimator, "steps") and estimator.steps:
+        estimator = estimator.steps[-1][1]
     try:
         raw = estimator.get_params(deep=False)
     except Exception:  # noqa: BLE001

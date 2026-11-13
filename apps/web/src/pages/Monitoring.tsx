@@ -9,6 +9,8 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Bell, BellRing, ChartLine, Plus, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
@@ -22,37 +24,39 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Switch } from '@/components/ui/Switch';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime } from '@/i18n/format';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
-const COMPARATOR_LABEL: Record<AlertComparator, string> = {
-  gt: 'above',
-  gte: 'at or above',
-  lt: 'below',
-  lte: 'at or below',
-  eq: 'equal to',
-};
+const COMPARATOR_LABEL = {
+  gt: 'rules.comparator.gt',
+  gte: 'rules.comparator.gte',
+  lt: 'rules.comparator.lt',
+  lte: 'rules.comparator.lte',
+  eq: 'rules.comparator.eq',
+} as const satisfies Record<AlertComparator, string>;
 const DESTINATIONS: AlertDestination[] = ['slack', 'email', 'webhook'];
-const DESTINATION_LABEL: Record<AlertDestination, string> = {
-  slack: 'Slack',
-  email: 'Email',
-  webhook: 'Webhook',
-};
+const DESTINATION_LABEL = {
+  slack: 'rules.destination.slack',
+  email: 'rules.destination.email',
+  webhook: 'rules.destination.webhook',
+} as const satisfies Record<AlertDestination, string>;
 
-const METRICS: Array<{ value: string; label: string }> = [
-  { value: 'p95_latency_ms', label: 'p95 latency' },
-  { value: 'p50_latency_ms', label: 'p50 latency' },
-  { value: 'requests_per_minute', label: 'Requests / min' },
-  { value: 'error_rate', label: 'Error rate' },
-  { value: 'drift_score', label: 'Drift score' },
-];
+const METRICS = [
+  { value: 'p95_latency_ms', label: 'rules.metric.p95' },
+  { value: 'p50_latency_ms', label: 'rules.metric.p50' },
+  { value: 'requests_per_minute', label: 'rules.metric.rpm' },
+  { value: 'error_rate', label: 'rules.metric.errorRate' },
+  { value: 'drift_score', label: 'rules.metric.driftScore' },
+] as const;
 
-function formatWindow(seconds: number): string {
-  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
+function formatWindow(t: TFunction<'monitoring'>, seconds: number): string {
+  if (seconds % 3600 === 0) return t('rules.window.hours', { n: seconds / 3600 });
+  if (seconds % 60 === 0) return t('rules.window.minutes', { n: seconds / 60 });
+  return t('rules.window.seconds', { n: seconds });
 }
 
 export function Monitoring() {
+  const { t } = useTranslation('monitoring');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -89,11 +93,11 @@ export function Monitoring() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Monitoring"
-        subtitle="Get notified when a deployment gets slow, fails or drifts, and watch its metrics."
+        title={t('rules.title')}
+        subtitle={t('rules.subtitle')}
         actions={
           <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-            New rule
+            {t('rules.newRule')}
           </Button>
         }
         breadcrumb={<BackButton />}
@@ -104,14 +108,16 @@ export function Monitoring() {
           header={
             <>
               <Bell className="h-4 w-4 text-ink-500" aria-hidden />
-              <span>Alert rules</span>
+              <span>{t('rules.alertRules')}</span>
               {rules.data && (
                 <span className="pill-neutral ml-auto tabular-nums">{rules.data.length}</span>
               )}
             </>
           }
         >
-          {rules.isLoading && <p className="text-[13px] text-ink-500">Loading...</p>}
+          {rules.isLoading && (
+            <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
+          )}
           {rules.error && <p className="error">{errorMessage(rules.error)}</p>}
           {(toggle.error || remove.error) && (
             <p className="error" role="alert">
@@ -120,13 +126,12 @@ export function Monitoring() {
           )}
           {rules.data && rules.data.length === 0 && (
             <p className="py-4 text-center text-[13px] text-ink-500">
-              No rules yet. Use New rule to send a Slack, email or webhook message when a metric
-              crosses a limit.
+              {t('rules.empty')}
             </p>
           )}
           {rules.data && rules.data.length > 0 && (
             <>
-              <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label="Alert rules">
+              <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label={t('rules.alertRules')}>
                 {paginate(rules.data, page).map((r) => (
                   <RuleRow
                     key={r.id}
@@ -138,7 +143,7 @@ export function Monitoring() {
                     }
                     onToggle={() => toggle.mutate(r)}
                     onDelete={() => {
-                      if (window.confirm(`Delete alert rule "${r.name}"?`)) remove.mutate(r.id);
+                      if (window.confirm(t('rules.deleteConfirm', { name: r.name }))) remove.mutate(r.id);
                     }}
                   />
                 ))}
@@ -157,18 +162,18 @@ export function Monitoring() {
           header={
             <>
               <ChartLine className="h-4 w-4 text-ink-500" aria-hidden />
-              <span>Deployment metrics</span>
+              <span>{t('rules.metricsTitle')}</span>
             </>
           }
         >
           <label className="block">
-            <span className="sr-only">Deployment</span>
+            <span className="sr-only">{t('rules.deploymentLabel')}</span>
             <select
               className="input w-full"
               value={selectedDeployment ?? ''}
               onChange={(e) => setSelectedDeployment(e.target.value || null)}
             >
-              <option value="">Pick a deployment</option>
+              <option value="">{t('rules.pickDeployment')}</option>
               {(deployments.data ?? []).map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.endpoint_slug}
@@ -180,7 +185,7 @@ export function Monitoring() {
             <MetricChart deploymentId={selectedDeployment} />
           ) : (
             <p className="py-6 text-center text-[13px] text-ink-500">
-              Pick a deployment to see its metrics over the last hour.
+              {t('rules.pickHint')}
             </p>
           )}
         </Card>
@@ -213,6 +218,19 @@ function RuleRow({
   onToggle: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation('monitoring');
+  const sentenceValues = {
+    comparator: COMPARATOR_LABEL[rule.comparator] ? t(COMPARATOR_LABEL[rule.comparator]) : rule.comparator,
+    window: formatWindow(t, rule.window_seconds),
+    destination: DESTINATION_LABEL[rule.destination_kind]
+      ? t(DESTINATION_LABEL[rule.destination_kind])
+      : rule.destination_kind,
+  };
+  const sentenceParts = {
+    metric: <code className="font-mono text-ink-700 dark:text-ink-300">{rule.metric}</code>,
+    threshold: <span className="font-medium text-ink-700 dark:text-ink-300">{rule.threshold}</span>,
+    slug: <span className="font-mono">{deploymentSlug}</span>,
+  };
   return (
     <li className="flex items-start gap-3 py-2.5">
       <div className={`min-w-0 flex-1 ${rule.enabled ? '' : 'opacity-60'}`}>
@@ -223,29 +241,22 @@ function RuleRow({
           {rule.last_status === 'fired' && (
             <span className="pill-danger gap-1">
               <BellRing className="h-3 w-3" aria-hidden />
-              Fired
+              {t('rules.fired')}
             </span>
           )}
-          {!rule.enabled && <span className="pill-neutral">Off</span>}
+          {!rule.enabled && <span className="pill-neutral">{t('rules.off')}</span>}
         </div>
         <p className="mt-0.5 text-[12px] text-ink-500">
-          <code className="font-mono text-ink-700 dark:text-ink-300">{rule.metric}</code>{' '}
-          {COMPARATOR_LABEL[rule.comparator] ?? rule.comparator}{' '}
-          <span className="font-medium text-ink-700 dark:text-ink-300">{rule.threshold}</span> over{' '}
-          {formatWindow(rule.window_seconds)}, notify by{' '}
-          {DESTINATION_LABEL[rule.destination_kind] ?? rule.destination_kind}
-          {deploymentSlug ? (
-            <>
-              {' '}
-              on <span className="font-mono">{deploymentSlug}</span>
-            </>
-          ) : (
-            ' on all deployments'
-          )}
+          <Trans
+            t={t}
+            i18nKey={deploymentSlug ? 'rules.sentence' : 'rules.sentenceAll'}
+            values={sentenceValues}
+            components={sentenceParts}
+          />
         </p>
         {rule.last_fired_at && (
           <p className="mt-0.5 text-[12px] text-ink-500">
-            Last fired {new Date(rule.last_fired_at).toLocaleString()}
+            {t('rules.lastFired', { date: formatDateTime(rule.last_fired_at) })}
           </p>
         )}
         {rule.last_error && (
@@ -259,12 +270,12 @@ function RuleRow({
           checked={rule.enabled}
           onChange={onToggle}
           disabled={busy}
-          aria-label={`${rule.enabled ? 'Disable' : 'Enable'} ${rule.name}`}
+          aria-label={t(rule.enabled ? 'rules.disableAria' : 'rules.enableAria', { name: rule.name })}
         />
         <Button
           variant="ghost"
           icon={Trash2}
-          aria-label={`Delete ${rule.name}`}
+          aria-label={t('rules.deleteAria', { name: rule.name })}
           onClick={onDelete}
           disabled={busy}
           className="!px-2 !py-1 hover:!text-danger-600 dark:hover:!text-danger-500"
@@ -275,6 +286,7 @@ function RuleRow({
 }
 
 function MetricChart({ deploymentId }: { deploymentId: string }) {
+  const { t } = useTranslation('monitoring');
   const [metric, setMetric] = useState('p95_latency_ms');
   const series = useQuery({
     queryKey: ['metrics', deploymentId, metric],
@@ -287,7 +299,8 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
     refetchInterval: 10_000,
   });
 
-  const label = METRICS.find((m) => m.value === metric)?.label ?? metric;
+  const known = METRICS.find((m) => m.value === metric);
+  const label = known ? t(known.label) : metric;
   const figure = useMemo(() => {
     const points = series.data?.points ?? [];
     if (points.length === 0) return null;
@@ -317,7 +330,7 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
 
   return (
     <div className="mt-3 space-y-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Metric">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('rules.metricGroupAria')}>
         {METRICS.map((m) => (
           <button
             key={m.value}
@@ -330,19 +343,19 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
                 : 'bg-ink-100 text-ink-700 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700'
             }`}
           >
-            {m.label}
+            {t(m.label)}
           </button>
         ))}
       </div>
       {series.isLoading ? (
-        <p className="text-[13px] text-ink-500">Loading...</p>
+        <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
       ) : series.error ? (
         <p className="error">{errorMessage(series.error)}</p>
       ) : figure ? (
         <PlotlyFigure figure={figure} hideToolbar />
       ) : (
         <p className="py-6 text-center text-[13px] text-ink-500">
-          No {label.toLowerCase()} data in the last hour.
+          {t('rules.noData', { metric: label.toLowerCase() })}
         </p>
       )}
     </div>
@@ -362,6 +375,7 @@ function NewRuleDialog({
   deployments: { id: string; endpoint_slug: string }[];
   onSaved: () => void;
 }) {
+  const { t } = useTranslation('monitoring');
   const [name, setName] = useState('');
   const [metric, setMetric] = useState('p95_latency_ms');
   const [comparator, setComparator] = useState<AlertComparator>('gt');
@@ -394,7 +408,7 @@ function NewRuleDialog({
     try {
       config = JSON.parse(destinationConfig || '{}') as Record<string, unknown>;
     } catch {
-      setConfigError('Destination config is not valid JSON.');
+      setConfigError(t('rules.configInvalid'));
       return;
     }
     setConfigError(null);
@@ -402,20 +416,20 @@ function NewRuleDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title="New alert rule" size="md">
+    <Dialog open={open} onClose={onClose} title={t('rules.newTitle')} size="md">
       <div className="space-y-3">
         <label className="field">
-          <span className="muted small">Name</span>
+          <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
           <input
             className="input w-full"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="p95 latency over 500 ms"
+            placeholder={t('rules.namePlaceholder')}
           />
         </label>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="field">
-            <span className="muted small">Metric</span>
+            <span className="muted small">{t('rules.metricLabel')}</span>
             {/* Free text (the server accepts any metric key); the list suggests the common ones. */}
             <input
               className="input w-full font-mono text-[12.5px]"
@@ -426,13 +440,13 @@ function NewRuleDialog({
             <datalist id="alert-metric-options">
               {METRICS.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.label}
+                  {t(m.label)}
                 </option>
               ))}
             </datalist>
           </label>
           <label className="field">
-            <span className="muted small">When it is</span>
+            <span className="muted small">{t('rules.comparatorLabel')}</span>
             <select
               className="input w-full"
               value={comparator}
@@ -440,13 +454,13 @@ function NewRuleDialog({
             >
               {COMPARATORS.map((c) => (
                 <option key={c} value={c}>
-                  {COMPARATOR_LABEL[c]}
+                  {t(COMPARATOR_LABEL[c])}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span className="muted small">Threshold</span>
+            <span className="muted small">{t('rules.thresholdLabel')}</span>
             <input
               className="input w-full"
               value={threshold}
@@ -457,7 +471,7 @@ function NewRuleDialog({
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="field">
-            <span className="muted small">Window (seconds)</span>
+            <span className="muted small">{t('rules.windowLabel')}</span>
             <input
               className="input w-full"
               value={windowSec}
@@ -466,13 +480,13 @@ function NewRuleDialog({
             />
           </label>
           <label className="field">
-            <span className="muted small">Deployment (optional)</span>
+            <span className="muted small">{t('rules.deploymentOptional')}</span>
             <select
               className="input w-full"
               value={deploymentId}
               onChange={(e) => setDeploymentId(e.target.value)}
             >
-              <option value="">All deployments</option>
+              <option value="">{t('rules.allDeployments')}</option>
               {deployments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.endpoint_slug}
@@ -482,7 +496,7 @@ function NewRuleDialog({
           </label>
         </div>
         <label className="field">
-          <span className="muted small">Destination</span>
+          <span className="muted small">{t('rules.destinationLabel')}</span>
           <select
             className="input w-full"
             value={destinationKind}
@@ -490,13 +504,13 @@ function NewRuleDialog({
           >
             {DESTINATIONS.map((d) => (
               <option key={d} value={d}>
-                {DESTINATION_LABEL[d]}
+                {t(DESTINATION_LABEL[d])}
               </option>
             ))}
           </select>
         </label>
         <label className="field">
-          <span className="muted small">Destination config (JSON)</span>
+          <span className="muted small">{t('rules.destinationConfigLabel')}</span>
           <textarea
             className="input w-full font-mono text-xs"
             rows={3}
@@ -510,13 +524,13 @@ function NewRuleDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('actions.cancel', { ns: 'common' })}</Button>
           <Button
             variant="primary"
             disabled={!name.trim() || save.isPending}
             onClick={submit}
           >
-            {save.isPending ? 'Saving...' : 'Save'}
+            {save.isPending ? t('rules.saving') : t('actions.save', { ns: 'common' })}
           </Button>
         </div>
       </div>

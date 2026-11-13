@@ -8,6 +8,8 @@ import {
 } from '@/api/endpoints';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   Activity,
   Boxes,
@@ -22,6 +24,7 @@ import {
   Folder,
   Settings,
   Puzzle,
+  Gauge,
   GitBranch,
   House,
   Key,
@@ -33,15 +36,12 @@ import {
   LayoutTemplate,
   Lightbulb,
   LogOut,
-  Monitor,
-  Moon,
   Network,
   Plug,
   Rocket,
   ScrollText,
   Search,
   Sparkles,
-  Sun,
   TrendingUp,
   UserCog,
   Users,
@@ -51,8 +51,8 @@ import {
 } from 'lucide-react';
 import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { useUIPrefs, type Theme } from '@/state/uiPrefs';
+import { useUIPrefs } from '@/state/uiPrefs';
+import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
@@ -138,7 +138,8 @@ export function Layout() {
     if (restoreFocus) userBtnRef.current?.focus();
   }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  const navGroups = buildNavGroups(activeWsId, !!user?.is_superuser);
+  const { t } = useTranslation('nav');
+  const navGroups = buildNavGroups(t, activeWsId, !!user?.is_superuser);
   const collapsed = useSidebarCollapsed();
   const setSidebar = useUIPrefs((s) => s.setSidebar);
   const [closedGroups, toggleGroup] = useClosedGroups();
@@ -156,8 +157,8 @@ export function Layout() {
       >
         <Link
           to="/"
-          title="PyCaret home"
-          aria-label="PyCaret home"
+          title={t('home')}
+          aria-label={t('home')}
           className={`shrink-0 flex items-center gap-2.5 mt-3.5 mb-3 ${collapsed ? '' : 'px-4'}`}
         >
           <span
@@ -173,7 +174,7 @@ export function Layout() {
         </Link>
 
         <nav
-          aria-label="Main"
+          aria-label={t('mainLabel')}
           className={`flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover-only pb-3 ${
             collapsed ? 'flex flex-col items-center gap-1.5' : 'px-2.5'
           }`}
@@ -201,8 +202,8 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setSidebar(!collapsed)}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')}
+              title={collapsed ? t('expandSidebar') : t('collapseSidebar')}
               className={`h-8 rounded-[10px] flex items-center gap-2.5 text-[13px] text-ink-500 dark:text-ink-400 hover:bg-ink-100 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-ink-50 transition-colors ${FOCUS_RING} ${
                 collapsed ? 'w-9 justify-center' : 'w-full px-2.5'
               }`}
@@ -212,7 +213,7 @@ export function Layout() {
               ) : (
                 <>
                   <PanelLeftClose size={16} strokeWidth={1.75} aria-hidden />
-                  <span>Collapse</span>
+                  <span>{t('collapse')}</span>
                 </>
               )}
             </button>
@@ -229,8 +230,8 @@ export function Layout() {
               className={`h-9 rounded-[10px] flex items-center gap-2.5 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors ${FOCUS_RING} ${
                 collapsed ? 'w-9 justify-center' : 'w-full px-1.5 text-left'
               }`}
-              title={user?.email ?? 'Account'}
-              aria-label="Account menu"
+              title={user?.email ?? t('userMenu.label')}
+              aria-label={t('userMenu.trigger')}
               aria-haspopup="true"
               aria-expanded={userMenuOpen}
             >
@@ -239,7 +240,7 @@ export function Layout() {
               </span>
               {!collapsed && (
                 <span className="min-w-0 flex-1 truncate text-[13px] text-ink-700 dark:text-ink-200">
-                  {user?.display_name ?? user?.email ?? 'Account'}
+                  {user?.display_name ?? user?.email ?? t('userMenu.label')}
                 </span>
               )}
             </button>
@@ -262,7 +263,7 @@ export function Layout() {
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t('openNavigation')}
             className={`md:hidden -ml-2 mr-2 h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
           >
             <Menu size={18} aria-hidden />
@@ -285,7 +286,7 @@ export function Layout() {
                          bg-white dark:bg-ink-900 px-2.5 py-1.5 text-xs text-ink-600 dark:text-ink-400
                          hover:bg-ink-50 dark:hover:bg-ink-800 hover:text-ink-900 dark:hover:text-ink-50
                          transition-colors"
-              title="Open command palette"
+              title={t('openCommandPalette')}
               onClick={() => {
                 window.dispatchEvent(
                   new KeyboardEvent('keydown', { key: 'k', metaKey: true }),
@@ -293,7 +294,7 @@ export function Layout() {
               }}
             >
               <Search size={14} aria-hidden />
-              <span>Search</span>
+              <span>{t('search')}</span>
               <span className="kbd ml-2">⌘K</span>
             </button>
           </div>
@@ -335,6 +336,7 @@ interface NavGroup {
 
 /** Single source of truth for the sidebar, the icon rail and the mobile drawer. */
 function buildNavGroups(
+  t: TFunction<'nav'>,
   ws: string | undefined,
   isSuperuser: boolean,
 ): NavGroup[] {
@@ -342,75 +344,76 @@ function buildNavGroups(
   if (!ws) {
     groups.push({
       id: 'build',
-      title: 'Build',
-      items: [{ to: '/', exact: true, icon: House, label: 'Workspaces' }],
+      title: t('groups.build'),
+      items: [{ to: '/', exact: true, icon: House, label: t('items.workspaces') }],
     });
   } else {
     const w = `/workspaces/${ws}`;
     groups.push({
       id: 'build',
-      title: 'Build',
+      title: t('groups.build'),
       items: [
-        { to: `${w}/home`, icon: LayoutDashboard, label: 'Dashboard' },
-        { to: w, exact: true, icon: Folder, label: 'Projects' },
-        { to: `${w}/datasets`, icon: Database, label: 'Datasets' },
-        { to: `${w}/use-cases`, icon: Lightbulb, label: 'Use cases' },
+        { to: `${w}/home`, icon: LayoutDashboard, label: t('items.dashboard') },
+        { to: w, exact: true, icon: Folder, label: t('items.projects') },
+        { to: `${w}/datasets`, icon: Database, label: t('items.datasets') },
+        { to: `${w}/use-cases`, icon: Lightbulb, label: t('items.useCases') },
       ],
     });
     // Models: registry -> deployment -> post-deploy ops.
     groups.push({
       id: 'models',
-      title: 'Models',
+      title: t('groups.models'),
       items: [
-        { to: `${w}/models`, icon: Boxes, label: 'Model registry' },
-        { to: `${w}/deployments`, icon: Rocket, label: 'Deployments' },
-        { to: `${w}/monitoring`, icon: Activity, label: 'Monitoring' },
-        { to: `${w}/drift`, icon: TrendingUp, label: 'Drift' },
+        { to: `${w}/models`, icon: Boxes, label: t('items.modelRegistry') },
+        { to: `${w}/deployments`, icon: Rocket, label: t('items.deployments') },
+        { to: `${w}/monitoring`, icon: Activity, label: t('items.monitoring') },
+        { to: `${w}/drift`, icon: TrendingUp, label: t('items.drift') },
       ],
     });
     // Automation: recurring jobs, gates, notifications, recipes, provenance.
     groups.push({
       id: 'automation',
-      title: 'Automation',
+      title: t('groups.automation'),
       items: [
-        { to: `${w}/schedules`, icon: Clock, label: 'Schedules' },
-        { to: `${w}/templates`, icon: LayoutTemplate, label: 'Templates' },
-        { to: `${w}/webhooks`, icon: Webhook, label: 'Webhooks' },
-        { to: `${w}/approvals`, icon: CircleCheck, label: 'Approvals' },
-        { to: `${w}/lineage`, icon: Network, label: 'Lineage' },
-        { to: `${w}/git`, icon: GitBranch, label: 'Git' },
+        { to: `${w}/schedules`, icon: Clock, label: t('items.schedules') },
+        { to: `${w}/templates`, icon: LayoutTemplate, label: t('items.templates') },
+        { to: `${w}/webhooks`, icon: Webhook, label: t('items.webhooks') },
+        { to: `${w}/approvals`, icon: CircleCheck, label: t('items.approvals') },
+        { to: `${w}/lineage`, icon: Network, label: t('items.lineage') },
+        { to: `${w}/git`, icon: GitBranch, label: t('items.git') },
       ],
     });
   }
   const workspace: Destination[] = ws
     ? [
-        { to: `/workspaces/${ws}/members`, icon: Users, label: 'Members' },
-        { to: `/workspaces/${ws}/connections`, icon: Plug, label: 'Connections' },
-        { to: `/workspaces/${ws}/secrets`, icon: KeyRound, label: 'Secrets' },
-        { to: `/workspaces/${ws}/llm`, icon: Sparkles, label: 'LLM settings' },
+        { to: `/workspaces/${ws}/members`, icon: Users, label: t('items.members') },
+        { to: `/workspaces/${ws}/billing`, icon: Gauge, label: t('items.usagePlan') },
+        { to: `/workspaces/${ws}/connections`, icon: Plug, label: t('items.connections') },
+        { to: `/workspaces/${ws}/secrets`, icon: KeyRound, label: t('items.secrets') },
+        { to: `/workspaces/${ws}/llm`, icon: Sparkles, label: t('items.llmSettings') },
         {
           to: `/workspaces/${ws}/admin/integrations`,
           icon: Puzzle,
-          label: 'Integrations',
+          label: t('items.integrations'),
         },
         {
           to: `/workspaces/${ws}/admin`,
           excludePrefix: `/workspaces/${ws}/admin/integrations`,
           icon: Settings,
-          label: 'Settings',
+          label: t('items.settings'),
         },
       ]
     : [];
-  workspace.push({ to: '/account/api-keys', icon: Key, label: 'API keys' });
-  groups.push({ id: 'workspace', title: 'Workspace', items: workspace });
+  workspace.push({ to: '/account/api-keys', icon: Key, label: t('items.apiKeys') });
+  groups.push({ id: 'workspace', title: t('groups.workspace'), items: workspace });
   if (isSuperuser) {
     groups.push({
       id: 'admin',
-      title: 'Admin',
+      title: t('groups.admin'),
       items: [
-        { to: '/admin/users', icon: UserCog, label: 'Platform users' },
-        { to: '/admin/audit', icon: ScrollText, label: 'Audit log' },
-        { to: '/admin/queues', icon: Layers, label: 'Queues & workers' },
+        { to: '/admin/users', icon: UserCog, label: t('items.platformUsers') },
+        { to: '/admin/audit', icon: ScrollText, label: t('items.auditLog') },
+        { to: '/admin/queues', icon: Layers, label: t('items.queues') },
       ],
     });
   }
@@ -477,6 +480,7 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
+  const { t } = useTranslation('nav');
 
   const list = useQuery({
     queryKey: ['workspaces'],
@@ -502,7 +506,7 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
   }, [open]);
 
   const active = list.data?.find((w) => w.id === activeWsId);
-  const label = active?.name ?? 'Pick a workspace';
+  const label = active?.name ?? t('workspaceSwitcher.placeholder');
 
   return (
     <div ref={ref} className="relative">
@@ -528,14 +532,14 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
       {open && (
         <div className="absolute right-0 top-full mt-1.5 w-72 z-50 rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shadow-soft-3 py-1.5 text-sm">
           <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
-            Workspaces
+            {t('workspaceSwitcher.heading')}
           </div>
           <ul className="max-h-72 overflow-y-auto">
             {list.isLoading && (
-              <li className="px-3 py-2 text-ink-500 text-xs">Loading…</li>
+              <li className="px-3 py-2 text-ink-500 text-xs">{t('states.loading', { ns: 'common' })}</li>
             )}
             {list.data && list.data.length === 0 && (
-              <li className="px-3 py-2 text-ink-500 text-xs">No workspaces yet.</li>
+              <li className="px-3 py-2 text-ink-500 text-xs">{t('workspaceSwitcher.empty')}</li>
             )}
             {list.data?.map((w) => {
               const isActive = w.id === activeWsId;
@@ -586,7 +590,7 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
               <span className="text-ink-500">
                 <LayoutGrid size={14} aria-hidden />
               </span>
-              <span>Manage all workspaces</span>
+              <span>{t('workspaceSwitcher.manageAll')}</span>
             </button>
           </div>
         </div>
@@ -597,22 +601,11 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
 
 // ─── User menu popover ────────────────────────────────────────────
 
-const THEME_OPTIONS: { value: Theme; label: ReactNode; title: string; ariaLabel: string }[] = [
-  { value: 'light', label: <Sun size={14} aria-hidden className="mx-auto" />, title: 'Light', ariaLabel: 'Light' },
-  { value: 'dark', label: <Moon size={14} aria-hidden className="mx-auto" />, title: 'Dark', ariaLabel: 'Dark' },
-  {
-    value: 'system',
-    label: <Monitor size={14} aria-hidden className="mx-auto" />,
-    title: 'System',
-    ariaLabel: 'System',
-  },
-];
-
 const LEGAL_LINKS = [
-  { to: '/legal/terms', label: 'Terms' },
-  { to: '/legal/privacy', label: 'Privacy' },
-  { to: '/legal/cookies', label: 'Cookies' },
-];
+  { to: '/legal/terms', key: 'terms' },
+  { to: '/legal/privacy', key: 'privacy' },
+  { to: '/legal/cookies', key: 'cookies' },
+] as const;
 
 function UserMenu({
   user,
@@ -625,8 +618,7 @@ function UserMenu({
   onLogout: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const theme = useUIPrefs((s) => s.theme);
-  const setTheme = useUIPrefs((s) => s.setTheme);
+  const { t } = useTranslation('nav');
 
   // Close on outside click.
   useEffect(() => {
@@ -649,7 +641,7 @@ function UserMenu({
     <div
       ref={ref}
       role="group"
-      aria-label="Account"
+      aria-label={t('userMenu.label')}
       className="absolute bottom-2 left-full ml-2 w-60 z-50 rounded-xl border border-[#ececef] dark:border-ink-800
                  bg-white dark:bg-ink-900 shadow-soft-3 py-1 text-sm"
     >
@@ -662,17 +654,19 @@ function UserMenu({
         </div>
       )}
 
-      {/* Theme picker */}
-      <div className="px-3 py-2 border-b border-ink-100 dark:border-ink-800">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
-          Theme
+      <div className="px-3 py-2 border-b border-ink-100 dark:border-ink-800 space-y-2">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
+            {t('theme.label', { ns: 'common' })}
+          </div>
+          <ThemePicker />
         </div>
-        <SegmentedControl<Theme>
-          aria-label="Theme"
-          options={THEME_OPTIONS}
-          value={theme}
-          onChange={setTheme}
-        />
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
+            {t('language.label', { ns: 'common' })}
+          </div>
+          <LanguagePicker />
+        </div>
       </div>
 
       <Link
@@ -682,7 +676,7 @@ function UserMenu({
                    hover:bg-ink-50 dark:hover:bg-ink-800"
       >
         <UserCog size={14} aria-hidden />
-        Account
+        {t('userMenu.account')}
       </Link>
 
       <button
@@ -692,7 +686,7 @@ function UserMenu({
                    hover:bg-ink-50 dark:hover:bg-ink-800"
       >
         <LogOut size={14} aria-hidden />
-        Sign out
+        {t('userMenu.signOut')}
       </button>
 
       <div className="border-t border-ink-100 dark:border-ink-800 px-3 py-2 flex items-center gap-3 text-xs text-ink-500">
@@ -703,7 +697,7 @@ function UserMenu({
             onClick={() => onClose(false)}
             className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
           >
-            {l.label}
+            {t(`legal.${l.key}`, { ns: 'common' })}
           </Link>
         ))}
       </div>
@@ -847,6 +841,7 @@ function MobileDrawer({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const { t } = useTranslation('nav');
   const first = useRef(true);
 
   // Close after navigation (skip the initial mount).
@@ -906,7 +901,7 @@ function MobileDrawer({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Navigation"
+        aria-label={t('drawerLabel')}
         className="absolute inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col bg-white dark:bg-ink-900 border-r border-[#ececef] dark:border-ink-800 shadow-soft-3"
       >
         <div className="flex h-14 items-center justify-between px-4 border-b border-[#ececef] dark:border-ink-800 shrink-0">
@@ -914,13 +909,13 @@ function MobileDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close navigation"
+            aria-label={t('closeNavigation')}
             className={`h-9 w-9 rounded-[10px] flex items-center justify-center text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 ${FOCUS_RING}`}
           >
             <X size={18} aria-hidden />
           </button>
         </div>
-        <nav aria-label="Mobile" className="flex-1 overflow-y-auto p-2">
+        <nav aria-label={t('mobileLabel')} className="flex-1 overflow-y-auto p-2">
           {groups.map((g) => (
             <div key={g.id}>
               <div className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">

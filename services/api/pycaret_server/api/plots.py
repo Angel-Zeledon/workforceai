@@ -28,14 +28,18 @@ Both render styles return an envelope::
 from __future__ import annotations
 
 import io
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Pipeline, Run, get_db
 
 # Plot kinds the API knows how to render. Maps task → list of kinds.
@@ -261,6 +265,15 @@ def render_trial_plot(
             status_code=404,
             detail="Trial has no stored pipeline artifact yet.",
         )
+    # Anomaly plots score every row: bounded by a row cap and cached per
+    # trial, since a trial's artifact never changes.
+    cap = get_settings().anomaly_plot_max_rows if task == "anomaly" else None
+    cache = _trial_plot_cache_path(trial, kind, cap) if cap is not None else None
+    if cache is not None and cache.is_file():
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass  # unreadable cache entry: recompute and overwrite it
     pipeline = _load_pipeline_artifact(trial.stored_path)
 
     snap = run.snapshot or {}
@@ -288,13 +301,44 @@ def render_trial_plot(
         except Exception:  # noqa: BLE001
             pass
 
+    rows_total = len(df)
+    if cap is not None and rows_total > cap:
+        df = df.sample(n=cap, random_state=_SAMPLE_SEED).sort_index()
+
     figure = _compute_run_plot(task, kind, pipeline, df, target, snap)
-    return {
+    envelope: dict[str, Any] = {
         "kind": kind,
         "task": task,
         "figure": figure.to_dict() if hasattr(figure, "to_dict") else figure,
         "generated_at": datetime.now(UTC).isoformat(),
+        "rows_scored": len(df),
+        "rows_total": rows_total,
     }
+    if cache is not None:
+        envelope = jsonable_encoder(envelope)
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache.with_suffix(".tmp")
+            tmp.write_text(json.dumps(envelope), encoding="utf-8")
+            tmp.replace(cache)
+        except OSError:
+            pass  # caching is best-effort; the response is still correct
+    return envelope
+
+
+#: Fixed seed for the anomaly-plot row sample, so a capped plot is reproducible.
+_SAMPLE_SEED = 0
+
+
+def _trial_plot_cache_path(trial: Any, kind: str, cap: int) -> Path:
+    """Cache file for one trial's plot, next to the artifacts.
+
+    Keyed by the artifact's hash and the row cap, so a changed cap (or a
+    different artifact) never serves a stale figure.
+    """
+    digest = (trial.sha256 or "nohash")[:16]
+    root = Path(get_settings().artifact_dir) / "plot-cache" / str(trial.id)
+    return root / f"{kind}-{digest}-{cap}.json"
 
 
 @router.get("/runs/{run_id}/plots/{kind}")

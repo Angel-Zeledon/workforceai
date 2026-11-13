@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Bell, ChevronDown, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { externalDeploymentsApi } from '@/api/endpoints';
@@ -10,7 +11,8 @@ import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
-import { PLATFORM_OPTIONS, buildSdkSnippet } from './deployExport.helpers';
+import { formatInteger } from '@/i18n/format';
+import { buildSdkSnippet, platformOptions } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
 interface Revealed {
@@ -29,6 +31,7 @@ export function MonitorTab({
   trialId: string;
   defaultName: string;
 }) {
+  const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const listKey = ['external-deployments', workspaceId];
   const list = useQuery({
@@ -49,7 +52,7 @@ export function MonitorTab({
   const [shown, setShown] = useState<string | null>(null);
 
   if (!workspaceId) {
-    return <p className="text-[13px] text-ink-500">Workspace is not available for this run.</p>;
+    return <p className="text-[13px] text-ink-500">{t('monitorTab.noWorkspace')}</p>;
   }
 
   const register = async () => {
@@ -99,13 +102,12 @@ export function MonitorTab({
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-ink-600 dark:text-ink-300">
-        Run the model anywhere and still see predictions and drift here. Register it to get an
-        ingestion key, then send predictions with the pycaret-monitor SDK.
+        {t('monitorTab.intro')}
       </p>
 
       <div className="grid gap-2.5 rounded-xl border border-[#ececef] p-3 dark:border-ink-800 sm:grid-cols-[1fr_200px_auto] sm:items-end">
         <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
-          Name
+          {t('fields.name', { ns: 'common' })}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -114,11 +116,11 @@ export function MonitorTab({
           />
         </label>
         <label className="text-[12px] font-medium text-ink-600 dark:text-ink-300">
-          Platform
+          {t('monitorTab.platform')}
           <Select
             className="mt-1"
-            aria-label="Platform"
-            options={PLATFORM_OPTIONS}
+            aria-label={t('monitorTab.platform')}
+            options={platformOptions(t('kits.other'))}
             value={platform}
             onChange={setPlatform}
           />
@@ -129,7 +131,7 @@ export function MonitorTab({
           disabled={busy || !name.trim()}
           onClick={() => void register()}
         >
-          {busy ? 'Registering...' : 'Register deployment'}
+          {busy ? t('monitorTab.registering') : t('monitorTab.register')}
         </Button>
       </div>
 
@@ -142,33 +144,37 @@ export function MonitorTab({
       {revealed && (
         <div
           role="region"
-          aria-label="One-time key reveal"
+          aria-label={t('monitorTab.revealAria')}
           className="space-y-3 rounded-xl border border-accent-200 bg-accent-50/60 p-3 dark:border-accent-900 dark:bg-accent-950/30"
         >
           <p className="flex items-start gap-2 text-[13px] font-medium text-ink-900 dark:text-ink-50">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-            Copy this key now - you won&apos;t see this again.
+            {t('monitorTab.copyNow')}
           </p>
-          <CopyField label="Ingestion key" value={revealed.key} />
-          <CopyField label="Monitor URL" value={revealed.monitorUrl} />
+          <CopyField label={t('monitorTab.ingestionKey')} value={revealed.key} />
+          <CopyField label={t('monitorTab.monitorUrl')} value={revealed.monitorUrl} />
           <CopyField
-            label="Environment variables"
+            label={t('monitorTab.envVars')}
             multiline
             value={`PYCARET_MONITOR_URL=${revealed.monitorUrl}\nPYCARET_MONITOR_KEY=${revealed.key}`}
           />
-          <CopyField label="Python SDK snippet" multiline value={buildSdkSnippet(revealed.monitorUrl)} />
+          <CopyField
+            label={t('monitorTab.sdkSnippet')}
+            multiline
+            value={buildSdkSnippet(revealed.monitorUrl)}
+          />
           <Button variant="ghost" onClick={() => setRevealed(null)}>
-            I have saved the key
+            {t('monitorTab.saved')}
           </Button>
         </div>
       )}
 
       <div>
         <h3 className="mb-2 text-[13px] font-semibold text-ink-900 dark:text-ink-50">
-          Registered deployments for this model
+          {t('monitorTab.registeredTitle')}
         </h3>
         {mine.length === 0 ? (
-          <p className="text-[12px] text-ink-500">None yet.</p>
+          <p className="text-[12px] text-ink-500">{t('monitorTab.none')}</p>
         ) : (
           <ul className="space-y-2">
             {mine.map((e) => (
@@ -184,22 +190,27 @@ export function MonitorTab({
                     <span>{e.platform}</span>
                     <span className="inline-flex items-center gap-1">
                       <KeyRound className="h-3 w-3" aria-hidden />
-                      {e.key_active ? `${e.key_prefix ?? ''}...` : 'no active key'}
+                      {e.key_active ? `${e.key_prefix ?? ''}...` : t('monitorTab.noActiveKey')}
                     </span>
-                    <span>{e.record_count} records</span>
+                    <span>
+                      {t('monitorTab.records', {
+                        count: e.record_count,
+                        formatted: formatInteger(e.record_count),
+                      })}
+                    </span>
                   </div>
                   <div className="mt-0.5 flex gap-3 text-[12px]">
                     <Link
                       className="text-accent-700 hover:underline dark:text-accent-400"
                       to={`/workspaces/${e.workspace_id}/monitoring`}
                     >
-                      Monitoring
+                      {t('monitorTab.monitoring')}
                     </Link>
                     <Link
                       className="text-accent-700 hover:underline dark:text-accent-400"
                       to={`/workspaces/${e.workspace_id}/drift`}
                     >
-                      Drift
+                      {t('monitorTab.drift')}
                     </Link>
                   </div>
                   <button
@@ -212,19 +223,22 @@ export function MonitorTab({
                       className={`h-3 w-3 transition-transform ${shown === e.id ? 'rotate-180' : ''}`}
                       aria-hidden
                     />
-                    Connection details
+                    {t('monitorTab.connectionDetails')}
                   </button>
                   {shown === e.id && (
                     <div className="mt-2 space-y-2">
-                      <CopyField label={`Monitor URL for ${e.name}`} value={e.monitor_url} />
                       <CopyField
-                        label={`Environment variables for ${e.name}`}
-                        multiline
-                        value={`PYCARET_MONITOR_URL=${e.monitor_url}
-PYCARET_MONITOR_KEY=<your key>`}
+                        label={t('monitorTab.monitorUrlFor', { name: e.name })}
+                        value={e.monitor_url}
                       />
                       <CopyField
-                        label={`Python SDK snippet for ${e.name}`}
+                        label={t('monitorTab.envVarsFor', { name: e.name })}
+                        multiline
+                        value={`PYCARET_MONITOR_URL=${e.monitor_url}
+PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
+                      />
+                      <CopyField
+                        label={t('monitorTab.sdkSnippetFor', { name: e.name })}
                         multiline
                         value={buildSdkSnippet(e.monitor_url)}
                       />
@@ -233,24 +247,24 @@ PYCARET_MONITOR_KEY=<your key>`}
                 </div>
                 <Button
                   icon={Bell}
-                  aria-label={`Drift alerts for ${e.name}`}
+                  aria-label={t('monitorTab.driftAlertsAria', { name: e.name })}
                   onClick={() => setDriftFor(e)}
                 >
-                  Drift alerts
+                  {t('monitorTab.driftAlerts')}
                 </Button>
                 <Button
                   icon={RotateCw}
-                  aria-label={`Rotate key for ${e.name}`}
+                  aria-label={t('monitorTab.rotateKeyAria', { name: e.name })}
                   onClick={() => setToRotate(e)}
                 >
-                  Rotate key
+                  {t('monitorTab.rotateKey')}
                 </Button>
                 <Button
                   icon={Trash2}
-                  aria-label={`Delete ${e.name}`}
+                  aria-label={t('monitorTab.deleteAria', { name: e.name })}
                   onClick={() => setToDelete(e)}
                 >
-                  Delete
+                  {t('actions.delete', { ns: 'common' })}
                 </Button>
               </li>
             ))}
@@ -261,7 +275,7 @@ PYCARET_MONITOR_KEY=<your key>`}
       <Dialog
         open={!!driftFor}
         onClose={() => setDriftFor(null)}
-        title={`Drift alerts for ${driftFor?.name ?? ''}`}
+        title={t('monitorTab.driftAlertsTitle', { name: driftFor?.name ?? '' })}
         size="lg"
       >
         {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} />}
@@ -270,40 +284,38 @@ PYCARET_MONITOR_KEY=<your key>`}
       <Dialog
         open={!!toRotate}
         onClose={() => setToRotate(null)}
-        title="Rotate ingestion key"
+        title={t('monitorTab.rotateTitle')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setToRotate(null)}>Cancel</Button>
+            <Button onClick={() => setToRotate(null)}>{t('actions.cancel', { ns: 'common' })}</Button>
             <Button variant="primary" onClick={() => toRotate && void rotate(toRotate)}>
-              Rotate key
+              {t('monitorTab.rotateKey')}
             </Button>
           </>
         }
       >
         <p className="text-[13px] text-ink-700 dark:text-ink-200">
-          The current key for {toRotate?.name} stops working immediately. Update your serving
-          environment with the new key.
+          {t('monitorTab.rotateBody', { name: toRotate?.name ?? '' })}
         </p>
       </Dialog>
 
       <Dialog
         open={!!toDelete}
         onClose={() => setToDelete(null)}
-        title="Delete external deployment"
+        title={t('monitorTab.deleteTitle')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setToDelete(null)}>Cancel</Button>
+            <Button onClick={() => setToDelete(null)}>{t('actions.cancel', { ns: 'common' })}</Button>
             <Button variant="primary" onClick={() => void confirmDelete()}>
-              Delete deployment
+              {t('monitorTab.deleteSubmit')}
             </Button>
           </>
         }
       >
         <p className="text-[13px] text-ink-700 dark:text-ink-200">
-          This removes {toDelete?.name} and every prediction logged for it. Its ingestion key stops
-          working immediately.
+          {t('monitorTab.deleteBody', { name: toDelete?.name ?? '' })}
         </p>
       </Dialog>
     </div>

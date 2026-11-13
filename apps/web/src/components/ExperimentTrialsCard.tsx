@@ -15,8 +15,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { trialsApi } from '@/api/endpoints';
 import type { Trial, TrialKind, TrialStatus } from '@/api/types';
+import { EMPTY_VALUE, formatFixed, formatRelativeTime } from '@/i18n/format';
 
 const STATUS_PILL: Record<TrialStatus, string> = {
   queued: 'pill-neutral',
@@ -28,9 +30,27 @@ const STATUS_PILL: Record<TrialStatus, string> = {
     'pill bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
 };
 
+const STATUS_KEY = {
+  queued: 'trialsCard.status.queued',
+  running: 'trialsCard.status.running',
+  succeeded: 'trialsCard.status.succeeded',
+  failed: 'trialsCard.status.failed',
+  cancelled: 'trialsCard.status.cancelled',
+} as const satisfies Record<TrialStatus, string>;
+
 function TrialStatusPill({ status }: { status: TrialStatus }) {
-  return <span className={STATUS_PILL[status]}>{status}</span>;
+  const { t } = useTranslation('experiments');
+  return <span className={STATUS_PILL[status]}>{status in STATUS_KEY ? t(STATUS_KEY[status]) : status}</span>;
 }
+
+const KIND_KEY = {
+  compare: 'trialsCard.kind.compare',
+  tuned: 'trialsCard.kind.tuned',
+  ensembled: 'trialsCard.kind.ensembled',
+  blended: 'trialsCard.kind.blended',
+  stacked: 'trialsCard.kind.stacked',
+  manual: 'trialsCard.kind.manual',
+} as const satisfies Record<TrialKind, string>;
 
 const KIND_CHIP: Record<TrialKind, string> = {
   compare: 'pill-neutral',
@@ -44,15 +64,15 @@ const KIND_CHIP: Record<TrialKind, string> = {
   manual: 'pill-neutral',
 };
 
-const KIND_OPTIONS: { value: TrialKind | ''; label: string }[] = [
-  { value: '', label: 'All kinds' },
-  { value: 'compare', label: 'Compare' },
-  { value: 'tuned', label: 'Tuned' },
-  { value: 'ensembled', label: 'Ensembled' },
-  { value: 'blended', label: 'Blended' },
-  { value: 'stacked', label: 'Stacked' },
-  { value: 'manual', label: 'Manual' },
-];
+const KIND_OPTIONS = [
+  { value: '', label: 'trialsCard.kindOptions.all' },
+  { value: 'compare', label: 'trialsCard.kindOptions.compare' },
+  { value: 'tuned', label: 'trialsCard.kindOptions.tuned' },
+  { value: 'ensembled', label: 'trialsCard.kindOptions.ensembled' },
+  { value: 'blended', label: 'trialsCard.kindOptions.blended' },
+  { value: 'stacked', label: 'trialsCard.kindOptions.stacked' },
+  { value: 'manual', label: 'trialsCard.kindOptions.manual' },
+] as const satisfies readonly { value: TrialKind | ''; label: string }[];
 
 function pickPrimaryMetric(t: Trial): { name: string; value: number } | null {
   const m = t.metrics ?? {};
@@ -71,14 +91,6 @@ function pickPrimaryMetric(t: Trial): { name: string; value: number } | null {
   return null;
 }
 
-function formatAge(iso: string | null): string {
-  if (!iso) return '—';
-  const ms = Date.now() - new Date(iso).getTime();
-  if (ms < 60_000) return `${Math.round(ms / 1000)}s ago`;
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m ago`;
-  if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)}h ago`;
-  return `${Math.round(ms / 86_400_000)}d ago`;
-}
 
 interface Props {
   experimentId: string;
@@ -99,6 +111,7 @@ interface Props {
 export function ExperimentTrialsCard({
   experimentId,
 }: Props) {
+  const { t } = useTranslation('experiments');
   const [kind, setKind] = useState<TrialKind | ''>('');
 
   const trials = useQuery({
@@ -136,25 +149,25 @@ export function ExperimentTrialsCard({
     <section>
       <header className="mb-4 flex items-baseline justify-between">
         <h2 className="h-section">
-          Trials{' '}
+          {t('trialsCard.title')}{' '}
           <span className="text-ink-400 font-normal">({total})</span>
         </h2>
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value as TrialKind | '')}
-          aria-label="Filter trials by kind"
+          aria-label={t('trialsCard.filterAria')}
           className="input-sm"
         >
           {KIND_OPTIONS.map((o) => (
             <option key={o.value || 'all'} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
         </select>
       </header>
 
       {trials.isLoading && (
-        <div className="card text-sm text-ink-500">Loading trials…</div>
+        <div className="card text-sm text-ink-500">{t('trialsCard.loading')}</div>
       )}
       {trials.error && (
         <div className="card text-sm text-danger-600">
@@ -165,10 +178,10 @@ export function ExperimentTrialsCard({
       {!trials.isLoading && !trials.error && total === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
           <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-            No trials yet
+            {t('trialsCard.emptyTitle')}
           </h3>
           <p className="mt-1.5 text-sm text-ink-500">
-            Run a compare or create plan above to produce pipeline candidates.
+            {t('trialsCard.emptyBody')}
           </p>
         </div>
       )}
@@ -179,65 +192,67 @@ export function ExperimentTrialsCard({
             <div key={groupKey} className="space-y-2">
               <p className="text-xs text-ink-500">
                 {groupKey === '__none__'
-                  ? 'Standalone'
-                  : `Run · ${groupKey.slice(0, 8)}…`}{' '}
+                  ? t('trialsCard.standalone')
+                  : t('trialsCard.runGroup', { id: groupKey.slice(0, 8) })}{' '}
                 <span className="mx-1">·</span>
-                {items.length} trial{items.length === 1 ? '' : 's'}
+                {t('trialsCard.trials', { count: items.length })}
               </p>
               <div className="card overflow-hidden p-0">
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium">Name</th>
-                      <th className="px-4 py-2 text-left font-medium">Kind</th>
-                      <th className="px-4 py-2 text-left font-medium">Status</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.kind')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
                       <th className="px-4 py-2 text-left font-medium">
-                        Primary metric
+                        {t('trialsCard.columns.primaryMetric')}
                       </th>
-                      <th className="px-4 py-2 text-left font-medium">Age</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.age')}</th>
                       <th className="px-4 py-2" />
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((t) => {
-                      const m = pickPrimaryMetric(t);
-                      const linkRunId = t.run_id ?? '';
+                    {items.map((trial) => {
+                      const m = pickPrimaryMetric(trial);
+                      const linkRunId = trial.run_id ?? '';
                       return (
                         <tr
-                          key={t.id}
+                          key={trial.id}
                           className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                         >
                           <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">
-                            {t.name ?? t.model_id}
+                            {trial.name ?? trial.model_id}
                           </td>
                           <td className="px-4 py-2">
-                            <span className={KIND_CHIP[t.kind]}>{t.kind}</span>
+                            <span className={KIND_CHIP[trial.kind]}>
+                              {trial.kind in KIND_KEY ? t(KIND_KEY[trial.kind]) : trial.kind}
+                            </span>
                           </td>
                           <td className="px-4 py-2">
-                            <TrialStatusPill status={t.status} />
+                            <TrialStatusPill status={trial.status} />
                           </td>
                           <td className="px-4 py-2 tabular-nums text-ink-700 dark:text-ink-300">
                             {m ? (
                               <>
                                 <span className="text-ink-500">{m.name}</span>{' '}
                                 <span className="font-medium">
-                                  {m.value.toFixed(4)}
+                                  {formatFixed(m.value, 4)}
                                 </span>
                               </>
                             ) : (
-                              <span className="text-ink-400">—</span>
+                              <span className="text-ink-400">{EMPTY_VALUE}</span>
                             )}
                           </td>
                           <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                            {formatAge(t.created_at)}
+                            {trial.created_at ? formatRelativeTime(trial.created_at) : EMPTY_VALUE}
                           </td>
                           <td className="px-4 py-2 text-right">
                             {linkRunId ? (
                               <Link
-                                to={`/runs/${linkRunId}/trials/${t.id}`}
+                                to={`/runs/${linkRunId}/trials/${trial.id}`}
                                 className="text-accent-700 hover:text-accent-800 dark:text-accent-300 dark:hover:text-accent-200"
                               >
-                                Open
+                                {t('trialsCard.open')}
                               </Link>
                             ) : null}
                           </td>

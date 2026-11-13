@@ -17,45 +17,39 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import type { RunEvent } from '@/api/types';
+import { EMPTY_VALUE, formatDuration, formatInteger } from '@/i18n/format';
 
-const STATUS_PHRASE: Record<string, string> = {
-  queued: 'Queued — waiting for a worker',
-  running: 'Training models',
-};
+const STATUS_PHRASE = {
+  queued: 'runningCard.status.queued',
+  running: 'runningCard.status.running',
+} as const;
 
-const KIND_PHRASE: Record<string, string> = {
-  'experiment.started': 'Starting experiment',
-  'experiment.fitted': 'Preprocessing complete',
-  'model.compare.started': 'Comparing models',
-  'model.create.started': 'Training model',
-  'model.tune.started': 'Tuning hyperparameters',
-  'model.tuned': 'Tuning complete',
-  'model.compare.finished': 'Ranking models',
-  'model.predicted': 'Generating predictions',
-};
+const KIND_PHRASE = {
+  'experiment.started': 'runningCard.kind.experimentStarted',
+  'experiment.fitted': 'runningCard.kind.experimentFitted',
+  'model.compare.started': 'runningCard.kind.compareStarted',
+  'model.create.started': 'runningCard.kind.createStarted',
+  'model.tune.started': 'runningCard.kind.tuneStarted',
+  'model.tuned': 'runningCard.kind.tuned',
+  'model.compare.finished': 'runningCard.kind.compareFinished',
+  'model.predicted': 'runningCard.kind.predicted',
+} as const;
+type KindKey = (typeof KIND_PHRASE)[keyof typeof KIND_PHRASE];
 
 function fmtElapsed(start: string | null | undefined): string {
-  if (!start) return '—';
+  if (!start) return EMPTY_VALUE;
   // Some servers emit ISO without a timezone suffix; JS then parses it as
   // local time and the diff comes out negative when the user is east of
   // UTC. Treat ambiguous values as UTC by appending Z when no offset is
   // present (timezone-aware ISO already has +/- or Z and is left alone).
   const normalised = /[zZ]|[+-]\d{2}:?\d{2}$/.test(start) ? start : `${start}Z`;
   const ms = Date.now() - Date.parse(normalised);
-  if (!Number.isFinite(ms) || ms < 0) return '—';
-  return fmtDuration(ms);
-}
-
-function fmtDuration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${s - m * 60}s`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m - h * 60}m`;
+  if (!Number.isFinite(ms) || ms < 0) return EMPTY_VALUE;
+  // Whole seconds, so the ticking counter does not show fractions.
+  return formatDuration(ms < 1000 ? ms : Math.floor(ms / 1000) * 1000);
 }
 
 interface CompareProgress {
@@ -104,6 +98,7 @@ export interface RunRunningCardProps {
 }
 
 export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps) {
+  const { t } = useTranslation('runs');
   // Re-render each second so the elapsed counter ticks.
   const [, force] = useState(0);
   useEffect(() => {
@@ -118,9 +113,14 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
   });
 
   const lastEvent = events.data?.[events.data.length - 1];
+  const kindKey = lastEvent
+    ? (KIND_PHRASE as Record<string, KindKey | undefined>)[lastEvent.kind]
+    : undefined;
   const stage = lastEvent
-    ? (KIND_PHRASE[lastEvent.kind] ?? lastEvent.message ?? lastEvent.kind)
-    : (STATUS_PHRASE[status] ?? 'Working…');
+    ? kindKey
+      ? t(kindKey)
+      : (lastEvent.message ?? lastEvent.kind)
+    : t(STATUS_PHRASE[status]);
 
   const progress = useMemo(() => deriveProgress(events.data), [events.data]);
   const completed =
@@ -155,7 +155,7 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
           </div>
           <div className="text-right shrink-0">
             <p className="text-[11px] uppercase tracking-wider text-ink-500 font-medium">
-              Elapsed
+              {t('runningCard.elapsed')}
             </p>
             <p className="text-sm font-mono tabular-nums text-ink-700 dark:text-ink-300">
               {fmtElapsed(startedAt)}
@@ -168,19 +168,28 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
           <div className="mt-5">
             <div className="flex items-baseline justify-between text-xs text-ink-500 mb-1.5">
               <span>
-                <span className="text-ink-900 dark:text-ink-50 font-medium tabular-nums">
-                  {completed}
-                </span>{' '}
-                of {total} models trained
+                <Trans
+                  t={t}
+                  i18nKey="runningCard.trained"
+                  values={{ done: formatInteger(completed), total: formatInteger(total) }}
+                  components={{
+                    b: (
+                      <span className="text-ink-900 dark:text-ink-50 font-medium tabular-nums" />
+                    ),
+                  }}
+                />
                 {progress.failedCount > 0 && (
                   <span className="ml-2 text-danger-600">
-                    ({progress.failedCount} failed)
+                    {t('runningCard.failed', {
+                      count: progress.failedCount,
+                      n: formatInteger(progress.failedCount),
+                    })}
                   </span>
                 )}
               </span>
               {eta !== null && (
                 <span className="tabular-nums">
-                  ~{fmtDuration(eta)} remaining
+                  {t('runningCard.remaining', { duration: formatDuration(eta) })}
                 </span>
               )}
             </div>
@@ -209,9 +218,7 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
         )}
 
         <p className="mt-4 text-xs text-ink-500">
-          The leaderboard lands below as soon as the run finishes. Open the
-          event log drawer for live per-model details — the run continues
-          server-side if you close this tab.
+          {t('runningCard.footer')}
         </p>
       </div>
     </section>

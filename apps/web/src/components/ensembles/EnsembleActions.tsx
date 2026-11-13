@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Blend, Layers, X } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -33,44 +34,49 @@ export function EnsembleActionBar({
   onStack: () => void;
   onClear: () => void;
 }) {
+  const { t } = useTranslation('runs');
   return (
     <div
       role="region"
-      aria-label="Ensemble actions"
+      aria-label={t('ensembles.barAria')}
       className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#ececef] bg-white/95 px-4 py-3 shadow-[0_8px_24px_rgba(9,9,11,0.12)] backdrop-blur dark:border-ink-700 dark:bg-ink-900/95"
     >
       <span className="text-[13px] text-ink-700 dark:text-ink-200">
-        <span className="font-semibold text-ink-900 dark:text-ink-50">{count}</span> models selected
+        <Trans
+          t={t}
+          i18nKey="ensembles.selectedRich"
+          count={count}
+          values={{ n: count }}
+          components={{ b: <span className="font-semibold text-ink-900 dark:text-ink-50" /> }}
+        />
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" icon={X} onClick={onClear}>
-          Clear
+          {t('ensembles.clear')}
         </Button>
         <Button icon={Layers} onClick={onStack}>
-          Stack
+          {t('ensembles.stack')}
         </Button>
         <Button variant="primary" icon={Blend} onClick={onBlend}>
-          Blend
+          {t('ensembles.blend')}
         </Button>
       </div>
     </div>
   );
 }
 
-const COPY: Record<EnsembleKind, { title: string; description: string; submit: string }> = {
+const COPY = {
   blend: {
-    title: 'Blend models',
-    description:
-      'Combine the selected models into one that votes or averages their predictions. It trains as a new model in this run.',
-    submit: 'Start blend',
+    title: 'ensembles.blendTitle',
+    description: 'ensembles.blendDescription',
+    submit: 'ensembles.blendSubmit',
   },
   stack: {
-    title: 'Stack models',
-    description:
-      'Train a meta-learner on the cross-validated predictions of the selected models. It trains as a new model in this run.',
-    submit: 'Start stack',
+    title: 'ensembles.stackTitle',
+    description: 'ensembles.stackDescription',
+    submit: 'ensembles.stackSubmit',
   },
-};
+} as const satisfies Record<EnsembleKind, { title: string; description: string; submit: string }>;
 
 export function EnsembleDialog({
   open,
@@ -89,12 +95,16 @@ export function EnsembleDialog({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   // The parent mounts a fresh dialog per opening, so initial state is the reset.
   const [method, setMethod] = useState(() => defaultBlendMethod(options, members));
   const [metaLearner, setMetaLearner] = useState(() => options.meta_learners[0]?.id ?? '');
 
-  const softBlocker = softVotingBlocker(options, members);
+  const lacking = softVotingBlocker(options, members);
+  const softBlocker = lacking
+    ? t('ensembles.softBlocked', { count: lacking.length, names: lacking.join(', ') })
+    : null;
 
   const create = useMutation({
     mutationFn: () =>
@@ -119,12 +129,12 @@ export function EnsembleDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={copy.title}
-      description={copy.description}
+      title={t(copy.title)}
+      description={t(copy.description)}
       footer={
         <>
           <Button onClick={onClose} disabled={create.isPending}>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </Button>
           <Button
             variant="primary"
@@ -132,7 +142,7 @@ export function EnsembleDialog({
             disabled={!canSubmit}
             onClick={() => create.mutate()}
           >
-            {create.isPending ? 'Starting…' : copy.submit}
+            {create.isPending ? t('ensembles.starting') : t(copy.submit)}
           </Button>
         </>
       }
@@ -140,9 +150,9 @@ export function EnsembleDialog({
       <div className="space-y-5">
         <div>
           <p className="mb-2 text-[12px] font-medium text-ink-500">
-            {members.length} models selected
+            {t('ensembles.selected', { count: members.length })}
           </p>
-          <ul className="flex flex-wrap gap-1.5" aria-label="Selected models">
+          <ul className="flex flex-wrap gap-1.5" aria-label={t('ensembles.selectedAria')}>
             {members.map((m) => (
               <li
                 key={m.id}
@@ -160,11 +170,11 @@ export function EnsembleDialog({
               id="blend-method-label"
               className="text-[13px] font-medium text-ink-900 dark:text-ink-50"
             >
-              Method
+              {t('ensembles.method')}
             </p>
             {options.blend_methods.length > 1 ? (
               <SegmentedControl<string>
-                aria-label="Blend method"
+                aria-label={t('ensembles.methodAria')}
                 value={method}
                 onChange={setMethod}
                 options={options.blend_methods.map((m) => ({
@@ -190,7 +200,7 @@ export function EnsembleDialog({
               htmlFor="stack-meta-learner"
               className="block text-[13px] font-medium text-ink-900 dark:text-ink-50"
             >
-              Meta-learner
+              {t('ensembles.metaLearner')}
             </label>
             <Select
               id="stack-meta-learner"
@@ -202,7 +212,7 @@ export function EnsembleDialog({
               }))}
             />
             <p className="text-[12.5px] text-ink-500">
-              The meta-learner learns how much to trust each selected model.
+              {t('ensembles.metaLearnerHint')}
             </p>
           </div>
         )}

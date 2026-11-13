@@ -1,6 +1,16 @@
+/** Catalogue key (ns `runs`) of each run tab's label. */
+export type RunTabLabel =
+  | 'runDetail.tabs.results'
+  | 'runDetail.tabs.diagnosis'
+  | 'runDetail.tabs.insights'
+  | 'runDetail.tabs.request'
+  | 'runDetail.tabs.promoted'
+  | 'runDetail.tabs.comments';
+
 export interface RunTab {
   value: string;
-  label: string;
+  /** Catalogue key, translated at render time. */
+  label: RunTabLabel;
   badge?: number;
 }
 
@@ -11,13 +21,21 @@ export function runTabs(
   snapshotCount: number,
 ): RunTab[] {
   return [
-    { value: 'results', label: 'Results' },
+    { value: 'results', label: 'runDetail.tabs.results' },
     ...(status === 'succeeded' || status === 'failed'
-      ? [{ value: 'insights', label: status === 'failed' ? 'Diagnosis' : 'AI insights' }]
+      ? [
+          {
+            value: 'insights',
+            label:
+              status === 'failed'
+                ? ('runDetail.tabs.diagnosis' as const)
+                : ('runDetail.tabs.insights' as const),
+          },
+        ]
       : []),
-    { value: 'request', label: 'Request snapshot', badge: snapshotCount },
+    { value: 'request', label: 'runDetail.tabs.request', badge: snapshotCount },
     ...(status === 'succeeded' && hasWorkspace
-      ? [{ value: 'promoted', label: 'Promoted versions' }]
+      ? [{ value: 'promoted', label: 'runDetail.tabs.promoted' as const }]
       : []),
   ];
 }

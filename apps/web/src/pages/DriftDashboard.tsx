@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   FileBarChart,
@@ -28,6 +29,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime, formatFixed } from '@/i18n/format';
 
 type Severity = 'low' | 'medium' | 'high';
 
@@ -52,13 +54,19 @@ const SEVERITY_PILL: Record<Severity, string> = {
   medium: 'pill-warn',
   high: 'pill-danger',
 };
-const SEVERITY_LABEL: Record<Severity, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+const SEVERITY_LABEL = {
+  low: 'dashboard.severity.low',
+  medium: 'dashboard.severity.medium',
+  high: 'dashboard.severity.high',
+} as const satisfies Record<Severity, string>;
 
 function SeverityBadge({ s }: { s: Severity }) {
-  return <span className={`${SEVERITY_PILL[s]} shrink-0`}>{SEVERITY_LABEL[s]}</span>;
+  const { t } = useTranslation('monitoring');
+  return <span className={`${SEVERITY_PILL[s]} shrink-0`}>{t(SEVERITY_LABEL[s])}</span>;
 }
 
 export function DriftDashboard() {
+  const { t } = useTranslation('monitoring');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [q, setQ] = useState('');
   const [filterSev, setFilterSev] = useState<'all' | Severity>('all');
@@ -106,45 +114,45 @@ export function DriftDashboard() {
   }, [reports.data]);
 
   const tiles = [
-    { label: 'Reports', value: counts.total, icon: FileBarChart, tone: 'text-ink-900 dark:text-ink-50' },
-    { label: 'High drift', value: counts.high, icon: ShieldAlert, tone: 'text-danger-600 dark:text-danger-500' },
-    { label: 'Medium drift', value: counts.medium, icon: TriangleAlert, tone: 'text-warn-600 dark:text-warn-500' },
-    { label: 'Low or none', value: counts.low, icon: ShieldCheck, tone: 'text-success-600 dark:text-success-500' },
+    { label: t('dashboard.tiles.reports'), value: counts.total, icon: FileBarChart, tone: 'text-ink-900 dark:text-ink-50' },
+    { label: t('dashboard.tiles.high'), value: counts.high, icon: ShieldAlert, tone: 'text-danger-600 dark:text-danger-500' },
+    { label: t('dashboard.tiles.medium'), value: counts.medium, icon: TriangleAlert, tone: 'text-warn-600 dark:text-warn-500' },
+    { label: t('dashboard.tiles.low'), value: counts.low, icon: ShieldCheck, tone: 'text-success-600 dark:text-success-500' },
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Drift monitoring"
-        subtitle="How far live data has moved away from the data each model was trained on."
+        title={t('dashboard.title')}
+        subtitle={t('dashboard.subtitle')}
         breadcrumb={
-          <nav aria-label="Breadcrumb">
+          <nav aria-label={t('dashboard.breadcrumbAria')}>
             <Link
               to={`/workspaces/${wsId}/home`}
               className="hover:text-ink-900 dark:hover:text-ink-50"
             >
-              Workspace
+              {t('dashboard.breadcrumbWorkspace')}
             </Link>
             <span className="mx-1" aria-hidden>
               /
             </span>
-            Drift
+            {t('dashboard.breadcrumbDrift')}
           </nav>
         }
       />
 
       <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {tiles.map((t) => (
+        {tiles.map((tile) => (
           <div
-            key={t.label}
+            key={tile.label}
             className="rounded-xl border border-[#ececef] bg-white px-3 py-2.5 dark:border-ink-800 dark:bg-ink-900"
           >
             <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500">
-              <t.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {t.label}
+              <tile.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {tile.label}
             </dt>
-            <dd className={`mt-0.5 text-lg font-semibold tabular-nums ${t.tone}`}>
-              {reports.isLoading ? '-' : t.value}
+            <dd className={`mt-0.5 text-lg font-semibold tabular-nums ${tile.tone}`}>
+              {reports.isLoading ? '-' : tile.value}
             </dd>
           </div>
         ))}
@@ -156,25 +164,20 @@ export function DriftDashboard() {
         header={
           <>
             <Activity className="h-4 w-4 text-ink-500" aria-hidden />
-            <span>Drift reports</span>
-            <InfoTooltip label="About drift severity">
-              Each report compares recent predictions with the training data, feature by feature,
-              using PSI (population stability index). A feature counts as drifted above 0.1. A
-              report is medium when at least one feature is above 0.25, and high when three or
-              more are.
-            </InfoTooltip>
+            <span>{t('dashboard.reportsTitle')}</span>
+            <InfoTooltip label={t('dashboard.aboutAria')}>{t('dashboard.about')}</InfoTooltip>
           </>
         }
       >
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <label className="relative block min-w-0 flex-1">
-            <span className="sr-only">Filter reports</span>
+            <span className="sr-only">{t('dashboard.filterLabel')}</span>
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
               aria-hidden
             />
             <input
-              placeholder="Filter by deployment or report id"
+              placeholder={t('dashboard.filterPlaceholder')}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -184,38 +187,38 @@ export function DriftDashboard() {
             />
           </label>
           <SegmentedControl
-            aria-label="Severity"
+            aria-label={t('dashboard.severityAria')}
             value={filterSev}
             onChange={(v) => {
               setFilterSev(v);
               setPage(0);
             }}
             options={[
-              { value: 'all', label: 'All' },
-              { value: 'high', label: 'High' },
-              { value: 'medium', label: 'Medium' },
-              { value: 'low', label: 'Low' },
+              { value: 'all', label: t('dashboard.severity.all') },
+              { value: 'high', label: t('dashboard.severity.high') },
+              { value: 'medium', label: t('dashboard.severity.medium') },
+              { value: 'low', label: t('dashboard.severity.low') },
             ]}
             className="sm:w-72"
           />
         </div>
 
         {reports.isLoading ? (
-          <p className="text-[13px] text-ink-500">Loading...</p>
+          <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
         ) : reports.error ? (
           <p className="error">{errorMessage(reports.error)}</p>
         ) : filtered.length === 0 ? (
           <p className="px-3 py-6 text-center text-[13px] text-ink-500">
             {(reports.data ?? []).length === 0
-              ? 'No drift reports yet. They appear once a deployment has enough live predictions to compare.'
-              : 'No drift reports match the current filter.'}
+              ? t('dashboard.emptyNone')
+              : t('dashboard.emptyFiltered')}
           </p>
         ) : (
           <>
             {/* Phones: stacked rows instead of a wide table. */}
             <ul
               className="divide-y divide-[#f1f1f3] sm:hidden dark:divide-ink-800"
-              aria-label="Drift reports"
+              aria-label={t('dashboard.listAria')}
             >
               {paginate(filtered, page).map((r) => {
                 const s = summarise(r);
@@ -228,8 +231,11 @@ export function DriftDashboard() {
                         name={deploymentName[r.deployment_id ?? '']}
                       />
                       <p className="text-[12px] text-ink-500">
-                        {new Date(r.created_at).toLocaleString()} · {s.drifted} of {s.total}{' '}
-                        features drifted
+                        {t('dashboard.rowSummary', {
+                          date: formatDateTime(r.created_at),
+                          drifted: s.drifted,
+                          total: s.total,
+                        })}
                       </p>
                     </div>
                   </li>
@@ -240,11 +246,11 @@ export function DriftDashboard() {
               <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr className="text-left text-[11.5px] text-ink-500">
-                    <th className="px-3 py-2 font-medium">Severity</th>
-                    <th className="px-3 py-2 font-medium">Deployment</th>
-                    <th className="px-3 py-2 font-medium">Date</th>
-                    <th className="px-3 py-2 font-medium">Drifted features</th>
-                    <th className="px-3 py-2 text-right font-medium">Avg PSI</th>
+                    <th className="px-3 py-2 font-medium">{t('dashboard.colSeverity')}</th>
+                    <th className="px-3 py-2 font-medium">{t('dashboard.colDeployment')}</th>
+                    <th className="px-3 py-2 font-medium">{t('dashboard.colDate')}</th>
+                    <th className="px-3 py-2 font-medium">{t('dashboard.colDrifted')}</th>
+                    <th className="px-3 py-2 text-right font-medium">{t('dashboard.colAvgPsi')}</th>
                   </tr>
                 </thead>
                 <tbody className="text-ink-800 dark:text-ink-100">
@@ -262,13 +268,13 @@ export function DriftDashboard() {
                           />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-ink-500">
-                          {new Date(r.created_at).toLocaleString()}
+                          {formatDateTime(r.created_at)}
                         </td>
                         <td className="px-3 py-2 tabular-nums">
                           {s.drifted} / {s.total}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-[12.5px] tabular-nums">
-                          {s.total ? s.avgPsi.toFixed(3) : '-'}
+                          {s.total ? formatFixed(s.avgPsi, 3) : '-'}
                         </td>
                       </tr>
                     );

@@ -54,7 +54,7 @@ describe('formatting', () => {
     expect(formatDuration(null)).toBe('—');
     expect(formatDuration(420)).toBe('420 ms');
     expect(formatDuration(12_340)).toBe('12.3 s');
-    expect(formatDuration(125_000)).toBe('2m 5s');
+    expect(formatDuration(125_000)).toBe('2m 05s');
   });
   it('bytes', () => {
     expect(formatBytes(null)).toBe('—');

@@ -17,8 +17,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/state/auth';
 import type { WsEvent } from '@/api/types';
+import { formatDate, formatDuration, formatInteger } from '@/i18n/format';
 
 const AUTH_CLOSE_CODES = new Set([4401, 4403]);
 const TERMINAL_SENTINEL = 'run.closed';
@@ -27,25 +29,43 @@ const TERMINAL_SENTINEL = 'run.closed';
 
 type Tone = 'accent' | 'success' | 'danger' | 'warn' | 'neutral';
 
+type KindLabel =
+  | 'setupStarted'
+  | 'setupComplete'
+  | 'compareStarted'
+  | 'compareFinished'
+  | 'training'
+  | 'trained'
+  | 'modelDone'
+  | 'modelFailed'
+  | 'tuning'
+  | 'tuned'
+  | 'predicted'
+  | 'warning'
+  | 'error';
+
 interface KindMeta {
-  label: string;
+  /** Catalogue label (`eventLog.kind.*`); null for an unknown kind, shown as-is. */
+  label: KindLabel | null;
+  /** Raw kind text for unknown kinds. */
+  raw?: string;
   tone: Tone;
   icon: 'play' | 'check' | 'x' | 'flag' | 'split' | 'gear' | 'bolt' | 'dot' | 'flask';
 }
 
 const KIND_META: Record<string, KindMeta> = {
-  'experiment.started': { label: 'Setup started', tone: 'accent', icon: 'flask' },
-  'experiment.fitted': { label: 'Setup complete', tone: 'success', icon: 'check' },
-  'model.compare.started': { label: 'Compare started', tone: 'accent', icon: 'split' },
-  'model.compare.finished': { label: 'Compare finished', tone: 'success', icon: 'flag' },
-  'model.create.started': { label: 'Training', tone: 'accent', icon: 'play' },
-  'model.created': { label: 'Trained', tone: 'success', icon: 'check' },
-  'model.compared': { label: 'Model done', tone: 'success', icon: 'check' },
-  'model.tune.started': { label: 'Tuning', tone: 'accent', icon: 'gear' },
-  'model.tuned': { label: 'Tuned', tone: 'success', icon: 'check' },
-  'model.predicted': { label: 'Predicted', tone: 'accent', icon: 'bolt' },
-  warning: { label: 'Warning', tone: 'warn', icon: 'flag' },
-  error: { label: 'Error', tone: 'danger', icon: 'x' },
+  'experiment.started': { label: 'setupStarted', tone: 'accent', icon: 'flask' },
+  'experiment.fitted': { label: 'setupComplete', tone: 'success', icon: 'check' },
+  'model.compare.started': { label: 'compareStarted', tone: 'accent', icon: 'split' },
+  'model.compare.finished': { label: 'compareFinished', tone: 'success', icon: 'flag' },
+  'model.create.started': { label: 'training', tone: 'accent', icon: 'play' },
+  'model.created': { label: 'trained', tone: 'success', icon: 'check' },
+  'model.compared': { label: 'modelDone', tone: 'success', icon: 'check' },
+  'model.tune.started': { label: 'tuning', tone: 'accent', icon: 'gear' },
+  'model.tuned': { label: 'tuned', tone: 'success', icon: 'check' },
+  'model.predicted': { label: 'predicted', tone: 'accent', icon: 'bolt' },
+  warning: { label: 'warning', tone: 'warn', icon: 'flag' },
+  error: { label: 'error', tone: 'danger', icon: 'x' },
 };
 
 function metaFor(kind: string, payload: Record<string, unknown> | undefined): KindMeta {
@@ -56,11 +76,12 @@ function metaFor(kind: string, payload: Record<string, unknown> | undefined): Ki
     payload &&
     (payload as { status?: string }).status === 'failed'
   ) {
-    return { label: 'Model failed', tone: 'danger', icon: 'x' };
+    return { label: 'modelFailed', tone: 'danger', icon: 'x' };
   }
   return (
     KIND_META[kind] ?? {
-      label: kind.replaceAll('.', ' '),
+      label: null,
+      raw: kind.replaceAll('.', ' '),
       tone: 'neutral',
       icon: 'dot',
     }
@@ -175,16 +196,17 @@ export interface EventLogDrawerProps {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString(undefined, { hour12: false });
+  return formatDate(ts * 1000, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
 }
 
 function fmtDuration(ms: number | null | undefined): string {
   if (ms == null) return '';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${Math.round(s - m * 60)}s`;
+  return formatDuration(ms);
 }
 
 /**
@@ -200,6 +222,7 @@ function eventKey(e: WsEvent): string {
 }
 
 export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
+  const { t } = useTranslation('runs');
   const accessToken = useAuthStore((s) => s.accessToken);
   const [events, setEvents] = useState<WsEvent[]>([]);
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>(
@@ -318,17 +341,15 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
               id="event-drawer-title"
               className="text-sm font-semibold text-ink-900 dark:text-ink-50"
             >
-              Event log
+              {t('eventStream.title')}
             </h2>
-            <p className="text-xs text-ink-500 mt-0.5">
-              Every structured event the engine emits during this run.
-            </p>
+            <p className="text-xs text-ink-500 mt-0.5">{t('eventLog.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 -mt-1 -mr-1 p-1 rounded hover:bg-ink-100 dark:hover:bg-ink-900"
-            aria-label="Close event log"
+            aria-label={t('eventLog.closeAria')}
           >
             <svg
               width="16"
@@ -359,7 +380,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
                     : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
                 }`}
               >
-                {k}
+                {t(`eventLog.filter.${k}`)}
               </button>
             ))}
           </div>
@@ -373,10 +394,13 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
                     : 'pill-neutral'
               }
             >
-              {status === 'open' ? 'live' : status}
+              {t(`liveStatus.${status}`)}
             </span>
             <span className="text-ink-500 tabular-nums">
-              {filtered.length} {filtered.length === 1 ? 'event' : 'events'}
+              {t('eventStream.events', {
+                count: filtered.length,
+                n: formatInteger(filtered.length),
+              })}
             </span>
           </div>
         </div>
@@ -387,9 +411,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
         >
           {filtered.length === 0 && (
             <li className="text-sm text-ink-500 px-2 py-12 text-center">
-              {status === 'connecting'
-                ? 'Connecting to the engine…'
-                : 'No events yet — kick off a run to see live activity.'}
+              {status === 'connecting' ? t('eventLog.connecting') : t('eventLog.empty')}
             </li>
           )}
           {filtered.map((e, i) => {
@@ -411,7 +433,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-xs font-semibold text-ink-900 dark:text-ink-50">
-                      {meta.label}
+                      {meta.label ? t(`eventLog.kind.${meta.label}`) : meta.raw}
                     </span>
                     <span className="font-mono text-[10px] text-ink-400">
                       {fmtTime(e.timestamp)}

@@ -93,7 +93,7 @@ describe('AlgorithmTuning: Bayesian search', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/1 to\s*200, default 20/);
     await user.unhover(screen.getByRole('button', { name: 'About trials' }));
     await user.hover(screen.getByRole('button', { name: 'About the tuning timeout' }));
-    expect(await screen.findByText(/10 to\s*3600, default 600/)).toBeInTheDocument();
+    expect(await screen.findByText(/10 to\s*3,600, default 600/)).toBeInTheDocument();
   });
 
   it('disables Bayesian with the reason when the server has no optuna', () => {

@@ -12,22 +12,25 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { secretsApi } from '@/api/endpoints';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDate } from '@/i18n/format';
 
 const KIND_OPTIONS = [
-  { value: 'opaque', label: 'Opaque (generic)' },
-  { value: 'db_password', label: 'Database password' },
-  { value: 'api_key', label: 'API key' },
-  { value: 'git_pat', label: 'Git PAT' },
-  { value: 's3_secret', label: 'S3 secret key' },
-];
+  { value: 'opaque', label: 'secrets.kinds.opaque' },
+  { value: 'db_password', label: 'secrets.kinds.dbPassword' },
+  { value: 'api_key', label: 'secrets.kinds.apiKey' },
+  { value: 'git_pat', label: 'secrets.kinds.gitPat' },
+  { value: 's3_secret', label: 'secrets.kinds.s3Secret' },
+] as const;
 
 export function Secrets() {
+  const { t } = useTranslation('settings');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -64,27 +67,23 @@ export function Secrets() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Secrets"
-        subtitle="Encrypted-at-rest credentials used by connections, Git repositories and other drivers."
+        title={t('secrets.title')}
+        subtitle={t('secrets.subtitle')}
         actions={
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            New secret
+            {t('secrets.newButton')}
           </button>
         }
         breadcrumb={<BackButton />}
       />
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No secrets yet</h3>
-          <p className="mt-1 text-sm text-ink-500">
-            Store API keys, DB passwords, and Git PATs here so drivers
-            can reach them without inlining credentials in connection
-            configs.
-          </p>
+          <h3 className="text-base font-semibold">{t('secrets.emptyTitle')}</h3>
+          <p className="mt-1 text-sm text-ink-500">{t('secrets.emptyBody')}</p>
         </div>
       )}
       {list.data && list.data.length > 0 && (
@@ -92,10 +91,10 @@ export function Secrets() {
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">Name</th>
-                <th className="px-4 py-2 text-left font-medium">Kind</th>
-                <th className="px-4 py-2 text-left font-medium">Value</th>
-                <th className="px-4 py-2 text-left font-medium">Created</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('secrets.kindColumn')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('secrets.valueColumn')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                 <th className="px-4 py-2 text-right" />
               </tr>
             </thead>
@@ -113,25 +112,19 @@ export function Secrets() {
                     {s.last4 ? `••••${s.last4}` : '••••'}
                   </td>
                   <td className="px-4 py-2 text-xs text-ink-500">
-                    {s.created_at
-                      ? new Date(s.created_at).toLocaleDateString()
-                      : '—'}
+                    {formatDate(s.created_at, 'date')}
                   </td>
                   <td className="px-4 py-2 text-right">
                     <button
                       type="button"
                       className="text-xs text-danger-600 hover:underline"
                       onClick={() => {
-                        if (
-                          confirm(
-                            `Delete secret "${s.name}"? This cannot be undone.`,
-                          )
-                        ) {
+                        if (confirm(t('secrets.deleteConfirm', { name: s.name }))) {
                           remove.mutate(s.id);
                         }
                       }}
                     >
-                      Delete
+                      {t('actions.delete', { ns: 'common' })}
                     </button>
                   </td>
                 </tr>
@@ -145,22 +138,22 @@ export function Secrets() {
       <Dialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="New secret"
+        title={t('secrets.dialogTitle')}
         size="sm"
       >
         <div className="space-y-3">
           <label className="field">
-            <span className="muted small">Name</span>
+            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
             <input
               className="input w-full"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="prod-postgres-password"
+              placeholder={t('secrets.namePlaceholder')}
               autoFocus
             />
           </label>
           <label className="field">
-            <span className="muted small">Kind</span>
+            <span className="muted small">{t('secrets.kindLabel')}</span>
             <select
               className="input w-full"
               value={kind}
@@ -168,13 +161,13 @@ export function Secrets() {
             >
               {KIND_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {t(o.label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span className="muted small">Value (not echoed back after save)</span>
+            <span className="muted small">{t('secrets.valueLabel')}</span>
             <input
               className="input w-full font-mono text-xs"
               type="password"
@@ -184,8 +177,12 @@ export function Secrets() {
             />
           </label>
           <p className="muted small">
-            Stored encrypted with the server's Fernet key. Only{' '}
-            <code>••••{value.slice(-4)}</code> shows in the list view.
+            <Trans
+              t={t}
+              i18nKey="secrets.storageHint"
+              values={{ last4: value.slice(-4) }}
+              components={{ code: <code /> }}
+            />
           </p>
           <div className="flex justify-end gap-2">
             <button
@@ -193,7 +190,7 @@ export function Secrets() {
               className="btn-secondary"
               onClick={() => setCreateOpen(false)}
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               type="button"
@@ -201,7 +198,7 @@ export function Secrets() {
               disabled={!name.trim() || !value || create.isPending}
               onClick={() => create.mutate()}
             >
-              {create.isPending ? 'Saving…' : 'Save'}
+              {create.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' })}
             </button>
           </div>
           {create.error && (

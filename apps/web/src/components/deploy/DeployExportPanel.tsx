@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Rocket } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
@@ -27,51 +28,52 @@ export function DeployExportPanel({
   trials: PanelTrial[];
   defaultTrialId?: string | null;
 }) {
+  const { t } = useTranslation('deploy');
   const [tab, setTab] = useState<TabId>('download');
   const [chosen, setChosen] = useState<string | null>(null);
   const candidates = selectCandidates(trials);
   const trial =
-    candidates.find((t) => t.id === chosen) ?? pickDefaultTrial(trials, defaultTrialId);
+    candidates.find((c) => c.id === chosen) ?? pickDefaultTrial(trials, defaultTrialId);
 
-  const labelOf = (t: PanelTrial) => t.name ?? t.model_id;
+  const labelOf = (p: PanelTrial) => p.name ?? p.model_id;
 
   return (
     <Card
       header={
         <>
           <Rocket className="h-4 w-4 text-accent-600" aria-hidden />
-          <span>Deploy &amp; export</span>
+          <span>{t('exportPanel.title')}</span>
         </>
       }
     >
       {!trial ? (
         <p className="text-sm text-ink-500">
-          {trials.some((t) => t.is_baseline)
-            ? 'Baseline models are reference points only and cannot be exported or deployed.'
-            : 'No stored model is available to export yet (the trial has no artifact or has not succeeded).'}
+          {trials.some((p) => p.is_baseline)
+            ? t('exportPanel.baselineOnly')
+            : t('exportPanel.noArtifact')}
         </p>
       ) : (
         <div className="space-y-3">
           {candidates.length > 1 && (
             <label className="block max-w-sm text-[12px] font-medium text-ink-600 dark:text-ink-300">
-              Model
+              {t('exportPanel.modelLabel')}
               <Select
                 className="mt-1"
-                aria-label="Model to export"
-                options={candidates.map((t) => ({ value: t.id, label: labelOf(t) }))}
+                aria-label={t('exportPanel.modelAria')}
+                options={candidates.map((c) => ({ value: c.id, label: labelOf(c) }))}
                 value={trial.id}
                 onChange={setChosen}
               />
             </label>
           )}
           <Tabs<TabId>
-            aria-label="Deploy and export"
+            aria-label={t('exportPanel.tabsAria')}
             value={tab}
             onChange={setTab}
             tabs={[
-              { value: 'download', label: 'Download' },
-              { value: 'deploy', label: 'Deploy anywhere' },
-              { value: 'monitor', label: 'Monitor it' },
+              { value: 'download', label: t('exportPanel.tabs.download') },
+              { value: 'deploy', label: t('exportPanel.tabs.deploy') },
+              { value: 'monitor', label: t('exportPanel.tabs.monitor') },
             ]}
           >
             {tab === 'download' && (

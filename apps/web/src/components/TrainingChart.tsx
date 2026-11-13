@@ -17,6 +17,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Plot from 'react-plotly.js';
+import { useTranslation } from 'react-i18next';
+import { formatFixed, formatInteger } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
 import type { WsEvent } from '@/api/types';
 
@@ -48,6 +50,7 @@ export interface TrainingChartProps {
 }
 
 export function TrainingChart({ runId, className }: TrainingChartProps) {
+  const { t } = useTranslation('runs');
   const accessToken = useAuthStore((s) => s.accessToken);
   const [points, setPoints] = useState<TrialPoint[]>([]);
   const [chosenMetric, setChosenMetric] = useState<string | null>(null);
@@ -168,7 +171,8 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
           x: xs,
           y: ys,
           text: points.map(
-            (p) => `${p.model_id} · ${chosenMetric}=${p.value.toFixed(4)}`,
+            (p) =>
+              `${p.model_id} · ${chosenMetric}=${formatFixed(p.value, 4)}`,
           ),
           hovertemplate: '%{text}<extra></extra>',
           line: { color: '#5b8def', width: 2 },
@@ -188,7 +192,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
       layout: {
         margin: { l: 56, r: 16, t: 24, b: 40 },
         xaxis: {
-          title: { text: 'Trial' },
+          title: { text: t('trainingChart.trialAxis') },
           tickmode: 'array' as const,
           tickvals: xs,
           ticktext: points.map((p) => p.model_id),
@@ -203,19 +207,23 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
         paper_bgcolor: 'rgba(0,0,0,0)',
       },
     };
-  }, [points, chosenMetric]);
+  }, [points, chosenMetric, t]);
 
   const statusLabel =
-    status === 'open' ? 'live' : status === 'connecting' ? 'connecting…' : status;
+    status === 'open'
+      ? t('liveStatus.open')
+      : status === 'connecting'
+        ? t('liveStatus.connecting')
+        : status === 'closed'
+          ? t('liveStatus.closed')
+          : t('liveStatus.error');
 
   return (
     <section ref={containerRef} className={['card', className ?? ''].join(' ')}>
       <header className="mb-3 flex items-end justify-between gap-3">
         <div>
-          <h3 className="h-section">Training progress</h3>
-          <p className="text-xs text-ink-500 mt-0.5">
-            Per-trial primary metric, streamed live as workers complete.
-          </p>
+          <h3 className="h-section">{t('trainingChart.title')}</h3>
+          <p className="text-xs text-ink-500 mt-0.5">{t('trainingChart.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs shrink-0">
           <span
@@ -232,7 +240,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
             {statusLabel}
           </span>
           <span className="text-ink-500 tabular-nums">
-            {points.length} {points.length === 1 ? 'trial' : 'trials'}
+            {t('trainingChart.trials', { count: points.length, n: formatInteger(points.length) })}
           </span>
           {chosenMetric && (
             <span className="pill-neutral font-mono">{chosenMetric}</span>
@@ -243,10 +251,10 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
       {figure == null ? (
         <div className="text-sm text-ink-500 py-12 text-center">
           {status === 'open'
-            ? 'Waiting for trial results…'
+            ? t('trainingChart.waiting')
             : status === 'connecting'
-              ? 'Connecting…'
-              : 'No scoreable metric in this run.'}
+              ? t('trainingChart.connecting')
+              : t('trainingChart.noMetric')}
         </div>
       ) : (
         <Plot

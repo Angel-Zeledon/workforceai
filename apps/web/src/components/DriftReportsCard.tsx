@@ -11,10 +11,13 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { driftApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
+import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { DriftAnalysisModal } from './DriftAnalysisModal';
+import { DRIFT_STATUS_LABEL } from './driftStatus';
 
 const STATUS_TONE: Record<string, string> = {
   none: 'text-success-500',
@@ -40,6 +43,7 @@ const PREDICTION_DRIFT_PLACEHOLDER = JSON.stringify(
 );
 
 export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
+  const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
   const reports = useQuery({
     queryKey: ['drift-reports', deploymentId],
@@ -60,20 +64,20 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
       setFormError(null);
       const numericScore = Number(score);
       if (!Number.isFinite(numericScore) || numericScore < 0 || numericScore > 1) {
-        throw new Error('drift_score must be a number in [0, 1]');
+        throw new Error(t('reports.scoreError'));
       }
       let featureParsed: Record<string, unknown>;
       try {
         featureParsed = JSON.parse(featureJson) as Record<string, unknown>;
       } catch {
-        throw new Error('feature_drift_json is not valid JSON');
+        throw new Error(t('reports.featureJsonError'));
       }
       let predictionParsed: Record<string, unknown> | null = null;
       if (predictionJson.trim()) {
         try {
           predictionParsed = JSON.parse(predictionJson) as Record<string, unknown>;
         } catch {
-          throw new Error('prediction_drift_json is not valid JSON');
+          throw new Error(t('reports.predictionJsonError'));
         }
       }
       const now = new Date();
@@ -107,14 +111,14 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
   return (
     <section>
       <header className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-ink-900">Drift reports</h2>
+        <h2 className="text-sm font-medium text-ink-900">{t('reports.title')}</h2>
         <div className="flex items-center gap-3">
-          <span className="hint">{reports.data?.length ?? 0} total</span>
+          <span className="hint">{t('reports.total', { n: formatInteger(reports.data?.length ?? 0) })}</span>
           <button
             className="btn-secondary text-xs"
             onClick={() => setFormOpen((v) => !v)}
           >
-            {formOpen ? 'Cancel' : 'Record snapshot'}
+            {formOpen ? t('actions.cancel', { ns: 'common' }) : t('reports.record')}
           </button>
         </div>
       </header>
@@ -122,10 +126,11 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
       {formOpen && (
         <div className="card mb-4 space-y-3">
           <p className="hint">
-            v1 drift reports are submitted explicitly. Paste the feature-level
-            drift breakdown (PSI / KS / chi² / missing-rate) + the optional
-            prediction-distribution shift. The server buckets{' '}
-            <code>drift_status</code> from <code>drift_score</code>.
+            <Trans
+              t={t}
+              i18nKey="reports.intro"
+              components={{ status: <code />, score: <code /> }}
+            />
           </p>
           <form
             onSubmit={(e) => {
@@ -136,7 +141,7 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
           >
             <div>
               <label className="field" htmlFor="drift-score">
-                drift_score (0–1)
+                {t('reports.scoreLabel')}
               </label>
               <input
                 id="drift-score"
@@ -149,7 +154,7 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
             </div>
             <div>
               <label className="field" htmlFor="drift-sample">
-                sample_size
+                {t('reports.sampleLabel')}
               </label>
               <input
                 id="drift-sample"
@@ -157,12 +162,12 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
                 value={sampleSize}
                 onChange={(e) => setSampleSize(e.target.value)}
                 inputMode="numeric"
-                placeholder="e.g. 400"
+                placeholder={t('reports.samplePlaceholder')}
               />
             </div>
             <div className="md:col-span-2">
               <label className="field" htmlFor="drift-feature-json">
-                feature_drift_json
+                {t('reports.featureJsonLabel')}
               </label>
               <textarea
                 id="drift-feature-json"
@@ -174,7 +179,7 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
             </div>
             <div className="md:col-span-2">
               <label className="field" htmlFor="drift-prediction-json">
-                prediction_drift_json (optional)
+                {t('reports.predictionJsonLabel')}
               </label>
               <textarea
                 id="drift-prediction-json"
@@ -196,30 +201,36 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
                 className="btn-secondary"
                 onClick={() => setFormOpen(false)}
               >
-                Cancel
+                {t('actions.cancel', { ns: 'common' })}
               </button>
               <button
                 type="submit"
                 className="btn-primary"
                 disabled={create.isPending}
               >
-                {create.isPending ? 'Recording…' : 'Record'}
+                {create.isPending ? t('reports.recording') : t('reports.submit')}
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {reports.isLoading && <p className="hint">Loading…</p>}
+      {reports.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
       {reports.error && <p className="error">{errorMessage(reports.error)}</p>}
 
       {reports.data && reports.data.length === 0 && (
         <div className="card text-sm text-ink-500">
-          No drift reports yet. Record one manually above, or POST to{' '}
-          <code className="font-mono text-xs">
-            /api/v1/deployments/{deploymentId}/drift-reports
-          </code>{' '}
-          from a CI job.
+          <Trans
+            t={t}
+            i18nKey="reports.empty"
+            components={{
+              route: (
+                <code className="font-mono text-xs">
+                  /api/v1/deployments/{deploymentId}/drift-reports
+                </code>
+              ),
+            }}
+          />
         </div>
       )}
 
@@ -228,11 +239,11 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">Window</th>
-                <th className="px-4 py-2 text-left font-medium">Score</th>
-                <th className="px-4 py-2 text-left font-medium">Status</th>
-                <th className="px-4 py-2 text-left font-medium">Sample</th>
-                <th className="px-4 py-2 text-right font-medium">Action</th>
+                <th className="px-4 py-2 text-left font-medium">{t('reports.colWindow')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('reports.colScore')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('reports.colSample')}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('reports.colAction')}</th>
               </tr>
             </thead>
             <tbody>
@@ -242,17 +253,19 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
                   className="border-t border-ink-200 hover:bg-ink-50"
                 >
                   <td className="px-4 py-2 text-xs text-ink-500 font-mono">
-                    {new Date(r.window_start).toLocaleDateString()} →{' '}
-                    {new Date(r.window_end).toLocaleDateString()}
+                    {formatDate(r.window_start, 'date')} →{' '}
+                    {formatDate(r.window_end, 'date')}
                   </td>
                   <td className="px-4 py-2 font-mono tabular-nums">
-                    {r.drift_score.toFixed(3)}
+                    {formatFixed(r.drift_score, 3)}
                   </td>
                   <td className="px-4 py-2">
                     <span
                       className={`font-mono text-xs ${STATUS_TONE[r.drift_status] ?? ''}`}
                     >
-                      {r.drift_status}
+                      {DRIFT_STATUS_LABEL[r.drift_status]
+                        ? t(DRIFT_STATUS_LABEL[r.drift_status]!)
+                        : r.drift_status}
                     </span>
                   </td>
                   <td className="px-4 py-2 font-mono text-xs tabular-nums">
@@ -263,7 +276,7 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
                       className="btn-ghost text-xs"
                       onClick={() => setAnalyzing(r)}
                     >
-                      ✨ Analyze
+                      ✨ {t('reports.analyze')}
                     </button>
                   </td>
                 </tr>

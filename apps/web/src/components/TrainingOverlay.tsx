@@ -7,14 +7,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { useRunProgress } from '@/hooks/useRunProgress';
+import { formatInteger } from '@/i18n/format';
 
-function formatEta(ms: number): string {
+/** Time left as a catalogue key plus its (rounded) amount. */
+function etaParts(ms: number) {
   const s = Math.max(1, Math.round(ms / 1000));
-  if (s < 60) return `${s} sec`;
-  const m = Math.round(s / 60);
-  return `${m} min`;
+  if (s < 60) return { key: 'trainingOverlay.etaSeconds', n: s } as const;
+  return { key: 'trainingOverlay.etaMinutes', n: Math.round(s / 60) } as const;
 }
 
 export interface TrainingOverlayProps {
@@ -30,6 +32,7 @@ export function TrainingOverlay({
   onBackground,
   onBackToAlgorithms,
 }: TrainingOverlayProps) {
+  const { t } = useTranslation('runs');
   const nav = useNavigate();
   const p = useRunProgress(runId);
 
@@ -49,9 +52,15 @@ export function TrainingOverlay({
   useEffect(() => {
     if (p.algoTotal > 0 && p.runningModel && p.algoIndex !== lastK.current) {
       lastK.current = p.algoIndex;
-      setAnnounce(`Training algorithm ${p.algoIndex} of ${p.algoTotal}: ${p.runningModel}`);
+      setAnnounce(
+        t('trainingOverlay.announce', {
+          index: p.algoIndex,
+          total: p.algoTotal,
+          model: p.runningModel,
+        }),
+      );
     }
-  }, [p.algoIndex, p.algoTotal, p.runningModel]);
+  }, [p.algoIndex, p.algoTotal, p.runningModel, t]);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -62,9 +71,10 @@ export function TrainingOverlay({
   const pct = p.total > 0 ? Math.min(100, (p.finished / p.total) * 100) : 0;
 
   let line: string;
-  if (p.baselineRunning) line = 'Preparing baseline';
-  else if (p.algoTotal === 0) line = 'Preparing algorithms';
-  else line = `Algorithm ${p.algoIndex} of ${p.algoTotal}`;
+  if (p.baselineRunning) line = t('trainingOverlay.preparingBaseline');
+  else if (p.algoTotal === 0) line = t('trainingOverlay.preparingAlgorithms');
+  else line = t('trainingOverlay.algorithm', { index: p.algoIndex, total: p.algoTotal });
+  const eta = p.etaMs != null ? etaParts(p.etaMs) : null;
 
   return (
     <div
@@ -81,13 +91,15 @@ export function TrainingOverlay({
           tabIndex={-1}
           className="text-base font-semibold text-ink-900 outline-none dark:text-ink-50"
         >
-          {failed ? 'Training failed' : 'Training'}
+          {failed ? t('trainingOverlay.failedTitle') : t('trainingOverlay.title')}
         </h2>
         {failed ? (
           <div className="mt-3 space-y-3">
             <p className="error break-words text-left text-sm">
               {p.error ??
-                (p.status === 'cancelled' ? 'The run was cancelled.' : 'The run did not finish.')}
+                (p.status === 'cancelled'
+                  ? t('trainingOverlay.cancelled')
+                  : t('trainingOverlay.unfinished'))}
             </p>
             {p.firstTrialError && (
               <p className="line-clamp-3 break-words text-left text-xs text-ink-500">
@@ -95,10 +107,10 @@ export function TrainingOverlay({
               </p>
             )}
             <Link to={`/runs/${runId}`} className="block text-xs text-accent-600 hover:underline">
-              View run log
+              {t('trainingOverlay.viewLog')}
             </Link>
             <button type="button" className="btn-primary" onClick={onBackToAlgorithms}>
-              Back to algorithms
+              {t('trainingOverlay.backToAlgorithms')}
             </button>
           </div>
         ) : (
@@ -108,25 +120,27 @@ export function TrainingOverlay({
                 line
               ) : (
                 <>
-                  Algorithm{' '}
-                  <strong>
-                    {p.algoIndex} of {p.algoTotal}
-                  </strong>
+                  <Trans
+                    t={t}
+                    i18nKey="trainingOverlay.algorithmRich"
+                    values={{ index: p.algoIndex, total: p.algoTotal }}
+                    components={{ b: <strong /> }}
+                  />
                   {p.runningModel ? ` · ${p.runningModel}` : ''}
                 </>
               )}
             </p>
             <p className="mt-1 text-xs text-ink-500">
-              {p.etaMs != null
-                ? `About ${formatEta(p.etaMs)} left`
-                : 'Estimating time left…'}
+              {eta
+                ? t(eta.key, { n: formatInteger(eta.n) })
+                : t('trainingOverlay.estimating')}
             </p>
             {lostContact && (
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
-                Lost contact with the server {'—'} retrying{'…'}
+                {t('trainingOverlay.lostContact')}
                 {p.queryFailures >= 3 && (
                   <button type="button" className="btn-ghost ml-2 text-xs" onClick={p.retry}>
-                    Retry
+                    {t('actions.retry', { ns: 'common' })}
                   </button>
                 )}
               </p>
@@ -147,7 +161,7 @@ export function TrainingOverlay({
               />
             </div>
             <button type="button" className="btn-ghost mt-4 text-xs" onClick={onBackground}>
-              Run in background
+              {t('trainingOverlay.background')}
             </button>
           </>
         )}

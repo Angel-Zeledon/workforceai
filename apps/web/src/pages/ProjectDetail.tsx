@@ -16,6 +16,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
@@ -26,8 +27,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDate } from '@/i18n/format';
 
 export function ProjectDetail() {
+  const { t } = useTranslation('workspaces');
   const { wsId = '', projectId = '' } = useParams<{
     wsId: string;
     projectId: string;
@@ -59,18 +62,18 @@ export function ProjectDetail() {
     <div className="space-y-5">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={project.data?.name ?? 'Loading…'}
+        title={project.data?.name ?? t('states.loading', { ns: 'common' })}
         subtitle={
           <>
             {readOnly && (
-              <span className="pill-neutral mr-2 align-middle">Read-only</span>
+              <span className="pill-neutral mr-2 align-middle">{t('project.readOnly')}</span>
             )}
             {project.data?.description}
             {project.data && project.data.tags.length > 0 && (
               <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
-                {project.data.tags.map((t) => (
-                  <span key={t} className="kbd">
-                    {t}
+                {project.data.tags.map((tag) => (
+                  <span key={tag} className="kbd">
+                    {tag}
                   </span>
                 ))}
               </span>
@@ -82,7 +85,7 @@ export function ProjectDetail() {
             <BackButton />
             <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
+            {t('detail.breadcrumb')}
           </Link>
           <span className="mx-1.5 text-ink-300">/</span>
           <Link
@@ -103,23 +106,23 @@ export function ProjectDetail() {
             <Link
               to={`/workspaces/${wsId}/projects/${projectId}/analyses`}
               className="btn-secondary"
-              title="Statistical procedures (Phase 11)"
+              title={t('project.analysesHint')}
             >
-              Analyses
+              {t('project.analyses')}
             </Link>
             <Link
               to={`/workspaces/${wsId}/projects/${projectId}/notebooks`}
               className="btn-secondary"
-              title="JupyterLab notebooks (Phase 8)"
+              title={t('project.notebooksHint')}
             >
-              Notebooks
+              {t('project.notebooks')}
             </Link>
             <Link
               to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
               className="btn-secondary"
-              title="Visual drag & drop pipeline editor"
+              title={t('project.studioHint')}
             >
-              Pipeline Studio
+              {t('project.studio')}
             </Link>
             {!readOnly && (
               <Link
@@ -127,7 +130,7 @@ export function ProjectDetail() {
                 className="btn-primary"
               >
                 <PlusIcon />
-                New experiment
+                {t('project.newExperiment')}
               </Link>
             )}
           </>
@@ -135,13 +138,13 @@ export function ProjectDetail() {
       />
 
       <Tabs
-        aria-label="Project sections"
+        aria-label={t('project.tabsAria')}
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'experiments', label: 'Experiments', badge: experiments.data?.length },
-          { value: 'data', label: 'Data sources' },
-          { value: 'members', label: 'Members' },
+          { value: 'experiments', label: t('project.tabExperiments'), badge: experiments.data?.length },
+          { value: 'data', label: t('project.tabDataSources') },
+          { value: 'members', label: t('project.tabMembers') },
         ]}
       >
         {tab === 'data' && <DataSourcesSection workspaceId={wsId} />}
@@ -153,7 +156,7 @@ export function ProjectDetail() {
         <section>
 
           {experiments.isLoading && (
-            <div className="card text-sm text-ink-500">Loading…</div>
+            <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
           )}
           {experiments.error && (
             <div className="card text-sm text-danger-600">
@@ -167,12 +170,10 @@ export function ProjectDetail() {
                 <BeakerIcon />
               </div>
               <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-                No experiments yet
+                {t('project.emptyTitle')}
               </h3>
               <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-                {readOnly
-                  ? 'Nothing has been created in this project yet.'
-                  : 'Pick a task, point it at a data source, and PyCaret runs the rest.'}
+                {readOnly ? t('project.emptyBodyReadOnly') : t('project.emptyBody')}
               </p>
               {!readOnly && (
               <Link
@@ -180,7 +181,7 @@ export function ProjectDetail() {
                 className="btn-primary mt-5 inline-flex"
               >
                 <PlusIcon />
-                Create your first experiment
+                {t('project.emptyCta')}
               </Link>
               )}
             </div>
@@ -203,10 +204,10 @@ export function ProjectDetail() {
                           {e.name}
                         </p>
                         <p className="mt-0.5 text-xs text-ink-500 truncate">
-                          <span className="pill-neutral mr-1.5">{e.task}</span>
+                          <span className="pill-neutral mr-1.5">{t(`tasks.${e.task}`, { defaultValue: e.task })}</span>
                           {e.target && (
                             <>
-                              target:{' '}
+                              {t('project.targetLabel')}{' '}
                               <span className="font-mono">{e.target}</span>
                             </>
                           )}
@@ -216,7 +217,7 @@ export function ProjectDetail() {
                     <div className="flex items-center gap-3 shrink-0">
                       <RunStatsChip stats={e.run_stats} />
                       <span className="text-xs text-ink-400 tabular-nums">
-                        {new Date(e.created_at).toLocaleDateString()}
+                        {formatDate(e.created_at, 'date')}
                       </span>
                     </div>
                   </Link>
@@ -275,10 +276,11 @@ const BeakerIcon = () => (
 //     or "cancelled" (warn).
 
 function RunStatsChip({ stats }: { stats: RunStats | undefined }) {
+  const { t } = useTranslation('workspaces');
   if (!stats || stats.total === 0) {
     return (
       <span className="pill-neutral text-[10px] uppercase tracking-wide">
-        no runs
+        {t('project.runStats.noRuns')}
       </span>
     );
   }
@@ -287,10 +289,10 @@ function RunStatsChip({ stats }: { stats: RunStats | undefined }) {
     return (
       <span
         className="inline-flex items-center gap-1.5 pill-accent text-[10px] uppercase tracking-wide"
-        title={`${stats.running} running, ${stats.queued} queued`}
+        title={t('project.runStats.inFlightHint', { running: stats.running, queued: stats.queued })}
       >
         <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse" />
-        running
+        {t('project.runStats.running')}
       </span>
     );
   }
@@ -304,10 +306,10 @@ function RunStatsChip({ stats }: { stats: RunStats | undefined }) {
         ? 'pill-warn'
         : 'pill-success';
   const tooltip = [
-    `${stats.total} run${stats.total === 1 ? '' : 's'} total`,
-    stats.succeeded > 0 ? `${stats.succeeded} succeeded` : null,
-    stats.failed > 0 ? `${stats.failed} failed` : null,
-    stats.cancelled > 0 ? `${stats.cancelled} cancelled` : null,
+    t('project.runStats.total', { count: stats.total }),
+    stats.succeeded > 0 ? t('project.runStats.succeeded', { count: stats.succeeded }) : null,
+    stats.failed > 0 ? t('project.runStats.failed', { count: stats.failed }) : null,
+    stats.cancelled > 0 ? t('project.runStats.cancelled', { count: stats.cancelled }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -323,7 +325,7 @@ function RunStatsChip({ stats }: { stats: RunStats | undefined }) {
         </span>
       )}
       {stats.succeeded === 0 && stats.failed === 0 && stats.cancelled > 0 && (
-        <span>cancelled · {stats.cancelled}</span>
+        <span>{t('project.runStats.cancelledCount', { count: stats.cancelled })}</span>
       )}
     </span>
   );

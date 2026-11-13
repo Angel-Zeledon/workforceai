@@ -107,6 +107,11 @@ class _Log1pTransformer(BaseEstimator, TransformerMixin):
     def transform(self, X):  # noqa: N803
         return np.log1p(np.asarray(X, dtype=float))
 
+    def inverse_transform(self, X):  # noqa: N803
+        # Needed when the step transforms a forecast target: predictions
+        # are mapped back to the original scale.
+        return np.expm1(np.asarray(X, dtype=float))
+
     def get_feature_names_out(self, input_features=None) -> list[str]:
         return list(input_features) if input_features is not None else []
 

@@ -261,3 +261,10 @@ def test_round3_corrections() -> None:
     assert "256" in _p(ANO, "iforest", "max_samples").effect["increase"]
     for task, model_id in ((CLS, "rbfsvm"), (REG, "svm"), (ANO, "svm")):
         assert "-1" in _p(task, model_id, "max_iter").effect["increase"]
+
+
+def test_unbounded_real_interval_beside_other_forms_reads_once() -> None:
+    """Regression: an unbounded real interval rendered as "a number number"."""
+    assert _p(TaskType.CLUSTERING, "ap", "preference").valid_range == (
+        "None, a number, or other forms"
+    )

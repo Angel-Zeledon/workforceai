@@ -2,12 +2,20 @@
  * Step 3 of the Pipeline Studio: pick one or several algorithms and
  * configure each (Automatic / Manual) before training. Edits are held in
  * a local draft; "Cancel" discards it, "Train N algorithms" hands the
- * resulting `model_selection` to the page (`onTrain`).
+ * resulting `model_selection` to the page (`onTrain`). Time-series
+ * pipelines also set the forecast horizon and cross-validation folds here.
  */
 
 import { Play } from 'lucide-react';
 import { useState } from 'react';
-import type { ModelCard, ModelSelection, ModelSelectionEntry, TaskType } from '@/api/types';
+import { useTranslation } from 'react-i18next';
+import type {
+  ForecastSettings as ForecastSettingsValue,
+  ModelCard,
+  ModelSelection,
+  ModelSelectionEntry,
+  TaskType,
+} from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { AlgorithmCard } from './AlgorithmCard';
 import { AlgorithmList } from './AlgorithmList';
@@ -16,6 +24,8 @@ import {
   parseTrainError,
   selectionFromEntries,
 } from './AlgorithmsStep.helpers';
+import { ForecastSettings } from './ForecastSettings';
+import { minRowsForForecast, resolveForecast } from './ForecastSettings.helpers';
 import { Stepper } from './Stepper';
 
 export interface AlgorithmsStepProps {
@@ -30,6 +40,12 @@ export interface AlgorithmsStepProps {
   trainError?: unknown;
   /** Results page of the latest run, when one exists. */
   resultsHref?: string | null;
+  /** Rows in the pipeline's dataset, when known (time series: length check). */
+  datasetRows?: number | null;
+  /** Time series: columns the user may pick as the date column. */
+  dateColumns?: string[];
+  /** Time series: the columns that look like dates. */
+  dateCandidates?: string[];
 }
 
 export function AlgorithmsStep({
@@ -41,10 +57,20 @@ export function AlgorithmsStep({
   training,
   trainError,
   resultsHref,
+  datasetRows,
+  dateColumns,
+  dateCandidates,
 }: AlgorithmsStepProps) {
+  const { t } = useTranslation('experiments');
   const [entries, setEntries] = useState<ModelSelectionEntry[]>(() =>
     entriesFromSelection(modelSelection),
   );
+  const isForecast = task === 'time_series';
+  const [forecast, setForecast] = useState<ForecastSettingsValue>(() =>
+    resolveForecast(modelSelection.forecast),
+  );
+  const seriesTooShort =
+    isForecast && datasetRows != null && datasetRows < minRowsForForecast(resolveForecast(forecast));
   const nameOf = (id: string) => models.find((m) => m.id === id)?.name ?? id;
   const n = entries.length;
   const err = parseTrainError(trainError);
@@ -70,8 +96,18 @@ export function AlgorithmsStep({
           />
         </div>
         <div className="lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto lg:pr-1">
+          {isForecast && (
+            <ForecastSettings
+              value={forecast}
+              onChange={setForecast}
+              rows={datasetRows}
+              dateColumns={dateColumns}
+              dateCandidates={dateCandidates}
+              disabled={training}
+            />
+          )}
           <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500" aria-live="polite">
-            {n} {n === 1 ? 'algorithm' : 'algorithms'} selected
+            {t('algorithms.step.selected', { count: n })}
           </p>
           {entries.map((entry) => (
             <AlgorithmCard
@@ -93,15 +129,19 @@ export function AlgorithmsStep({
           )}
           <div className="sticky bottom-0 flex justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
             <Button variant="secondary" onClick={onCancel} disabled={training}>
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="primary"
               icon={Play}
-              disabled={n === 0 || training}
-              onClick={() => onTrain(selectionFromEntries(modelSelection, entries))}
+              disabled={n === 0 || training || seriesTooShort}
+              onClick={() =>
+                onTrain(
+                  selectionFromEntries(modelSelection, entries, isForecast ? forecast : undefined),
+                )
+              }
             >
-              {training ? 'Starting...' : `Train ${n} ${n === 1 ? 'algorithm' : 'algorithms'}`}
+              {training ? t('algorithms.step.starting') : t('algorithms.step.train', { count: n })}
             </Button>
           </div>
         </div>

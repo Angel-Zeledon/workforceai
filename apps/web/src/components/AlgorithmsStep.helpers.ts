@@ -1,4 +1,5 @@
 import type {
+  ForecastSettings,
   ModelCard,
   ModelParameterCard,
   ModelSelection,
@@ -6,16 +7,20 @@ import type {
   TaskType,
 } from '@/api/types';
 
-export const TASK_TABS: { value: TaskType; label: string }[] = [
-  { value: 'classification', label: 'Classification' },
-  { value: 'regression', label: 'Regression' },
-  { value: 'clustering', label: 'Clustering' },
-  { value: 'anomaly', label: 'Anomaly' },
-  { value: 'time_series', label: 'Time series' },
-];
+/** Task tabs of the algorithm list; `label` is an `experiments` catalogue key. */
+export const TASK_TABS = [
+  { value: 'classification', label: 'algorithms.tasks.classification' },
+  { value: 'regression', label: 'algorithms.tasks.regression' },
+  { value: 'clustering', label: 'algorithms.tasks.clustering' },
+  { value: 'anomaly', label: 'algorithms.tasks.anomaly' },
+  { value: 'time_series', label: 'algorithms.tasks.time_series' },
+] as const satisfies readonly { value: TaskType; label: string }[];
 
-export function taskLabel(task: TaskType): string {
-  return TASK_TABS.find((t) => t.value === task)?.label ?? task;
+export type TaskLabelKey = (typeof TASK_TABS)[number]['label'];
+
+/** Catalogue key of a task's label, or null for a task with no tab. */
+export function taskLabelKey(task: TaskType): TaskLabelKey | null {
+  return TASK_TABS.find((t) => t.value === task)?.label ?? null;
 }
 
 export function sameValue(a: unknown, b: unknown): boolean {
@@ -40,10 +45,12 @@ export function entriesFromSelection(sel: ModelSelection): ModelSelectionEntry[]
 }
 
 /** The selection persisted by "Train": always `compare` with `models`.
- *  Auto entries carry no params; manual entries only the changed ones. */
+ *  Auto entries carry no params; manual entries only the changed ones.
+ *  `forecast` (time series only) is stored as given. */
 export function selectionFromEntries(
   base: ModelSelection,
   entries: ModelSelectionEntry[],
+  forecast?: ForecastSettings,
 ): ModelSelection {
   const next: ModelSelection = {
     mode: 'compare',
@@ -56,6 +63,7 @@ export function selectionFromEntries(
   };
   if (base.n_select !== undefined) next.n_select = base.n_select;
   if (base.sort !== undefined) next.sort = base.sort;
+  if (forecast) next.forecast = { ...forecast };
   return next;
 }
 
@@ -124,23 +132,30 @@ export function parseTrainError(err: unknown): TrainError | null {
   return { message, modelId: m?.[1] ?? null, param: m?.[2] ?? null };
 }
 
-/** Why tuning cannot be offered for an algorithm, or null when it can.
- *  While the catalogue card is still loading the row stays available. */
+export type TuningDisabledKey =
+  | 'algorithms.tuningDisabled.taskUnsupported'
+  | 'algorithms.tuningDisabled.loadFailed'
+  | 'algorithms.tuningDisabled.noSearchSpace'
+  | 'algorithms.tuningDisabled.allManual';
+
+/** Why tuning cannot be offered for an algorithm (an `experiments` catalogue
+ *  key), or null when it can. While the catalogue card is still loading the
+ *  row stays available. */
 export function tuningDisabledReason(
   task: TaskType,
   hyperparameters: ModelParameterCard[] | undefined,
   entry: ModelSelectionEntry,
   loadFailed = false,
-): string | null {
+): TuningDisabledKey | null {
   if (task !== 'classification' && task !== 'regression') {
-    return 'Tuning is available for classification and regression.';
+    return 'algorithms.tuningDisabled.taskUnsupported';
   }
-  if (loadFailed) return "Couldn't load this algorithm's parameters.";
+  if (loadFailed) return 'algorithms.tuningDisabled.loadFailed';
   if (!hyperparameters) return null;
   const searched = hyperparameters.filter((p) => p.group === 'Search space');
-  if (searched.length === 0) return 'This algorithm has no search space to tune.';
+  if (searched.length === 0) return 'algorithms.tuningDisabled.noSearchSpace';
   if (entry.mode === 'manual' && searched.every((p) => p.name in entry.params)) {
-    return 'Every searchable parameter is set manually.';
+    return 'algorithms.tuningDisabled.allManual';
   }
   return null;
 }

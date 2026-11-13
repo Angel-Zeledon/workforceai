@@ -12,13 +12,16 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { membersApi, llmApi } from '@/api/endpoints';
 import { ModelLibrarySection } from '@/components/ModelLibrarySection';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EMPTY_VALUE, formatInteger } from '@/i18n/format';
 
 export function AdminWorkspace() {
   const { wsId } = useParams<{ wsId: string }>();
   const workspaceId = wsId ?? '';
+  const { t } = useTranslation('admin');
 
   const { data: members } = useQuery({
     queryKey: ['workspaces', workspaceId, 'members'],
@@ -34,42 +37,42 @@ export function AdminWorkspace() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Workspace administration"
-        subtitle="Membership, LLM provider, model library, and audit trail for this workspace."
+        title={t('adminWorkspace.title')}
+        subtitle={t('adminWorkspace.subtitle')}
       />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <AdminTile
-          title="Members"
-          stat={members ? `${members.length}` : '—'}
-          desc="Invite + manage roles"
+          title={t('adminWorkspace.membersTitle')}
+          stat={members ? formatInteger(members.length) : EMPTY_VALUE}
+          desc={t('adminWorkspace.membersDesc')}
           href={`/workspaces/${workspaceId}/members`}
           icon={<UsersIcon />}
         />
         <AdminTile
-          title="LLM provider"
-          stat={llm ? llm.provider : 'not set'}
+          title={t('adminWorkspace.llmTitle')}
+          stat={llm ? llm.provider : t('adminWorkspace.llmNotSet')}
           desc={
             llm
               ? llm.has_api_key
-                ? 'Key encrypted at rest'
-                : 'No API key on file'
-              : 'Configure Anthropic / OpenAI'
+                ? t('adminWorkspace.llmKeyEncrypted')
+                : t('adminWorkspace.llmNoKey')
+              : t('adminWorkspace.llmConfigure')
           }
           href={`/workspaces/${workspaceId}/llm`}
           icon={<SparkIcon />}
         />
         <AdminTile
-          title="Audit log"
-          stat="immutable"
-          desc="Every mutating call recorded"
+          title={t('adminWorkspace.auditTitle')}
+          stat={t('adminWorkspace.auditStat')}
+          desc={t('adminWorkspace.auditDesc')}
           href={`/workspaces/${workspaceId}/audit-logs`}
           icon={<ShieldIcon />}
         />
       </section>
 
       <details className="group rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
-        <summary className="h-section cursor-pointer select-none px-4 py-3">Model library</summary>
+        <summary className="h-section cursor-pointer select-none px-4 py-3">{t('adminWorkspace.modelLibrary')}</summary>
         <div className="border-t border-[#ececef] p-4 dark:border-ink-800">
           <ModelLibrarySection workspaceId={workspaceId} />
         </div>

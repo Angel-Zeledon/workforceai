@@ -8,9 +8,11 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
+import { formatDateTime } from '@/i18n/format';
 
 export interface DeploymentVersionsCardProps {
   deploymentId: string;
@@ -21,6 +23,7 @@ export function DeploymentVersionsCard({
   deploymentId,
   currentPipelineId,
 }: DeploymentVersionsCardProps) {
+  const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const versions = useQuery({
     queryKey: ['pipelines', currentPipelineId, 'versions'],
@@ -42,8 +45,8 @@ export function DeploymentVersionsCard({
   if (versions.isPending) {
     return (
       <section>
-        <h2 className="h-section mb-3">Versions</h2>
-        <div className="card text-sm text-ink-500">Loading versions…</div>
+        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <div className="card text-sm text-ink-500">{t('versions.loading')}</div>
       </section>
     );
   }
@@ -51,27 +54,24 @@ export function DeploymentVersionsCard({
   if (items.length <= 1) {
     return (
       <section>
-        <h2 className="h-section mb-3">Versions</h2>
-        <p className="text-sm text-ink-500">
-          Only one version of this pipeline exists. Promote a newer run with
-          the same name to enable rollback.
-        </p>
+        <h2 className="h-section mb-3">{t('versions.title')}</h2>
+        <p className="text-sm text-ink-500">{t('versions.single')}</p>
       </section>
     );
   }
 
   return (
     <section>
-      <h2 className="h-section mb-3">Versions</h2>
+      <h2 className="h-section mb-3">{t('versions.title')}</h2>
       <div className="card overflow-hidden p-0">
         <table className="w-full text-sm">
           <thead className="bg-white text-ink-500 dark:bg-ink-900">
             <tr>
-              <th className="px-4 py-2 text-left font-medium w-12">v</th>
-              <th className="px-4 py-2 text-left font-medium">Model</th>
-              <th className="px-4 py-2 text-left font-medium">Created</th>
-              <th className="px-4 py-2 text-left font-medium">SHA-256</th>
-              <th className="px-4 py-2 text-right font-medium">Action</th>
+              <th className="px-4 py-2 text-left font-medium w-12">{t('versions.colVersion')}</th>
+              <th className="px-4 py-2 text-left font-medium">{t('versions.colModel')}</th>
+              <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+              <th className="px-4 py-2 text-left font-medium">{t('versions.colSha')}</th>
+              <th className="px-4 py-2 text-right font-medium">{t('versions.colAction')}</th>
             </tr>
           </thead>
           <tbody>
@@ -83,13 +83,13 @@ export function DeploymentVersionsCard({
                   className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                 >
                   <td className="px-4 py-2 font-mono text-ink-900 dark:text-ink-50">
-                    v{p.version}
+                    {t('versions.version', { version: p.version })}
                   </td>
                   <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
                     {p.model_id ?? '—'}
                   </td>
                   <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                    {new Date(p.created_at).toLocaleString()}
+                    {formatDateTime(p.created_at)}
                   </td>
                   <td
                     className="px-4 py-2 font-mono text-xs text-ink-500 max-w-[12rem] truncate"
@@ -99,18 +99,18 @@ export function DeploymentVersionsCard({
                   </td>
                   <td className="px-4 py-2 text-right">
                     {isCurrent ? (
-                      <span className="pill-success">active</span>
+                      <span className="pill-success">{t('versions.active')}</span>
                     ) : (
                       <button
                         className="text-xs text-accent-600 hover:underline"
                         disabled={rollback.isPending}
                         onClick={() => {
-                          if (confirm(`Rollback to v${p.version}?`)) {
+                          if (confirm(t('versions.rollbackConfirm', { version: p.version }))) {
                             rollback.mutate(p.id);
                           }
                         }}
                       >
-                        Rollback to v{p.version}
+                        {t('versions.rollback', { version: p.version })}
                       </button>
                     )}
                   </td>

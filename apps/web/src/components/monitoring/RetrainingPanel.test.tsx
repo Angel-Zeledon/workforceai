@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { RetrainDecision, RetrainSettings } from '@/api/types';
+import { i18n } from '@/i18n';
 import { RetrainingPanel } from './RetrainingPanel';
 import { formatInterval, formatMargin, frequencyOptions } from './monitoring.helpers';
 
@@ -172,21 +173,23 @@ describe('<RetrainingPanel>', () => {
 });
 
 describe('monitoring helpers', () => {
+  const t = i18n.getFixedT('en', 'monitoring');
+
   it('formats intervals and margins', () => {
-    expect(formatInterval(3600)).toBe('Every hour');
-    expect(formatInterval(6 * 3600)).toBe('Every 6 hours');
-    expect(formatInterval(2 * 86400)).toBe('Every 2 days');
-    expect(formatInterval(600)).toBe('Every 10 minutes');
+    expect(formatInterval(t, 3600)).toBe('Every hour');
+    expect(formatInterval(t, 6 * 3600)).toBe('Every 6 hours');
+    expect(formatInterval(t, 2 * 86400)).toBe('Every 2 days');
+    expect(formatInterval(t, 600)).toBe('Every 10 minutes');
     expect(formatMargin(0.05, 'relative')).toBe('5%');
     expect(formatMargin(0.02, 'absolute')).toBe('0.02');
   });
 
   it('keeps a non-preset schedule as an option', () => {
     const presets = [{ value: '3600', label: 'Every hour' }];
-    expect(frequencyOptions(presets, 600, null).map((o) => o.label)).toEqual([
+    expect(frequencyOptions(t, presets, 600, null).map((o) => o.label)).toEqual([
       'Every hour',
       'Every 10 minutes',
     ]);
-    expect(frequencyOptions(presets, null, '0 * * * *').at(-1)?.value).toBe('cron:0 * * * *');
+    expect(frequencyOptions(t, presets, null, '0 * * * *').at(-1)?.value).toBe('cron:0 * * * *');
   });
 });

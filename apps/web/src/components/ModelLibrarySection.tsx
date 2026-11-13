@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelLibraryApi, type ModelLibraryRow } from '@/api/endpoints';
 
@@ -16,10 +17,12 @@ export interface ModelLibrarySectionProps {
   workspaceId: string;
 }
 
-const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
+const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'] as const;
+type Task = (typeof TASKS)[number];
 
 export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
-  const [task, setTask] = useState<string>('classification');
+  const { t } = useTranslation('models');
+  const [task, setTask] = useState<Task>('classification');
   const qc = useQueryClient();
 
   const { data, isPending } = useQuery({
@@ -44,30 +47,33 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
   return (
     <section>
       <div className="rounded-md border border-amber-400/60 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-600/40 px-3 py-2 mb-4 text-xs text-amber-900 dark:text-amber-200">
-        <strong>v1 — display only.</strong> Toggles below are saved to the
-        catalog but the engine does <strong>not</strong> consult them yet:
-        a disabled algorithm will still be trained by{' '}
-        <code className="font-mono">compare_models</code>. Engine-side
-        enforcement ships in V2.
+        <Trans
+          t={t}
+          i18nKey="modelLibrary.notice"
+          components={{ strong: <strong />, code: <code className="font-mono" /> }}
+        />
       </div>
 
       <div className="flex items-end justify-between gap-4 mb-4">
         <div>
-          <h2 className="h-section">Model library</h2>
+          <h2 className="h-section">{t('modelLibrary.title')}</h2>
           <p className="text-xs text-ink-500 mt-1">
-            Workspace-scoped catalog of algorithm types per task. Lazy-seeded
-            from the engine's <code className="font-mono">list_models</code>.
+            <Trans
+              t={t}
+              i18nKey="modelLibrary.subtitle"
+              components={{ code: <code className="font-mono" /> }}
+            />
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <select
             className="input py-1.5 text-sm w-auto"
             value={task}
-            onChange={(e) => setTask(e.target.value)}
+            onChange={(e) => setTask(e.target.value as Task)}
           >
-            {TASKS.map((t) => (
-              <option key={t} value={t}>
-                {t}
+            {TASKS.map((k) => (
+              <option key={k} value={k}>
+                {t(`modelLibrary.tasks.${k}`)}
               </option>
             ))}
           </select>
@@ -76,26 +82,26 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
             onClick={() => sync.mutate()}
             disabled={sync.isPending}
           >
-            {sync.isPending ? 'Syncing…' : 'Sync from engine'}
+            {sync.isPending ? t('modelLibrary.syncing') : t('modelLibrary.sync')}
           </button>
         </div>
       </div>
 
       {isPending ? (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : !data || data.items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
-          No models for {task}.
+          {t('modelLibrary.empty', { task: t(`modelLibrary.tasks.${task}`) })}
         </div>
       ) : (
         <div className="card overflow-hidden p-0">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">Model ID</th>
-                <th className="px-4 py-2 text-left font-medium">Name</th>
-                <th className="px-4 py-2 text-center font-medium">Enabled</th>
-                <th className="px-4 py-2 text-left font-medium">Custom params</th>
+                <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.modelId')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-center font-medium">{t('modelLibrary.enabled')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.customParams')}</th>
               </tr>
             </thead>
             <tbody>
@@ -124,7 +130,7 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
                     {row.custom_params ? (
                       JSON.stringify(row.custom_params)
                     ) : (
-                      <span className="text-ink-400">(defaults)</span>
+                      <span className="text-ink-400">{t('modelLibrary.defaults')}</span>
                     )}
                   </td>
                 </tr>

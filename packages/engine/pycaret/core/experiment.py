@@ -532,7 +532,7 @@ class Experiment(BaseEstimator):
         import pandas as _pd
         from sklearn.compose import ColumnTransformer
         from sklearn.impute import SimpleImputer
-        from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
+        from sklearn.model_selection import train_test_split
         from sklearn.pipeline import Pipeline as SkPipeline
         from sklearn.preprocessing import LabelEncoder, OrdinalEncoder
 
@@ -754,11 +754,9 @@ class Experiment(BaseEstimator):
             # the same column drop to new data.
             preprocess_pipeline.steps.append(("feature_selection", feature_selector))
 
-        # Fold generator.
-        if is_clf:
-            fold_generator = StratifiedKFold(n_splits=self.fold, shuffle=True, random_state=seed)
-        else:
-            fold_generator = KFold(n_splits=self.fold, shuffle=True, random_state=seed)
+        # Fold generator. Shared with per-call `fold=<int>` overrides so both
+        # build the same splitter.
+        fold_generator = self._build_supervised_fold_generator(self.fold)
 
         # Model registry via thin proxy — skips legacy.
         proxy = _ModelRegistryContext(
@@ -1032,11 +1030,9 @@ class Experiment(BaseEstimator):
         import numpy as np
         import pandas as pd
         from sktime.forecasting.base import ForecastingHorizon
-        from sktime.forecasting.compose import ForecastingPipeline, TransformedTargetForecaster
         from sktime.forecasting.model_selection import (
             temporal_train_test_split,
         )
-        from sktime.forecasting.naive import NaiveForecaster
 
         seed = self.session_id if self.session_id is not None else 0
 
@@ -1145,16 +1141,7 @@ class Experiment(BaseEstimator):
 
         # ---- minimal ForecastingPipeline (placeholder model swapped out
         # by drained verbs via _add_model_to_pipeline)
-        preprocess_pipeline = ForecastingPipeline(
-            steps=[
-                (
-                    "forecaster",
-                    TransformedTargetForecaster(
-                        steps=[("model", NaiveForecaster())],
-                    ),
-                )
-            ]
-        )
+        preprocess_pipeline = self._build_ts_preprocess_pipeline(exogenous_present=X is not None)
 
         self._fit_state = {
             # User-facing accessors.
@@ -1200,6 +1187,44 @@ class Experiment(BaseEstimator):
                 f"n_models={len(model_registry)})"
             ),
         )
+
+    def _build_ts_preprocess_pipeline(self, *, exogenous_present: bool) -> Any:
+        """The forecasting pipeline every TS verb swaps its model into.
+
+        Optional user transformers (``exogenous_preprocessing`` /
+        ``target_preprocessing`` on ``TimeSeriesExperiment``) become sktime
+        ``TabularToSeriesAdaptor`` steps: the exogenous one runs on ``X``
+        with column names (pandas in / out), the target one inside the
+        ``TransformedTargetForecaster`` so forecasts are inverse-transformed.
+        """
+        from sklearn.base import clone
+        from sktime.forecasting.compose import ForecastingPipeline, TransformedTargetForecaster
+        from sktime.forecasting.naive import NaiveForecaster
+        from sktime.transformations.series.adapt import TabularToSeriesAdaptor
+
+        exogenous = getattr(self, "exogenous_preprocessing", None)
+        target = getattr(self, "target_preprocessing", None)
+        if exogenous is not None and not exogenous_present:
+            raise ConfigurationError(
+                "exogenous_preprocessing was given but the data has no exogenous "
+                "columns besides the target."
+            )
+        if target is not None and not hasattr(target, "inverse_transform"):
+            raise ConfigurationError(
+                "target_preprocessing must implement inverse_transform so forecasts "
+                "can be returned on the original scale."
+            )
+        target_steps: list[tuple[str, Any]] = []
+        if target is not None:
+            target_steps.append(("target", TabularToSeriesAdaptor(clone(target))))
+        target_steps.append(("model", NaiveForecaster()))
+        steps: list[tuple[str, Any]] = []
+        if exogenous is not None:
+            steps.append(
+                ("exogenous", TabularToSeriesAdaptor(clone(exogenous), input_type="pandas"))
+            )
+        steps.append(("forecaster", TransformedTargetForecaster(steps=target_steps)))
+        return ForecastingPipeline(steps=steps)
 
     @staticmethod
     def _auto_detect_seasonality(y: Any) -> tuple[bool, int, list]:
@@ -1307,6 +1332,69 @@ class Experiment(BaseEstimator):
             step_length=step_length,
             fh=fh,
         )
+
+    def _build_supervised_fold_generator(self, n_splits: int) -> BaseCrossValidator:
+        """Shuffled k-fold seeded with ``session_id``: stratified for classification.
+
+        Setup and per-call ``fold=<int>`` overrides both build their splitter
+        here, so an override differs from the setup splitter only in its fold
+        count.
+        """
+        from sklearn.model_selection import KFold, StratifiedKFold
+
+        seed = self.session_id if self.session_id is not None else 0
+        if self.task == TaskType.CLASSIFICATION:
+            return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        return KFold(n_splits=n_splits, shuffle=True, random_state=seed)
+
+    def _resolve_cv(self, fold: Any | None) -> Any:
+        """Turn a verb's ``fold`` argument into the CV splitter it should use.
+
+        Every CV-running verb resolves ``fold`` here, so an int means the same
+        thing everywhere: the experiment's own fold strategy with that many
+        folds.
+
+        Parameters
+        ----------
+        fold : int, cross-validator or None
+            ``None`` reuses the splitter built at setup. An int (at least 2)
+            builds a splitter the way setup does, only with that many folds:
+            stratified k-fold for classification, k-fold for regression, the
+            sktime window splitter for time series. An object with ``.split``
+            is used as-is.
+
+        Returns
+        -------
+        Any
+            A splitter exposing ``.split``.
+
+        Raises
+        ------
+        ConfigurationError
+            If ``fold`` is an int below 2, a bool, or neither an int nor a
+            splitter.
+        """
+        if fold is None:
+            return self._fit_state["fold_generator"]
+        if hasattr(fold, "split"):
+            return fold
+        if isinstance(fold, bool) or not isinstance(fold, int):
+            raise ConfigurationError(
+                f"fold must be an int, a cross-validator with .split, or None; got {fold!r}."
+            )
+        if fold < 2:
+            raise ConfigurationError(f"fold must be at least 2, got {fold}.")
+        if self.task == TaskType.TIME_SERIES:
+            # A custom splitter passed as `fold_strategy` carries its own fold
+            # count, so an int override falls back to the default strategy.
+            strategy = self.fold_strategy if isinstance(self.fold_strategy, str) else "expanding"
+            return self._build_ts_fold_generator(
+                y_train=self._fit_state["y_train"],
+                fh=self._fit_state["fh"],
+                fold=fold,
+                fold_strategy=strategy,
+            )
+        return self._build_supervised_fold_generator(fold)
 
     # ------------------------------------------------------- task-agnostic verbs
 
@@ -1420,7 +1508,7 @@ class Experiment(BaseEstimator):
         # ---- CV (optional) + collect the metrics DataFrame
         metrics_df = None
         if cross_validation:
-            cv = fold if fold is not None else self._fit_state["fold_generator"]
+            cv = self._resolve_cv(fold)
             metrics_df = self._cross_validate_supervised(
                 model=model, X=X_train, y=y_train, cv=cv, round_=round
             )

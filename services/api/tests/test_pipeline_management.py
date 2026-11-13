@@ -224,20 +224,20 @@ def test_template_use_rules(client):
     )
     # foreign workspace: the template is not visible there
     assert client.get(f"/api/v1/workspaces/{ws2}/pipeline-templates", headers=headers).json() == []
-    # unsupported task override
+    # a time_series override is validated like any time_series pipeline: it
+    # needs the series to forecast as its target
     r = client.post(
         url, json={"project_id": pid, "name": "c", "task": "time_series"}, headers=headers
     )
-    assert r.status_code == 400
+    assert r.status_code == 422, r.text
 
 
 def test_template_payload_validation(client):
     headers, ws_id, _pid, _did = _setup(client)
     url = f"/api/v1/workspaces/{ws_id}/pipeline-templates"
     base = {"name": "t", "task": "classification", "steps": [], "model_selection": {}}
-    assert (
-        client.post(url, json={**base, "task": "time_series"}, headers=headers).status_code == 400
-    )
+    ts = {**base, "name": "ts", "task": "time_series"}
+    assert client.post(url, json=ts, headers=headers).status_code == 201
     assert client.post(url, json={**base, "task": "bogus"}, headers=headers).status_code == 400
     assert client.post(url, json={**base, "name": "x" * 129}, headers=headers).status_code == 422
     assert client.post(url, json={**base, "name": ""}, headers=headers).status_code == 422

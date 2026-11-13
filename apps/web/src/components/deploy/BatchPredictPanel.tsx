@@ -11,7 +11,9 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Check,
@@ -30,17 +32,16 @@ import {
 import { errorMessage } from '@/api/client';
 import { batchPredictionsApi, pipelinesApi } from '@/api/endpoints';
 import type { BatchJob, BatchJobStatus } from '@/api/types';
-import { formatDateTime } from '@/components/monitoring/monitoring.helpers';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 import {
   BATCH_ACCEPT,
   STATUS_LABEL,
   columnIssues,
   describeJobError,
-  formatBytes,
   hasLiveJob,
   isPermanentPollError,
   MAX_POLL_FAILURES,
@@ -77,6 +78,7 @@ export function BatchPredictPanel({
   pipelineId,
   pollMs = 1500,
 }: BatchPredictPanelProps) {
+  const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [ignoreExtra, setIgnoreExtra] = useState(false);
@@ -109,7 +111,7 @@ export function BatchPredictPanel({
   // Polls back off on failure and stop after MAX_POLL_FAILURES (or at once on a 4xx);
   // the user gets an error with a Retry button instead of an endless request loop.
   const jobPoll = usePollFailures();
-  const job = useQuery({
+  const job = useQuery<BatchJob>({
     queryKey: ['batch-job', jobId],
     queryFn: jobPoll.track(() => batchPredictionsApi.get(jobId!)),
     enabled: !!jobId,
@@ -121,7 +123,7 @@ export function BatchPredictPanel({
   });
 
   const listPoll = usePollFailures();
-  const recent = useQuery({
+  const recent = useQuery<BatchJob[]>({
     queryKey: listKey,
     queryFn: listPoll.track(() => batchPredictionsApi.list(deploymentId, 10)),
     enabled: !!deploymentId,
@@ -149,9 +151,7 @@ export function BatchPredictPanel({
     if (!f) return;
     if (!isSupportedBatchFile(f.name)) {
       setFile(null);
-      setFileError(
-        `"${f.name}" is not a supported file. Upload a .csv, .xlsx (Excel) or .parquet file.`,
-      );
+      setFileError(t('batchPredict.unsupportedFile', { name: f.name }));
       return;
     }
     setFileError(null);
@@ -185,13 +185,8 @@ export function BatchPredictPanel({
       header={
         <>
           <FileSpreadsheet className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>Batch predict</span>
-          <InfoTooltip label="About batch predictions">
-            Upload a file with one row per record you want a prediction for. The model reads the
-            columns it was trained on and adds its predictions as new columns. You get the same
-            file back, in the same format, ready to download. Files are processed in the
-            background, so you can leave this page and come back to them under Recent jobs.
-          </InfoTooltip>
+          <span>{t('batchPredict.title')}</span>
+          <InfoTooltip label={t('batchPredict.aboutAria')}>{t('batchPredict.about')}</InfoTooltip>
         </>
       }
     >
@@ -201,8 +196,7 @@ export function BatchPredictPanel({
         {!active && (
           <p className="flex items-start gap-2 rounded-lg bg-warn-50 px-3 py-2 text-[13px] text-warn-600 dark:bg-warn-500/15 dark:text-warn-500">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            This deployment is not active, so it cannot run predictions. Reactivate it to upload a
-            file.
+            {t('batchPredict.inactive')}
           </p>
         )}
 
@@ -216,25 +210,25 @@ export function BatchPredictPanel({
             onClear={() => setFile(null)}
             onStart={() => start()}
             pipelineId={pipelineId}
-            error={fileError ?? (upload.error ? uploadErrorMessage(upload.error) : null)}
+            error={fileError ?? (upload.error ? uploadErrorMessage(t, upload.error) : null)}
           />
         )}
 
         {stage === 'uploading' && (
           <Progress
-            label={`Uploading ${file?.name ?? 'file'}`}
+            label={t('batchPredict.uploading', { name: file?.name ?? t('batchPredict.fileFallback') })}
             fraction={uploadFraction ?? 0}
           />
         )}
 
         {jobId && !current && job.isLoading && (
-          <p className="text-[13px] text-ink-500">Loading job status...</p>
+          <p className="text-[13px] text-ink-500">{t('batchPredict.loadingJob')}</p>
         )}
         {jobId && job.error && (
           <PollError
             error={job.error}
             stopped={jobPoll.stopped}
-            what="this job's status"
+            what={t('batchPredict.whatJob')}
             onRetry={() => {
               jobPoll.reset();
               void job.refetch();
@@ -246,10 +240,13 @@ export function BatchPredictPanel({
           !jobPoll.stopped &&
           (current.status === 'queued' || current.status === 'running') && (
           <div className="space-y-2">
-            <Progress label={`${STATUS_LABEL[current.status]}: ${current.input_filename ?? 'file'}`} />
-            <p className="text-[12px] text-ink-500">
-              You can leave this page; the job keeps running and stays under Recent jobs.
-            </p>
+            <Progress
+              label={t('batchPredict.jobProgress', {
+                status: t(STATUS_LABEL[current.status]),
+                name: current.input_filename ?? t('batchPredict.fileFallback'),
+              })}
+            />
+            <p className="text-[12px] text-ink-500">{t('batchPredict.canLeave')}</p>
           </div>
         )}
 
@@ -291,6 +288,7 @@ export function BatchPredictPanel({
 type Stage = 'pick' | 'uploading' | BatchJobStatus;
 
 function Steps({ stage }: { stage: Stage }) {
+  const { t } = useTranslation('deploy');
   const idx =
     stage === 'pick' || stage === 'uploading'
       ? 0
@@ -298,9 +296,16 @@ function Steps({ stage }: { stage: Stage }) {
         ? 1
         : 2;
   const failed = stage === 'failed';
-  const steps = ['Upload file', 'Predict', 'Download'];
+  const steps = [
+    t('batchPredict.steps.upload'),
+    t('batchPredict.steps.predict'),
+    t('batchPredict.steps.download'),
+  ];
   return (
-    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]" aria-label="Progress">
+    <ol
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]"
+      aria-label={t('batchPredict.stepsAria')}
+    >
       {steps.map((label, i) => {
         const isFailedStep = failed && i === 1;
         const done = !isFailedStep && (i < idx || (stage === 'succeeded' && i === 2));
@@ -370,6 +375,7 @@ function PickStep({
   pipelineId?: string | null;
   error: string | null;
 }) {
+  const { t } = useTranslation('deploy');
   const inputId = useId();
   const ignoreId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -401,16 +407,20 @@ function PickStep({
       >
         <FileUp className="h-5 w-5 text-accent-600 dark:text-accent-400" aria-hidden />
         <span className="text-[13px] font-medium text-ink-900 dark:text-ink-50">
-          Drop a file here or <span className="text-accent-600 dark:text-accent-400">browse</span>
+          <Trans
+            t={t}
+            i18nKey="batchPredict.drop"
+            components={{ browse: <span className="text-accent-600 dark:text-accent-400" /> }}
+          />
         </span>
-        <span className="text-[12px] text-ink-500">CSV, Excel (.xlsx) or Parquet</span>
+        <span className="text-[12px] text-ink-500">{t('batchPredict.formats')}</span>
         <input
           ref={inputRef}
           id={inputId}
           type="file"
           accept={BATCH_ACCEPT}
           disabled={disabled}
-          aria-label="File to predict"
+          aria-label={t('batchPredict.fileAria')}
           className="sr-only"
           onChange={(e) => {
             onPick(e.target.files?.[0]);
@@ -430,7 +440,7 @@ function PickStep({
           <button
             type="button"
             onClick={onClear}
-            aria-label="Remove file"
+            aria-label={t('batchPredict.removeFile')}
             className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -453,14 +463,14 @@ function PickStep({
           checked={ignoreExtra}
           onChange={onIgnoreExtra}
           disabled={disabled}
-          aria-label="Ignore extra columns"
+          aria-label={t('batchPredict.ignoreExtra')}
           aria-describedby={ignoreId}
           className="mt-0.5"
         />
         <div className="text-[13px]">
-          <span className="text-ink-800 dark:text-ink-100">Ignore extra columns</span>
+          <span className="text-ink-800 dark:text-ink-100">{t('batchPredict.ignoreExtra')}</span>
           <p id={ignoreId} className="text-[12px] text-ink-500">
-            Columns the model does not use are kept in the result file but not sent to the model.
+            {t('batchPredict.ignoreExtraHint')}
           </p>
         </div>
       </div>
@@ -469,7 +479,7 @@ function PickStep({
 
       <div className="flex justify-end">
         <Button variant="primary" icon={Play} disabled={!file || disabled} onClick={onStart}>
-          Run batch prediction
+          {t('batchPredict.run')}
         </Button>
       </div>
     </div>
@@ -477,6 +487,7 @@ function PickStep({
 }
 
 function ExpectedColumns({ pipelineId }: { pipelineId: string }) {
+  const { t } = useTranslation('deploy');
   const [showAll, setShowAll] = useState(false);
   const schema = useQuery({
     queryKey: ['pipelines', pipelineId, 'input-schema'],
@@ -502,10 +513,10 @@ function ExpectedColumns({ pipelineId }: { pipelineId: string }) {
     <div className="space-y-2 rounded-lg bg-ink-50 px-3 py-2.5 dark:bg-ink-800/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[12px] font-medium text-ink-700 dark:text-ink-200">
-          Your file needs these {cols.length} columns
+          {t('batchPredict.needsColumns', { count: cols.length })}
         </span>
         <Button variant="ghost" icon={Download} onClick={downloadTemplate} className="!px-2 !py-1 text-[12px]">
-          Template CSV
+          {t('batchPredict.template')}
         </Button>
       </div>
       <ColumnChips columns={shown} />
@@ -515,7 +526,7 @@ function ExpectedColumns({ pipelineId }: { pipelineId: string }) {
           onClick={() => setShowAll((v) => !v)}
           className="text-[12px] text-accent-600 hover:underline dark:text-accent-400"
         >
-          {showAll ? 'Show fewer' : `Show all ${cols.length}`}
+          {showAll ? t('batchPredict.showFewer') : t('batchPredict.showAll', { n: cols.length })}
         </button>
       )}
     </div>
@@ -571,6 +582,7 @@ function Progress({ label, fraction }: { label: string; fraction?: number }) {
 // ─────────────────────────────────────────────────────────── 3. result
 
 function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
+  const { t } = useTranslation('deploy');
   const download = useMutation({
     mutationFn: () => batchPredictionsApi.download(job.id, resultFilename(job)),
   });
@@ -581,8 +593,8 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-ink-900 dark:text-ink-50">
             {job.n_rows != null
-              ? `${job.n_rows.toLocaleString()} ${job.n_rows === 1 ? 'row' : 'rows'} predicted`
-              : 'Predictions ready'}
+              ? t('batchPredict.rowsPredicted', { count: job.n_rows, formatted: formatInteger(job.n_rows) })
+              : t('batchPredict.ready')}
           </p>
           <p className="truncate text-[12px] text-ink-600 dark:text-ink-300" title={resultFilename(job)}>
             {resultFilename(job)}
@@ -594,7 +606,7 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
           disabled={download.isPending}
           onClick={() => download.mutate()}
         >
-          {download.isPending ? 'Downloading...' : 'Download result'}
+          {download.isPending ? t('batchPredict.downloading') : t('batchPredict.downloadResult')}
         </Button>
       </div>
       {download.error && (
@@ -605,7 +617,7 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
       <Warnings warnings={job.warnings} />
       <div className="flex justify-end">
         <Button variant="secondary" icon={RotateCcw} onClick={onReset}>
-          Predict another file
+          {t('batchPredict.another')}
         </Button>
       </div>
     </div>
@@ -640,6 +652,7 @@ function FailedStep({
   onRetryIgnoringExtra: () => void;
   onReset: () => void;
 }) {
+  const { t } = useTranslation('deploy');
   const issues = columnIssues(job);
   const onlyExtra = !!issues && issues.missing.length === 0 && issues.extra.length > 0;
   return (
@@ -647,15 +660,19 @@ function FailedStep({
       <div className="rounded-lg border border-danger-500/30 bg-danger-50 px-3 py-2.5 dark:bg-danger-500/10">
         <p className="flex items-center gap-2 text-[13px] font-medium text-danger-600 dark:text-danger-500">
           <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
-          {issues ? "The file's columns do not match the model" : 'The batch prediction failed'}
+          {issues ? t('batchPredict.columnsMismatch') : t('batchPredict.failed')}
         </p>
         {issues ? (
           <div className="mt-2.5 space-y-3">
             {issues.missing.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[12.5px] text-ink-800 dark:text-ink-100">
-                  <span className="font-medium">Missing columns ({issues.missing.length}).</span>{' '}
-                  Add these to your file:
+                  <Trans
+                    t={t}
+                    i18nKey="batchPredict.missingColumns"
+                    values={{ n: issues.missing.length }}
+                    components={{ b: <span className="font-medium" /> }}
+                  />
                 </p>
                 <ColumnChips columns={issues.missing} tone="danger" />
               </div>
@@ -663,9 +680,12 @@ function FailedStep({
             {issues.extra.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[12.5px] text-ink-800 dark:text-ink-100">
-                  <span className="font-medium">Extra columns ({issues.extra.length}).</span>{' '}
-                  The model does not use these. Remove them, or upload the file again with
-                  "Ignore extra columns" turned on:
+                  <Trans
+                    t={t}
+                    i18nKey="batchPredict.extraColumns"
+                    values={{ n: issues.extra.length }}
+                    components={{ b: <span className="font-medium" /> }}
+                  />
                 </p>
                 <ColumnChips columns={issues.extra} tone="warn" />
               </div>
@@ -679,11 +699,11 @@ function FailedStep({
       <div className="flex flex-wrap justify-end gap-2">
         {onlyExtra && canRetryIgnoringExtra && (
           <Button variant="primary" icon={Play} onClick={onRetryIgnoringExtra}>
-            Run again ignoring extra columns
+            {t('batchPredict.runIgnoring')}
           </Button>
         )}
         <Button variant="secondary" icon={RotateCcw} onClick={onReset}>
-          Upload another file
+          {t('batchPredict.uploadAnother')}
         </Button>
       </div>
     </div>
@@ -691,7 +711,8 @@ function FailedStep({
 }
 
 function JobErrorBody({ job }: { job: BatchJob }) {
-  const { summary, detail } = describeJobError(job);
+  const { t } = useTranslation('deploy');
+  const { summary, detail } = describeJobError(t, job);
   return (
     <div className="mt-1.5 space-y-1.5">
       <p className="break-words text-[12.5px] text-ink-700 dark:text-ink-200">{summary}</p>
@@ -699,7 +720,7 @@ function JobErrorBody({ job }: { job: BatchJob }) {
         <details className="group text-[12px] text-ink-600 dark:text-ink-300">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-ink-500 hover:text-ink-800 dark:hover:text-ink-100 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
-            Technical details
+            {t('batchPredict.technicalDetails')}
           </summary>
           <p className="mt-1 break-words font-mono text-[11.5px]">{detail}</p>
         </details>
@@ -750,6 +771,7 @@ function PollError({
   what: string;
   onRetry: () => void;
 }) {
+  const { t } = useTranslation('deploy');
   return (
     <div
       role="alert"
@@ -758,12 +780,12 @@ function PollError({
       <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 break-words">
         {stopped
-          ? `Could not load ${what}: ${errorMessage(error)}`
-          : `Could not load ${what} (${errorMessage(error)}). Trying again...`}
+          ? t('batchPredict.pollStopped', { what, error: errorMessage(error) })
+          : t('batchPredict.pollRetrying', { what, error: errorMessage(error) })}
       </span>
       {stopped && (
         <Button variant="secondary" icon={RotateCcw} onClick={onRetry} className="!px-2 !py-1 text-[12px]">
-          Retry
+          {t('actions.retry', { ns: 'common' })}
         </Button>
       )}
     </div>
@@ -772,8 +794,8 @@ function PollError({
 
 // ─────────────────────────────────────────────────────────── recent jobs
 
-function failureReason(j: BatchJob): string {
-  return columnIssues(j) ? "The file's columns do not match the model" : describeJobError(j).summary;
+function failureReason(t: TFunction<'deploy'>, j: BatchJob): string {
+  return columnIssues(j) ? t('batchPredict.columnsMismatch') : describeJobError(t, j).summary;
 }
 
 function RecentJobs({
@@ -793,20 +815,23 @@ function RecentJobs({
   activeId: string | null;
   onView: (job: BatchJob) => void;
 }) {
+  const { t } = useTranslation('deploy');
   const download = useMutation({
     mutationFn: (j: BatchJob) => batchPredictionsApi.download(j.id, resultFilename(j)),
   });
   if (loading) return null;
   return (
     <section className="space-y-2 border-t border-[#f1f1f3] pt-3 dark:border-ink-800">
-      <h3 className="text-[12px] font-medium uppercase tracking-wider text-ink-500">Recent jobs</h3>
+      <h3 className="text-[12px] font-medium uppercase tracking-wider text-ink-500">
+        {t('batchPredict.recentTitle')}
+      </h3>
       {error ? (
-        <PollError error={error} stopped={stopped} what="recent jobs" onRetry={onRetry} />
+        <PollError error={error} stopped={stopped} what={t('batchPredict.whatRecent')} onRetry={onRetry} />
       ) : null}
       {jobs.length === 0 ? (
-        error ? null : <p className="text-[12.5px] text-ink-500">No batch predictions yet.</p>
+        error ? null : <p className="text-[12.5px] text-ink-500">{t('batchPredict.recentEmpty')}</p>
       ) : (
-        <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label="Recent batch jobs">
+        <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label={t('batchPredict.recentAria')}>
           {jobs.map((j) => (
             <li
               key={j.id}
@@ -818,20 +843,25 @@ function RecentJobs({
                     className="truncate text-[13px] text-ink-900 dark:text-ink-50"
                     title={j.input_filename ?? undefined}
                   >
-                    {j.input_filename ?? 'Untitled file'}
+                    {j.input_filename ?? t('batchPredict.untitled')}
                   </span>
-                  <span className={`${STATUS_PILL[j.status]} shrink-0`}>{STATUS_LABEL[j.status]}</span>
+                  <span className={`${STATUS_PILL[j.status]} shrink-0`}>{t(STATUS_LABEL[j.status])}</span>
                 </div>
                 <p className="text-[11.5px] text-ink-500">
-                  {formatDateTime(j.created_at)}
-                  {j.n_rows != null && ` · ${j.n_rows.toLocaleString()} rows`}
+                  {j.n_rows != null
+                    ? t('batchPredict.recentRows', {
+                        date: formatDateTime(j.created_at),
+                        count: j.n_rows,
+                        formatted: formatInteger(j.n_rows),
+                      })
+                    : formatDateTime(j.created_at)}
                 </p>
                 {j.status === 'failed' && (
                   <p
                     className="truncate text-[11.5px] text-danger-600 dark:text-danger-500"
-                    title={failureReason(j)}
+                    title={failureReason(t, j)}
                   >
-                    {failureReason(j)}
+                    {failureReason(t, j)}
                   </p>
                 )}
               </div>
@@ -839,7 +869,9 @@ function RecentJobs({
                 <Button
                   variant="ghost"
                   icon={Download}
-                  aria-label={`Download predictions for ${j.input_filename ?? 'file'}`}
+                  aria-label={t('batchPredict.downloadAria', {
+                    name: j.input_filename ?? t('batchPredict.fileFallback'),
+                  })}
                   disabled={download.isPending}
                   onClick={() => download.mutate(j)}
                   className="!px-2 !py-1"
@@ -848,7 +880,9 @@ function RecentJobs({
                 <Button
                   variant="ghost"
                   icon={Eye}
-                  aria-label={`View job for ${j.input_filename ?? 'file'}`}
+                  aria-label={t('batchPredict.viewAria', {
+                    name: j.input_filename ?? t('batchPredict.fileFallback'),
+                  })}
                   onClick={() => onView(j)}
                   className="!px-2 !py-1"
                 />

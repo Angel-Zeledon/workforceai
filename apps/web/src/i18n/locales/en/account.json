@@ -1,0 +1,49 @@
+{
+  "title": "Account",
+  "subtitle": "Profile, password, theme, language, API keys and your data.",
+  "profile": {
+    "header": "Profile",
+    "displayName": "Display name",
+    "save": "Save profile"
+  },
+  "password": {
+    "header": "Password",
+    "current": "Current password",
+    "new": "New password (min. 10 characters)",
+    "confirm": "Confirm new password",
+    "mismatch": "Passwords do not match.",
+    "signsOutOthers": "Changing your password signs you out of your other devices.",
+    "submit": "Change password",
+    "changed": "Password changed."
+  },
+  "language": {
+    "header": "Language",
+    "hint": "Applies to this browser. Legal documents stay in English."
+  },
+  "notifications": {
+    "header": "Notifications",
+    "emailDisabled": "Email is not set up on this server, so these preferences have no effect yet.",
+    "runFailed": "Run failed",
+    "runFailedHint": "Email me when one of my runs fails.",
+    "runFinished": "Run finished",
+    "runFinishedHint": "Email me when one of my runs completes successfully.",
+    "driftAlert": "Drift alert",
+    "driftAlertHint": "Email me when a deployment I created drifts."
+  },
+  "apiKeys": {
+    "header": "API keys",
+    "manage": "Manage API keys"
+  },
+  "data": {
+    "header": "Your data",
+    "exportBody": "Download a JSON file with your profile, workspace memberships and the metadata of your datasets, experiments and runs. Raw files are not included.",
+    "export": "Download my data",
+    "deleteBody": "Permanently delete your account. Workspaces where you are the only member are deleted with it.",
+    "delete": "Delete my account",
+    "dialogTitle": "Delete your account?",
+    "dialogBody": "This cannot be undone. You will be signed out everywhere.",
+    "confirmDelete": "Delete account",
+    "typeToConfirm": "Type {{email}} to confirm",
+    "yourEmail": "your email"
+  }
+}

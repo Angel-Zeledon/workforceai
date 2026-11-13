@@ -364,10 +364,13 @@ def create_ensemble_trial(
     user_id: str | None = None,
 ) -> Trial:
     """Persist the queued ensemble Trial + its Job, then submit the Job."""
+    from pycaret_server.billing.plans import check_trial_dispatch
     from pycaret_server.config import get_settings
 
     snapshot = dict(run.snapshot or {})
     workspace_id = members[0].workspace_id
+    setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
+    check_trial_dispatch(db, workspace_id, requested=1, use_gpu=bool(setup_params.get("use_gpu")))
     trial = Trial(
         run_id=run.id,
         experiment_id=run.experiment_id,
@@ -384,7 +387,6 @@ def create_ensemble_trial(
     db.add(trial)
     db.flush()  # assigns trial.id; trial + job commit together below
 
-    setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
     queue = "gpu" if setup_params.get("use_gpu") else "default"
     job = Job(
         kind="ensemble",
@@ -488,8 +490,10 @@ def execute_ensemble_job(job_id: str) -> None:
     """
     from pycaret_server.runs.orchestrator import (
         _cv_mean_metrics,
+        _discard_artifact,
         _duration_ms,
         _extract_params,
+        _finish_trial_if_active,
         _fire_run_event,
         _fit_experiment_from_payload,
     )
@@ -559,26 +563,38 @@ def execute_ensemble_job(job_id: str) -> None:
             finished = datetime.now(UTC)
             # Same rule as the member trials, so the leaderboard compares
             # like with like.
-            trial.metrics = _cv_mean_metrics(getattr(result, "metrics", None))
-            trial.stored_path = uri
-            trial.sha256 = hashlib.sha256(blob).hexdigest()
-            trial.size_bytes = len(blob)
-            trial.params = {**dict(trial.params or {}), **_extract_params(pipeline)}
-            trial.status = "succeeded"
-            trial.error = None
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run.id, "trial.succeeded")
+            if _finish_trial_if_active(
+                session,
+                trial.id,
+                {
+                    "metrics": _cv_mean_metrics(getattr(result, "metrics", None)),
+                    "stored_path": uri,
+                    "sha256": hashlib.sha256(blob).hexdigest(),
+                    "size_bytes": len(blob),
+                    "params": {**dict(trial.params or {}), **_extract_params(pipeline)},
+                    "status": "succeeded",
+                    "error": None,
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run.id, "trial.succeeded")
+            else:
+                _discard_artifact(uri)  # cancelled while it was being built
         except Exception as exc:  # noqa: BLE001
             _log.exception("ensemble job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            trial.status = "failed"
-            trial.error = f"{type(exc).__name__}: {exc}"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run.id, "trial.failed")
+            if _finish_trial_if_active(
+                session,
+                trial.id,
+                {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run.id, "trial.failed")
     finally:
         session.close()

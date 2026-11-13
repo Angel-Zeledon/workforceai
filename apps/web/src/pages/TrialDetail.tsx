@@ -28,6 +28,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import type { TFunction } from 'i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import Plot from 'react-plotly.js';
 import {
   describeApi,
@@ -54,32 +56,17 @@ import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { resolveTheme, useUIPrefs } from '@/state/uiPrefs';
+import {
+  EMPTY_VALUE,
+  formatBytes,
+  formatDateTime,
+  formatFixed,
+  formatInteger,
+  formatNumber,
+} from '@/i18n/format';
+import { plotTitleKey } from './plotTitles';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
-
-const PLOT_TITLES: Record<string, string> = {
-  confusion_matrix: 'Confusion matrix',
-  roc_curve: 'ROC curve',
-  pr_curve: 'Precision–Recall',
-  calibration_curve: 'Calibration',
-  threshold_curve: 'Threshold sweep',
-  lift_curve: 'Lift',
-  gain_curve: 'Gain',
-  class_distribution: 'Class distribution',
-  feature_importance: 'Feature importance',
-  permutation_importance: 'Permutation importance',
-  residuals: 'Residuals vs. predicted',
-  residuals_distribution: 'Residuals distribution',
-  prediction_error: 'Predicted vs. actual',
-  learning_curve: 'Learning curve',
-  cluster_distribution: 'Cluster sizes',
-  elbow_curve: 'Elbow curve',
-  silhouette_curve: 'Silhouette score',
-  silhouette_plot: 'Silhouette per cluster',
-  embedding_2d: '2-D embedding',
-  score_distribution: 'Anomaly score distribution',
-  anomaly_map: 'Anomaly map',
-};
 
 type Tab =
   | 'overview'
@@ -127,39 +114,33 @@ const PLOT_CATEGORIES: Record<string, Record<PlotCategory, string[]>> = {
   },
 };
 
-const CATEGORY_LABEL: Record<PlotCategory, string> = {
-  diagnostics: 'Diagnostics',
-  explainability: 'Explainability',
-  curves: 'Curves',
-  raw: 'Raw',
-};
+const CATEGORY_LABEL = {
+  diagnostics: 'plotCategories.diagnostics',
+  explainability: 'plotCategories.explainability',
+  curves: 'plotCategories.curves',
+  raw: 'plotCategories.raw',
+} as const satisfies Record<PlotCategory, string>;
 
 // Snapshot keys we want to surface on the Overview page, in display
 // order. Anything else stays under the Artifact tab's "raw snapshot"
 // dump (which we keep terse — most users don't need the long tail).
-const SNAPSHOT_FIELDS: { key: string; label: string }[] = [
-  { key: 'task', label: 'Task' },
-  { key: 'target', label: 'Target' },
-  { key: 'sklearn_dataset', label: 'Dataset (sklearn)' },
-  { key: 'data_source_id', label: 'Dataset' },
-  { key: 'plan', label: 'Plan' },
-  { key: 'train_size', label: 'Train size' },
-  { key: 'fold', label: 'CV folds' },
-  { key: 'session_id', label: 'Seed' },
-];
+const SNAPSHOT_FIELDS = [
+  { key: 'task', label: 'trialDetail.context.task' },
+  { key: 'target', label: 'trialDetail.context.target' },
+  { key: 'sklearn_dataset', label: 'trialDetail.context.sklearnDataset' },
+  { key: 'data_source_id', label: 'trialDetail.context.dataset' },
+  { key: 'plan', label: 'trialDetail.context.plan' },
+  { key: 'train_size', label: 'trialDetail.context.trainSize' },
+  { key: 'fold', label: 'trialDetail.context.folds' },
+  { key: 'session_id', label: 'trialDetail.context.seed' },
+] as const satisfies readonly { key: string; label: string }[];
+type SnapshotLabel = (typeof SNAPSHOT_FIELDS)[number]['label'];
 
 // ─────────────────────────────────────────────── helpers
 
-function formatBytes(n: number | null | undefined): string {
-  if (n == null) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(2)} MB`;
-}
-
 function formatMetric(v: unknown): string {
-  if (typeof v === 'number') return v.toFixed(4);
-  if (v == null) return '—';
+  if (typeof v === 'number') return formatFixed(v, 4);
+  if (v == null) return EMPTY_VALUE;
   return String(v);
 }
 
@@ -190,6 +171,7 @@ export function TrialDetail() {
     runId: string;
     trialId: string;
   }>();
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
 
   const trial = useQuery({
@@ -306,34 +288,34 @@ export function TrialDetail() {
   }, [trialsList.data]);
 
   if (trial.isPending) {
-    return <div className="card text-sm text-ink-500">Loading trial…</div>;
+    return <div className="card text-sm text-ink-500">{t('trialDetail.loading')}</div>;
   }
   if (trial.error || !trial.data) {
     return (
       <div className="card text-sm text-danger-600">
-        Could not load trial: {errorMessage(trial.error)}
+        {t('trialDetail.loadError', { error: errorMessage(trial.error) })}
       </div>
     );
   }
 
-  const t = trial.data;
-  const numericMetrics = Object.entries(t.metrics).filter(
+  const td = trial.data;
+  const numericMetrics = Object.entries(td.metrics).filter(
     ([, v]) => typeof v === 'number',
   ) as [string, number][];
   const primaryMetric = numericMetrics[0]?.[0] ?? '';
-  const finalEstimatorParams = Object.entries(t.params ?? {}).sort(([a], [b]) =>
+  const finalEstimatorParams = Object.entries(td.params ?? {}).sort(([a], [b]) =>
     a.localeCompare(b),
   );
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'pipeline', label: 'Pipeline', count: t.pipeline_steps?.length || 0 },
-    { id: 'params', label: 'Hyperparameters', count: finalEstimatorParams.length },
-    { id: 'plots', label: 'Plots', count: t.available_plots?.length || 0 },
-    { id: 'predict', label: 'Predict' },
-    { id: 'validation', label: 'Validation' },
-    { id: 'artifact', label: 'Artifact' },
-    { id: 'deploy', label: 'Deploy & export' },
+    { id: 'overview', label: t('trialDetail.tabs.overview') },
+    { id: 'pipeline', label: t('trialDetail.tabs.pipeline'), count: td.pipeline_steps?.length || 0 },
+    { id: 'params', label: t('trialDetail.tabs.params'), count: finalEstimatorParams.length },
+    { id: 'plots', label: t('trialDetail.tabs.plots'), count: td.available_plots?.length || 0 },
+    { id: 'predict', label: t('trialDetail.tabs.predict') },
+    { id: 'validation', label: t('trialDetail.tabs.validation') },
+    { id: 'artifact', label: t('trialDetail.tabs.artifact') },
+    { id: 'deploy', label: t('runResults.deployTab') },
   ];
 
   return (
@@ -343,40 +325,43 @@ export function TrialDetail() {
         breadcrumb={
           <>
             <BackButton to={`/runs/${runId}`} />
-            <Lineage run={run.data} runId={runId} trialModelId={t.model_id} />
+            <Lineage run={run.data} runId={runId} trialModelId={td.model_id} />
           </>
         }
-        title={friendlyName || t.model_id}
+        title={friendlyName || td.model_id}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
-            <span className={`pill-${t.is_best ? 'success' : 'neutral'} capitalize`}>
-              {rankLabel(t)}
-              {t.is_best && ' · Best'}
+            <span className={`pill-${td.is_best ? 'success' : 'neutral'} capitalize`}>
+              {td.is_best
+                ? t('trialDetail.rankBest', { rank: rankLabel(td, t) })
+                : rankLabel(td, t)}
             </span>
-            {t.kind && t.kind !== 'compare' && (
+            {td.kind && td.kind !== 'compare' && (
               <span
-                className={`${TRIAL_KIND_CHIP[t.kind]} capitalize`}
+                className={`${TRIAL_KIND_CHIP[td.kind]} capitalize`}
                 title={
-                  t.parent_trial_ids && t.parent_trial_ids.length > 0
-                    ? `Built from ${t.parent_trial_ids.length} source trial${t.parent_trial_ids.length === 1 ? '' : 's'}`
-                    : t.kind
+                  td.parent_trial_ids && td.parent_trial_ids.length > 0
+                    ? t('trialDetail.builtFrom', { count: td.parent_trial_ids.length })
+                    : t(`trialKind.${td.kind}`)
                 }
               >
-                {t.kind}
+                {t(`trialKind.${td.kind}`)}
               </span>
             )}
-            {t.fitted_pipeline_id && <span className="pill-accent">Promoted</span>}
-            <span className="font-mono">{t.model_id}</span>
+            {td.fitted_pipeline_id && (
+              <span className="pill-accent">{t('trialDetail.promoted')}</span>
+            )}
+            <span className="font-mono">{td.model_id}</span>
           </span>
         }
         actions={
           <>
-            <ModelCardExportButton trial={t} modelName={friendlyName || t.model_id} />
+            <ModelCardExportButton trial={td} modelName={friendlyName || td.model_id} />
             <button
               type="button"
               className="btn-secondary inline-flex items-center gap-2"
               onClick={() => setLogOpen(true)}
-              title="Live engine event log for this run"
+              title={t('trialDetail.eventLogHint')}
             >
               <svg
                 width="14"
@@ -391,72 +376,70 @@ export function TrialDetail() {
               >
                 <path d="M4 6h16M4 12h16M4 18h10" />
               </svg>
-              Event log
+              {t('eventStream.title')}
             </button>
             <button
               type="button"
               className="btn-secondary"
               onClick={() => setCompareOpen(true)}
               disabled={(trialsList.data?.items?.length ?? 0) <= 1}
-              title="Compare this trial with another candidate"
+              title={t('trialDetail.compareHint')}
             >
-              Compare
+              {t('trialDetail.compare')}
             </button>
             <button
               type="button"
               className="btn-secondary"
               onClick={() => setTuneOpen(true)}
-              disabled={!t.has_artifact || run.data?.status !== 'succeeded'}
-              title="Random-search the estimator hyperparameter space"
+              disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
+              title={t('trialDetail.tuneHint')}
             >
-              Tune
+              {t('trialDetail.tune')}
             </button>
             <button
               type="button"
               className="btn-secondary"
               onClick={() => setEnsembleOpen(true)}
-              disabled={!t.has_artifact || run.data?.status !== 'succeeded'}
-              title="Bag or boost this estimator"
+              disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
+              title={t('trialDetail.ensembleHint')}
             >
-              Ensemble
+              {t('trialDetail.ensemble')}
             </button>
             <button
               type="button"
               className="btn-secondary"
               onClick={() => download.mutate()}
-              disabled={!t.has_artifact || download.isPending}
+              disabled={!td.has_artifact || download.isPending}
               title={
-                !t.has_artifact ? 'No stored pipeline for this trial' : undefined
+                !td.has_artifact ? t('trialDetail.noArtifact') : undefined
               }
             >
-              {download.isPending ? 'Downloading…' : 'Download pipeline'}
+              {download.isPending ? t('trialDetail.downloading') : t('trialDetail.download')}
             </button>
-            {t.fitted_pipeline_id ? (
+            {td.fitted_pipeline_id ? (
               <>
                 <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => {
                     if (
-                      window.confirm(
-                        'Withdraw this promotion? The pipeline row will be removed (only if no deployments reference it).',
-                      )
+                      window.confirm(t('trialDetail.withdrawConfirm'))
                     ) {
                       unpromote.mutate();
                     }
                   }}
                   disabled={unpromote.isPending}
-                  title="Clear the back-link and delete the registry entry"
+                  title={t('trialDetail.withdrawHint')}
                 >
-                  {unpromote.isPending ? 'Withdrawing…' : 'Withdraw'}
+                  {unpromote.isPending ? t('trialDetail.withdrawing') : t('trialDetail.withdraw')}
                 </button>
                 <button
                   type="button"
                   className="btn-primary"
                   disabled
-                  title="Already promoted — open the pipeline page or Withdraw"
+                  title={t('trialDetail.alreadyPromotedHint')}
                 >
-                  Promoted ✓
+                  {t('trialDetail.alreadyPromoted')}
                 </button>
               </>
             ) : (
@@ -464,26 +447,26 @@ export function TrialDetail() {
                 type="button"
                 className="btn-primary"
                 onClick={() => setPromoteOpen(true)}
-                disabled={!t.has_artifact || run.data?.status !== 'succeeded'}
-                title="Creates a Pipeline + a new Model Registry version"
+                disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
+                title={t('trialDetail.promoteHint')}
               >
-                Promote
+                {t('trialDetail.promote')}
               </button>
             )}
           </>
         }
       />
-      {t.parent_trial_ids && t.parent_trial_ids.length > 0 && (
-        <ParentLineage runId={runId} parentTrialIds={t.parent_trial_ids} kind={t.kind} />
+      {td.parent_trial_ids && td.parent_trial_ids.length > 0 && (
+        <ParentLineage runId={runId} parentTrialIds={td.parent_trial_ids} kind={td.kind} />
       )}
       {unpromote.error && (
           <p className="mt-2 text-xs text-danger-600">
-            Withdraw failed: {errorMessage(unpromote.error)}
+            {t('trialDetail.withdrawError', { error: errorMessage(unpromote.error) })}
           </p>
         )}
         {download.error && (
           <p className="mt-2 text-xs text-danger-600">
-            Download failed: {errorMessage(download.error)}
+            {t('trialDetail.downloadError', { error: errorMessage(download.error) })}
           </p>
         )}
 
@@ -505,7 +488,7 @@ export function TrialDetail() {
                 <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
                   {k}
                   {k === primaryMetric && (
-                    <span className="ml-1 text-accent-500" title="Primary metric">
+                    <span className="ml-1 text-accent-500" title={t('trialDetail.primaryMetric')}>
                       ★
                     </span>
                   )}
@@ -514,7 +497,9 @@ export function TrialDetail() {
                   {formatMetric(v)}
                 </div>
                 <div className="mt-0.5 text-[10px] text-ink-400">
-                  {ASCENDING_METRICS.has(k) ? 'lower is better' : 'higher is better'}
+                  {ASCENDING_METRICS.has(k)
+                    ? t('trialDetail.lowerBetter')
+                    : t('trialDetail.higherBetter')}
                 </div>
               </div>
             ))}
@@ -528,7 +513,7 @@ export function TrialDetail() {
           tabs={tabs.map((tt) => ({ value: tt.id, label: tt.label, badge: tt.count }))}
           value={tab}
           onChange={setTab}
-          aria-label="Trial sections"
+          aria-label={t('trialDetail.sectionsAria')}
         />
         <div className="pt-4">
 
@@ -536,61 +521,61 @@ export function TrialDetail() {
           <OverviewTab
             runId={runId}
             trialId={trialId}
-            tree={t.pipeline_tree ?? null}
-            snapshot={t.run_snapshot ?? {}}
-            metrics={t.metrics}
+            tree={td.pipeline_tree ?? null}
+            snapshot={td.run_snapshot ?? {}}
+            metrics={td.metrics}
             bestMetrics={bestMetrics}
-            isBest={t.is_best}
-            notes={t.notes ?? null}
-            fittedPipelineId={t.fitted_pipeline_id ?? null}
-            modelName={friendlyName || t.model_id}
+            isBest={td.is_best}
+            notes={td.notes ?? null}
+            fittedPipelineId={td.fitted_pipeline_id ?? null}
+            modelName={friendlyName || td.model_id}
             run={run.data}
-            kind={t.kind ?? 'compare'}
-            params={t.params ?? {}}
-            parentTrialIds={t.parent_trial_ids ?? []}
+            kind={td.kind ?? 'compare'}
+            params={td.params ?? {}}
+            parentTrialIds={td.parent_trial_ids ?? []}
           />
         )}
-        {tab === 'pipeline' && <PipelineTab steps={t.pipeline_steps ?? []} />}
+        {tab === 'pipeline' && <PipelineTab steps={td.pipeline_steps ?? []} />}
         {tab === 'params' && <ParamsTab entries={finalEstimatorParams} />}
         {tab === 'plots' && (
           <PlotsTab
             runId={runId}
             trialId={trialId}
-            availablePlots={t.available_plots ?? []}
-            task={t.task ?? task ?? null}
+            availablePlots={td.available_plots ?? []}
+            task={td.task ?? task ?? null}
           />
         )}
         {tab === 'predict' && (
           <PredictTab
             runId={runId}
             trialId={trialId}
-            snapshot={t.run_snapshot ?? {}}
-            inputSchema={t.input_schema ?? null}
+            snapshot={td.run_snapshot ?? {}}
+            inputSchema={td.input_schema ?? null}
           />
         )}
         {tab === 'validation' && (
           <ValidationTab
             runId={runId}
             trialId={trialId}
-            task={t.task ?? task ?? null}
+            task={td.task ?? task ?? null}
           />
         )}
-        {tab === 'artifact' && <ArtifactTab trial={t} />}
+        {tab === 'artifact' && <ArtifactTab trial={td} />}
         {tab === 'deploy' && (
           <DeployExportPanel
             runId={runId}
-            workspaceId={run.data?.workspace_id ?? t.workspace_id}
+            workspaceId={run.data?.workspace_id ?? td.workspace_id}
             trials={[
               {
-                id: t.id,
-                model_id: t.model_id,
+                id: td.id,
+                model_id: td.model_id,
                 name: null,
-                status: t.has_artifact ? 'succeeded' : 'unavailable',
-                has_artifact: t.has_artifact,
-                is_baseline: t.is_baseline,
+                status: td.has_artifact ? 'succeeded' : 'unavailable',
+                has_artifact: td.has_artifact,
+                is_baseline: td.is_baseline,
               },
             ]}
-            defaultTrialId={t.id}
+            defaultTrialId={td.id}
           />
         )}
         </div>
@@ -600,8 +585,8 @@ export function TrialDetail() {
       <Dialog
         open={promoteOpen}
         onClose={() => setPromoteOpen(false)}
-        title="Promote trial"
-        description="Creates a workspace Pipeline + a new Model Registry version. Same name reuses the existing model and bumps the version."
+        title={t('trialDetail.promoteTitle')}
+        description={t('trialDetail.promoteDescription')}
       >
         <form
           className="space-y-4"
@@ -611,18 +596,20 @@ export function TrialDetail() {
           }}
         >
           <div>
-            <label className="block text-xs text-ink-500 mb-1">Name</label>
+            <label className="block text-xs text-ink-500 mb-1">
+              {t('fields.name', { ns: 'common' })}
+            </label>
             <input
               className="input"
               value={promoteName}
               onChange={(e) => setPromoteName(e.target.value)}
-              placeholder="e.g. iris-classifier"
+              placeholder={t('trialDetail.promoteNamePlaceholder')}
               required
             />
           </div>
           <div>
             <label className="block text-xs text-ink-500 mb-1">
-              Description (optional)
+              {t('trialDetail.descriptionOptional')}
             </label>
             <textarea
               className="input"
@@ -643,14 +630,14 @@ export function TrialDetail() {
               onClick={() => setPromoteOpen(false)}
               data-dialog-close
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               type="submit"
               className="btn-primary"
               disabled={!promoteName.trim() || promote.isPending}
             >
-              {promote.isPending ? 'Promoting…' : 'Promote'}
+              {promote.isPending ? t('modelCard.promoting') : t('trialDetail.promote')}
             </button>
           </div>
         </form>
@@ -676,8 +663,8 @@ export function TrialDetail() {
         onSubmitted={() => setLogOpen(true)}
         runId={runId}
         trialId={trialId}
-        modelLabel={friendlyName || t.model_id}
-        task={t.task}
+        modelLabel={friendlyName || td.model_id}
+        task={td.task}
       />
       <EnsembleDialog
         open={ensembleOpen}
@@ -685,7 +672,7 @@ export function TrialDetail() {
         onSubmitted={() => setLogOpen(true)}
         runId={runId}
         trialId={trialId}
-        modelLabel={friendlyName || t.model_id}
+        modelLabel={friendlyName || td.model_id}
       />
 
       {/* ─── Live event log drawer for this run. Anchored to the
@@ -744,6 +731,7 @@ function OverviewTab({
   params: Record<string, unknown>;
   parentTrialIds: string[];
 }) {
+  const { t } = useTranslation('runs');
   // Build a per-metric delta vs the winner. Only show when this trial
   // isn't the best and the winner has a comparable numeric value.
   const deltas = useMemo(() => {
@@ -760,7 +748,7 @@ function OverviewTab({
     return out;
   }, [metrics, bestMetrics, isBest]);
 
-  type SnapshotEntry = { key: string; label: string; value: unknown };
+  type SnapshotEntry = { key: string; label: SnapshotLabel; value: unknown };
   const snapshotEntries: SnapshotEntry[] = SNAPSHOT_FIELDS.map(({ key, label }) => {
     const v = snapshot[key];
     return v == null || v === '' ? null : ({ key, label, value: v } as SnapshotEntry);
@@ -786,10 +774,8 @@ function OverviewTab({
       {/* Native React pipeline diagram. */}
       <section>
         <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
-          <h3 className="h-section">Pipeline</h3>
-          <p className="text-xs text-ink-500">
-            Color-coded by step category. Click any leaf to inspect its params.
-          </p>
+          <h3 className="h-section">{t('trialDetail.tabs.pipeline')}</h3>
+          <p className="text-xs text-ink-500">{t('trialDetail.pipelineHint')}</p>
         </div>
         <PipelineDiagram tree={tree} />
       </section>
@@ -797,7 +783,7 @@ function OverviewTab({
       {/* Promote history — only when this trial has been promoted. */}
       {fittedPipelineId && (
         <section>
-          <h3 className="h-section mb-3">Promotion</h3>
+          <h3 className="h-section mb-3">{t('trialDetail.promotion')}</h3>
           <PromoteHistoryCard
             pipelineId={fittedPipelineId}
             workspaceId={_run?.workspace_id ?? null}
@@ -807,14 +793,14 @@ function OverviewTab({
 
       {/* Notes — free-form annotation, autosaved on blur. */}
       <section>
-        <h3 className="h-section mb-3">Notes</h3>
+        <h3 className="h-section mb-3">{t('trialDetail.notes')}</h3>
         <NotesCard runId={runId} trialId={trialId} initialNotes={notes} />
       </section>
 
       {/* Run context — what was actually fitted. */}
       {snapshotEntries.length > 0 && (
         <section>
-          <h3 className="h-section mb-3">Run context</h3>
+          <h3 className="h-section mb-3">{t('trialDetail.runContext')}</h3>
           <div className="card">
             <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-y-3 gap-x-6 text-sm">
               {snapshotEntries.map(({ key, label, value }) => {
@@ -825,7 +811,7 @@ function OverviewTab({
                 return (
                   <div key={label}>
                     <dt className="text-xs text-ink-500 uppercase tracking-wide">
-                      {label}
+                      {t(label)}
                     </dt>
                     <dd className="mt-1 font-mono text-xs text-ink-900 dark:text-ink-50 break-all">
                       {isDataset ? (
@@ -851,24 +837,24 @@ function OverviewTab({
       {deltas && deltas.length > 0 && (
         <section>
           <h3 className="h-section mb-3">
-            vs Best
+            {t('trialDetail.vsBest')}
             <span className="ml-2 text-xs text-ink-400 font-normal">
-              (this trial − rank #1)
+              {t('trialDetail.vsBestHint')}
             </span>
           </h3>
           <div className="card overflow-hidden p-0">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-4 py-2.5 text-left font-medium">Metric</th>
+                  <th className="px-4 py-2.5 text-left font-medium">{t('trialCompare.metric')}</th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
-                    This trial
+                    {t('trialDetail.thisTrial')}
                   </th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
-                    Best
+                    {t('trialDetail.best')}
                   </th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
-                    Δ
+                    {t('trialDetail.delta')}
                   </th>
                 </tr>
               </thead>
@@ -888,10 +874,10 @@ function OverviewTab({
                         {name}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
-                        {mine.toFixed(4)}
+                        {formatFixed(mine, 4)}
                       </td>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500">
-                        {best.toFixed(4)}
+                        {formatFixed(best, 4)}
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-mono tabular-nums ${
@@ -903,10 +889,14 @@ function OverviewTab({
                         }`}
                       >
                         {delta >= 0 ? '+' : ''}
-                        {delta.toFixed(4)}
+                        {formatFixed(delta, 4)}
                         <span className="ml-2 text-[10px] text-ink-400">
                           ({pct >= 0 ? '+' : ''}
-                          {pct.toFixed(2)}%)
+                          {formatNumber(pct / 100, {
+                            style: 'percent',
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })})
                         </span>
                       </td>
                     </tr>
@@ -922,13 +912,14 @@ function OverviewTab({
 }
 
 function PipelineTab({ steps }: { steps: Step[] }) {
+  const { t } = useTranslation('runs');
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   if (steps.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-10 text-center">
         <p className="text-sm text-ink-500">
-          Pipeline structure unavailable — the trial pickle could not be inspected.
+          {t('trialDetail.pipelineUnavailable')}
         </p>
       </div>
     );
@@ -980,7 +971,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                       {step.class}
                     </span>
                     {step.is_estimator && (
-                      <span className="pill-accent">estimator</span>
+                      <span className="pill-accent">{t('trialDetail.estimator')}</span>
                     )}
                   </div>
                   <div className="text-xs text-ink-400 font-mono truncate">
@@ -988,7 +979,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                   </div>
                 </div>
                 <div className="text-xs text-ink-500 flex-shrink-0 flex items-center gap-2">
-                  <span>{paramCount} param{paramCount === 1 ? '' : 's'}</span>
+                  <span>{t('trialDetail.paramCount', { count: paramCount })}</span>
                   <svg
                     width="14"
                     height="14"
@@ -1009,7 +1000,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                 <div className="border-t border-ink-200 dark:border-ink-800 px-4 py-3 bg-ink-50/50 dark:bg-ink-950/30">
                   {paramCount === 0 ? (
                     <p className="text-xs text-ink-500">
-                      No params on this step.
+                      {t('trialDetail.noStepParams')}
                     </p>
                   ) : (
                     <table className="w-full text-xs">
@@ -1043,12 +1034,9 @@ function PipelineTab({ steps }: { steps: Step[] }) {
 }
 
 function ParamsTab({ entries }: { entries: [string, unknown][] }) {
+  const { t } = useTranslation('runs');
   if (entries.length === 0) {
-    return (
-      <p className="text-sm text-ink-500">
-        No estimator params extracted (older runs predate trial-level params).
-      </p>
-    );
+    return <p className="text-sm text-ink-500">{t('trialDetail.noParams')}</p>;
   }
   return (
     <div className="card overflow-hidden p-0">
@@ -1056,9 +1044,9 @@ function ParamsTab({ entries }: { entries: [string, unknown][] }) {
         <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
           <tr>
             <th className="px-4 py-2.5 text-left font-medium w-1/3">
-              Parameter
+              {t('trialDetail.parameter')}
             </th>
-            <th className="px-4 py-2.5 text-left font-medium">Value</th>
+            <th className="px-4 py-2.5 text-left font-medium">{t('trialDetail.value')}</th>
           </tr>
         </thead>
         <tbody>
@@ -1094,6 +1082,7 @@ function PlotsTab({
   availablePlots: string[];
   task: string | null;
 }) {
+  const { t } = useTranslation('runs');
   // Fall back to the registry only if the detail endpoint didn't surface
   // available plots (e.g. older row, missing task).
   const registry = useQuery({
@@ -1119,7 +1108,7 @@ function PlotsTab({
     const dispatch = task ? PLOT_CATEGORIES[task] : null;
     if (!dispatch) {
       return kinds.length > 0
-        ? [{ key: 'diagnostics', label: 'Plots', kinds }]
+        ? [{ key: 'diagnostics', label: t('trialDetail.tabs.plots'), kinds }]
         : [];
     }
     const present = new Set(kinds);
@@ -1127,7 +1116,7 @@ function PlotsTab({
     (Object.keys(dispatch) as PlotCategory[]).forEach((cat) => {
       const filtered = dispatch[cat].filter((k) => present.has(k));
       if (filtered.length > 0) {
-        out.push({ key: cat, label: CATEGORY_LABEL[cat], kinds: filtered });
+        out.push({ key: cat, label: t(CATEGORY_LABEL[cat]), kinds: filtered });
       }
     });
     // Catch any kinds the engine reports but we haven't categorised — show
@@ -1135,10 +1124,10 @@ function PlotsTab({
     const known = new Set(out.flatMap((g) => g.kinds));
     const orphans = kinds.filter((k) => !known.has(k));
     if (orphans.length > 0) {
-      out.push({ key: 'raw', label: 'Other', kinds: orphans });
+      out.push({ key: 'raw', label: t('trialDetail.otherPlots'), kinds: orphans });
     }
     return out;
-  }, [kinds, task]);
+  }, [kinds, task, t]);
 
   const [active, setActive] = useState<PlotCategory>('diagnostics');
   const visible = groups.find((g) => g.key === active) ?? groups[0];
@@ -1146,14 +1135,19 @@ function PlotsTab({
   if (!task) {
     return (
       <p className="text-sm text-ink-500">
-        Cannot derive plots — the run snapshot is missing the task type.
+        {t('trialDetail.plotsNoTask')}
       </p>
     );
   }
   if (groups.length === 0) {
     return (
       <p className="text-sm text-ink-500">
-        No plots registered for task <code>{task}</code>.
+        <Trans
+          t={t}
+          i18nKey="trialDetail.plotsNone"
+          values={{ task }}
+          components={{ code: <code /> }}
+        />
       </p>
     );
   }
@@ -1204,6 +1198,8 @@ function TrialPlotCard({
   trialId: string;
   kind: string;
 }) {
+  const { t } = useTranslation('runs');
+  const titleKey = plotTitleKey(kind);
   const q = useQuery<PlotEnvelope, Error>({
     queryKey: ['runs', runId, 'trials', trialId, 'plots', kind],
     queryFn: () => runsApi.trialPlot(runId, trialId, kind),
@@ -1226,7 +1222,7 @@ function TrialPlotCard({
       loading={q.isLoading}
       error={q.error ?? undefined}
       onRetry={() => q.refetch()}
-      title={PLOT_TITLES[kind] ?? kind}
+      title={titleKey ? t(titleKey) : kind}
       height={300}
       hideToolbar
     />
@@ -1243,38 +1239,39 @@ interface ArtifactTabTrial {
 }
 
 function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
+  const { t } = useTranslation('runs');
   return (
     <div className="card">
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
         <div>
-          <dt className="text-xs text-ink-500 uppercase tracking-wide">Size</dt>
+          <dt className="text-xs text-ink-500 uppercase tracking-wide">{t('runResults.size')}</dt>
           <dd className="mt-1 font-mono text-ink-900 dark:text-ink-50">
             {formatBytes(trial.size_bytes)}
           </dd>
         </div>
         <div className="sm:col-span-2">
           <dt className="text-xs text-ink-500 uppercase tracking-wide">
-            SHA-256
+            {t('trialDetail.sha256')}
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
-            {trial.sha256 ?? '—'}
+            {trial.sha256 ?? EMPTY_VALUE}
           </dd>
         </div>
         <div className="sm:col-span-3">
           <dt className="text-xs text-ink-500 uppercase tracking-wide">
-            Stored path
+            {t('trialDetail.storedPath')}
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
-            {trial.stored_path ?? '—'}
+            {trial.stored_path ?? EMPTY_VALUE}
           </dd>
         </div>
         {trial.created_at && (
           <div className="sm:col-span-3">
             <dt className="text-xs text-ink-500 uppercase tracking-wide">
-              Created
+              {t('fields.created', { ns: 'common' })}
             </dt>
             <dd className="mt-1 text-xs text-ink-700 dark:text-ink-300">
-              {new Date(trial.created_at).toLocaleString()}
+              {formatDateTime(trial.created_at)}
             </dd>
           </div>
         )}
@@ -1300,6 +1297,7 @@ function Lineage({
   runId: string;
   trialModelId: string;
 }) {
+  const { t } = useTranslation('runs');
   const wsId = run?.workspace_id ?? null;
   const projId = run?.project_id ?? null;
   const expId = run?.experiment_id ?? null;
@@ -1326,7 +1324,7 @@ function Lineage({
   return (
     <nav className="text-xs text-ink-500 mb-2 flex items-center flex-wrap gap-y-0.5">
       <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-        Workspaces
+        {t('items.workspaces', { ns: 'nav' })}
       </Link>
       {wsId && (
         <>
@@ -1366,11 +1364,11 @@ function Lineage({
         to={`/runs/${runId}`}
         className="hover:text-ink-900 dark:hover:text-ink-50 font-mono"
       >
-        Run · {runId.slice(0, 8)}
+        {t('runDetail.breadcrumb', { id: runId.slice(0, 8) })}
       </Link>
       <span className="mx-1.5 text-ink-300">/</span>
       <span className="text-ink-700 dark:text-ink-300 font-mono">
-        Trial · {trialModelId}
+        {t('trialDetail.breadcrumb', { model: trialModelId })}
       </span>
     </nav>
   );
@@ -1385,6 +1383,7 @@ function PromoteHistoryCard({
   pipelineId: string;
   workspaceId: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const pipe = useQuery({
     queryKey: ['pipelines', pipelineId],
     queryFn: () => pipelinesApi.get(pipelineId),
@@ -1393,7 +1392,7 @@ function PromoteHistoryCard({
   const [deployOpen, setDeployOpen] = useState(false);
 
   if (pipe.isPending) {
-    return <div className="card text-sm text-ink-500">Looking up pipeline…</div>;
+    return <div className="card text-sm text-ink-500">{t('trialDetail.lookingUpPipeline')}</div>;
   }
   if (!pipe.data) {
     return null;
@@ -1404,11 +1403,13 @@ function PromoteHistoryCard({
       <div className="card flex items-center justify-between gap-4 flex-wrap">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="pill-accent">Promoted</span>
+            <span className="pill-accent">{t('trialDetail.promoted')}</span>
             <span className="text-sm font-semibold text-ink-900 dark:text-ink-50">
               {p.name}
             </span>
-            <span className="text-xs text-ink-500 font-mono">v{p.version}</span>
+            <span className="text-xs text-ink-500 font-mono">
+              {t('runDetail.version', { version: p.version })}
+            </span>
           </div>
           {p.description && (
             <p className="mt-1 text-xs text-ink-500">{p.description}</p>
@@ -1420,7 +1421,7 @@ function PromoteHistoryCard({
               to={`/workspaces/${workspaceId}/models/${p.registered_model_id}`}
               className="btn-ghost text-xs"
             >
-              Open in registry →
+              {t('runDetail.openInRegistry')}
             </Link>
           )}
           <button
@@ -1428,7 +1429,7 @@ function PromoteHistoryCard({
             className="btn-primary text-sm"
             onClick={() => setDeployOpen(true)}
           >
-            Deploy
+            {t('runDetail.deploy')}
           </button>
         </div>
       </div>
@@ -1453,6 +1454,7 @@ function NotesCard({
   trialId: string;
   initialNotes: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [value, setValue] = useState(initialNotes ?? '');
   const [dirty, setDirty] = useState(false);
@@ -1480,7 +1482,7 @@ function NotesCard({
       <textarea
         className="input"
         rows={4}
-        placeholder="Add notes about this candidate — what worked, what to revisit, why you'd promote it…"
+        placeholder={t('trialDetail.notesPlaceholder')}
         value={value}
         onChange={(e) => {
           setValue(e.target.value);
@@ -1489,7 +1491,7 @@ function NotesCard({
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="text-[11px] text-ink-400">
-          Markdown allowed. Saved to the trial row.
+          {t('trialDetail.notesHint')}
         </p>
         <div className="flex items-center gap-2">
           {save.error && (
@@ -1498,7 +1500,7 @@ function NotesCard({
             </span>
           )}
           {saved && !dirty && (
-            <span className="text-xs text-success-600">Saved.</span>
+            <span className="text-xs text-success-600">{t('states.saved', { ns: 'common' })}</span>
           )}
           <button
             type="button"
@@ -1506,7 +1508,9 @@ function NotesCard({
             onClick={() => save.mutate()}
             disabled={!dirty || save.isPending}
           >
-            {save.isPending ? 'Saving…' : 'Save'}
+            {save.isPending
+              ? t('states.saving', { ns: 'common' })
+              : t('actions.save', { ns: 'common' })}
           </button>
         </div>
       </div>
@@ -1517,9 +1521,12 @@ function NotesCard({
 // ─── Model card export ──────────────────────────────────────────
 
 /** Rank shown to users; the baseline reference trial is never ranked. */
-function rankLabel(t: { rank: number | null; is_baseline?: boolean }): string {
-  if (t.is_baseline) return 'Baseline';
-  return t.rank != null ? `Rank #${t.rank}` : 'Unranked';
+function rankLabel(
+  trial: { rank: number | null; is_baseline?: boolean },
+  t: TFunction<'runs'>,
+): string {
+  if (trial.is_baseline) return t('trialsCard.baseline');
+  return trial.rank != null ? t('trialCompare.rank', { rank: trial.rank }) : t('trialDetail.unranked');
 }
 
 interface ExportTrial {
@@ -1541,64 +1548,72 @@ interface ExportTrial {
   notes: string | null;
 }
 
-function buildModelCardMarkdown(t: ExportTrial, modelName: string): string {
+function buildModelCardMarkdown(tr: ExportTrial, modelName: string, t: TFunction<'runs'>): string {
   const lines: string[] = [];
-  lines.push(`# Model card — ${modelName}`);
+  lines.push(`# ${t('modelCardExport.title', { model: modelName })}`);
   lines.push('');
-  lines.push(`- **Model id:** \`${t.model_id}\``);
-  if (t.is_baseline) {
-    lines.push('- **Rank:** baseline (reference model, never ranked)');
-  } else if (t.rank != null) {
-    lines.push(`- **Rank:** #${t.rank}${t.is_best ? ' (best)' : ''}`);
+  lines.push(`- **${t('modelCardExport.modelId')}:** \`${tr.model_id}\``);
+  if (tr.is_baseline) {
+    lines.push(`- **${t('modelCardExport.rank')}:** ${t('modelCardExport.baseline')}`);
+  } else if (tr.rank != null) {
+    lines.push(
+      `- **${t('modelCardExport.rank')}:** #${tr.rank}${tr.is_best ? ` ${t('modelCardExport.bestSuffix')}` : ''}`,
+    );
   }
-  if (t.sha256) lines.push(`- **SHA-256:** \`${t.sha256}\``);
-  if (t.size_bytes != null) lines.push(`- **Pipeline size:** ${t.size_bytes} bytes`);
+  if (tr.sha256) lines.push(`- **SHA-256:** \`${tr.sha256}\``);
+  if (tr.size_bytes != null)
+    lines.push(
+      `- **${t('modelCardExport.size')}:** ${t('modelCardExport.bytes', { n: formatInteger(tr.size_bytes) })}`,
+    );
   lines.push('');
-  if (t.run_snapshot && Object.keys(t.run_snapshot).length > 0) {
-    lines.push('## Run context');
+  if (tr.run_snapshot && Object.keys(tr.run_snapshot).length > 0) {
+    lines.push(`## ${t('trialDetail.runContext')}`);
     lines.push('');
     for (const { key, label } of SNAPSHOT_FIELDS) {
-      const v = t.run_snapshot[key];
+      const v = tr.run_snapshot[key];
       if (v == null || v === '') continue;
-      lines.push(`- **${label}:** ${formatParam(v)}`);
+      lines.push(`- **${t(label)}:** ${formatParam(v)}`);
     }
     lines.push('');
   }
-  lines.push('## Metrics');
+  lines.push(`## ${t('trialCompare.metrics')}`);
   lines.push('');
-  lines.push('| Metric | Value |');
+  lines.push(`| ${t('trialCompare.metric')} | ${t('trialDetail.value')} |`);
   lines.push('|---|---|');
-  for (const [k, v] of Object.entries(t.metrics)) {
-    if (typeof v === 'number') lines.push(`| ${k} | ${v.toFixed(4)} |`);
+  for (const [k, v] of Object.entries(tr.metrics)) {
+    if (typeof v === 'number') lines.push(`| ${k} | ${formatFixed(v, 4)} |`);
   }
   lines.push('');
-  if (t.pipeline_steps && t.pipeline_steps.length > 0) {
-    lines.push('## Pipeline');
+  if (tr.pipeline_steps && tr.pipeline_steps.length > 0) {
+    lines.push(`## ${t('trialDetail.tabs.pipeline')}`);
     lines.push('');
-    for (const s of t.pipeline_steps) {
+    for (const s of tr.pipeline_steps) {
       lines.push(
-        `- \`${s.name}\` — ${s.class}${s.is_estimator ? ' _(estimator)_' : ''} ` +
-          `from \`${s.module}\``,
+        `- ${t(s.is_estimator ? 'modelCardExport.stepEstimator' : 'modelCardExport.step', {
+          name: `\`${s.name}\``,
+          cls: s.class,
+          module: `\`${s.module}\``,
+        })}`,
       );
     }
     lines.push('');
   }
-  if (t.params && Object.keys(t.params).length > 0) {
-    lines.push('## Estimator hyperparameters');
+  if (tr.params && Object.keys(tr.params).length > 0) {
+    lines.push(`## ${t('modelCardExport.hyperparameters')}`);
     lines.push('');
-    lines.push('| Parameter | Value |');
+    lines.push(`| ${t('trialDetail.parameter')} | ${t('trialDetail.value')} |`);
     lines.push('|---|---|');
-    for (const [k, v] of Object.entries(t.params).sort(([a], [b]) =>
+    for (const [k, v] of Object.entries(tr.params).sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
       lines.push(`| \`${k}\` | \`${formatParam(v)}\` |`);
     }
     lines.push('');
   }
-  if (t.notes) {
-    lines.push('## Notes');
+  if (tr.notes) {
+    lines.push(`## ${t('trialDetail.notes')}`);
     lines.push('');
-    lines.push(t.notes);
+    lines.push(tr.notes);
     lines.push('');
   }
   return lines.join('\n');
@@ -1611,8 +1626,9 @@ function ModelCardExportButton({
   trial: ExportTrial;
   modelName: string;
 }) {
+  const { t } = useTranslation('runs');
   const handleExport = () => {
-    const md = buildModelCardMarkdown(trial, modelName);
+    const md = buildModelCardMarkdown(trial, modelName, t);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1629,9 +1645,9 @@ function ModelCardExportButton({
       type="button"
       className="btn-secondary"
       onClick={handleExport}
-      title="Download a markdown model card with metrics, params, and pipeline structure"
+      title={t('trialDetail.exportCardHint')}
     >
-      Export model card
+      {t('trialDetail.exportCard')}
     </button>
   );
 }
@@ -1659,18 +1675,17 @@ function CompareDialog({
   currentTrialId: string;
   items: TrialListItem[];
 }) {
+  const { t } = useTranslation('runs');
   const others = items.filter((x) => x.id !== currentTrialId);
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Compare with another trial"
-      description="Pick a candidate and we'll open a side-by-side comparison view."
+      title={t('trialDetail.compareTitle')}
+      description={t('trialDetail.compareDescription')}
     >
       {others.length === 0 ? (
-        <p className="text-sm text-ink-500">
-          This run only has one trial — nothing to compare against.
-        </p>
+        <p className="text-sm text-ink-500">{t('trialDetail.compareEmpty')}</p>
       ) : (
         <ul className="divide-y divide-ink-200 dark:divide-ink-800 max-h-80 overflow-y-auto">
           {others.map((x) => (
@@ -1685,8 +1700,9 @@ function CompareDialog({
                     {x.model_id}
                   </div>
                   <div className="text-xs text-ink-500">
-                    {rankLabel(x)}
-                    {x.is_best && ' · Best'}
+                    {x.is_best
+                      ? t('trialDetail.rankBest', { rank: rankLabel(x, t) })
+                      : rankLabel(x, t)}
                   </div>
                 </div>
                 <span className="text-xs text-accent-600">→</span>
@@ -1716,6 +1732,7 @@ function PredictTab({
     target: string | null;
   } | null;
 }) {
+  const { t } = useTranslation('runs');
   const target =
     inputSchema?.target ?? ((snapshot.target as string | undefined) ?? null);
 
@@ -1748,7 +1765,7 @@ function PredictTab({
         rows = Array.isArray(parsed) ? parsed : [parsed];
       } catch (e) {
         throw new Error(
-          `Invalid JSON: ${e instanceof Error ? e.message : String(e)}`,
+          t('predict.invalidJson', { error: e instanceof Error ? e.message : String(e) }),
         );
       }
       return runsApi.trialPredict(runId, trialId, { rows });
@@ -1763,13 +1780,19 @@ function PredictTab({
       <div className="card">
         <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
           <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-            Input rows
+            {t('predict.inputRows')}
           </h3>
           <p className="text-[11px] text-ink-500">
-            {colCount > 0 && <>{colCount} feature{colCount === 1 ? '' : 's'}</>}
+            {colCount > 0 && t('predict.features', { count: colCount })}
             {target && (
               <>
-                {colCount > 0 && ' · '}target <code className="font-mono">{target}</code> excluded
+                {colCount > 0 && ' · '}
+                <Trans
+                  t={t}
+                  i18nKey="predict.targetExcluded"
+                  values={{ target }}
+                  components={{ code: <code className="font-mono" /> }}
+                />
               </>
             )}
           </p>
@@ -1777,7 +1800,7 @@ function PredictTab({
         {inputSchema?.columns && inputSchema.columns.length > 0 && (
           <details className="mb-2">
             <summary className="text-[11px] text-ink-500 cursor-pointer hover:text-ink-700 dark:hover:text-ink-300">
-              Schema
+              {t('predict.schema')}
             </summary>
             <div className="mt-1 flex flex-wrap gap-1">
               {inputSchema.columns.map((c) => (
@@ -1805,7 +1828,7 @@ function PredictTab({
             className="btn-ghost text-xs"
             onClick={() => setRaw(seedJson)}
           >
-            Reset to sample row
+            {t('predict.reset')}
           </button>
           <button
             type="button"
@@ -1813,7 +1836,7 @@ function PredictTab({
             onClick={() => predict.mutate()}
             disabled={predict.isPending}
           >
-            {predict.isPending ? 'Predicting…' : 'Run prediction'}
+            {predict.isPending ? t('predict.submitting') : t('predict.submit')}
           </button>
         </div>
         {predict.error && (
@@ -1825,14 +1848,10 @@ function PredictTab({
 
       <div className="card">
         <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
-          Predictions
+          {t('predict.predictions')}
         </h3>
         {!result ? (
-          <p className="text-xs text-ink-500">
-            No predictions yet — the input is pre-seeded with a real holdout
-            row, so you can press "Run prediction" and see what this model
-            outputs immediately.
-          </p>
+          <p className="text-xs text-ink-500">{t('predict.empty')}</p>
         ) : (
           <PredictResultTable result={result} />
         )}
@@ -1851,6 +1870,7 @@ function PredictResultTable({
     scores?: number[];
   };
 }) {
+  const { t } = useTranslation('runs');
   const hasProba = Array.isArray(result.probabilities) && result.probabilities.length > 0;
   const classes = result.classes ?? [];
   return (
@@ -1859,16 +1879,16 @@ function PredictResultTable({
         <thead className="text-ink-500 border-b border-ink-200 dark:border-ink-800">
           <tr>
             <th className="px-2 py-1.5 text-left font-medium">#</th>
-            <th className="px-2 py-1.5 text-left font-medium">Prediction</th>
+            <th className="px-2 py-1.5 text-left font-medium">{t('predict.prediction')}</th>
             {hasProba &&
               classes.map((c, i) => (
                 <th key={i} className="px-2 py-1.5 text-right font-medium tabular-nums">
-                  P({String(c)})
+                  {t('predict.probability', { cls: String(c) })}
                 </th>
               ))}
             {!hasProba && result.scores && (
               <th className="px-2 py-1.5 text-right font-medium tabular-nums">
-                Score
+                {t('predict.score')}
               </th>
             )}
           </tr>
@@ -1889,12 +1909,12 @@ function PredictResultTable({
                     key={j}
                     className="px-2 py-1.5 text-right font-mono tabular-nums text-ink-700 dark:text-ink-300"
                   >
-                    {pp.toFixed(3)}
+                    {formatFixed(pp, 3)}
                   </td>
                 ))}
               {!hasProba && result.scores && (
                 <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink-700 dark:text-ink-300">
-                  {result.scores[i]?.toFixed(4) ?? '—'}
+                  {result.scores[i] != null ? formatFixed(result.scores[i], 4) : EMPTY_VALUE}
                 </td>
               )}
             </tr>
@@ -1916,6 +1936,7 @@ function ValidationTab({
   trialId: string;
   task: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const [sub, setSub] = useState<'cv' | 'cohorts'>('cv');
   return (
     <div>
@@ -1931,7 +1952,7 @@ function ValidationTab({
                 : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
             }`}
           >
-            {k === 'cv' ? 'Cross-validation' : 'Cohort metrics'}
+            {k === 'cv' ? t('validation.cv') : t('validation.cohorts')}
           </button>
         ))}
       </div>
@@ -1950,6 +1971,7 @@ function CVPanel({
   trialId: string;
   task: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const [folds, setFolds] = useState(5);
   const cv = useQuery({
     queryKey: ['runs', runId, 'trials', trialId, 'cv', folds],
@@ -1961,7 +1983,12 @@ function CVPanel({
   if (task && task !== 'classification' && task !== 'regression') {
     return (
       <p className="text-sm text-ink-500">
-        Per-fold CV not supported for task <code>{task}</code>.
+        <Trans
+          t={t}
+          i18nKey="validation.cvUnsupported"
+          values={{ task }}
+          components={{ code: <code /> }}
+        />
       </p>
     );
   }
@@ -1970,12 +1997,10 @@ function CVPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-ink-500">
-          Recomputed on demand from the trial pickle + run holdout. Stratified
-          for classification, plain K-Fold for regression. Uses the run's seed
-          so the splits match.
+          {t('validation.cvHint')}
         </p>
         <label className="text-xs text-ink-500 inline-flex items-center gap-2">
-          Folds
+          {t('validation.folds')}
           <select
             className="input py-1 text-sm w-auto"
             value={folds}
@@ -1990,7 +2015,7 @@ function CVPanel({
         </label>
       </div>
       {cv.isPending && (
-        <div className="card text-sm text-ink-500">Running cross-validation…</div>
+        <div className="card text-sm text-ink-500">{t('validation.cvRunning')}</div>
       )}
       {cv.error && (
         <div className="card text-sm text-danger-600">
@@ -2003,7 +2028,7 @@ function CVPanel({
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">Fold</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('validation.fold')}</th>
                   {cv.data.scoring.map((m) => (
                     <th
                       key={m}
@@ -2028,14 +2053,14 @@ function CVPanel({
                         key={m}
                         className="px-3 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50"
                       >
-                        {typeof row[m] === 'number' ? row[m].toFixed(4) : '—'}
+                        {typeof row[m] === 'number' ? formatFixed(row[m], 4) : EMPTY_VALUE}
                       </td>
                     ))}
                   </tr>
                 ))}
                 <tr className="border-t border-ink-200 dark:border-ink-800 bg-ink-50/50 dark:bg-ink-950/30">
                   <td className="px-3 py-2 text-xs font-semibold text-ink-700 dark:text-ink-300">
-                    mean ± std
+                    {t('validation.meanStd')}
                   </td>
                   {cv.data.scoring.map((m) => {
                     const s = cv.data.summary[m];
@@ -2044,7 +2069,7 @@ function CVPanel({
                         key={m}
                         className="px-3 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50"
                       >
-                        {s ? `${s.mean.toFixed(4)} ± ${s.std.toFixed(4)}` : '—'}
+                        {s ? `${formatFixed(s.mean, 4)} ± ${formatFixed(s.std, 4)}` : EMPTY_VALUE}
                       </td>
                     );
                   })}
@@ -2059,6 +2084,7 @@ function CVPanel({
 }
 
 function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
+  const { t } = useTranslation('runs');
   const [column, setColumn] = useState<string>('');
   // First fetch with empty column will 400 — only enable when chosen.
   const cohorts = useQuery({
@@ -2083,13 +2109,13 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <label className="text-xs text-ink-500 inline-flex items-center gap-2">
-          Slice by column
+          {t('validation.sliceBy')}
           <select
             className="input py-1 text-sm w-auto min-w-[12rem]"
             value={column}
             onChange={(e) => setColumn(e.target.value)}
           >
-            <option value="">Pick a column…</option>
+            <option value="">{t('validation.pickColumn')}</option>
             {availableColumns.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -2098,11 +2124,11 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
           </select>
         </label>
         <p className="text-xs text-ink-500">
-          Numeric columns are bucketed into quartiles automatically.
+          {t('validation.cohortHint')}
         </p>
       </div>
       {cohorts.isPending && column && (
-        <div className="card text-sm text-ink-500">Slicing…</div>
+        <div className="card text-sm text-ink-500">{t('validation.slicing')}</div>
       )}
       {cohorts.error && (
         <div className="card text-sm text-danger-600">
@@ -2116,7 +2142,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
               <tr>
                 <th className="px-3 py-2 text-left font-medium">{column}</th>
                 <th className="px-3 py-2 text-right font-medium tabular-nums">
-                  n
+                  {t('validation.n')}
                 </th>
                 {Object.keys(cohorts.data.rows[0].metrics).map((m) => (
                   <th
@@ -2138,14 +2164,14 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
                     {row.value}
                   </td>
                   <td className="px-3 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
-                    {row.n}
+                    {formatInteger(row.n)}
                   </td>
                   {Object.entries(row.metrics).map(([k, v]) => (
                     <td
                       key={k}
                       className="px-3 py-2 text-right font-mono tabular-nums text-ink-700 dark:text-ink-300"
                     >
-                      {v.toFixed(4)}
+                      {formatFixed(v, 4)}
                     </td>
                   ))}
                 </tr>
@@ -2155,7 +2181,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
         </div>
       )}
       {cohorts.data && cohorts.data.rows.length === 0 && (
-        <p className="text-sm text-ink-500">No cohorts produced for this column.</p>
+        <p className="text-sm text-ink-500">{t('validation.noCohorts')}</p>
       )}
     </div>
   );
@@ -2186,33 +2212,45 @@ interface TuningInfo {
   stopped_by_timeout?: boolean;
 }
 
-const TUNING_METHOD_LABEL: Record<string, string> = {
-  random: 'Random search',
-  grid: 'Grid search',
-  optuna: 'Bayesian search (optuna)',
-};
+const TUNING_METHOD_LABEL = {
+  random: 'tuning.method.random',
+  grid: 'tuning.method.grid',
+  optuna: 'tuning.method.optuna',
+} as const;
+type TuningMethodKey = (typeof TUNING_METHOD_LABEL)[keyof typeof TUNING_METHOD_LABEL];
 
 /** One-line summary of how the search ran, from the stored `_tuning` only. */
-function tuningSummary(info: TuningInfo | undefined): string | null {
+function tuningSummary(info: TuningInfo | undefined, t: TFunction<'runs'>): string | null {
   if (!info?.method) return null;
-  const label = TUNING_METHOD_LABEL[info.method] ?? info.method;
+  const key = (TUNING_METHOD_LABEL as Record<string, TuningMethodKey | undefined>)[info.method];
+  const label = key ? t(key) : info.method;
   if (info.method !== 'optuna' || typeof info.trials_run !== 'number') return label;
-  const budget = typeof info.n_trials === 'number' ? ` of ${info.n_trials}` : '';
-  const stop =
-    info.stopped_by_timeout && typeof info.timeout === 'number'
-      ? `, stopped by the ${info.timeout}s timeout`
-      : '';
-  return `${label}: ${info.trials_run}${budget} trials ran${stop}`;
+  const hasBudget = typeof info.n_trials === 'number';
+  const timeout =
+    info.stopped_by_timeout && typeof info.timeout === 'number' ? info.timeout : null;
+  const params = {
+    label,
+    count: info.trials_run,
+    budget: info.n_trials,
+    timeout: timeout ?? undefined,
+  };
+  if (hasBudget)
+    return timeout != null
+      ? t('tuning.summaryBudgetTimeout', params)
+      : t('tuning.summaryBudget', params);
+  return timeout != null ? t('tuning.summaryTimeout', params) : t('tuning.summary', params);
 }
 
 export function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
+  const { t } = useTranslation('runs');
   const history = params._cv_history as CvHistory | undefined;
   const bestParams = params._best_params as
     | Record<string, unknown>
     | undefined;
   const info = params._tuning as TuningInfo | undefined;
-  const summary = tuningSummary(info);
-  const step = info?.method === 'optuna' ? 'Trial' : 'Iteration';
+  const summary = tuningSummary(info, t);
+  const optuna = info?.method === 'optuna';
+  const step = optuna ? t('tuning.trial') : t('tuning.iteration');
   const failed = history?.state?.filter((s) => s === 'fail').length ?? 0;
   // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
   const dark = resolveTheme(useUIPrefs((s) => s.theme)) === 'dark';
@@ -2243,11 +2281,11 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
 
   return (
     <section>
-      <h3 className="h-section mb-1">Tuning history</h3>
+      <h3 className="h-section mb-1">{t('tuning.title')}</h3>
       {summary && (
         <p className="mb-3 text-xs text-ink-500">
           {summary}
-          {failed > 0 && ` (${failed} failed and not plotted)`}
+          {failed > 0 && ` ${t('tuning.failedNotPlotted', { count: failed })}`}
         </p>
       )}
       <div className={`grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 ${summary ? '' : 'mt-2'}`}>
@@ -2271,26 +2309,26 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                   x: xs,
                   y: meanY,
                   mode: 'lines+markers',
-                  name: 'CV score',
+                  name: t('tuning.cvScore'),
                   line: { color: 'rgb(56, 189, 248)', width: 2 },
                   marker: {
                     color: 'rgb(56, 189, 248)',
                     size: 6,
                   },
-                  hovertemplate: `${step.toLowerCase()} %{x}<br>score %{y:.4f}<extra></extra>`,
+                  hovertemplate: `${optuna ? t('tuning.hoverTrial') : t('tuning.hoverIteration')}<extra></extra>`,
                 },
                 // Running best — the orange "if we stopped here" line
                 {
                   x: xs,
                   y: runningBest,
                   mode: 'lines',
-                  name: 'Best so far',
+                  name: t('tuning.bestSoFar'),
                   line: {
                     color: 'rgb(249, 115, 22)',
                     width: 2,
                     dash: 'dash',
                   },
-                  hovertemplate: `best by ${step.toLowerCase()} %{x}<br>%{y:.4f}<extra></extra>`,
+                  hovertemplate: `${optuna ? t('tuning.hoverBestTrial') : t('tuning.hoverBestIteration')}<extra></extra>`,
                 },
               ]}
               layout={{
@@ -2309,7 +2347,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                   zerolinecolor: gridColor,
                 },
                 yaxis: {
-                  title: { text: 'CV score', standoff: 6 },
+                  title: { text: t('tuning.cvScore'), standoff: 6 },
                   gridcolor: gridColor,
                   zerolinecolor: gridColor,
                   tickformat: '.3f',
@@ -2326,13 +2364,13 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
             />
           ) : (
             <p className="text-sm text-ink-500 px-2 py-8 text-center">
-              No optimisation history was recorded for this trial.
+              {t('tuning.noHistory')}
             </p>
           )}
         </div>
         <aside className="card">
           <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
-            Best hyperparameters
+            {t('tuning.bestParams')}
           </h4>
           {bestParams && Object.keys(bestParams).length > 0 ? (
             <dl className="space-y-1.5 text-xs">
@@ -2352,7 +2390,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
             </dl>
           ) : (
             <p className="text-xs text-ink-500">
-              Best params unavailable for this trial.
+              {t('tuning.noBestParams')}
             </p>
           )}
         </aside>
@@ -2381,6 +2419,7 @@ function EnsembleContributionSection({
   ownMetrics: Record<string, number | string>;
   kind: string;
 }) {
+  const { t } = useTranslation('runs');
   const trialsList = useQuery({
     queryKey: ['runs', runId, 'trials'],
     queryFn: () => runsApi.trials(runId),
@@ -2390,7 +2429,7 @@ function EnsembleContributionSection({
 
   const parents = useMemo(() => {
     const byId: Record<string, { id: string; model_id: string; metrics: Record<string, number | string> }> = {};
-    for (const t of trialsList.data?.items ?? []) byId[t.id] = t;
+    for (const item of trialsList.data?.items ?? []) byId[item.id] = item;
     return parentTrialIds.map((id) => byId[id]).filter(Boolean);
   }, [trialsList.data, parentTrialIds]);
 
@@ -2410,7 +2449,10 @@ function EnsembleContributionSection({
         ? (p.metrics[metricKey] as number)
         : 0,
   }));
-  rows.push({ label: kind === 'blended' ? 'Blend' : 'Stack', value: ownScore });
+  rows.push({
+    label: kind === 'blended' ? t('ensembles.blend') : t('ensembles.stack'),
+    value: ownScore,
+  });
 
   // Highlight the ensemble row + flag whether it beat the best base.
   const bestBase = parents.reduce<number>((acc, p) => {
@@ -2423,7 +2465,7 @@ function EnsembleContributionSection({
     <section>
       <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
         <h3 className="h-section">
-          {kind === 'blended' ? 'Blend contribution' : 'Stack contribution'}
+          {kind === 'blended' ? t('trialDetail.blendContribution') : t('trialDetail.stackContribution')}
         </h3>
         <span
           className={
@@ -2433,8 +2475,8 @@ function EnsembleContributionSection({
           }
         >
           {winning
-            ? `Beat best base by ${(ownScore - bestBase).toFixed(4)}`
-            : `Trails best base by ${(bestBase - ownScore).toFixed(4)}`}
+            ? t('trialDetail.beatBest', { delta: formatFixed(ownScore - bestBase, 4) })
+            : t('trialDetail.trailsBest', { delta: formatFixed(bestBase - ownScore, 4) })}
         </span>
       </div>
       <div className="card p-3">
@@ -2452,7 +2494,7 @@ function EnsembleContributionSection({
                     : 'rgb(168, 85, 247)',
                 ),
               },
-              text: rows.map((r) => r.value.toFixed(4)),
+              text: rows.map((r) => formatFixed(r.value, 4)),
               textposition: 'outside',
               cliponaxis: false,
               hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
@@ -2518,6 +2560,7 @@ function ParentLineage({
   parentTrialIds: string[];
   kind: string | undefined;
 }) {
+  const { t } = useTranslation('runs');
   // Resolve each parent's display name lazily. The trials list is already
   // cached on the run page so this is usually a cache hit.
   const trialsList = useQuery({
@@ -2528,20 +2571,20 @@ function ParentLineage({
   });
   const byId = useMemo(() => {
     const m: Record<string, { id: string; model_id: string }> = {};
-    for (const t of trialsList.data?.items ?? []) m[t.id] = t;
+    for (const item of trialsList.data?.items ?? []) m[item.id] = item;
     return m;
   }, [trialsList.data]);
 
   const verb =
     kind === 'tuned'
-      ? 'Tuned from'
+      ? t('trialDetail.from.tuned')
       : kind === 'ensembled'
-        ? 'Ensembled from'
+        ? t('trialDetail.from.ensembled')
         : kind === 'blended'
-          ? 'Blended from'
+          ? t('trialDetail.from.blended')
           : kind === 'stacked'
-            ? 'Stacked from'
-            : 'Derived from';
+            ? t('trialDetail.from.stacked')
+            : t('trialDetail.from.derived');
   return (
     <p className="mt-2 text-xs text-ink-500 flex flex-wrap items-center gap-1.5">
       <span>{verb}</span>

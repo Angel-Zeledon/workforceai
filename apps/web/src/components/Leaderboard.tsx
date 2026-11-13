@@ -11,6 +11,8 @@
  */
 
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { EMPTY_VALUE, formatFixed, formatInteger, formatNumber } from '@/i18n/format';
 
 export interface LeaderboardProps {
   rows: Record<string, unknown>[] | null | undefined;
@@ -22,17 +24,19 @@ function isNumber(v: unknown): v is number {
 }
 
 function fmtCell(v: unknown): string {
-  if (v == null) return '—';
+  if (v == null) return EMPTY_VALUE;
   if (typeof v === 'number') {
-    if (Math.abs(v) < 0.0001 && v !== 0) return v.toExponential(2);
-    if (Number.isInteger(v)) return String(v);
-    return v.toFixed(4);
+    if (Math.abs(v) < 0.0001 && v !== 0)
+      return formatNumber(v, { notation: 'scientific', maximumFractionDigits: 2 });
+    if (Number.isInteger(v)) return formatInteger(v);
+    return formatFixed(v, 4);
   }
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 }
 
 export function Leaderboard({ rows, className }: LeaderboardProps) {
+  const { t } = useTranslation('runs');
   const columns = useMemo(() => {
     if (!rows || rows.length === 0) return [] as string[];
     // Preserve the column order from the first row; that's what the engine
@@ -61,7 +65,7 @@ export function Leaderboard({ rows, className }: LeaderboardProps) {
   if (!rows || rows.length === 0) {
     return (
       <p className={`text-sm text-ink-500 ${className ?? ''}`}>
-        Leaderboard will appear here once the run completes.
+        {t('leaderboard.empty')}
       </p>
     );
   }

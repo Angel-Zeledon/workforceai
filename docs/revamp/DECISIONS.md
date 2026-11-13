@@ -4,6 +4,39 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-13 · Interface languages with react-i18next (English + Spanish)
+
+- **Decision:** `apps/web` adds `i18next` 26.5.11, `react-i18next` 17.1.9 and `i18next-browser-languagedetector` 8.2.3 (exact pins; the lockfile keeps the transitive `@babel/runtime` at 7.29.10). Catalogues are bundled JSON, one file per namespace and language under `apps/web/src/i18n/locales/<lang>/<ns>.json`, registered up front in `src/i18n/resources.ts`. English is the source of truth and types the `t()` keys (`src/i18n/i18next.d.ts`), so an unknown key fails `npm run typecheck`. Language resolution: an explicit pick saved in `localStorage` (`pycaret-lang`), else the browser language with the region stripped, else English. Dates and numbers go through `src/i18n/format.ts` (`Intl`, browser region when it matches the language, otherwise `en-US` / `es-419`). Legal pages stay English-only; non-English readers see a translated note. A pseudo-locale test harness (`src/i18n/testing.tsx`) fails when a covered screen renders text that did not come through `t()`.
+- **Alternatives considered:**
+  - **FormatJS / react-intl** (rejected: ICU messages are heavier to write and review for two languages, and it has no language detector; its formatting helpers duplicate what `Intl` already gives us).
+  - **LinguiJS** (rejected: needs a Babel/SWC macro and an extraction step in the Vite build).
+  - **A hand-rolled `t()` over JSON** (rejected: plurals, interpolation inside JSX (`<Trans>`), language detection and typed keys would all be re-implemented).
+  - **Lazy-loaded catalogues over HTTP** (rejected for now: two languages of UI strings are small, and synchronous init means no loading flash and no `await` in tests).
+  - **A per-user language field on the server** (deferred: `User` has no preferences field; a browser-level choice needs no migration. Server-sent email stays English).
+- **Why:**
+  - react-i18next is the most used React i18n stack, works with plain JSON catalogues that translators can edit, and its `<Trans>` handles links inside sentences.
+  - Typed keys and the no-raw-literal harness make missing or untranslated strings a test failure instead of a review comment.
+  - Legal text must not be machine-translated without legal review, so it stays English and says so.
+
+## 2026-11-12 · Stripe billing as an optional `billing` extra; self-hosted stays unlimited
+
+- **Decision:** `services/api` adds an optional extra `billing = ["stripe>=11"]` (locked at 16.1.0; pure Python, so no platform markers). The SDK is imported only in `pycaret_server/billing/stripe_gateway.py`, lazily. Hosted billing is on exactly when both `PYCARET_STRIPE_SECRET_KEY` and `PYCARET_STRIPE_WEBHOOK_SECRET` are set; otherwise every workspace reports the unlimited `self_hosted` plan and no quota is enforced. With billing on, workspaces are `free`, `pro` or `team`, with limits from `PYCARET_PLAN_LIMITS` (placeholder defaults, merged key by key) and display prices from `PYCARET_PLAN_PRICE_LABEL_*`; no real price is in the code. Upgrades go through Stripe Checkout, management through the Customer Portal, and the plan changes only when a webhook verified with `stripe.Webhook.construct_event` reports a subscription whose Price id maps to a configured plan. Processed event ids are stored in `billing_events` so redeliveries are no-ops. Quota refusals are HTTP 402 with `{code: "plan_limit", limit, current, max, plan, message}`.
+- **Alternatives considered:**
+  - **Verify the webhook signature with hand-written HMAC code** (rejected: Stripe's scheme has a timestamp tolerance and multiple-signature rules the SDK already implements and maintains; the tests still sign payloads themselves, so verification is exercised for real).
+  - **Make `stripe` a core dependency** (rejected: self-hosted installs never bill; the default install stays free of a payment SDK, as with `redis` and the warehouse drivers).
+  - **Trust the plan name from checkout metadata** (rejected: metadata is copied from the request that started checkout; the Price id on the paid subscription is the only fact Stripe vouches for).
+  - **Enforce quotas on self-hosted installs too** (rejected: an operator who runs their own server owns its capacity; limits there would be friction with no purpose).
+- **Why:**
+  - Hosted deployments get plans without forking the codebase, and self-hosted deployments see no change: no new required config, no new dependency, no limits.
+  - The secret key is held as `SecretStr`, passed per call (`api_key=`), never set on the module, logged or returned; the webhook path is excluded from audit-log body capture.
+  - `PYCARET_ENVIRONMENT=prod` refuses to boot with only one of the two Stripe secrets, because half-configured billing would silently fall back to unlimited plans.
+- **Operator setup (webhook contract):**
+  - The Stripe webhook endpoint (`POST /api/v1/billing/stripe/webhook`) must send `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. A subscription only becomes the workspace's current one through `checkout.session.completed`; an endpoint without that event never upgrades anyone.
+  - Subscription events are not applied from their payload: the server re-fetches the subscription (`stripe.Subscription.retrieve`) and applies its live state, ignores events for any subscription other than the current one, and skips events older than the last one applied (`workspaces.billing_event_created`).
+  - A restricted secret key needs write access to Customers, Checkout Sessions and Customer Portal sessions, and read access to Subscriptions (for the re-fetch).
+
+---
+
 ## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
 
 - **Decision:** `packages/engine` adds `tuning = ["optuna>=4.0; python_version >= '3.11'"]` (also pulled by `full`) and `services/api` adds `tuning = ["pycaret[tuning]"]`. `tune_model(search_algorithm="optuna")` drives optuna's ask-and-tell API with a seeded `TPESampler` and scores each candidate with sklearn's `cross_validate`; the engine imports optuna lazily, and the server only offers / accepts the method when `importlib.util.find_spec("optuna")` finds it (422 naming the extra otherwise). The relock added only `optuna` 5.0.0 and `colorlog`; its other dependencies (alembic, sqlalchemy, numpy, packaging, pyyaml, tqdm) were already locked.

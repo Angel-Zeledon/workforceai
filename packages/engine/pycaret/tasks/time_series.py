@@ -36,6 +36,11 @@ class TimeSeriesExperiment(SupervisedExperiment):
     Unlike the tabular supervised tasks, `fit()` takes either a univariate
     Series / single-column DataFrame (target), or a DataFrame plus an `fh`
     (forecast horizon) parameter. `target` is optional for univariate data.
+
+    `exogenous_preprocessing` / `target_preprocessing` take sklearn
+    transformers that are wrapped into the forecasting pipeline: the first
+    transforms the exogenous columns, the second the target series (and is
+    inverted on the forecasts).
     """
 
     def __init__(
@@ -48,6 +53,8 @@ class TimeSeriesExperiment(SupervisedExperiment):
         fold: int = 3,
         fold_strategy: str | object = "expanding",
         preprocess: bool = True,
+        exogenous_preprocessing: Any | None = None,
+        target_preprocessing: Any | None = None,
         n_jobs: int = -1,
         use_gpu: bool = False,
         logger: BaseLogger | None = None,
@@ -69,6 +76,12 @@ class TimeSeriesExperiment(SupervisedExperiment):
         )
         self.fh = fh
         self.seasonal_period = seasonal_period
+        # Optional sklearn transformers (e.g. compiled Pipeline Studio steps):
+        # one over the exogenous columns, one over the target series. The
+        # target one must expose ``inverse_transform`` so forecasts return
+        # on the original scale.
+        self.exogenous_preprocessing = exogenous_preprocessing
+        self.target_preprocessing = target_preprocessing
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()
@@ -394,7 +407,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         # ---- CV (when requested)
         y_train = self._fit_state["y_train"]
         x_train = self._fit_state.get("X_train")  # may be None for univariate
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
         fit_kwargs = fit_kwargs or {}
         # sktime forecasters that need fh-in-fit get fh from CV.
         if "fh" not in fit_kwargs and cv is not None:
@@ -975,7 +988,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         param_grid = {f"{actual_estimator_label}__{k}": v for k, v in param_grid.items()}
 
         # ---- fold + scoring
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
         metrics_registry = self._build_ts_metric_registry()
         # Resolve the optimize metric (display name → container) — fall back to
         # ID-based lookup if user passed e.g. "mase".

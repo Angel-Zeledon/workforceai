@@ -546,10 +546,13 @@ def test_save_as_template_needs_editor(world: World) -> None:
 
 def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> None:
     """Upgrading to 9d47bdd659bf owns projects for creators who can edit only."""
+    import uuid
+    from datetime import UTC, datetime
+
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
 
-    from pycaret_server.db import Project, User, Workspace, WorkspaceMember
+    from pycaret_server.db import Project, User, WorkspaceMember
     from pycaret_server.db.bootstrap import _run_alembic
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
@@ -569,13 +572,19 @@ def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> N
         }
         db.add_all(users.values())
         db.flush()
-        ws = Workspace(name="W", created_by=users["member"].id)
-        db.add(ws)
-        db.flush()
+        # Raw SQL: the ORM model has columns added by later revisions.
+        ws_id = str(uuid.uuid4())
+        db.execute(
+            text(
+                "INSERT INTO workspaces (id, created_at, updated_at, name, created_by) "
+                "VALUES (:id, :now, :now, 'W', :by)"
+            ),
+            {"id": ws_id, "now": datetime.now(UTC), "by": users["member"].id},
+        )
         for role in ("member", "viewer", "service_account"):
-            db.add(WorkspaceMember(workspace_id=ws.id, user_id=users[role].id, role=role))
+            db.add(WorkspaceMember(workspace_id=ws_id, user_id=users[role].id, role=role))
         projects = {
-            role: Project(workspace_id=ws.id, name=f"P-{role}", created_by=u.id, tags=[])
+            role: Project(workspace_id=ws_id, name=f"P-{role}", created_by=u.id, tags=[])
             for role, u in users.items()
         }
         db.add_all(projects.values())

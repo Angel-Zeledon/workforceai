@@ -1,7 +1,25 @@
 import type { MetricCard } from '@/api/types';
+import {
+  EMPTY_VALUE,
+  formatBytes as sharedFormatBytes,
+  formatDuration as sharedFormatDuration,
+  formatFixed,
+  formatInteger,
+  formatNumber,
+} from '@/i18n/format';
 
 /** Metrics where a smaller value wins; fallback when no MetricCard is known. */
-export const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE']);
+export const ASCENDING_METRICS = new Set([
+  'MAE',
+  'MSE',
+  'RMSE',
+  'RMSLE',
+  'MAPE',
+  // Forecasting errors.
+  'MASE',
+  'RMSSE',
+  'SMAPE',
+]);
 
 export interface ResultTrial {
   id: string;
@@ -65,35 +83,19 @@ export function pickBest(
   return first && hasMetric(first, metric) ? first : null;
 }
 
-export function formatDuration(ms: number | null | undefined): string {
-  if (ms == null || !Number.isFinite(ms)) return '—';
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)} s`;
-  const m = Math.floor(s / 60);
-  const rem = Math.round(s - m * 60);
-  if (m < 60) return `${m}m ${rem}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
+/** Locale-aware elapsed time (delegates to `@/i18n/format`). */
+export const formatDuration = sharedFormatDuration;
 
-export function formatBytes(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return '—';
-  if (n < 1024) return `${n} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i += 1;
-  }
-  return `${v.toFixed(v < 10 ? 2 : 1)} ${units[i]}`;
-}
+/** Locale-aware binary size (delegates to `@/i18n/format`). */
+export const formatBytes = sharedFormatBytes;
 
+/** A metric value: 4 fixed decimals, integers as-is, tiny values in scientific notation. */
 export function formatMetric(v: number | undefined): string {
-  if (v == null || !Number.isFinite(v)) return '—';
-  if (v !== 0 && Math.abs(v) < 0.0001) return v.toExponential(2);
-  if (Number.isInteger(v)) return String(v);
-  return v.toFixed(4);
+  if (v == null || !Number.isFinite(v)) return EMPTY_VALUE;
+  if (v !== 0 && Math.abs(v) < 0.0001)
+    return formatNumber(v, { notation: 'scientific', maximumFractionDigits: 2 });
+  if (Number.isInteger(v)) return formatInteger(v);
+  return formatFixed(v, 4);
 }
 
 export interface RankingChoice {
@@ -111,7 +113,7 @@ function matchKey(keys: string[], wanted: unknown): string | null {
 /**
  * Pick the ranking metric: (a) spec model_selection.sort or the run's
  * plan_params sort/optimize, (b) server-stamped trial rank, (c) engine default
- * (Accuracy / R2), (d) first metric key.
+ * (Accuracy / R2 / MASE), (d) first metric key.
  */
 export function resolveRanking(opts: {
   keys: string[];
@@ -129,7 +131,13 @@ export function resolveRanking(opts: {
     return { metric: null, source: 'server-rank' };
   const def = matchKey(
     keys,
-    task === 'classification' ? 'Accuracy' : task === 'regression' ? 'R2' : null,
+    task === 'classification'
+      ? 'Accuracy'
+      : task === 'regression'
+        ? 'R2'
+        : task === 'time_series'
+          ? 'MASE'
+          : null,
   );
   if (def) return { metric: def, source: 'default' };
   return { metric: keys[0] ?? null, source: 'first-key' };

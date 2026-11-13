@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { describeApi } from '@/api/endpoints';
 import type { ModelSelectionEntry, TaskType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { modelParamKey } from '@/i18n/hyperparams';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AlgorithmTuning } from './AlgorithmTuning';
 import { ParameterField } from './ParameterField';
@@ -20,6 +22,7 @@ export interface AlgorithmCardProps {
 }
 
 export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: AlgorithmCardProps) {
+  const { t } = useTranslation('experiments');
   const [open, setOpen] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const manual = entry.mode === 'manual';
@@ -67,6 +70,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
     <ParameterField
       key={p.name}
       param={p}
+      helpKey={modelParamKey(task, entry.id, p.name)}
       hasValue={p.name in entry.params}
       value={entry.params[p.name]}
       error={error?.param === p.name ? error.message : null}
@@ -87,7 +91,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3.5 py-3 text-sm font-semibold text-ink-900 dark:text-ink-50">
         <button
           type="button"
-          aria-label={open ? `Collapse ${name}` : `Expand ${name}`}
+          aria-label={open ? t('algorithms.card.collapseAria', { name }) : t('algorithms.card.expandAria', { name })}
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((o) => !o)}
@@ -97,18 +101,18 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
         </button>
         <span className="min-w-0 flex-1 basis-28 truncate">{name}</span>
         <SegmentedControl
-          aria-label={`${name} mode`}
+          aria-label={t('algorithms.card.modeAria', { name })}
           className="!p-0.5 !text-xs font-medium"
           value={entry.mode}
           onChange={(mode) => onChange({ ...entry, mode })}
           options={[
-            { value: 'auto', label: 'Automatic' },
-            { value: 'manual', label: 'Manual' },
+            { value: 'auto', label: t('algorithms.card.automatic') },
+            { value: 'manual', label: t('algorithms.card.manual') },
           ]}
         />
         <button
           type="button"
-          aria-label={`Remove ${name}`}
+          aria-label={t('algorithms.card.removeAria', { name })}
           onClick={onRemove}
           className="text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
         >
@@ -124,9 +128,9 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
         <>
         {(manual ? (
           <div id={bodyId} className="border-t border-[#f1f1f3] px-3.5 pb-3 pt-1.5 dark:border-ink-800">
-            {card.isLoading && <p className="py-2 text-[13px] text-ink-500">Loading parameters...</p>}
+            {card.isLoading && <p className="py-2 text-[13px] text-ink-500">{t('algorithms.card.loadingParams')}</p>}
             {card.error && (
-              <p className="py-2 text-[13px] text-danger-600 dark:text-danger-500">Could not load this algorithm's parameters.</p>
+              <p className="py-2 text-[13px] text-danger-600 dark:text-danger-500">{t('algorithms.card.loadParamsError')}</p>
             )}
             {primary.map(renderParam)}
             {advanced.length > 0 && (
@@ -139,7 +143,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
                   className="flex items-center gap-1.5 pt-1.5 text-[13px] text-accent-600 hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300"
                 >
                   <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                  Advanced parameters ({advanced.length})
+                  {t('algorithms.card.advanced', { n: advanced.length })}
                 </button>
                 {showAdvanced && <div id={advancedId}>{advanced.map(renderParam)}</div>}
               </>
@@ -151,7 +155,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
                   className="!px-2 !py-1 !text-xs"
                   onClick={() => onChange({ ...entry, params: {} })}
                 >
-                  Reset to defaults
+                  {t('algorithms.card.resetDefaults')}
                 </Button>
               </div>
             )}
@@ -159,14 +163,14 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
         ) : (
           <div id={bodyId} className="flex items-center gap-2 border-t border-[#f1f1f3] px-3.5 py-[11px] text-[13px] text-ink-500 dark:border-ink-800">
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-            Uses the algorithm's default values.
+            {t('algorithms.card.usesDefaults')}
           </div>
         ))}
         <AlgorithmTuning
           name={name}
           entry={entry}
           onChange={onChange}
-          disabledReason={tuningReason}
+          disabledReason={tuningReason === null ? null : t(tuningReason)}
           bayesianAvailable={card.data?.tuning_methods?.includes('optuna') ?? false}
         />
         </>

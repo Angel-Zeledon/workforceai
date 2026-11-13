@@ -1,5 +1,6 @@
 /** Pure helpers for the batch-predict panel (kept out of the component for tests). */
 
+import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
 import type { BatchJob, BatchJobStatus } from '@/api/types';
 
@@ -16,20 +17,13 @@ export function isTerminal(status: BatchJobStatus): boolean {
   return status === 'succeeded' || status === 'failed';
 }
 
-/** Plain-language status for a non-expert. */
-export const STATUS_LABEL: Record<BatchJobStatus, string> = {
-  queued: 'Waiting to start',
-  running: 'Predicting',
-  succeeded: 'Done',
-  failed: 'Failed',
-};
-
-export function formatBytes(n: number | null | undefined): string {
-  if (n == null) return '';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
+/** Plain-language status for a non-expert (catalogue keys, ns `deploy`). */
+export const STATUS_LABEL = {
+  queued: 'batchPredict.jobStatus.queued',
+  running: 'batchPredict.jobStatus.running',
+  succeeded: 'batchPredict.jobStatus.succeeded',
+  failed: 'batchPredict.jobStatus.failed',
+} as const satisfies Record<BatchJobStatus, string>;
 
 export interface ColumnIssues {
   missing: string[];
@@ -73,22 +67,24 @@ export function resultFilename(job: BatchJob): string {
  * Known statuses get a sentence a non-expert can act on; anything else falls
  * back to the server's own `detail`.
  */
-export function uploadErrorMessage(err: unknown): string {
+export function uploadErrorMessage(t: TFunction<'deploy'>, err: unknown): string {
   const status = (err as { response?: { status?: number } } | null)?.response?.status;
   const detail = errorMessage(err);
   switch (status) {
     case 413: {
       const cap = /(\d+)\s*MB/i.exec(detail)?.[1];
       return cap
-        ? `The file is too large. The upload limit is ${cap} MB.`
-        : 'The file is too large to upload.';
+        ? t('batchPredict.uploadError.tooLargeCap', { cap })
+        : t('batchPredict.uploadError.tooLarge');
     }
     case 415:
-      return 'This file type is not supported. Upload a .csv, .xlsx (Excel) or .parquet file.';
+      return t('batchPredict.uploadError.unsupported');
     case 400:
-      return /empty/i.test(detail) ? 'The file is empty.' : `The file was not accepted: ${detail}`;
+      return /empty/i.test(detail)
+        ? t('batchPredict.uploadError.empty')
+        : t('batchPredict.uploadError.rejected', { detail });
     case 409:
-      return 'This deployment is not active, so it cannot run predictions.';
+      return t('batchPredict.uploadError.inactive');
     default:
       return detail;
   }
@@ -102,31 +98,23 @@ export interface JobErrorText {
 }
 
 /** Explain a failed job that is not a column mismatch (those get their own list). */
-export function describeJobError(job: BatchJob): JobErrorText {
+export function describeJobError(t: TFunction<'deploy'>, job: BatchJob): JobErrorText {
   const raw = job.error?.trim() ?? '';
-  if (!raw) return { summary: 'The batch prediction failed. No error message was recorded.', detail: null };
+  if (!raw) return { summary: t('batchPredict.jobError.noMessage'), detail: null };
   const lower = raw.toLowerCase();
   if (lower.startsWith('could not parse')) {
-    return {
-      summary:
-        'The file could not be read. Check that it opens in a spreadsheet tool and that it is really a CSV, Excel (.xlsx) or Parquet file.',
-      detail: raw,
-    };
+    return { summary: t('batchPredict.jobError.unreadable'), detail: raw };
   }
   if (lower.includes('has no rows')) {
-    return { summary: 'The file has column headers but no rows to predict.', detail: null };
+    return { summary: t('batchPredict.jobError.noRows'), detail: null };
   }
   if (lower.startsWith('prediction failed')) {
-    return {
-      summary:
-        'The model could not predict on this file. Often a column holds the wrong kind of value (for example text where a number is expected).',
-      detail: raw,
-    };
+    return { summary: t('batchPredict.jobError.predictFailed'), detail: raw };
   }
   if (lower.includes('no resolvable model') || lower.includes('no longer exists')) {
-    return { summary: 'The model behind this deployment is no longer available.', detail: raw };
+    return { summary: t('batchPredict.jobError.modelGone'), detail: raw };
   }
-  return { summary: 'The batch prediction failed.', detail: raw };
+  return { summary: t('batchPredict.jobError.generic'), detail: raw };
 }
 
 // ─────────────────────────────────────────────────────────── polling

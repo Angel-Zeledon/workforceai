@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -16,8 +17,8 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
 import {
   buildConnectionConfig,
-  kindLabel,
   secretKindFor,
+  useKindLabel,
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
@@ -25,6 +26,9 @@ import {
   sizeError,
   uploadErrorMessage,
 } from './addData.helpers';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { planLimitFromError } from '@/api/planLimit';
+import { formatInteger, formatPercent } from '@/i18n/format';
 
 // --------------------------------------------------------------- file helpers
 
@@ -51,6 +55,7 @@ export function AddDataDialog({
   onClose,
   initialTab = 'file',
 }: AddDataDialogProps) {
+  const { t } = useTranslation('data');
   const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
@@ -61,18 +66,18 @@ export function AddDataDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Add data"
-      description="Upload a file or connect a database. Either way the dataset shows up in this workspace's data sources."
+      title={t('addData.title')}
+      description={t('addData.description')}
       size="lg"
     >
       <div className="space-y-5">
         <SegmentedControl<Tab>
-          aria-label="Data origin"
+          aria-label={t('addData.originAria')}
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'file', label: 'Upload a file' },
-            { value: 'database', label: 'Connect a database' },
+            { value: 'file', label: t('addData.tabFile') },
+            { value: 'database', label: t('addData.tabDatabase') },
           ]}
         />
         {tab === 'file' ? (
@@ -97,6 +102,7 @@ function UploadPanel({
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
+  const { t } = useTranslation('data');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
@@ -114,10 +120,10 @@ function UploadPanel({
     }
     if (!formatForFile(f.name)) {
       setFile(null);
-      setFileError(`"${f.name}" is not supported. Use ${ACCEPTED_EXTENSIONS.join(', ')}.`);
+      setFileError(t('addData.unsupported', { name: f.name, extensions: ACCEPTED_EXTENSIONS.join(', ') }));
       return;
     }
-    const tooBig = sizeError(f);
+    const tooBig = sizeError(f, t);
     if (tooBig) {
       setFile(null);
       setFileError(tooBig);
@@ -130,7 +136,7 @@ function UploadPanel({
 
   const upload = useMutation({
     mutationFn: () => {
-      if (!file || !format) throw new Error('Pick a file first.');
+      if (!file || !format) throw new Error(t('addData.pickFileFirst'));
       return ROUTES[format](workspaceId, file, name.trim() || file.name, undefined, setProgress);
     },
     onSuccess: () => {
@@ -178,40 +184,40 @@ function UploadPanel({
           <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{file.name}</p>
         ) : (
           <p className="text-sm text-ink-600 dark:text-ink-300">
-            Drag a file here, or choose one from disk.
+            {t('addData.dropHint')}
           </p>
         )}
-        <p className="text-xs text-ink-500">CSV, Excel (.xlsx, .xls) or Parquet.</p>
+        <p className="text-xs text-ink-500">{t('addData.formatsHint')}</p>
         <input
           ref={fileRef}
           id="add-data-file"
-          aria-label="Data file"
+          aria-label={t('addData.fileAria')}
           type="file"
           accept={ACCEPTED_EXTENSIONS.join(',')}
           className="sr-only"
           onChange={(e) => choose(e.target.files?.[0] ?? null)}
         />
         <Button onClick={() => fileRef.current?.click()}>
-          {file ? 'Choose a different file' : 'Choose file'}
+          {file ? t('addData.chooseOther') : t('addData.chooseFile')}
         </Button>
       </div>
       {fileError && <p className="error">{fileError}</p>}
       {format === 'excel' && (
         <p className="text-xs text-ink-500">
-          Excel workbooks are read from their first sheet.
+          {t('addData.excelFirstSheet')}
         </p>
       )}
 
       <div>
         <label className="field" htmlFor="add-data-name">
-          Name
+          {t('fields.name', { ns: 'common' })}
         </label>
         <input
           id="add-data-name"
           className="input w-full"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={file?.name ?? 'my-dataset'}
+          placeholder={file?.name ?? t('addData.namePlaceholder')}
         />
       </div>
 
@@ -219,7 +225,7 @@ function UploadPanel({
         <div>
           <div
             role="progressbar"
-            aria-label="Upload progress"
+            aria-label={t('addData.progressAria')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress * 100)}
@@ -231,18 +237,23 @@ function UploadPanel({
             />
           </div>
           <p className="mt-1 text-xs text-ink-500">
-            Uploading {Math.round(progress * 100)}%
+            {t('addData.uploadingPercent', { percent: formatPercent(progress, 0) })}
           </p>
         </div>
       )}
-      {upload.error && <p className="error">{uploadErrorMessage(upload.error, format)}</p>}
+      {upload.error &&
+        (planLimitFromError(upload.error) ? (
+          <PlanLimitNotice error={upload.error} workspaceId={workspaceId} />
+        ) : (
+          <p className="error">{uploadErrorMessage(upload.error, format, t)}</p>
+        ))}
 
       <div className="flex items-center justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('actions.cancel', { ns: 'common' })}
         </Button>
         <Button type="submit" variant="primary" disabled={!file || upload.isPending}>
-          {upload.isPending ? 'Uploading...' : 'Upload'}
+          {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
         </Button>
       </div>
     </form>
@@ -275,6 +286,8 @@ function DatabasePanel({
   onCancel: () => void;
 }) {
   const qc = useQueryClient();
+  const { t } = useTranslation('data');
+  const kindLabel = useKindLabel();
   const [kind, setKind] = useState('');
   const [connectionId, setConnectionId] = useState(NEW_CONNECTION);
   const [connName, setConnName] = useState('');
@@ -410,9 +423,9 @@ function DatabasePanel({
 
   return (
     <div className="space-y-5">
-      <section aria-label="Connector">
-        <h3 className="field">Connector</h3>
-        {kinds.isLoading && <p className="text-sm text-ink-500">Loading connectors...</p>}
+      <section aria-label={t('addData.connector')}>
+        <h3 className="field">{t('addData.connector')}</h3>
+        {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
         {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {catalogue.map((c) => (
@@ -443,18 +456,18 @@ function DatabasePanel({
       </section>
 
       {kind && (
-        <section aria-label="Connection details" className="space-y-3">
+        <section aria-label={t('addData.connectionDetailsAria')} className="space-y-3">
           <div>
-            <span className="field">Connection</span>
+            <span className="field">{t('addData.connection')}</span>
             <Select
-              aria-label="Connection"
+              aria-label={t('addData.connection')}
               value={connectionId}
               onChange={(v) => {
                 setConnectionId(v);
                 resetPicks();
               }}
               options={[
-                { value: NEW_CONNECTION, label: 'Create a new connection' },
+                { value: NEW_CONNECTION, label: t('addData.newConnection') },
                 ...ofKind.map((c) => ({ value: c.id, label: c.name })),
               ]}
             />
@@ -462,12 +475,12 @@ function DatabasePanel({
           {creating && (
             <>
               <label className="block">
-                <span className="field">Connection name</span>
+                <span className="field">{t('addData.connectionName')}</span>
                 <input
                   className="input w-full"
                   value={connName}
                   onChange={(e) => setConnName(e.target.value)}
-                  placeholder="prod-warehouse"
+                  placeholder={t('addData.connectionNamePlaceholder')}
                 />
               </label>
               <ConnectionFields
@@ -484,12 +497,12 @@ function DatabasePanel({
           )}
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => test.mutate()} disabled={!canTest || test.isPending}>
-              {test.isPending ? 'Testing...' : 'Test connection'}
+              {test.isPending ? t('addData.testing') : t('addData.test')}
             </Button>
             {testResult?.ok && (
               <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" aria-hidden />
-                Connection works
+                {t('addData.testOk')}
               </span>
             )}
             {testResult && !testResult.ok && (
@@ -498,7 +511,7 @@ function DatabasePanel({
                 className="inline-flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400"
               >
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden />
-                {testResult.error ?? 'Connection failed'}
+                {testResult.error ?? t('addData.testFailed')}
               </span>
             )}
           </div>
@@ -506,29 +519,29 @@ function DatabasePanel({
       )}
 
       {tested && activeId && (
-        <section aria-label="Data to import" className="space-y-3">
+        <section aria-label={t('addData.importAria')} className="space-y-3">
           {sqlAllowed && (
             <SegmentedControl<'table' | 'query'>
-              aria-label="Import mode"
+              aria-label={t('addData.importModeAria')}
               value={mode}
               onChange={(m) => {
                 setMode(m);
                 setPreview(null);
               }}
               options={[
-                { value: 'table', label: 'Table' },
-                { value: 'query', label: 'SQL query' },
+                { value: 'table', label: t('addData.table') },
+                { value: 'query', label: t('addData.sqlQuery') },
               ]}
             />
           )}
           {mode === 'table' ? (
             <div>
-              <span className="field">Table</span>
-              {tables.isLoading && <p className="text-sm text-ink-500">Listing tables...</p>}
+              <span className="field">{t('addData.table')}</span>
+              {tables.isLoading && <p className="text-sm text-ink-500">{t('addData.tablesLoading')}</p>}
               {tables.error && <p className="error">{errorMessage(tables.error)}</p>}
               {tables.data && (
                 <Select
-                  aria-label="Table"
+                  aria-label={t('addData.table')}
                   value={table}
                   onChange={(v) => {
                     setTable(v);
@@ -538,16 +551,18 @@ function DatabasePanel({
                     {
                       value: '',
                       label:
-                        tables.data.tables.length === 0 ? 'No tables found' : 'Pick a table',
+                        tables.data.tables.length === 0
+                          ? t('addData.tablesEmpty')
+                          : t('addData.pickTable'),
                     },
-                    ...tables.data.tables.map((t) => ({ value: t, label: t })),
+                    ...tables.data.tables.map((name) => ({ value: name, label: name })),
                   ]}
                 />
               )}
             </div>
           ) : (
             <label className="block">
-              <span className="field">SQL query</span>
+              <span className="field">{t('addData.sqlQuery')}</span>
               <textarea
                 className="input w-full font-mono text-xs"
                 rows={4}
@@ -556,7 +571,7 @@ function DatabasePanel({
                   setQuery(e.target.value);
                   setPreview(null);
                 }}
-                placeholder="SELECT * FROM orders WHERE created_at > '2025-01-01'"
+                placeholder={t('addData.sqlPlaceholder')}
               />
             </label>
           )}
@@ -566,22 +581,22 @@ function DatabasePanel({
               onClick={() => previewMut.mutate()}
               disabled={!hasTarget || previewMut.isPending}
             >
-              {previewMut.isPending ? 'Loading preview...' : 'Preview rows'}
+              {previewMut.isPending ? t('addData.previewLoading') : t('addData.preview')}
             </Button>
           </div>
           {previewMut.error && <p className="error">{errorMessage(previewMut.error)}</p>}
           {preview && <PreviewTable preview={preview} />}
 
           <label className="block">
-            <span className="field">Data source name</span>
+            <span className="field">{t('addData.dataSourceName')}</span>
             <input
               className="input w-full"
               value={dsName}
               onChange={(e) => setDsName(e.target.value)}
               placeholder={
                 mode === 'table' && table
-                  ? `${selected?.name ?? 'connection'}:${table}`
-                  : 'my-query'
+                  ? `${selected?.name ?? t('addData.connectionFallback')}:${table}`
+                  : t('addData.queryNamePlaceholder')
               }
             />
           </label>
@@ -591,14 +606,14 @@ function DatabasePanel({
 
       <div className="flex items-center justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {t('actions.cancel', { ns: 'common' })}
         </Button>
         <Button
           variant="primary"
           disabled={!tested || !hasTarget || register.isPending}
           onClick={() => register.mutate()}
         >
-          {register.isPending ? 'Adding...' : 'Add data source'}
+          {register.isPending ? t('addData.adding') : t('addData.add')}
         </Button>
       </div>
     </div>
@@ -606,14 +621,20 @@ function DatabasePanel({
 }
 
 function PreviewTable({ preview }: { preview: ConnectionPreview }) {
+  const { t } = useTranslation('data');
   const cols = preview.columns.map((c) => c.name);
+  const shown = { shown: formatInteger(preview.sample_rows.length) };
   return (
     <div>
       <p className="mb-1 text-xs text-ink-500">
-        {preview.row_count != null && <>{preview.row_count.toLocaleString()} rows total · </>}
-        showing the first {preview.sample_rows.length}
+        {preview.row_count != null
+          ? t('addData.previewCountTotal', { ...shown, total: formatInteger(preview.row_count) })
+          : t('addData.previewCount', shown)}
       </p>
-      <div className="max-h-56 overflow-auto rounded-lg border border-[#ececef] dark:border-ink-800">
+      <div
+        className="max-h-56 overflow-auto rounded-lg border border-[#ececef] dark:border-ink-800"
+        data-i18n-ignore
+      >
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 bg-ink-50 dark:bg-ink-800">
             <tr>

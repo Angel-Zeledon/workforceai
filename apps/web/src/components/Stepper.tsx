@@ -1,14 +1,15 @@
 import { Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 export type StepperStep = 'data' | 'transforms' | 'algorithms' | 'results';
 
-const STEPS: { id: StepperStep; label: string }[] = [
-  { id: 'data', label: 'Data' },
-  { id: 'transforms', label: 'Transforms' },
-  { id: 'algorithms', label: 'Algorithms' },
-  { id: 'results', label: 'Results' },
-];
+const STEPS = [
+  { id: 'data', label: 'stepper.data' },
+  { id: 'transforms', label: 'stepper.transforms' },
+  { id: 'algorithms', label: 'stepper.algorithms' },
+  { id: 'results', label: 'stepper.results' },
+] as const satisfies readonly { id: StepperStep; label: string }[];
 
 export interface StepperProps {
   current: StepperStep;
@@ -18,9 +19,10 @@ export interface StepperProps {
 
 /** Presentational Data, Transforms, Algorithms, Results stepper. */
 export function Stepper({ current, resultsHref }: StepperProps) {
+  const { t } = useTranslation('experiments');
   const currentIdx = STEPS.findIndex((s) => s.id === current);
   return (
-    <ol aria-label="Pipeline steps" className="flex flex-wrap items-center gap-1.5 text-[13px]">
+    <ol aria-label={t('stepper.aria')} className="flex flex-wrap items-center gap-1.5 text-[13px]">
       {STEPS.map((s, i) => {
         const done = i < currentIdx;
         const on = i === currentIdx;
@@ -37,7 +39,7 @@ export function Stepper({ current, resultsHref }: StepperProps) {
             >
               {done ? <Check className="h-[11px] w-[11px]" strokeWidth={3} aria-hidden /> : i + 1}
             </span>
-            {s.label}
+            {t(s.label)}
           </>
         );
         const textCls = on

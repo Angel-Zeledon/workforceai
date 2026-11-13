@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Boxes,
   ChartScatter,
@@ -31,18 +32,19 @@ const ICONS: Record<string, LucideIcon> = {
   'customer-segmentation': ChartScatter,
 };
 
-const TASK_LABEL: Record<string, string> = {
-  classification: 'Classification',
-  regression: 'Regression',
-  clustering: 'Clustering',
-  anomaly: 'Anomaly detection',
-  time_series: 'Time series',
-};
+const TASK_KEY = {
+  classification: 'tasks.classification',
+  regression: 'tasks.regression',
+  clustering: 'tasks.clustering',
+  anomaly: 'tasks.anomaly',
+  time_series: 'tasks.time_series',
+} as const;
 
 const ALERT =
   'rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300';
 
 export function UseCaseTemplates() {
+  const { t } = useTranslation('workspaces');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -71,8 +73,8 @@ export function UseCaseTemplates() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Use cases"
-        subtitle="Start from a curated template: it creates a project, dataset and pipeline from a bundled sample."
+        title={t('useCases.title')}
+        subtitle={t('useCases.subtitle')}
       />
 
       {use.isError ? (
@@ -84,7 +86,7 @@ export function UseCaseTemplates() {
       {list.isPending ? (
         <ul
           aria-busy="true"
-          aria-label="Loading templates"
+          aria-label={t('useCases.loadingAria')}
           className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           {[0, 1, 2].map((i) => (
@@ -101,18 +103,18 @@ export function UseCaseTemplates() {
       ) : list.data.length === 0 ? (
         <EmptyState
           icon={Lightbulb}
-          title="No templates available"
-          description="The server has no use-case templates registered."
+          title={t('useCases.emptyTitle')}
+          description={t('useCases.emptyBody')}
         />
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.data.map((t) => (
+          {list.data.map((tpl) => (
             <TemplateCard
-              key={t.id}
-              template={t}
-              busy={pendingId === t.id}
+              key={tpl.id}
+              template={tpl}
+              busy={pendingId === tpl.id}
               disabled={use.isPending}
-              onUse={() => use.mutate(t.id)}
+              onUse={() => use.mutate(tpl.id)}
             />
           ))}
         </ul>
@@ -122,7 +124,7 @@ export function UseCaseTemplates() {
 }
 
 function TemplateCard({
-  template: t,
+  template: tpl,
   busy,
   disabled,
   onUse,
@@ -132,7 +134,9 @@ function TemplateCard({
   disabled: boolean;
   onUse: () => void;
 }) {
-  const Icon = ICONS[t.id] ?? Lightbulb;
+  const { t } = useTranslation('workspaces');
+  const Icon = ICONS[tpl.id] ?? Lightbulb;
+  const taskKey = TASK_KEY[tpl.task as keyof typeof TASK_KEY];
   return (
     <li className="flex flex-col rounded-xl border border-[#ececef] bg-white p-4 dark:border-ink-800 dark:bg-ink-900">
       <div className="flex items-start gap-3">
@@ -140,41 +144,41 @@ function TemplateCard({
           <Icon className="h-5 w-5" aria-hidden />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t.title}</h2>
+          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{tpl.title}</h2>
           <span className="mt-1 inline-block rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700 dark:bg-accent-950 dark:text-accent-300">
-            {TASK_LABEL[t.task] ?? t.task}
+            {taskKey ? t(taskKey) : tpl.task}
           </span>
         </div>
       </div>
-      <p className="mt-3 text-sm text-ink-600 dark:text-ink-300">{t.description}</p>
+      <p className="mt-3 text-sm text-ink-600 dark:text-ink-300">{tpl.description}</p>
       <dl className="mt-3 space-y-1 text-xs text-ink-500 dark:text-ink-400">
         <div className="flex gap-1.5">
-          <dt className="shrink-0">Sample dataset:</dt>
-          <dd className="truncate font-mono">{t.sample_dataset}</dd>
+          <dt className="shrink-0">{t('useCases.sampleDataset')}</dt>
+          <dd className="truncate font-mono">{tpl.sample_dataset}</dd>
         </div>
-        {t.target ? (
+        {tpl.target ? (
           <div className="flex gap-1.5">
-            <dt className="shrink-0">Target:</dt>
-            <dd className="truncate font-mono">{t.target}</dd>
+            <dt className="shrink-0">{t('useCases.target')}</dt>
+            <dd className="truncate font-mono">{tpl.target}</dd>
           </div>
         ) : null}
         <div className="flex gap-1.5">
-          <dt className="shrink-0">Algorithms:</dt>
-          <dd className="font-mono">{t.algorithms.join(', ')}</dd>
+          <dt className="shrink-0">{t('useCases.algorithms')}</dt>
+          <dd className="font-mono">{tpl.algorithms.join(', ')}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt className="shrink-0">Preprocessing:</dt>
+          <dt className="shrink-0">{t('useCases.preprocessing')}</dt>
           <dd>
-            {t.preprocessing.length === 0
-              ? 'None'
-              : t.preprocessing.map((s) => s.type.replace(/_/g, ' ')).join(', ')}
+            {tpl.preprocessing.length === 0
+              ? t('states.none', { ns: 'common' })
+              : tpl.preprocessing.map((s) => s.type.replace(/_/g, ' ')).join(', ')}
           </dd>
         </div>
       </dl>
       <div className="mt-4 flex items-center justify-between gap-2 pt-1">
-        <span className="text-xs text-ink-400">v{t.version}</span>
+        <span className="text-xs text-ink-400">{t('useCases.version', { version: tpl.version })}</span>
         <Button variant="primary" icon={Boxes} disabled={disabled} onClick={onUse}>
-          {busy ? 'Creating…' : 'Use this template'}
+          {busy ? t('useCases.submitting') : t('useCases.submit')}
         </Button>
       </div>
     </li>

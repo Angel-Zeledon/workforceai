@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/state/auth';
 
 /**
@@ -10,6 +11,7 @@ import { useAuthStore } from '@/state/auth';
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
+  const { t } = useTranslation('auth');
   const accessToken = useAuthStore((s) => s.accessToken);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const refresh = useAuthStore((s) => s.refresh);
@@ -25,7 +27,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (resolving) {
     return (
       <div className="min-h-screen flex items-center justify-center text-ink-500">
-        Restoring session…
+        {t('gate.restoring')}
       </div>
     );
   }
@@ -37,7 +39,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         role="alert"
         className="min-h-screen flex flex-col items-center justify-center gap-3 text-ink-500 dark:text-ink-400"
       >
-        <p>Can&apos;t reach the server.</p>
+        <p>{t('gate.unreachable')}</p>
         <button
           type="button"
           className="btn-primary"
@@ -46,14 +48,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             void refresh().finally(() => setResolving(false));
           }}
         >
-          Retry
+          {t('actions.retry', { ns: 'common' })}
         </button>
         <button
           type="button"
           className="text-sm underline hover:text-ink-900 dark:hover:text-ink-50"
           onClick={() => useAuthStore.getState().clear()}
         >
-          Sign out
+          {t('gate.signOut')}
         </button>
       </div>
     );

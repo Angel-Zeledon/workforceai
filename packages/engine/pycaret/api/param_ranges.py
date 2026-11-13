@@ -73,6 +73,8 @@ def _interval_in_context(c: Any) -> str:
         open_b = "[" if closed in ("left", "both") else "("
         close_b = "]" if closed in ("right", "both") else ")"
         return f"a fraction in {open_b}{_bound(lo)}, {_bound(hi)}{close_b}"
+    if lo is None and hi is None:
+        return "a number"  # the compact form is the bare word "number"
     return "a number " + _interval_compact(c)
 
 

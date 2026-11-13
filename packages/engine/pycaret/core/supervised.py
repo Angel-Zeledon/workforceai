@@ -672,7 +672,7 @@ class SupervisedExperiment(Experiment):
         # ---- pull transformed train data + CV generator from fit-time snapshot
         X_train = self._fit_state["X_train_transformed"]
         y_train = self._fit_state["y_train_transformed"]
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
 
         # ---- run the search
         if use_optuna:
@@ -1050,7 +1050,7 @@ class SupervisedExperiment(Experiment):
             payload={"n_models": len(unwrapped), "meta": meta_id},
         )
 
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
         if self.task == TaskType.CLASSIFICATION:
             from sklearn.ensemble import StackingClassifier
 
@@ -1131,7 +1131,7 @@ class SupervisedExperiment(Experiment):
         meta = CalibratedClassifierCV(
             estimator=deepcopy(bare),
             method=method,
-            cv=cv if cv is not None else (fold or self._fit_state["fold_generator"]),
+            cv=cv if cv is not None else self._resolve_cv(fold),
             n_jobs=self.n_jobs,
         )
 

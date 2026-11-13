@@ -154,6 +154,10 @@ def invite_member(
             f"invalid role {payload.role!r}; valid: {sorted(VALID_ROLES)}",
         )
 
+    from pycaret_server.billing.plans import check_member_invite
+
+    check_member_invite(db, workspace_id)
+
     m = WorkspaceMember(
         workspace_id=workspace_id,
         user_id=target.id,

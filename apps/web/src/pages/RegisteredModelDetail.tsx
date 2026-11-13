@@ -9,6 +9,7 @@
  */
 
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -21,6 +22,8 @@ import type {
   RegisteredModelVersionStatus,
 } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { statusLabel } from '@/components/deploy/deploymentStatus';
+import { formatDateTime, formatDecimal } from '@/i18n/format';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -31,11 +34,20 @@ const STATUS_PILL: Record<RegisteredModelVersionStatus, string> = {
   archived: 'pill-neutral',
 };
 
+const STATUS_KEY = {
+  staging: 'modelDetail.status.staging',
+  production: 'modelDetail.status.production',
+  archived: 'modelDetail.status.archived',
+} as const satisfies Record<RegisteredModelVersionStatus, string>;
+
+const SLUG_PATTERN = '[a-z0-9][a-z0-9-]{1,62}[a-z0-9]';
+
 export function RegisteredModelDetail() {
   const { wsId = '', modelId = '' } = useParams<{
     wsId: string;
     modelId: string;
   }>();
+  const { t } = useTranslation('models');
   const qc = useQueryClient();
 
   const model = useQuery({
@@ -140,11 +152,19 @@ export function RegisteredModelDetail() {
         title={model.data?.name ?? '…'}
         subtitle={<>
             {model.data?.description ? <>{model.data.description} · </> : null}
-            Current version:{' '}
-            {model.data?.current_version_id ? <code>{model.data.current_version_id.slice(0, 8)}…</code> : 'none'}
+            {model.data?.current_version_id ? (
+              <Trans
+                t={t}
+                i18nKey="modelDetail.currentVersion"
+                values={{ id: model.data.current_version_id.slice(0, 8) }}
+                components={{ code: <code /> }}
+              />
+            ) : (
+              t('modelDetail.currentVersionNone')
+            )}
             {' · '}
             <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
-              back to list
+              {t('modelDetail.backToList')}
             </Link>
           </>}
         breadcrumb={<BackButton />}
@@ -162,13 +182,17 @@ export function RegisteredModelDetail() {
           }`}
         >
           <p className="font-medium">
-            Promotion {requestedFor.status === 'approved' ? 'approved' : 'pending approval'}
+            {requestedFor.status === 'approved'
+              ? t('modelDetail.promotionApproved')
+              : t('modelDetail.promotionPending')}
           </p>
           <p className="muted small mt-1">
-            {requestedFor.signatures} of {requestedFor.required} signatures
-            {requestedFor.status === 'approved'
-              ? ' · ready to execute.'
-              : ' · awaiting more approvers in the inbox.'}
+            {t(
+              requestedFor.status === 'approved'
+                ? 'modelDetail.signaturesReady'
+                : 'modelDetail.signaturesWaiting',
+              { signatures: requestedFor.signatures, required: requestedFor.required },
+            )}
           </p>
           <div className="flex gap-2 mt-3">
             {requestedFor.status === 'approved' && (
@@ -178,7 +202,7 @@ export function RegisteredModelDetail() {
                 onClick={() => executeApproval.mutate(requestedFor.approvalId)}
                 disabled={executeApproval.isPending}
               >
-                {executeApproval.isPending ? 'Executing…' : 'Execute promotion'}
+                {executeApproval.isPending ? t('modelDetail.executing') : t('modelDetail.execute')}
               </button>
             )}
             <button
@@ -186,14 +210,14 @@ export function RegisteredModelDetail() {
               className="btn-secondary text-xs"
               onClick={() => nav(`/workspaces/${wsId}/approvals`)}
             >
-              Open approvals inbox
+              {t('modelDetail.openInbox')}
             </button>
             <button
               type="button"
               className="btn-secondary text-xs"
               onClick={() => setRequestedFor(null)}
             >
-              Dismiss
+              {t('modelDetail.dismiss')}
             </button>
           </div>
         </div>
@@ -201,16 +225,15 @@ export function RegisteredModelDetail() {
 
       <section>
         <h2 className="h-section mb-3">
-          Versions ({versions.data?.length ?? 0})
+          {t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}
         </h2>
         {versions.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {versions.data && versions.data.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
             <p className="text-sm text-ink-500">
-              No versions yet. Promote a Trial from a Run's detail page
-              to create the first version.
+              {t('modelDetail.versionsEmpty')}
             </p>
           </div>
         )}
@@ -280,7 +303,17 @@ function VersionRow({
   onDeploy: () => void;
   disabled: boolean;
 }) {
+  const { t } = useTranslation('models');
+  const { t: tDeploy } = useTranslation('deploy');
   const metrics = version.metrics ?? {};
+  const promotedBy = version.promoted_by ? version.promoted_by.slice(0, 8) : null;
+  const promotedLine = version.promoted_at
+    ? promotedBy
+      ? t('modelDetail.promotedAtBy', { date: formatDateTime(version.promoted_at), user: promotedBy })
+      : t('modelDetail.promotedAt', { date: formatDateTime(version.promoted_at) })
+    : promotedBy
+      ? t('modelDetail.notPromotedBy', { user: promotedBy })
+      : t('modelDetail.notPromoted');
   const primary =
     metrics.Accuracy ?? metrics.AUC ?? metrics.F1 ?? metrics.R2 ?? null;
 
@@ -291,28 +324,32 @@ function VersionRow({
       }`}
     >
       <div className="shrink-0">
-        <p className="text-xs text-ink-500">v</p>
+        <p className="text-xs text-ink-500">{t('modelDetail.versionPrefix')}</p>
         <p className="text-2xl font-bold tabular-nums">{version.version}</p>
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={STATUS_PILL[version.status]}>{version.status}</span>
+          <span className={STATUS_PILL[version.status]}>
+            {STATUS_KEY[version.status] ? t(STATUS_KEY[version.status]) : version.status}
+          </span>
           {isCurrent && (
-            <span className="pill-success">current</span>
+            <span className="pill-success">{t('modelDetail.current')}</span>
           )}
           <code className="text-xs text-ink-500">
             {version.id.slice(0, 8)}…
           </code>
         </div>
         <p className="text-xs text-ink-500 mt-1">
-          {version.promoted_at
-            ? `promoted ${new Date(version.promoted_at).toLocaleString()}`
-            : 'not promoted'}
-          {version.promoted_by ? ` · by ${version.promoted_by.slice(0, 8)}…` : ''}
+          {promotedLine}
         </p>
         {primary !== null && (
           <p className="text-xs text-ink-700 dark:text-ink-300 mt-1 tabular-nums">
-            primary metric: <strong>{Number(primary).toFixed(4)}</strong>
+            <Trans
+              t={t}
+              i18nKey="modelDetail.primaryMetric"
+              values={{ value: formatDecimal(Number(primary), 4) }}
+              components={{ strong: <strong /> }}
+            />
           </p>
         )}
         {version.notes && (
@@ -323,14 +360,17 @@ function VersionRow({
         {deployments.length > 0 && (
           <div className="mt-2 flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] uppercase tracking-wider text-ink-500 mr-1">
-              Live
+              {t('modelDetail.live')}
             </span>
             {deployments.map((d) => (
               <Link
                 key={d.id}
                 to={`/deployments/${d.id}`}
                 className="text-[11px] px-2 py-0.5 rounded bg-success-500/15 text-success-700 dark:text-success-300 hover:opacity-80 font-mono"
-                title={`${d.status} · ${d.endpoint_slug}`}
+                title={t('modelDetail.liveLinkTitle', {
+                  status: statusLabel(tDeploy, d.status),
+                  slug: d.endpoint_slug,
+                })}
               >
                 /{d.endpoint_slug}
               </Link>
@@ -344,9 +384,9 @@ function VersionRow({
           className="btn-secondary text-xs"
           onClick={onDeploy}
           disabled={disabled}
-          title="Create a new serving endpoint pointing at this version"
+          title={t('modelDetail.deployTitle')}
         >
-          Deploy
+          {t('modelDetail.deploy')}
         </button>
         {version.status !== 'production' && (
           <button
@@ -354,9 +394,9 @@ function VersionRow({
             className="btn-primary text-xs"
             onClick={onPromote}
             disabled={disabled}
-            title="Opens an approval workflow. Single-signer setups land immediately at 'approved'; multi-signer workflows wait for inbox sign-off."
+            title={t('modelDetail.requestPromoteTitle')}
           >
-            Request promote
+            {t('modelDetail.requestPromote')}
           </button>
         )}
         {version.status === 'archived' && (
@@ -366,7 +406,7 @@ function VersionRow({
             onClick={onRollback}
             disabled={disabled}
           >
-            Roll back to this
+            {t('modelDetail.rollback')}
           </button>
         )}
         {version.status === 'production' && (
@@ -376,7 +416,7 @@ function VersionRow({
             onClick={onArchive}
             disabled={disabled}
           >
-            Archive
+            {t('modelDetail.archive')}
           </button>
         )}
       </div>
@@ -397,6 +437,7 @@ function DeployDialog({
   onClose: () => void;
   onDeployed: () => void;
 }) {
+  const { t } = useTranslation('models');
   const [slug, setSlug] = useState('');
   const [authMode, setAuthMode] = useState<'workspace' | 'api-key' | 'public'>(
     'workspace',
@@ -418,37 +459,41 @@ function DeployDialog({
       open
       onClose={onClose}
       size="md"
-      title={`Deploy v${version.version}`}
-      description="Create a new serving endpoint pointing at this version. Endpoint slug must be globally unique."
+      title={t('deployDialog.title', { version: version.version })}
+      description={t('deployDialog.description')}
     >
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="dep-slug">
-            Endpoint slug <span className="text-danger-500">*</span>
+            {t('deployDialog.slugLabel')} <span className="text-danger-500">*</span>
           </label>
           <input
             id="dep-slug"
             className="input"
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase())}
-            placeholder="iris-v1"
+            placeholder={t('deployDialog.slugPlaceholder')}
             required
             autoFocus
           />
           <p className="hint mt-1">
-            Lowercase letters, digits, dashes. 3–64 chars.
+            {t('deployDialog.slugHint')}
           </p>
           {slug && !slugValid && (
             <p className="error mt-1">
-              Invalid — must match{' '}
-              <code className="font-mono">[a-z0-9][a-z0-9-]{'{1,62}'}[a-z0-9]</code>.
+              <Trans
+                t={t}
+                i18nKey="deployDialog.slugInvalid"
+                values={{ pattern: SLUG_PATTERN }}
+                components={{ code: <code className="font-mono" /> }}
+              />
             </p>
           )}
         </div>
 
         <div>
           <label className="field" htmlFor="dep-auth">
-            Auth mode
+            {t('deployDialog.authLabel')}
           </label>
           <select
             id="dep-auth"
@@ -458,12 +503,12 @@ function DeployDialog({
               setAuthMode(e.target.value as 'workspace' | 'api-key' | 'public')
             }
           >
-            <option value="workspace">workspace — JWT of a workspace member</option>
+            <option value="workspace">{t('deployDialog.authWorkspace')}</option>
             <option value="api-key" disabled>
-              api-key — (V2)
+              {t('deployDialog.authApiKey')}
             </option>
             <option value="public" disabled>
-              public — (V2)
+              {t('deployDialog.authPublic')}
             </option>
           </select>
         </div>
@@ -472,7 +517,7 @@ function DeployDialog({
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="button"
@@ -480,7 +525,7 @@ function DeployDialog({
             disabled={!slugValid || deploy.isPending}
             className="btn-primary"
           >
-            {deploy.isPending ? 'Deploying…' : 'Deploy'}
+            {deploy.isPending ? t('deployDialog.submitting') : t('deployDialog.submit')}
           </button>
         </div>
       </div>

@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   deploymentsApi,
@@ -24,11 +25,13 @@ import { errorMessage } from '@/api/client';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { formatDateTime } from '@/i18n/format';
 
 export function Schedules() {
   const { wsId } = useParams<{ wsId: string }>();
   const workspaceId = wsId ?? '';
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
 
   const list = useQuery({
     queryKey: ['workspaces', workspaceId, 'schedules'],
@@ -60,35 +63,34 @@ export function Schedules() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Schedules"
-        subtitle="Drift monitors and retraining cron jobs, run in-process via APScheduler."
+        title={t('schedules.title')}
+        subtitle={t('schedules.subtitle')}
       />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <NewScheduleForm workspaceId={workspaceId} />
 
       <section>
-        <h2 className="h-section mb-3">Active schedules</h2>
+        <h2 className="h-section mb-3">{t('schedules.activeTitle')}</h2>
         {list.isPending ? (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         ) : list.error ? (
           <div className="card text-sm text-danger-600">{errorMessage(list.error)}</div>
         ) : !list.data || list.data.items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
-            No schedules yet — create one above to start monitoring drift or
-            retraining a model on a cadence.
+            {t('schedules.empty')}
           </div>
         ) : (
           <div className="card overflow-hidden p-0">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Kind</th>
-                  <th className="px-4 py-2 text-left font-medium">Target</th>
-                  <th className="px-4 py-2 text-left font-medium">Schedule</th>
-                  <th className="px-4 py-2 text-left font-medium">Last run</th>
-                  <th className="px-4 py-2 text-center font-medium">Enabled</th>
-                  <th className="px-4 py-2 text-right font-medium">Actions</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.kind')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.target')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.schedule')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.lastRun')}</th>
+                  <th className="px-4 py-2 text-center font-medium">{t('schedules.columns.enabled')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('schedules.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -105,27 +107,27 @@ export function Schedules() {
                     </td>
                     <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
                       {s.schedule.interval_seconds
-                        ? `every ${s.schedule.interval_seconds}s`
+                        ? t('schedules.everySeconds', { seconds: s.schedule.interval_seconds })
                         : s.schedule.cron
-                          ? `cron: ${s.schedule.cron}`
+                          ? t('schedules.cron', { cron: s.schedule.cron })
                           : '—'}
                     </td>
                     <td className="px-4 py-2 text-xs">
                       {s.last_run_at ? (
                         <div className="flex items-center gap-2">
                           {s.last_status === 'ok' ? (
-                            <span className="pill-success">ok</span>
+                            <span className="pill-success">{t('schedules.statusOk')}</span>
                           ) : s.last_status === 'error' ? (
-                            <span className="pill-danger">error</span>
+                            <span className="pill-danger">{t('schedules.statusError')}</span>
                           ) : (
                             <span className="pill-neutral">{s.last_status ?? '?'}</span>
                           )}
                           <span className="text-ink-500">
-                            {new Date(s.last_run_at).toLocaleString()}
+                            {formatDateTime(s.last_run_at)}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-ink-400">never</span>
+                        <span className="text-ink-400">{t('schedules.never')}</span>
                       )}
                     </td>
                     <td className="px-4 py-2 text-center">
@@ -144,19 +146,19 @@ export function Schedules() {
                         disabled={runNow.isPending}
                         onClick={() => runNow.mutate(s.id)}
                       >
-                        Run now
+                        {t('schedules.runNow')}
                       </button>
                       <span className="text-ink-300 mx-1">·</span>
                       <button
                         className="text-danger-600 hover:underline"
                         onClick={() => {
-                          if (confirm(`Delete schedule ${s.id}?`)) {
+                          if (confirm(t('schedules.deleteConfirm', { id: s.id }))) {
                             remove.mutate(s.id);
                           }
                         }}
                         disabled={remove.isPending}
                       >
-                        Delete
+                        {t('actions.delete', { ns: 'common' })}
                       </button>
                     </td>
                   </tr>
@@ -177,36 +179,38 @@ export function Schedules() {
   );
 }
 
-const KIND_OPTIONS: { value: ScheduleKind; label: string; hint: string }[] = [
-  {
-    value: 'retrain',
-    label: 'Retrain',
-    hint: 'Re-run an experiment on its current data source.',
-  },
+const KIND_OPTIONS = [
+  { value: 'retrain', label: 'schedules.kinds.retrain', hint: 'schedules.kinds.retrainHint' },
   {
     value: 'drift_monitor',
-    label: 'Drift monitor (legacy)',
-    hint: 'Snapshot a deployment\'s drift score.',
+    label: 'schedules.kinds.driftMonitor',
+    hint: 'schedules.kinds.driftMonitorHint',
   },
-  {
-    value: 'drift_check',
-    label: 'Alert rule check (Phase 10)',
-    hint: 'Evaluate every alert rule in the workspace; fired rules deliver to Slack/email/webhook.',
-  },
+  { value: 'drift_check', label: 'schedules.kinds.driftCheck', hint: 'schedules.kinds.driftCheckHint' },
   {
     value: 'batch_predict',
-    label: 'Batch predict',
-    hint: 'Run a deployment over a data source; write predictions to object storage.',
+    label: 'schedules.kinds.batchPredict',
+    hint: 'schedules.kinds.batchPredictHint',
   },
   {
     value: 'dataset_refresh',
-    label: 'Refresh dataset',
-    hint: 'Re-introspect a DataSource; bump its version row.',
+    label: 'schedules.kinds.datasetRefresh',
+    hint: 'schedules.kinds.datasetRefreshHint',
   },
-];
+] as const satisfies readonly { value: ScheduleKind; label: string; hint: string }[];
+
+const TARGET_LABEL = {
+  drift_monitor: 'schedules.targets.deployment',
+  retrain: 'schedules.targets.experiment',
+  drift_check: 'schedules.targets.workspace',
+  batch_predict: 'schedules.targets.deployment',
+  dataset_refresh: 'schedules.targets.dataSource',
+  deployment_retrain: 'schedules.targets.deployment',
+} as const satisfies Record<ScheduleKind, string>;
 
 function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
   const [kind, setKind] = useState<ScheduleKind>('retrain');
   const [targetId, setTargetId] = useState<string>('');
   const [interval, setInterval] = useState<number>(3600);
@@ -297,17 +301,10 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
     }));
   } else if (kind === 'drift_check') {
     // workspace itself — no picker needed.
-    targetOptions = [{ id: workspaceId, label: 'this workspace' }];
+    targetOptions = [{ id: workspaceId, label: t('schedules.thisWorkspace') }];
   }
 
-  const targetLabel: Record<ScheduleKind, string> = {
-    drift_monitor: 'Deployment',
-    retrain: 'Experiment',
-    drift_check: 'Workspace',
-    batch_predict: 'Deployment',
-    dataset_refresh: 'Data source',
-    deployment_retrain: 'Deployment',
-  };
+  const kindHint = KIND_OPTIONS.find((o) => o.value === kind)?.hint;
   const canSubmit =
     !!effectiveTargetId &&
     interval >= 30 &&
@@ -317,12 +314,12 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
   return (
     <section className="card">
       <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50 mb-3">
-        New schedule
+        {t('schedules.newTitle')}
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
         <div>
           <label className="field" htmlFor="kind">
-            Kind
+            {t('schedules.kindLabel')}
           </label>
           <select
             id="kind"
@@ -336,17 +333,15 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
           >
             {KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
-          <p className="hint mt-1">
-            {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
-          </p>
+          <p className="hint mt-1">{kindHint ? t(kindHint) : null}</p>
         </div>
         <div className="md:col-span-2">
           <label className="field" htmlFor="target">
-            {targetLabel[kind]}
+            {t(TARGET_LABEL[kind])}
           </label>
           <select
             id="target"
@@ -365,7 +360,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
         </div>
         <div>
           <label className="field" htmlFor="interval">
-            Interval (s)
+            {t('schedules.intervalLabel')}
           </label>
           <input
             id="interval"
@@ -381,7 +376,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
       {kind === 'batch_predict' && (
         <div className="mt-3">
           <label className="field" htmlFor="batch-input">
-            Input data source
+            {t('schedules.inputSourceLabel')}
           </label>
           <select
             id="batch-input"
@@ -397,8 +392,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
             ))}
           </select>
           <p className="hint mt-1">
-            Rows from this source are fed through the deployment's
-            pipeline; predictions land in object storage as CSV.
+            {t('schedules.inputSourceHint')}
           </p>
         </div>
       )}
@@ -409,7 +403,7 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
           disabled={!canSubmit}
           onClick={() => create.mutate()}
         >
-          {create.isPending ? 'Creating…' : 'Create schedule'}
+          {create.isPending ? t('schedules.submitting') : t('schedules.submit')}
         </button>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
       </div>

@@ -1203,6 +1203,10 @@ export interface PlotEnvelope {
   task: string;
   figure: PlotlyFigure;
   generated_at: string;
+  /** Anomaly plots: rows actually scored (a fixed-seed sample when capped). */
+  rows_scored?: number;
+  /** Anomaly plots: rows in the run's dataset. */
+  rows_total?: number;
 }
 
 // ──────────────────────────────────────────────────── Pipeline Studio
@@ -1264,6 +1268,23 @@ export interface StepCard {
   /** False when `requires_extra` is not installed on the server; such a
    *  step fails validation. Absent on older servers: treat as available. */
   available?: boolean;
+  /** Where the step may run in a forecasting pipeline; empty = not for time series. */
+  time_series_scopes?: TimeSeriesStepScope[];
+}
+
+export type TimeSeriesStepScope = 'exogenous' | 'target';
+
+export type FoldStrategy = 'expanding' | 'sliding';
+
+/** `model_selection.forecast` of a time-series pipeline. */
+export interface ForecastSettings {
+  /** Forecast horizon: how many future periods each forecast covers. */
+  fh?: number;
+  /** Number of cross-validation folds. */
+  fold?: number;
+  fold_strategy?: FoldStrategy;
+  /** Column that orders the series (becomes its time index); detected when omitted. */
+  date_column?: string;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a
@@ -1311,6 +1332,8 @@ export interface ModelSelection {
   include?: string[];
   n_select?: number;
   sort?: string | null;
+  /** Time series only: horizon and cross-validation settings. */
+  forecast?: ForecastSettings;
   [key: string]: unknown;
 }
 
@@ -1526,4 +1549,69 @@ export interface ExternalDeployment {
 /** Create / rotate-key response: the plaintext ingestion key is shown once. */
 export interface ExternalDeploymentWithKey extends ExternalDeployment {
   key: string;
+}
+
+// ── Plans, usage & billing (Studio v2, Task 28) ────────────────────────
+
+export type PlanId = 'self_hosted' | 'free' | 'pro' | 'team';
+
+export interface PlanLimits {
+  max_dataset_bytes: number | null;
+  max_datasets: number | null;
+  max_concurrent_trials: number | null;
+  max_storage_bytes: number | null;
+  max_members: number | null;
+  gpu: boolean;
+}
+
+export interface UsageItem {
+  key: 'datasets' | 'storage' | 'concurrent_trials' | 'members';
+  label: string;
+  current: number;
+  /** `null` means unlimited. */
+  max: number | null;
+  unit: 'count' | 'bytes';
+}
+
+export interface PlanOption {
+  id: Exclude<PlanId, 'self_hosted'>;
+  label: string;
+  price_label: string | null;
+  limits: PlanLimits;
+  is_current: boolean;
+  purchasable: boolean;
+}
+
+export interface BillingOverview {
+  workspace_id: string;
+  plan: PlanId;
+  plan_label: string;
+  plan_status: string | null;
+  billing_enabled: boolean;
+  can_manage: boolean;
+  has_subscription: boolean;
+  /** `null` on the unlimited self-hosted plan. */
+  limits: PlanLimits | null;
+  usage: UsageItem[];
+  artifact_bytes: number;
+  dataset_bytes: number;
+  plans: PlanOption[];
+}
+
+export type PlanLimitKey =
+  | 'dataset_size'
+  | 'datasets'
+  | 'storage'
+  | 'concurrent_trials'
+  | 'members'
+  | 'gpu';
+
+/** Structured `detail` of an HTTP 402 quota refusal. */
+export interface PlanLimitDetail {
+  code: 'plan_limit';
+  limit: PlanLimitKey;
+  current: number | null;
+  max: number | null;
+  plan: PlanId;
+  message: string;
 }

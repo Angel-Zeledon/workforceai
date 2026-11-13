@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CircleCheck } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { AuthShell } from '@/pages/Login';
@@ -11,6 +12,7 @@ const MAX_PASSWORD_BYTES = 72;
 
 /** Public page: choose a new password from an emailed reset link. */
 export function ResetPassword() {
+  const { t } = useTranslation('auth');
   const [params] = useSearchParams();
   // Keep the token in state and scrub it from the address bar / history.
   const [token] = useState(() => params.get('token') ?? '');
@@ -23,11 +25,11 @@ export function ResetPassword() {
   const bytes = new TextEncoder().encode(password).length;
   const problem =
     password.length > 0 && password.length < MIN_PASSWORD
-      ? `Use at least ${MIN_PASSWORD} characters.`
+      ? t('reset.tooShort', { min: MIN_PASSWORD })
       : bytes > MAX_PASSWORD_BYTES
-        ? `Use at most ${MAX_PASSWORD_BYTES} bytes (long or non-Latin passwords count more).`
+        ? t('reset.tooLong', { max: MAX_PASSWORD_BYTES })
         : confirm.length > 0 && confirm !== password
-          ? 'Passwords do not match.'
+          ? t('passwordMismatch')
           : null;
 
   const reset = useMutation({
@@ -38,11 +40,11 @@ export function ResetPassword() {
     return (
       <AuthShell>
         <header className="mb-8">
-          <h1 className="h-page">Reset link missing</h1>
+          <h1 className="h-page">{t('reset.missingTitle')}</h1>
           <p className="mt-2 text-sm muted">
-            This page needs the link from your reset email.{' '}
+            {t('reset.missingBody')}{' '}
             <Link to="/forgot-password" className="text-accent-600 hover:underline">
-              Request a new link
+              {t('reset.requestNew')}
             </Link>
           </p>
         </header>
@@ -55,13 +57,10 @@ export function ResetPassword() {
       <AuthShell>
         <div className="card space-y-3" role="status">
           <CircleCheck size={20} aria-hidden className="text-accent-600" />
-          <h1 className="h-page">Password updated</h1>
-          <p className="text-sm">
-            Your password was changed. Sign in with the new one; your other sessions are signed
-            out.
-          </p>
+          <h1 className="h-page">{t('reset.doneTitle')}</h1>
+          <p className="text-sm">{t('reset.doneBody')}</p>
           <Link to="/login" className="btn-accent w-full">
-            Go to sign in
+            {t('reset.goToSignIn')}
           </Link>
         </div>
       </AuthShell>
@@ -71,8 +70,8 @@ export function ResetPassword() {
   return (
     <AuthShell>
       <header className="mb-8">
-        <h1 className="h-page">Choose a new password</h1>
-        <p className="mt-2 text-sm muted">At least {MIN_PASSWORD} characters.</p>
+        <h1 className="h-page">{t('reset.title')}</h1>
+        <p className="mt-2 text-sm muted">{t('reset.minHint', { min: MIN_PASSWORD })}</p>
       </header>
       <form
         onSubmit={(e) => {
@@ -83,7 +82,7 @@ export function ResetPassword() {
       >
         <div>
           <label className="field" htmlFor="new-password">
-            New password
+            {t('reset.newPassword')}
           </label>
           <input
             id="new-password"
@@ -97,7 +96,7 @@ export function ResetPassword() {
         </div>
         <div>
           <label className="field" htmlFor="confirm-password">
-            Confirm new password
+            {t('reset.confirmPassword')}
           </label>
           <input
             id="confirm-password"
@@ -114,7 +113,7 @@ export function ResetPassword() {
           <p className="error">
             {errorMessage(reset.error)}{' '}
             <Link to="/forgot-password" className="underline">
-              Request a new link
+              {t('reset.requestNew')}
             </Link>
           </p>
         )}
@@ -123,7 +122,7 @@ export function ResetPassword() {
           className="btn-accent w-full"
           disabled={reset.isPending || !password || !confirm || problem !== null}
         >
-          {reset.isPending ? 'Saving...' : 'Set new password'}
+          {reset.isPending ? t('reset.submitting') : t('reset.submit')}
         </button>
       </form>
     </AuthShell>

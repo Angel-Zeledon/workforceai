@@ -12,6 +12,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { notebooksApi } from '@/api/endpoints';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
@@ -19,8 +20,10 @@ import type { Notebook, NotebookSessionStart } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 
 export function Notebooks() {
+  const { t } = useTranslation('workspaces');
   const { projectId = '' } = useParams<{
     wsId: string;
     projectId: string;
@@ -63,29 +66,29 @@ export function Notebooks() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Notebooks"
-        subtitle="JupyterLab containers spawned per session."
+        title={t('notebooks.title')}
+        subtitle={t('notebooks.subtitle')}
         actions={
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            New notebook
+            {t('notebooks.newButton')}
           </button>
         }
         breadcrumb={<BackButton />}
       />
 
-      {list.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
+      {list.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No notebooks yet</h3>
+          <h3 className="text-base font-semibold">{t('notebooks.emptyTitle')}</h3>
           <p className="mt-1 text-sm text-ink-500">
-            Spawn a JupyterLab session bound to this project.
+            {t('notebooks.emptyBody')}
           </p>
           <button
             type="button"
             className="btn-primary mt-5"
             onClick={() => setCreateOpen(true)}
           >
-            New notebook
+            {t('notebooks.newButton')}
           </button>
         </div>
       )}
@@ -94,9 +97,9 @@ export function Notebooks() {
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">Name</th>
-                <th className="px-4 py-2 text-left font-medium">Kernel</th>
-                <th className="px-4 py-2 text-left font-medium">Modified</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('notebooks.kernel')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('notebooks.modified')}</th>
                 <th className="px-4 py-2 text-right font-medium" />
               </tr>
             </thead>
@@ -120,22 +123,22 @@ export function Notebooks() {
       <Dialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="New notebook"
+        title={t('notebooks.newButton')}
         size="sm"
       >
         <div className="space-y-3">
           <label className="field">
-            <span className="muted small">Name</span>
+            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
             <input
               className="input w-full"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="exploration.ipynb"
+              placeholder={t('notebooks.namePlaceholder')}
               autoFocus
             />
           </label>
           <label className="field">
-            <span className="muted small">Kernel</span>
+            <span className="muted small">{t('notebooks.kernel')}</span>
             <select
               className="input w-full"
               value={newKernel}
@@ -152,7 +155,7 @@ export function Notebooks() {
               className="btn-secondary"
               onClick={() => setCreateOpen(false)}
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               type="button"
@@ -160,7 +163,7 @@ export function Notebooks() {
               disabled={!newName.trim() || create.isPending}
               onClick={() => create.mutate()}
             >
-              {create.isPending ? 'Creating…' : 'Create'}
+              {create.isPending ? t('notebooks.creating') : t('actions.create', { ns: 'common' })}
             </button>
           </div>
         </div>
@@ -183,6 +186,7 @@ function NotebookRow({
   isStarting: boolean;
   onLaunch: () => void;
 }) {
+  const { t } = useTranslation('workspaces');
   return (
     <tr className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40">
       <td className="px-4 py-2 font-medium">{notebook.name}</td>
@@ -191,8 +195,8 @@ function NotebookRow({
       </td>
       <td className="px-4 py-2 text-xs text-ink-500">
         {notebook.last_modified_at
-          ? new Date(notebook.last_modified_at).toLocaleString()
-          : '—'}
+          ? formatDateTime(notebook.last_modified_at)
+          : EMPTY_VALUE}
       </td>
       <td className="px-4 py-2 text-right">
         <button
@@ -201,7 +205,7 @@ function NotebookRow({
           onClick={onLaunch}
           disabled={isStarting}
         >
-          {isStarting ? 'Starting…' : 'Open'}
+          {isStarting ? t('notebooks.starting') : t('notebooks.open')}
         </button>
       </td>
     </tr>
@@ -215,6 +219,7 @@ function NotebookSessionDialog({
   session: NotebookSessionStart | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const url = session?.url ?? '';
   const isLocalStub = url.startsWith('pycaret://');
   const externalUrl = useMemo(
@@ -226,36 +231,36 @@ function NotebookSessionDialog({
     <Dialog
       open={session !== null}
       onClose={onClose}
-      title={`Session ${session?.id.slice(0, 8) ?? ''}…`}
+      title={t('notebooks.sessionTitle', { id: session?.id.slice(0, 8) ?? '' })}
       size="lg"
     >
       {session === null ? null : isLocalStub ? (
         <div className="rounded-xl bg-ink-50 dark:bg-ink-950 p-6 text-sm space-y-2">
-          <p className="font-semibold">Notebook backend unavailable.</p>
+          <p className="font-semibold">{t('notebooks.backendUnavailableTitle')}</p>
           <p className="muted">
-            The server is running with{' '}
-            <code>PYCARET_NOTEBOOK_BACKEND=local</code>. To open a real
-            JupyterLab session, set the backend to <code>docker</code>{' '}
-            and restart the API.
+            <Trans
+              t={t}
+              i18nKey="notebooks.backendUnavailableBody"
+              values={{ env: 'PYCARET_NOTEBOOK_BACKEND=local', backend: 'docker' }}
+              components={{ code: <code /> }}
+            />
           </p>
         </div>
       ) : (
         <div className="space-y-2">
           <p className="text-xs text-ink-500">
-            Embedded JupyterLab — direct link:{' '}
-            <a
-              href={externalUrl ?? '#'}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              open in new tab
-            </a>
+            <Trans
+              t={t}
+              i18nKey="notebooks.embeddedLink"
+              components={{
+                link: <a href={externalUrl ?? '#'} target="_blank" rel="noreferrer" className="underline" />,
+              }}
+            />
           </p>
           <iframe
             src={externalUrl ?? 'about:blank'}
             className="w-full h-[70vh] rounded-lg border border-ink-200 dark:border-ink-800"
-            title="notebook session"
+            title={t('notebooks.iframeTitle')}
           />
         </div>
       )}

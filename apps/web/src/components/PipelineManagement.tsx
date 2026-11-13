@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutTemplate, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   datasetsApi,
@@ -21,14 +22,14 @@ import { Select } from '@/components/ui/Select';
 import type { PipelineSpecRead, PipelineTemplate } from '@/api/types';
 
 /** Latest Dataset snapshot id for a data source, refreshing if none. */
-async function resolveDatasetId(dataSourceId: string): Promise<string> {
+async function resolveDatasetId(dataSourceId: string, failMessage: string): Promise<string> {
   let datasets = await datasetsApi.list(dataSourceId);
   if (datasets.length === 0) {
     await datasetsApi.refresh(dataSourceId);
     datasets = await datasetsApi.list(dataSourceId);
   }
   const dataset = datasets[datasets.length - 1];
-  if (!dataset) throw new Error('Could not snapshot this data source.');
+  if (!dataset) throw new Error(failMessage);
   return dataset.id;
 }
 
@@ -49,10 +50,11 @@ function DialogFooter({
   pendingLabel: string;
   danger?: boolean;
 }) {
+  const { t } = useTranslation('studio');
   return (
     <div className="flex w-full items-center justify-end gap-2">
       <Button onClick={onClose} data-dialog-close>
-        Cancel
+        {t('actions.cancel', { ns: 'common' })}
       </Button>
       <Button
         variant="primary"
@@ -112,6 +114,7 @@ export function DuplicateDialog({
   projectId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('studio');
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [dataSourceId, setDataSourceId] = useState('');
@@ -119,7 +122,9 @@ export function DuplicateDialog({
   const open = spec !== null;
   const dup = useMutation({
     mutationFn: async () => {
-      const dataset_id = dataSourceId ? await resolveDatasetId(dataSourceId) : null;
+      const dataset_id = dataSourceId
+        ? await resolveDatasetId(dataSourceId, t('management.snapshotError'))
+        : null;
       return pipelineSpecsApi.clone(spec!.id, {
         name: name.trim() || null,
         dataset_id,
@@ -145,22 +150,22 @@ export function DuplicateDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Duplicate pipeline"
-      description="Creates an independent copy with its own version history. Pick another dataset to re-use the recipe there; column references are re-checked."
+      title={t('management.duplicateTitle')}
+      description={t('management.duplicateBody')}
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => dup.mutate()}
           pending={dup.isPending}
-          label="Duplicate"
-          pendingLabel="Duplicating…"
+          label={t('management.duplicateSubmit')}
+          pendingLabel={t('management.duplicateSubmitting')}
         />
       }
     >
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="dup-name">
-            Name
+            {t('fields.name', { ns: 'common' })}
           </label>
           <input
             id="dup-name"
@@ -168,12 +173,12 @@ export function DuplicateDialog({
             value={name}
             maxLength={128}
             onChange={(e) => setName(e.target.value)}
-            placeholder={spec ? `${spec.name} (copy)` : ''}
+            placeholder={spec ? t('management.copyName', { name: spec.name }) : ''}
           />
         </div>
         <div>
           <label className="field" htmlFor="dup-dataset">
-            Dataset
+            {t('management.datasetLabel')}
           </label>
           <DataSourceSelect
             id="dup-dataset"
@@ -181,12 +186,12 @@ export function DuplicateDialog({
             open={open}
             value={dataSourceId}
             onChange={setDataSourceId}
-            emptyLabel="Same dataset as the original"
+            emptyLabel={t('management.sameDataset')}
           />
         </div>
         <div>
           <label className="field" htmlFor="dup-target">
-            Target column (optional)
+            {t('management.targetOptionalLabel')}
           </label>
           <input
             id="dup-target"
@@ -194,7 +199,7 @@ export function DuplicateDialog({
             value={target}
             maxLength={128}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="Keep the original target"
+            placeholder={t('management.keepTargetPlaceholder')}
           />
         </div>
         {dup.error && <p className="error">{errorMessage(dup.error)}</p>}
@@ -212,6 +217,7 @@ export function SaveTemplateDialog({
   wsId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('studio');
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const save = useMutation({
@@ -232,22 +238,22 @@ export function SaveTemplateDialog({
     <Dialog
       open={spec !== null}
       onClose={onClose}
-      title="Save as template"
-      description="Saves the steps and model selection, without any dataset, so you can start new pipelines from it."
+      title={t('management.saveTemplateTitle')}
+      description={t('management.saveTemplateBody')}
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => save.mutate()}
           pending={save.isPending}
-          label="Save template"
-          pendingLabel="Saving…"
+          label={t('management.saveTemplateSubmit')}
+          pendingLabel={t('states.saving', { ns: 'common' })}
         />
       }
     >
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="tpl-name">
-            Template name
+            {t('management.templateNameLabel')}
           </label>
           <input
             id="tpl-name"
@@ -273,6 +279,7 @@ export function DeleteDialog({
   projectId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('studio');
   const qc = useQueryClient();
   const del = useMutation({
     mutationFn: () => pipelineSpecsApi.remove(spec!.id),
@@ -289,19 +296,15 @@ export function DeleteDialog({
     <Dialog
       open={spec !== null}
       onClose={onClose}
-      title="Delete pipeline"
-      description={
-        spec
-          ? `"${spec.name}" and all of its versions will be removed from the list. Existing runs keep their own snapshots.`
-          : undefined
-      }
+      title={t('management.deleteTitle')}
+      description={spec ? t('management.deleteBody', { name: spec.name }) : undefined}
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => del.mutate()}
           pending={del.isPending}
-          label="Delete"
-          pendingLabel="Deleting…"
+          label={t('actions.delete', { ns: 'common' })}
+          pendingLabel={t('management.deleting')}
           danger
         />
       }
@@ -320,6 +323,7 @@ function DeleteTemplateDialog({
   wsId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('studio');
   const qc = useQueryClient();
   const remove = useMutation({
     mutationFn: () => pipelineTemplatesApi.remove(template!.id),
@@ -336,19 +340,15 @@ function DeleteTemplateDialog({
     <Dialog
       open={template !== null}
       onClose={onClose}
-      title="Delete template"
-      description={
-        template
-          ? `Template "${template.name}" will be deleted. Pipelines already created from it are not affected.`
-          : undefined
-      }
+      title={t('management.deleteTemplateTitle')}
+      description={template ? t('management.deleteTemplateBody', { name: template.name }) : undefined}
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => remove.mutate()}
           pending={remove.isPending}
-          label="Delete template"
-          pendingLabel="Deleting…"
+          label={t('management.deleteTemplateTitle')}
+          pendingLabel={t('management.deleting')}
           danger
         />
       }
@@ -371,13 +371,16 @@ function UseTemplateDialog({
   onClose: () => void;
   onCreated: (specId: string) => void;
 }) {
+  const { t } = useTranslation('studio');
   const [name, setName] = useState('');
   const [dataSourceId, setDataSourceId] = useState('');
   const [target, setTarget] = useState('');
   const needsTarget = template?.task === 'classification' || template?.task === 'regression';
   const create = useMutation({
     mutationFn: async () => {
-      const dataset_id = dataSourceId ? await resolveDatasetId(dataSourceId) : null;
+      const dataset_id = dataSourceId
+        ? await resolveDatasetId(dataSourceId, t('management.snapshotError'))
+        : null;
       return pipelineTemplatesApi.createPipeline(template!.id, {
         project_id: projectId,
         name: name.trim(),
@@ -401,23 +404,23 @@ function UseTemplateDialog({
     <Dialog
       open={template !== null}
       onClose={onClose}
-      title={template ? `Use "${template.name}"` : 'Use template'}
-      description="Creates a new pipeline from this template. With a dataset, the template's column references are validated against it."
+      title={template ? t('management.useTemplateNamed', { name: template.name }) : t('management.useTemplate')}
+      description={t('management.useTemplateBody')}
       footer={
         <DialogFooter
           onClose={onClose}
           onSubmit={() => create.mutate()}
           disabled={name.trim() === '' || targetMissing}
           pending={create.isPending}
-          label="Create pipeline"
-          pendingLabel="Creating…"
+          label={t('management.createPipeline')}
+          pendingLabel={t('management.creating')}
         />
       }
     >
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="use-tpl-name">
-            Name
+            {t('fields.name', { ns: 'common' })}
           </label>
           <input
             id="use-tpl-name"
@@ -429,7 +432,7 @@ function UseTemplateDialog({
         </div>
         <div>
           <label className="field" htmlFor="use-tpl-dataset">
-            Dataset
+            {t('management.datasetLabel')}
           </label>
           <DataSourceSelect
             id="use-tpl-dataset"
@@ -437,13 +440,13 @@ function UseTemplateDialog({
             open={template !== null}
             value={dataSourceId}
             onChange={setDataSourceId}
-            emptyLabel="No dataset yet"
+            emptyLabel={t('management.noDatasetYet')}
           />
         </div>
         {needsTarget && dataSourceId && (
           <div>
             <label className="field" htmlFor="use-tpl-target">
-              Target column
+              {t('management.targetLabel')}
             </label>
             <input
               id="use-tpl-target"
@@ -451,7 +454,7 @@ function UseTemplateDialog({
               value={target}
               maxLength={128}
               onChange={(e) => setTarget(e.target.value)}
-              placeholder="e.g. churn"
+              placeholder={t('management.targetPlaceholder')}
             />
           </div>
         )}
@@ -470,6 +473,7 @@ export function TemplatesGallery({
   projectId: string;
   onCreated: (specId: string) => void;
 }) {
+  const { t } = useTranslation('studio');
   const templates = useQuery({
     queryKey: ['pipeline-templates', wsId],
     queryFn: () => pipelineTemplatesApi.list(wsId),
@@ -480,39 +484,41 @@ export function TemplatesGallery({
 
   if (!templates.data) return null;
   return (
-    <section aria-label="Pipeline templates" className="space-y-3">
-      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">Templates</h2>
+    <section aria-label={t('management.templatesAria')} className="space-y-3">
+      <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('management.templatesTitle')}</h2>
       {templates.data.length === 0 ? (
         <p className="rounded-xl border border-dashed border-ink-300 p-4 text-sm text-ink-500 dark:border-ink-700">
-          No templates yet. Use &quot;Save as template&quot; on a pipeline above to reuse its steps
-          and model selection.
+          {t('management.templatesEmpty')}
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {templates.data.map((t) => (
-            <Card key={t.id}>
+          {templates.data.map((tpl) => (
+            <Card key={tpl.id}>
               <div className="flex items-start gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-ink-800">
                   <LayoutTemplate className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
-                    {t.name}
+                    {tpl.name}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {t.task} · {t.steps.length} step{t.steps.length === 1 ? '' : 's'}
+                    {t('management.templateMeta', {
+                      task: t(`tasks.${tpl.task}`, { defaultValue: tpl.task }),
+                      count: tpl.steps.length,
+                    })}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   icon={Trash2}
-                  aria-label={`Delete template ${t.name}`}
-                  title="Delete template"
-                  onClick={() => setDeleting(t)}
+                  aria-label={t('management.deleteTemplateAria', { name: tpl.name })}
+                  title={t('management.deleteTemplateTitle')}
+                  onClick={() => setDeleting(tpl)}
                 />
               </div>
-              <Button variant="primary" className="mt-3 w-full" onClick={() => setUsing(t)}>
-                Use template
+              <Button variant="primary" className="mt-3 w-full" onClick={() => setUsing(tpl)}>
+                {t('management.useTemplate')}
               </Button>
             </Card>
           ))}

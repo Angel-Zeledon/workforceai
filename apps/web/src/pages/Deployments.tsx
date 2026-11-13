@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { deploymentsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -16,10 +17,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime, formatInteger } from '@/i18n/format';
 
 const TH = 'px-3.5 py-2 text-left text-[11.5px] font-medium';
 
 export function Deployments() {
+  const { t } = useTranslation('deploy');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [rawPage, setPage] = useState(0);
 
@@ -43,7 +46,7 @@ export function Deployments() {
         breadcrumb={
           <>
             <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-              Workspaces
+              {t('deployments.breadcrumbWorkspaces')}
             </Link>
             <span className="mx-1" aria-hidden>/</span>
             <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
@@ -51,26 +54,26 @@ export function Deployments() {
             </Link>
           </>
         }
-        title="Deployments"
-        subtitle="Live prediction endpoints. Open one to test it, run a batch file or watch drift."
+        title={t('deployments.title')}
+        subtitle={t('deployments.subtitle')}
       />
 
-      {deployments.isLoading && <p className="hint">Loading...</p>}
+      {deployments.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
       {deployments.error && <p className="error">{errorMessage(deployments.error)}</p>}
 
       {deployments.data && deployments.data.length === 0 && (
         <EmptyState
           icon={Rocket}
-          title="No deployments yet"
-          description="Deploy a registered model version to get a live prediction endpoint."
-          action={{ label: 'Open model registry', to: `/workspaces/${wsId}/models` }}
+          title={t('deployments.emptyTitle')}
+          description={t('deployments.emptyBody')}
+          action={{ label: t('deployments.emptyAction'), to: `/workspaces/${wsId}/models` }}
         />
       )}
 
       {deployments.data && deployments.data.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
           {/* Phones: one compact row per deployment. */}
-          <ul className="divide-y divide-[#f1f1f3] sm:hidden dark:divide-ink-800" aria-label="Deployments">
+          <ul className="divide-y divide-[#f1f1f3] sm:hidden dark:divide-ink-800" aria-label={t('deployments.listAria')}>
             {paginate(deployments.data, page).map((d) => (
               <li key={d.id}>
                 <Link
@@ -82,17 +85,25 @@ export function Deployments() {
                       <span className="truncate font-mono text-[13px] text-accent-600 dark:text-accent-400">
                         {d.endpoint_slug}
                       </span>
-                      <span className={`${statusPill(d.status)} shrink-0`}>{statusLabel(d.status)}</span>
+                      <span className={`${statusPill(d.status)} shrink-0`}>{statusLabel(t, d.status)}</span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-ink-500">
-                      {d.inference_count.toLocaleString()} predictions
+                      {t('deployments.rowPredictions', {
+                        count: d.inference_count,
+                        formatted: formatInteger(d.inference_count),
+                      })}
                       {d.error_count > 0 && (
                         <span className="text-danger-600 dark:text-danger-500">
                           {' '}
-                          · {d.error_count.toLocaleString()} errors
+                          ·{' '}
+                          {t('deployments.rowErrors', {
+                            count: d.error_count,
+                            formatted: formatInteger(d.error_count),
+                          })}
                         </span>
                       )}
-                      {' '}· p95 {formatLatency(d.p95_latency_ms)}
+                      {' '}·{' '}
+                      {t('deployments.rowP95', { latency: formatLatency(t, d.p95_latency_ms) })}
                     </p>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
@@ -105,14 +116,14 @@ export function Deployments() {
             <table className="w-full text-[13px]">
               <thead className="border-b border-[#ececef] text-ink-500 dark:border-ink-800">
                 <tr>
-                  <th className={TH}>Endpoint</th>
-                  <th className={TH}>Status</th>
-                  <th className={TH}>Access</th>
-                  <th className={`${TH} text-right`}>Predictions</th>
-                  <th className={`${TH} text-right`}>Errors</th>
-                  <th className={`${TH} text-right`}>p50</th>
-                  <th className={`${TH} text-right`}>p95</th>
-                  <th className={TH}>Last prediction</th>
+                  <th className={TH}>{t('deployments.colEndpoint')}</th>
+                  <th className={TH}>{t('fields.status', { ns: 'common' })}</th>
+                  <th className={TH}>{t('deployments.colAccess')}</th>
+                  <th className={`${TH} text-right`}>{t('deployments.colPredictions')}</th>
+                  <th className={`${TH} text-right`}>{t('deployments.colErrors')}</th>
+                  <th className={`${TH} text-right`}>{t('deployments.colP50')}</th>
+                  <th className={`${TH} text-right`}>{t('deployments.colP95')}</th>
+                  <th className={TH}>{t('deployments.colLastPrediction')}</th>
                 </tr>
               </thead>
               <tbody className="text-ink-800 dark:text-ink-100">
@@ -130,29 +141,29 @@ export function Deployments() {
                       </Link>
                     </td>
                     <td className="px-3.5 py-2">
-                      <span className={statusPill(d.status)}>{statusLabel(d.status)}</span>
+                      <span className={statusPill(d.status)}>{statusLabel(t, d.status)}</span>
                     </td>
                     <td className="px-3.5 py-2 text-[12.5px] text-ink-600 dark:text-ink-300">
-                      {authLabel(d.auth_mode)}
+                      {authLabel(t, d.auth_mode)}
                     </td>
                     <td className="px-3.5 py-2 text-right font-mono text-[12.5px] tabular-nums">
-                      {d.inference_count.toLocaleString()}
+                      {formatInteger(d.inference_count)}
                     </td>
                     <td
                       className={`px-3.5 py-2 text-right font-mono text-[12.5px] tabular-nums ${
                         d.error_count > 0 ? 'font-medium text-danger-600 dark:text-danger-500' : ''
                       }`}
                     >
-                      {d.error_count.toLocaleString()}
+                      {formatInteger(d.error_count)}
                     </td>
                     <td className="px-3.5 py-2 text-right font-mono text-[12.5px] tabular-nums">
-                      {formatLatency(d.p50_latency_ms)}
+                      {formatLatency(t, d.p50_latency_ms)}
                     </td>
                     <td className="px-3.5 py-2 text-right font-mono text-[12.5px] tabular-nums">
-                      {formatLatency(d.p95_latency_ms)}
+                      {formatLatency(t, d.p95_latency_ms)}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-[12.5px] text-ink-500">
-                      {d.last_inference_at ? new Date(d.last_inference_at).toLocaleString() : '-'}
+                      {d.last_inference_at ? formatDateTime(d.last_inference_at) : '-'}
                     </td>
                   </tr>
                 ))}

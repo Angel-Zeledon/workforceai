@@ -16,6 +16,8 @@ vi.mock('@/api/endpoints', () => ({
   describeApi: { models: vi.fn(), metrics: vi.fn() },
   pipelineSpecsApi: { get: vi.fn() },
 }));
+// Plotly needs canvas / createObjectURL, which jsdom lacks; charts are not under test here.
+vi.mock('react-plotly.js', () => ({ default: () => null }));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import { RunResults } from './RunResults';
@@ -220,7 +222,7 @@ describe('<RunResults>', () => {
       .slice(1);
     expect(within(rowA).getByText('1.5 s')).toBeInTheDocument();
     expect(within(rowA).getByText('2.00 KB')).toBeInTheDocument();
-    expect(within(rowB).getByText('2m 5s')).toBeInTheDocument();
+    expect(within(rowB).getByText('2m 05s')).toBeInTheDocument();
     expect(within(rowB).getByText('—')).toBeInTheDocument();
   });
 

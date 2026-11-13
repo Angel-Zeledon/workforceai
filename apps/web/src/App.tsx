@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AuthGate } from '@/components/AuthGate';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
@@ -30,6 +31,7 @@ import { LLMSettings } from '@/pages/LLMSettings';
 import { AccountSettings } from '@/pages/AccountSettings';
 import { ApiKeysScreen } from '@/pages/ApiKeysScreen';
 import { WorkspaceMembers } from '@/pages/WorkspaceMembers';
+import { UsagePlan } from '@/pages/UsagePlan';
 import { AuditLogViewer } from '@/pages/AuditLogViewer';
 import { AdminUsers } from '@/pages/AdminUsers';
 import { AdminWorkspace } from '@/pages/AdminWorkspace';
@@ -128,6 +130,7 @@ export default function App() {
             path="/workspaces/:wsId/admin/integrations"
             element={<AdminIntegrations />}
           />
+          <Route path="/workspaces/:wsId/billing" element={<UsagePlan />} />
           <Route path="/workspaces/:wsId/schedules" element={<Schedules />} />
           <Route path="/workspaces/:wsId/use-cases" element={<UseCaseTemplates />} />
           <Route
@@ -181,19 +184,21 @@ export default function App() {
             element={<Datasets />}
           />
         </Route>
-        <Route
-          path="*"
-          element={
-            <div className="min-h-screen flex items-center justify-center">
-              <div className="text-center">
-                <h1 className="text-2xl font-semibold">Not found</h1>
-                <p className="mt-2 text-sm text-ink-500">That page doesn't exist.</p>
-              </div>
-            </div>
-          }
-        />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <CookieNotice />
     </>
+  );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold">{t('notFound.title')}</h1>
+        <p className="mt-2 text-sm text-ink-500">{t('notFound.body')}</p>
+      </div>
+    </div>
   );
 }

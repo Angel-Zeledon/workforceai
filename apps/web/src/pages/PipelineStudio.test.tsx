@@ -722,11 +722,82 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
     expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
-    expect(screen.getByText('(1 steps)')).toBeInTheDocument();
+    expect(screen.getByText('(1 step)')).toBeInTheDocument();
     // The model-selection block now summarises the suggested algorithm.
     expect(screen.queryByText('Pick an algorithm')).toBeNull();
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
     expect(updateSpecMock).not.toHaveBeenCalled();
     expect(executeSpecMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('<PipelineStudio> for a time-series pipeline', () => {
+  beforeEach(() => {
+    getExperimentMock.mockResolvedValue({
+      id: 'exp-1',
+      project_id: 'proj-1',
+      name: 'pipeline-studio:My pipeline',
+      task: 'time_series',
+      target: 'target',
+      setup_params: {},
+      data_source_id: null,
+      created_at: '',
+      created_by: 'u',
+      run_stats: RUN_STATS,
+    });
+    catalogMock.mockResolvedValue([
+      {
+        id: 'standard_scaler',
+        name: 'Standard scaler',
+        category: 'scaling',
+        description: 'Z-score scale numeric columns.',
+        applicable_dtypes: ['numeric'],
+        param_schema: [],
+        changes_columns: false,
+        time_series_scopes: ['exogenous', 'target'],
+      },
+      {
+        id: 'target_encoding',
+        name: 'Target encoding',
+        category: 'encoding',
+        description: 'Needs the target as a label.',
+        applicable_dtypes: ['categorical'],
+        param_schema: [],
+        changes_columns: false,
+        time_series_scopes: [],
+      },
+    ]);
+    llmSettingsMock.mockResolvedValue({
+      id: 's',
+      workspace_id: 'ws-1',
+      provider: 'anthropic',
+      base_url: null,
+      model_name: 'claude-test',
+      enabled: true,
+      config: null,
+      has_api_key: true,
+      created_at: '',
+      created_by: 'u',
+    });
+  });
+
+  it('offers only time-series steps, explains the target/exogenous split and hides the assistant', async () => {
+    render(wrap());
+    expect(await screen.findByTestId('forecast-steps-note')).toHaveTextContent(
+      'a step on target transforms the series itself',
+    );
+    expect(await screen.findByText('Standard scaler')).toBeInTheDocument();
+    expect(screen.queryByText('Target encoding')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pipeline assistant')).not.toBeInTheDocument();
+  });
+
+  it('validates with the target column included', async () => {
+    validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
+    const user = userEvent.setup();
+    render(wrap());
+    await screen.findByText('iris.csv');
+    await user.click(screen.getByRole('button', { name: /^validate$/i }));
+    await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
+    expect(validateSpecMock.mock.calls[0][1]).toEqual({ age: 'numeric', target: 'numeric' });
   });
 });

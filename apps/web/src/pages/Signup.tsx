@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
@@ -14,6 +15,7 @@ const MAX_PASSWORD_BYTES = 72;
 export function Signup() {
   const nav = useNavigate();
   const setTokens = useAuthStore((s) => s.setTokens);
+  const { t } = useTranslation('auth');
   const config = useQuery({
     queryKey: ['auth', 'config'],
     queryFn: authApi.config,
@@ -55,16 +57,13 @@ export function Signup() {
   if (config.data && !config.data.allow_public_signup) {
     return (
       <AuthShell>
-        <h1 className="h-page">Sign-up is closed</h1>
-        <p className="mt-2 text-sm muted">
-          This workspace does not allow public sign-up. Ask your administrator
-          for an account.
-        </p>
+        <h1 className="h-page">{t('signup.closedTitle')}</h1>
+        <p className="mt-2 text-sm muted">{t('signup.closedBody')}</p>
         <Link
           to="/login"
           className="mt-4 inline-block text-sm text-accent-600 hover:underline"
         >
-          Back to sign in
+          {t('backToSignIn')}
         </Link>
       </AuthShell>
     );
@@ -73,11 +72,11 @@ export function Signup() {
   return (
     <AuthShell>
       <header className="mb-8">
-        <h1 className="h-page">Create your account</h1>
+        <h1 className="h-page">{t('signup.title')}</h1>
         <p className="mt-2 text-sm muted">
-          Already have one?{' '}
+          {t('signup.haveAccount')}{' '}
           <Link to="/login" className="text-accent-600 hover:underline">
-            Sign in
+            {t('signup.signIn')}
           </Link>
         </p>
       </header>
@@ -90,7 +89,7 @@ export function Signup() {
       >
         <div>
           <label className="field" htmlFor="name">
-            Name
+            {t('signup.name')}
           </label>
           <input
             id="name"
@@ -102,7 +101,7 @@ export function Signup() {
         </div>
         <div>
           <label className="field" htmlFor="email">
-            Email
+            {t('fields.email', { ns: 'common' })}
           </label>
           <input
             id="email"
@@ -116,7 +115,7 @@ export function Signup() {
         </div>
         <div>
           <label className="field" htmlFor="password">
-            Password
+            {t('fields.password', { ns: 'common' })}
           </label>
           <div className="relative">
             <input
@@ -130,7 +129,7 @@ export function Signup() {
             />
             <button
               type="button"
-              aria-label={show ? 'Hide password' : 'Show password'}
+              aria-label={show ? t('signup.hidePassword') : t('signup.showPassword')}
               onClick={() => setShow((v) => !v)}
               className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
             >
@@ -141,13 +140,13 @@ export function Signup() {
             className={`mt-1 text-xs ${tooShort || tooLong ? 'text-red-600' : 'text-ink-500'}`}
           >
             {tooLong
-              ? `Password must be at most ${MAX_PASSWORD_BYTES} bytes.`
-              : `At least ${MIN_PASSWORD} characters, at most ${MAX_PASSWORD_BYTES} bytes.`}
+              ? t('signup.passwordTooLong', { max: MAX_PASSWORD_BYTES })
+              : t('signup.passwordRule', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}
           </p>
         </div>
         <div>
           <label className="field" htmlFor="confirm">
-            Confirm password
+            {t('signup.confirmPassword')}
           </label>
           <input
             id="confirm"
@@ -159,29 +158,20 @@ export function Signup() {
             required
           />
           {mismatch && (
-            <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>
+            <p className="mt-1 text-xs text-red-600">{t('passwordMismatch')}</p>
           )}
         </div>
         <label className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
           <Checkbox checked={agree} onChange={setAgree} className="mt-0.5" />
           <span>
-            I agree to the{' '}
-            <Link
-              to="/legal/terms"
-              target="_blank"
-              className="text-accent-600 hover:underline"
-            >
-              Terms of Use
-            </Link>{' '}
-            and{' '}
-            <Link
-              to="/legal/privacy"
-              target="_blank"
-              className="text-accent-600 hover:underline"
-            >
-              Privacy Policy
-            </Link>
-            .
+            <Trans
+              t={t}
+              i18nKey="signup.agree"
+              components={{
+                terms: <Link to="/legal/terms" target="_blank" className="text-accent-600 hover:underline" />,
+                privacy: <Link to="/legal/privacy" target="_blank" className="text-accent-600 hover:underline" />,
+              }}
+            />
           </span>
         </label>
         {signup.error && <p className="error">{errorMessage(signup.error)}</p>}
@@ -190,7 +180,7 @@ export function Signup() {
           className="btn-accent w-full"
           disabled={!valid || signup.isPending}
         >
-          {signup.isPending ? 'Creating account…' : 'Create account'}
+          {signup.isPending ? t('signup.submitting') : t('signup.submit')}
         </button>
       </form>
     </AuthShell>

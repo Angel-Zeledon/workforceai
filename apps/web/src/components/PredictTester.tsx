@@ -15,8 +15,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatFixed } from '@/i18n/format';
 
 const IRIS_FALLBACK = `[
   {"sepal length (cm)": 5.1, "sepal width (cm)": 3.5, "petal length (cm)": 1.4, "petal width (cm)": 0.2},
@@ -31,6 +33,7 @@ export interface PredictTesterProps {
 }
 
 export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) {
+  const { t } = useTranslation('deploy');
   const schema = useQuery({
     queryKey: ['pipelines', pipelineId, 'input-schema'],
     queryFn: () => pipelinesApi.inputSchema(pipelineId!),
@@ -65,11 +68,11 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
       try {
         const parsed = JSON.parse(text);
         if (!Array.isArray(parsed)) {
-          throw new Error('Input must be a JSON array of row objects.');
+          throw new Error(t('tester.notArray'));
         }
         rows = parsed as Record<string, unknown>[];
       } catch (e) {
-        throw new Error((e as Error).message || 'Invalid JSON.');
+        throw new Error((e as Error).message || t('tester.invalidJson'));
       }
       return deploymentsApi.predict(endpointSlug, { rows });
     },
@@ -85,7 +88,7 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
     // errors show up in the same error slot as API errors.
     try {
       const parsed = JSON.parse(next);
-      if (!Array.isArray(parsed)) throw new Error('must be a JSON array');
+      if (!Array.isArray(parsed)) throw new Error(t('tester.notArrayShort'));
       setParseError(null);
     } catch (e) {
       setParseError((e as Error).message);
@@ -94,11 +97,11 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
 
   return (
     <div className="card space-y-4">
-      <h2 className="text-sm font-medium text-ink-900">Test a prediction</h2>
+      <h2 className="text-sm font-medium text-ink-900">{t('tester.title')}</h2>
 
       <div>
         <label className="field" htmlFor="rows">
-          Rows (JSON array)
+          {t('tester.rowsLabel')}
         </label>
         <textarea
           id="rows"
@@ -108,11 +111,18 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
           onChange={(e) => handleChange(e.target.value)}
           spellCheck={false}
         />
-        {parseError && <p className="hint text-danger-500 mt-1">JSON: {parseError}</p>}
+        {parseError && (
+          <p className="hint text-danger-500 mt-1">{t('tester.jsonError', { message: parseError })}</p>
+        )}
         <p className="hint mt-1">
           {schema.data?.columns?.length
-            ? `${schema.data.columns.length} feature${schema.data.columns.length === 1 ? '' : 's'} expected${schema.data.target ? ` · target ${schema.data.target} excluded` : ''}.`
-            : "Each row is an object with column names matching the model's training features."}
+            ? schema.data.target
+              ? t('tester.featuresExpectedTarget', {
+                  count: schema.data.columns.length,
+                  target: schema.data.target,
+                })
+              : t('tester.featuresExpected', { count: schema.data.columns.length })
+            : t('tester.rowsHint')}
         </p>
       </div>
 
@@ -123,18 +133,26 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
         disabled={predict.isPending || !!parseError}
         onClick={() => predict.mutate()}
       >
-        {predict.isPending ? 'Predicting…' : 'Send request'}
+        {predict.isPending ? t('tester.sending') : t('tester.send')}
       </button>
 
       {predict.data && (
         <section className="space-y-3">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-ink-900">Response</span>
+            <span className="font-medium text-ink-900">{t('tester.response')}</span>
             <span className="font-mono text-xs text-ink-500 tabular-nums">
-              {predict.data.latency_ms.toFixed(1)}ms · request{' '}
-              <span title={predict.data.request_id}>
-                {predict.data.request_id.slice(0, 8)}…
-              </span>
+              <Trans
+                t={t}
+                i18nKey="tester.responseMeta"
+                values={{ latency: formatFixed(predict.data.latency_ms, 1) }}
+                components={{
+                  id: (
+                    <span title={predict.data.request_id}>
+                      {predict.data.request_id.slice(0, 8)}…
+                    </span>
+                  ),
+                }}
+              />
             </span>
           </div>
           <PredictionResults predictions={predict.data.predictions} />
@@ -158,6 +176,7 @@ function PredictionResults({
     probabilities?: Record<string, number>;
   }>;
 }) {
+  const { t } = useTranslation('deploy');
   // Stable column order for class labels — pulled from the first row that
   // exposes probabilities. All rows share the same classes (sklearn's
   // contract) so we don't need to merge keys across rows.
@@ -171,15 +190,15 @@ function PredictionResults({
         <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
           <tr>
             <th className="px-3 py-2 text-left font-medium w-12">#</th>
-            <th className="px-3 py-2 text-left font-medium">Prediction</th>
+            <th className="px-3 py-2 text-left font-medium">{t('tester.colPrediction')}</th>
             {classes &&
               classes.map((c) => (
                 <th
                   key={c}
                   className="px-3 py-2 text-right font-medium tabular-nums"
-                  title={`P(class = ${c})`}
+                  title={t('tester.probaTitle', { label: c })}
                 >
-                  P({c})
+                  {t('tester.probaHeader', { label: c })}
                 </th>
               ))}
           </tr>
@@ -234,7 +253,7 @@ function PredictionResults({
                                   : 'text-ink-700 dark:text-ink-300'
                               }
                             >
-                              {v.toFixed(3)}
+                              {formatFixed(v, 3)}
                             </span>
                           </span>
                         ) : (

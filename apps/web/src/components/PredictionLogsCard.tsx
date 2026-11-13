@@ -10,7 +10,9 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
+import { formatDateTime, formatFixed } from '@/i18n/format';
 
 export interface PredictionLogsCardProps {
   deploymentId: string;
@@ -19,6 +21,7 @@ export interface PredictionLogsCardProps {
 const PAGE_SIZE = 25;
 
 export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
+  const { t } = useTranslation('deploy');
   const [statusFilter, setStatusFilter] = useState<'all' | 'ok' | 'error'>('all');
 
   const { data, isPending, error, refetch, isFetching } = useQuery({
@@ -35,7 +38,7 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="h-section">Recent predictions</h2>
+        <h2 className="h-section">{t('logs.title')}</h2>
         <div className="flex items-center gap-2">
           <select
             className="input py-1 text-xs w-auto"
@@ -44,42 +47,39 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
               setStatusFilter(e.target.value as 'all' | 'ok' | 'error')
             }
           >
-            <option value="all">All</option>
-            <option value="ok">Successful</option>
-            <option value="error">Errors</option>
+            <option value="all">{t('logs.filterAll')}</option>
+            <option value="ok">{t('logs.filterOk')}</option>
+            <option value="error">{t('logs.filterError')}</option>
           </select>
           <button
             className="btn-secondary text-xs py-1.5 px-2.5"
             onClick={() => refetch()}
             disabled={isFetching}
           >
-            {isFetching ? '…' : 'Refresh'}
+            {isFetching ? '…' : t('actions.refresh', { ns: 'common' })}
           </button>
         </div>
       </div>
 
       {isPending ? (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : error ? (
         <div className="card text-sm text-danger-600">
-          Could not load prediction logs.
+          {t('logs.loadError')}
         </div>
       ) : !data || data.items.length === 0 ? (
-        <p className="text-sm text-ink-500">
-          No predictions yet for this deployment. Use the tester above to send
-          one.
-        </p>
+        <p className="text-sm text-ink-500">{t('logs.empty')}</p>
       ) : (
         <div className="card overflow-hidden p-0">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">When</th>
-                <th className="px-4 py-2 text-left font-medium">Status</th>
-                <th className="px-4 py-2 text-right font-medium">Rows</th>
-                <th className="px-4 py-2 text-right font-medium">Latency</th>
-                <th className="px-4 py-2 text-left font-medium">Request ID</th>
-                <th className="px-4 py-2 text-left font-medium">Error</th>
+                <th className="px-4 py-2 text-left font-medium">{t('logs.colWhen')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('logs.colRows')}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('logs.colLatency')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('logs.colRequestId')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('logs.colError')}</th>
               </tr>
             </thead>
             <tbody>
@@ -89,13 +89,13 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
                   className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                 >
                   <td className="px-4 py-2 text-xs text-ink-700 dark:text-ink-300 whitespace-nowrap">
-                    {new Date(log.created_at).toLocaleString()}
+                    {formatDateTime(log.created_at)}
                   </td>
                   <td className="px-4 py-2">
                     {log.status === 'ok' ? (
-                      <span className="pill-success">ok</span>
+                      <span className="pill-success">{t('logs.ok')}</span>
                     ) : (
-                      <span className="pill-danger">error</span>
+                      <span className="pill-danger">{t('logs.error')}</span>
                     )}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
@@ -103,7 +103,7 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
                     {log.latency_ms != null
-                      ? `${log.latency_ms.toFixed(1)}ms`
+                      ? t('logs.latency', { value: formatFixed(log.latency_ms, 1) })
                       : '—'}
                   </td>
                   <td
@@ -125,7 +125,7 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
         </div>
       )}
       <p className="text-xs text-ink-500 mt-2">
-        Showing latest {PAGE_SIZE}. Auto-refreshes every 5 s.
+        {t('logs.footer', { n: PAGE_SIZE })}
       </p>
     </section>
   );

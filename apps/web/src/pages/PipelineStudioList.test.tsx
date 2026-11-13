@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -240,6 +240,19 @@ describe('<PipelineStudioList>', () => {
         '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-new',
       ),
     );
+  });
+
+  it('offers time series forecasting, which asks for the series to forecast', async () => {
+    listSpecsMock.mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(wrap());
+    await user.click(await screen.findByRole('button', { name: /new pipeline/i }));
+    const task = screen.getByLabelText(/^task$/i);
+    expect(
+      within(task).getByRole('option', { name: 'Time series forecasting' }),
+    ).toBeInTheDocument();
+    await user.selectOptions(task, 'time_series');
+    expect(task).toHaveValue('time_series');
   });
 
   const SPEC = {
