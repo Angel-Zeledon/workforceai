@@ -20,6 +20,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
+import { CodeBox } from '@/components/ui/CodeBox';
 
 export function AuditLogViewer() {
   const me = useAuthStore((s) => s.user);
@@ -66,7 +67,7 @@ export function AuditLogViewer() {
     <div className="space-y-6">
       <header>
         <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900">
+          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             {t('auditLog.breadcrumbHome')}
           </Link>
           <span className="mx-1">/</span>
@@ -138,7 +139,7 @@ export function AuditLogViewer() {
       {rows.data && (
         <section className="card p-0 overflow-hidden">
           <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500">
+            <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colWhen')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('auditLog.colAction')}</th>
@@ -173,7 +174,7 @@ export function AuditLogViewer() {
             total={rows.data.length}
             pageSize={25}
             onPage={setPage}
-            className="border-t border-ink-200 px-4 py-2"
+            className="border-t border-ink-200 px-4 py-2 dark:border-ink-800"
           />
         </section>
       )}
@@ -196,17 +197,17 @@ function RowCells({
       ? 'text-danger-500'
       : row.status_code && row.status_code >= 400
         ? 'text-warn-500'
-        : 'text-ink-600';
+        : 'text-ink-600 dark:text-ink-400';
   return (
     <>
       <tr
-        className="border-t border-ink-200 hover:bg-ink-50 cursor-pointer"
+        className="border-t border-ink-200 hover:bg-ink-50 cursor-pointer dark:border-ink-800 dark:hover:bg-ink-800/40"
         onClick={onToggle}
       >
         <td className="px-4 py-2 text-xs text-ink-500 font-mono whitespace-nowrap">
           {formatDateTime(row.created_at)}
         </td>
-        <td className="px-4 py-2 font-mono text-xs text-ink-900">{row.action}</td>
+        <td className="px-4 py-2 font-mono text-xs text-ink-900 dark:text-ink-50">{row.action}</td>
         <td className="px-4 py-2 font-mono text-xs text-ink-500">
           {row.method}
         </td>
@@ -224,7 +225,7 @@ function RowCells({
         </td>
       </tr>
       {expanded && (
-        <tr className="border-t border-ink-200 bg-white/80">
+        <tr className="border-t border-ink-200 bg-white/80 dark:border-ink-800 dark:bg-ink-900/60">
           <td colSpan={6} className="px-4 py-3">
             <div className="grid gap-3 md:grid-cols-2">
               <div>
@@ -232,38 +233,33 @@ function RowCells({
                   {t('auditLog.payload')}
                 </p>
                 {row.payload ? (
-                  <pre
-                    data-i18n-ignore
-                    className="bg-white border border-ink-200 rounded p-2 font-mono text-xs text-ink-900 overflow-x-auto"
-                  >
+                  <CodeBox raw compact>
                     {JSON.stringify(row.payload, null, 2)}
-                  </pre>
+                  </CodeBox>
                 ) : (
-                  <pre className="bg-white border border-ink-200 rounded p-2 font-mono text-xs text-ink-900 overflow-x-auto">
-                    {t('auditLog.payloadNone')}
-                  </pre>
+                  <CodeBox compact>{t('auditLog.payloadNone')}</CodeBox>
                 )}
               </div>
               {/* API field names and raw values: not translated. */}
               <div data-i18n-ignore className="space-y-1 text-xs text-ink-500 font-mono">
                 <p>
-                  workspace_id: <span className="text-ink-900">{row.workspace_id ?? EMPTY_VALUE}</span>
+                  workspace_id: <span className="text-ink-900 dark:text-ink-50">{row.workspace_id ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
                   target_type:{' '}
-                  <span className="text-ink-900">{row.target_type ?? EMPTY_VALUE}</span>
+                  <span className="text-ink-900 dark:text-ink-50">{row.target_type ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
-                  target_id: <span className="text-ink-900">{row.target_id ?? EMPTY_VALUE}</span>
+                  target_id: <span className="text-ink-900 dark:text-ink-50">{row.target_id ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
-                  ip_address: <span className="text-ink-900">{row.ip_address ?? EMPTY_VALUE}</span>
+                  ip_address: <span className="text-ink-900 dark:text-ink-50">{row.ip_address ?? EMPTY_VALUE}</span>
                 </p>
                 <p
                   className="truncate"
                   title={row.user_agent ?? undefined}
                 >
-                  user_agent: <span className="text-ink-900">{row.user_agent ?? EMPTY_VALUE}</span>
+                  user_agent: <span className="text-ink-900 dark:text-ink-50">{row.user_agent ?? EMPTY_VALUE}</span>
                 </p>
               </div>
             </div>

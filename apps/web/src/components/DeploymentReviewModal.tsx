@@ -14,6 +14,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
+import { CodeBox } from '@/components/ui/CodeBox';
 
 export interface DeploymentReviewModalProps {
   pipelineId: string;
@@ -135,9 +136,9 @@ export function DeploymentReviewModal({
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
                   {t('review.hints')}
                 </h3>
-                <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
+                <CodeBox raw>
                   {JSON.stringify(advice.suggested_config_json, null, 2)}
-                </pre>
+                </CodeBox>
               </section>
             )}
 

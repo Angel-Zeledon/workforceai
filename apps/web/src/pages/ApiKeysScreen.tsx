@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate, formatInteger } from '@/i18n/format';
+import { CodeBox } from '@/components/ui/CodeBox';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -94,9 +95,7 @@ export function ApiKeysScreen() {
               <p className="hint">
                 <Trans t={t} i18nKey="apiKeys.createdBody" components={{ strong: <strong /> }} />
               </p>
-              <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto dark:bg-ink-950 dark:border-ink-800 dark:text-ink-50">
-                {justCreated.token}
-              </pre>
+              <CodeBox raw>{justCreated.token}</CodeBox>
               <div className="flex items-center justify-end gap-2">
                 <button
                   className="btn-secondary"
