@@ -6,6 +6,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
 const patchRuleMock = vi.fn();
+const driftListMock = vi.fn();
+
+const DRIFT_REPORTS = [
+  {
+    id: 'r-high',
+    deployment_id: 'd1',
+    created_at: '2026-11-10T00:00:00Z',
+    feature_drift_json: { a: { score: 0.5 }, b: { score: 0.4 }, c: { score: 0.3 } },
+  },
+  {
+    id: 'r-low',
+    deployment_id: 'd1',
+    created_at: '2026-11-09T00:00:00Z',
+    feature_drift_json: { a: { score: 0.01 } },
+  },
+];
 
 const DEPLOYMENT = {
   id: 'd1',
@@ -25,23 +41,7 @@ const DEPLOYMENT = {
 vi.mock('@/api/endpoints', () => ({
   workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'WS' }) },
   deploymentsApi: { list: () => Promise.resolve([DEPLOYMENT]) },
-  driftApi: {
-    list: () =>
-      Promise.resolve([
-        {
-          id: 'r-high',
-          deployment_id: 'd1',
-          created_at: '2026-11-10T00:00:00Z',
-          feature_drift_json: { a: { score: 0.5 }, b: { score: 0.4 }, c: { score: 0.3 } },
-        },
-        {
-          id: 'r-low',
-          deployment_id: 'd1',
-          created_at: '2026-11-09T00:00:00Z',
-          feature_drift_json: { a: { score: 0.01 } },
-        },
-      ]),
-  },
+  driftApi: { list: () => driftListMock() },
   monitoringApi: {
     listRules: () =>
       Promise.resolve([
@@ -96,6 +96,7 @@ function renderAt(el: ReactElement, path: string, route: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   patchRuleMock.mockResolvedValue({});
+  driftListMock.mockResolvedValue(DRIFT_REPORTS);
 });
 
 describe('production pages (Studio v2 restyle)', () => {
@@ -124,6 +125,33 @@ describe('production pages (Studio v2 restyle)', () => {
     await user.click(screen.getByRole('radio', { name: 'High' }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
     expect(within(screen.getByRole('table')).getByText('High')).toBeInTheDocument();
+  });
+
+  it('DriftDashboard: unscored features are "not monitored", outside counts, average and severity', async () => {
+    driftListMock.mockResolvedValue([
+      {
+        id: 'r-pooled',
+        deployment_id: 'd1',
+        created_at: '2026-11-10T00:00:00Z',
+        feature_drift_json: {
+          amount: { score: 0.05, kind: 'psi', psi: 0.05 },
+          // Placeholder scores: none of these may count as drift.
+          zip: { score: 0.9, kind: 'not_monitored', psi: null, reason: 'no_common_level' },
+          sku: { score: 0.9, kind: 'not_monitored', psi: null, reason: 'no_common_level' },
+          user: { score: 0.9, kind: 'not_monitored', psi: null, reason: 'no_common_level' },
+          rare: { score: 0, kind: 'insufficient_data', psi: null },
+        },
+      },
+    ]);
+    renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('0 / 1')).toBeInTheDocument();
+    expect(within(table).getByText('3 not monitored')).toBeInTheDocument();
+    expect(within(table).getByText('0.050')).toBeInTheDocument();
+    expect(within(table).getByText('Low')).toBeInTheDocument();
+    // Phone layout says the same.
+    const list = screen.getByRole('list', { name: 'Drift reports' });
+    expect(within(list).getByText(/0 of 1 features drifted · 3 not monitored/)).toBeInTheDocument();
   });
 
   it('Monitoring: readable rule sentence and a switch to disable it', async () => {

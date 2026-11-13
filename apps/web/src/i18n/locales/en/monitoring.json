@@ -112,7 +112,10 @@
     "colDeployment": "Deployment",
     "colDate": "Date",
     "colDrifted": "Drifted features",
-    "colAvgPsi": "Avg PSI"
+    "colAvgPsi": "Avg PSI",
+    "notMonitored_one": "{{count}} not monitored",
+    "notMonitored_other": "{{count}} not monitored",
+    "notMonitoredHint": "Features where no category holds 5% of the reference values. PSI cannot monitor them, so they are left out of the counts, the average and the severity."
   },
   "analysis": {
     "title": "Drift analysis",
@@ -123,6 +126,8 @@
     "colKind": "Kind",
     "colScore": "Score",
     "notScored": "not scored",
+    "notMonitored": "not monitored",
+    "notMonitoredHint": "No category holds 5% of the reference values, so PSI cannot monitor this feature.",
     "pending": "Asking the analyst…",
     "verdict": "Verdict",
     "reasoning": "Reasoning",
@@ -197,6 +202,8 @@
     "scoringSince": "Scoring starts after {{min}} one-row predictions since this model went live ({{date}}); {{logged}} logged so far.",
     "insufficient_one": "{{count}} feature(s) had too few values in the last report.",
     "insufficient_other": "{{count}} feature(s) had too few values in the last report.",
+    "notMonitored_one": "{{count}} feature is not monitored: no category holds 5% of the reference values.",
+    "notMonitored_other": "{{count}} features are not monitored: no category holds 5% of the reference values.",
     "checking": "Checking...",
     "checkNow": "Check now",
     "saving": "Saving...",

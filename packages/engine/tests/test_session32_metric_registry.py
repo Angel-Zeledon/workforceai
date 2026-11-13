@@ -206,3 +206,14 @@ def test_add_metric_requires_fit():
         exp.add_metric(id="a", name="a", score_func=lambda y, p: 0.0)
     with pytest.raises(NotFittedError):
         exp.remove_metric("acc")
+
+
+def test_clustering_metric_directions_in_catalogue():
+    """Davies-Bouldin is a lower-is-better index; the catalogue must say so."""
+    from pycaret.api.catalogue import metric_cards
+    from pycaret.core.tasks import TaskType
+
+    directions = {c.id: c.greater_is_better for c in metric_cards(TaskType.CLUSTERING)}
+    assert directions["Davies-Bouldin"] is False
+    assert directions["Silhouette"] is True
+    assert directions["Calinski-Harabasz"] is True

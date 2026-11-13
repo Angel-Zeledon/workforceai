@@ -11,7 +11,7 @@
 # `ClusterMetricContainer` as a base, set all of the required parameters in the `__init__` and then call `super().__init__`
 # to complete the process. Refer to the existing classes for examples.
 
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 from sklearn import metrics
 from sklearn.metrics._scorer import _BaseScorer
@@ -90,10 +90,10 @@ class ClusterMetricContainer(MetricContainer):
         id: str,
         name: str,
         score_func: type,
-        scorer: Optional[Union[str, _BaseScorer]] = None,
+        scorer: str | _BaseScorer | None = None,
         target: str = "pred",
-        args: Dict[str, Any] = None,
-        display_name: Optional[str] = None,
+        args: dict[str, Any] = None,
+        display_name: str | None = None,
         greater_is_better: bool = True,
         needs_ground_truth: bool = False,
         is_custom: bool = False,
@@ -132,7 +132,7 @@ class ClusterMetricContainer(MetricContainer):
         self.target = target
         self.needs_ground_truth = needs_ground_truth
 
-    def get_dict(self, internal: bool = True) -> Dict[str, Any]:
+    def get_dict(self, internal: bool = True) -> dict[str, Any]:
         """
         Returns a dictionary of the model properties, to
         be turned into a pandas DataFrame row.
@@ -188,6 +188,8 @@ class DBMetricContainer(ClusterMetricContainer):
             id="db",
             name="Davies-Bouldin",
             score_func=metrics.davies_bouldin_score,
+            # Average worst-case cluster similarity: lower is better.
+            greater_is_better=False,
         )
 
 
@@ -225,7 +227,7 @@ class CSMetricContainer(ClusterMetricContainer):
 
 def get_all_metric_containers(
     globals_dict: dict, raise_errors: bool = True
-) -> Dict[str, ClusterMetricContainer]:
+) -> dict[str, ClusterMetricContainer]:
     return pycaret.containers.base_container.get_all_containers(
         globals(), globals_dict, ClusterMetricContainer, raise_errors
     )

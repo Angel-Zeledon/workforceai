@@ -82,6 +82,20 @@ beforeEach(() => {
 });
 
 describe('<DriftAlertsPanel>', () => {
+  it('says which features PSI cannot monitor instead of showing them as stable', async () => {
+    settingsMock.mockResolvedValue({
+      ...SETTINGS,
+      features: [
+        { name: 'age', psi: 0.04, insufficient: false, not_monitored: false },
+        { name: 'zip', psi: null, insufficient: false, not_monitored: true },
+      ],
+    });
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    expect(
+      await screen.findByText(/1 feature is not monitored: no category holds 5%/),
+    ).toBeInTheDocument();
+  });
+
   it('saves the threshold, frequency and a per-feature override', async () => {
     saveMock.mockResolvedValue({ ...SETTINGS, schedule_id: 's-1', enabled: true });
     const user = userEvent.setup();

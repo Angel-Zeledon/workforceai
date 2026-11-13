@@ -21,7 +21,7 @@ import {
 
 import { errorMessage } from '@/api/client';
 import { deploymentsApi, driftApi } from '@/api/endpoints';
-import type { DriftReportRead } from '@/api/types';
+import type { DriftKind, DriftReportRead } from '@/api/types';
 import { DriftAlertList } from '@/components/monitoring/DriftAlertsPanel';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -33,20 +33,36 @@ import { formatDateTime, formatFixed } from '@/i18n/format';
 
 type Severity = 'low' | 'medium' | 'high';
 
+/** Kinds that carry a placeholder score of 0, not a measurement. */
+const UNSCORED_KINDS: ReadonlySet<DriftKind> = new Set(['insufficient_data', 'not_monitored']);
+
+/** Scores of the features that were actually measured. */
+function scoredValues(report: DriftReportRead): number[] {
+  return Object.values(report.feature_drift_json ?? {})
+    .filter((v) => !UNSCORED_KINDS.has(v.kind))
+    .map((v) => v.score ?? 0);
+}
+
 function severity(report: DriftReportRead): Severity {
   // Heuristic: count features with score > 0.25 (moderate drift threshold).
-  const fd = report.feature_drift_json ?? {};
-  const scores = Object.values(fd).map((v) => v.score ?? 0);
-  const moderate = scores.filter((s) => s > 0.25).length;
+  const moderate = scoredValues(report).filter((s) => s > 0.25).length;
   if (moderate >= 3) return 'high';
   if (moderate >= 1) return 'medium';
   return 'low';
 }
 
-function summarise(r: DriftReportRead): { drifted: number; total: number; avgPsi: number } {
-  const psi = Object.values(r.feature_drift_json ?? {}).map((v) => v.score ?? 0);
+function summarise(r: DriftReportRead): {
+  drifted: number;
+  total: number;
+  avgPsi: number;
+  notMonitored: number;
+} {
+  const psi = scoredValues(r);
   const avgPsi = psi.length ? psi.reduce((a, b) => a + b, 0) / psi.length : 0;
-  return { drifted: psi.filter((p) => p > 0.1).length, total: psi.length, avgPsi };
+  const notMonitored = Object.values(r.feature_drift_json ?? {}).filter(
+    (v) => v.kind === 'not_monitored',
+  ).length;
+  return { drifted: psi.filter((p) => p > 0.1).length, total: psi.length, avgPsi, notMonitored };
 }
 
 const SEVERITY_PILL: Record<Severity, string> = {
@@ -236,6 +252,9 @@ export function DriftDashboard() {
                           drifted: s.drifted,
                           total: s.total,
                         })}
+                        {s.notMonitored > 0
+                          ? ` · ${t('dashboard.notMonitored', { count: s.notMonitored })}`
+                          : ''}
                       </p>
                     </div>
                   </li>
@@ -272,6 +291,14 @@ export function DriftDashboard() {
                         </td>
                         <td className="px-3 py-2 tabular-nums">
                           {s.drifted} / {s.total}
+                          {s.notMonitored > 0 && (
+                            <span
+                              className="ml-2 text-[12px] text-ink-500 dark:text-ink-400"
+                              title={t('dashboard.notMonitoredHint')}
+                            >
+                              {t('dashboard.notMonitored', { count: s.notMonitored })}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-[12.5px] tabular-nums">
                           {s.total ? formatFixed(s.avgPsi, 3) : '-'}
