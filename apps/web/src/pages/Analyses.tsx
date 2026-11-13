@@ -17,6 +17,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   analysesApi,
   dataSourcesApi,
@@ -27,30 +28,34 @@ import type { AnalysisKind, AnalysisResult } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { EMPTY_VALUE, formatDateTime, formatFixed, formatInteger, formatNumber } from '@/i18n/format';
 
-const KIND_LABELS: Record<AnalysisKind, string> = {
-  ttest: 'Two-sample t-test',
-  welch_ttest: "Welch's t-test",
-  paired_ttest: 'Paired t-test',
-  mannwhitney: 'Mann–Whitney U',
-  anova_oneway: 'One-way ANOVA',
-  kruskal: 'Kruskal–Wallis',
-  chi2: 'Chi-square independence',
-  ols: 'OLS regression',
-  kaplan_meier: 'Kaplan–Meier survival',
-  logrank: 'Log-rank test',
-  cox_ph: 'Cox proportional hazards',
-  arima: 'ARIMA forecast',
-  prophet: 'Prophet forecast',
-};
+const KINDS: AnalysisKind[] = [
+  'ttest',
+  'welch_ttest',
+  'paired_ttest',
+  'mannwhitney',
+  'anova_oneway',
+  'kruskal',
+  'chi2',
+  'ols',
+  'kaplan_meier',
+  'logrank',
+  'cox_ph',
+  'arima',
+  'prophet',
+];
 
-const KIND_CATEGORIES: { label: string; kinds: AnalysisKind[] }[] = [
-  { label: 'Compare two groups', kinds: ['ttest', 'welch_ttest', 'paired_ttest', 'mannwhitney'] },
-  { label: 'Compare many groups', kinds: ['anova_oneway', 'kruskal'] },
-  { label: 'Categorical association', kinds: ['chi2'] },
-  { label: 'Regression', kinds: ['ols'] },
-  { label: 'Survival', kinds: ['kaplan_meier', 'logrank', 'cox_ph'] },
-  { label: 'Forecasting', kinds: ['arima', 'prophet'] },
+const KIND_CATEGORIES: {
+  id: 'compareTwo' | 'compareMany' | 'categorical' | 'regression' | 'survival' | 'forecasting';
+  kinds: AnalysisKind[];
+}[] = [
+  { id: 'compareTwo', kinds: ['ttest', 'welch_ttest', 'paired_ttest', 'mannwhitney'] },
+  { id: 'compareMany', kinds: ['anova_oneway', 'kruskal'] },
+  { id: 'categorical', kinds: ['chi2'] },
+  { id: 'regression', kinds: ['ols'] },
+  { id: 'survival', kinds: ['kaplan_meier', 'logrank', 'cox_ph'] },
+  { id: 'forecasting', kinds: ['arima', 'prophet'] },
 ];
 
 type Mode =
@@ -63,13 +68,14 @@ export function Analyses() {
     wsId: string;
     projectId: string;
   }>();
+  const { t } = useTranslation('workspaces');
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Analyses"
-        subtitle="Statistical procedures over a data source: t-tests, ANOVA, regression, survival, forecasting."
+        title={t('analyses.title')}
+        subtitle={t('analyses.subtitle')}
         breadcrumb={<BackButton />}
       />
 
@@ -110,6 +116,7 @@ function AnalysisList({
   onNew: (k: AnalysisKind | null) => void;
   onOpen: (id: string) => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const list = useQuery({
     queryKey: ['analyses', 'for-project', projectId],
     queryFn: () => analysesApi.forProject(projectId),
@@ -121,14 +128,14 @@ function AnalysisList({
   return (
     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <section>
-        <h2 className="h-section mb-3">Start a new analysis</h2>
+        <h2 className="h-section mb-3">{t('analyses.startTitle')}</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-1">
           {KIND_CATEGORIES.map((cat) => (
             <div
-              key={cat.label}
+              key={cat.id}
               className="card"
             >
-              <p className="text-sm font-semibold mb-2">{cat.label}</p>
+              <p className="text-sm font-semibold mb-2">{t(`analyses.categories.${cat.id}`)}</p>
               <div className="flex flex-wrap gap-2">
                 {cat.kinds.map((k) => (
                   <button
@@ -137,7 +144,7 @@ function AnalysisList({
                     className="pill-neutral hover:bg-accent-50 dark:hover:bg-accent-500/15 hover:text-accent-700 dark:hover:text-accent-300"
                     onClick={() => onNew(k)}
                   >
-                    {KIND_LABELS[k]}
+                    {t(`analyses.kinds.${k}`)}
                   </button>
                 ))}
               </div>
@@ -148,15 +155,15 @@ function AnalysisList({
 
       <section>
         <h2 className="h-section mb-3">
-          Saved analyses ({list.data?.length ?? 0})
+          {t('analyses.savedTitle', { total: list.data?.length ?? 0 })}
         </h2>
         {list.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {list.data && list.data.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
             <p className="text-sm text-ink-500">
-              Nothing saved yet — pick a procedure above to start.
+              {t('analyses.savedEmpty')}
             </p>
           </div>
         )}
@@ -165,9 +172,9 @@ function AnalysisList({
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Name</th>
-                  <th className="px-4 py-2 text-left font-medium">Kind</th>
-                  <th className="px-4 py-2 text-left font-medium">Created</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('analyses.kindColumn')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                   <th className="px-4 py-2 text-right" />
                 </tr>
               </thead>
@@ -180,12 +187,12 @@ function AnalysisList({
                   >
                     <td className="px-4 py-2 font-medium">{a.name}</td>
                     <td className="px-4 py-2">
-                      <span className="pill-neutral">{KIND_LABELS[a.kind] ?? a.kind}</span>
+                      <span className="pill-neutral">{t(`analyses.kinds.${a.kind}`, { defaultValue: a.kind })}</span>
                     </td>
                     <td className="px-4 py-2 text-xs text-ink-500">
                       {a.created_at
-                        ? new Date(a.created_at).toLocaleString()
-                        : '—'}
+                        ? formatDateTime(a.created_at)
+                        : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-right">
                       <span className="text-ink-400">→</span>
@@ -204,63 +211,82 @@ function AnalysisList({
 
 // ─────────────────────────────────────────── wizard
 
-const KIND_PARAM_FIELDS: Record<AnalysisKind, { name: string; label: string; placeholder?: string }[]> = {
+type ParamLabel =
+  | 'groupingColumn'
+  | 'measureColumn'
+  | 'columnA'
+  | 'columnB'
+  | 'responseColumn'
+  | 'predictors'
+  | 'timeColumn'
+  | 'eventColumn'
+  | 'groupColumnOptional'
+  | 'groupColumn'
+  | 'covariates'
+  | 'seriesColumn'
+  | 'order'
+  | 'horizon'
+  | 'dateColumn'
+  | 'valueColumn'
+  | 'horizonDays';
+
+const KIND_PARAM_FIELDS: Record<AnalysisKind, { name: string; label: ParamLabel; placeholder?: string }[]> = {
   ttest: [
-    { name: 'grouping_column', label: 'Grouping column' },
-    { name: 'measure_column', label: 'Measure column' },
+    { name: 'grouping_column', label: 'groupingColumn' },
+    { name: 'measure_column', label: 'measureColumn' },
   ],
   welch_ttest: [
-    { name: 'grouping_column', label: 'Grouping column' },
-    { name: 'measure_column', label: 'Measure column' },
+    { name: 'grouping_column', label: 'groupingColumn' },
+    { name: 'measure_column', label: 'measureColumn' },
   ],
   paired_ttest: [
-    { name: 'column_a', label: 'Column A' },
-    { name: 'column_b', label: 'Column B' },
+    { name: 'column_a', label: 'columnA' },
+    { name: 'column_b', label: 'columnB' },
   ],
   mannwhitney: [
-    { name: 'grouping_column', label: 'Grouping column' },
-    { name: 'measure_column', label: 'Measure column' },
+    { name: 'grouping_column', label: 'groupingColumn' },
+    { name: 'measure_column', label: 'measureColumn' },
   ],
   anova_oneway: [
-    { name: 'grouping_column', label: 'Grouping column' },
-    { name: 'measure_column', label: 'Measure column' },
+    { name: 'grouping_column', label: 'groupingColumn' },
+    { name: 'measure_column', label: 'measureColumn' },
   ],
   kruskal: [
-    { name: 'grouping_column', label: 'Grouping column' },
-    { name: 'measure_column', label: 'Measure column' },
+    { name: 'grouping_column', label: 'groupingColumn' },
+    { name: 'measure_column', label: 'measureColumn' },
   ],
   chi2: [
-    { name: 'column_a', label: 'Column A' },
-    { name: 'column_b', label: 'Column B' },
+    { name: 'column_a', label: 'columnA' },
+    { name: 'column_b', label: 'columnB' },
   ],
   ols: [
-    { name: 'response', label: 'Response column' },
-    { name: 'predictors', label: 'Predictors (comma-separated)' },
+    { name: 'response', label: 'responseColumn' },
+    { name: 'predictors', label: 'predictors' },
   ],
   kaplan_meier: [
-    { name: 'time_column', label: 'Time column' },
-    { name: 'event_column', label: 'Event column (0/1)' },
-    { name: 'group_column', label: 'Group column (optional)' },
+    { name: 'time_column', label: 'timeColumn' },
+    { name: 'event_column', label: 'eventColumn' },
+    { name: 'group_column', label: 'groupColumnOptional' },
   ],
   logrank: [
-    { name: 'time_column', label: 'Time column' },
-    { name: 'event_column', label: 'Event column (0/1)' },
-    { name: 'group_column', label: 'Group column' },
+    { name: 'time_column', label: 'timeColumn' },
+    { name: 'event_column', label: 'eventColumn' },
+    { name: 'group_column', label: 'groupColumn' },
   ],
   cox_ph: [
-    { name: 'time_column', label: 'Time column' },
-    { name: 'event_column', label: 'Event column (0/1)' },
-    { name: 'covariates', label: 'Covariates (comma-separated)' },
+    { name: 'time_column', label: 'timeColumn' },
+    { name: 'event_column', label: 'eventColumn' },
+    { name: 'covariates', label: 'covariates' },
   ],
   arima: [
-    { name: 'column', label: 'Series column' },
-    { name: 'order', label: 'Order (p,d,q)', placeholder: '1,1,1' },
-    { name: 'horizon', label: 'Horizon', placeholder: '10' },
+    { name: 'column', label: 'seriesColumn' },
+    { name: 'order', label: 'order', placeholder: '1,1,1' },
+    { name: 'horizon', label: 'horizon', placeholder: '10' },
   ],
   prophet: [
-    { name: 'date_column', label: 'Date column' },
-    { name: 'value_column', label: 'Value column' },
-    { name: 'horizon_days', label: 'Horizon (days)', placeholder: '30' },
+    { name: 'date_column', label: 'dateColumn' },
+    { name: 'value_column', label: 'valueColumn' },
+    { name: 'horizon_days', label: 'horizonDays', placeholder: '30' },
   ],
 };
 
@@ -298,6 +324,7 @@ function AnalysisWizard({
   onCancel: () => void;
   onSaved: (id: string) => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const [kind, setKind] = useState<AnalysisKind>(initialKind ?? 'ttest');
   const [name, setName] = useState('');
   const [dataSourceId, setDataSourceId] = useState('');
@@ -357,17 +384,17 @@ function AnalysisWizard({
     <div className="space-y-6">
       <header className="flex items-baseline justify-between">
         <h2 className="h-section">
-          New analysis · {KIND_LABELS[kind]}
+          {t('analyses.wizardTitle', { kind: t(`analyses.kinds.${kind}`) })}
         </h2>
         <button type="button" className="btn-secondary" onClick={onCancel}>
-          Cancel
+          {t('actions.cancel', { ns: 'common' })}
         </button>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="card space-y-4">
           <label className="field">
-            <span className="muted small">Procedure</span>
+            <span className="muted small">{t('analyses.procedure')}</span>
             <select
               className="input w-full"
               value={kind}
@@ -377,32 +404,32 @@ function AnalysisWizard({
                 setPreview(null);
               }}
             >
-              {(Object.keys(KIND_LABELS) as AnalysisKind[]).map((k) => (
+              {KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {KIND_LABELS[k]}
+                  {t(`analyses.kinds.${k}`)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="field">
-            <span className="muted small">Name</span>
+            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
             <input
               className="input w-full"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="height-by-treatment"
+              placeholder={t('analyses.namePlaceholder')}
             />
           </label>
 
           <label className="field">
-            <span className="muted small">Data source</span>
+            <span className="muted small">{t('analyses.dataSource')}</span>
             <select
               className="input w-full"
               value={dataSourceId}
               onChange={(e) => setDataSourceId(e.target.value)}
             >
-              <option value="">(pick a CSV upload)</option>
+              <option value="">{t('analyses.dataSourcePlaceholder')}</option>
               {csvs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -412,11 +439,11 @@ function AnalysisWizard({
           </label>
 
           <div className="border-t border-ink-200 dark:border-ink-800 pt-3">
-            <p className="muted small mb-2">Parameters</p>
+            <p className="muted small mb-2">{t('analyses.parameters')}</p>
             <div className="space-y-2">
               {fields.map((f) => (
                 <label key={f.name} className="field">
-                  <span className="muted small">{f.label}</span>
+                  <span className="muted small">{t(`analyses.params.${f.label}`)}</span>
                   <input
                     className="input w-full"
                     value={fieldValues[f.name] ?? ''}
@@ -440,7 +467,7 @@ function AnalysisWizard({
               onClick={() => previewMutation.mutate()}
               disabled={!dataSourceId || previewMutation.isPending}
             >
-              {previewMutation.isPending ? 'Running…' : 'Preview'}
+              {previewMutation.isPending ? t('analyses.running') : t('analyses.preview')}
             </button>
             <button
               type="button"
@@ -452,7 +479,7 @@ function AnalysisWizard({
                 saveMutation.isPending
               }
             >
-              {saveMutation.isPending ? 'Saving…' : 'Save'}
+              {saveMutation.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' })}
             </button>
           </div>
 
@@ -467,7 +494,7 @@ function AnalysisWizard({
           ) : (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
               <p className="text-sm text-ink-500">
-                Fill in the parameters and hit Preview to see the result.
+                {t('analyses.previewEmpty')}
               </p>
             </div>
           )}
@@ -486,6 +513,7 @@ function AnalysisResultPane({
   analysisId: string;
   onBack: () => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
   const analysis = useQuery({
     queryKey: ['analyses', 'detail', analysisId],
@@ -513,12 +541,12 @@ function AnalysisResultPane({
             className="text-sm text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
             onClick={onBack}
           >
-            ← back to analyses
+            ← {t('analyses.backToList')}
           </button>
           <h2 className="h-section mt-1">
             {analysis.data?.name ?? '…'}{' '}
             <span className="text-ink-400 font-normal">
-              · {KIND_LABELS[analysis.data?.kind ?? 'ttest']}
+              · {t(`analyses.kinds.${analysis.data?.kind ?? 'ttest'}`)}
             </span>
           </h2>
         </div>
@@ -528,7 +556,7 @@ function AnalysisResultPane({
           onClick={() => run.mutate()}
           disabled={run.isPending}
         >
-          {run.isPending ? 'Running…' : 'Run again'}
+          {run.isPending ? t('analyses.running') : t('analyses.runAgain')}
         </button>
       </header>
 
@@ -537,25 +565,25 @@ function AnalysisResultPane({
       ) : (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
           <p className="text-sm text-ink-500">
-            No results yet. Hit Run to execute the analysis.
+            {t('analyses.resultsEmpty')}
           </p>
         </div>
       )}
 
       <section>
         <h3 className="h-section mb-3">
-          History ({results.data?.length ?? 0})
+          {t('analyses.historyTitle', { total: results.data?.length ?? 0 })}
         </h3>
         {results.data && results.data.length > 0 && (
           <div className="card overflow-hidden p-0">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">When</th>
-                  <th className="px-4 py-2 text-right font-medium">Stat</th>
-                  <th className="px-4 py-2 text-right font-medium">p-value</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('analyses.historyWhen')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('analyses.historyStat')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('analyses.pValue')}</th>
                   <th className="px-4 py-2 text-right font-medium">
-                    Duration
+                    {t('analyses.historyDuration')}
                   </th>
                 </tr>
               </thead>
@@ -567,21 +595,21 @@ function AnalysisResultPane({
                   >
                     <td className="px-4 py-2 text-xs text-ink-500">
                       {r.started_at
-                        ? new Date(r.started_at).toLocaleString()
-                        : '—'}
+                        ? formatDateTime(r.started_at)
+                        : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {r.metrics?.test_statistic !== null && r.metrics?.test_statistic !== undefined
-                        ? r.metrics.test_statistic.toFixed(4)
-                        : '—'}
+                        ? formatFixed(r.metrics.test_statistic, 4)
+                        : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {r.metrics?.p_value !== null && r.metrics?.p_value !== undefined
-                        ? r.metrics.p_value.toExponential(2)
-                        : '—'}
+                        ? formatScientific(r.metrics.p_value)
+                        : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {r.duration_ms ? `${Math.round(r.duration_ms)}ms` : '—'}
+                      {r.duration_ms ? t('analyses.durationMs', { value: formatInteger(r.duration_ms) }) : EMPTY_VALUE}
                     </td>
                   </tr>
                 ))}
@@ -597,24 +625,25 @@ function AnalysisResultPane({
 // ─────────────────────────────────────────── result card
 
 function AnalysisResultCard({ result }: { result: AnalysisResult }) {
+  const { t } = useTranslation('workspaces');
   return (
     <div className="card space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="test statistic" value={result.test_statistic} />
+        <Stat label={t('analyses.testStatistic')} value={result.test_statistic} />
         <Stat
-          label="p-value"
+          label={t('analyses.pValue')}
           value={result.p_value}
-          format={(v) => (v < 0.001 ? v.toExponential(2) : v.toFixed(4))}
+          format={(v) => (v < 0.001 ? formatScientific(v) : formatFixed(v, 4))}
         />
         <Stat
-          label={result.effect_size_name ?? 'effect size'}
+          label={result.effect_size_name ?? t('analyses.effectSize')}
           value={result.effect_size}
         />
         <Stat
-          label="95% CI"
+          label={t('analyses.confidenceInterval')}
           value={
             result.ci_low !== null && result.ci_high !== null
-              ? `${result.ci_low.toFixed(3)} … ${result.ci_high.toFixed(3)}`
+              ? `${formatFixed(result.ci_low, 3)} … ${formatFixed(result.ci_high, 3)}`
               : null
           }
         />
@@ -630,7 +659,7 @@ function AnalysisResultCard({ result }: { result: AnalysisResult }) {
         </div>
       )}
       {result.table.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" data-i18n-ignore>
           <table className="w-full text-xs">
             <thead className="text-ink-500">
               <tr>
@@ -673,13 +702,11 @@ function Stat({
       <p className="muted small">{label}</p>
       <p className="text-base font-semibold tabular-nums mt-1">
         {value === null || value === undefined
-          ? '—'
+          ? EMPTY_VALUE
           : typeof value === 'number'
             ? format
               ? format(value)
-              : Number.isFinite(value)
-                ? value.toFixed(4)
-                : '—'
+              : formatFixed(value, 4)
             : value}
       </p>
     </div>
@@ -687,9 +714,12 @@ function Stat({
 }
 
 function formatCell(v: unknown): string {
-  if (v === null || v === undefined) return '—';
-  if (typeof v === 'number') {
-    return Number.isFinite(v) ? v.toFixed(4) : '—';
-  }
+  if (v === null || v === undefined) return EMPTY_VALUE;
+  if (typeof v === 'number') return formatFixed(v, 4);
   return String(v);
+}
+
+/** p-values and other tiny numbers: `1.23E-5` in the interface locale. */
+function formatScientific(v: number): string {
+  return formatNumber(v, { notation: 'scientific', maximumFractionDigits: 2 });
 }
