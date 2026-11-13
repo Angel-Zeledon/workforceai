@@ -4,6 +4,21 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-12 · Stripe billing as an optional `billing` extra; self-hosted stays unlimited
+
+- **Decision:** `services/api` adds an optional extra `billing = ["stripe>=11"]` (locked at 16.1.0; pure Python, so no platform markers). The SDK is imported only in `pycaret_server/billing/stripe_gateway.py`, lazily. Hosted billing is on exactly when both `PYCARET_STRIPE_SECRET_KEY` and `PYCARET_STRIPE_WEBHOOK_SECRET` are set; otherwise every workspace reports the unlimited `self_hosted` plan and no quota is enforced. With billing on, workspaces are `free`, `pro` or `team`, with limits from `PYCARET_PLAN_LIMITS` (placeholder defaults, merged key by key) and display prices from `PYCARET_PLAN_PRICE_LABEL_*`; no real price is in the code. Upgrades go through Stripe Checkout, management through the Customer Portal, and the plan changes only when a webhook verified with `stripe.Webhook.construct_event` reports a subscription whose Price id maps to a configured plan. Processed event ids are stored in `billing_events` so redeliveries are no-ops. Quota refusals are HTTP 402 with `{code: "plan_limit", limit, current, max, plan, message}`.
+- **Alternatives considered:**
+  - **Verify the webhook signature with hand-written HMAC code** (rejected: Stripe's scheme has a timestamp tolerance and multiple-signature rules the SDK already implements and maintains; the tests still sign payloads themselves, so verification is exercised for real).
+  - **Make `stripe` a core dependency** (rejected: self-hosted installs never bill; the default install stays free of a payment SDK, as with `redis` and the warehouse drivers).
+  - **Trust the plan name from checkout metadata** (rejected: metadata is copied from the request that started checkout; the Price id on the paid subscription is the only fact Stripe vouches for).
+  - **Enforce quotas on self-hosted installs too** (rejected: an operator who runs their own server owns its capacity; limits there would be friction with no purpose).
+- **Why:**
+  - Hosted deployments get plans without forking the codebase, and self-hosted deployments see no change: no new required config, no new dependency, no limits.
+  - The secret key is held as `SecretStr`, passed per call (`api_key=`), never set on the module, logged or returned; the webhook path is excluded from audit-log body capture.
+  - `PYCARET_ENVIRONMENT=prod` refuses to boot with only one of the two Stripe secrets, because half-configured billing would silently fall back to unlimited plans.
+
+---
+
 ## 2026-11-11 · Self-hosted Geist fonts and lucide-react icons
 
 - **Decision:** `apps/web` adds three dependencies: `@fontsource-variable/geist`, `@fontsource-variable/geist-mono` (self-hosted variable fonts, imported once in `src/main.tsx`) and `lucide-react` (icons). Tailwind `fontFamily.sans` / `mono` become Geist Variable / Geist Mono Variable, and the `accent` and `ink` colour scales are remapped to Tailwind `blue` and `zinc` so every existing page restyles without per-page edits.
