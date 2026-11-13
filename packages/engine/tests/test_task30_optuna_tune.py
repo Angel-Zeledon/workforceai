@@ -104,3 +104,118 @@ def test_optuna_rejects_bad_budget():
             seed=0,
             n_jobs=1,
         )
+
+
+class _Flaky:
+    """Classifier whose fit raises for ``mode="boom"``; predicts the majority class."""
+
+    def __init__(self, mode: str = "ok"):
+        self.mode = mode
+
+    def get_params(self, deep: bool = True) -> dict:
+        return {"mode": self.mode}
+
+    def set_params(self, **params) -> _Flaky:
+        for k, v in params.items():
+            setattr(self, k, v)
+        return self
+
+    def fit(self, X, y):
+        import numpy as np
+
+        if self.mode == "boom":
+            raise RuntimeError("boom")
+        values, counts = np.unique(y, return_counts=True)
+        self.majority_ = values[counts.argmax()]
+        self.classes_ = values
+        return self
+
+    def predict(self, X):
+        import numpy as np
+
+        return np.full(len(X), self.majority_)
+
+    def score(self, X, y):
+        import numpy as np
+
+        return float(np.mean(self.predict(X) == np.asarray(y)))
+
+
+def _iris():
+    from sklearn.datasets import load_iris
+
+    return load_iris(return_X_y=True)
+
+
+def _search(estimator, space, n_trials, seed=0):
+    from pycaret.core.optuna_search import run_optuna_search
+
+    X, y = _iris()
+    return run_optuna_search(
+        estimator,
+        space,
+        X,
+        y,
+        cv=3,
+        scoring="accuracy",
+        n_trials=n_trials,
+        timeout=None,
+        seed=seed,
+        n_jobs=1,
+    )
+
+
+def test_a_failing_candidate_is_recorded_and_never_chosen():
+    import warnings
+
+    space = {"mode": optuna.distributions.CategoricalDistribution(["boom", "ok"])}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # sklearn warns about each failed fit
+        result = _search(_Flaky(), space, n_trials=10)
+    states = result.cv_results_["state"]
+    assert len(states) == 10 and "fail" in states and "complete" in states
+    for row in result.history:
+        if row["params"]["mode"] == "boom":
+            assert row["state"] == "fail"
+            assert row["mean_test_score"] is None and row["std_test_score"] is None
+    failed = [t for t in result.study.trials if t.state == optuna.trial.TrialState.FAIL]
+    assert len(failed) == states.count("fail")
+    assert result.best_params_ == {"mode": "ok"}
+
+
+def test_search_where_every_candidate_fails_raises_clearly():
+    import warnings
+
+    space = {"mode": optuna.distributions.CategoricalDistribution(["boom"])}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(RuntimeError, match="no candidate produced a finite CV score"):
+            _search(_Flaky(), space, n_trials=2)
+
+
+def test_search_restores_optuna_log_level():
+    from sklearn.tree import DecisionTreeClassifier
+
+    optuna.logging.set_verbosity(optuna.logging.DEBUG)
+    try:
+        space = {"max_depth": optuna.distributions.IntDistribution(1, 4)}
+        _search(DecisionTreeClassifier(random_state=0), space, n_trials=2)
+        assert optuna.logging.get_verbosity() == optuna.logging.DEBUG
+    finally:
+        optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+
+@pytest.mark.slow
+def test_same_session_id_gives_the_same_search():
+    exp = _exp()
+    created = exp.create_model("dt", verbose=False)
+    runs = [
+        exp.tune_model(created.pipeline, search_algorithm="optuna", n_iter=4, verbose=False)
+        for _ in range(2)
+    ]
+    assert runs[0].best_params == runs[1].best_params
+    assert runs[0].cv_results["params"].tolist() == runs[1].cv_results["params"].tolist()
+    assert (
+        runs[0].cv_results["mean_test_score"].tolist()
+        == runs[1].cv_results["mean_test_score"].tolist()
+    )

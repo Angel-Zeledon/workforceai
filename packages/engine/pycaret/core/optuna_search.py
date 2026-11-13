@@ -126,56 +126,64 @@ def run_optuna_search(
     if timeout is not None and timeout <= 0:
         raise ValueError(f"timeout must be positive, got {timeout}")
 
+    # optuna logs every trial at INFO through its own process-global logger;
+    # quiet it for this search only and give other optuna users their level back.
+    previous_verbosity = optuna.logging.get_verbosity()
     optuna.logging.set_verbosity(optuna.logging.WARNING)
-    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
-    deadline = time.perf_counter() + timeout if timeout is not None else None
-    stopped_by_timeout = False
-    history: list[dict[str, Any]] = []
-
-    for _ in range(n_trials):
-        # The first candidate always runs, so a search never ends empty-handed.
-        if history and deadline is not None and time.perf_counter() >= deadline:
-            stopped_by_timeout = True
-            break
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            trial = study.ask(space)
-        params = {k: _plain(v) for k, v in trial.params.items()}
-        started = time.perf_counter()
-        mean: float | None = None
-        std: float | None = None
-        try:
-            model = clone(estimator).set_params(**params)
-            scores = cross_validate(
-                model,
-                X,
-                y,
-                cv=cv,
-                scoring=scoring,
-                n_jobs=n_jobs,
-                error_score=float("nan"),
-                params=fit_kwargs or None,
-            )["test_score"]
-            m, s = float(scores.mean()), float(scores.std())
-            if math.isfinite(m):
-                mean, std = m, (s if math.isfinite(s) else None)
-        except Exception:  # noqa: BLE001 - a bad candidate must not end the search
-            mean = None
-        duration = time.perf_counter() - started
-        if mean is None:
-            study.tell(trial, state=TrialState.FAIL)
-        else:
-            study.tell(trial, mean)
-        history.append(
-            {
-                "number": trial.number,
-                "mean_test_score": mean,
-                "std_test_score": std,
-                "params": params,
-                "state": "complete" if mean is not None else "fail",
-                "duration_s": round(duration, 4),
-            }
+    try:
+        study = optuna.create_study(
+            direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed)
         )
+        deadline = time.perf_counter() + timeout if timeout is not None else None
+        stopped_by_timeout = False
+        history: list[dict[str, Any]] = []
+
+        for _ in range(n_trials):
+            # The first candidate always runs, so a search never ends empty-handed.
+            if history and deadline is not None and time.perf_counter() >= deadline:
+                stopped_by_timeout = True
+                break
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                trial = study.ask(space)
+            params = {k: _plain(v) for k, v in trial.params.items()}
+            started = time.perf_counter()
+            mean: float | None = None
+            std: float | None = None
+            try:
+                model = clone(estimator).set_params(**params)
+                scores = cross_validate(
+                    model,
+                    X,
+                    y,
+                    cv=cv,
+                    scoring=scoring,
+                    n_jobs=n_jobs,
+                    error_score=float("nan"),
+                    params=fit_kwargs or None,
+                )["test_score"]
+                m, s = float(scores.mean()), float(scores.std())
+                if math.isfinite(m):
+                    mean, std = m, (s if math.isfinite(s) else None)
+            except Exception:  # noqa: BLE001 - a bad candidate must not end the search
+                mean = None
+            duration = time.perf_counter() - started
+            if mean is None:
+                study.tell(trial, state=TrialState.FAIL)
+            else:
+                study.tell(trial, mean)
+            history.append(
+                {
+                    "number": trial.number,
+                    "mean_test_score": mean,
+                    "std_test_score": std,
+                    "params": params,
+                    "state": "complete" if mean is not None else "fail",
+                    "duration_s": round(duration, 4),
+                }
+            )
+    finally:
+        optuna.logging.set_verbosity(previous_verbosity)
 
     completed = [t for t in study.trials if t.state == TrialState.COMPLETE]
     if not completed:

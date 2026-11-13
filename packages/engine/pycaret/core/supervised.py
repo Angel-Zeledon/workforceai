@@ -498,6 +498,8 @@ class SupervisedExperiment(Experiment):
             ``"grid"`` exhausts the registry's discrete ``tune_grid``;
             ``"optuna"`` runs a Bayesian (TPE) search of up to ``n_iter``
             trials. It needs the ``tuning`` extra (``pycaret[tuning]``).
+            Unlike random/grid (which score a failing candidate 0.0), a
+            candidate whose CV fails is recorded as failed and never chosen.
         fixed_params : iterable of str, optional
             Parameter names held at the estimator's current value: they are
             removed from the search space.
