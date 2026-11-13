@@ -90,6 +90,7 @@ Branch `feat/studio-v2`.
 
 - `DEPS` — **Optional `deep-torch` / `deep-keras` / `deep` extras:** `torch>=2.2`, `skorch>=1.0`, `keras>=3.4`, `scikeras>=0.13`, `tensorflow-cpu>=2.16` (`tensorflow` on macOS arm64), each with platform/Python markers so an install never fails where no wheel exists. See the ADR "Neural-network estimators behind optional extras". (Task 32)
 - `DEPS` — **Optional `text` extra:** `sentence-transformers>=3.0` and `torch>=2.2`, with the same markers as `deep-torch`. The root `pyproject.toml` adds the explicit `pytorch-cpu` index, and a lock-only `click<8.4` constraint so the extra does not move click for every environment. `uv.lock` regenerated once for both tasks. See the ADR "Real sentence embeddings behind an optional `text` extra". (Task 33)
+- `TESTS` — **Server e2e suite: load-tolerant waits and clean exit.** Every training/trial wait in `services/api/tests` goes through `_timeouts.scaled` (`PYCARET_TEST_TIMEOUT_FACTOR`, default 1). At session end `conftest.py` cancels in-flight runs, kills loky workers, and arms an exit watchdog (`PYCARET_TEST_EXIT_GRACE_S`, default 30 s) that dumps thread stacks and exits with pytest's own status if Windows interpreter shutdown hangs. (P6)
 
 ---
 

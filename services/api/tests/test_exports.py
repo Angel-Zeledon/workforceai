@@ -25,6 +25,7 @@ import zipfile
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -133,7 +134,7 @@ def _create_fitted_trial(
     assert r.status_code == 202, r.text
     run_id = r.json()["id"]
 
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "succeeded", body.get("error")

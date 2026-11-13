@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -262,7 +263,7 @@ def test_execute_gives_each_trial_only_its_own_params(client):
     from pycaret_server.db import session as sess_mod
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=60)
+    get_orchestrator().wait_for(run_id, timeout=scaled(60))
 
     with sess_mod.session_factory() as db:
         jobs = db.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
@@ -381,7 +382,7 @@ def test_execute_runs_tune_after_create_with_manual_params_fixed(client):
     from pycaret_server.db import session as sess_mod
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=120)
+    get_orchestrator().wait_for(run_id, timeout=scaled(120))
 
     with sess_mod.session_factory() as db:
         jobs = {
@@ -428,7 +429,7 @@ def test_tuning_with_no_search_space_is_not_recorded_as_tuned(client, monkeypatc
     from pycaret_server.db import session as sess_mod
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=120)
+    get_orchestrator().wait_for(run_id, timeout=scaled(120))
     with sess_mod.session_factory() as db:
         # The run also carries a (never tuned) baseline trial since T20.
         trial = db.scalars(

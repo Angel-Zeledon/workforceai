@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -161,7 +162,7 @@ def test_setup_run_lifecycle(client: TestClient) -> None:
     assert run["snapshot"]["sklearn_dataset"] == "iris"
 
     # Block until done — 60s is generous for setup on tiny iris.
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=headers)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["status"] == "succeeded", body
@@ -196,7 +197,7 @@ def test_create_run_produces_artifact(client: TestClient) -> None:
     assert r.status_code == 202, r.text
     run_id = r.json()["id"]
 
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "succeeded", body.get("error")
@@ -254,7 +255,7 @@ def test_websocket_replay_after_run_finishes(client: TestClient) -> None:
     run_id = submit.json()["id"]
 
     # Wait for terminal state via the blocking endpoint.
-    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=60", headers=headers)
+    r = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(60)}", headers=headers)
     assert r.json()["status"] == "succeeded"
 
     # Now connect the WebSocket — it should replay and close cleanly.

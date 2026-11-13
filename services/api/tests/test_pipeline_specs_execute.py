@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from _timeouts import scaled
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -91,7 +92,7 @@ def test_execute_pipeline_spec_runs_to_completion_with_custom_steps(client: Test
 
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=30)
+    get_orchestrator().wait_for(run_id, timeout=scaled(30))
 
     r3 = client.get(f"/api/v1/runs/{run_id}", headers=headers)
     assert r3.json()["status"] == "succeeded", r3.json()
@@ -126,7 +127,7 @@ def test_promoting_trial_from_pipeline_spec_run_carries_spec_linkage(client: Tes
 
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=30)
+    get_orchestrator().wait_for(run_id, timeout=scaled(30))
 
     r3 = client.get(f"/api/v1/runs/{run_id}", headers=headers)
     assert r3.json()["status"] == "succeeded", r3.json()
@@ -177,7 +178,7 @@ def test_promoting_trial_from_classic_run_leaves_spec_linkage_null(client: TestC
 
     from pycaret_server.runs.orchestrator import get_orchestrator
 
-    get_orchestrator().wait_for(run_id, timeout=30)
+    get_orchestrator().wait_for(run_id, timeout=scaled(30))
 
     r3 = client.get(f"/api/v1/runs/{run_id}", headers=headers)
     assert r3.json()["status"] == "succeeded", r3.json()

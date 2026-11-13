@@ -18,6 +18,7 @@ import pickle
 from collections.abc import Generator
 
 import pytest
+from _timeouts import scaled_s
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -128,7 +129,7 @@ def _classification_run(client: TestClient, headers: dict) -> tuple[str, str]:
     )
     assert run.status_code == 202, run.text
     run_id = run.json()["id"]
-    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers)
+    wait = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s={scaled_s(120)}", headers=headers)
     assert wait.status_code == 200, wait.text
     body = wait.json()
     assert body["status"] == "succeeded", body.get("error")
