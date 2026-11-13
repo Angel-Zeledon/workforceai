@@ -181,7 +181,12 @@ def test_dispatcher_routes_use_gpu_to_gpu_queue(client: TestClient, _stub_execut
     # this CI box. We only care about *dispatch-time* routing.
     with get_session() as s:
         jobs = s.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
-    assert len(jobs) == 2
+    # Two requested models plus the automatic baseline ("dummy") trial that
+    # every supervised compare run gets; the baseline must route to the same
+    # queue as the models it is compared against.
+    by_model = {j.payload["model_id"]: j for j in jobs}
+    assert sorted(by_model) == ["dt", "dummy", "lr"]
+    assert by_model["dummy"].payload["is_baseline"] is True
     for j in jobs:
         assert j.queue == "gpu", f"expected gpu queue, got {j.queue!r}"
         assert (j.requested_resources or {}).get("gpu") == 1
