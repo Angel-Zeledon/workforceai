@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
@@ -34,18 +35,20 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { formatDateTime, formatInteger } from '@/i18n/format';
 
 type DepTab = 'test' | 'batch' | 'versions' | 'predictions' | 'drift' | 'retraining';
 
 export function DeploymentDetail() {
+  const { t } = useTranslation('deploy');
   const { deploymentId = '' } = useParams<{ deploymentId: string }>();
   const nav = useNavigate();
   const [depTab, setDepTabState] = useState<DepTab>('test');
   // The batch panel mounts on first visit, then stays mounted so a running job keeps being followed.
   const [batchSeen, setBatchSeen] = useState(false);
-  const setDepTab = (t: DepTab) => {
-    if (t === 'batch') setBatchSeen(true);
-    setDepTabState(t);
+  const setDepTab = (next: DepTab) => {
+    if (next === 'batch') setBatchSeen(true);
+    setDepTabState(next);
   };
   const qc = useQueryClient();
 
@@ -80,25 +83,32 @@ export function DeploymentDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={<span className="font-mono">{d?.endpoint_slug ?? 'Loading...'}</span>}
+        title={<span className="font-mono">{d?.endpoint_slug ?? t('states.loading', { ns: 'common' })}</span>}
         subtitle={
           d ? (
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={statusPill(d.status)}>{statusLabel(d.status)}</span>
-              <span>Access: {authLabel(d.auth_mode)}</span>
+              <span className={statusPill(d.status)}>{statusLabel(t, d.status)}</span>
+              <span>{t('detail.access', { mode: authLabel(t, d.auth_mode) })}</span>
               {pipeline.data && (
                 <span>
-                  Model{' '}
-                  <Link
-                    to={
-                      pipeline.data.registered_model_id
-                        ? `/workspaces/${d.workspace_id}/models/${pipeline.data.registered_model_id}`
-                        : `/workspaces/${d.workspace_id}/models`
-                    }
-                    className="text-accent-600 hover:underline dark:text-accent-400"
-                  >
-                    {pipeline.data.name}
-                  </Link>
+                  <Trans
+                    t={t}
+                    i18nKey="detail.model"
+                    components={{
+                      link: (
+                        <Link
+                          to={
+                            pipeline.data.registered_model_id
+                              ? `/workspaces/${d.workspace_id}/models/${pipeline.data.registered_model_id}`
+                              : `/workspaces/${d.workspace_id}/models`
+                          }
+                          className="text-accent-600 hover:underline dark:text-accent-400"
+                        >
+                          {pipeline.data.name}
+                        </Link>
+                      ),
+                    }}
+                  />
                 </span>
               )}
             </span>
@@ -107,9 +117,9 @@ export function DeploymentDetail() {
         breadcrumb={
           <>
             <BackButton />
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-ink-500">
+            <nav aria-label={t('detail.breadcrumbAria')} className="flex flex-wrap items-center gap-1 text-xs text-ink-500">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                Workspaces
+                {t('detail.breadcrumbWorkspaces')}
               </Link>
               <span aria-hidden>/</span>
               {d ? (
@@ -118,7 +128,7 @@ export function DeploymentDetail() {
                     to={`/workspaces/${d.workspace_id}/deployments`}
                     className="hover:text-ink-900 dark:hover:text-ink-50"
                   >
-                    Deployments
+                    {t('detail.breadcrumbDeployments')}
                   </Link>
                   <span aria-hidden>/</span>
                 </>
@@ -133,16 +143,14 @@ export function DeploymentDetail() {
             className="text-danger-600 hover:!bg-danger-50 dark:text-danger-500 dark:hover:!bg-danger-500/10"
             onClick={() => {
               if (
-                window.confirm(
-                  `Delete deployment "${d?.endpoint_slug}"? The underlying pipeline is not deleted.`,
-                )
+                window.confirm(t('detail.deleteConfirm', { slug: d?.endpoint_slug }))
               ) {
                 remove.mutate();
               }
             }}
             disabled={!d || remove.isPending}
           >
-            {remove.isPending ? 'Deleting...' : 'Delete'}
+            {remove.isPending ? t('detail.deleting') : t('actions.delete', { ns: 'common' })}
           </Button>
         }
       />
@@ -152,40 +160,40 @@ export function DeploymentDetail() {
       {d && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="min-w-0 space-y-5">
-            <section aria-label="Live metrics" className="space-y-2">
+            <section aria-label={t('detail.metricsAria')} className="space-y-2">
               <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <Stat icon={Activity} k="Predictions" v={d.inference_count.toLocaleString()} />
+                <Stat icon={Activity} k={t('detail.predictions')} v={formatInteger(d.inference_count)} />
                 <Stat
                   icon={CircleAlert}
-                  k="Errors"
-                  v={d.error_count.toLocaleString()}
+                  k={t('detail.errors')}
+                  v={formatInteger(d.error_count)}
                   tone={d.error_count > 0 ? 'danger' : undefined}
                 />
-                <Stat icon={Timer} k="p50 latency" v={formatLatency(d.p50_latency_ms)} />
-                <Stat icon={Gauge} k="p95 latency" v={formatLatency(d.p95_latency_ms)} />
+                <Stat icon={Timer} k={t('detail.p50')} v={formatLatency(t, d.p50_latency_ms)} />
+                <Stat icon={Gauge} k={t('detail.p95')} v={formatLatency(t, d.p95_latency_ms)} />
               </dl>
               <p className="flex items-center gap-1.5 text-[12px] text-ink-500">
                 <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span>
-                  Latency is measured over the last 100 predictions.{' '}
+                  {t('detail.latencyNote')}{' '}
                   {d.last_inference_at
-                    ? `Last prediction ${new Date(d.last_inference_at).toLocaleString()}.`
-                    : 'No predictions yet.'}
+                    ? t('detail.lastPrediction', { date: formatDateTime(d.last_inference_at) })
+                    : t('detail.noPredictions')}
                 </span>
               </p>
             </section>
 
             <Tabs
-              aria-label="Deployment sections"
+              aria-label={t('detail.tabsAria')}
               value={depTab}
               onChange={setDepTab}
               tabs={[
-                { value: 'test', label: 'Test' },
-                { value: 'batch', label: 'Batch predict' },
-                { value: 'versions', label: 'Versions' },
-                { value: 'predictions', label: 'Predictions' },
-                { value: 'drift', label: 'Drift' },
-                { value: 'retraining', label: 'Retraining' },
+                { value: 'test', label: t('detail.tabs.test') },
+                { value: 'batch', label: t('detail.tabs.batch') },
+                { value: 'versions', label: t('detail.tabs.versions') },
+                { value: 'predictions', label: t('detail.tabs.predictions') },
+                { value: 'drift', label: t('detail.tabs.drift') },
+                { value: 'retraining', label: t('detail.tabs.retraining') },
               ]}
             >
               {/* Kept mounted (hidden) so the form state survives tab switches. */}
@@ -220,15 +228,15 @@ export function DeploymentDetail() {
               header={
                 <>
                   <Info className="h-4 w-4 text-ink-500" aria-hidden />
-                  <span>Details</span>
+                  <span>{t('detail.details')}</span>
                 </>
               }
             >
               <dl className="space-y-2">
-                <MetaRow k="Deployment ID" v={d.id} mono />
-                <MetaRow k="Workspace ID" v={d.workspace_id} mono />
-                <MetaRow k="Pipeline ID" v={d.pipeline_id ?? '-'} mono />
-                <MetaRow k="Created" v={new Date(d.created_at).toLocaleString()} />
+                <MetaRow k={t('detail.deploymentId')} v={d.id} mono />
+                <MetaRow k={t('detail.workspaceId')} v={d.workspace_id} mono />
+                <MetaRow k={t('detail.pipelineId')} v={d.pipeline_id ?? '-'} mono />
+                <MetaRow k={t('fields.created', { ns: 'common' })} v={formatDateTime(d.created_at)} />
               </dl>
             </Card>
           </aside>

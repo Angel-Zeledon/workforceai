@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Boxes,
   ChevronDown,
@@ -40,6 +41,7 @@ function InHouseCard({
   trialId: string;
   name: string;
 }) {
+  const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const trial = useQuery({
     queryKey: ['trials', trialId],
@@ -81,11 +83,10 @@ function InHouseCard({
   return (
     <div className={card}>
       <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-900 dark:text-ink-50">
-        <Rocket className="h-4 w-4 text-accent-600" aria-hidden /> Deploy on PyCaret
+        <Rocket className="h-4 w-4 text-accent-600" aria-hidden /> {t('anywhere.inHouseTitle')}
       </div>
       <p className="mt-1 text-[12px] text-ink-500">
-        Serve this model from this server with a prediction endpoint, versioning and monitoring.
-        {existing ? '' : ' Deploying promotes the model to a pipeline first.'}
+        {existing ? t('anywhere.inHouseBody') : t('anywhere.inHousePromoteNote')}
       </p>
       <Button
         className="mt-2"
@@ -94,7 +95,7 @@ function InHouseCard({
         disabled={busy}
         onClick={start}
       >
-        {busy ? 'Promoting...' : 'Deploy on PyCaret'}
+        {busy ? t('anywhere.promoting') : t('anywhere.inHouseTitle')}
       </Button>
       {error && (
         <p role="alert" className="mt-1 text-[12px] text-danger-600">
@@ -104,20 +105,19 @@ function InHouseCard({
       <Dialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        title="Promote and deploy"
+        title={t('anywhere.confirmTitle')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button onClick={() => setConfirmOpen(false)}>{t('actions.cancel', { ns: 'common' })}</Button>
             <Button variant="primary" onClick={() => void promoteThenDeploy()}>
-              Promote and continue
+              {t('anywhere.confirmContinue')}
             </Button>
           </>
         }
       >
         <p className="text-[13px] text-ink-700 dark:text-ink-200">
-          This model is not a pipeline yet. Deploying creates a pipeline (and a registry version)
-          from it first, then asks for the endpoint details.
+          {t('anywhere.confirmBody')}
         </p>
       </Dialog>
       {pipelineId && (
@@ -143,6 +143,7 @@ export function DeployAnywhereTab({
   modelId: string;
   displayName: string;
 }) {
+  const { t } = useTranslation('deploy');
   const [busy, setBusy] = useState<KitTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<KitTarget | null>(null);
@@ -171,30 +172,30 @@ export function DeployAnywhereTab({
               <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-900 dark:text-ink-50">
                 <Icon className="h-4 w-4 text-ink-500" aria-hidden /> {k.label}
               </div>
-              <p className="mt-1 text-[12px] text-ink-500">{k.description}</p>
+              <p className="mt-1 text-[12px] text-ink-500">{t(k.descriptionKey)}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button
                   icon={Download}
                   disabled={busy !== null}
                   onClick={() => void download(k.target)}
-                  aria-label={`Download kit for ${k.label}`}
+                  aria-label={t('anywhere.downloadKitAria', { label: k.label })}
                 >
-                  {busy === k.target ? 'Preparing...' : 'Download kit'}
+                  {busy === k.target ? t('anywhere.preparing') : t('anywhere.downloadKit')}
                 </Button>
                 <Button
                   variant="ghost"
                   icon={ChevronDown}
                   aria-expanded={isOpen}
-                  aria-label={`How to deploy on ${k.label}`}
+                  aria-label={t('anywhere.howToAria', { label: k.label })}
                   onClick={() => setExpanded(isOpen ? null : k.target)}
                 >
-                  How to deploy
+                  {t('anywhere.howTo')}
                 </Button>
               </div>
               {isOpen && (
                 <ol className="mt-2 list-decimal space-y-1 pl-5 text-[12px] text-ink-600 dark:text-ink-300">
-                  {k.steps.map((s) => (
-                    <li key={s}>{s}</li>
+                  {k.stepKeys.map((s) => (
+                    <li key={s}>{t(s)}</li>
                   ))}
                 </ol>
               )}
@@ -204,12 +205,12 @@ export function DeployAnywhereTab({
       </div>
       {error && (
         <p role="alert" className="text-[12px] text-danger-600">
-          Kit download failed: {error}
+          {t('anywhere.kitFailed', { error })}
         </p>
       )}
       <p className="flex items-start gap-2 text-[12px] text-ink-500">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        The service has no authentication - put it behind your gateway or a private network.
+        {t('anywhere.noAuthWarning')}
       </p>
     </div>
   );
