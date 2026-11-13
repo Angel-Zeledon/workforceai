@@ -27,8 +27,10 @@ Both render styles return an envelope::
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -316,14 +318,26 @@ def render_trial_plot(
     }
     if cache is not None:
         envelope = jsonable_encoder(envelope)
-        try:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            tmp = cache.with_suffix(".tmp")
-            tmp.write_text(json.dumps(envelope), encoding="utf-8")
-            tmp.replace(cache)
-        except OSError:
-            pass  # caching is best-effort; the response is still correct
+        _write_plot_cache(cache, envelope)
     return envelope
+
+
+def _write_plot_cache(cache: Path, envelope: dict[str, Any]) -> None:
+    """Atomically write ``envelope`` to ``cache`` (best-effort).
+
+    Each write goes through its own temp file, so two requests that miss the
+    cache at once never interleave their bytes; the last ``replace`` wins with
+    a complete file.
+    """
+    tmp = cache.with_name(f"{cache.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(envelope), encoding="utf-8")
+        tmp.replace(cache)
+    except OSError:
+        # Caching is best-effort; the response is still correct.
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
 
 
 #: Fixed seed for the anomaly-plot row sample, so a capped plot is reproducible.

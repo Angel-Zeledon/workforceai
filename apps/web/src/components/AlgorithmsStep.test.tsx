@@ -25,6 +25,13 @@ function card(id: string, name: string, family: string, hyper: ModelParameterCar
     hyperparameters: hyper,
     tags: [],
     family,
+    tuning_limits: {
+      max_grid_combinations: 500,
+      n_iter: { default: 10, min: 1, max: 200 },
+      folds: { default: 5, min: 2, max: 10 },
+      n_trials: { default: 20, min: 1, max: 200 },
+      timeout_s: { default: 600, min: 10, max: 3600 },
+    },
   };
 }
 

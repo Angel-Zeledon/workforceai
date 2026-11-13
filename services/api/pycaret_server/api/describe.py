@@ -16,6 +16,7 @@ from pycaret.api import (
 from pycaret.core.errors import ConfigurationError, UnknownModelError
 
 from pycaret_server.api.model_selection import tuning_methods
+from pycaret_server.tuning_limits import tuning_limits
 
 router = APIRouter(prefix="/describe", tags=["describe"])
 
@@ -40,6 +41,8 @@ def describe_model_route(task: str, model_id: str) -> dict:
     # Which search methods this server can run, so the UI only offers those
     # (Bayesian search needs the optional ``tuning`` extra).
     card["tuning_methods"] = tuning_methods()
+    # The limits and defaults of the tuning controls (the UI keeps no copy).
+    card["tuning_limits"] = tuning_limits()
     return card
 
 

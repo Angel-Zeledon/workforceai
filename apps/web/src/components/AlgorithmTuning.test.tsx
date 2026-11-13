@@ -2,16 +2,24 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ModelSelectionEntry } from '@/api/types';
-import {
-  AlgorithmTuning,
-  DEFAULT_TUNING_TIMEOUT_S,
-  DEFAULT_TUNING_TRIALS,
-  TUNING_TIMEOUT_RANGE,
-  TUNING_TRIALS_RANGE,
-} from './AlgorithmTuning';
+import type { ModelSelectionEntry, TuningLimits } from '@/api/types';
+import { AlgorithmTuning } from './AlgorithmTuning';
 
-function setup(bayesianAvailable: boolean, initial?: ModelSelectionEntry) {
+/** What `GET /describe/models/{id}` sends as `tuning_limits`. */
+const LIMITS: TuningLimits = {
+  max_grid_combinations: 500,
+  n_iter: { default: 10, min: 1, max: 200 },
+  folds: { default: 5, min: 2, max: 10 },
+  n_trials: { default: 20, min: 1, max: 200 },
+  timeout_s: { default: 600, min: 10, max: 3600 },
+};
+
+function setup(
+  bayesianAvailable: boolean,
+  initial?: ModelSelectionEntry,
+  /** `null`: the model card (and its limits) has not loaded yet. */
+  limits: TuningLimits | null = LIMITS,
+) {
   const onChange = vi.fn();
   function Harness() {
     const [entry, setEntry] = useState<ModelSelectionEntry>(
@@ -23,6 +31,7 @@ function setup(bayesianAvailable: boolean, initial?: ModelSelectionEntry) {
         entry={entry}
         disabledReason={null}
         bayesianAvailable={bayesianAvailable}
+        limits={limits ?? undefined}
         onChange={(next) => {
           onChange(next);
           setEntry(next);
@@ -35,11 +44,39 @@ function setup(bayesianAvailable: boolean, initial?: ModelSelectionEntry) {
 }
 
 describe('AlgorithmTuning: Bayesian search', () => {
-  it('mirrors the server limits', () => {
-    expect(DEFAULT_TUNING_TRIALS).toBe(20);
-    expect(TUNING_TRIALS_RANGE).toEqual({ min: 1, max: 200 });
-    expect(DEFAULT_TUNING_TIMEOUT_S).toBe(600);
-    expect(TUNING_TIMEOUT_RANGE).toEqual({ min: 10, max: 3600 });
+  it('takes its defaults and ranges from the server limits', async () => {
+    const user = userEvent.setup();
+    const { onChange } = setup(true, undefined, {
+      ...LIMITS,
+      max_grid_combinations: 64,
+      n_iter: { default: 7, min: 2, max: 30 },
+      folds: { default: 4, min: 3, max: 6 },
+    });
+    await user.click(screen.getByRole('radio', { name: 'Random search' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      id: 'rf',
+      mode: 'auto',
+      params: {},
+      tuning: { method: 'random', folds: 4, n_iter: 7 },
+    });
+    const iters = screen.getByRole('spinbutton', { name: 'Iterations' });
+    expect(iters).toHaveAttribute('max', '30');
+    await user.clear(iters);
+    await user.type(iters, '99');
+    await user.tab(); // above the server maximum: clamps on blur
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tuning: { method: 'random', folds: 4, n_iter: 30 } }),
+    );
+    await user.hover(screen.getByRole('button', { name: 'About tuning Random Forest' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/64/);
+  });
+
+  it('stays inert until the server limits are known', () => {
+    setup(true, undefined, null);
+    for (const name of ['None', 'Random search', 'Grid search', 'Bayesian']) {
+      expect(screen.getByRole('radio', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(screen.queryByRole('button', { name: 'About tuning Random Forest' })).not.toBeInTheDocument();
   });
 
   it('sends the trial budget and timeout with their defaults, then edits', async () => {

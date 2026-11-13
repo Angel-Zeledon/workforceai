@@ -643,6 +643,28 @@ export interface ModelCard {
   family: string;
   /** Search methods this server can run; only sent by `GET /describe/models/{id}`. */
   tuning_methods?: Exclude<TuningMethod, 'none'>[];
+  /** Limits and defaults of the tuning controls; only sent by `GET /describe/models/{id}`. */
+  tuning_limits?: TuningLimits;
+}
+
+/** An integer tuning setting: its default and inclusive range. */
+export interface TuningLimit {
+  default: number;
+  min: number;
+  max: number;
+}
+
+/** Server tuning limits (`pycaret_server/tuning_limits.py`); the UI keeps no copy. */
+export interface TuningLimits {
+  /** Grid search is refused above this many combinations. */
+  max_grid_combinations: number;
+  /** Random-search iterations. */
+  n_iter: TuningLimit;
+  folds: TuningLimit;
+  /** Bayesian (optuna) trial budget. */
+  n_trials: TuningLimit;
+  /** Bayesian (optuna) wall-clock timeout, in seconds. */
+  timeout_s: TuningLimit;
 }
 
 /** Plain-English note on a hyperparameter; the shape depends on `kind`. */

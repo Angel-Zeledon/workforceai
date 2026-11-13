@@ -210,3 +210,35 @@ def test_eda_unknown_kind_returns_400(client):
     ds_id = _upload_csv(client, headers, ws_id, _TINY_CSV, "tiny.csv")
     resp = client.get(f"/api/v1/datasets/{ds_id}/plots/eda/not_a_real_plot", headers=headers)
     assert resp.status_code == 400
+
+
+def test_plot_cache_writes_use_a_unique_temp_file(tmp_path, monkeypatch):
+    """Concurrent cache misses must not share (and interleave) one temp file."""
+    from pathlib import Path
+
+    from pycaret_server.api import plots
+
+    cache = tmp_path / "plot-cache" / "t1" / "score_distribution-abc-100.json"
+    sources: list[Path] = []
+    real_replace = Path.replace
+
+    def _spy(self, target):
+        sources.append(self)
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", _spy)
+    plots._write_plot_cache(cache, {"n": 1})
+    plots._write_plot_cache(cache, {"n": 2})
+    assert len(set(sources)) == 2
+    assert all(s.parent == cache.parent and s.name.endswith(".tmp") for s in sources)
+    assert cache.read_text(encoding="utf-8") == '{"n": 2}'
+    assert [p.name for p in cache.parent.iterdir()] == [cache.name]
+
+    # A failed write leaves neither a cache file nor a stray temp file behind.
+    def _boom(self, target):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", _boom)
+    other = cache.with_name("other.json")
+    plots._write_plot_cache(other, {"n": 3})
+    assert [p.name for p in cache.parent.iterdir()] == [cache.name]

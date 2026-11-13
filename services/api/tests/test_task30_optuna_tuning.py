@@ -153,6 +153,26 @@ def test_describe_model_lists_the_server_tuning_methods(client, monkeypatch):
     assert r.json()["tuning_methods"] == ["random", "grid", "optuna"]
 
 
+def test_describe_model_sends_the_tuning_limits(client):
+    """The UI renders its tuning controls from these; it keeps no copy."""
+    from pycaret.core.supervised import DEFAULT_MAX_GRID_SIZE
+
+    from pycaret_server import tuning_limits as tl
+
+    headers, _ = _bootstrap_and_project(client)
+    r = client.get("/api/v1/describe/models/lr", params={"task": "classification"}, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["tuning_limits"] == {
+        "max_grid_combinations": tl.MAX_GRID_COMBINATIONS,
+        "n_iter": {"default": tl.DEFAULT_TUNING_ITER, "min": 1, "max": 200},
+        "folds": {"default": tl.DEFAULT_TUNING_FOLDS, "min": 2, "max": 10},
+        "n_trials": {"default": tl.DEFAULT_TUNING_TRIALS, "min": 1, "max": 200},
+        "timeout_s": {"default": tl.DEFAULT_TUNING_TIMEOUT_S, "min": 10, "max": 3600},
+    }
+    # One source for the grid cap: the engine's default.
+    assert tl.MAX_GRID_COMBINATIONS == DEFAULT_MAX_GRID_SIZE == 500
+
+
 def test_optuna_run_persists_history_and_never_tunes_the_baseline(client):
     pytest.importorskip("optuna")
     headers, pid = _bootstrap_and_project(client)

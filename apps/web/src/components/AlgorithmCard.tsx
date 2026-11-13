@@ -172,6 +172,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
           onChange={onChange}
           disabledReason={tuningReason === null ? null : t(tuningReason)}
           bayesianAvailable={card.data?.tuning_methods?.includes('optuna') ?? false}
+          limits={card.data?.tuning_limits}
         />
         </>
       )}
