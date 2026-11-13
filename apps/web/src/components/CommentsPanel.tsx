@@ -10,6 +10,8 @@
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Lock, MessageSquare, Pencil, Send, Trash2 } from 'lucide-react';
 import { commentsApi, projectMembersApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -18,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Markdown } from '@/components/Markdown';
 import { commentsKey, mentionQuery } from '@/components/comments.helpers';
+import { formatDate, formatDateTime } from '@/i18n/format';
 
 export interface CommentsPanelProps {
   target: CommentTargetType;
@@ -34,16 +37,17 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
-function when(iso: string): string {
+function when(t: TFunction<'models'>, iso: string): string {
   const d = new Date(iso);
   const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`;
-  return d.toLocaleDateString();
+  if (diff < 60) return t('comments.justNow');
+  if (diff < 3600) return t('comments.minutesAgo', { n: Math.floor(diff / 60) });
+  if (diff < 86_400) return t('comments.hoursAgo', { n: Math.floor(diff / 3600) });
+  return formatDate(d, 'date');
 }
 
 export function CommentsPanel({ target, targetId, projectId, className = '' }: CommentsPanelProps) {
+  const { t } = useTranslation('models');
   const qc = useQueryClient();
   const key = commentsKey(target, targetId);
 
@@ -72,19 +76,15 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
   const items = comments.data?.items ?? [];
 
   return (
-    <section aria-label="Comments" className={`space-y-3 ${className}`}>
-      {comments.isLoading && <p className="text-sm text-ink-500">Loading comments…</p>}
+    <section aria-label={t('comments.aria')} className={`space-y-3 ${className}`}>
+      {comments.isLoading && <p className="text-sm text-ink-500">{t('comments.loading')}</p>}
       {comments.error && <p className="error">{errorMessage(comments.error)}</p>}
 
       {comments.data && items.length === 0 && (
         <EmptyState
           icon={MessageSquare}
-          title="No comments yet"
-          description={
-            canComment
-              ? 'Start the discussion. Markdown works, and @ mentions a project member.'
-              : 'Nobody has commented here yet.'
-          }
+          title={t('comments.emptyTitle')}
+          description={canComment ? t('comments.emptyBodyEditor') : t('comments.emptyBodyViewer')}
         />
       )}
 
@@ -99,7 +99,7 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
       {access.data && !canComment && (
         <p className="flex items-center gap-1.5 text-xs text-ink-500">
           <Lock className="h-3.5 w-3.5" aria-hidden />
-          You have read-only access to this project, so you can read comments but not post.
+          {t('comments.readOnly')}
         </p>
       )}
 
@@ -108,7 +108,7 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
           members={members.data?.items ?? []}
           pending={create.isPending}
           error={create.error ? errorMessage(create.error) : null}
-          submitLabel="Comment"
+          submitLabel={t('comments.submit')}
           onSubmit={(body) => create.mutateAsync(body).then(() => undefined)}
         />
       )}
@@ -125,6 +125,7 @@ function CommentItem({
   queryKey: readonly unknown[];
   members: ProjectMember[] | undefined;
 }) {
+  const { t } = useTranslation('models');
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -143,7 +144,7 @@ function CommentItem({
     () => new Set(c.mentions.map((m) => m.handle.toLowerCase())),
     [c.mentions],
   );
-  const name = c.author?.display_name || c.author?.email || 'Deleted user';
+  const name = c.author?.display_name || c.author?.email || t('comments.deletedUser');
 
   return (
     <li className="rounded-xl border border-[#ececef] bg-white px-3.5 py-3 dark:border-ink-800 dark:bg-ink-900">
@@ -159,14 +160,14 @@ function CommentItem({
             <span className="text-[13px] font-medium text-ink-900 dark:text-ink-50">{name}</span>
             <time
               dateTime={c.created_at}
-              title={new Date(c.created_at).toLocaleString()}
+              title={formatDateTime(c.created_at)}
               className="text-xs text-ink-400"
             >
-              {when(c.created_at)}
+              {when(t, c.created_at)}
             </time>
             {c.edited_at && (
-              <span className="text-xs text-ink-400" title={new Date(c.edited_at).toLocaleString()}>
-                (edited)
+              <span className="text-xs text-ink-400" title={formatDateTime(c.edited_at)}>
+                {t('comments.edited')}
               </span>
             )}
             {!editing && (c.can_edit || c.can_delete) && (
@@ -174,8 +175,8 @@ function CommentItem({
                 {c.can_edit && (
                   <button
                     type="button"
-                    aria-label="Edit comment"
-                    title="Edit"
+                    aria-label={t('comments.editAria')}
+                    title={t('actions.edit', { ns: 'common' })}
                     onClick={() => {
                       setConfirming(false);
                       setEditing(true);
@@ -188,8 +189,8 @@ function CommentItem({
                 {c.can_delete && (
                   <button
                     type="button"
-                    aria-label="Delete comment"
-                    title="Delete"
+                    aria-label={t('comments.deleteAria')}
+                    title={t('actions.delete', { ns: 'common' })}
                     onClick={() => setConfirming(true)}
                     className="rounded-md p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/15"
                   >
@@ -207,7 +208,7 @@ function CommentItem({
                 initial={c.body}
                 pending={update.isPending}
                 error={update.error ? errorMessage(update.error) : null}
-                submitLabel="Save"
+                submitLabel={t('actions.save', { ns: 'common' })}
                 onSubmit={(body) => update.mutateAsync(body).then(() => undefined)}
                 onCancel={() => {
                   update.reset();
@@ -228,10 +229,10 @@ function CommentItem({
               role="alert"
               className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-2.5 py-1.5 text-xs text-danger-600 dark:bg-danger-500/15 dark:text-danger-500"
             >
-              <span>Delete this comment? This cannot be undone.</span>
+              <span>{t('comments.deleteConfirm')}</span>
               <span className="ml-auto flex gap-1.5">
                 <Button variant="ghost" onClick={() => setConfirming(false)}>
-                  Cancel
+                  {t('actions.cancel', { ns: 'common' })}
                 </Button>
                 <button
                   type="button"
@@ -239,7 +240,7 @@ function CommentItem({
                   disabled={remove.isPending}
                   onClick={() => remove.mutate()}
                 >
-                  {remove.isPending ? 'Deleting…' : 'Delete'}
+                  {remove.isPending ? t('comments.deleting') : t('actions.delete', { ns: 'common' })}
                 </button>
               </span>
             </div>
@@ -268,6 +269,7 @@ function Composer({
   onSubmit: (body: string) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const { t } = useTranslation('models');
   const [text, setText] = useState(initial);
   const [caret, setCaret] = useState(initial.length);
   const [active, setActive] = useState(0);
@@ -353,9 +355,9 @@ function Composer({
       <div className="relative">
         <textarea
           ref={ref}
-          aria-label={initial ? 'Edit comment' : 'Write a comment'}
+          aria-label={initial ? t('comments.editAria') : t('comments.writeAria')}
           className="input min-h-[76px] w-full resize-y text-[13.5px]"
-          placeholder="Write a comment… Markdown supported, @ to mention."
+          placeholder={t('comments.placeholder')}
           value={text}
           maxLength={MAX_CHARS}
           onChange={(e) => {
@@ -371,7 +373,7 @@ function Composer({
         {open && (
           <ul
             role="listbox"
-            aria-label="Mention a member"
+            aria-label={t('comments.mentionAria')}
             className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-ink-200 bg-white py-1 shadow-soft-2 sm:right-auto sm:w-72 dark:border-ink-700 dark:bg-ink-900"
           >
             {suggestions.map((m, i) => (
@@ -402,11 +404,11 @@ function Composer({
       {error && <p className="error">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <span className="mr-auto hidden text-[11px] text-ink-400 sm:inline">
-          Ctrl + Enter to send
+          {t('comments.sendHint')}
         </span>
         {onCancel && (
           <Button variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </Button>
         )}
         <Button
@@ -415,7 +417,7 @@ function Composer({
           icon={initial ? undefined : Send}
           disabled={!trimmed || pending || (!!initial && trimmed === initial.trim())}
         >
-          {pending ? 'Saving…' : submitLabel}
+          {pending ? t('states.saving', { ns: 'common' }) : submitLabel}
         </Button>
       </div>
     </form>

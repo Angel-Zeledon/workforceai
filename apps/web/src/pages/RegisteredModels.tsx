@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackButton';
@@ -17,8 +18,10 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { registryApi } from '@/api/endpoints';
 import { Boxes } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { EMPTY_VALUE, formatDate } from '@/i18n/format';
 
 export function RegisteredModels() {
+  const { t } = useTranslation('models');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
@@ -51,24 +54,24 @@ export function RegisteredModels() {
     <div className="space-y-5">
       <PageHeader
         breadcrumb={<BackButton />}
-        title="Registered models"
-        subtitle="Named, versioned references a Deployment points at."
+        title={t('registeredModels.title')}
+        subtitle={t('registeredModels.subtitle')}
         actions={
           <button type="button" className="btn-primary" onClick={() => setNewOpen(true)}>
-            New model
+            {t('registeredModels.newModel')}
           </button>
         }
       />
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
         <EmptyState
           icon={Boxes}
-          title="No registered models yet"
-          description="Register a model to version it, track governance, and deploy it."
-          action={{ label: 'New model', onClick: () => setNewOpen(true) }}
+          title={t('registeredModels.emptyTitle')}
+          description={t('registeredModels.emptyBody')}
+          action={{ label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }}
         />
       )}
       {list.data && list.data.length > 0 && (
@@ -76,14 +79,14 @@ export function RegisteredModels() {
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">Name</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
                 <th className="px-4 py-2 text-left font-medium">
-                  Description
+                  {t('fields.description', { ns: 'common' })}
                 </th>
                 <th className="px-4 py-2 text-left font-medium">
-                  Current version
+                  {t('registeredModels.currentVersion')}
                 </th>
-                <th className="px-4 py-2 text-left font-medium">Created</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                 <th className="px-4 py-2 text-right" />
               </tr>
             </thead>
@@ -114,16 +117,14 @@ export function RegisteredModels() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-xs text-ink-500">
-                    {m.created_at
-                      ? new Date(m.created_at).toLocaleDateString()
-                      : '—'}
+                    {m.created_at ? formatDate(m.created_at, 'date') : EMPTY_VALUE}
                   </td>
                   <td className="px-4 py-2 text-right">
                     <Link
                       to={`/workspaces/${wsId}/models/${m.id}`}
                       className="text-accent-700 hover:text-accent-800 dark:text-accent-300"
                     >
-                      Open →
+                      {t('registeredModels.open')}
                     </Link>
                   </td>
                 </tr>
@@ -142,22 +143,22 @@ export function RegisteredModels() {
       <Dialog
         open={newOpen}
         onClose={() => setNewOpen(false)}
-        title="New registered model"
+        title={t('registeredModels.newDialogTitle')}
         size="sm"
       >
         <div className="space-y-3">
           <label className="field">
-            <span className="muted small">Name</span>
+            <span className="muted small">{t('fields.name', { ns: 'common' })}</span>
             <input
               className="input w-full"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="iris-classifier"
+              placeholder={t('registeredModels.namePlaceholder')}
               autoFocus
             />
           </label>
           <label className="field">
-            <span className="muted small">Description (optional)</span>
+            <span className="muted small">{t('registeredModels.descriptionLabel')}</span>
             <textarea
               className="input w-full"
               rows={3}
@@ -171,7 +172,7 @@ export function RegisteredModels() {
               className="btn-secondary"
               onClick={() => setNewOpen(false)}
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               type="button"
@@ -179,7 +180,7 @@ export function RegisteredModels() {
               disabled={!name.trim() || create.isPending}
               onClick={() => create.mutate()}
             >
-              {create.isPending ? 'Creating…' : 'Create'}
+              {create.isPending ? t('registeredModels.submitting') : t('registeredModels.submit')}
             </button>
           </div>
         </div>
