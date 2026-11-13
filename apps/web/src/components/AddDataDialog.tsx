@@ -17,8 +17,8 @@ import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
 import {
   buildConnectionConfig,
-  kindLabel,
   secretKindFor,
+  useKindLabel,
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
@@ -287,6 +287,7 @@ function DatabasePanel({
 }) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
+  const kindLabel = useKindLabel();
   const [kind, setKind] = useState('');
   const [connectionId, setConnectionId] = useState(NEW_CONNECTION);
   const [connName, setConnName] = useState('');

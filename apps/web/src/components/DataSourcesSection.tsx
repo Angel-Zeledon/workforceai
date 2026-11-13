@@ -15,7 +15,7 @@ import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { AddDataDialog } from './AddDataDialog';
-import { kindLabel } from './connectionForm.helpers';
+import { useKindLabel } from './connectionForm.helpers';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
@@ -34,6 +34,7 @@ const ROW_ACTION =
 export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
+  const kindLabel = useKindLabel();
 
   const list = useQuery({
     queryKey: ['data-sources', workspaceId],
