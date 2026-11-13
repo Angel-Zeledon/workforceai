@@ -683,7 +683,10 @@ def _user_headers(ws: str, role: str | None, email: str) -> dict:
 
 
 @pytest.mark.parametrize("role", ["viewer", None])
-def test_viewer_and_non_member_get_403(client: TestClient, role: str | None) -> None:
+def test_viewer_gets_403_and_non_member_404(client: TestClient, role: str | None) -> None:
+    # Project roles (Task 27): a read-only member is refused (403); someone
+    # outside the workspace cannot even see the spec (404, no id probing).
+    expected = 403 if role else 404
     headers, ws, spec_id = _setup(client)
     cid = client.post(
         "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=headers
@@ -693,10 +696,10 @@ def test_viewer_and_non_member_get_403(client: TestClient, role: str | None) -> 
     r = client.post(
         "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=other
     )
-    assert r.status_code == 403
+    assert r.status_code == expected
     r = client.post(
         f"/api/v1/llm/consultations/{cid}/decision", json={"decision": "accepted"}, headers=other
     )
-    assert r.status_code == 403
+    assert r.status_code == expected
     got = client.get(f"/api/v1/llm/consultations/{cid}", headers=headers).json()
     assert "decision" not in got["response_json"]

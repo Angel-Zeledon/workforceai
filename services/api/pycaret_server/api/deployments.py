@@ -36,15 +36,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_run_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
     Artifact,
     Deployment,
-    Experiment,
     Pipeline,
     PredictionLog,
-    Project,
     RegisteredModel,
     RegisteredModelVersion,
     Run,
@@ -142,12 +141,9 @@ def promote_run(
 
         {"name": "iris-v1", "description": "...", "tags": ["baseline"]}
     """
-    r = db.get(Run, run_id)
-    if r is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    e = db.get(Experiment, r.experiment_id)
-    p = db.get(Project, e.project_id)
-    _require_access(user, db, p.workspace_id)
+    # Moving a model out of a project into the workspace registry is a write
+    # on the project; once promoted, pipelines are workspace-scoped.
+    r, _e, p = require_run_role(db, user, run_id, "editor")
 
     if r.status != "succeeded":
         raise HTTPException(

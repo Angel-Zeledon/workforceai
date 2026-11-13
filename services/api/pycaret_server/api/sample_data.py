@@ -35,6 +35,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import READ_ONLY_WORKSPACE_ROLES, visible_project_ids
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
@@ -43,6 +44,7 @@ from pycaret_server.db import (
     Experiment,
     PipelineSpec,
     Project,
+    ProjectMember,
     Run,
     Workspace,
     get_db,
@@ -369,6 +371,7 @@ def _stage_quickstart(
     )
     db.add(project)
     db.flush()
+    db.add(ProjectMember(project_id=project.id, user_id=user_id, role="owner"))
 
     pipeline_name = pipeline_name or f"{sample.name} baseline"
     experiment = Experiment(
@@ -424,7 +427,10 @@ def quickstart_sample(
     """
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, workspace_id)
+    member = _require_access(user, db, workspace_id)
+    if member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
+        # Creates a project owned by the caller: not for read-only roles.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot create projects")
 
     sample = {s.name: s for s in _read_catalog()}.get(payload.sample_name)
     if sample is None:
@@ -489,25 +495,27 @@ def get_onboarding(
     datasets = db.scalar(
         select(func.count()).select_from(DataSource).where(DataSource.workspace_id == workspace_id)
     )
+    # Only count projects the caller can read (private projects stay hidden).
+    visible = visible_project_ids(db, user, workspace_id)
+    project_filter = [Project.workspace_id == workspace_id]
+    if visible is not None:
+        project_filter.append(Project.id.in_(visible))
     spec_scope = (
         select(PipelineSpec.id, Project.id.label("project_id"))
         .join(Experiment, PipelineSpec.experiment_id == Experiment.id)
         .join(Project, Experiment.project_id == Project.id)
-        .where(Project.workspace_id == workspace_id)
+        .where(*project_filter)
     )
     pipelines = db.scalar(select(func.count()).select_from(spec_scope.subquery()))
     first_spec = db.execute(spec_scope.order_by(PipelineSpec.created_at).limit(1)).first()
     first_project_id = db.scalar(
-        select(Project.id)
-        .where(Project.workspace_id == workspace_id)
-        .order_by(Project.created_at)
-        .limit(1)
+        select(Project.id).where(*project_filter).order_by(Project.created_at).limit(1)
     )
     run_scope = (
         select(Run.id)
         .join(Experiment, Run.experiment_id == Experiment.id)
         .join(Project, Experiment.project_id == Project.id)
-        .where(Project.workspace_id == workspace_id)
+        .where(*project_filter)
     )
     runs = db.scalar(select(func.count()).select_from(run_scope.subquery()))
     succeeded = db.scalar(

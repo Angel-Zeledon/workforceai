@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     access_token_ttl_minutes: int = 60
     refresh_token_ttl_days: int = 30
 
+    # --- project roles (Studio v2, Task 27) ---
+    # Role a workspace member gets on a project where they have no explicit
+    # grant. ``editor`` keeps pre-roles behaviour for existing data; ``none``
+    # makes projects private to their explicit members (and workspace admins).
+    # Workspace ``viewer`` members never get more than ``viewer`` by default.
+    project_default_role: Literal["none", "viewer", "editor"] = "editor"
+
     # --- public sign-up / terms of use ---
     # Off by default: a self-hosted instance only has admin-created users.
     allow_public_signup: bool = False

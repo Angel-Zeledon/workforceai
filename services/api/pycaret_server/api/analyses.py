@@ -31,6 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.analyses import AnalysisProcedureError, list_kinds, run_analysis
+from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Analysis, DataSource, Project, Run, get_db
@@ -53,19 +54,16 @@ def _serialise(a: Analysis) -> dict:
     }
 
 
-def _project_access(project_id: str, user, db: Session) -> Project:
-    p = db.get(Project, project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
-    return p
+def _project_access(project_id: str, user, db: Session, min_role: ProjectRole) -> Project:
+    return require_project_role(db, user, project_id, min_role)
 
 
-def _analysis_access(analysis_id: str, user, db: Session) -> Analysis:
+def _analysis_access(analysis_id: str, user, db: Session, min_role: ProjectRole) -> Analysis:
+    """Analysis by id, checked against its project's role."""
     a = db.get(Analysis, analysis_id)
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "analysis not found")
-    _require_access(user, db, a.workspace_id)
+    require_project_role(db, user, a.project_id, min_role, not_found="analysis not found")
     return a
 
 
@@ -136,7 +134,7 @@ def list_analyses(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    _project_access(project_id, user, db)
+    _project_access(project_id, user, db, "viewer")
     rows = db.scalars(
         select(Analysis)
         .where(Analysis.project_id == project_id)
@@ -156,7 +154,7 @@ def create_analysis(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{name, kind, params, description?, data_source_id?}``."""
-    p = _project_access(project_id, user, db)
+    p = _project_access(project_id, user, db, "editor")
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
@@ -188,7 +186,7 @@ def get_analysis(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    return _serialise(_analysis_access(analysis_id, user, db))
+    return _serialise(_analysis_access(analysis_id, user, db, "viewer"))
 
 
 @router.patch("/analyses/{analysis_id}")
@@ -198,7 +196,7 @@ def patch_analysis(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    a = _analysis_access(analysis_id, user, db)
+    a = _analysis_access(analysis_id, user, db, "editor")
     if "name" in payload:
         a.name = str(payload["name"])
     if "description" in payload:
@@ -216,7 +214,7 @@ def delete_analysis(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    a = _analysis_access(analysis_id, user, db)
+    a = _analysis_access(analysis_id, user, db, "editor")
     db.delete(a)
     db.commit()
     return None
@@ -243,7 +241,7 @@ def run_persisted_analysis(
     :class:`AnalysisResult.to_dict()` envelope.
     """
     body = payload or {}
-    a = _analysis_access(analysis_id, user, db)
+    a = _analysis_access(analysis_id, user, db, "editor")
     params = {**dict(a.params or {}), **dict(body.get("params_override") or {})}
     df = _resolve_df(
         db,
@@ -327,7 +325,7 @@ def list_results(
     limit: int = 50,
 ) -> list[dict]:
     """Past Run rows for this analysis (most recent first)."""
-    _analysis_access(analysis_id, user, db)
+    _analysis_access(analysis_id, user, db, "viewer")
     rows = db.scalars(
         select(Run)
         .where(Run.experiment_id == f"analysis:{analysis_id}")

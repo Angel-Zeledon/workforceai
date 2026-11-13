@@ -7,7 +7,8 @@
   the same run. Returns 202 with the new (queued) trial; it is polled like
   any other trial. Validation failures are 422 with a readable ``detail``.
 
-Access: any member of the run's workspace. Logic lives in
+Access: project roles (``project_access``): options need ``viewer`` on the
+run's project, creating an ensemble needs ``editor``. Logic lives in
 ``pycaret_server.runs.ensembles``.
 """
 
@@ -58,7 +59,7 @@ def ensemble_options(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    run = _run_access(run_id, user, db)
+    run = _run_access(run_id, user, db, "viewer")
     trials = list(db.scalars(select(Trial).where(Trial.run_id == run_id)).all())
     task = ((run.snapshot or {}).get("task") or "").lower()
     return ens.ensemble_options(run, trials, _proba_ids(task))
@@ -71,7 +72,7 @@ def create_ensemble(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    run = _run_access(run_id, user, db)
+    run = _run_access(run_id, user, db, "editor")
     # Only this run's trials: ids from elsewhere read as "not found", so a
     # request can't probe other workspaces' trial names.
     rows = db.scalars(

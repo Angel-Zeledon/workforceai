@@ -12,6 +12,8 @@ Tables (v1):
 - workspace_members         user × workspace × role
 - data_sources              CSV upload / S3 / Postgres connection
 - projects                  inside a workspace
+- project_members           explicit per-project role (viewer / editor / owner)
+- comments                  markdown comments on experiments, pipeline specs, runs
 - experiments               configured Experiment
 - runs                      one invocation of an experiment
 - events                    append-only engine event stream per run
@@ -233,6 +235,55 @@ class Project(UUIDMixin, TimestampMixin, Base):
     pipeline_links: Mapped[list[PipelineProjectLink]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    # ORM cascades so deleting a project (or its workspace) removes its role
+    # grants and comments even on SQLite, where FK cascades are not enforced.
+    member_roles: Mapped[list[ProjectMember]] = relationship(cascade="all, delete-orphan")
+    comments: Mapped[list[Comment]] = relationship(cascade="all, delete-orphan")
+
+
+class ProjectMember(UUIDMixin, TimestampMixin, Base):
+    """Explicit project role (``viewer`` | ``editor`` | ``owner``) for a user.
+
+    Layered on workspace membership: a row only grants anything while the
+    user is still a member of the project's workspace. Workspace members
+    without a row get the default role (``Settings.project_default_role``);
+    workspace admins are always owners.
+    """
+
+    __tablename__ = "project_members"
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_member"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+
+
+class Comment(UUIDMixin, TimestampMixin, Base):
+    """Markdown comment on an experiment, a pipeline spec family or a run.
+
+    ``target_id`` is the experiment / run id, or the spec ``family_id`` so a
+    thread survives new spec versions. ``body`` is stored raw; the web renders
+    it without HTML. ``mentions`` holds the ids of mentioned users who had
+    access to the project when the comment was written.
+    """
+
+    __tablename__ = "comments"
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    author_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    mentions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Experiment(UUIDMixin, TimestampMixin, Base):

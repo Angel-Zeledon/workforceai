@@ -29,6 +29,7 @@ import {
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
+import { CommentsPanel } from '@/components/CommentsPanel';
 import type { Run, RunCreate, RunPlan } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -93,7 +94,7 @@ export function ExperimentDetail() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [runDialogOpen, setRunDialogOpen] = useState(false);
-  const [expTab, setExpTab] = useState<'runs' | 'setup'>('runs');
+  const [expTab, setExpTab] = useState<'runs' | 'setup' | 'comments'>('runs');
   const [runsPageRaw, setRunsPage] = useState(0);
 
   const ws = useQuery({
@@ -284,6 +285,7 @@ export function ExperimentDetail() {
         tabs={[
           { value: 'runs', label: 'Runs', badge: runs.data?.length ?? '' },
           { value: 'setup', label: 'Setup parameters', badge: setupEntries.length },
+          { value: 'comments', label: 'Comments' },
         ]}
         value={expTab}
         onChange={setExpTab}
@@ -376,6 +378,8 @@ export function ExperimentDetail() {
             <Pagination page={runsPage} total={runs.data.length} onPage={setRunsPage} />
           )}
         </section>
+        ) : expTab === 'comments' ? (
+          <CommentsPanel target="experiment" targetId={experimentId} projectId={projectId} />
         ) : (
         <section>
           <h2 className="sr-only">Setup parameters</h2>
