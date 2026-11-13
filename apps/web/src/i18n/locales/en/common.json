@@ -1,0 +1,84 @@
+{
+  "actions": {
+    "add": "Add",
+    "apply": "Apply",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "continue": "Continue",
+    "copy": "Copy",
+    "copied": "Copied",
+    "create": "Create",
+    "delete": "Delete",
+    "download": "Download",
+    "edit": "Edit",
+    "next": "Next",
+    "previous": "Previous",
+    "refresh": "Refresh",
+    "remove": "Remove",
+    "rename": "Rename",
+    "retry": "Retry",
+    "save": "Save",
+    "search": "Search",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "upload": "Upload",
+    "view": "View"
+  },
+  "states": {
+    "loading": "Loading…",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "none": "None",
+    "empty": "Nothing here yet.",
+    "error": "Something went wrong.",
+    "yes": "Yes",
+    "no": "No",
+    "on": "On",
+    "off": "Off"
+  },
+  "fields": {
+    "name": "Name",
+    "description": "Description",
+    "status": "Status",
+    "created": "Created",
+    "updated": "Updated",
+    "actions": "Actions",
+    "email": "Email",
+    "password": "Password",
+    "tags": "Tags",
+    "type": "Type"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "es": "Español"
+  },
+  "legal": {
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "cookies": "Cookies",
+    "navLabel": "Legal",
+    "lastUpdated": "Last updated {{date}}",
+    "contents": "Contents",
+    "englishOnly": "This document is available in English only. Translations need legal review before they can be published.",
+    "templateNote": "Template — have this reviewed by legal counsel before publishing."
+  },
+  "cookieNotice": {
+    "regionLabel": "Storage notice",
+    "body": "We only use essential storage to keep you signed in and remember your preferences.",
+    "policyLink": "Cookie policy",
+    "dismiss": "Got it"
+  },
+  "notFound": {
+    "title": "Not found",
+    "body": "That page doesn't exist."
+  }
+}

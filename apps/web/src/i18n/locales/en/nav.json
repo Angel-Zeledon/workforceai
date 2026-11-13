@@ -1,0 +1,59 @@
+{
+  "home": "PyCaret home",
+  "mainLabel": "Main",
+  "mobileLabel": "Mobile",
+  "drawerLabel": "Navigation",
+  "openNavigation": "Open navigation",
+  "closeNavigation": "Close navigation",
+  "collapse": "Collapse",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar",
+  "search": "Search",
+  "openCommandPalette": "Open command palette",
+  "groups": {
+    "build": "Build",
+    "models": "Models",
+    "automation": "Automation",
+    "workspace": "Workspace",
+    "admin": "Admin"
+  },
+  "items": {
+    "workspaces": "Workspaces",
+    "dashboard": "Dashboard",
+    "projects": "Projects",
+    "datasets": "Datasets",
+    "useCases": "Use cases",
+    "modelRegistry": "Model registry",
+    "deployments": "Deployments",
+    "monitoring": "Monitoring",
+    "drift": "Drift",
+    "schedules": "Schedules",
+    "templates": "Templates",
+    "webhooks": "Webhooks",
+    "approvals": "Approvals",
+    "lineage": "Lineage",
+    "git": "Git",
+    "members": "Members",
+    "connections": "Connections",
+    "secrets": "Secrets",
+    "llmSettings": "LLM settings",
+    "integrations": "Integrations",
+    "settings": "Settings",
+    "apiKeys": "API keys",
+    "platformUsers": "Platform users",
+    "auditLog": "Audit log",
+    "queues": "Queues & workers"
+  },
+  "workspaceSwitcher": {
+    "placeholder": "Pick a workspace",
+    "heading": "Workspaces",
+    "empty": "No workspaces yet.",
+    "manageAll": "Manage all workspaces"
+  },
+  "userMenu": {
+    "trigger": "Account menu",
+    "label": "Account",
+    "account": "Account",
+    "signOut": "Sign out"
+  }
+}

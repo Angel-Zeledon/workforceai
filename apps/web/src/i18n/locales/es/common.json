@@ -1,0 +1,84 @@
+{
+  "actions": {
+    "add": "Agregar",
+    "apply": "Aplicar",
+    "back": "Volver",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "continue": "Continuar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "create": "Crear",
+    "delete": "Eliminar",
+    "download": "Descargar",
+    "edit": "Editar",
+    "next": "Siguiente",
+    "previous": "Anterior",
+    "refresh": "Actualizar",
+    "remove": "Quitar",
+    "rename": "Renombrar",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "search": "Buscar",
+    "showMore": "Ver más",
+    "showLess": "Ver menos",
+    "upload": "Subir",
+    "view": "Ver"
+  },
+  "states": {
+    "loading": "Cargando…",
+    "saving": "Guardando…",
+    "saved": "Guardado.",
+    "none": "Ninguno",
+    "empty": "Todavía no hay nada aquí.",
+    "error": "Algo salió mal.",
+    "yes": "Sí",
+    "no": "No",
+    "on": "Activado",
+    "off": "Desactivado"
+  },
+  "fields": {
+    "name": "Nombre",
+    "description": "Descripción",
+    "status": "Estado",
+    "created": "Creado",
+    "updated": "Actualizado",
+    "actions": "Acciones",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "tags": "Etiquetas",
+    "type": "Tipo"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "language": {
+    "label": "Idioma",
+    "en": "English",
+    "es": "Español"
+  },
+  "legal": {
+    "terms": "Términos",
+    "privacy": "Privacidad",
+    "cookies": "Cookies",
+    "navLabel": "Legal",
+    "lastUpdated": "Última actualización: {{date}}",
+    "contents": "Contenido",
+    "englishOnly": "Este documento solo está disponible en inglés. Las traducciones requieren revisión legal antes de publicarse.",
+    "templateNote": "Plantilla: haz que un asesor legal la revise antes de publicarla."
+  },
+  "cookieNotice": {
+    "regionLabel": "Aviso de almacenamiento",
+    "body": "Solo usamos almacenamiento esencial para mantener tu sesión iniciada y recordar tus preferencias.",
+    "policyLink": "Política de cookies",
+    "dismiss": "Entendido"
+  },
+  "notFound": {
+    "title": "No encontrado",
+    "body": "Esa página no existe."
+  }
+}
