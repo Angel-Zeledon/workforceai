@@ -35,6 +35,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { Tabs } from '@/components/ui/Tabs';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { planLimitFromError } from '@/api/planLimit';
 
 function formatDuration(ms: number | null): string {
   if (!ms) return '—';
@@ -512,11 +514,14 @@ export function ExperimentDetail() {
             )}
           </div>
 
-          {submitRun.error && (
-            <p className="text-sm text-danger-600">
-              {errorMessage(submitRun.error)}
-            </p>
-          )}
+          {submitRun.error &&
+            (planLimitFromError(submitRun.error) ? (
+              <PlanLimitNotice error={submitRun.error} workspaceId={wsId} />
+            ) : (
+              <p className="text-sm text-danger-600">
+                {errorMessage(submitRun.error)}
+              </p>
+            ))}
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button

@@ -11,6 +11,7 @@ import type {
   ApiKeyRead,
   AuditLogFilters,
   AuditLogRead,
+  BillingOverview,
   BootstrapRequest,
   DataSource,
   Deployment,
@@ -1978,5 +1979,20 @@ export const pipelineTemplatesApi = {
   createPipeline: (template_id: string, body: PipelineFromTemplateRequest) =>
     api
       .post<PipelineSpecRead>(`/pipeline-templates/${template_id}/create-pipeline`, body)
+      .then((r) => r.data),
+};
+
+// ── Plans, usage & billing (Task 28) ──────────────────────────────────
+
+export const billingApi = {
+  get: (workspace_id: string) =>
+    api.get<BillingOverview>(`/workspaces/${workspace_id}/billing`).then((r) => r.data),
+  checkout: (workspace_id: string, plan: 'pro' | 'team') =>
+    api
+      .post<{ url: string }>(`/workspaces/${workspace_id}/billing/checkout`, { plan })
+      .then((r) => r.data),
+  portal: (workspace_id: string) =>
+    api
+      .post<{ url: string }>(`/workspaces/${workspace_id}/billing/portal`)
       .then((r) => r.data),
 };

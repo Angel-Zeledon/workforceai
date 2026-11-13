@@ -30,6 +30,7 @@ import { LLMSettings } from '@/pages/LLMSettings';
 import { AccountSettings } from '@/pages/AccountSettings';
 import { ApiKeysScreen } from '@/pages/ApiKeysScreen';
 import { WorkspaceMembers } from '@/pages/WorkspaceMembers';
+import { UsagePlan } from '@/pages/UsagePlan';
 import { AuditLogViewer } from '@/pages/AuditLogViewer';
 import { AdminUsers } from '@/pages/AdminUsers';
 import { AdminWorkspace } from '@/pages/AdminWorkspace';
@@ -128,6 +129,7 @@ export default function App() {
             path="/workspaces/:wsId/admin/integrations"
             element={<AdminIntegrations />}
           />
+          <Route path="/workspaces/:wsId/billing" element={<UsagePlan />} />
           <Route path="/workspaces/:wsId/schedules" element={<Schedules />} />
           <Route path="/workspaces/:wsId/use-cases" element={<UseCaseTemplates />} />
           <Route

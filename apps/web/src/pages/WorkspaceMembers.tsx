@@ -17,6 +17,7 @@ import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/ap
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -167,7 +168,9 @@ export function WorkspaceMembers() {
               {invite.isPending ? 'Inviting…' : 'Invite'}
             </button>
           </form>
-          {invite.error && <p className="error mt-3">{errorMessage(invite.error)}</p>}
+          {invite.error && (
+            <PlanLimitNotice error={invite.error} workspaceId={wsId} className="mt-3" />
+          )}
         </div>
       )}
 

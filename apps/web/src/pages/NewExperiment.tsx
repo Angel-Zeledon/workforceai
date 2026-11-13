@@ -40,6 +40,8 @@ import {
 } from '@/components/DynamicForm.helpers';
 import { taskLabel } from '@/components/dataQuality.helpers';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { planLimitFromError } from '@/api/planLimit';
 
 // ─── Task definitions ─────────────────────────────────────────────
 
@@ -585,11 +587,14 @@ export function NewExperiment() {
             </button>
           </div>
         </div>
-        {submit.error && (
-          <p className="mt-3 text-xs text-danger-500 bg-danger-500/15 rounded-md px-3 py-2">
-            {errorMessage(submit.error)}
-          </p>
-        )}
+        {submit.error &&
+          (planLimitFromError(submit.error) ? (
+            <PlanLimitNotice error={submit.error} workspaceId={wsId} className="mt-3" />
+          ) : (
+            <p className="mt-3 text-xs text-danger-500 bg-danger-500/15 rounded-md px-3 py-2">
+              {errorMessage(submit.error)}
+            </p>
+          ))}
       </section>
 
       <ExperimentDesignerModal
