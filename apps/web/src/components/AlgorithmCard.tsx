@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { describeApi } from '@/api/endpoints';
 import type { ModelSelectionEntry, TaskType } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { modelParamKey } from '@/i18n/hyperparams';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AlgorithmTuning } from './AlgorithmTuning';
 import { ParameterField } from './ParameterField';
@@ -69,6 +70,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
     <ParameterField
       key={p.name}
       param={p}
+      helpKey={modelParamKey(task, entry.id, p.name)}
       hasValue={p.name in entry.params}
       value={entry.params[p.name]}
       error={error?.param === p.name ? error.message : null}
