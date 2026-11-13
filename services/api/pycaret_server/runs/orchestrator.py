@@ -102,8 +102,8 @@ class RunSpec:
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
 
-    Tune / Ensemble work on one source trial; Blend / Stack work on N.
-    The action runs in a worker and persists its result as a *new trial*
+    Tune / Ensemble work on one source trial (blend / stack are Trial jobs
+    in ``runs/ensembles.py``). The action runs in a worker and persists its result as a *new trial*
     inside the same run (no new Run row) with ``kind`` set accordingly and
     ``parent_trial_ids`` back-linking the sources. Events stream into the
     run's existing event stream so the user's open log drawer keeps
@@ -123,7 +123,7 @@ class TrialActionSpec:
     data_inline: list[dict] | None = None
     data_source_path: str | None = None
 
-    # tune | ensemble | blend | stack — drives both the engine call and
+    # tune | ensemble — drives both the engine call and
     # the Trial.kind on the resulting row.
     action: str = "tune"
     action_params: dict[str, Any] | None = None
@@ -217,7 +217,7 @@ class RunOrchestrator:
         return fut
 
     def submit_trial_action(self, spec: TrialActionSpec) -> Future:
-        """Queue a follow-on tune / ensemble / blend / stack action.
+        """Queue a follow-on tune / ensemble action.
 
         Resolution is by run_id — the action's events stream into the
         parent run and the resulting Trial lands in that run's trials
@@ -414,7 +414,7 @@ class RunOrchestrator:
             event_broker.close_run(spec.run_id)
 
     def _execute_action(self, spec: TrialActionSpec) -> None:
-        """Run a follow-on tune / ensemble / blend / stack action.
+        """Run a follow-on tune / ensemble action.
 
         Walks the same path the main worker does for compare: rebuild the
         engine `Experiment` from the source run's setup, re-fit on the
@@ -476,14 +476,6 @@ class RunOrchestrator:
                 output_kind = "ensembled"
                 method = params.get("method", "Bagging")
                 output_model_id = f"{spec.source_model_id or 'model'}_{str(method).lower()}"
-            elif action == "blend":
-                result = exp.blend_models(sources, **params)
-                output_kind = "blended"
-                output_model_id = "blended"
-            elif action == "stack":
-                result = exp.stack_models(sources, **params)
-                output_kind = "stacked"
-                output_model_id = "stacked"
             else:
                 raise ValueError(f"unknown action {action!r}")
 
@@ -574,7 +566,7 @@ class RunOrchestrator:
         size_bytes: int,
         params: dict[str, Any],
     ) -> None:
-        """Append a follow-on trial spawned by a tune/ensemble/blend/stack action.
+        """Append a follow-on trial spawned by a tune / ensemble action.
 
         Phase 0-v2: a follow-on Trial lands in the *same Run* as its
         source (parent_trial_ids[0] resolves the parent Trial → its
@@ -874,6 +866,75 @@ def _safe_explain(exp: Any, model: Any, task: Any, metric: str | None = None) ->
         return {"status": "failed", "error": err}
 
 
+def _cv_mean_metrics(metrics_df: Any) -> dict[str, Any]:
+    """Summarise an engine CV table as the cross-validation mean.
+
+    The engine's tables hold one row per fold plus ``Mean`` and ``Std`` rows;
+    a trial's leaderboard metrics are the ``Mean`` row. Member trials and
+    ensembles both go through here so the leaderboard compares the same
+    statistic. A table without a ``Mean`` row falls back to its first row;
+    no table (clustering / anomaly models) gives ``{}``.
+    """
+    if metrics_df is None or not hasattr(metrics_df, "loc") or len(metrics_df) == 0:
+        return {}
+    try:
+        row = metrics_df.loc["Mean"] if "Mean" in metrics_df.index else metrics_df.iloc[0]
+        values = row.to_dict()
+    except Exception:  # noqa: BLE001 — an odd table must not fail the trial
+        _log.warning("could not read the metrics table", exc_info=True)
+        return {}
+    return {str(k): v for k, v in values.items() if k not in ("Model", "index")}
+
+
+def _fit_experiment_from_payload(
+    payload: dict[str, Any],
+    run: Run,
+    *,
+    setup_override: dict[str, Any] | None = None,
+) -> tuple[Any, RunSpec]:
+    """Rebuild and fit the engine ``Experiment`` a trial / ensemble Job describes.
+
+    Member trials and the ensembles built from them must see the same data,
+    split and preprocessing for their metrics to be comparable, so both job
+    kinds fit through this one function. ``setup_params`` are layered as:
+    the Job's own, then a search-plan ``variant_override``, then
+    ``setup_override`` (e.g. ensembles force ``n_jobs=1``).
+
+    Returns
+    -------
+    tuple
+        The fitted experiment and the ``RunSpec`` it was built from.
+    """
+    snapshot = run.snapshot or {}
+    spec = RunSpec(
+        run_id=run.id,
+        experiment_id=payload.get("experiment_id") or run.experiment_id,
+        task=TaskType(payload.get("task") or payload.get("task_type") or snapshot.get("task")),
+        target=payload.get("target") or snapshot.get("target"),
+        setup_params={
+            **dict(payload.get("setup_params") or {}),
+            **dict(payload.get("variant_override") or {}),
+            **dict(setup_override or {}),
+        },
+        model_id=payload.get("model_id"),
+        plan_params=dict(payload.get("plan_params") or {}),
+        sklearn_dataset=payload.get("sklearn_dataset"),
+        data_inline=payload.get("data_inline"),
+        data_source_path=payload.get("data_source_path"),
+        target_override=payload.get("target_override"),
+        pipeline_spec_steps=payload.get("pipeline_spec_steps"),
+    )
+    df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
+    setup_params = dict(spec.setup_params)
+    if spec.pipeline_spec_steps is not None:
+        setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
+        setup_params["_pipeline_spec_columns"] = list(df.columns)
+    exp = _build_experiment(spec.task, target or spec.target, setup_params)
+    exp.logger = DBEventLogger(run_id=run.id, experiment_id=spec.experiment_id)
+    exp.fit(df)
+    return exp, spec
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -886,10 +947,6 @@ def execute_trial_job(job_id: str) -> None:
     ``orchestrator.submit_trial_job``) and the redis worker (via the
     ``trial`` handler registered in ``worker.py``).
     """
-    from pycaret.core.tasks import TaskType
-
-    from pycaret_server.runs.logger_bridge import DBEventLogger
-
     session = get_session()
     try:
         job = session.get(Job, job_id)
@@ -915,27 +972,6 @@ def execute_trial_job(job_id: str) -> None:
         session.commit()
         _fire_run_event(run_id, "trial.running")
 
-        # Build the engine + fit + create_model for this trial's id.
-        # Search-plan trials carry a ``variant_override`` that gets
-        # merged on top of the base setup_params before fit().
-        base_setup = dict(payload.get("setup_params") or {})
-        variant_override = dict(payload.get("variant_override") or {})
-        merged_setup = {**base_setup, **variant_override}
-        spec = RunSpec(
-            run_id=run_id,
-            experiment_id=payload.get("experiment_id", run.experiment_id),
-            task=TaskType(payload.get("task") or (run.snapshot or {}).get("task")),
-            target=payload.get("target") or (run.snapshot or {}).get("target"),
-            setup_params=merged_setup,
-            plan="create",
-            model_id=str(payload.get("model_id") or trial.model_id),
-            plan_params=dict(payload.get("plan_params") or {}),
-            sklearn_dataset=payload.get("sklearn_dataset"),
-            data_inline=payload.get("data_inline"),
-            data_source_path=payload.get("data_source_path"),
-            target_override=payload.get("target_override"),
-            pipeline_spec_steps=payload.get("pipeline_spec_steps"),
-        )
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
         try:
@@ -948,18 +984,11 @@ def execute_trial_job(job_id: str) -> None:
                 and not optuna_available()
             ):
                 raise RuntimeError(OPTUNA_MISSING)
-            df, target = orchestrator._load_data(spec)  # noqa: SLF001
-            effective_setup_params = dict(spec.setup_params)
-            if spec.pipeline_spec_steps is not None:
-                effective_setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
-                effective_setup_params["_pipeline_spec_columns"] = list(df.columns)
-            exp = _build_experiment(spec.task, target or spec.target, effective_setup_params)
-            exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
-            exp.fit(df)
+            exp, spec = _fit_experiment_from_payload(payload, run)
             outcome = execute_plan(
                 exp,
                 "create",
-                model_id=spec.model_id,
+                model_id=str(spec.model_id or trial.model_id),
                 plan_params=spec.plan_params,
             )
             # ``create`` always returns one model in outcome.models[0].
@@ -1035,19 +1064,8 @@ def execute_trial_job(job_id: str) -> None:
                 run_id, "baseline" if trial.is_baseline else trial.model_id, model
             )
 
-            # Pluck this trial's row out of the engine's leaderboard
-            # so we capture the per-fold metrics it computed during
-            # `pull()`. Falls back to outcome.extra if leaderboard is
-            # missing for some reason.
-            metrics_dict: dict[str, Any] = {}
-            lb_records = _leaderboard_to_json(outcome.leaderboard) or []
-            if lb_records:
-                first = lb_records[0]
-                if isinstance(first, dict):
-                    metrics_dict = {k: v for k, v in first.items() if k not in ("Model", "index")}
-
-            if tuned_metrics:
-                metrics_dict = tuned_metrics
+            # The trial's leaderboard metrics are the CV mean of its fold table.
+            metrics_dict = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
             trial_params = dict(artifact["params"] or {})
             if tuning_skipped is not None:
                 trial_params["_tuning_skipped"] = tuning_skipped

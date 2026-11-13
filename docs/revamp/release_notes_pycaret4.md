@@ -62,11 +62,20 @@ Branch `feat/studio-v2`.
 - `CHANGED` — **The "Embeddings (lite)" step is now `svd_text_features` ("SVD text features (LSA)").** It always computed TF-IDF + TruncatedSVD, not a learned embedding. The old id `embeddings` stays a permanent alias, so saved specs, run snapshots and exported code keep working. The API rewrites the old id on pipeline spec and template requests and responses. (Task 33)
 - `BUILD` — **CI and the documented dev install leave the heavy ML extras out:** `uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text` (`.github/workflows/test.yml`, `CLAUDE.md`, `CONTRIBUTING.md`, `README.md`, `docs/for_developers/SETUP.md` and `TESTING.md`, `packages/engine/README.md`). Plain `--all-extras` now downloads CPU torch, TensorFlow and sentence-transformers (1-2 GB). (Tasks 32, 33)
 
+### Fixed
+
+- `FIXED` — **Leaderboard and trial metrics are now the cross-validation mean; they were fold 1.** `execute_trial_job` (`services/api/pycaret_server/runs/orchestrator.py`) stored the first row of the engine's fold table as a trial's metrics, and ensemble trials (`runs/ensembles.py`) mirrored it. Both now go through `_cv_mean_metrics`, which reads the table's `Mean` row (the only row when a table has none; nothing for clustering / anomaly models, which have no table). Tuned trials already used the mean and are unchanged. Trials stored before this fix keep their old fold-1 metrics: there is no data migration, so re-run a compare to get comparable numbers.
+
+### Removed
+
+- `REMOVED` — **Legacy `POST /api/v1/runs/{id}/blend` and `/stack`** (they 404'd for v2 trials; use `POST /api/v1/runs/{id}/ensembles`). Their dead `blend` / `stack` branches in `RunOrchestrator._execute_action` are deleted too; only tune and ensemble follow-on actions remain.
+
 ### Tests
 
 - `TESTS` — **Catalogue tests** (`packages/engine/tests/test_catalogue.py`) cover all five tasks, `rf` hyperparameters and family, `lr` family; two server tests in `services/api/tests/test_api.py` cover the family in the list and hyperparameters on the single-model route.
 - `TESTS` — **Deep-learning estimators** (`packages/engine/tests/test_deep_estimators.py`): framework-free contract tests, catalogue listing with the availability probes mocked, sklearn estimator type and `roc_auc` scoring, and real fits that are opt-in (`PYCARET_RUN_DEEP_TESTS=1`); `/describe/models` with and without the extra in `services/api/tests/test_api.py`. (Task 32)
 - `TESTS` — **Text steps** (`packages/engine/tests/test_steps_text.py`, `test_steps_sentence_embeddings.py`): the rename, the alias, the allowlist, revision pinning and the new step against a fake module; the real-model tests are opt-in (`PYCARET_RUN_TEXT_MODEL_TESTS=1`). Server tests cover the catalogue flags and legacy-id specs (`test_pipeline_steps_catalog.py`, `test_pipeline_specs_api.py`). (Task 33)
+- `TESTS` — **CV-mean metrics** (`services/api/tests/test_trial_metrics_cv_mean.py`): runs the real trial and ensemble jobs against a fake experiment whose fold table has fold 0 different from its `Mean` row, and checks both store the mean; also covers the no-table and no-`Mean`-row shapes.
 
 ### Dependencies
 
