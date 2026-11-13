@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface SliderProps {
   min: number;
@@ -37,6 +38,7 @@ export function Slider({
   className = '',
   'aria-label': ariaLabel,
 }: SliderProps) {
+  const { t } = useTranslation();
   const effStep = step ?? (integer ? 1 : 0.01);
   const [text, setText] = useState(value === null ? '' : String(value));
   useEffect(() => setText(value === null ? '' : String(value)), [value]);
@@ -89,7 +91,7 @@ export function Slider({
         value={text}
         placeholder={placeholder}
         disabled={disabled}
-        aria-label={ariaLabel ? `${ariaLabel} value` : 'Value'}
+        aria-label={ariaLabel ? t('slider.valueOf', { label: ariaLabel }) : t('slider.value')}
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {

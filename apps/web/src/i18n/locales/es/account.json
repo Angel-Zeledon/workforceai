@@ -1,0 +1,49 @@
+{
+  "title": "Cuenta",
+  "subtitle": "Perfil, contraseña, tema, idioma, claves de API y tus datos.",
+  "profile": {
+    "header": "Perfil",
+    "displayName": "Nombre visible",
+    "save": "Guardar perfil"
+  },
+  "password": {
+    "header": "Contraseña",
+    "current": "Contraseña actual",
+    "new": "Contraseña nueva (mín. 10 caracteres)",
+    "confirm": "Confirmar contraseña nueva",
+    "mismatch": "Las contraseñas no coinciden.",
+    "signsOutOthers": "Al cambiar tu contraseña se cierran tus sesiones en otros dispositivos.",
+    "submit": "Cambiar contraseña",
+    "changed": "Contraseña cambiada."
+  },
+  "language": {
+    "header": "Idioma",
+    "hint": "Se aplica en este navegador. Los documentos legales siguen en inglés."
+  },
+  "notifications": {
+    "header": "Notificaciones",
+    "emailDisabled": "El correo electrónico no está configurado en este servidor, así que estas preferencias todavía no tienen efecto.",
+    "runFailed": "Ejecución fallida",
+    "runFailedHint": "Avísame por correo cuando falle una de mis ejecuciones.",
+    "runFinished": "Ejecución terminada",
+    "runFinishedHint": "Avísame por correo cuando una de mis ejecuciones termine correctamente.",
+    "driftAlert": "Alerta de deriva",
+    "driftAlertHint": "Avísame por correo cuando un despliegue que creé presente deriva."
+  },
+  "apiKeys": {
+    "header": "Claves de API",
+    "manage": "Administrar claves de API"
+  },
+  "data": {
+    "header": "Tus datos",
+    "exportBody": "Descarga un archivo JSON con tu perfil, tus membresías de espacios de trabajo y los metadatos de tus conjuntos de datos, experimentos y ejecuciones. No incluye los archivos originales.",
+    "export": "Descargar mis datos",
+    "deleteBody": "Elimina tu cuenta de forma permanente. Los espacios de trabajo donde eres el único miembro se eliminan con ella.",
+    "delete": "Eliminar mi cuenta",
+    "dialogTitle": "¿Eliminar tu cuenta?",
+    "dialogBody": "Esta acción no se puede deshacer. Se cerrará tu sesión en todos lados.",
+    "confirmDelete": "Eliminar cuenta",
+    "typeToConfirm": "Escribe {{email}} para confirmar",
+    "yourEmail": "tu correo electrónico"
+  }
+}

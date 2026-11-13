@@ -4,6 +4,20 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-13 · Interface languages with react-i18next (English + Spanish)
+
+- **Decision:** `apps/web` adds `i18next` 26.5.11, `react-i18next` 17.1.9 and `i18next-browser-languagedetector` 8.2.3 (exact pins; the lockfile keeps the transitive `@babel/runtime` at 7.29.10). Catalogues are bundled JSON, one file per namespace and language under `apps/web/src/i18n/locales/<lang>/<ns>.json`, registered up front in `src/i18n/resources.ts`. English is the source of truth and types the `t()` keys (`src/i18n/i18next.d.ts`), so an unknown key fails `npm run typecheck`. Language resolution: an explicit pick saved in `localStorage` (`pycaret-lang`), else the browser language with the region stripped, else English. Dates and numbers go through `src/i18n/format.ts` (`Intl`, browser region when it matches the language, otherwise `en-US` / `es-419`). Legal pages stay English-only; non-English readers see a translated note. A pseudo-locale test harness (`src/i18n/testing.tsx`) fails when a covered screen renders text that did not come through `t()`.
+- **Alternatives considered:**
+  - **FormatJS / react-intl** (rejected: ICU messages are heavier to write and review for two languages, and it has no language detector; its formatting helpers duplicate what `Intl` already gives us).
+  - **LinguiJS** (rejected: needs a Babel/SWC macro and an extraction step in the Vite build).
+  - **A hand-rolled `t()` over JSON** (rejected: plurals, interpolation inside JSX (`<Trans>`), language detection and typed keys would all be re-implemented).
+  - **Lazy-loaded catalogues over HTTP** (rejected for now: two languages of UI strings are small, and synchronous init means no loading flash and no `await` in tests).
+  - **A per-user language field on the server** (deferred: `User` has no preferences field; a browser-level choice needs no migration. Server-sent email stays English).
+- **Why:**
+  - react-i18next is the most used React i18n stack, works with plain JSON catalogues that translators can edit, and its `<Trans>` handles links inside sentences.
+  - Typed keys and the no-raw-literal harness make missing or untranslated strings a test failure instead of a review comment.
+  - Legal text must not be machine-translated without legal review, so it stays English and says so.
+
 ## 2026-11-12 · Stripe billing as an optional `billing` extra; self-hosted stays unlimited
 
 - **Decision:** `services/api` adds an optional extra `billing = ["stripe>=11"]` (locked at 16.1.0; pure Python, so no platform markers). The SDK is imported only in `pycaret_server/billing/stripe_gateway.py`, lazily. Hosted billing is on exactly when both `PYCARET_STRIPE_SECRET_KEY` and `PYCARET_STRIPE_WEBHOOK_SECRET` are set; otherwise every workspace reports the unlimited `self_hosted` plan and no quota is enforced. With billing on, workspaces are `free`, `pro` or `team`, with limits from `PYCARET_PLAN_LIMITS` (placeholder defaults, merged key by key) and display prices from `PYCARET_PLAN_PRICE_LABEL_*`; no real price is in the code. Upgrades go through Stripe Checkout, management through the Customer Portal, and the plan changes only when a webhook verified with `stripe.Webhook.construct_event` reports a subscription whose Price id maps to a configured plan. Processed event ids are stored in `billing_events` so redeliveries are no-ops. Quota refusals are HTTP 402 with `{code: "plan_limit", limit, current, max, plan, message}`.

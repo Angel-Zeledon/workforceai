@@ -1,0 +1,83 @@
+/**
+ * Bundled translation catalogues: one JSON file per namespace and language
+ * under `locales/<lang>/<ns>.json`.
+ *
+ * Every namespace is registered here up front (empty ones included) so the
+ * per-page-group extraction work only ever edits its own JSON files. The
+ * English files are the source of truth for the key set and for the typed
+ * `t()` keys (see `i18next.d.ts`); `es` must mirror them (enforced by
+ * `catalogues.test.ts`).
+ */
+import type { ResourceKey } from 'i18next';
+import enAccount from '@/i18n/locales/en/account.json';
+import enAdmin from '@/i18n/locales/en/admin.json';
+import enAuth from '@/i18n/locales/en/auth.json';
+import enAutomation from '@/i18n/locales/en/automation.json';
+import enCommon from '@/i18n/locales/en/common.json';
+import enData from '@/i18n/locales/en/data.json';
+import enDeploy from '@/i18n/locales/en/deploy.json';
+import enExperiments from '@/i18n/locales/en/experiments.json';
+import enModels from '@/i18n/locales/en/models.json';
+import enMonitoring from '@/i18n/locales/en/monitoring.json';
+import enNav from '@/i18n/locales/en/nav.json';
+import enRuns from '@/i18n/locales/en/runs.json';
+import enSettings from '@/i18n/locales/en/settings.json';
+import enStudio from '@/i18n/locales/en/studio.json';
+import enWorkspaces from '@/i18n/locales/en/workspaces.json';
+import esAccount from '@/i18n/locales/es/account.json';
+import esAdmin from '@/i18n/locales/es/admin.json';
+import esAuth from '@/i18n/locales/es/auth.json';
+import esAutomation from '@/i18n/locales/es/automation.json';
+import esCommon from '@/i18n/locales/es/common.json';
+import esData from '@/i18n/locales/es/data.json';
+import esDeploy from '@/i18n/locales/es/deploy.json';
+import esExperiments from '@/i18n/locales/es/experiments.json';
+import esModels from '@/i18n/locales/es/models.json';
+import esMonitoring from '@/i18n/locales/es/monitoring.json';
+import esNav from '@/i18n/locales/es/nav.json';
+import esRuns from '@/i18n/locales/es/runs.json';
+import esSettings from '@/i18n/locales/es/settings.json';
+import esStudio from '@/i18n/locales/es/studio.json';
+import esWorkspaces from '@/i18n/locales/es/workspaces.json';
+
+export const en = {
+  common: enCommon,
+  nav: enNav,
+  auth: enAuth,
+  account: enAccount,
+  workspaces: enWorkspaces,
+  data: enData,
+  studio: enStudio,
+  experiments: enExperiments,
+  runs: enRuns,
+  models: enModels,
+  deploy: enDeploy,
+  monitoring: enMonitoring,
+  automation: enAutomation,
+  settings: enSettings,
+  admin: enAdmin,
+} as const;
+
+export type Namespace = keyof typeof en;
+
+export const es: Record<Namespace, ResourceKey> = {
+  common: esCommon,
+  nav: esNav,
+  auth: esAuth,
+  account: esAccount,
+  workspaces: esWorkspaces,
+  data: esData,
+  studio: esStudio,
+  experiments: esExperiments,
+  runs: esRuns,
+  models: esModels,
+  deploy: esDeploy,
+  monitoring: esMonitoring,
+  automation: esAutomation,
+  settings: esSettings,
+  admin: esAdmin,
+};
+
+export const NAMESPACES = Object.keys(en) as Namespace[];
+
+export const resources = { en, es } as const;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Modal dialog primitive. Used for "create X" and "edit Y" flows
@@ -55,6 +56,7 @@ export function Dialog({
   noBodyPadding = false,
   children,
 }: DialogProps) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
   // Escape closes; body scroll lock while open.
@@ -115,7 +117,7 @@ export function Dialog({
             type="button"
             data-dialog-close
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t('dialog.close')}
             className="text-ink-400 dark:text-ink-500 hover:text-ink-700 dark:text-ink-300 transition-colors -mt-1 -mr-1 p-1 rounded-md hover:bg-ink-100 dark:bg-ink-800"
           >
             <X size={18} aria-hidden />

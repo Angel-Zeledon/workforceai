@@ -1,33 +1,27 @@
 /**
- * /account — profile, password, theme, API keys and the user's data rights
+ * /account — profile, password, theme, language, API keys and the user's data rights
  * (export + account deletion).
  */
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Download, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
+import { ChevronRight, Download, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Switch } from '@/components/ui/Switch';
 import type { NotificationPrefs } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { useAuthStore } from '@/state/auth';
-import { useUIPrefs, type Theme } from '@/state/uiPrefs';
+import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
   'dark:border-ink-700 dark:bg-ink-950 dark:text-ink-50 focus:outline-none focus:ring-2 focus:ring-accent-500';
-
-const THEME_OPTIONS: { value: Theme; label: ReactNode; title: string; ariaLabel: string }[] = [
-  { value: 'light', label: <Sun size={14} aria-hidden className="mx-auto" />, title: 'Light', ariaLabel: 'Light' },
-  { value: 'dark', label: <Moon size={14} aria-hidden className="mx-auto" />, title: 'Dark', ariaLabel: 'Dark' },
-  { value: 'system', label: <Monitor size={14} aria-hidden className="mx-auto" />, title: 'System', ariaLabel: 'System' },
-];
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
@@ -43,6 +37,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 function ProfileCard() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
+  const { t } = useTranslation('account');
   const [name, setName] = useState(user?.display_name ?? '');
   const save = useMutation({
     mutationFn: () => authApi.updateProfile({ display_name: name.trim() || null }),
@@ -53,12 +48,12 @@ function ProfileCard() {
     save.mutate();
   };
   return (
-    <Card header="Profile">
+    <Card header={t('profile.header')}>
       <form onSubmit={onSubmit} className="max-w-md space-y-3">
-        <Field label="Email" htmlFor="acct-email">
+        <Field label={t('fields.email', { ns: 'common' })} htmlFor="acct-email">
           <input id="acct-email" className={`${inputClass} opacity-70`} value={user?.email ?? ''} readOnly />
         </Field>
-        <Field label="Display name" htmlFor="acct-name">
+        <Field label={t('profile.displayName')} htmlFor="acct-name">
           <input
             id="acct-name"
             className={inputClass}
@@ -69,9 +64,9 @@ function ProfileCard() {
         </Field>
         <div className="flex items-center gap-3">
           <Button type="submit" variant="primary" disabled={save.isPending}>
-            Save profile
+            {t('profile.save')}
           </Button>
-          {save.isSuccess && <span role="status" className="text-xs text-ink-500">Saved.</span>}
+          {save.isSuccess && <span role="status" className="text-xs text-ink-500">{t('states.saved', { ns: 'common' })}</span>}
           {save.isError && <span role="alert" className="text-xs text-red-600">{errorMessage(save.error)}</span>}
         </div>
       </form>
@@ -80,6 +75,7 @@ function ProfileCard() {
 }
 
 function PasswordCard() {
+  const { t } = useTranslation('account');
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -102,27 +98,27 @@ function PasswordCard() {
     if (!mismatch) change.mutate();
   };
   return (
-    <Card header="Password">
+    <Card header={t('password.header')}>
       <form onSubmit={onSubmit} className="max-w-md space-y-3">
-        <Field label="Current password" htmlFor="acct-cur">
+        <Field label={t('password.current')} htmlFor="acct-cur">
           <input id="acct-cur" type="password" autoComplete="current-password" required className={inputClass}
             value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
-        <Field label="New password (min. 10 characters)" htmlFor="acct-new">
+        <Field label={t('password.new')} htmlFor="acct-new">
           <input id="acct-new" type="password" autoComplete="new-password" required minLength={10} maxLength={72}
             className={inputClass} value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
-        <Field label="Confirm new password" htmlFor="acct-confirm">
+        <Field label={t('password.confirm')} htmlFor="acct-confirm">
           <input id="acct-confirm" type="password" autoComplete="new-password" required className={inputClass}
             value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
-        {mismatch && <p role="alert" className="text-xs text-red-600">Passwords do not match.</p>}
-        <p className="text-xs text-ink-500">Changing your password signs you out of your other devices.</p>
+        {mismatch && <p role="alert" className="text-xs text-red-600">{t('password.mismatch')}</p>}
+        <p className="text-xs text-ink-500">{t('password.signsOutOthers')}</p>
         <div className="flex items-center gap-3">
           <Button type="submit" variant="primary" disabled={change.isPending || mismatch}>
-            Change password
+            {t('password.submit')}
           </Button>
-          {change.isSuccess && <span role="status" className="text-xs text-ink-500">Password changed.</span>}
+          {change.isSuccess && <span role="status" className="text-xs text-ink-500">{t('password.changed')}</span>}
           {change.isError && <span role="alert" className="text-xs text-red-600">{errorMessage(change.error)}</span>}
         </div>
       </form>
@@ -131,25 +127,37 @@ function PasswordCard() {
 }
 
 function ThemeCard() {
-  const theme = useUIPrefs((s) => s.theme);
-  const setTheme = useUIPrefs((s) => s.setTheme);
+  const { t } = useTranslation();
   return (
-    <Card header="Theme">
+    <Card header={t('theme.label')}>
       <div className="max-w-xs">
-        <SegmentedControl<Theme> aria-label="Theme" options={THEME_OPTIONS} value={theme} onChange={setTheme} />
+        <ThemePicker />
       </div>
     </Card>
   );
 }
 
-const NOTIFICATION_ROWS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
-  { key: 'run_failed', label: 'Run failed', hint: 'Email me when one of my runs fails.' },
-  { key: 'run_finished', label: 'Run finished', hint: 'Email me when one of my runs completes successfully.' },
-  { key: 'drift_alert', label: 'Drift alert', hint: 'Email me when a deployment I created drifts.' },
-];
+function LanguageCard() {
+  const { t } = useTranslation('account');
+  return (
+    <Card header={t('language.header')}>
+      <div className="max-w-xs">
+        <LanguagePicker />
+      </div>
+      <p className="mt-2 text-xs text-ink-500">{t('language.hint')}</p>
+    </Card>
+  );
+}
+
+const NOTIFICATION_ROWS = [
+  { key: 'run_failed', label: 'notifications.runFailed', hint: 'notifications.runFailedHint' },
+  { key: 'run_finished', label: 'notifications.runFinished', hint: 'notifications.runFinishedHint' },
+  { key: 'drift_alert', label: 'notifications.driftAlert', hint: 'notifications.driftAlertHint' },
+] as const satisfies readonly { key: keyof NotificationPrefs; label: string; hint: string }[];
 
 function NotificationsCard() {
   const qc = useQueryClient();
+  const { t } = useTranslation('account');
   const prefs = useQuery({ queryKey: ['auth', 'notifications'], queryFn: authApi.getNotificationPrefs });
   const save = useMutation({
     mutationFn: (next: NotificationPrefs) => authApi.setNotificationPrefs(next),
@@ -166,27 +174,25 @@ function NotificationsCard() {
     });
   };
   return (
-    <Card header="Notifications">
+    <Card header={t('notifications.header')}>
       {prefs.isError && (
         <p role="alert" className="text-sm text-red-600">{errorMessage(prefs.error)}</p>
       )}
-      {prefs.isLoading && <p className="text-sm text-ink-500">Loading...</p>}
+      {prefs.isLoading && <p className="text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</p>}
       {current && (
         <div className="space-y-3">
           {!current.email_enabled && (
-            <p className="text-sm text-ink-500">
-              Email is not set up on this server, so these preferences have no effect yet.
-            </p>
+            <p className="text-sm text-ink-500">{t('notifications.emailDisabled')}</p>
           )}
           <ul className="divide-y divide-ink-100 dark:divide-ink-800">
             {NOTIFICATION_ROWS.map((row) => (
               <li key={row.key} className="flex items-center justify-between gap-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{row.label}</p>
-                  <p className="text-xs text-ink-500">{row.hint}</p>
+                  <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{t(row.label)}</p>
+                  <p className="text-xs text-ink-500">{t(row.hint)}</p>
                 </div>
                 <Switch
-                  aria-label={row.label}
+                  aria-label={t(row.label)}
                   checked={current[row.key]}
                   disabled={save.isPending}
                   onChange={(v) => toggle(row.key, v)}
@@ -206,6 +212,7 @@ function NotificationsCard() {
 function DataCard() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+  const { t } = useTranslation('account');
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
 
@@ -237,46 +244,40 @@ function DataCard() {
   };
 
   return (
-    <Card header="Your data">
+    <Card header={t('data.header')}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">
-            Download a JSON file with your profile, workspace memberships and the metadata of your
-            datasets, experiments and runs. Raw files are not included.
-          </p>
+          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.exportBody')}</p>
           <Button icon={Download} onClick={() => download.mutate()} disabled={download.isPending}>
-            Download my data
+            {t('data.export')}
           </Button>
         </div>
         {download.isError && <p role="alert" className="text-xs text-red-600">{errorMessage(download.error)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f1f3] pt-4 dark:border-ink-800">
-          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">
-            Permanently delete your account. Workspaces where you are the only member are deleted
-            with it.
-          </p>
+          <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.deleteBody')}</p>
           <Button icon={Trash2} onClick={() => setOpen(true)}
             className="!border-red-300 !text-red-700 hover:!bg-red-50 dark:!border-red-900 dark:!text-red-400 dark:hover:!bg-red-950/40">
-            Delete my account
+            {t('data.delete')}
           </Button>
         </div>
       </div>
       <Dialog
         open={open}
         onClose={close}
-        title="Delete your account?"
-        description="This cannot be undone. You will be signed out everywhere."
+        title={t('data.dialogTitle')}
+        description={t('data.dialogBody')}
         size="sm"
         footer={
           <>
-            <Button onClick={close}>Cancel</Button>
+            <Button onClick={close}>{t('actions.cancel', { ns: 'common' })}</Button>
             <Button variant="primary" disabled={!matches || del.isPending} onClick={() => del.mutate()}
               className="!border-red-600 !bg-red-600 hover:!bg-red-700">
-              Delete account
+              {t('data.confirmDelete')}
             </Button>
           </>
         }
       >
-        <Field label={`Type ${user?.email ?? 'your email'} to confirm`} htmlFor="acct-del-email">
+        <Field label={t('data.typeToConfirm', { email: user?.email ?? t('data.yourEmail') })} htmlFor="acct-del-email">
           <input id="acct-del-email" className={inputClass} value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} />
         </Field>
@@ -287,9 +288,10 @@ function DataCard() {
 }
 
 export function AccountSettings() {
+  const { t } = useTranslation('account');
   return (
     <div className="space-y-5">
-      <PageHeader title="Account" subtitle="Profile, password, theme, API keys and your data." />
+      <PageHeader title={t('title')} subtitle={t('subtitle')} />
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="space-y-4">
           <ProfileCard />
@@ -297,14 +299,15 @@ export function AccountSettings() {
         </div>
         <div className="space-y-4">
           <ThemeCard />
+          <LanguageCard />
           <NotificationsCard />
-      <Card header="API keys">
-        <Link to="/account/api-keys"
-          className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400">
-          Manage API keys
-          <ChevronRight size={14} aria-hidden />
-        </Link>
-      </Card>
+          <Card header={t('apiKeys.header')}>
+            <Link to="/account/api-keys"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400">
+              {t('apiKeys.manage')}
+              <ChevronRight size={14} aria-hidden />
+            </Link>
+          </Card>
           <DataCard />
         </div>
       </div>
