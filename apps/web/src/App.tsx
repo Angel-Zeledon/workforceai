@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AuthGate } from '@/components/AuthGate';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
@@ -181,19 +182,21 @@ export default function App() {
             element={<Datasets />}
           />
         </Route>
-        <Route
-          path="*"
-          element={
-            <div className="min-h-screen flex items-center justify-center">
-              <div className="text-center">
-                <h1 className="text-2xl font-semibold">Not found</h1>
-                <p className="mt-2 text-sm text-ink-500">That page doesn't exist.</p>
-              </div>
-            </div>
-          }
-        />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <CookieNotice />
     </>
+  );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold">{t('notFound.title')}</h1>
+        <p className="mt-2 text-sm text-ink-500">{t('notFound.body')}</p>
+      </div>
+    </div>
   );
 }

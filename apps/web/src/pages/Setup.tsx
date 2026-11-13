@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { setupApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
@@ -16,6 +17,7 @@ import { useAuthStore } from '@/state/auth';
 export function Setup() {
   const nav = useNavigate();
   const setTokens = useAuthStore((s) => s.setTokens);
+  const { t } = useTranslation('auth');
 
   const status = useQuery({ queryKey: ['setup', 'status'], queryFn: setupApi.status });
 
@@ -26,7 +28,8 @@ export function Setup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [workspace, setWorkspace] = useState('My workspace');
+  // The default name is seeded in the language the admin sees at setup.
+  const [workspace, setWorkspace] = useState(() => t('setup.defaultWorkspace'));
 
   const boot = useMutation({
     mutationFn: () =>
@@ -52,10 +55,8 @@ export function Setup() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-form">
         <header className="mb-8">
-          <h1 className="h-page">Welcome to PyCaret</h1>
-          <p className="mt-2 text-sm muted">
-            Create the admin account and your first workspace.
-          </p>
+          <h1 className="h-page">{t('setup.title')}</h1>
+          <p className="mt-2 text-sm muted">{t('setup.intro')}</p>
         </header>
 
         <form
@@ -67,7 +68,7 @@ export function Setup() {
         >
           <div>
             <label className="field" htmlFor="email">
-              Admin email
+              {t('setup.adminEmail')}
             </label>
             <input
               id="email"
@@ -82,7 +83,7 @@ export function Setup() {
 
           <div>
             <label className="field" htmlFor="password">
-              Password
+              {t('fields.password', { ns: 'common' })}
             </label>
             <input
               id="password"
@@ -94,12 +95,12 @@ export function Setup() {
               minLength={8}
               required
             />
-            <p className="hint mt-1">Minimum 8 characters. Store it safely — no recovery.</p>
+            <p className="hint mt-1">{t('setup.passwordHint')}</p>
           </div>
 
           <div>
             <label className="field" htmlFor="display">
-              Display name (optional)
+              {t('setup.displayName')}
             </label>
             <input
               id="display"
@@ -112,7 +113,7 @@ export function Setup() {
 
           <div>
             <label className="field" htmlFor="workspace">
-              Workspace name
+              {t('setup.workspaceName')}
             </label>
             <input
               id="workspace"
@@ -127,7 +128,7 @@ export function Setup() {
           {boot.error && <p className="error">{errorMessage(boot.error)}</p>}
 
           <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
-            {boot.isPending ? 'Creating…' : 'Create workspace'}
+            {boot.isPending ? t('setup.submitting') : t('setup.submit')}
           </button>
         </form>
       </div>

@@ -80,5 +80,19 @@
   "notFound": {
     "title": "No encontrado",
     "body": "Esa página no existe."
+  },
+  "dialog": {
+    "close": "Cerrar diálogo"
+  },
+  "pagination": {
+    "label": "Paginación",
+    "range": "{{from}}-{{to}} de {{total}}",
+    "page": "Página {{page}} de {{pages}}",
+    "previous": "Página anterior",
+    "next": "Página siguiente"
+  },
+  "slider": {
+    "value": "Valor",
+    "valueOf": "Valor de {{label}}"
   }
 }
