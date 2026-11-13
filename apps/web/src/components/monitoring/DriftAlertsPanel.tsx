@@ -6,6 +6,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Bell, BellOff, Check, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { driftAlertsApi } from '@/api/endpoints';
@@ -18,6 +19,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { DEFAULT_PAGE_SIZE, clampPage } from '@/components/ui/paginate';
+import { formatFixed, formatInteger } from '@/i18n/format';
 import {
   DRIFT_FREQUENCIES,
   describeNotifications,
@@ -26,6 +28,7 @@ import {
   frequencyToBody,
   frequencyValue,
   parsePositive,
+  presetOptions,
 } from './monitoring.helpers';
 
 const INPUT =
@@ -33,6 +36,7 @@ const INPUT =
 const LABEL = 'text-[12px] font-medium text-ink-600 dark:text-ink-300';
 
 export function DriftAlertsPanel({ deploymentId }: { deploymentId: string }) {
+  const { t } = useTranslation('monitoring');
   const settings = useQuery({
     queryKey: ['drift-settings', deploymentId],
     queryFn: () => driftAlertsApi.settings(deploymentId),
@@ -45,7 +49,7 @@ export function DriftAlertsPanel({ deploymentId }: { deploymentId: string }) {
           {errorMessage(settings.error)}
         </p>
       )}
-      {settings.isLoading && <p className="text-[13px] text-ink-500">Loading drift settings...</p>}
+      {settings.isLoading && <p className="text-[13px] text-ink-500">{t('alerts.loadingSettings')}</p>}
       {settings.data && (
         <ThresholdsCard
           key={settings.data.schedule_id ?? 'new'}
@@ -70,6 +74,7 @@ function ThresholdsCard({
   deploymentId: string;
   settings: DriftSettings;
 }) {
+  const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
   const listId = useId();
   const [enabled, setEnabled] = useState(settings.schedule_id ? settings.enabled : true);
@@ -99,13 +104,13 @@ function ThresholdsCard({
   const save = useMutation({
     mutationFn: () => {
       const psi = parsePositive(threshold);
-      if (psi == null) throw new Error('The PSI threshold must be a number greater than 0.');
+      if (psi == null) throw new Error(t('alerts.psiInvalid'));
       const feature_thresholds: Record<string, number> = {};
       for (const row of overrides) {
         const name = row.feature.trim();
         if (!name) continue;
         const v = parsePositive(row.value);
-        if (v == null) throw new Error(`The threshold for "${name}" must be greater than 0.`);
+        if (v == null) throw new Error(t('alerts.featureThresholdInvalid', { name }));
         feature_thresholds[name] = v;
       }
       const ints = { minSamples, referenceRows, windowRows, resolveAfter };
@@ -118,16 +123,12 @@ function ThresholdsCard({
       for (const [key, raw] of Object.entries(ints) as [keyof typeof ints, string][]) {
         const n = parsePositive(raw);
         if (n == null || !Number.isInteger(n)) {
-          throw new Error(
-            'Values per feature, window sizes and clean checks must be whole numbers above 0.',
-          );
+          throw new Error(t('alerts.intsInvalid'));
         }
         parsed[key] = n;
       }
       if (parsed.minSamples > Math.min(parsed.referenceRows, parsed.windowRows)) {
-        throw new Error(
-          'Min. values per feature cannot exceed the reference or current window size: no feature would ever be scored.',
-        );
+        throw new Error(t('alerts.minSamplesTooHigh'));
       }
       return driftAlertsApi.saveSettings(deploymentId, {
         enabled,
@@ -153,45 +154,34 @@ function ThresholdsCard({
     mutationFn: () => driftAlertsApi.checkNow(deploymentId),
     onMutate: () => setCheckNote(null),
     onSuccess: (res) => {
-      if (!res.report) setCheckNote(res.message ?? 'Not enough logged predictions yet.');
+      if (!res.report) setCheckNote(res.message ?? t('alerts.notEnough'));
       else if (res.alert)
-        setCheckNote(
-          `Drift detected: ${res.alert.breached_features.length} feature(s) over threshold.`,
-        );
-      else setCheckNote('Report recorded. No feature is over its threshold.');
+        setCheckNote(t('alerts.detected', { count: res.alert.breached_features.length }));
+      else setCheckNote(t('alerts.recorded'));
       invalidate();
     },
   });
 
   const featureNames = settings.features.map((f) => f.name);
   const lastRun = settings.last_run_at
-    ? `Last scheduled check ${formatDateTime(settings.last_run_at)}${
+    ? t(
         settings.last_status === 'error'
-          ? ' failed'
+          ? 'alerts.lastRunFailed'
           : settings.last_status === 'skipped'
-            ? ' recorded nothing (too few values)'
-            : ''
-      }.`
-    : 'No scheduled check has run yet.';
+            ? 'alerts.lastRunSkipped'
+            : 'alerts.lastRun',
+        { date: formatDateTime(settings.last_run_at) },
+      )
+    : t('alerts.noRunYet');
+  const insufficient = settings.features.filter((f) => f.insufficient).length;
 
   return (
     <Card
       header={
         <>
           <Bell className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>Drift thresholds</span>
-          <InfoTooltip label="About drift thresholds">
-            Each check compares recent predictions with a reference: the first predictions logged
-            after this model went live (or its training data while there are too few), using the
-            Population Stability Index (PSI) per feature. Features with fewer values than the
-            minimum are not scored, and a check that scores no feature records nothing. Below
-            about 500 values per side, random noise alone pushes PSI over 0.2 often enough to
-            raise false alerts on models with many features. A feature above its threshold opens one alert per incident,
-            which notifies the workspace webhooks (and email when configured); it resolves after
-            the set number of consecutive checks with every feature well below its threshold.
-            Common guidance: below 0.1 is stable, 0.1 to 0.2 is a moderate shift, above 0.2 is
-            significant.
-          </InfoTooltip>
+          <span>{t('alerts.thresholdsTitle')}</span>
+          <InfoTooltip label={t('alerts.aboutAria')}>{t('alerts.about')}</InfoTooltip>
         </>
       }
     >
@@ -201,27 +191,32 @@ function ThresholdsCard({
             <Switch
               checked={enabled}
               onChange={setEnabled}
-              aria-label="Scheduled drift checks"
+              aria-label={t('alerts.scheduledAria')}
             />
-            Scheduled checks
+            {t('alerts.scheduled')}
           </label>
           <span className="text-[12px] text-ink-500">{lastRun}</span>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={LABEL}>
-            Frequency
+            {t('alerts.frequency')}
             <Select
               className="mt-1"
-              aria-label="Check frequency"
-              options={frequencyOptions(DRIFT_FREQUENCIES, settings.interval_seconds, settings.cron)}
+              aria-label={t('alerts.frequencyAria')}
+              options={frequencyOptions(
+                t,
+                presetOptions(t, DRIFT_FREQUENCIES),
+                settings.interval_seconds,
+                settings.cron,
+              )}
               value={frequency}
               onChange={setFrequency}
               disabled={!enabled}
             />
           </label>
           <label className={LABEL}>
-            PSI threshold (all features)
+            {t('alerts.psiLabel')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
@@ -230,14 +225,14 @@ function ThresholdsCard({
               aria-describedby={`${listId}-default`}
             />
             <span id={`${listId}-default`} className="mt-1 block font-normal text-ink-500">
-              Default {settings.default_psi_threshold}
+              {t('alerts.default', { value: settings.default_psi_threshold })}
             </span>
           </label>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className={LABEL}>
-            Min. values per feature
+            {t('alerts.minSamples')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
@@ -246,7 +241,7 @@ function ThresholdsCard({
             />
           </label>
           <label className={LABEL}>
-            Reference size (predictions)
+            {t('alerts.referenceRows')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
@@ -255,7 +250,7 @@ function ThresholdsCard({
             />
           </label>
           <label className={LABEL}>
-            Current window (predictions)
+            {t('alerts.windowRows')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
@@ -264,7 +259,7 @@ function ThresholdsCard({
             />
           </label>
           <label className={LABEL}>
-            Clean checks to resolve
+            {t('alerts.resolveAfter')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="numeric"
@@ -276,18 +271,18 @@ function ThresholdsCard({
 
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className={LABEL}>Per-feature overrides</span>
+            <span className={LABEL}>{t('alerts.overrides')}</span>
             <Button
               variant="ghost"
               icon={Plus}
               onClick={() => setOverrides((rows) => [...rows, { feature: '', value: threshold }])}
             >
-              Add override
+              {t('alerts.addOverride')}
             </Button>
           </div>
           {overrides.length === 0 ? (
             <p className="text-[12px] text-ink-500">
-              Every feature uses the threshold above.
+              {t('alerts.noOverrides')}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -296,8 +291,8 @@ function ThresholdsCard({
                   <input
                     className={INPUT}
                     list={`${listId}-features`}
-                    placeholder="Feature name"
-                    aria-label={`Override ${i + 1} feature`}
+                    placeholder={t('alerts.featurePlaceholder')}
+                    aria-label={t('alerts.overrideFeatureAria', { n: i + 1 })}
                     value={row.feature}
                     onChange={(e) =>
                       setOverrides((rows) =>
@@ -308,7 +303,7 @@ function ThresholdsCard({
                   <input
                     className={INPUT}
                     inputMode="decimal"
-                    aria-label={`Override ${i + 1} threshold`}
+                    aria-label={t('alerts.overrideThresholdAria', { n: i + 1 })}
                     value={row.value}
                     onChange={(e) =>
                       setOverrides((rows) =>
@@ -319,7 +314,7 @@ function ThresholdsCard({
                   <Button
                     variant="ghost"
                     icon={Trash2}
-                    aria-label={`Remove override ${i + 1}`}
+                    aria-label={t('alerts.removeOverrideAria', { n: i + 1 })}
                     onClick={() => setOverrides((rows) => rows.filter((_, j) => j !== i))}
                   />
                 </li>
@@ -335,7 +330,7 @@ function ThresholdsCard({
 
         {settings.last_status === 'error' && settings.last_error && (
           <p className="text-[12px] text-danger-600 dark:text-danger-500">
-            Last check error: {settings.last_error}
+            {t('alerts.lastError', { error: settings.last_error })}
           </p>
         )}
         {formError && (
@@ -356,15 +351,17 @@ function ThresholdsCard({
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-[12px] text-ink-500">
-            Scoring starts after {settings.min_rows} one-row predictions since this model went
-            live{settings.live_since ? ` (${formatDateTime(settings.live_since)})` : ''};{' '}
-            {settings.logs_since_live} logged so far.
-            {settings.features.some((f) => f.insufficient)
-              ? ` ${settings.features.filter((f) => f.insufficient).length} feature(s) had too few values in the last report.`
-              : ''}
+            {settings.live_since
+              ? t('alerts.scoringSince', {
+                  min: settings.min_rows,
+                  date: formatDateTime(settings.live_since),
+                  logged: settings.logs_since_live,
+                })
+              : t('alerts.scoring', { min: settings.min_rows, logged: settings.logs_since_live })}
+            {insufficient > 0 ? ` ${t('alerts.insufficient', { count: insufficient })}` : ''}
           </span>
           <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
-            {check.isPending ? 'Checking...' : 'Check now'}
+            {check.isPending ? t('alerts.checking') : t('alerts.checkNow')}
           </Button>
           <Button
             variant="primary"
@@ -372,7 +369,7 @@ function ThresholdsCard({
             onClick={() => save.mutate()}
             disabled={save.isPending}
           >
-            {save.isPending ? 'Saving...' : 'Save thresholds'}
+            {save.isPending ? t('alerts.saving') : t('alerts.save')}
           </Button>
         </div>
       </div>
@@ -381,17 +378,17 @@ function ThresholdsCard({
 }
 
 const STATUS_FILTERS = [
-  { value: '', label: 'All statuses' },
-  { value: 'open', label: 'Open' },
-  { value: 'acknowledged', label: 'Acknowledged' },
-  { value: 'resolved', label: 'Resolved' },
-];
+  { value: '', label: 'alerts.statusFilter.all' },
+  { value: 'open', label: 'alerts.statusFilter.open' },
+  { value: 'acknowledged', label: 'alerts.statusFilter.acknowledged' },
+  { value: 'resolved', label: 'alerts.statusFilter.resolved' },
+] as const;
 
-const STATUS_PILL: Record<DriftAlertStatus, { cls: string; label: string }> = {
-  open: { cls: 'pill-danger', label: 'Open' },
-  acknowledged: { cls: 'pill-warn', label: 'Acknowledged' },
-  resolved: { cls: 'pill-success', label: 'Resolved' },
-};
+const STATUS_PILL = {
+  open: { cls: 'pill-danger', label: 'alerts.statusFilter.open' },
+  acknowledged: { cls: 'pill-warn', label: 'alerts.statusFilter.acknowledged' },
+  resolved: { cls: 'pill-success', label: 'alerts.statusFilter.resolved' },
+} as const satisfies Record<DriftAlertStatus, { cls: string; label: string }>;
 
 /** Paginated alert log for one deployment, or for a whole workspace. */
 export function DriftAlertList({
@@ -401,6 +398,7 @@ export function DriftAlertList({
   deploymentId?: string;
   workspaceId?: string;
 }) {
+  const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
   const [status, setStatus] = useState('');
   const [pageRaw, setPage] = useState(0);
@@ -436,12 +434,14 @@ export function DriftAlertList({
     <Card
       header={
         <>
-          <span>Drift alerts</span>
-          <span className="text-[12px] font-normal text-ink-500">{total} total</span>
+          <span>{t('alerts.listTitle')}</span>
+          <span className="text-[12px] font-normal text-ink-500">
+            {t('alerts.total', { n: formatInteger(total) })}
+          </span>
           <Select
             className="ml-auto w-40"
-            aria-label="Filter alerts by status"
-            options={STATUS_FILTERS}
+            aria-label={t('alerts.filterAria')}
+            options={STATUS_FILTERS.map((o) => ({ value: o.value, label: t(o.label) }))}
             value={status}
             onChange={(v) => {
               setStatus(v);
@@ -461,12 +461,12 @@ export function DriftAlertList({
           {errorMessage(ack.error)}
         </p>
       )}
-      {alerts.isLoading && <p className="text-[13px] text-ink-500">Loading alerts...</p>}
+      {alerts.isLoading && <p className="text-[13px] text-ink-500">{t('alerts.loading')}</p>}
       {alerts.data && items.length === 0 && (
         <EmptyState
           icon={BellOff}
-          title={status ? 'No alerts with this status' : 'No drift alerts'}
-          description="An alert opens when a feature's PSI goes above its threshold during a drift check."
+          title={status ? t('alerts.emptyFiltered') : t('alerts.empty')}
+          description={t('alerts.emptyBody')}
         />
       )}
       {items.length > 0 && (
@@ -500,46 +500,53 @@ function AlertRow({
   acking: boolean;
   onAck: () => void;
 }) {
+  const { t } = useTranslation('monitoring');
   const pill = STATUS_PILL[alert.status];
   const shown = alert.breached_features.slice(0, 4);
   const more = alert.breached_features.length - shown.length;
-  const notified = describeNotifications(alert.notifications);
+  const notified = describeNotifications(t, alert.notifications);
   return (
     <li className="rounded-xl border border-[#ececef] p-3 dark:border-ink-800">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={pill.cls}>{pill.label}</span>
+        <span className={pill.cls}>{t(pill.label)}</span>
         {showDeployment && (
           <span className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">
             {alert.deployment_label ?? alert.deployment_id}
           </span>
         )}
         <span className="font-mono text-[12px] tabular-nums text-ink-700 dark:text-ink-200">
-          Max PSI {alert.max_psi.toFixed(3)}
+          {t('alerts.maxPsi', { value: formatFixed(alert.max_psi, 3) })}
         </span>
         <span className="text-[12px] text-ink-500">
-          {alert.occurrences === 1 ? 'Seen once' : `Seen ${alert.occurrences} times`}
+          {alert.occurrences === 1
+            ? t('alerts.seenOnce')
+            : t('alerts.seenTimes', { n: formatInteger(alert.occurrences) })}
         </span>
         {alert.status === 'open' && (
           <Button className="ml-auto" icon={Check} onClick={onAck} disabled={acking}>
-            {acking ? 'Acknowledging...' : 'Acknowledge'}
+            {acking ? t('alerts.acknowledging') : t('alerts.acknowledge')}
           </Button>
         )}
       </div>
-      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Features over threshold">
+      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t('alerts.breachedAria')}>
         {shown.map((b) => (
           <li
             key={b.feature}
             className="rounded-md bg-ink-100 px-2 py-0.5 font-mono text-[11px] text-ink-700 dark:bg-ink-800 dark:text-ink-200"
           >
-            {b.feature} {b.psi.toFixed(3)} &gt; {b.threshold}
+            {b.feature} {formatFixed(b.psi, 3)} &gt; {b.threshold}
           </li>
         ))}
-        {more > 0 && <li className="px-1 text-[11px] text-ink-500">+{more} more</li>}
+        {more > 0 && <li className="px-1 text-[11px] text-ink-500">{t('alerts.more', { n: more })}</li>}
       </ul>
       <p className="mt-2 text-[12px] text-ink-500">
-        First seen {formatDateTime(alert.first_seen_at)} · Last seen{' '}
-        {formatDateTime(alert.last_seen_at)}
-        {alert.resolved_at ? ` · Resolved ${formatDateTime(alert.resolved_at)}` : ''}
+        {t('alerts.firstSeen', {
+          first: formatDateTime(alert.first_seen_at),
+          last: formatDateTime(alert.last_seen_at),
+        })}
+        {alert.resolved_at
+          ? ` · ${t('alerts.resolvedAt', { date: formatDateTime(alert.resolved_at) })}`
+          : ''}
         {notified ? ` · ${notified}` : ''}
       </p>
     </li>

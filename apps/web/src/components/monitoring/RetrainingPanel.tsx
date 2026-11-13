@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowRight, History, Play, RotateCw, Save } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { retrainApi, schedulesApi } from '@/api/endpoints';
@@ -20,6 +21,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { Switch } from '@/components/ui/Switch';
 import { DEFAULT_PAGE_SIZE, clampPage } from '@/components/ui/paginate';
+import { formatInteger } from '@/i18n/format';
 import {
   RETRAIN_FREQUENCIES,
   formatDateTime,
@@ -28,6 +30,7 @@ import {
   frequencyOptions,
   frequencyToBody,
   frequencyValue,
+  presetOptions,
 } from './monitoring.helpers';
 
 const INPUT =
@@ -35,6 +38,7 @@ const INPUT =
 const LABEL = 'text-[12px] font-medium text-ink-600 dark:text-ink-300';
 
 export function RetrainingPanel({ deploymentId }: { deploymentId: string }) {
+  const { t } = useTranslation('monitoring');
   const settings = useQuery({
     queryKey: ['retrain-settings', deploymentId],
     queryFn: () => retrainApi.settings(deploymentId),
@@ -48,7 +52,7 @@ export function RetrainingPanel({ deploymentId }: { deploymentId: string }) {
         </p>
       )}
       {settings.isLoading && (
-        <p className="text-[13px] text-ink-500">Loading retraining settings...</p>
+        <p className="text-[13px] text-ink-500">{t('retrain.loadingSettings')}</p>
       )}
       {settings.data && (
         <ScheduleCard
@@ -69,6 +73,7 @@ function ScheduleCard({
   deploymentId: string;
   settings: RetrainSettings;
 }) {
+  const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
   const [enabled, setEnabled] = useState(settings.schedule_id ? settings.enabled : true);
   const [frequency, setFrequency] = useState(
@@ -86,9 +91,10 @@ function ScheduleCard({
   const [confirmRun, setConfirmRun] = useState(false);
 
   const metricNames = Object.keys(settings.current_metrics);
-  const autoLabel = settings.primary_metric
-    ? 'Automatic'
-    : `Automatic${settings.effective_primary_metric ? ` (${settings.effective_primary_metric})` : ''}`;
+  const autoLabel =
+    !settings.primary_metric && settings.effective_primary_metric
+      ? t('retrain.autoWith', { metric: settings.effective_primary_metric })
+      : t('retrain.auto');
   const metricOptions = [
     { value: '', label: autoLabel },
     ...metricNames.map((m) => ({ value: m, label: m })),
@@ -103,13 +109,13 @@ function ScheduleCard({
   const save = useMutation({
     mutationFn: () => {
       const raw = Number(margin.trim() || '0');
-      if (!Number.isFinite(raw) || raw < 0) throw new Error('The margin must be 0 or more.');
+      if (!Number.isFinite(raw) || raw < 0) throw new Error(t('retrain.marginInvalid'));
       if (marginType === 'relative' && raw > 100) {
-        throw new Error('A relative margin must be 100% or less.');
+        throw new Error(t('retrain.relativeTooHigh'));
       }
       const timeout = Number(timeoutHours.trim());
       if (!Number.isFinite(timeout) || timeout <= 0) {
-        throw new Error('The timeout must be a number of hours above 0.');
+        throw new Error(t('retrain.timeoutInvalid'));
       }
       return retrainApi.saveSettings(deploymentId, {
         enabled,
@@ -146,54 +152,58 @@ function ScheduleCard({
       header={
         <>
           <RotateCw className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>Scheduled retraining</span>
-          <InfoTooltip label="About scheduled retraining">
-            On each run the deployed model&apos;s pipeline is retrained on the latest version of
-            its dataset. The best new model replaces the deployed one only if it beats it on the
-            primary metric by at least the margin; error metrics such as RMSE or MAE count lower
-            as better. A promotion creates a new pipeline version, so the previous one stays
-            available under Versions for rollback. Every decision is logged below.
-          </InfoTooltip>
+          <span>{t('retrain.title')}</span>
+          <InfoTooltip label={t('retrain.aboutAria')}>{t('retrain.about')}</InfoTooltip>
         </>
       }
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
-            <Switch checked={enabled} onChange={setEnabled} aria-label="Scheduled retraining" />
-            Retrain on a schedule
+            <Switch checked={enabled} onChange={setEnabled} aria-label={t('retrain.switchAria')} />
+            {t('retrain.switch')}
           </label>
           <span className="text-[12px] text-ink-500">
             {settings.last_run_at
-              ? `Last run ${formatDateTime(settings.last_run_at)}`
-              : 'Not run yet'}
+              ? t('retrain.lastRun', { date: formatDateTime(settings.last_run_at) })
+              : t('retrain.notRun')}
           </span>
         </div>
 
         <dl className="grid gap-2 rounded-lg bg-ink-50 px-3 py-2.5 text-[12px] dark:bg-ink-800/60 sm:grid-cols-2">
           <div>
-            <dt className="text-ink-500">Deployed model</dt>
+            <dt className="text-ink-500">{t('retrain.deployedModel')}</dt>
             <dd className="font-medium text-ink-900 dark:text-ink-50">
               {settings.current_pipeline
-                ? `${settings.current_pipeline.name} v${settings.current_pipeline.version}`
+                ? t('retrain.pipelineVersion', {
+                    name: settings.current_pipeline.name,
+                    version: settings.current_pipeline.version,
+                  })
                 : '-'}
             </dd>
           </div>
           <div>
-            <dt className="text-ink-500">Retrains with</dt>
+            <dt className="text-ink-500">{t('retrain.retrainsWith')}</dt>
             <dd className="font-medium text-ink-900 dark:text-ink-50">
-              {recipe ? `${recipe.name} v${recipe.version}` : '-'}
-              {dataset ? ` on dataset version ${dataset.version}` : ''}
+              {recipe
+                ? dataset
+                  ? t('retrain.onDataset', {
+                      name: recipe.name,
+                      version: recipe.version,
+                      dataset: dataset.version,
+                    })
+                  : t('retrain.pipelineVersion', { name: recipe.name, version: recipe.version })
+                : '-'}
             </dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-ink-500">Current metrics</dt>
+            <dt className="text-ink-500">{t('retrain.currentMetrics')}</dt>
             <dd className="font-mono tabular-nums text-ink-800 dark:text-ink-100">
               {metricNames.length
                 ? metricNames
                     .map((m) => `${m} ${formatMetric(settings.current_metrics[m])}`)
                     .join(' · ')
-                : 'None recorded'}
+                : t('retrain.noneRecorded')}
             </dd>
           </div>
         </dl>
@@ -211,55 +221,60 @@ function ScheduleCard({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={LABEL}>
-            Frequency
+            {t('retrain.frequency')}
             <Select
               className="mt-1"
-              aria-label="Retrain frequency"
-              options={frequencyOptions(RETRAIN_FREQUENCIES, settings.interval_seconds, settings.cron)}
+              aria-label={t('retrain.frequencyAria')}
+              options={frequencyOptions(
+                t,
+                presetOptions(t, RETRAIN_FREQUENCIES),
+                settings.interval_seconds,
+                settings.cron,
+              )}
               value={frequency}
               onChange={setFrequency}
               disabled={!enabled}
             />
           </label>
           <label className={LABEL}>
-            Primary metric
+            {t('retrain.primaryMetric')}
             <Select
               className="mt-1"
-              aria-label="Primary metric"
+              aria-label={t('retrain.primaryMetric')}
               options={metricOptions}
               value={metric}
               onChange={setMetric}
             />
           </label>
           <label className={LABEL}>
-            Required improvement
+            {t('retrain.improvement')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
-              aria-label="Required improvement"
+              aria-label={t('retrain.improvement')}
               value={margin}
               onChange={(e) => setMargin(e.target.value)}
             />
           </label>
           <label className={LABEL}>
-            Margin type
+            {t('retrain.marginType')}
             <Select
               className="mt-1"
-              aria-label="Margin type"
+              aria-label={t('retrain.marginType')}
               options={[
-                { value: 'absolute', label: 'Absolute (metric units)' },
-                { value: 'relative', label: 'Relative (% of current)' },
+                { value: 'absolute', label: t('retrain.marginAbsolute') },
+                { value: 'relative', label: t('retrain.marginRelative') },
               ]}
               value={marginType}
               onChange={(v) => setMarginType(v as 'absolute' | 'relative')}
             />
           </label>
           <label className={LABEL}>
-            Give up after (hours)
+            {t('retrain.timeout')}
             <input
               className={`mt-1 ${INPUT}`}
               inputMode="decimal"
-              aria-label="Retrain timeout in hours"
+              aria-label={t('retrain.timeoutAria')}
               value={timeoutHours}
               onChange={(e) => setTimeoutHours(e.target.value)}
             />
@@ -268,7 +283,7 @@ function ScheduleCard({
 
         {settings.last_status === 'error' && settings.last_error && (
           <p className="text-[12px] text-danger-600 dark:text-danger-500">
-            Last run error: {settings.last_error}
+            {t('retrain.lastError', { error: settings.last_error })}
           </p>
         )}
         {formError && (
@@ -282,9 +297,9 @@ function ScheduleCard({
             icon={Play}
             onClick={() => setConfirmRun(true)}
             disabled={!canRun}
-            title={canRun ? undefined : 'Save an enabled schedule without problems first'}
+            title={canRun ? undefined : t('retrain.runNowDisabled')}
           >
-            Run now
+            {t('retrain.runNow')}
           </Button>
           <Button
             variant="primary"
@@ -292,7 +307,7 @@ function ScheduleCard({
             onClick={() => save.mutate()}
             disabled={save.isPending}
           >
-            {save.isPending ? 'Saving...' : 'Save schedule'}
+            {save.isPending ? t('retrain.saving') : t('retrain.save')}
           </Button>
         </div>
       </div>
@@ -300,25 +315,24 @@ function ScheduleCard({
       <Dialog
         open={confirmRun}
         onClose={() => setConfirmRun(false)}
-        title="Retrain now"
+        title={t('retrain.confirmTitle')}
         size="sm"
         footer={
           <>
-            <Button onClick={() => setConfirmRun(false)}>Cancel</Button>
+            <Button onClick={() => setConfirmRun(false)}>{t('actions.cancel', { ns: 'common' })}</Button>
             <Button
               variant="primary"
               icon={Play}
               onClick={() => runNow.mutate()}
               disabled={runNow.isPending}
             >
-              {runNow.isPending ? 'Starting...' : 'Start retrain'}
+              {runNow.isPending ? t('retrain.starting') : t('retrain.start')}
             </Button>
           </>
         }
       >
         <p className="text-[13px] text-ink-700 dark:text-ink-200">
-          This trains a new model now. It replaces the deployed model only if it beats it by the
-          configured margin; the decision appears in the log below.
+          {t('retrain.confirmBody')}
         </p>
         {runNow.error && (
           <p role="alert" className="mt-2 text-[12px] text-danger-600 dark:text-danger-500">
@@ -330,16 +344,17 @@ function ScheduleCard({
   );
 }
 
-const DECISION_PILL: Record<RetrainDecisionStatus, { cls: string; label: string }> = {
-  pending: { cls: 'pill-accent', label: 'Training' },
-  deciding: { cls: 'pill-accent', label: 'Deciding' },
-  promoted: { cls: 'pill-success', label: 'Promoted' },
-  kept: { cls: 'pill-neutral', label: 'Kept current' },
-  failed: { cls: 'pill-danger', label: 'Failed' },
-  skipped: { cls: 'pill-neutral', label: 'Skipped' },
-};
+const DECISION_PILL = {
+  pending: { cls: 'pill-accent', label: 'retrain.decision.pending' },
+  deciding: { cls: 'pill-accent', label: 'retrain.decision.deciding' },
+  promoted: { cls: 'pill-success', label: 'retrain.decision.promoted' },
+  kept: { cls: 'pill-neutral', label: 'retrain.decision.kept' },
+  failed: { cls: 'pill-danger', label: 'retrain.decision.failed' },
+  skipped: { cls: 'pill-neutral', label: 'retrain.decision.skipped' },
+} as const satisfies Record<RetrainDecisionStatus, { cls: string; label: string }>;
 
 function DecisionLog({ deploymentId }: { deploymentId: string }) {
+  const { t } = useTranslation('monitoring');
   const [pageRaw, setPage] = useState(0);
   const decisions = useQuery({
     queryKey: ['retrain-decisions', deploymentId, pageRaw],
@@ -366,8 +381,10 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
     <Card
       header={
         <>
-          <span>Decision log</span>
-          <span className="text-[12px] font-normal text-ink-500">{total} total</span>
+          <span>{t('retrain.logTitle')}</span>
+          <span className="text-[12px] font-normal text-ink-500">
+            {t('retrain.total', { n: formatInteger(total) })}
+          </span>
         </>
       }
     >
@@ -376,12 +393,12 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
           {errorMessage(decisions.error)}
         </p>
       )}
-      {decisions.isLoading && <p className="text-[13px] text-ink-500">Loading decisions...</p>}
+      {decisions.isLoading && <p className="text-[13px] text-ink-500">{t('retrain.loadingDecisions')}</p>}
       {decisions.data && items.length === 0 && (
         <EmptyState
           icon={History}
-          title="No retrains yet"
-          description="Each scheduled retrain records whether the new model was promoted, and why."
+          title={t('retrain.emptyTitle')}
+          description={t('retrain.emptyBody')}
         />
       )}
       {items.length > 0 && (
@@ -399,19 +416,20 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
 }
 
 function DecisionRow({ decision: d }: { decision: RetrainDecision }) {
+  const { t } = useTranslation('monitoring');
   const pill = DECISION_PILL[d.status];
   const hasNumbers = d.primary_metric && (d.current_value != null || d.candidate_value != null);
   return (
     <li className="rounded-xl border border-[#ececef] p-3 dark:border-ink-800">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={pill.cls}>{pill.label}</span>
+        <span className={pill.cls}>{t(pill.label)}</span>
         <span className="text-[12px] text-ink-500">{formatDateTime(d.created_at)}</span>
         {d.run_id && (
           <Link
             to={`/runs/${d.run_id}`}
             className="ml-auto text-[12px] text-accent-700 hover:underline dark:text-accent-400"
           >
-            View run
+            {t('retrain.viewRun')}
           </Link>
         )}
       </div>
@@ -419,21 +437,25 @@ function DecisionRow({ decision: d }: { decision: RetrainDecision }) {
         <p className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[12px] tabular-nums text-ink-800 dark:text-ink-100">
           <span>{d.primary_metric}</span>
           <span>{formatMetric(d.current_value)}</span>
-          <ArrowRight className="h-3.5 w-3.5 text-ink-400" aria-label="candidate" />
+          <ArrowRight className="h-3.5 w-3.5 text-ink-400" aria-label={t('retrain.candidateAria')} />
           <span>{formatMetric(d.candidate_value)}</span>
           {d.candidate_model_id && (
             <span className="font-sans text-ink-500">({d.candidate_model_id})</span>
           )}
           <span className="font-sans text-ink-500">
-            {d.higher_is_better === false ? 'lower is better' : 'higher is better'} · margin{' '}
-            {formatMargin(d.margin, d.margin_type)}
+            {t(d.higher_is_better === false ? 'retrain.lowerBetter' : 'retrain.higherBetter', {
+              margin: formatMargin(d.margin, d.margin_type),
+            })}
           </span>
         </p>
       )}
       {d.new_pipeline && d.previous_pipeline && (
         <p className="mt-1 text-[12px] text-ink-600 dark:text-ink-300">
-          {d.previous_pipeline.name} v{d.previous_pipeline.version} replaced by v
-          {d.new_pipeline.version}
+          {t('retrain.replaced', {
+            name: d.previous_pipeline.name,
+            from: d.previous_pipeline.version,
+            to: d.new_pipeline.version,
+          })}
         </p>
       )}
       {d.reason && <p className="mt-1 text-[12px] text-ink-600 dark:text-ink-300">{d.reason}</p>}
