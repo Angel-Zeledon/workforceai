@@ -19,6 +19,7 @@ import { errorMessage } from '@/api/client';
 import type { ProjectMember, ProjectRole } from '@/api/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
+import { projectAccessQuery } from '@/hooks/useProjectAccess';
 
 export interface ProjectMembersSectionProps {
   workspaceId: string;
@@ -50,11 +51,7 @@ function defaultLabel(t: TFunction<'workspaces'>, role: ProjectRole | null): str
 export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembersSectionProps) {
   const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
-  const access = useQuery({
-    queryKey: ['project-access', projectId],
-    queryFn: () => projectMembersApi.access(projectId),
-    enabled: !!projectId,
-  });
+  const access = useQuery(projectAccessQuery(projectId));
   const members = useQuery({
     queryKey: ['project-members', projectId],
     queryFn: () => projectMembersApi.list(projectId),

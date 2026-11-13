@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Markdown } from '@/components/Markdown';
 import { commentsKey, mentionQuery } from '@/components/comments.helpers';
 import { formatDate, formatDateTime } from '@/i18n/format';
+import { projectAccessQuery } from '@/hooks/useProjectAccess';
 
 export interface CommentsPanelProps {
   target: CommentTargetType;
@@ -56,11 +57,7 @@ export function CommentsPanel({ target, targetId, projectId, className = '' }: C
     queryFn: () => commentsApi.list(target, targetId),
     enabled: !!targetId,
   });
-  const access = useQuery({
-    queryKey: ['project-access', projectId],
-    queryFn: () => projectMembersApi.access(projectId!),
-    enabled: !!projectId,
-  });
+  const access = useQuery(projectAccessQuery(projectId));
   const members = useQuery({
     queryKey: ['project-members', projectId],
     queryFn: () => projectMembersApi.list(projectId!),
