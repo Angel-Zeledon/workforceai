@@ -200,7 +200,10 @@ def _target_config(c: Connection, table: str | None, query: str | None) -> dict[
     else:
         tbl = str(table)
         if "." in tbl:
-            config["schema"], config["table"] = tbl.split(".", 1)
+            # BigQuery lists tables as ``dataset.table`` and its driver reads
+            # ``dataset``, so a connection without a default dataset still works.
+            prefix_key = "dataset" if c.kind == "bigquery" else "schema"
+            config[prefix_key], config["table"] = tbl.split(".", 1)
         else:
             config["table"] = tbl
     return config

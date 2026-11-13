@@ -569,3 +569,106 @@ def test_analysis_run_once_checks_the_data_source_workspace(
     )
     assert r.status_code == 403
     assert called == []
+
+
+# ---------------------------------------------------------------- BigQuery (mocked client)
+
+
+class _BqTable:
+    def __init__(self, ref: str):
+        self.ref = ref
+        self.table_type = "TABLE"
+        self.num_rows = 7
+        self.num_bytes = 50 * 2**30  # far above sql_bigquery_max_bytes_billed
+
+
+class _BqRows:
+    def to_dataframe(self, **_kw):
+        import pandas as pd
+
+        return pd.DataFrame({"a": [1, 2]})
+
+
+class _BqClient:
+    """Fake BigQuery client: tables are read with list_rows; any SQL job fails."""
+
+    def __init__(self) -> None:
+        self.got_tables: list[str] = []
+
+    def get_table(self, ref, timeout=None):  # noqa: ARG002
+        self.got_tables.append(ref)
+        return _BqTable(ref)
+
+    def list_rows(self, table, max_results=None, timeout=None):  # noqa: ARG002
+        return _BqRows()
+
+    def query(self, *_a, **_kw):
+        raise AssertionError("a table preview must not run SQL")
+
+
+def _bigquery_conn(client: TestClient, monkeypatch, config: dict):
+    from pycaret_server.datasources import bigquery_driver
+
+    fake = _BqClient()
+    monkeypatch.setattr(bigquery_driver, "_client", lambda config, secret: fake)
+    monkeypatch.setattr(bigquery_driver, "_table_reference", lambda p, d, t: f"{p}.{d}.{t}")
+    headers = _auth(_bootstrap(client))
+    ws_id = _workspace_id(client, headers)
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections",
+        headers=headers,
+        json={"name": "bq", "kind": "bigquery", "config": config},
+    )
+    assert r.status_code in (200, 201), r.text
+    return headers, ws_id, r.json()["id"], fake
+
+
+def test_bigquery_table_pick_works_without_a_default_dataset(
+    client: TestClient, monkeypatch
+) -> None:
+    headers, ws_id, cid, fake = _bigquery_conn(client, monkeypatch, {"project_id": "proj"})
+
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview",
+        headers=headers,
+        json={"table": "ds2.events", "limit": 5},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["row_count"] == 7
+    assert fake.got_tables == ["proj.ds2.events"]
+
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/data-sources/from-connection",
+        headers=headers,
+        json={"connection_id": cid, "table": "ds2.events"},
+    )
+    assert r.status_code == 201, r.text
+    cfg = r.json()["config"]
+    assert cfg["dataset"] == "ds2" and cfg["table"] == "events" and "schema" not in cfg
+
+    r = client.post(f"/api/v1/data-sources/{r.json()['id']}/refresh", headers=headers)
+    assert r.status_code == 201, r.text
+    assert fake.got_tables[-1] == "proj.ds2.events"
+
+
+@pytest.mark.parametrize(
+    ("table", "expected"),
+    [
+        ("ds.t`; DROP TABLE x", "BigQuery table name"),
+        ("bad-ds.events", "BigQuery dataset name"),
+        ("events", "needs a dataset"),
+    ],
+)
+def test_bigquery_invalid_names_get_a_clear_422(
+    client: TestClient, monkeypatch, table: str, expected: str
+) -> None:
+    headers, ws_id, cid, fake = _bigquery_conn(client, monkeypatch, {"project_id": "proj"})
+    r = client.post(
+        f"/api/v1/workspaces/{ws_id}/connections/{cid}/preview",
+        headers=headers,
+        json={"table": table},
+    )
+    assert r.status_code == 422, r.text
+    assert expected in r.json()["detail"]
+    assert "server log" not in r.text
+    assert fake.got_tables == []  # rejected before any BigQuery call
