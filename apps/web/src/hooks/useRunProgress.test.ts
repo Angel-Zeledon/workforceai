@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeProgress, type ProgressTrial } from './useRunProgress';
+import { computeProgress, trialsRefetchInterval, type ProgressTrial } from './useRunProgress';
 
 const t = (
   model_id: string,
@@ -42,7 +42,16 @@ describe('computeProgress', () => {
       [t('dummy', 'running', null, true), t('lr', 'succeeded', 2000), t('rf', 'running'), t('knn', 'queued')],
       'running',
     );
-    expect(p.etaMs).toBe(6000);
+    // mean 2000 * 2 user remaining (rf, knn) / 1 user running
+    expect(p.etaMs).toBe(4000);
+  });
+
+  it('ignores a queued baseline in the ETA numerator', () => {
+    const p = computeProgress(
+      [t('dummy', 'queued', null, true), t('lr', 'succeeded', 1000), t('rf', 'running')],
+      'running',
+    );
+    expect(p.etaMs).toBe(1000);
   });
 
   it('flags baseline-only running', () => {
@@ -50,5 +59,15 @@ describe('computeProgress', () => {
     expect(p.baselineRunning).toBe(true);
     expect(p.runningModel).toBeNull();
     expect(p.algoIndex).toBe(1);
+  });
+});
+
+describe('trialsRefetchInterval', () => {
+  it('keeps polling while the run is pending, even if every trial is terminal', () => {
+    expect(trialsRefetchInterval(false)).toBe(1500);
+  });
+
+  it('stops once the run is terminal, even with a stale running trial', () => {
+    expect(trialsRefetchInterval(true)).toBe(false);
   });
 });

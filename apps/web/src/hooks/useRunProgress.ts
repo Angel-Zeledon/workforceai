@@ -7,6 +7,7 @@
  * non-baseline trial has finished.
  */
 
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { runsApi } from '@/api/endpoints';
 import type { RunStatus } from '@/api/types';
@@ -49,7 +50,9 @@ export function computeProgress(
   const finished = trials.filter((t) => TERMINAL.has(t.status)).length;
   const failed = trials.filter((t) => t.status === 'failed').length;
   const running = trials.filter((t) => t.status === 'running');
-  const remaining = trials.filter(
+  // User algorithms only: the baseline is excluded from both the numerator
+  // and the divisor so a queued/running baseline cannot inflate the ETA.
+  const remaining = user.filter(
     (t) => t.status === 'queued' || t.status === 'running',
   ).length;
   const runningUser = running.find((t) => !t.is_baseline);
@@ -83,6 +86,16 @@ export function isRunPending(status: RunStatus | undefined): boolean {
   return status === 'queued' || status === 'running';
 }
 
+/**
+ * Trials poll interval. The run row is the source of truth: keep polling
+ * while it is pending (trials may be created lazily, so an all-terminal list
+ * is not proof of completion) and stop once it is terminal (a stale
+ * "running" trial under a finished run must not poll forever).
+ */
+export function trialsRefetchInterval(runTerminal: boolean): number | false {
+  return runTerminal ? false : 1500;
+}
+
 export function useRunProgress(runId: string) {
   const run = useQuery({
     queryKey: ['runs', runId],
@@ -97,14 +110,16 @@ export function useRunProgress(runId: string) {
     queryKey: ['runs', runId, 'trials', 'progress'],
     queryFn: () => runsApi.trials(runId),
     enabled: !!runId,
-    refetchInterval: (q) => {
-      const items = q.state.data?.items ?? [];
-      if (items.length === 0) return terminal ? false : 1500;
-      return items.some((t) => t.status === 'queued' || t.status === 'running')
-        ? 1500
-        : false;
-    },
+    refetchInterval: () => trialsRefetchInterval(terminal),
   });
+  // One final trials fetch when the run turns terminal, so the last trial
+  // statuses written just before the run finished are not missed.
+  const wasTerminal = useRef(terminal);
+  const refetchTrials = trials.refetch;
+  useEffect(() => {
+    if (terminal && !wasTerminal.current) void refetchTrials();
+    wasTerminal.current = terminal;
+  }, [terminal, refetchTrials]);
   const progress = computeProgress(
     (trials.data?.items ?? []) as ProgressTrial[],
     run.data?.status ?? null,
