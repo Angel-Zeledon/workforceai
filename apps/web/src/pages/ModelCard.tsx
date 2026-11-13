@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 import { plotsApi, runsApi } from '../api/endpoints';
 import { errorMessage } from '../api/client';
@@ -25,6 +26,8 @@ import { PlotlyFigure } from '../components/PlotlyFigure';
 import { Dialog } from '../components/Dialog';
 import type { PlotEnvelope, PlotRegistry } from '../api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { formatFixed, formatInteger } from '@/i18n/format';
+import { plotTitleKey } from './plotTitles';
 
 type Tab = 'diagnostics' | 'explainability' | 'curves' | 'raw';
 
@@ -61,35 +64,6 @@ const TAB_DISPATCH: Record<string, Record<Tab, string[]>> = {
   },
 };
 
-const PLOT_TITLES: Record<string, string> = {
-  confusion_matrix: 'Confusion matrix',
-  roc_curve: 'ROC curve',
-  pr_curve: 'Precision–Recall',
-  calibration_curve: 'Calibration',
-  threshold_curve: 'Threshold sweep',
-  lift_curve: 'Lift',
-  gain_curve: 'Gain',
-  class_distribution: 'Class distribution',
-  feature_importance: 'Feature importance',
-  permutation_importance: 'Permutation importance',
-  residuals: 'Residuals vs. predicted',
-  residuals_distribution: 'Residuals distribution',
-  prediction_error: 'Predicted vs. actual',
-  learning_curve: 'Learning curve',
-  cluster_distribution: 'Cluster sizes',
-  elbow_curve: 'Elbow curve',
-  silhouette_curve: 'Silhouette score',
-  silhouette_plot: 'Silhouette per cluster',
-  embedding_2d: '2-D embedding',
-  score_distribution: 'Anomaly score distribution',
-  anomaly_map: 'Anomaly map',
-  forecast: 'Forecast vs. actual',
-  decomposition: 'Decomposition',
-  acf: 'Autocorrelation',
-  pacf: 'Partial autocorrelation',
-  residual_diagnostics: 'Residual diagnostics',
-};
-
 function isNoPipelineError(err: unknown): boolean {
   const msg = errorMessage(err).toLowerCase();
   return (
@@ -102,6 +76,8 @@ function isNoPipelineError(err: unknown): boolean {
 // ─── Plot card ────────────────────────────────────────────────────
 
 function PlotCard({ runId, kind }: { runId: string; kind: string }) {
+  const { t } = useTranslation('runs');
+  const titleKey = plotTitleKey(kind);
   const q = useQuery<PlotEnvelope, Error>({
     queryKey: ['runs', runId, 'plots', kind],
     queryFn: () => plotsApi.forRun(runId, kind),
@@ -116,7 +92,7 @@ function PlotCard({ runId, kind }: { runId: string; kind: string }) {
       loading={q.isLoading}
       error={q.error ?? undefined}
       onRetry={() => q.refetch()}
-      title={PLOT_TITLES[kind] ?? kind}
+      title={titleKey ? t(titleKey) : kind}
     />
   );
 }
@@ -124,6 +100,7 @@ function PlotCard({ runId, kind }: { runId: string; kind: string }) {
 // ─── KPI strip ────────────────────────────────────────────────────
 
 function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
+  const { t } = useTranslation('runs');
   const tiles = useMemo<Array<{ label: string; value: string }>>(() => {
     const arr: unknown[] = Array.isArray(leaderboard) ? leaderboard : [];
     // The baseline (dummy model) row can sort first; it is a reference
@@ -137,7 +114,7 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
     for (const [k, v] of Object.entries(top)) {
       if (k === 'Model') continue;
       if (typeof v === 'number') {
-        out.push({ label: k, value: Number.isInteger(v) ? String(v) : v.toFixed(4) });
+        out.push({ label: k, value: Number.isInteger(v) ? formatInteger(v) : formatFixed(v, 4) });
       }
       if (out.length >= 6) break;
     }
@@ -147,7 +124,7 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
   if (tiles.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 bg-white dark:bg-ink-900 px-4 py-3 text-sm text-ink-500">
-        No metric summary yet — promote the run or finish training to populate.
+        {t('modelCard.kpiEmpty')}
       </div>
     );
   }
@@ -157,13 +134,13 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
       className="grid gap-px rounded-xl overflow-hidden bg-ink-200 dark:bg-ink-800 border border-ink-200 dark:border-ink-800"
       style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
     >
-      {tiles.map((t) => (
-        <div key={t.label} className="bg-white dark:bg-ink-900 px-4 py-3">
+      {tiles.map((tile) => (
+        <div key={tile.label} className="bg-white dark:bg-ink-900 px-4 py-3">
           <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
-            {t.label}
+            {tile.label}
           </div>
           <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
-            {t.value}
+            {tile.value}
           </div>
         </div>
       ))}
@@ -184,6 +161,7 @@ function PromoteDialog({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { t } = useTranslation('runs');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -210,8 +188,8 @@ function PromoteDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Promote this run"
-      description="Save the trained pipeline into the workspace's pipeline registry. After promotion you can render diagnostics, deploy, and serve predictions."
+      title={t('modelCard.promoteTitle')}
+      description={t('modelCard.promoteDescription')}
     >
       <form
         onSubmit={(e) => {
@@ -222,21 +200,21 @@ function PromoteDialog({
       >
         <div>
           <label className="field" htmlFor="promote-name">
-            Pipeline name <span className="text-ink-400 font-normal">*</span>
+            {t('modelCard.pipelineName')} <span className="text-ink-400 font-normal">*</span>
           </label>
           <input
             id="promote-name"
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. juice-baseline"
+            placeholder={t('modelCard.pipelineNamePlaceholder')}
             autoFocus
             required
           />
         </div>
         <div>
           <label className="field" htmlFor="promote-desc">
-            Description
+            {t('fields.description', { ns: 'common' })}
           </label>
           <textarea
             id="promote-desc"
@@ -244,20 +222,20 @@ function PromoteDialog({
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Notes about this version, optional."
+            placeholder={t('modelCard.descriptionPlaceholder')}
           />
         </div>
         {promote.error && <p className="error">{errorMessage(promote.error)}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="submit"
             className="btn-primary"
             disabled={promote.isPending || !name.trim()}
           >
-            {promote.isPending ? 'Promoting…' : 'Promote run'}
+            {promote.isPending ? t('modelCard.promoting') : t('modelCard.promoteSubmit')}
           </button>
         </div>
       </form>
@@ -274,6 +252,7 @@ function NoPipelineEmptyState({
   onPromote: () => void;
   runId: string;
 }) {
+  const { t } = useTranslation('runs');
   return (
     <div className="rounded-xl bg-white dark:bg-ink-900 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-14 text-center">
       <div className="mx-auto h-12 w-12 rounded-xl bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center mb-4">
@@ -283,19 +262,15 @@ function NoPipelineEmptyState({
         </svg>
       </div>
       <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-        This run hasn't been promoted yet
+        {t('modelCard.notPromotedTitle')}
       </h3>
-      <p className="mt-2 text-sm text-ink-500 max-w-xl mx-auto">
-        The Model Card needs a saved pipeline. Promoting registers the fitted
-        model into the workspace's pipeline registry — required for rendering
-        diagnostics, deploying, and serving predictions.
-      </p>
+      <p className="mt-2 text-sm text-ink-500 max-w-xl mx-auto">{t('modelCard.notPromotedBody')}</p>
       <div className="mt-6 flex items-center justify-center gap-2">
         <button type="button" onClick={onPromote} className="btn-primary">
-          Promote this run
+          {t('modelCard.promoteTitle')}
         </button>
         <Link to={`/runs/${runId}`} className="btn-ghost">
-          Back to run
+          {t('modelCard.backToRun')}
         </Link>
       </div>
     </div>
@@ -305,6 +280,7 @@ function NoPipelineEmptyState({
 // ─── Main page ────────────────────────────────────────────────────
 
 export function ModelCard() {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const { runId = '' } = useParams<{ runId: string }>();
   const [tab, setTab] = useState<Tab>('diagnostics');
@@ -350,15 +326,15 @@ export function ModelCard() {
     if (!supported) return [];
     return (
       [
-        { key: 'diagnostics' as const, label: 'Diagnostics' },
-        { key: 'explainability' as const, label: 'Explainability' },
-        { key: 'curves' as const, label: 'Curves' },
-        { key: 'raw' as const, label: 'Raw' },
+        { key: 'diagnostics' as const, label: t('plotCategories.diagnostics') },
+        { key: 'explainability' as const, label: t('plotCategories.explainability') },
+        { key: 'curves' as const, label: t('plotCategories.curves') },
+        { key: 'raw' as const, label: t('plotCategories.raw') },
       ]
     )
       .filter(({ key }) => supported[key].length > 0)
       .map(({ key, label }) => ({ key, label, kinds: supported[key] }));
-  }, [supported]);
+  }, [supported, t]);
 
   const activeKinds = supported?.[tab] ?? [];
 
@@ -390,13 +366,17 @@ export function ModelCard() {
     <div className="space-y-8">
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
-        title="Model card"
-        subtitle={run.data?.status === 'succeeded' ? `Diagnostics for the model produced by run ${runId.slice(0, 8)}.` : 'Awaiting run completion…'}
+        title={t('modelCard.title')}
+        subtitle={
+          run.data?.status === 'succeeded'
+            ? t('modelCard.subtitle', { id: runId.slice(0, 8) })
+            : t('forecastWorkbench.awaiting')
+        }
         actions={
           <>
             {!needsPromotion && (
               <Link to={`/runs/${runId}`} className="btn-secondary shrink-0">
-                Back to run
+                {t('modelCard.backToRun')}
               </Link>
             )}
           </>
@@ -406,17 +386,17 @@ export function ModelCard() {
           <BackButton />
           <nav className="text-xs text-ink-500">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
-                Workspaces
+                {t('items.workspaces', { ns: 'nav' })}
               </Link>
               <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
               <Link
                 to={`/runs/${runId}`}
                 className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
               >
-                Run {runId.slice(0, 8)}…
+                {t('forecastWorkbench.runCrumb', { id: runId.slice(0, 8) })}
               </Link>
               <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <span className="text-ink-700 dark:text-ink-300">Model card</span>
+              <span className="text-ink-700 dark:text-ink-300">{t('modelCard.title')}</span>
             </nav>
           </>
         }
@@ -465,8 +445,8 @@ export function ModelCard() {
       ) : (
         <div className="card text-sm text-ink-500">
           {!taskKey
-            ? 'Loading run details…'
-            : `No diagnostic plots available yet for task type "${taskKey}".`}
+            ? t('modelCard.loadingRun')
+            : t('modelCard.noPlots', { task: taskKey })}
         </div>
       )}
 

@@ -16,9 +16,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatFixed } from '@/i18n/format';
 
 // ─── Tune ────────────────────────────────────────────────────────
 
@@ -44,6 +46,7 @@ export function TuneDialog({
   modelLabel: string;
   task: string | null | undefined;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [nIter, setNIter] = useState(10);
   const [optimize, setOptimize] = useState<string>('');
@@ -75,8 +78,8 @@ export function TuneDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Tune ${modelLabel}`}
-      description="Random-search the estimator's hyperparameter space, keeping the run's CV settings. The tuned candidate lands as a new row in this run's trials table."
+      title={t('trialActions.tuneTitle', { model: modelLabel })}
+      description={t('trialActions.tuneDescription')}
     >
       <form
         className="space-y-4"
@@ -88,7 +91,7 @@ export function TuneDialog({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs text-ink-500 mb-1">
-              Search iterations
+              {t('trialActions.iterations')}
             </label>
             <input
               type="number"
@@ -99,19 +102,19 @@ export function TuneDialog({
               onChange={(e) => setNIter(Math.max(1, Number(e.target.value) || 1))}
             />
             <p className="text-[11px] text-ink-500 mt-1">
-              More iterations = better hyperparams, slower run.
+              {t('trialActions.iterationsHint')}
             </p>
           </div>
           <div>
             <label className="block text-xs text-ink-500 mb-1">
-              Optimize metric
+              {t('trialActions.optimize')}
             </label>
             <select
               className="input"
               value={optimize}
               onChange={(e) => setOptimize(e.target.value)}
             >
-              <option value="">— engine default —</option>
+              <option value="">{t('trialActions.engineDefault')}</option>
               {metricChoices.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -119,7 +122,7 @@ export function TuneDialog({
               ))}
             </select>
             <p className="text-[11px] text-ink-500 mt-1">
-              Drives the CV scoring during search.
+              {t('trialActions.optimizeHint')}
             </p>
           </div>
         </div>
@@ -129,7 +132,7 @@ export function TuneDialog({
         <DialogFooter
           onClose={onClose}
           submitting={mut.isPending}
-          submitLabel="Start tuning"
+          submitLabel={t('trialActions.tuneSubmit')}
         />
       </form>
     </Dialog>
@@ -153,6 +156,7 @@ export function EnsembleDialog({
   trialId: string;
   modelLabel: string;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [method, setMethod] = useState<'Bagging' | 'Boosting'>('Bagging');
   const [n, setN] = useState(10);
@@ -170,8 +174,8 @@ export function EnsembleDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Ensemble ${modelLabel}`}
-      description="Wrap the estimator in Bagging or Boosting. Result lands as a new trial in this run."
+      title={t('trialActions.ensembleTitle', { model: modelLabel })}
+      description={t('trialActions.ensembleDescription')}
     >
       <form
         className="space-y-4"
@@ -182,7 +186,7 @@ export function EnsembleDialog({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-ink-500 mb-1">Method</label>
+            <label className="block text-xs text-ink-500 mb-1">{t('trialActions.method')}</label>
             <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
               {(['Bagging', 'Boosting'] as const).map((m) => (
                 <button
@@ -195,13 +199,11 @@ export function EnsembleDialog({
                       : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
                   }`}
                 >
-                  {m}
+                  {t(`trialActions.methods.${m}`)}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-ink-500 mt-1">
-              Bagging reduces variance, Boosting reduces bias.
-            </p>
+            <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.methodHint')}</p>
           </div>
           <div>
             <label className="block text-xs text-ink-500 mb-1">
@@ -216,7 +218,7 @@ export function EnsembleDialog({
               onChange={(e) => setN(Math.max(2, Number(e.target.value) || 2))}
             />
             <p className="text-[11px] text-ink-500 mt-1">
-              Number of base estimators in the ensemble.
+              {t('trialActions.estimatorsHint')}
             </p>
           </div>
         </div>
@@ -226,7 +228,7 @@ export function EnsembleDialog({
         <DialogFooter
           onClose={onClose}
           submitting={mut.isPending}
-          submitLabel={`Start ${method.toLowerCase()}`}
+          submitLabel={t(`trialActions.start${method}`)}
         />
       </form>
     </Dialog>
@@ -261,62 +263,56 @@ function SourcePicker({
   primaryMetric: string | null;
   nameOf: (id: string) => string;
 }) {
+  const { t } = useTranslation('runs');
   if (trials.length === 0) {
     return (
-      <p className="text-sm text-ink-500 px-2 py-6 text-center">
-        No trials with stored pipelines yet — can't blend / stack without
-        the base models on disk.
-      </p>
+      <p className="text-sm text-ink-500 px-2 py-6 text-center">{t('trialActions.noSources')}</p>
     );
   }
   return (
     <div className="rounded-md border border-ink-200 dark:border-ink-800 overflow-hidden">
       <div className="px-3 py-2 text-[11px] uppercase tracking-wide text-ink-500 border-b border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/40 flex items-center justify-between">
-        <span>Pick trials to combine (at least 2)</span>
-        <span className="tabular-nums">{selected.size} selected</span>
+        <span>{t('trialActions.pickSources')}</span>
+        <span className="tabular-nums">{t('trialActions.selectedCount', { count: selected.size })}</span>
       </div>
       <ul className="max-h-72 overflow-y-auto divide-y divide-ink-200 dark:divide-ink-800">
-        {trials.map((t) => {
-          const disabled = t.has_artifact === false;
-          const checked = selected.has(t.id);
+        {trials.map((trial) => {
+          const disabled = trial.has_artifact === false;
+          const checked = selected.has(trial.id);
           const primary =
-            primaryMetric && typeof t.metrics[primaryMetric] === 'number'
-              ? (t.metrics[primaryMetric] as number).toFixed(4)
+            primaryMetric && typeof trial.metrics[primaryMetric] === 'number'
+              ? formatFixed(trial.metrics[primaryMetric] as number, 4)
               : null;
           return (
-            <li key={t.id}>
+            <li key={trial.id}>
               <label
                 className={`flex items-center gap-3 px-3 py-2 text-sm cursor-pointer ${
                   checked
                     ? 'bg-accent-50/60 dark:bg-accent-500/10'
                     : 'hover:bg-ink-50 dark:hover:bg-ink-950/40'
                 } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title={
-                  disabled
-                    ? 'No stored pipeline — cannot use as a source'
-                    : undefined
-                }
+                title={disabled ? t('trialActions.noPipeline') : undefined}
               >
                 <input
                   type="checkbox"
                   className="accent-accent-500"
                   checked={checked}
                   disabled={disabled}
-                  onChange={() => onToggle(t.id)}
+                  onChange={() => onToggle(trial.id)}
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium text-ink-900 dark:text-ink-50 truncate">
-                      {nameOf(t.model_id)}
+                      {nameOf(trial.model_id)}
                     </span>
-                    {t.is_best && (
-                      <span className="text-warn-500" title="Best">
+                    {trial.is_best && (
+                      <span className="text-warn-500" title={t('trialActions.best')}>
                         ★
                       </span>
                     )}
                   </div>
                   <div className="text-[11px] text-ink-400 font-mono truncate">
-                    {t.model_id}
+                    {trial.model_id}
                   </div>
                 </div>
                 {primary && (
@@ -372,6 +368,7 @@ export function BlendDialog({
   nameOf: (id: string) => string;
   primaryMetric: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
   const [method, setMethod] = useState<'auto' | 'hard' | 'soft'>('auto');
@@ -399,8 +396,8 @@ export function BlendDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Blend models"
-      description="Voting ensemble across selected base models. Hard votes pick the majority class; soft averages predicted probabilities (classifier must support predict_proba)."
+      title={t('trialActions.blendTitle')}
+      description={t('trialActions.blendDescription')}
       size="lg"
     >
       <form
@@ -418,7 +415,9 @@ export function BlendDialog({
           nameOf={nameOf}
         />
         <div>
-          <label className="block text-xs text-ink-500 mb-1">Voting method</label>
+          <label className="block text-xs text-ink-500 mb-1">
+            {t('trialActions.votingMethod')}
+          </label>
           <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
             {(['auto', 'hard', 'soft'] as const).map((m) => (
               <button
@@ -431,13 +430,11 @@ export function BlendDialog({
                     : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
                 }`}
               >
-                {m}
+                {t(`trialActions.voting.${m}`)}
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-ink-500 mt-1">
-            `auto` picks soft if every base supports probabilities, else hard.
-          </p>
+          <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.votingHint')}</p>
         </div>
         {mut.error && (
           <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
@@ -445,7 +442,7 @@ export function BlendDialog({
         <DialogFooter
           onClose={onClose}
           submitting={mut.isPending}
-          submitLabel="Start blending"
+          submitLabel={t('trialActions.blendSubmit')}
           disabled={!canSubmit}
         />
       </form>
@@ -474,6 +471,7 @@ export function StackDialog({
   nameOf: (id: string) => string;
   primaryMetric: string | null;
 }) {
+  const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
   const [meta, setMeta] = useState<string>('');
@@ -508,8 +506,8 @@ export function StackDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Stack models"
-      description="Train base models on K-1 folds, feed their predictions to a meta-learner that produces the final output. Often beats blending when bases disagree."
+      title={t('trialActions.stackTitle')}
+      description={t('trialActions.stackDescription')}
       size="lg"
     >
       <form
@@ -527,13 +525,13 @@ export function StackDialog({
           nameOf={nameOf}
         />
         <div>
-          <label className="block text-xs text-ink-500 mb-1">Meta-learner</label>
+          <label className="block text-xs text-ink-500 mb-1">{t('trialActions.metaLearner')}</label>
           <select
             className="input"
             value={meta}
             onChange={(e) => setMeta(e.target.value)}
           >
-            <option value="">— engine default (logistic / linear) —</option>
+            <option value="">{t('trialActions.metaDefault')}</option>
             {metaChoices.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -541,8 +539,7 @@ export function StackDialog({
             ))}
           </select>
           <p className="text-[11px] text-ink-500 mt-1">
-            Linear models usually meta-learn best; tree-based metas can
-            overfit on small leaderboards.
+            {t('trialActions.metaHint')}
           </p>
         </div>
         {mut.error && (
@@ -551,7 +548,7 @@ export function StackDialog({
         <DialogFooter
           onClose={onClose}
           submitting={mut.isPending}
-          submitLabel="Start stacking"
+          submitLabel={t('trialActions.stackSubmit')}
           disabled={!canSubmit}
         />
       </form>
@@ -572,6 +569,7 @@ function DialogFooter({
   submitLabel: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation('runs');
   return (
     <div className="flex items-center justify-end gap-2 pt-2">
       <button
@@ -580,14 +578,14 @@ function DialogFooter({
         onClick={onClose}
         data-dialog-close
       >
-        Cancel
+        {t('actions.cancel', { ns: 'common' })}
       </button>
       <button
         type="submit"
         className="btn-primary"
         disabled={submitting || disabled}
       >
-        {submitting ? 'Submitting…' : submitLabel}
+        {submitting ? t('trialActions.submitting') : submitLabel}
       </button>
     </div>
   );

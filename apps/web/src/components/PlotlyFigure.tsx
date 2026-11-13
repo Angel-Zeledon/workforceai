@@ -16,6 +16,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Plot from 'react-plotly.js';
+import { useTranslation } from 'react-i18next';
 
 import type { PlotlyFigure as PlotlyFigureData } from '../api/types';
 
@@ -59,6 +60,7 @@ export function PlotlyFigure({
   className,
   hideToolbar = false,
 }: PlotlyFigureProps) {
+  const { t } = useTranslation('runs');
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>(640);
 
@@ -145,12 +147,12 @@ export function PlotlyFigure({
           }}
         >
           <div>
-            <div style={{ fontWeight: 600 }}>Couldn't render this chart.</div>
-            <div style={{ marginTop: 2 }}>{error.message ?? 'Unknown error.'}</div>
+            <div style={{ fontWeight: 600 }}>{t('plot.renderError')}</div>
+            <div style={{ marginTop: 2 }}>{error.message ?? t('plot.unknownError')}</div>
           </div>
           {onRetry && (
             <button className="btn-secondary" onClick={onRetry}>
-              Retry
+              {t('actions.retry', { ns: 'common' })}
             </button>
           )}
         </div>
@@ -180,7 +182,7 @@ export function PlotlyFigure({
             borderRadius: 12,
           }}
         >
-          No data yet.
+          {t('plot.empty')}
         </div>
       )}
 

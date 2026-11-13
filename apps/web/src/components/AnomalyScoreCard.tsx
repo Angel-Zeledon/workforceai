@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { PlotEnvelope } from '@/api/types';
@@ -14,6 +15,7 @@ import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
+import { formatInteger } from '@/i18n/format';
 
 export interface AnomalyScoreTrial {
   id: string;
@@ -28,6 +30,7 @@ export interface AnomalyScoreCardProps {
 }
 
 export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProps) {
+  const { t } = useTranslation('runs');
   const ready = trials.filter((t) => t.status === 'succeeded' && t.has_artifact);
   const [picked, setPicked] = useState<string | null>(null);
   const trialId = ready.some((t) => t.id === picked) ? picked : (ready[0]?.id ?? null);
@@ -58,10 +61,8 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
 
   if (!trialId) {
     return (
-      <Card header={<span>Anomaly score distribution</span>}>
-        <p className="text-sm text-ink-500">
-          No detector has a saved model yet, so there are no scores to show.
-        </p>
+      <Card header={<span>{t('anomalyScore.title')}</span>}>
+        <p className="text-sm text-ink-500">{t('anomalyScore.empty')}</p>
       </Card>
     );
   }
@@ -70,15 +71,12 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
     <Card
       header={
         <>
-          <span>Anomaly score distribution</span>
-          <InfoTooltip label="About the anomaly score distribution">
-            Every training row scored by the selected detector. Higher scores are more unusual;
-            the dashed line is the threshold above which rows are flagged as anomalies.
-          </InfoTooltip>
+          <span>{t('anomalyScore.title')}</span>
+          <InfoTooltip label={t('anomalyScore.infoAria')}>{t('anomalyScore.info')}</InfoTooltip>
           {ready.length > 1 && (
             <div className="ml-auto w-48 font-normal">
               <Select
-                aria-label="Detector"
+                aria-label={t('anomalyScore.detectorAria')}
                 value={trialId}
                 onChange={setPicked}
                 options={ready.map((t) => ({ value: t.id, label: nameOf(t) }))}
@@ -98,8 +96,10 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
       />
       {rowsScored != null && rowsTotal != null && rowsScored < rowsTotal && (
         <p className="mt-2 text-[12px] text-ink-500">
-          Scores of a random sample of {rowsScored.toLocaleString()} of{' '}
-          {rowsTotal.toLocaleString()} rows.
+          {t('anomalyScore.sampled', {
+            scored: formatInteger(rowsScored),
+            total: formatInteger(rowsTotal),
+          })}
         </p>
       )}
     </Card>

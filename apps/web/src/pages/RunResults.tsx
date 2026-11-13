@@ -6,6 +6,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
   ArrowUp,
@@ -23,7 +25,7 @@ import {
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { EnsembleKind, TaskType } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
-import { NO_DATE_NOTICE } from '@/components/ForecastSettings.helpers';
+import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -45,30 +47,33 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { Tabs } from '@/components/ui/Tabs';
+import { formatDateTime } from '@/i18n/format';
 
 /** A metric name, or '__time' / '__size' for the built-in columns. */
 type SortKey = string;
 
 function StatusCell({ status }: { status: ResultTrial['status'] }) {
+  const { t } = useTranslation('runs');
   if (status === 'succeeded')
     return (
       <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-        <CheckCircle2 className="h-4 w-4" /> Succeeded
+        <CheckCircle2 className="h-4 w-4" /> {t('trialStatus.succeeded')}
       </span>
     );
   if (status === 'failed')
     return (
       <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400">
-        <XCircle className="h-4 w-4" /> Failed
+        <XCircle className="h-4 w-4" /> {t('trialStatus.failed')}
       </span>
     );
   if (status === 'running' || status === 'queued')
     return (
       <span className="inline-flex items-center gap-1.5 text-accent-600 dark:text-accent-400">
-        <Loader2 className="h-4 w-4 animate-spin" /> {status === 'running' ? 'Running' : 'Queued'}
+        <Loader2 className="h-4 w-4 animate-spin" />{' '}
+        {status === 'running' ? t('trialStatus.running') : t('trialStatus.queued')}
       </span>
     );
-  return <span className="text-ink-500">Cancelled</span>;
+  return <span className="text-ink-500">{t('trialStatus.cancelled')}</span>;
 }
 
 /** Row checkbox for Blend / Stack; the wrapper's title says why it's disabled. */
@@ -90,11 +95,12 @@ function PickBox({
   max: number | null;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation('runs');
   const full = !checked && max !== null;
   const title = !eligible
     ? (reason ?? undefined)
     : full
-      ? `An ensemble can combine at most ${max} models.`
+      ? t('runResults.maxMembers', { max })
       : undefined;
   return (
     <span title={title}>
@@ -119,6 +125,7 @@ const MAX_BEST_METRICS = 5;
 const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
 
 export function RunResults() {
+  const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
   const navigate = useNavigate();
 
@@ -262,13 +269,13 @@ export function RunResults() {
     });
 
   if (run.isLoading || trials.isLoading) {
-    return <p className="p-6 text-sm text-ink-500">Loading results…</p>;
+    return <p className="p-6 text-sm text-ink-500">{t('runResults.loading')}</p>;
   }
   if (run.isError || !run.data) {
     return (
       <div className="space-y-3 p-6">
-        <p className="text-sm text-red-600">Could not load this run.</p>
-        <Button onClick={() => void run.refetch()}>Retry</Button>
+        <p className="text-sm text-red-600">{t('runResults.runError')}</p>
+        <Button onClick={() => void run.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
       </div>
     );
   }
@@ -292,25 +299,27 @@ export function RunResults() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={experiment.data?.name ?? 'Training results'}
+        title={experiment.data?.name ?? t('runResults.title')}
         subtitle={[
-          task,
+          task ? t(`taskType.${task}`, { defaultValue: task }) : null,
           snap.sklearn_dataset ??
-            (experiment.data?.target ? `target: ${experiment.data.target}` : null),
-          task === 'time_series' ? forecastSummary(snap.setup_params) : null,
-          r.started_at ? `Started ${new Date(r.started_at).toLocaleString()}` : null,
-          r.finished_at ? `Finished ${new Date(r.finished_at).toLocaleString()}` : null,
+            (experiment.data?.target
+              ? t('runResults.target', { target: experiment.data.target })
+              : null),
+          task === 'time_series' ? forecastSummary(snap.setup_params, t) : null,
+          r.started_at ? t('runResults.started', { date: formatDateTime(r.started_at) }) : null,
+          r.finished_at ? t('runResults.finished', { date: formatDateTime(r.finished_at) }) : null,
         ]
           .filter(Boolean)
           .join(' · ')}
         actions={
           <>
             <Button icon={FileText} onClick={() => navigate(`/runs/${runId}`)}>
-              Run log
+              {t('runResults.runLog')}
             </Button>
             {trainAgainPath && (
               <Button variant="primary" icon={RotateCcw} onClick={() => navigate(trainAgainPath)}>
-                Train again
+                {t('runResults.trainAgain')}
               </Button>
             )}
           </>
@@ -322,14 +331,16 @@ export function RunResults() {
           data-testid="no-date-notice"
           className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300"
         >
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {NO_DATE_NOTICE}
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t(NO_DATE_NOTICE_KEY, { ns: 'experiments' })}
         </p>
       )}
       {trials.isError ? (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-red-600">Could not load the trained models.</p>
-            <Button onClick={() => void trials.refetch()}>Retry</Button>
+            <p className="text-sm text-red-600">{t('runResults.trialsError')}</p>
+            <Button onClick={() => void trials.refetch()}>
+              {t('actions.retry', { ns: 'common' })}
+            </Button>
           </div>
         </Card>
       ) : task === 'anomaly' && items.some((t) => t.status === 'succeeded') ? (
@@ -339,7 +350,7 @@ export function RunResults() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent-700 dark:text-accent-300">
-                <Trophy className="h-4 w-4" /> Best model
+                <Trophy className="h-4 w-4" /> {t('runResults.bestModel')}
               </div>
               <h2 className="mt-1 truncate text-lg font-semibold text-ink-900 dark:text-ink-50">
                 {nameOf(best)}
@@ -357,20 +368,22 @@ export function RunResults() {
                   ))}
                 {Object.keys(best.metrics).length > MAX_BEST_METRICS && (
                   <div>
-                    <dt className="text-[11px] text-ink-500">More</dt>
+                    <dt className="text-[11px] text-ink-500">{t('runResults.more')}</dt>
                     <dd className="text-[13px] text-ink-500">
-                      +{Object.keys(best.metrics).length - MAX_BEST_METRICS} more
+                      {t('runResults.moreCount', {
+                        count: Object.keys(best.metrics).length - MAX_BEST_METRICS,
+                      })}
                     </dd>
                   </div>
                 )}
                 <div>
-                  <dt className="text-[11px] text-ink-500">Training time</dt>
+                  <dt className="text-[11px] text-ink-500">{t('runResults.trainingTime')}</dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatDuration(best.duration_ms)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-ink-500">Model size</dt>
+                  <dt className="text-[11px] text-ink-500">{t('runResults.modelSize')}</dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatBytes(best.size_bytes)}
                   </dd>
@@ -379,7 +392,7 @@ export function RunResults() {
             </div>
             <div className="flex gap-2">
               <Button onClick={() => navigate(`/runs/${runId}/trials/${best.id}`)}>
-                View details
+                {t('runResults.viewDetails')}
               </Button>
               {best.has_artifact && (
                 <Button
@@ -388,7 +401,7 @@ export function RunResults() {
                     void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`)
                   }
                 >
-                  Download
+                  {t('actions.download', { ns: 'common' })}
                 </Button>
               )}
             </div>
@@ -398,27 +411,26 @@ export function RunResults() {
         <Card>
           <p className="text-sm text-ink-500">
             {r.status === 'running' || r.status === 'queued'
-              ? 'Training is still in progress.'
-              : 'No model finished successfully in this run.'}
+              ? t('runResults.inProgress')
+              : t('runResults.noneSucceeded')}
           </p>
         </Card>
       )}
 
       <Tabs
         tabs={[
-          { value: 'models', label: 'All models', badge: items.length },
-          { value: 'deploy', label: 'Deploy & export' },
+          { value: 'models', label: t('runResults.allModels'), badge: items.length },
+          { value: 'deploy', label: t('runResults.deployTab') },
         ]}
         value={resultsTab}
         onChange={setResultsTab}
-        aria-label="Run results sections"
+        aria-label={t('runResults.sectionsAria')}
       >
         {resultsTab === 'models' ? (
           <div className="space-y-3">
         {ens && ens.trials.filter((t) => t.eligible).length >= ens.min_members ? (
           <p className="text-[12.5px] text-ink-500">
-            Select {ens.min_members} to {ens.max_members} models to blend or stack them into a new
-            model.
+            {t('runResults.pickHint', { min: ens.min_members, max: ens.max_members })}
           </p>
         ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
           <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500">
@@ -428,10 +440,16 @@ export function RunResults() {
         <Card
           header={
             <>
-              <span>All models</span>
+              <span>{t('runResults.allModels')}</span>
               <span className="text-[12px] font-normal text-ink-500">
-                {items.length} trained{failedCount ? `, ${failedCount} failed` : ''}
-                {primary ? ` · ranked by ${primary}` : byServerRank ? ' · ranked by engine' : ''}
+                {failedCount
+                  ? t('runResults.trainedFailed', { count: items.length, failed: failedCount })
+                  : t('runResults.trained', { count: items.length })}
+                {primary
+                  ? ` · ${t('runResults.rankedBy', { metric: primary })}`
+                  : byServerRank
+                    ? ` · ${t('runResults.rankedByEngine')}`
+                    : ''}
               </span>
             </>
           }
@@ -442,7 +460,7 @@ export function RunResults() {
               <thead>
                 <tr>
                   <th className={th} />
-                  <th className={th}>Model</th>
+                  <th className={th}>{t('runResults.model')}</th>
                   {metricKeys.map((k) => (
                     <th key={k} className={`${th} text-right`} aria-sort={ariaSort(k)}>
                       <button type="button" onClick={() => toggleSort(k)} className={sortBtn}>
@@ -452,15 +470,15 @@ export function RunResults() {
                   ))}
                   <th className={`${th} text-right`} aria-sort={ariaSort('__time')}>
                     <button type="button" onClick={() => toggleSort('__time')} className={sortBtn}>
-                      Training time {sortIcon('__time')}
+                      {t('runResults.trainingTime')} {sortIcon('__time')}
                     </button>
                   </th>
                   <th className={`${th} text-right`} aria-sort={ariaSort('__size')}>
                     <button type="button" onClick={() => toggleSort('__size')} className={sortBtn}>
-                      Size {sortIcon('__size')}
+                      {t('runResults.size')} {sortIcon('__size')}
                     </button>
                   </th>
-                  <th className={th}>Status</th>
+                  <th className={th}>{t('fields.status', { ns: 'common' })}</th>
                 </tr>
               </thead>
               <tbody>
@@ -470,35 +488,35 @@ export function RunResults() {
                       colSpan={metricKeys.length + 5}
                       className="px-3.5 py-6 text-center text-sm text-ink-500"
                     >
-                      No models were trained in this run.
+                      {t('runResults.noModels')}
                     </td>
                   </tr>
                 )}
-                {paginate(rows, modelsPage).map((t) => {
-                  const failed = t.status === 'failed';
-                  const open = expanded.has(t.id);
+                {paginate(rows, modelsPage).map((trial) => {
+                  const failed = trial.status === 'failed';
+                  const open = expanded.has(trial.id);
                   return (
-                    <Fragment key={t.id}>
+                    <Fragment key={trial.id}>
                       <tr className="border-t border-[#f1f1f3] dark:border-ink-800">
                         <td className="w-8 whitespace-nowrap pl-3.5">
                           <span className="inline-flex items-center gap-2 align-middle">
                           {ens && (
                             <PickBox
-                              id={t.id}
-                              label={`Select ${nameOf(t)} for an ensemble`}
-                              checked={members.some((m) => m.id === t.id)}
-                              eligible={!!eligibility.get(t.id)?.eligible}
-                              reason={eligibility.get(t.id)?.reason ?? null}
+                              id={trial.id}
+                              label={t('runResults.pickAria', { model: nameOf(trial) })}
+                              checked={members.some((m) => m.id === trial.id)}
+                              eligible={!!eligibility.get(trial.id)?.eligible}
+                              reason={eligibility.get(trial.id)?.reason ?? null}
                               max={members.length >= ens.max_members ? ens.max_members : null}
-                              onToggle={() => togglePicked(t.id)}
+                              onToggle={() => togglePicked(trial.id)}
                             />
                           )}
                           {failed && (
                             <button
                               type="button"
-                              aria-label={open ? 'Hide error' : 'Show error'}
+                              aria-label={open ? t('runResults.hideError') : t('runResults.showError')}
                               aria-expanded={open}
-                              onClick={() => toggleExpanded(t.id)}
+                              onClick={() => toggleExpanded(trial.id)}
                               className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
                             >
                               {open ? (
@@ -512,36 +530,36 @@ export function RunResults() {
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2 font-medium text-ink-900 dark:text-ink-50">
                           {failed ? (
-                            nameOf(t)
+                            nameOf(trial)
                           ) : (
                             <Link
                               className="hover:text-accent-600"
-                              to={`/runs/${runId}/trials/${t.id}`}
+                              to={`/runs/${runId}/trials/${trial.id}`}
                             >
-                              {nameOf(t)}
+                              {nameOf(trial)}
                             </Link>
                           )}
-                          {best?.id === t.id && (
+                          {best?.id === trial.id && (
                             <Trophy
                               role="img"
                               className="ml-1.5 inline h-3.5 w-3.5 text-accent-600"
-                              aria-label="Best model"
+                              aria-label={t('runResults.bestModel')}
                             />
                           )}
                         </td>
                         {metricKeys.map((k) => (
                           <td key={k} className="px-3.5 py-2 text-right font-mono tabular-nums">
-                            {formatMetric(t.metrics[k])}
+                            {formatMetric(trial.metrics[k])}
                           </td>
                         ))}
                         <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
-                          {formatDuration(t.duration_ms)}
+                          {formatDuration(trial.duration_ms)}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums">
-                          {formatBytes(t.size_bytes)}
+                          {formatBytes(trial.size_bytes)}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2">
-                          <StatusCell status={t.status} />
+                          <StatusCell status={trial.status} />
                         </td>
                       </tr>
                       {failed && open && (
@@ -549,10 +567,10 @@ export function RunResults() {
                           <td />
                           <td colSpan={metricKeys.length + 4} className="px-3.5 py-2.5">
                             <p className="mb-1 text-[12px] font-medium text-red-700 dark:text-red-300">
-                              Why this model failed
+                              {t('runResults.whyFailed')}
                             </p>
                             <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-ink-800 dark:text-ink-100">
-                              {t.error ?? 'No error message was recorded.'}
+                              {trial.error ?? t('runResults.noErrorMessage')}
                             </pre>
                           </td>
                         </tr>
@@ -605,9 +623,15 @@ export function RunResults() {
 /** "Horizon 12 · 3 expanding folds" from the run's recorded setup params. */
 function forecastSummary(
   setup: { fh?: number; fold?: number; fold_strategy?: string } | null | undefined,
+  t: TFunction<'runs'>,
 ): string | null {
   if (setup?.fh == null) return null;
-  if (setup.fold == null) return `horizon ${setup.fh}`;
-  const kind = setup.fold_strategy ? `${setup.fold_strategy} ` : '';
-  return `horizon ${setup.fh} · ${setup.fold} ${kind}folds`;
+  if (setup.fold == null) return t('runResults.horizon', { fh: setup.fh });
+  return setup.fold_strategy
+    ? t('runResults.horizonFoldsKind', {
+        fh: setup.fh,
+        count: setup.fold,
+        strategy: setup.fold_strategy,
+      })
+    : t('runResults.horizonFolds', { fh: setup.fh, count: setup.fold });
 }

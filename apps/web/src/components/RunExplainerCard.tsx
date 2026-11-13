@@ -11,14 +11,17 @@
  */
 
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatInteger } from '@/i18n/format';
 
 export interface RunExplainerCardProps {
   runId: string;
 }
 
 export function RunExplainerCard({ runId }: RunExplainerCardProps) {
+  const { t } = useTranslation('runs');
   const explain = useMutation({
     mutationFn: () => llmApi.explainRun({ run_id: runId }),
   });
@@ -31,18 +34,19 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
     <section className="card space-y-4">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-sm font-medium text-ink-900">✨ AI explanation</h2>
-          <p className="hint mt-1">
-            Reads the leaderboard + event stream and proposes next experiments.
-            Advisory — your call what to run next.
-          </p>
+          <h2 className="text-sm font-medium text-ink-900">✨ {t('runExplainer.title')}</h2>
+          <p className="hint mt-1">{t('runExplainer.hint')}</p>
         </div>
         <button
           className="btn-secondary shrink-0"
           onClick={() => explain.mutate()}
           disabled={explain.isPending}
         >
-          {explain.isPending ? 'Thinking…' : advice ? 'Re-explain' : 'Explain'}
+          {explain.isPending
+            ? t('runExplainer.submitting')
+            : advice
+              ? t('runExplainer.resubmit')
+              : t('runExplainer.submit')}
         </button>
       </header>
 
@@ -53,7 +57,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
           {advice.suggested_action && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Next step
+                {t('runExplainer.nextStep')}
               </h3>
               <p className="text-ink-900">{advice.suggested_action}</p>
             </div>
@@ -62,7 +66,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
           {advice.reasoning_summary && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                What happened
+                {t('runExplainer.whatHappened')}
               </h3>
               <p className="text-sm text-ink-600 whitespace-pre-wrap">
                 {advice.reasoning_summary}
@@ -73,7 +77,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
           {nextActions.length > 0 && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Ideas to try
+                {t('runExplainer.ideas')}
               </h3>
               <ul className="text-sm text-ink-600 list-disc list-inside space-y-1">
                 {nextActions.map((a) => (
@@ -88,7 +92,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
           {advice.risk_flags.length > 0 && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Flags
+                {t('runExplainer.flags')}
               </h3>
               <div className="flex flex-wrap gap-1">
                 {advice.risk_flags.map((r) => (
@@ -103,7 +107,7 @@ export function RunExplainerCard({ runId }: RunExplainerCardProps) {
           {explain.data && (
             <p className="hint">
               {explain.data.provider} · {explain.data.model_name} ·{' '}
-              {explain.data.latency_ms?.toFixed(0)}ms
+              {t('advisor.latency', { ms: formatInteger(explain.data.latency_ms) })}
             </p>
           )}
         </div>
