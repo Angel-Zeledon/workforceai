@@ -1,63 +1,69 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { connectionsApi } from '@/api/endpoints';
+import type settingsEn from '@/i18n/locales/en/settings.json';
+
+/** Field-label key under `settings:connectionForm.fields`. */
+export type ConfigFieldLabel = keyof (typeof settingsEn)['connectionForm']['fields'];
 
 export type ConfigField = {
   key: string;
-  label: string;
+  /** Rendered as `t(`connectionForm.fields.${label}`)` (ns `settings`). */
+  label: ConfigFieldLabel;
   placeholder?: string;
   type?: 'text' | 'number';
 };
 
 export const KIND_SCHEMAS: Record<string, ConfigField[]> = {
   postgres: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '5432', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'pycaret' },
-    { key: 'schema', label: 'Schema (default: public)', placeholder: 'public' },
+    { key: 'host', label: 'host', placeholder: 'localhost' },
+    { key: 'port', label: 'port', placeholder: '5432', type: 'number' },
+    { key: 'database', label: 'database', placeholder: 'pycaret' },
+    { key: 'user', label: 'user', placeholder: 'pycaret' },
+    { key: 'schema', label: 'schemaDefaultPublic', placeholder: 'public' },
   ],
   redshift: [
-    { key: 'host', label: 'Host', placeholder: 'cluster.example.redshift.amazonaws.com' },
-    { key: 'port', label: 'Port', placeholder: '5439', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'dev' },
-    { key: 'user', label: 'User', placeholder: 'awsuser' },
-    { key: 'schema', label: 'Schema (default: public)', placeholder: 'public' },
+    { key: 'host', label: 'host', placeholder: 'cluster.example.redshift.amazonaws.com' },
+    { key: 'port', label: 'port', placeholder: '5439', type: 'number' },
+    { key: 'database', label: 'database', placeholder: 'dev' },
+    { key: 'user', label: 'user', placeholder: 'awsuser' },
+    { key: 'schema', label: 'schemaDefaultPublic', placeholder: 'public' },
   ],
   mysql: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '3306', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'root' },
+    { key: 'host', label: 'host', placeholder: 'localhost' },
+    { key: 'port', label: 'port', placeholder: '3306', type: 'number' },
+    { key: 'database', label: 'database', placeholder: 'pycaret' },
+    { key: 'user', label: 'user', placeholder: 'root' },
   ],
   sqlserver: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '1433', type: 'number' },
-    { key: 'database', label: 'Database', placeholder: 'pycaret' },
-    { key: 'user', label: 'User', placeholder: 'sa' },
+    { key: 'host', label: 'host', placeholder: 'localhost' },
+    { key: 'port', label: 'port', placeholder: '1433', type: 'number' },
+    { key: 'database', label: 'database', placeholder: 'pycaret' },
+    { key: 'user', label: 'user', placeholder: 'sa' },
   ],
   oracle: [
-    { key: 'host', label: 'Host', placeholder: 'localhost' },
-    { key: 'port', label: 'Port', placeholder: '1521', type: 'number' },
-    { key: 'service_name', label: 'Service name', placeholder: 'ORCLPDB1' },
-    { key: 'user', label: 'User', placeholder: 'system' },
-    { key: 'schema', label: 'Schema (optional)' },
+    { key: 'host', label: 'host', placeholder: 'localhost' },
+    { key: 'port', label: 'port', placeholder: '1521', type: 'number' },
+    { key: 'service_name', label: 'serviceName', placeholder: 'ORCLPDB1' },
+    { key: 'user', label: 'user', placeholder: 'system' },
+    { key: 'schema', label: 'schemaOptional' },
   ],
   snowflake: [
-    { key: 'account', label: 'Account', placeholder: 'org-account' },
-    { key: 'user', label: 'User' },
-    { key: 'database', label: 'Database' },
-    { key: 'schema', label: 'Schema', placeholder: 'PUBLIC' },
+    { key: 'account', label: 'account', placeholder: 'org-account' },
+    { key: 'user', label: 'user' },
+    { key: 'database', label: 'database' },
+    { key: 'schema', label: 'schema', placeholder: 'PUBLIC' },
   ],
   bigquery: [
-    { key: 'project_id', label: 'Project ID', placeholder: 'my-project' },
-    { key: 'dataset', label: 'Dataset' },
+    { key: 'project_id', label: 'projectId', placeholder: 'my-project' },
+    { key: 'dataset', label: 'dataset' },
   ],
   http: [
-    { key: 'url', label: 'URL', placeholder: 'https://api.example.com/items' },
-    { key: 'records_path', label: 'Records path', placeholder: 'data.items' },
+    { key: 'url', label: 'url', placeholder: 'https://api.example.com/items' },
+    { key: 'records_path', label: 'recordsPath', placeholder: 'data.items' },
   ],
   // CSV uploads don't need a connection — they're DataSources directly.
-  csv_upload: [{ key: 'path', label: 'URI', placeholder: 'file:///path/to.csv' }],
+  csv_upload: [{ key: 'path', label: 'uri', placeholder: 'file:///path/to.csv' }],
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -72,8 +78,23 @@ const KIND_LABELS: Record<string, string> = {
   csv_upload: 'CSV file (URI)',
 };
 
+/** English kind label (product names). Prefer `useKindLabel()` in components:
+ *  it translates the generic kinds (HTTP JSON API, CSV file). */
 export function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind;
+}
+
+/** Kinds whose label is a description rather than a product name. */
+const KIND_LABEL_KEYS = {
+  http: 'connectionForm.kinds.http',
+  csv_upload: 'connectionForm.kinds.csvUpload',
+} as const;
+
+/** Translated kind label: product names stay as they are. */
+export function useKindLabel(): (kind: string) => string {
+  const { t } = useTranslation('settings');
+  return (kind) =>
+    kind in KIND_LABEL_KEYS ? t(KIND_LABEL_KEYS[kind as keyof typeof KIND_LABEL_KEYS]) : kindLabel(kind);
 }
 
 /** Kinds that authenticate with a stored secret. */
@@ -87,22 +108,26 @@ export function secretIsOptional(kind: string): boolean {
   return kind === 'bigquery';
 }
 
-export function secretLabel(kind: string): string {
-  return kind === 'bigquery' ? 'Service-account key (JSON)' : 'Password';
+/** Catalogue key (ns `settings`) of the credential field label. */
+export function secretLabel(kind: string) {
+  return kind === 'bigquery' ? ('connectionForm.serviceAccountKey' as const) : ('connectionForm.password' as const);
 }
 
 /** Least-privilege advice for connectors whose sessions the server cannot
  *  force read-only (SQL queries on them rely on the login's own rights). */
-export function readOnlyLoginHint(kind: string): string | undefined {
-  if (kind === 'sqlserver')
-    return 'Use a login that can only read (for example db_datareader). SQL Server has no read-only session the server can enforce.';
-  if (kind === 'bigquery')
-    return 'Use a service account with read-only roles (BigQuery Data Viewer and Job User). BigQuery has no read-only session the server can enforce.';
-  if (kind === 'snowflake')
-    return 'Use a role that can only read. Snowflake has no read-only session the server can enforce.';
-  if (kind === 'oracle')
-    return 'Use a user that can only read, with no EXECUTE on packages such as UTL_HTTP or HTTPURITYPE. A read-only transaction does not stop functions declared as autonomous transactions.';
-  return undefined;
+const READ_ONLY_HINT_KEYS = {
+  sqlserver: 'connectionForm.readOnlyHint.sqlserver',
+  bigquery: 'connectionForm.readOnlyHint.bigquery',
+  snowflake: 'connectionForm.readOnlyHint.snowflake',
+  oracle: 'connectionForm.readOnlyHint.oracle',
+} as const;
+
+/** Catalogue key (ns `settings`) of the hint, or undefined when the kind
+ *  needs none. */
+export function readOnlyLoginHint(kind: string) {
+  return kind in READ_ONLY_HINT_KEYS
+    ? READ_ONLY_HINT_KEYS[kind as keyof typeof READ_ONLY_HINT_KEYS]
+    : undefined;
 }
 
 /** Secret `kind` stored for a new credential of this connector. */

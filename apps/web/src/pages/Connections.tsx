@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
@@ -20,16 +21,18 @@ import { connectionsApi, secretsApi } from '@/api/endpoints';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
 import {
   buildConnectionConfig,
-  kindLabel,
   secretKindFor,
+  useKindLabel,
   useMaturity,
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime } from '@/i18n/format';
 
 export function Connections() {
+  const { t } = useTranslation('settings');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const maturityOf = useMaturity();
   const qc = useQueryClient();
@@ -58,26 +61,23 @@ export function Connections() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Connections"
-        subtitle="Credentialed links to data backends. Data sources reference a connection and a table."
+        title={t('connections.title')}
+        subtitle={t('connections.subtitle')}
         actions={
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            New connection
+            {t('connections.newButton')}
           </button>
         }
         breadcrumb={<BackButton />}
       />
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No connections</h3>
-          <p className="mt-1 text-sm text-ink-500">
-            Register a Postgres or S3 backend so DataSources can target
-            it.
-          </p>
+          <h3 className="text-base font-semibold">{t('connections.emptyTitle')}</h3>
+          <p className="mt-1 text-sm text-ink-500">{t('connections.emptyBody')}</p>
         </div>
       )}
       {list.data && list.data.length > 0 && (
@@ -90,9 +90,7 @@ export function Connections() {
               onTest={() => testConn.mutate(c.id)}
               onBrowse={() => setBrowseConn(c)}
               onDelete={() => {
-                if (
-                  confirm(`Delete connection "${c.name}"? DataSources pointing at it stay but won't resolve.`)
-                ) {
+                if (confirm(t('connections.deleteConfirm', { name: c.name }))) {
                   remove.mutate(c.id);
                 }
               }}
@@ -144,6 +142,7 @@ function ConnectionRow({
   onDelete: () => void;
   testing: boolean;
 }) {
+  const { t } = useTranslation('settings');
   const status = connection.last_test_status;
   return (
     <li className="card flex items-start gap-4">
@@ -152,10 +151,10 @@ function ConnectionRow({
           <span className="font-medium">{connection.name}</span>
           <span className="pill-neutral">{connection.kind}</span>
           <MaturityBadge maturity={maturity} />
-          {status === 'ok' && <span className="pill-success">ok</span>}
+          {status === 'ok' && <span className="pill-success">{t('connections.statusOk')}</span>}
           {status === 'error' && (
             <span className="pill bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-              error
+              {t('connections.statusError')}
             </span>
           )}
         </div>
@@ -163,7 +162,7 @@ function ConnectionRow({
           {Object.entries(connection.config)
             .filter(([k]) => k !== 'password')
             .map(([k, v]) => `${k}=${String(v)}`)
-            .join(' · ') || 'no config'}
+            .join(' · ') || t('connections.noConfig')}
         </p>
         {connection.last_test_error && (
           <p className="text-xs text-danger-600 mt-1">
@@ -172,7 +171,7 @@ function ConnectionRow({
         )}
         {connection.last_tested_at && (
           <p className="text-xs text-ink-500 mt-1">
-            tested {new Date(connection.last_tested_at).toLocaleString()}
+            {t('connections.testedAt', { when: formatDateTime(connection.last_tested_at) })}
           </p>
         )}
       </div>
@@ -183,7 +182,7 @@ function ConnectionRow({
           onClick={onTest}
           disabled={testing}
         >
-          {testing ? 'Testing…' : 'Test'}
+          {testing ? t('connections.testing') : t('connections.test')}
         </button>
         <button
           type="button"
@@ -192,18 +191,18 @@ function ConnectionRow({
           disabled={connection.last_test_status !== 'ok'}
           title={
             connection.last_test_status === 'ok'
-              ? 'Browse tables and register as a DataSource'
-              : 'Test the connection first'
+              ? t('connections.browseHint')
+              : t('connections.testFirstHint')
           }
         >
-          Browse tables
+          {t('connections.browseTables')}
         </button>
         <button
           type="button"
           className="text-xs text-danger-600 hover:underline"
           onClick={onDelete}
         >
-          Delete
+          {t('actions.delete', { ns: 'common' })}
         </button>
       </div>
     </li>
@@ -221,6 +220,7 @@ function BrowseTablesDialog({
   onClose: () => void;
   onRegistered: () => void;
 }) {
+  const { t } = useTranslation('settings');
   const [selected, setSelected] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -253,12 +253,12 @@ function BrowseTablesDialog({
     <Dialog
       open={true}
       onClose={onClose}
-      title={`Browse tables · ${connection.name}`}
+      title={t('connections.browse.title', { name: connection.name })}
       size="md"
     >
       <div className="space-y-4">
         {tables.isLoading && (
-          <div className="text-sm text-ink-500">Listing tables…</div>
+          <div className="text-sm text-ink-500">{t('connections.browse.listing')}</div>
         )}
         {tables.error && (
           <div className="text-sm text-danger-600">
@@ -267,15 +267,13 @@ function BrowseTablesDialog({
         )}
         {tables.data && tables.data.tables.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center">
-            <p className="text-sm text-ink-500">
-              No tables exposed by this connection.
-            </p>
+            <p className="text-sm text-ink-500">{t('connections.browse.empty')}</p>
           </div>
         )}
         {tables.data && tables.data.tables.length > 0 && (
           <div>
             <label className="field" htmlFor="table">
-              Table
+              {t('connections.browse.tableLabel')}
             </label>
             <select
               id="table"
@@ -286,15 +284,15 @@ function BrowseTablesDialog({
                 setName('');
               }}
             >
-              <option value="">— pick a table —</option>
-              {tables.data.tables.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              <option value="">{t('connections.browse.pickTable')}</option>
+              {tables.data.tables.map((tbl) => (
+                <option key={tbl} value={tbl}>
+                  {tbl}
                 </option>
               ))}
             </select>
             <p className="hint mt-1">
-              {tables.data.tables.length} tables in this connection.
+              {t('connections.browse.tableCount', { count: tables.data.tables.length })}
             </p>
           </div>
         )}
@@ -303,7 +301,7 @@ function BrowseTablesDialog({
           <>
             <div>
               <label className="field" htmlFor="ds-name">
-                DataSource name
+                {t('connections.browse.nameLabel')}
               </label>
               <input
                 id="ds-name"
@@ -315,7 +313,7 @@ function BrowseTablesDialog({
             </div>
             <div>
               <label className="field" htmlFor="ds-desc">
-                Description (optional)
+                {t('connections.browse.descriptionLabel')}
               </label>
               <textarea
                 id="ds-desc"
@@ -330,8 +328,12 @@ function BrowseTablesDialog({
 
         {registered && (
           <div className="rounded-md bg-success-50 dark:bg-success-500/15 px-3 py-2 text-sm text-success-700 dark:text-success-300">
-            Registered as <strong>{registered}</strong>. It now appears in the
-            data-sources picker.
+            <Trans
+              t={t}
+              i18nKey="connections.browse.registered"
+              values={{ name: registered }}
+              components={{ strong: <strong /> }}
+            />
           </div>
         )}
         {register.error && (
@@ -340,7 +342,7 @@ function BrowseTablesDialog({
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
-            {registered ? 'Close' : 'Cancel'}
+            {registered ? t('actions.close', { ns: 'common' }) : t('actions.cancel', { ns: 'common' })}
           </button>
           {!registered && (
             <button
@@ -349,7 +351,7 @@ function BrowseTablesDialog({
               disabled={!selected || register.isPending}
               onClick={() => register.mutate()}
             >
-              {register.isPending ? 'Registering…' : 'Register as DataSource'}
+              {register.isPending ? t('connections.browse.submitting') : t('connections.browse.submit')}
             </button>
           )}
         </div>
@@ -381,6 +383,8 @@ function NewConnectionDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation('settings');
+  const kindLabel = useKindLabel();
   const [name, setName] = useState('');
   const [kind, setKind] = useState('postgres');
   const maturityOf = useMaturity();
@@ -424,20 +428,20 @@ function NewConnectionDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} title="New connection" size="md">
+    <Dialog open={open} onClose={onClose} title={t('connections.create.title')} size="md">
       <div className="space-y-3">
         <label className="field">
-          <span className="muted small">Name</span>
+          <span className="muted small">{t('connections.create.nameLabel')}</span>
           <input
             className="input w-full"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="prod-postgres"
+            placeholder={t('connections.create.namePlaceholder')}
             autoFocus
           />
         </label>
         <label className="field">
-          <span className="muted small">Kind</span>
+          <span className="muted small">{t('connections.create.kindLabel')}</span>
           <select
             className="input w-full"
             value={kind}
@@ -469,7 +473,7 @@ function NewConnectionDialog({
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="button"
@@ -477,7 +481,7 @@ function NewConnectionDialog({
             disabled={!name.trim() || save.isPending}
             onClick={() => save.mutate()}
           >
-            {save.isPending ? 'Saving…' : 'Create'}
+            {save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.create', { ns: 'common' })}
           </button>
         </div>
       </div>
