@@ -255,7 +255,8 @@ def test_blend_and_stack_end_to_end(client: TestClient) -> None:
     run = client.post(f"/api/v1/runs/{run_id}/wait?timeout_s=120", headers=headers).json()
     assert run["status"] == "succeeded", run.get("error")
     members = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
-    ids = [t["id"] for t in members]
+    # The auto-added baseline (T20) is a reference model, never an ensemble member.
+    ids = [t["id"] for t in members if not t.get("is_baseline")]
     assert len(ids) == 2
 
     s = get_session()
@@ -348,6 +349,7 @@ def test_regression_average_end_to_end_reuses_round(client: TestClient) -> None:
     ids = [
         t["id"]
         for t in client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+        if not t.get("is_baseline")
     ]
 
     r = client.post(
