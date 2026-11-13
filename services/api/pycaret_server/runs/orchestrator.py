@@ -874,6 +874,26 @@ def _safe_explain(exp: Any, model: Any, task: Any, metric: str | None = None) ->
         return {"status": "failed", "error": err}
 
 
+def _cv_mean_metrics(metrics_df: Any) -> dict[str, Any]:
+    """Summarise an engine CV table as the cross-validation mean.
+
+    The engine's tables hold one row per fold plus ``Mean`` and ``Std`` rows;
+    a trial's leaderboard metrics are the ``Mean`` row. Member trials and
+    ensembles both go through here so the leaderboard compares the same
+    statistic. A table without a ``Mean`` row falls back to its first row;
+    no table (clustering / anomaly models) gives ``{}``.
+    """
+    if metrics_df is None or not hasattr(metrics_df, "loc") or len(metrics_df) == 0:
+        return {}
+    try:
+        row = metrics_df.loc["Mean"] if "Mean" in metrics_df.index else metrics_df.iloc[0]
+        values = row.to_dict()
+    except Exception:  # noqa: BLE001 — an odd table must not fail the trial
+        _log.warning("could not read the metrics table", exc_info=True)
+        return {}
+    return {str(k): v for k, v in values.items() if k not in ("Model", "index")}
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -1035,19 +1055,8 @@ def execute_trial_job(job_id: str) -> None:
                 run_id, "baseline" if trial.is_baseline else trial.model_id, model
             )
 
-            # Pluck this trial's row out of the engine's leaderboard
-            # so we capture the per-fold metrics it computed during
-            # `pull()`. Falls back to outcome.extra if leaderboard is
-            # missing for some reason.
-            metrics_dict: dict[str, Any] = {}
-            lb_records = _leaderboard_to_json(outcome.leaderboard) or []
-            if lb_records:
-                first = lb_records[0]
-                if isinstance(first, dict):
-                    metrics_dict = {k: v for k, v in first.items() if k not in ("Model", "index")}
-
-            if tuned_metrics:
-                metrics_dict = tuned_metrics
+            # The trial's leaderboard metrics are the CV mean of its fold table.
+            metrics_dict = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
             trial_params = dict(artifact["params"] or {})
             if tuning_skipped is not None:
                 trial_params["_tuning_skipped"] = tuning_skipped

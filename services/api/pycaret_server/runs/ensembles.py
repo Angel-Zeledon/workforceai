@@ -468,22 +468,6 @@ def _load_pipeline(uri: str) -> Any:
     return cloudpickle.loads(Path(uri).read_bytes())
 
 
-def _comparable_metrics(metrics_df: Any) -> dict[str, Any]:
-    """Pick the metrics row exactly the way ``execute_trial_job`` does for members.
-
-    Member trials store the *first* row of the engine's CV table (see
-    ``execute_trial_job``), so the ensemble uses the same rule; otherwise the
-    leaderboard would compare different statistics. If that rule changes
-    (e.g. to the ``Mean`` row), change it here too.
-    """
-    from pycaret_server.runs.orchestrator import _leaderboard_to_json
-
-    records = _leaderboard_to_json(metrics_df) or []
-    if not records or not isinstance(records[0], dict):
-        return {}
-    return {k: v for k, v in records[0].items() if k not in ("Model", "index")}
-
-
 def _check_soft_voting(pipelines: list[Any], names: list[str]) -> None:
     lacking = []
     for p, n in zip(pipelines, names, strict=True):
@@ -508,6 +492,7 @@ def execute_ensemble_job(job_id: str) -> None:
     from pycaret_server.runs.orchestrator import (
         RunSpec,
         _build_experiment,
+        _cv_mean_metrics,
         _duration_ms,
         _extract_params,
         _fire_run_event,
@@ -597,7 +582,9 @@ def execute_ensemble_job(job_id: str) -> None:
             )
 
             finished = datetime.now(UTC)
-            trial.metrics = _comparable_metrics(getattr(result, "metrics", None))
+            # Same rule as the member trials, so the leaderboard compares
+            # like with like.
+            trial.metrics = _cv_mean_metrics(getattr(result, "metrics", None))
             trial.stored_path = uri
             trial.sha256 = hashlib.sha256(blob).hexdigest()
             trial.size_bytes = len(blob)
