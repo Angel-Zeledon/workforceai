@@ -382,6 +382,42 @@ def test_models_mode_run_gets_baseline(client):
     assert sorted(t.is_baseline for t in trials) == [False, True]
 
 
+def test_baseline_is_never_tuned_even_when_dummy_is(client):
+    """T17 x T20: tuning a user-selected ``dummy`` must not tune the baseline."""
+    headers, pid = _bootstrap_and_project(client)
+    selection = {
+        "models": [
+            {
+                "id": "dummy",
+                "mode": "auto",
+                "params": {},
+                "tuning": {"method": "random", "n_iter": 2, "folds": 3},
+            },
+            {"id": "lr", "mode": "auto", "params": {}},
+        ]
+    }
+    run_id = _run(client, headers, pid, selection)
+
+    from pycaret_server.db import Job, Trial
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        jobs = {
+            j.correlation_id: j.payload
+            for j in db.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial"))
+        }
+        trials = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
+    base = next(t for t in trials if t.is_baseline)
+    user_dummy = next(t for t in trials if t.model_id == "dummy" and not t.is_baseline)
+    assert all(t.status == "succeeded" for t in trials), [t.error for t in trials]
+    assert jobs[base.id]["is_baseline"] is True
+    assert "tuning" not in jobs[base.id]
+    assert jobs[base.id]["plan_params"]["strategy"] == "most_frequent"
+    assert jobs[user_dummy.id]["tuning"]["method"] == "random"
+    assert all("model_tuning" not in p["plan_params"] for p in jobs.values())
+    assert "_tuning" not in (base.params or {})
+
+
 def test_clustering_compare_gets_no_baseline(client):
     headers, pid = _bootstrap_and_project(client)
     spec_id = _create(
