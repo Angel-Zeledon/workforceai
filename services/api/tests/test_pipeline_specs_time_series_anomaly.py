@@ -61,12 +61,14 @@ def _bootstrap(client: TestClient) -> tuple[dict, str, str]:
     return headers, ws_id, r.json()["id"]
 
 
-def _upload(client: TestClient, headers: dict, ws_id: str, df: pd.DataFrame) -> tuple[str, str]:
+def _upload(
+    client: TestClient, headers: dict, ws_id: str, df: pd.DataFrame, name: str = "data.csv"
+) -> tuple[str, str]:
     """Upload ``df`` as a CSV; return ``(data_source_id, dataset_id)``."""
     r = client.post(
         f"/api/v1/workspaces/{ws_id}/data-sources/upload",
-        files={"file": ("data.csv", BytesIO(df.to_csv(index=False).encode()), "text/csv")},
-        data={"name": "data.csv"},
+        files={"file": (name, BytesIO(df.to_csv(index=False).encode()), "text/csv")},
+        data={"name": name},
         headers=headers,
     )
     assert r.status_code in (200, 201), r.text
@@ -479,6 +481,86 @@ def test_explicit_date_column_rules_are_checked_on_save(client):
         selection={"forecast": {"date_column": 3}},
     )
     assert r.status_code == 422
+
+
+def test_auto_detected_date_column_rules_are_checked_on_save(client):
+    """Without an explicit date column, the dataset's only date-like column is
+    the time index: a step using it is refused on create, update and clone."""
+    headers, ws_id, pid = _bootstrap(client)
+    _ds, dataset_id = _upload(client, headers, ws_id, _series(30))
+    uses_month = [_step("s1", "standard_scaler", ["month"])]
+    sel_a, sel_b, sel_c = {}, {"mode": "compare"}, {"mode": "compare", "models": []}
+    r = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=uses_month,
+        selection=sel_a,
+        dataset_id=dataset_id,
+    )
+    assert r.status_code == 422, r.text
+    assert "uses the date column 'month'" in r.json()["detail"]
+
+    ok = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=[_step("s1", "standard_scaler", ["promo"])],
+        selection=sel_b,
+        dataset_id=dataset_id,
+    )
+    assert ok.status_code == 201, ok.text
+    r = client.patch(
+        f"/api/v1/pipeline-specs/{ok.json()['id']}", json={"steps": uses_month}, headers=headers
+    )
+    assert r.status_code == 422 and "uses the date column 'month'" in r.json()["detail"]
+
+    # Two date-like columns: none is auto-detected, so saving is allowed (execute
+    # then asks for an explicit choice).
+    two = _series(30).assign(shipped=lambda d: d["month"])
+    _ds2, two_id = _upload(client, headers, ws_id, two, name="two-dates.csv")
+    r = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=uses_month,
+        selection=sel_c,
+        dataset_id=two_id,
+    )
+    assert r.status_code == 201, r.text
+    # Cloning that pipeline onto the single-date dataset re-checks the steps.
+    r = client.post(
+        f"/api/v1/pipeline-specs/{r.json()['id']}/clone",
+        json={"dataset_id": dataset_id},
+        headers=headers,
+    )
+    assert r.status_code == 422 and "uses the date column 'month'" in r.json()["detail"]
+
+
+def test_date_column_from_schema():
+    from pycaret_server.runs.time_series import date_column_from_schema
+
+    rows = [{"day": f"2024-01-0{i}", "y": float(i), "city": "north"} for i in range(1, 6)]
+    cols = [
+        {"name": "day", "dtype": "object"},
+        {"name": "y", "dtype": "float64"},
+        {"name": "city", "dtype": "str"},
+    ]
+    assert date_column_from_schema({"columns": cols, "sample_rows": rows}, "y") == "day"
+    # A typed datetime column counts even without sample rows.
+    typed = [{"name": "ts", "dtype": "datetime64[ns]"}, {"name": "y", "dtype": "int64"}]
+    assert date_column_from_schema({"columns": typed, "sample_rows": []}, "y") == "ts"
+    # The target is never the date column; several or no candidates give None.
+    assert date_column_from_schema({"columns": typed}, "ts") is None
+    two = [*cols, {"name": "ts", "dtype": "datetime64[ns]"}]
+    assert date_column_from_schema({"columns": two, "sample_rows": rows}, "y") is None
+    assert date_column_from_schema(None, "y") is None
 
 
 @pytest.mark.slow

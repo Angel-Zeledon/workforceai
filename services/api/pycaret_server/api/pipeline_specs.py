@@ -172,6 +172,31 @@ def _date_column_of(selection: dict[str, Any] | None) -> str | None:
     return ((selection or {}).get("forecast") or {}).get("date_column") or None
 
 
+def _save_date_column(
+    db: Session,
+    selection: dict[str, Any] | None,
+    dataset_id: str | None,
+    workspace_id: str,
+    target: str | None,
+) -> str | None:
+    """The date column a forecasting pipeline's steps must avoid, as known at save time.
+
+    The explicit choice when there is one, else the column the worker would
+    auto-detect, judged from the linked dataset's stored schema. Without a
+    usable dataset only the explicit choice is known; execute re-checks on
+    the real data either way.
+    """
+    explicit = _date_column_of(selection)
+    if explicit or dataset_id is None:
+        return explicit
+    from pycaret_server.runs.time_series import date_column_from_schema
+
+    dataset = db.get(Dataset, dataset_id)
+    if dataset is None or dataset.workspace_id != workspace_id:
+        return None
+    return date_column_from_schema(dataset.schema_json, target)
+
+
 def validate_steps_on_dataset(
     db: Session,
     project: Project,
@@ -258,7 +283,13 @@ def create_spec_family(
         ) from e
     validate_model_selection(task, model_selection)
     if parsed == TaskType.TIME_SERIES:
-        check_time_series_steps(steps, target_column, date_column=_date_column_of(model_selection))
+        check_time_series_steps(
+            steps,
+            target_column,
+            date_column=_save_date_column(
+                db, model_selection, dataset_id, project.workspace_id, target_column
+            ),
+        )
     if dataset_id is not None and (validate_columns or validate_target):
         validate_steps_on_dataset(
             db,
@@ -333,7 +364,13 @@ def create_pipeline_spec(
         check_time_series_steps(
             list(payload.steps),
             payload.target_column,
-            date_column=_date_column_of(payload.model_selection),
+            date_column=_save_date_column(
+                db,
+                payload.model_selection,
+                payload.dataset_id,
+                project.workspace_id,
+                payload.target_column,
+            ),
         )
 
     # A *live* pipeline with this name is a clean 409; a soft-deleted one must
@@ -467,7 +504,7 @@ def update_pipeline_spec(
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecResponse:
     """Editing never mutates — it inserts the next version in the family."""
-    current, exp, _proj = _live_spec(db, spec_id, user, "editor")
+    current, exp, proj = _live_spec(db, spec_id, user, "editor")
 
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
@@ -477,10 +514,14 @@ def update_pipeline_spec(
         check_time_series_steps(
             list(payload.steps if payload.steps is not None else current.steps_json or []),
             exp.target,
-            date_column=_date_column_of(
+            date_column=_save_date_column(
+                db,
                 payload.model_selection
                 if payload.model_selection is not None
-                else current.model_selection_json
+                else current.model_selection_json,
+                current.dataset_id,
+                proj.workspace_id,
+                exp.target,
             ),
         )
 

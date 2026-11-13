@@ -74,6 +74,35 @@ def resolve_date_column(
     return candidates[0]
 
 
+def date_column_from_schema(schema: dict[str, Any] | None, target: str | None) -> str | None:
+    """The date column :func:`resolve_date_column` would pick, judged from a dataset schema.
+
+    Uses the stored column dtypes and sample rows, so a pipeline can be
+    checked when it is saved, before any data is read. ``None`` unless exactly
+    one column looks like a date: with none the series runs in row order, and
+    with several the user must choose (reported at execute). The full data,
+    read at execute and in the worker, stays the authority.
+    """
+    columns = [c for c in (schema or {}).get("columns") or [] if c.get("name")]
+    names = [c["name"] for c in columns]
+    if not names:
+        return None
+    kinds: list[dict[str, Any]] = []
+    for c in columns:
+        dtype = str(c.get("dtype") or "").lower()
+        if dtype.startswith("datetime"):
+            kind = "datetime"
+        elif dtype in ("", "object", "string", "str") or dtype.startswith("string"):
+            kind = "categorical"
+        else:
+            kind = "numeric"
+        kinds.append({"name": c["name"], "kind": kind})
+    rows = [r for r in (schema or {}).get("sample_rows") or [] if isinstance(r, dict)]
+    sample = pd.DataFrame(rows, columns=names)
+    candidates = [c for c in datetime_like_columns(sample, kinds) if c != target]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def check_steps_avoid_date_column(steps: Iterable[dict[str, Any]], date_column: str) -> None:
     """Steps cannot use the date column: it becomes the series' time index."""
     for step in steps:
