@@ -159,6 +159,8 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     kwargs: dict[str, Any] = dict(setup_params)
     # Pop any server-only keys we might sneak in later (none today, but reserved).
     kwargs.pop("_server", None)
+    # Consumed when the data is loaded (``RunOrchestrator._load_data``).
+    kwargs.pop("_date_column", None)
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
     # the PipelineSpec's steps + the dataset's initial column list through
@@ -647,15 +649,17 @@ class RunOrchestrator:
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         df, target = self._load_raw_data(spec)
         if spec.task == TaskType.TIME_SERIES:
+            from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY
             from pycaret_server.runs.time_series import prepare_time_series_frame
 
-            referenced = {
-                c
-                for step in spec.pipeline_spec_steps or []
-                if step.get("enabled", True)
-                for c in step.get("columns") or []
-            }
-            df = prepare_time_series_frame(df, target or spec.target, keep=referenced)
+            # Raises TimeSeriesDataError (the trial's error) rather than ever
+            # training on rows out of time order.
+            df = prepare_time_series_frame(
+                df,
+                target or spec.target,
+                date_column=(spec.setup_params or {}).get(DATE_COLUMN_SETUP_KEY),
+                steps=spec.pipeline_spec_steps or [],
+            )
         return df, target
 
     def _load_raw_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:

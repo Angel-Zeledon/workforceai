@@ -270,12 +270,13 @@ def test_time_series_pipeline_trains_with_forecast_settings_and_steps(client):
 
 
 @pytest.mark.slow
-def test_anomaly_pipeline_trains_and_plots_score_distribution(client):
+def test_anomaly_pipeline_trains_and_plots_score_distribution(client, monkeypatch, tmp_path):
     pytest.importorskip("pyod")
     headers, ws_id, pid = _bootstrap(client)
     rng = np.random.default_rng(1)
     df = pd.DataFrame(rng.normal(0, 1, (120, 3)), columns=["a", "b", "c"])
     df.loc[:4, "a"] = 12.0  # a few clear outliers
+    df = pd.concat([df, df.assign(a=df["a"] + 0.01)], ignore_index=True)  # 240 rows > cap
     ds_id, dataset_id = _upload(client, headers, ws_id, df)
     spec = _create(
         client,
@@ -305,21 +306,170 @@ def test_anomaly_pipeline_trains_and_plots_score_distribution(client):
     # they are the trained model's real scores, one per row.
     x = hist["x"]
     assert (len(x) == len(df)) if isinstance(x, list) else x["dtype"] == "f8"
+    assert (r.json()["rows_scored"], r.json()["rows_total"]) == (len(df), len(df))
+
+    # Row cap: a fixed-seed sample of at most N rows, and the result is cached
+    # per trial so the model and data are not reloaded on later requests.
+    monkeypatch.setenv("PYCARET_ANOMALY_PLOT_MAX_ROWS", "100")
+    from pycaret_server.config import get_settings
+
+    get_settings.cache_clear()
+    url = f"/api/v1/runs/{run_id}/trials/{trial.id}/plots/score_distribution"
+    first = client.get(url, headers=headers)
+    assert first.status_code == 200, first.text
+    assert (first.json()["rows_scored"], first.json()["rows_total"]) == (100, len(df))
+    cached = list((tmp_path / "artifacts" / "plot-cache" / trial.id).glob("*-100.json"))
+    assert len(cached) == 1
+
+    from pycaret_server.api import plots
+
+    def _no_recompute(*_a, **_kw):
+        raise AssertionError("cached plot was recomputed")
+
+    monkeypatch.setattr(plots, "_compute_run_plot", _no_recompute)
+    monkeypatch.setattr(plots, "_load_pipeline_artifact", _no_recompute)
+    again = client.get(url, headers=headers)
+    assert again.status_code == 200, again.text
+    assert again.json() == first.json()
 
 
 # ── frame preparation ─────────────────────────────────────────────────
 
 
-def test_prepare_time_series_frame_indexes_by_the_date_column():
+def _bad(fn, match):
+    from pycaret_server.runs.time_series import TimeSeriesDataError
+
+    with pytest.raises(TimeSeriesDataError, match=match):
+        fn()
+
+
+def test_prepare_time_series_frame_sorts_and_indexes_by_the_date_column():
     from pycaret_server.runs.time_series import prepare_time_series_frame
 
-    df = _series(24).iloc[::-1].reset_index(drop=True)  # out of order on purpose
+    df = _series(24).sample(frac=1, random_state=3).reset_index(drop=True)  # shuffled
     out = prepare_time_series_frame(df, "sales")
     assert list(out.columns) == ["sales", "promo"]
     assert isinstance(out.index, pd.PeriodIndex)
     assert out.index.is_monotonic_increasing
-    # A column a Studio step uses stays a column.
-    assert "month" in prepare_time_series_frame(df, "sales", keep={"month"}).columns
-    # No date column: unchanged.
-    plain = df.drop(columns=["month"])
-    assert prepare_time_series_frame(plain, "sales") is plain
+    expected = _series(24)["sales"].to_numpy()
+    np.testing.assert_allclose(out["sales"].to_numpy(), expected)
+
+
+def test_prepare_time_series_frame_never_falls_back_silently():
+    from pycaret_server.runs.time_series import prepare_time_series_frame
+
+    df = _series(24)
+    # No date column at all.
+    _bad(lambda: prepare_time_series_frame(df.drop(columns=["month"]), "sales"), "No date column")
+    # Two date-like columns: ambiguous.
+    two = df.assign(shipped=df["month"])
+    _bad(lambda: prepare_time_series_frame(two, "sales"), "Several columns look like dates")
+    # ...unless one is named explicitly.
+    out = prepare_time_series_frame(two, "sales", date_column="month")
+    assert out.index.name == "month" and "shipped" in out.columns
+    # A step may not use the date column (it becomes the index).
+    step = [_step("s1", "drop_columns", ["month"])]
+    _bad(lambda: prepare_time_series_frame(df, "sales", steps=step), "uses the date column")
+    # Missing / unreadable and duplicate timestamps.
+    nat = df.copy()
+    nat.loc[5, "month"] = "not a date"
+    _bad(lambda: prepare_time_series_frame(nat, "sales", date_column="month"), "unreadable")
+    dup = df.copy()
+    dup.loc[5, "month"] = dup.loc[4, "month"]
+    _bad(lambda: prepare_time_series_frame(dup, "sales"), "duplicate timestamp")
+    # An explicit date column must exist and differ from the target.
+    _bad(lambda: prepare_time_series_frame(df, "sales", date_column="nope"), "not in this dataset")
+    _bad(
+        lambda: prepare_time_series_frame(df, "sales", date_column="sales"), "series being forecast"
+    )
+
+
+def test_worker_load_fails_the_run_on_duplicate_timestamps():
+    from pycaret.core.tasks import TaskType
+
+    from pycaret_server.runs.orchestrator import RunOrchestrator, RunSpec
+    from pycaret_server.runs.time_series import TimeSeriesDataError
+
+    df = _series(24)
+    df.loc[5, "month"] = df.loc[4, "month"]
+    spec = RunSpec(
+        run_id="r",
+        experiment_id="e",
+        task=TaskType.TIME_SERIES,
+        target="sales",
+        setup_params={"fh": 3, "fold": 2},
+        data_inline=df.to_dict(orient="records"),
+    )
+    with pytest.raises(TimeSeriesDataError, match="duplicate timestamp"):
+        RunOrchestrator(max_workers=1)._load_data(spec)
+
+
+@pytest.mark.parametrize(
+    ("frame", "steps", "forecast", "message"),
+    [
+        ("no-date", [], {}, "No date column"),
+        ("two-dates", [], {}, "Several columns look like dates"),
+        ("plain", [_step("s1", "standard_scaler", ["month"])], {}, "uses the date column"),
+        ("dup", [], {}, "duplicate timestamp"),
+    ],
+)
+def test_execute_rejects_series_without_reliable_time_order(
+    client, frame, steps, forecast, message
+):
+    headers, ws_id, pid = _bootstrap(client)
+    df = _series(30)
+    if frame == "no-date":
+        df = df.drop(columns=["month"])
+    elif frame == "two-dates":
+        df = df.assign(shipped=df["month"])
+    elif frame == "dup":
+        df.loc[5, "month"] = df.loc[4, "month"]
+    selection = {
+        "mode": "compare",
+        "models": [{"id": "naive"}],
+        "forecast": {"fh": 3, "fold": 2, **forecast},
+    }
+    spec = _create(
+        client, headers, pid, task="time_series", target="sales", steps=steps, selection=selection
+    )
+    assert spec.status_code == 201, spec.text
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec.json()['id']}/execute",
+        json={"data_inline": df.to_dict(orient="records")},
+        headers=headers,
+    )
+    assert r.status_code == 422, r.text
+    assert message in r.json()["detail"]
+
+
+def test_explicit_date_column_rules_are_checked_on_save(client):
+    headers, _ws, pid = _bootstrap(client)
+    sel = {"forecast": {"date_column": "month"}}
+    r = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=[_step("s1", "drop_columns", ["month"])],
+        selection=sel,
+    )
+    assert r.status_code == 422 and "uses the date column" in r.json()["detail"]
+    r = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        selection={"forecast": {"date_column": "sales"}},
+    )
+    assert r.status_code == 422 and "series being forecast" in r.json()["detail"]
+    r = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        selection={"forecast": {"date_column": 3}},
+    )
+    assert r.status_code == 422

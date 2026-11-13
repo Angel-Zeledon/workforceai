@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
 from pycaret.core.tasks import TaskType
 from pycaret.steps.compiler import StepValidationError, simulate_schema
@@ -46,7 +47,7 @@ from pycaret_server.api.schemas import (
     RunResponse,
 )
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Dataset, Experiment, PipelineSpec, Project, get_db
+from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
 from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
@@ -123,19 +124,35 @@ def check_time_series_steps(
     target: str | None,
     columns: list[str] | None = None,
     column_dtypes: dict[str, str] | None = None,
+    *,
+    date_column: str | None = None,
 ) -> list[str]:
     """Validate a forecasting pipeline's steps (422 on error).
 
     Each step must act either on the target series alone (invertible
     transforms only) or on exogenous columns only. Without ``columns`` (no
     known dataset schema) column existence is not checked, only those
-    rules. Returns the exogenous columns left after the steps.
+    rules. An explicit ``date_column`` (the series' time index) may not be the
+    target nor be used by a step. Returns the exogenous columns left after
+    the steps.
     """
+    from pycaret_server.runs.time_series import TimeSeriesDataError, check_steps_avoid_date_column
+
     if not target:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "a time_series pipeline needs a target column (the series to forecast)",
         )
+    if date_column:
+        if date_column == target:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                f"{date_column!r} is the series being forecast; it cannot also be the date column",
+            )
+        try:
+            check_steps_avoid_date_column(steps, date_column)
+        except TimeSeriesDataError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     if columns is None:
         referenced = [c for step in steps for c in step.get("columns") or []]
         columns = list(dict.fromkeys([target, *referenced]))
@@ -148,6 +165,11 @@ def check_time_series_steps(
         )
     except StepValidationError as e:
         raise _step_error(e) from e
+
+
+def _date_column_of(selection: dict[str, Any] | None) -> str | None:
+    """The explicit date column of a forecasting selection, if one was chosen."""
+    return ((selection or {}).get("forecast") or {}).get("date_column") or None
 
 
 def validate_steps_on_dataset(
@@ -236,7 +258,7 @@ def create_spec_family(
         ) from e
     validate_model_selection(task, model_selection)
     if parsed == TaskType.TIME_SERIES:
-        check_time_series_steps(steps, target_column)
+        check_time_series_steps(steps, target_column, date_column=_date_column_of(model_selection))
     if dataset_id is not None and (validate_columns or validate_target):
         validate_steps_on_dataset(
             db,
@@ -308,7 +330,11 @@ def create_pipeline_spec(
     if task == TaskType.TIME_SERIES:
         # Forecasting steps act on the target series alone or on exogenous
         # columns only (see ``pycaret.steps.time_series``).
-        check_time_series_steps(list(payload.steps), payload.target_column)
+        check_time_series_steps(
+            list(payload.steps),
+            payload.target_column,
+            date_column=_date_column_of(payload.model_selection),
+        )
 
     # A *live* pipeline with this name is a clean 409; a soft-deleted one must
     # not block reuse of its name (its backing experiment name is taken, which
@@ -445,8 +471,18 @@ def update_pipeline_spec(
 
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
-    if payload.steps is not None and exp.task == TaskType.TIME_SERIES.value:
-        check_time_series_steps(list(payload.steps), exp.target)
+    if exp.task == TaskType.TIME_SERIES.value and (
+        payload.steps is not None or payload.model_selection is not None
+    ):
+        check_time_series_steps(
+            list(payload.steps if payload.steps is not None else current.steps_json or []),
+            exp.target,
+            date_column=_date_column_of(
+                payload.model_selection
+                if payload.model_selection is not None
+                else current.model_selection_json
+            ),
+        )
 
     latest_version = db.scalar(
         select(PipelineSpec.version)
@@ -536,8 +572,12 @@ def execute_pipeline_spec(
     # Forecast horizon / folds are experiment settings, not trial params.
     setup_overrides = forecast_setup_params(experiment.task, model_selection)
     if experiment.task == TaskType.TIME_SERIES.value:
-        check_time_series_steps(list(spec.steps_json or []), experiment.target)
-        _check_series_length(db, spec, payload.data_source_id, setup_overrides)
+        check_time_series_steps(
+            list(spec.steps_json or []),
+            experiment.target,
+            date_column=_date_column_of(model_selection),
+        )
+        _check_time_series_data(db, spec, experiment, payload, setup_overrides)
     plan, model_id, plan_params = run_plan_from_selection(model_selection)
     run_payload = RunCreate(
         plan=plan,
@@ -558,25 +598,77 @@ def execute_pipeline_spec(
     return _serialise_run(run, db)
 
 
-def _check_series_length(
-    db: Session, spec: PipelineSpec, data_source_id: str | None, setup: dict[str, Any]
-) -> None:
-    """422 when the spec's dataset is known to be too short for the forecast settings.
+def _execute_frame(
+    db: Session, experiment: Experiment, payload: PipelineSpecExecuteRequest
+) -> pd.DataFrame | None:
+    """The frame this run will train on, or ``None`` when it cannot be read here.
 
-    Only checked when the run uses the spec's own dataset and its row count
-    was recorded; otherwise the worker reports the failure on the trial.
+    Mirrors ``dispatch_run``'s data-source rules; anything it would reject is
+    left for it to report.
     """
-    dataset = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
-    if dataset is None or dataset.row_count is None:
-        return
-    if data_source_id is not None and data_source_id != dataset.data_source_id:
+    from pycaret_server.runs.plans import load_csv, load_inline, load_sklearn_dataset
+
+    try:
+        if payload.data_inline:
+            return load_inline(list(payload.data_inline))
+        if payload.data_source_id:
+            ds = db.get(DataSource, payload.data_source_id)
+            proj = db.get(Project, experiment.project_id)
+            if ds is None or proj is None or ds.workspace_id != proj.workspace_id:
+                return None
+            path = (ds.config or {}).get("path")
+            if ds.kind != "csv_upload" or not path:
+                return None
+            return load_csv(path)
+        if payload.sklearn_dataset:
+            return load_sklearn_dataset(payload.sklearn_dataset)[0]
+    except ValueError:
+        return None
+    return None
+
+
+def _check_time_series_data(
+    db: Session,
+    spec: PipelineSpec,
+    experiment: Experiment,
+    payload: PipelineSpecExecuteRequest,
+    setup: dict[str, Any],
+) -> None:
+    """422 before dispatch when the series cannot be put in time order or is too short.
+
+    Runs the same date-column resolution the worker does (``prepare_time_series_frame``),
+    so a missing, ambiguous or step-referenced date column, unreadable dates or
+    duplicate timestamps are reported here instead of on every trial.
+    """
+    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY
+    from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
+
+    df = _execute_frame(db, experiment, payload)
+    rows: int | None = None
+    if df is not None:
+        try:
+            rows = len(
+                prepare_time_series_frame(
+                    df,
+                    experiment.target,
+                    date_column=setup.get(DATE_COLUMN_SETUP_KEY),
+                    steps=list(spec.steps_json or []),
+                )
+            )
+        except TimeSeriesDataError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    else:
+        dataset = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
+        if dataset is not None and payload.data_source_id in (None, dataset.data_source_id):
+            rows = dataset.row_count
+    if rows is None:
         return
     needed = min_rows_for_forecast(setup)
-    if dataset.row_count < needed:
+    if rows < needed:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             f"a forecast horizon of {setup['fh']} with {setup['fold']} folds needs at least "
-            f"{needed} rows; this dataset has {dataset.row_count}. Lower the horizon or the "
+            f"{needed} rows; this dataset has {rows}. Lower the horizon or the "
             "number of folds.",
         )
 

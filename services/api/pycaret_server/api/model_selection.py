@@ -38,7 +38,10 @@ _MODES = ("auto", "manual")
 
 # Forecast settings of a time-series selection (``selection["forecast"]``).
 # Mirrored by ``apps/web/src/components/ForecastSettings.helpers.ts``.
-FORECAST_KEYS = ("fh", "fold", "fold_strategy")
+FORECAST_KEYS = ("fh", "fold", "fold_strategy", "date_column")
+#: Reserved setup-param key carrying the explicit date column to the worker
+#: (not a ``TimeSeriesExperiment`` argument; the worker pops it).
+DATE_COLUMN_SETUP_KEY = "_date_column"
 DEFAULT_FH = 12
 DEFAULT_FORECAST_FOLDS = 3
 DEFAULT_FOLD_STRATEGY = "expanding"
@@ -195,6 +198,9 @@ def _validate_forecast(task: str, forecast: Any) -> None:
         )
     if "fold_strategy" in forecast and forecast["fold_strategy"] not in FOLD_STRATEGIES:
         raise _unprocessable(f"fold_strategy must be one of {list(FOLD_STRATEGIES)}")
+    date_column = forecast.get("date_column")
+    if date_column is not None and (not isinstance(date_column, str) or not date_column.strip()):
+        raise _unprocessable("date_column must be a column name (or omitted to detect it)")
 
 
 def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[str, Any]:
@@ -202,16 +208,21 @@ def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[s
 
     ``fh`` / ``fold`` / ``fold_strategy`` are constructor arguments of
     ``TimeSeriesExperiment``, not ``create_model`` arguments, so they ride on
-    the run's setup params rather than on each trial's plan params.
+    the run's setup params rather than on each trial's plan params. An
+    explicit ``date_column`` rides along under ``DATE_COLUMN_SETUP_KEY``.
+    Only an integer horizon (periods 1..fh) is supported, not a list of steps.
     """
     if task != TaskType.TIME_SERIES.value:
         return {}
     forecast = dict((selection or {}).get("forecast") or {})
-    return {
+    out: dict[str, Any] = {
         "fh": forecast.get("fh", DEFAULT_FH),
         "fold": forecast.get("fold", DEFAULT_FORECAST_FOLDS),
         "fold_strategy": forecast.get("fold_strategy", DEFAULT_FOLD_STRATEGY),
     }
+    if forecast.get("date_column"):
+        out[DATE_COLUMN_SETUP_KEY] = forecast["date_column"]
+    return out
 
 
 def min_rows_for_forecast(setup: dict[str, Any]) -> int:
