@@ -1103,7 +1103,7 @@ def _spec_data_fields_from_run(run: Run, db: Session) -> dict:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
                 "data source referenced by this run no longer exists — cannot "
-                "tune / blend / stack without the original dataset",
+                "tune or ensemble without the original dataset",
             )
         cfg = ds.config or {}
         path = cfg.get("path") or cfg.get("stored_path")

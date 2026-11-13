@@ -102,8 +102,8 @@ class RunSpec:
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
 
-    Tune / Ensemble work on one source trial; Blend / Stack work on N.
-    The action runs in a worker and persists its result as a *new trial*
+    Tune / Ensemble work on one source trial (blend / stack are Trial jobs
+    in ``runs/ensembles.py``). The action runs in a worker and persists its result as a *new trial*
     inside the same run (no new Run row) with ``kind`` set accordingly and
     ``parent_trial_ids`` back-linking the sources. Events stream into the
     run's existing event stream so the user's open log drawer keeps
@@ -123,7 +123,7 @@ class TrialActionSpec:
     data_inline: list[dict] | None = None
     data_source_path: str | None = None
 
-    # tune | ensemble | blend | stack — drives both the engine call and
+    # tune | ensemble — drives both the engine call and
     # the Trial.kind on the resulting row.
     action: str = "tune"
     action_params: dict[str, Any] | None = None
@@ -217,7 +217,7 @@ class RunOrchestrator:
         return fut
 
     def submit_trial_action(self, spec: TrialActionSpec) -> Future:
-        """Queue a follow-on tune / ensemble / blend / stack action.
+        """Queue a follow-on tune / ensemble action.
 
         Resolution is by run_id — the action's events stream into the
         parent run and the resulting Trial lands in that run's trials
@@ -414,7 +414,7 @@ class RunOrchestrator:
             event_broker.close_run(spec.run_id)
 
     def _execute_action(self, spec: TrialActionSpec) -> None:
-        """Run a follow-on tune / ensemble / blend / stack action.
+        """Run a follow-on tune / ensemble action.
 
         Walks the same path the main worker does for compare: rebuild the
         engine `Experiment` from the source run's setup, re-fit on the
@@ -476,14 +476,6 @@ class RunOrchestrator:
                 output_kind = "ensembled"
                 method = params.get("method", "Bagging")
                 output_model_id = f"{spec.source_model_id or 'model'}_{str(method).lower()}"
-            elif action == "blend":
-                result = exp.blend_models(sources, **params)
-                output_kind = "blended"
-                output_model_id = "blended"
-            elif action == "stack":
-                result = exp.stack_models(sources, **params)
-                output_kind = "stacked"
-                output_model_id = "stacked"
             else:
                 raise ValueError(f"unknown action {action!r}")
 
@@ -574,7 +566,7 @@ class RunOrchestrator:
         size_bytes: int,
         params: dict[str, Any],
     ) -> None:
-        """Append a follow-on trial spawned by a tune/ensemble/blend/stack action.
+        """Append a follow-on trial spawned by a tune / ensemble action.
 
         Phase 0-v2: a follow-on Trial lands in the *same Run* as its
         source (parent_trial_ids[0] resolves the parent Trial → its
