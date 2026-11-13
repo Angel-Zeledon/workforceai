@@ -112,7 +112,10 @@
     "colDeployment": "Despliegue",
     "colDate": "Fecha",
     "colDrifted": "Variables con deriva",
-    "colAvgPsi": "PSI promedio"
+    "colAvgPsi": "PSI promedio",
+    "notMonitored_one": "{{count}} sin monitorear",
+    "notMonitored_other": "{{count}} sin monitorear",
+    "notMonitoredHint": "Variables en las que ninguna categoría reúne el 5% de los valores de referencia. El PSI no puede monitorearlas, así que quedan fuera de los recuentos, del promedio y de la gravedad."
   },
   "analysis": {
     "title": "Análisis de deriva",
