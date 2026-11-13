@@ -27,6 +27,16 @@ from pycaret_server.tuning_limits import (
 )
 
 _MODES = ("auto", "manual")
+
+# Forecast settings of a time-series selection (``selection["forecast"]``).
+# Mirrored by ``apps/web/src/components/ForecastSettings.helpers.ts``.
+FORECAST_KEYS = ("fh", "fold", "fold_strategy")
+DEFAULT_FH = 12
+DEFAULT_FORECAST_FOLDS = 3
+DEFAULT_FOLD_STRATEGY = "expanding"
+MIN_FH, MAX_FH = 1, 500
+MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS = 2, 10
+FOLD_STRATEGIES = ("expanding", "sliding")
 _TUNING_METHODS = ("none", "random", "grid")
 _TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
 
@@ -132,8 +142,55 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
             )
 
 
+def _validate_forecast(task: str, forecast: Any) -> None:
+    """Raise 422 for a malformed ``forecast`` block, or one on a non-forecasting task."""
+    if task != TaskType.TIME_SERIES.value:
+        raise _unprocessable("model_selection.forecast only applies to time_series tasks")
+    if not isinstance(forecast, dict):
+        raise _unprocessable("model_selection.forecast must be an object")
+    unknown = set(forecast) - set(FORECAST_KEYS)
+    if unknown:
+        raise _unprocessable(f"model_selection.forecast: unknown keys {sorted(unknown)}")
+    if "fh" in forecast and not _int_in(forecast["fh"], MIN_FH, MAX_FH):
+        raise _unprocessable(f"forecast horizon (fh) must be an integer from {MIN_FH} to {MAX_FH}")
+    if "fold" in forecast and not _int_in(forecast["fold"], MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS):
+        raise _unprocessable(
+            f"fold must be an integer from {MIN_FORECAST_FOLDS} to {MAX_FORECAST_FOLDS}"
+        )
+    if "fold_strategy" in forecast and forecast["fold_strategy"] not in FOLD_STRATEGIES:
+        raise _unprocessable(f"fold_strategy must be one of {list(FOLD_STRATEGIES)}")
+
+
+def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[str, Any]:
+    """Experiment settings a forecasting selection implies (``{}`` for other tasks).
+
+    ``fh`` / ``fold`` / ``fold_strategy`` are constructor arguments of
+    ``TimeSeriesExperiment``, not ``create_model`` arguments, so they ride on
+    the run's setup params rather than on each trial's plan params.
+    """
+    if task != TaskType.TIME_SERIES.value:
+        return {}
+    forecast = dict((selection or {}).get("forecast") or {})
+    return {
+        "fh": forecast.get("fh", DEFAULT_FH),
+        "fold": forecast.get("fold", DEFAULT_FORECAST_FOLDS),
+        "fold_strategy": forecast.get("fold_strategy", DEFAULT_FOLD_STRATEGY),
+    }
+
+
+def min_rows_for_forecast(setup: dict[str, Any]) -> int:
+    """Fewest rows a series needs for this horizon and fold count.
+
+    The holdout takes ``fh`` points and each of the ``fold`` CV windows
+    another ``fh``; at least one point must remain to train the first fold.
+    """
+    return (int(setup["fold"]) + 1) * int(setup["fh"]) + 1
+
+
 def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
-    """Validate the optional ``models`` list of a model selection (422 on error)."""
+    """Validate a model selection's ``models`` list and ``forecast`` block (422 on error)."""
+    if (selection or {}).get("forecast") is not None:
+        _validate_forecast(task, selection["forecast"])
     models = (selection or {}).get("models")
     if not models:
         return
@@ -183,12 +240,14 @@ def run_plan_from_selection(
 
     A non-empty ``models`` list is authoritative: it runs as a compare over
     those ids, in order, with ``model_params`` carrying only manual entries.
+    The ``forecast`` block never reaches plan params (see
+    ``forecast_setup_params``).
     """
     models = selection.get("models")
     if models:
         # Legacy include/exclude keys must not override the authoritative ids
         # (dispatch prefers ``include_models``).
-        drop = ("mode", "model_id", "models", "include", "include_models")
+        drop = ("mode", "model_id", "models", "include", "include_models", "forecast")
         plan_params = {k: v for k, v in selection.items() if k not in drop}
         plan_params.pop("exclude", None)
         plan_params.pop("exclude_models", None)
@@ -207,5 +266,5 @@ def run_plan_from_selection(
             plan_params["model_tuning"] = model_tuning
         return "compare", None, plan_params
     mode = selection.get("mode", "single")
-    plan_params = {k: v for k, v in selection.items() if k not in ("mode", "model_id")}
+    plan_params = {k: v for k, v in selection.items() if k not in ("mode", "model_id", "forecast")}
     return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params

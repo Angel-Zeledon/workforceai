@@ -291,10 +291,10 @@ def test_validate_accepts_matching_dtype(client: TestClient):
     assert r2.json()["valid"] is True
 
 
-def test_create_pipeline_spec_rejects_time_series_task(client: TestClient):
-    """Finding 1: TimeSeriesExperiment doesn't support custom_preprocessing,
-    so Pipeline Studio must reject time_series specs at creation time with a
-    clean 400 rather than letting a run crash on a raw TypeError."""
+def test_create_pipeline_spec_accepts_time_series_task(client: TestClient):
+    """Task 29 lifted the old time_series rejection: forecasting pipelines are
+    created like any other, with their steps checked against the
+    target-series / exogenous rules."""
     headers, project_id = _bootstrap_and_project(client)
     r = client.post(
         f"/api/v1/projects/{project_id}/pipeline-specs",
@@ -307,8 +307,7 @@ def test_create_pipeline_spec_rejects_time_series_task(client: TestClient):
         },
         headers=headers,
     )
-    assert r.status_code == 400
-    assert "time_series" in r.json()["detail"]
+    assert r.status_code == 201, r.text
 
 
 def test_pipeline_spec_response_exposes_data_source_id(client: TestClient):

@@ -1120,11 +1120,14 @@ def _spec_data_fields_from_run(run: Run, db: Session) -> dict:
 
 def _experiment_setup(run: Run, db: Session) -> dict:
     """Lookup the source experiment's ``setup_params`` so the worker
-    reconstructs the same preprocessing pipeline."""
+    reconstructs the same preprocessing pipeline.
+
+    Run-level overrides recorded on the snapshot (e.g. a Pipeline Studio
+    forecast horizon) win over the experiment's own params.
+    """
     exp = db.get(Experiment, run.experiment_id)
-    if exp is None:
-        return {}
-    return dict(exp.setup_params or {})
+    base = dict(exp.setup_params or {}) if exp is not None else {}
+    return {**base, **dict((run.snapshot or {}).get("setup_params") or {})}
 
 
 def _workspace_id_for_run(run: Run, db: Session) -> str:

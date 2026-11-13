@@ -162,16 +162,35 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     # engine never needs to know about ``PipelineSpec`` at all.
     pipeline_spec_steps = kwargs.pop("_pipeline_spec_steps", None)
     if pipeline_spec_steps is not None:
-        from pycaret.steps.compiler import compile_pipeline_spec
-
         initial_columns = kwargs.pop("_pipeline_spec_columns", [])
-        kwargs["custom_preprocessing"] = compile_pipeline_spec(
-            pipeline_spec_steps, initial_columns=initial_columns
-        )
+        if cls is TimeSeriesExperiment:
+            # Forecasting splits the steps: target-series transforms (inverted
+            # on the forecasts) vs exogenous-column transforms.
+            from pycaret.steps.time_series import compile_time_series_spec
+
+            compiled = compile_time_series_spec(pipeline_spec_steps, initial_columns, target or "")
+            kwargs["exogenous_preprocessing"] = compiled.exogenous
+            kwargs["target_preprocessing"] = compiled.target
+        else:
+            from pycaret.steps.compiler import compile_pipeline_spec
+
+            kwargs["custom_preprocessing"] = compile_pipeline_spec(
+                pipeline_spec_steps, initial_columns=initial_columns
+            )
     else:
         kwargs.pop("_pipeline_spec_columns", None)
 
-    if target is not None and cls in (ClassificationExperiment, RegressionExperiment):
+    if cls is TimeSeriesExperiment:
+        # Trials of a run already execute in parallel, one worker thread each;
+        # sktime's cross-validation spinning up its own process pool per
+        # trial on top of that breaks with "executor ... has been shutdown".
+        kwargs.setdefault("n_jobs", 1)
+
+    if target is not None and cls in (
+        ClassificationExperiment,
+        RegressionExperiment,
+        TimeSeriesExperiment,
+    ):
         kwargs.setdefault("target", target)
     return cls(**kwargs)
 
@@ -621,6 +640,20 @@ class RunOrchestrator:
     # ------------------------------------------------------ supporting methods
 
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
+        df, target = self._load_raw_data(spec)
+        if spec.task == TaskType.TIME_SERIES:
+            from pycaret_server.runs.time_series import prepare_time_series_frame
+
+            referenced = {
+                c
+                for step in spec.pipeline_spec_steps or []
+                if step.get("enabled", True)
+                for c in step.get("columns") or []
+            }
+            df = prepare_time_series_frame(df, target or spec.target, keep=referenced)
+        return df, target
+
+    def _load_raw_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         if spec.sklearn_dataset:
             df, tgt = load_sklearn_dataset(spec.sklearn_dataset)
             # An explicit override wins (useful if the frame has the target
@@ -1275,8 +1308,10 @@ def _extract_params(model: Any) -> dict[str, Any]:
     render the field rather than 500ing on the column read.
     """
     estimator = model
-    if hasattr(model, "steps") and model.steps:
-        estimator = model.steps[-1][1]
+    # Forecasting pipelines nest the model one level deeper
+    # (ForecastingPipeline -> TransformedTargetForecaster -> model).
+    while hasattr(estimator, "steps") and estimator.steps:
+        estimator = estimator.steps[-1][1]
     try:
         raw = estimator.get_params(deep=False)
     except Exception:  # noqa: BLE001

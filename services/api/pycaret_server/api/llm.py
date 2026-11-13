@@ -727,7 +727,8 @@ def suggest_pipeline(
     _require_editor(user, db, proj.workspace_id)
     if exp.task == "time_series":
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Pipeline Studio does not support time_series tasks"
+            status.HTTP_400_BAD_REQUEST,
+            "The pipeline assistant does not support time_series tasks yet",
         )
     data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
     if not data_source_id:
