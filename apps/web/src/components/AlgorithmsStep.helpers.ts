@@ -1,4 +1,5 @@
 import type {
+  ForecastSettings,
   ModelCard,
   ModelParameterCard,
   ModelSelection,
@@ -40,10 +41,12 @@ export function entriesFromSelection(sel: ModelSelection): ModelSelectionEntry[]
 }
 
 /** The selection persisted by "Train": always `compare` with `models`.
- *  Auto entries carry no params; manual entries only the changed ones. */
+ *  Auto entries carry no params; manual entries only the changed ones.
+ *  `forecast` (time series only) is stored as given. */
 export function selectionFromEntries(
   base: ModelSelection,
   entries: ModelSelectionEntry[],
+  forecast?: ForecastSettings,
 ): ModelSelection {
   const next: ModelSelection = {
     mode: 'compare',
@@ -56,6 +59,7 @@ export function selectionFromEntries(
   };
   if (base.n_select !== undefined) next.n_select = base.n_select;
   if (base.sort !== undefined) next.sort = base.sort;
+  if (forecast) next.forecast = { ...forecast };
   return next;
 }
 

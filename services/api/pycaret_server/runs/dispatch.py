@@ -80,9 +80,14 @@ def dispatch_run(
     triggered_by: str | None = None,
     triggered_by_id: str | None = None,
     pipeline_spec: PipelineSpec | None = None,
+    setup_overrides: dict[str, Any] | None = None,
 ) -> Run:
     """Validate ``payload``, persist a queued ``Run`` + its Trials +
     their Jobs, and submit. Returns the Run row.
+
+    ``setup_overrides`` are merged over the experiment's setup params for
+    this run only (e.g. a Pipeline Studio forecast horizon); they land on
+    the Run snapshot so every Trial-Job and any later re-fit sees them.
 
     Raises ``HTTPException`` on validation failure (route handlers
     bubble it up; the scheduler converts).
@@ -131,7 +136,7 @@ def dispatch_run(
     snapshot: dict[str, Any] = {
         "task": experiment.task,
         "target": effective_target,
-        "setup_params": dict(experiment.setup_params or {}),
+        "setup_params": {**(experiment.setup_params or {}), **(setup_overrides or {})},
         "plan": payload.plan,
         "model_id": payload.model_id,
         "plan_params": dict(payload.plan_params or {}),

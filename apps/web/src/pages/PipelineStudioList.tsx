@@ -44,13 +44,13 @@ interface TaskOption {
   needsTarget: boolean;
 }
 
-// time_series is deliberately excluded — the backend rejects
-// custom_preprocessing pipelines for it today (see pipeline_steps.py).
+// Time series needs a target: the column (series) to forecast.
 const TASK_OPTIONS: TaskOption[] = [
   { value: 'classification', label: 'Classification', needsTarget: true },
   { value: 'regression', label: 'Regression', needsTarget: true },
   { value: 'clustering', label: 'Clustering', needsTarget: false },
   { value: 'anomaly', label: 'Anomaly detection', needsTarget: false },
+  { value: 'time_series', label: 'Time series forecasting', needsTarget: true },
 ];
 
 export function PipelineStudioList() {
@@ -418,6 +418,12 @@ function CreatePipelineDialog({
                 onChange={(e) => setTarget(e.target.value)}
                 placeholder="e.g. churn"
               />
+            )}
+            {task === 'time_series' && (
+              <p className="mt-1 text-[12px] text-ink-500">
+                The series to forecast. A single date column becomes the time index; other
+                columns are used as exogenous inputs.
+              </p>
             )}
           </div>
         )}

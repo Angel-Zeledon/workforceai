@@ -192,6 +192,10 @@ class StepCard:
     changes_columns : bool
         True if this step adds/removes/renames columns (vs. only
         changing values in place). Drives schema simulation.
+    time_series_scopes : list[str]
+        Where the step may run in a forecasting pipeline: a subset of
+        ``["exogenous", "target"]``; empty when it is not available for
+        time series.
     requires_extra : str or None
         Optional ``pycaret[<extra>]`` the step needs, or ``None``.
     available : bool
@@ -206,6 +210,7 @@ class StepCard:
     applicable_dtypes: list[str] = field(default_factory=lambda: ["any"])
     param_schema: list[ParameterCard] = field(default_factory=list)
     changes_columns: bool = False
+    time_series_scopes: list[str] = field(default_factory=list)
     requires_extra: str | None = None
     available: bool = True
 

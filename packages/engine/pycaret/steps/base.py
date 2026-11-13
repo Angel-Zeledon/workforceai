@@ -99,6 +99,8 @@ class TransformStep(ABC):
 
     @classmethod
     def to_card(cls) -> StepCard:
+        from pycaret.steps.time_series import time_series_scopes
+
         return StepCard(
             id=cls.id,
             name=cls.name,
@@ -107,6 +109,7 @@ class TransformStep(ABC):
             applicable_dtypes=list(cls.applicable_dtypes),
             param_schema=cls.param_schema(),
             changes_columns=cls.changes_columns,
+            time_series_scopes=time_series_scopes(cls.id, cls.category),
             requires_extra=cls.requires_extra,
             available=cls.is_available(),
         )

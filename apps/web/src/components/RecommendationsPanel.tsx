@@ -44,6 +44,8 @@ export interface RecommendationsPanelProps {
   onEditColumns: (step: PipelineSpecStep) => void;
   /** Ids of steps already in the pipeline; matching recommendations show as Added. */
   appliedStepIds?: string[];
+  /** Hide recommendations whose step type this pipeline cannot use (e.g. time series). */
+  allowStepType?: (type: string) => boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -55,6 +57,7 @@ export function RecommendationsPanel({
   onAccept,
   onEditColumns,
   appliedStepIds = [],
+  allowStepType,
   disabled,
   className = '',
 }: RecommendationsPanelProps) {
@@ -74,7 +77,13 @@ export function RecommendationsPanel({
   const [dismissedRules, setDismissedRules] = useState<string[]>([]);
   const [open, setOpen] = useState(true);
 
-  const all = useMemo(() => query.data?.recommendations ?? [], [query.data]);
+  const all = useMemo(
+    () =>
+      (query.data?.recommendations ?? []).filter(
+        (r) => !allowStepType || allowStepType(r.step.type),
+      ),
+    [query.data, allowStepType],
+  );
   const visible = useMemo(
     () => all.filter((r) => !dismissedRules.includes(r.rule)),
     [all, dismissedRules],

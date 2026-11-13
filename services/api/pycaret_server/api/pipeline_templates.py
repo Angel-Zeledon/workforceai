@@ -59,17 +59,12 @@ def _workspace(db: Session, workspace_id: str, user: CurrentUser) -> Workspace:
 
 def _check_supported_task(task: str) -> None:
     try:
-        parsed = TaskType(task)
+        TaskType(task)
     except ValueError as e:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             f"invalid task {task!r}; must be one of {[t.value for t in TaskType]}",
         ) from e
-    if parsed == TaskType.TIME_SERIES:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "Pipeline Studio does not yet support custom preprocessing for time_series tasks",
-        )
 
 
 def _template(db: Session, template_id: str, user: CurrentUser) -> PipelineTemplate:

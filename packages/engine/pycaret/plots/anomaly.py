@@ -44,6 +44,11 @@ def _scores_and_labels(estimator: Any, X: Any) -> tuple[np.ndarray, np.ndarray]:
     ``predict`` + ``decision_function`` (sklearn) directly on ``X``.
     """
     bare = _unwrap(estimator)
+    # A fitted Pipeline's detector was trained on the *preprocessed* rows, so
+    # score the rows through the same preprocessing first (passing raw rows
+    # straight to the detector silently skips every scaler / encoder).
+    if bare is not estimator and len(getattr(estimator, "steps", [])) > 1:
+        X = estimator[:-1].transform(X)
 
     # pyod convention: bare.predict(X) returns 0/1 and bare.decision_function(X)
     # returns continuous scores (higher = more anomalous).

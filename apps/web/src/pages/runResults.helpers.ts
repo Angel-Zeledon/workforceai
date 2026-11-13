@@ -1,7 +1,17 @@
 import type { MetricCard } from '@/api/types';
 
 /** Metrics where a smaller value wins; fallback when no MetricCard is known. */
-export const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE']);
+export const ASCENDING_METRICS = new Set([
+  'MAE',
+  'MSE',
+  'RMSE',
+  'RMSLE',
+  'MAPE',
+  // Forecasting errors.
+  'MASE',
+  'RMSSE',
+  'SMAPE',
+]);
 
 export interface ResultTrial {
   id: string;
@@ -111,7 +121,7 @@ function matchKey(keys: string[], wanted: unknown): string | null {
 /**
  * Pick the ranking metric: (a) spec model_selection.sort or the run's
  * plan_params sort/optimize, (b) server-stamped trial rank, (c) engine default
- * (Accuracy / R2), (d) first metric key.
+ * (Accuracy / R2 / MASE), (d) first metric key.
  */
 export function resolveRanking(opts: {
   keys: string[];
@@ -129,7 +139,13 @@ export function resolveRanking(opts: {
     return { metric: null, source: 'server-rank' };
   const def = matchKey(
     keys,
-    task === 'classification' ? 'Accuracy' : task === 'regression' ? 'R2' : null,
+    task === 'classification'
+      ? 'Accuracy'
+      : task === 'regression'
+        ? 'R2'
+        : task === 'time_series'
+          ? 'MASE'
+          : null,
   );
   if (def) return { metric: def, source: 'default' };
   return { metric: keys[0] ?? null, source: 'first-key' };

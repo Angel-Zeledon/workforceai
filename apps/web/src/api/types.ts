@@ -1203,6 +1203,10 @@ export interface PlotEnvelope {
   task: string;
   figure: PlotlyFigure;
   generated_at: string;
+  /** Anomaly plots: rows actually scored (a fixed-seed sample when capped). */
+  rows_scored?: number;
+  /** Anomaly plots: rows in the run's dataset. */
+  rows_total?: number;
 }
 
 // ──────────────────────────────────────────────────── Pipeline Studio
@@ -1264,6 +1268,23 @@ export interface StepCard {
   /** False when `requires_extra` is not installed on the server; such a
    *  step fails validation. Absent on older servers: treat as available. */
   available?: boolean;
+  /** Where the step may run in a forecasting pipeline; empty = not for time series. */
+  time_series_scopes?: TimeSeriesStepScope[];
+}
+
+export type TimeSeriesStepScope = 'exogenous' | 'target';
+
+export type FoldStrategy = 'expanding' | 'sliding';
+
+/** `model_selection.forecast` of a time-series pipeline. */
+export interface ForecastSettings {
+  /** Forecast horizon: how many future periods each forecast covers. */
+  fh?: number;
+  /** Number of cross-validation folds. */
+  fold?: number;
+  fold_strategy?: FoldStrategy;
+  /** Column that orders the series (becomes its time index); detected when omitted. */
+  date_column?: string;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a
@@ -1311,6 +1332,8 @@ export interface ModelSelection {
   include?: string[];
   n_select?: number;
   sort?: string | null;
+  /** Time series only: horizon and cross-validation settings. */
+  forecast?: ForecastSettings;
   [key: string]: unknown;
 }
 

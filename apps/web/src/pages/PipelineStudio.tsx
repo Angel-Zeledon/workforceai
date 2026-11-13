@@ -37,6 +37,7 @@ import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
+import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { TrainingChip } from '@/components/TrainingChip';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
@@ -160,9 +161,26 @@ export function PipelineStudio() {
   }, [steps, modelSelection, spec.data, loadedForSpecId]);
 
   const target = experiment.data?.target ?? null;
+  // Time series: the target (the series itself) stays pickable, because
+  // invertible transforms may act on it; every other column is exogenous.
+  const isForecast = experiment.data?.task === 'time_series';
+  // An explicitly chosen date column is the series' index, never a step input.
+  const dateColumn = isForecast ? (modelSelection.forecast?.date_column ?? null) : null;
   const datasetColumns = useMemo(
-    () => (profile.data?.columns ?? []).filter((c) => c.name !== target),
-    [profile.data, target],
+    () =>
+      (profile.data?.columns ?? []).filter(
+        (c) => (isForecast || c.name !== target) && c.name !== dateColumn,
+      ),
+    [profile.data, target, isForecast, dateColumn],
+  );
+  /** Step types offered in the catalogue: forecasting only gets the ones
+   *  valid for the target series or the exogenous columns. */
+  const stepCatalog = useMemo(
+    () =>
+      isForecast
+        ? (catalog.data ?? []).filter((c) => (c.time_series_scopes ?? []).length > 0)
+        : (catalog.data ?? []),
+    [catalog.data, isForecast],
   );
 
   // ── Block operations ──────────────────────────────────────────────
@@ -557,17 +575,24 @@ export function PipelineStudio() {
           training={trainAction.isPending}
           trainError={trainAction.error}
           resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
+          datasetRows={profile.data?.shape.rows ?? null}
+          dateColumns={(profile.data?.columns ?? [])
+            .map((c) => c.name)
+            .filter((n) => n !== target)}
+          dateCandidates={likelyDateColumns(profile.data?.columns ?? [], target)}
         />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">
         <StepCatalogPanel
           className="max-h-[50vh] lg:max-h-none lg:h-full"
-          catalog={catalog.data ?? []}
+          catalog={stepCatalog}
           onAddStep={(card) => handleAddStep(card)}
           disabled={save.isPending}
         />
 
         <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
+        {/* The LLM assistant only knows tabular pipelines. */}
+        {!isForecast && (
         <PipelineAssistantPanel
           className="mb-3"
           workspaceId={wsId}
@@ -579,6 +604,7 @@ export function PipelineStudio() {
           onApply={handleApplySuggestion}
           disabled={save.isPending}
         />
+        )}
         <RecommendationsPanel
           className="mb-3"
           dataSourceId={dataSourceId}
@@ -588,7 +614,23 @@ export function PipelineStudio() {
           onEditColumns={handleEditRecommendationColumns}
           appliedStepIds={steps.map((s) => s.id)}
           disabled={save.isPending}
+          allowStepType={
+            isForecast
+              ? (type) => (catalogById.get(type)?.time_series_scopes ?? []).includes('exogenous')
+              : undefined
+          }
         />
+        {isForecast && target && (
+          <p
+            data-testid="forecast-steps-note"
+            className="mb-3 rounded-lg border border-accent-200 bg-accent-50/60 px-3 py-2 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
+          >
+            Time series: a step on <span className="font-mono">{target}</span> transforms the
+            series itself and is undone on the forecasts (scalers, power and log transforms
+            only). Steps on other columns prepare the exogenous inputs. The date column orders
+            the series and cannot be used by a step.
+          </p>
+        )}
         <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
           Pipeline <span className="font-normal text-ink-400">({steps.length} steps)</span>
         </div>

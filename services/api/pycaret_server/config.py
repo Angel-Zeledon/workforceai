@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     # Root dir where Run outputs (run.ipynb, fitted_pipeline.pkl, leaderboard.json,
     # events.jsonl, preview.html) land. In prod, a persistent volume or S3.
     artifact_dir: Path = Path("./artifacts")
+    # Anomaly score plots score at most this many rows (a fixed-seed sample
+    # beyond it); results are cached per trial under artifact_dir/plot-cache.
+    anomaly_plot_max_rows: int = Field(default=20_000, ge=100)
 
     # --- CORS ---
     # Vite dev server lives on :3020 (offset to keep clear of resumly's
