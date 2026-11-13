@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { EnsembleKind, TaskType } from '@/api/types';
+import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { Button } from '@/components/ui/Button';
@@ -145,6 +146,7 @@ export function RunResults() {
     task?: TaskType;
     sklearn_dataset?: string;
     plan_params?: Record<string, unknown> | null;
+    setup_params?: { fh?: number; fold?: number; fold_strategy?: string } | null;
   };
   const planParams = snap.plan_params ?? null;
   const task = (snap.task ?? experiment.data?.task) as TaskType | undefined;
@@ -286,6 +288,7 @@ export function RunResults() {
           task,
           snap.sklearn_dataset ??
             (experiment.data?.target ? `target: ${experiment.data.target}` : null),
+          task === 'time_series' ? forecastSummary(snap.setup_params) : null,
           r.started_at ? `Started ${new Date(r.started_at).toLocaleString()}` : null,
           r.finished_at ? `Finished ${new Date(r.finished_at).toLocaleString()}` : null,
         ]
@@ -312,6 +315,8 @@ export function RunResults() {
             <Button onClick={() => void trials.refetch()}>Retry</Button>
           </div>
         </Card>
+      ) : task === 'anomaly' && items.some((t) => t.status === 'succeeded') ? (
+        <AnomalyScoreCard runId={runId} trials={items} nameOf={(t) => nameOf(t as ResultTrial)} />
       ) : best ? (
         <Card className="border-accent-200 bg-gradient-to-br from-accent-50/70 to-white dark:from-accent-950/40 dark:to-ink-900">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -578,4 +583,14 @@ export function RunResults() {
       </Tabs>
     </div>
   );
+}
+
+/** "Horizon 12 · 3 expanding folds" from the run's recorded setup params. */
+function forecastSummary(
+  setup: { fh?: number; fold?: number; fold_strategy?: string } | null | undefined,
+): string | null {
+  if (setup?.fh == null) return null;
+  if (setup.fold == null) return `horizon ${setup.fh}`;
+  const kind = setup.fold_strategy ? `${setup.fold_strategy} ` : '';
+  return `horizon ${setup.fh} · ${setup.fold} ${kind}folds`;
 }

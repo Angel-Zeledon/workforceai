@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+vi.mock('react-plotly.js', () => ({
+  default: (props: { data: unknown[] }) => (
+    <div data-testid="plotly">{JSON.stringify(props.data)}</div>
+  ),
+}));
+
+vi.mock('@/api/endpoints', () => ({
+  runsApi: {
+    get: vi.fn(),
+    trials: vi.fn(),
+    trialDownload: vi.fn(),
+    trialPlot: vi.fn(),
+    ensembleOptions: vi.fn(),
+    createEnsemble: vi.fn(),
+  },
+  experimentsApi: { get: vi.fn() },
+  describeApi: { models: vi.fn(), metrics: vi.fn() },
+  pipelineSpecsApi: { get: vi.fn() },
+}));
+
+import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
+import { RunResults } from './RunResults';
+
+const trial = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  run_id: 'r1',
+  model_id: id,
+  name: id,
+  rank: null,
+  metrics: {},
+  is_best: false,
+  status: 'succeeded',
+  duration_ms: 1500,
+  error: null,
+  has_artifact: true,
+  size_bytes: 2048,
+  kind: 'compare',
+  ...over,
+});
+
+function setup(task: string, snapshot: Record<string, unknown>, items: unknown[]) {
+  vi.mocked(runsApi.get).mockResolvedValue({
+    id: 'r1',
+    experiment_id: 'e1',
+    project_id: 'p1',
+    workspace_id: 'w1',
+    status: 'succeeded',
+    started_at: null,
+    finished_at: null,
+    snapshot: { task, ...snapshot },
+    pipeline_spec_id: 'spec1',
+  } as never);
+  vi.mocked(runsApi.trials).mockResolvedValue({ run_id: 'r1', items } as never);
+  vi.mocked(runsApi.ensembleOptions).mockResolvedValue({
+    supported: false,
+    reason: 'Blend and stack are available for classification and regression runs.',
+    task,
+    min_members: 2,
+    max_members: 10,
+    blend_methods: [],
+    meta_learners: [],
+    trials: [],
+  } as never);
+  vi.mocked(experimentsApi.get).mockResolvedValue({ name: 'Exp', task, target: null } as never);
+  vi.mocked(describeApi.models).mockResolvedValue([]);
+  vi.mocked(describeApi.metrics).mockResolvedValue([]);
+  vi.mocked(pipelineSpecsApi.get).mockResolvedValue({ model_selection: { mode: 'compare' } } as never);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/runs/r1/results']}>
+        <Routes>
+          <Route path="/runs/:runId/results" element={<RunResults />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+// jsdom has no ResizeObserver; PlotlyFigure sizes itself with one.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
+describe('<RunResults> for anomaly and time-series runs', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows the anomaly-score distribution from the API for the picked detector', async () => {
+    vi.mocked(runsApi.trialPlot).mockImplementation((_run, trialId) =>
+      Promise.resolve({
+        kind: 'score_distribution',
+        task: 'anomaly',
+        generated_at: '',
+        figure: { data: [{ type: 'histogram', x: [trialId === 'iforest' ? 0.11 : 0.77] }], layout: {} },
+      } as never),
+    );
+    setup('anomaly', {}, [trial('iforest'), trial('knn'), trial('lof', { status: 'failed', has_artifact: false })]);
+
+    expect(await screen.findByText('Anomaly score distribution')).toBeInTheDocument();
+    expect(await screen.findByTestId('plotly')).toHaveTextContent('0.11');
+    expect(runsApi.trialPlot).toHaveBeenCalledWith('r1', 'iforest', 'score_distribution');
+    // No "best model" for detectors without a ranking metric.
+    expect(screen.queryByText('Best model')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Detector' }), 'knn');
+    await waitFor(() => expect(screen.getByTestId('plotly')).toHaveTextContent('0.77'));
+    // Failed detectors are not offered.
+    expect(screen.queryByRole('option', { name: 'lof' })).not.toBeInTheDocument();
+    // Ensembles stay off with the server's short reason.
+    expect(
+      screen.getByText('Blend and stack are available for classification and regression runs.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ranks forecasters by MASE (lower is better) and shows the forecast settings', async () => {
+    setup('time_series', { setup_params: { fh: 6, fold: 2, fold_strategy: 'sliding' } }, [
+      trial('naive', { metrics: { MASE: 2.5, MAE: 10 } }),
+      trial('theta', { metrics: { MASE: 1.2, MAE: 12 } }),
+    ]);
+    expect(await screen.findByText(/horizon 6 · 2 sliding folds/)).toBeInTheDocument();
+    expect(screen.getByText(/ranked by MASE/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'theta' })).toBeInTheDocument();
+    expect(runsApi.trialPlot).not.toHaveBeenCalled();
+  });
+});

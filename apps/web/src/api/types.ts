@@ -1162,6 +1162,21 @@ export interface StepCard {
   applicable_dtypes: StepColumnDtype[];
   param_schema: StepParameterCard[];
   changes_columns: boolean;
+  /** Where the step may run in a forecasting pipeline; empty = not for time series. */
+  time_series_scopes?: TimeSeriesStepScope[];
+}
+
+export type TimeSeriesStepScope = 'exogenous' | 'target';
+
+export type FoldStrategy = 'expanding' | 'sliding';
+
+/** `model_selection.forecast` of a time-series pipeline. */
+export interface ForecastSettings {
+  /** Forecast horizon: how many future periods each forecast covers. */
+  fh?: number;
+  /** Number of cross-validation folds. */
+  fold?: number;
+  fold_strategy?: FoldStrategy;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a
@@ -1206,6 +1221,8 @@ export interface ModelSelection {
   include?: string[];
   n_select?: number;
   sort?: string | null;
+  /** Time series only: horizon and cross-validation settings. */
+  forecast?: ForecastSettings;
   [key: string]: unknown;
 }
 
