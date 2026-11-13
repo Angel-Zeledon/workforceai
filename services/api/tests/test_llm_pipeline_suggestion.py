@@ -268,6 +268,74 @@ def test_build_prompt_withholds_stats_without_a_row_count() -> None:
     assert "stats" not in json.loads(user)["columns"][0]
 
 
+def test_integer_id_with_missing_values_is_treated_as_id_like() -> None:
+    # pandas reads an integer ID column with one gap as float64; its distinct
+    # count is then rows - missing, not rows, so the profile flag misses it.
+    profile = {
+        "shape": {"rows": 300},
+        "columns": [
+            _numeric(
+                "account_number",
+                299,
+                {"mean": 4500321.0, "std": 2887.5, "skew": 0.0013},
+                dtype="float64",
+                missing=1,
+                integer_valued=True,
+                is_id_like=False,
+            ),
+            # Fractional, all distinct, one gap: a measurement, keeps its stats.
+            _numeric(
+                "weight_kg",
+                299,
+                {"mean": 71.25, "std": 9.5, "skew": 0.25},
+                dtype="float64",
+                missing=1,
+                integer_valued=False,
+                is_id_like=False,
+            ),
+            # Whole numbers with repeats: an ordinary count feature.
+            _numeric(
+                "visits",
+                40,
+                {"mean": 12.5, "std": 4.25, "skew": 0.5},
+                dtype="float64",
+                missing=3,
+                integer_valued=True,
+            ),
+        ],
+    }
+    _system, user = ps.build_prompt(profile, task="classification", target=None)
+    cols = {c["name"]: c for c in json.loads(user)["columns"]}
+    assert "stats" not in cols["account_number"]
+    assert cols["account_number"]["is_id_like"] is True
+    for raw in ("4500321", "2887.5", "0.0013"):
+        assert raw not in user
+    assert cols["weight_kg"]["stats"] == {"mean": 71.25, "std": 9.5, "skew": 0.25}
+    assert cols["weight_kg"]["is_id_like"] is False
+    assert cols["visits"]["stats"] == {"mean": 12.5, "std": 4.25, "skew": 0.5}
+
+
+def test_profile_marks_integer_valued_numeric_columns() -> None:
+    import numpy as np
+    import pandas as pd
+
+    from pycaret_server.api.data_sources import _compute_dataset_profile
+
+    df = pd.DataFrame(
+        {
+            "id_with_gap": [1.0, 2.0, np.nan, 4.0],
+            "ints": [1, 2, 3, 4],
+            "frac": [0.5, 1.0, 1.5, 2.0],
+            "city": ["a", "b", "c", "d"],
+        }
+    )
+    cols = {c["name"]: c for c in _compute_dataset_profile(df)["columns"]}
+    assert cols["id_with_gap"]["integer_valued"] is True
+    assert cols["ints"]["integer_valued"] is True
+    assert cols["frac"]["integer_valued"] is False
+    assert cols["city"]["integer_valued"] is False
+
+
 def test_colliding_long_names_get_unique_prompt_names_and_resolve_one_to_one() -> None:
     prefix = "Q12: How satisfied are you with the following aspect of our service " * 3
     a = prefix + " - delivery speed"
@@ -472,10 +540,11 @@ def _setup(client: TestClient, *, with_llm: bool = True) -> tuple[dict, str, str
     project = client.post(
         f"/api/v1/workspaces/{ws}/projects", json={"name": "P"}, headers=headers
     ).json()["id"]
-    rows = ["age,income,city,y"]
+    rows = ["age,income,city,visits,y"]
     for i in range(30):
         age = "" if i % 7 == 0 else str(20 + i)
-        rows.append(f"{age},{1000 + i * 37},{['paris', 'rome', 'oslo'][i % 3]},{i % 2}")
+        city = ["paris", "rome", "oslo"][i % 3]
+        rows.append(f"{age},{1000 + i * 37},{city},{(i * 7) % 12},{i % 2}")
     csv = ("\n".join(rows) + "\n").encode()
     r = client.post(
         f"/api/v1/workspaces/{ws}/data-sources/upload",
@@ -527,9 +596,21 @@ def test_suggest_pipeline_persists_validated_consultation(client: TestClient) ->
 
     # The prompt is the profile: column names yes, cell values no.
     prompt = json.loads(body["prompt"])
-    assert {c["name"] for c in prompt["columns"]} == {"age", "income", "city", "y"}
+    assert {c["name"] for c in prompt["columns"]} == {"age", "income", "city", "visits", "y"}
     assert "paris" not in body["prompt"]
     assert '"min"' not in body["prompt"] and '"max"' not in body["prompt"]
+
+    # Aggregates do reach the prompt through the real profile for a column
+    # that qualifies (catches type drift that would silently withhold all).
+    cols = {c["name"]: c for c in prompt["columns"]}
+    visits = cols["visits"]["stats"]
+    assert set(visits) == {"mean", "std", "skew"}
+    assert all(isinstance(v, (int, float)) for v in visits.values())
+    assert visits["mean"] == pytest.approx(5.5, abs=1e-4)
+    # Identifiers are withheld: income is one distinct int per row, and age
+    # is whole numbers, all distinct, read as float64 because of its gaps.
+    assert "stats" not in cols["income"] and cols["income"]["is_id_like"] is True
+    assert "stats" not in cols["age"] and cols["age"]["is_id_like"] is True
 
     # Advisory only: the spec is unchanged and no run was started.
     after = client.get(f"/api/v1/pipeline-specs/{spec_id}", headers=headers).json()
@@ -537,6 +618,27 @@ def test_suggest_pipeline_persists_validated_consultation(client: TestClient) ->
     assert after["steps"] == before["steps"]
     history = client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=headers).json()
     assert [h["id"] for h in history] == [body["id"]]
+
+
+def test_suggest_pipeline_builds_the_prompt_name_map_once(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers, _ws, spec_id = _setup(client)
+    calls: list[list[str]] = []
+    real = ps.prompt_name_map
+
+    def counting(names: list[str]) -> dict[str, str]:
+        calls.append(list(names))
+        return real(names)
+
+    monkeypatch.setattr(ps, "prompt_name_map", counting)
+    r = client.post(
+        "/api/v1/llm/suggest-pipeline", json={"pipeline_spec_id": spec_id}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["error"] is None
+    # The route computes it once and shares it with the prompt and sanitizer.
+    assert calls == [["age", "income", "city", "visits", "y"]]
 
 
 def test_suggest_pipeline_without_provider_is_400(client: TestClient) -> None:

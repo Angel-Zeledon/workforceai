@@ -706,13 +706,14 @@ def suggest_pipeline(
         )
 
     profile = data_sources.dataset_profile(data_source_id, user, db, target_column=exp.target or "")
+    # One prompt-name map for both sides: the names the model sees and the
+    # names the sanitizer maps its answer back from must be the same dict.
+    names = pipeline_suggestion.prompt_name_map(pipeline_suggestion.profile_names(profile))
     system, user_prompt = pipeline_suggestion.build_prompt(
-        profile, task=exp.task, target=exp.target or None
+        profile, task=exp.task, target=exp.target or None, names=names
     )
     column_kinds = {
-        str(c["name"]): str(c.get("kind") or "")
-        for c in profile.get("columns") or []
-        if c.get("name") is not None
+        str(c.get("name")): str(c.get("kind") or "") for c in profile.get("columns") or []
     }
     ctx = ConsultationContext(
         workspace_id=proj.workspace_id,
@@ -723,7 +724,7 @@ def suggest_pipeline(
         output_schema=pipeline_suggestion.OUTPUT_SCHEMA,
         project_id=proj.id,
         postprocess=pipeline_suggestion.make_postprocess(
-            task=exp.task, column_kinds=column_kinds, target=exp.target or None
+            task=exp.task, column_kinds=column_kinds, target=exp.target or None, names=names
         ),
     )
     try:
