@@ -85,6 +85,20 @@ jobs:
       - name: pytest engine
         run: uv run pytest packages/engine/tests/ -q --durations=10
 
+      - name: Hyperparameter help catalogue in sync with the engine (en + es)
+        # Regenerates apps/web/src/i18n/locales/en/hyperparams.json from
+        # describe_model / list_steps in memory and fails when it, the es file
+        # or the translation memory differ from the committed ones, i.e. when an
+        # engine parameter or sentence has no Spanish entry yet. Fix locally with
+        # `uv run python apps/web/scripts/gen_hyperparams_i18n.py` and translate
+        # the new "" entries in apps/web/scripts/hyperparams.es-memory.json.
+        # The text comes from library docstrings, so it needs this job's
+        # lockfile-pinned extras; it runs on one cell (LF checkout, the
+        # generator writes LF). xgboost / lightgbm / catboost are in no extra:
+        # the generator keeps their committed entries.
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: uv run python apps/web/scripts/gen_hyperparams_i18n.py --check
+
       - name: pytest server
         run: uv run --package pycaret-server pytest services/api/tests/ -q --durations=10
 

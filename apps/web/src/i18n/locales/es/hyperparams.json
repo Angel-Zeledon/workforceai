@@ -463,7 +463,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "class_weight": {
           "effect": {
@@ -571,7 +571,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "class_weight": {
           "effect": {
@@ -679,7 +679,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Los valores deben estar en el rango [0.0, inf). Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Los valores deben estar en el rango [0.0, inf). Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "criterion": {
           "effect": {
@@ -701,7 +701,7 @@
             "increase": "Cada nuevo paso corrige más los errores anteriores, así que el entrenamiento converge más rápido, pero puede pasarse de largo y sobreajustar."
           },
           "validRange": "≥ 0",
-          "what": "La tasa de aprendizaje reduce la contribución de cada árbol en learning_rate. Hay un compromiso entre learning_rate y n_estimators. Los valores deben estar en el rango [0.0, inf)."
+          "what": "La tasa de aprendizaje reduce la contribución de cada árbol por un factor de learning_rate. Hay un equilibrio entre learning_rate y n_estimators. Los valores deben estar en el rango [0.0, inf)."
         },
         "loss": {
           "validRange": "uno de: log_loss, exponential",
@@ -777,7 +777,7 @@
             "increase": "Entrena cada paso con una parte más grande de las filas. Es más estable, pero más lento y más propenso al sobreajuste."
           },
           "validRange": "> 0 y ≤ 1",
-          "what": "La fracción de muestras que se usa para ajustar cada uno de los aprendices base. Si es menor que 1.0, se obtiene Stochastic Gradient Boosting. subsample interactúa con el parámetro n_estimators. Elegir subsample < 1.0 reduce la varianza y aumenta el sesgo. Los valores deben estar en el rango (0.0, 1.0]."
+          "what": "La fracción de muestras que se usa para ajustar cada uno de los estimadores base. Si es menor que 1.0, se obtiene Stochastic Gradient Boosting. subsample interactúa con el parámetro n_estimators. Elegir subsample < 1.0 reduce la varianza y aumenta el sesgo. Los valores deben estar en el rango (0.0, 1.0]."
         },
         "tol": {
           "effect": {
@@ -992,7 +992,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Especifica si se debe añadir una constante (también llamada sesgo o intercepto) a la función de decisión."
@@ -1076,7 +1076,7 @@
             "increase": "Penaliza más los pesos grandes (L2), así que la red es más suave y sobreajusta menos; si es demasiado alto, subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Intensidad del término de regularización L2. El término de regularización L2 se divide entre el tamaño de la muestra al sumarse a la pérdida."
+          "what": "Fuerza del término de regularización L2. El término de regularización L2 se divide entre el tamaño de la muestra al sumarse a la pérdida."
         },
         "batch_size": {
           "effect": {
@@ -1330,7 +1330,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "class_weight": {
           "effect": {
@@ -1453,7 +1453,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (p. ej., se espera que los datos ya estén centrados)."
@@ -1539,7 +1539,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se estima o no el intercepto. Si es False, se asume que los datos ya están centrados."
@@ -1758,7 +1758,7 @@
         },
         "p": {
           "effect": {
-            "condition": "metric es minkowski (el valor predeterminado, euclidean, lo ignora)",
+            "condition": "metric es minkowski (con el predeterminado, euclidean, se ignora)",
             "decrease": "Con 1, la distancia es la suma de las diferencias por columna (Manhattan), que se ve menos afectada por una sola columna extrema.",
             "increase": "Usa una distancia que penaliza más las diferencias grandes en una sola columna (2 es la distancia en línea recta habitual)."
           },
@@ -1889,7 +1889,7 @@
         },
         "eps": {
           "effect": {
-            "condition": "cluster_method es dbscan (el valor predeterminado, xi, lo ignora)",
+            "condition": "cluster_method es dbscan (con el predeterminado, xi, se ignora)",
             "decrease": "Exige que las filas estén muy cerca, lo que da más clústeres pequeños y más filas etiquetadas como ruido.",
             "increase": "Considera vecinas a filas más alejadas entre sí, así que los clústeres crecen y se fusionan; si es demasiado alto, queda un único clúster gigante."
           },
@@ -2055,7 +2055,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2109,7 +2109,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. El intercepto no se trata como un parámetro probabilístico, por lo que no tiene varianza asociada. Si se establece en False, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2161,7 +2161,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "criterion": {
           "effect": {
@@ -2261,7 +2261,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se estima o no el intercepto. Si es False, se asume que los datos ya están centrados."
@@ -2318,7 +2318,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "criterion": {
           "effect": {
@@ -2420,7 +2420,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Los valores deben estar en el rango [0.0, inf). Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Los valores deben estar en el rango [0.0, inf). Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "criterion": {
           "effect": {
@@ -2442,7 +2442,7 @@
             "increase": "Cada nuevo paso corrige más los errores anteriores, así que el entrenamiento converge más rápido, pero puede pasarse de largo y sobreajustar."
           },
           "validRange": "≥ 0",
-          "what": "La tasa de aprendizaje reduce la contribución de cada árbol en learning_rate. Hay un compromiso entre learning_rate y n_estimators. Los valores deben estar en el rango [0.0, inf)."
+          "what": "La tasa de aprendizaje reduce la contribución de cada árbol por un factor de learning_rate. Hay un equilibrio entre learning_rate y n_estimators. Los valores deben estar en el rango [0.0, inf)."
         },
         "loss": {
           "validRange": "uno de: squared_error, absolute_error, huber, quantile",
@@ -2518,7 +2518,7 @@
             "increase": "Entrena cada paso con una parte más grande de las filas. Es más estable, pero más lento y más propenso al sobreajuste."
           },
           "validRange": "> 0 y ≤ 1",
-          "what": "La fracción de muestras que se usa para ajustar cada uno de los aprendices base. Si es menor que 1.0, se obtiene Stochastic Gradient Boosting. subsample interactúa con el parámetro n_estimators. Elegir subsample < 1.0 reduce la varianza y aumenta el sesgo. Los valores deben estar en el rango (0.0, 1.0]."
+          "what": "La fracción de muestras que se usa para ajustar cada uno de los estimadores base. Si es menor que 1.0, se obtiene Stochastic Gradient Boosting. subsample interactúa con el parámetro n_estimators. Elegir subsample < 1.0 reduce la varianza y aumenta el sesgo. Los valores deben estar en el rango (0.0, 1.0]."
         },
         "tol": {
           "effect": {
@@ -2554,7 +2554,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se ajusta o no el intercepto. Puede establecerse en False si los datos ya están centrados en el origen."
@@ -2683,7 +2683,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2717,7 +2717,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en False, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2832,7 +2832,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2866,7 +2866,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en False, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -2899,7 +2899,7 @@
             "increase": "Penaliza más los pesos grandes (L2), así que la red es más suave y sobreajusta menos; si es demasiado alto, subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Intensidad del término de regularización L2. El término de regularización L2 se divide entre el tamaño de la muestra al sumarse a la pérdida."
+          "what": "Fuerza del término de regularización L2. El término de regularización L2 se divide entre el tamaño de la muestra al sumarse a la pérdida."
         },
         "batch_size": {
           "effect": {
@@ -3023,7 +3023,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (es decir, se espera que los datos estén centrados)."
@@ -3074,7 +3074,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se estima o no el intercepto. Si es False, se asume que los datos ya están centrados. El valor predeterminado es True."
@@ -3174,7 +3174,7 @@
             "increase": "Poda más el árbol entrenado, eliminando ramas que aportan poco. El modelo se vuelve más simple y sobreajusta menos, pero en exceso subajusta."
           },
           "validRange": "≥ 0",
-          "what": "Parámetro de complejidad usado para la poda de mínimo costo-complejidad (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
+          "what": "Parámetro de complejidad usado para la poda de costo-complejidad mínimo (Minimal Cost-Complexity Pruning). Se elegirá el subárbol con la mayor complejidad de costo que sea menor que ccp_alpha. Por defecto, no se realiza poda. Consulta minimal_cost_complexity_pruning para más detalles. Consulta sphx_glr_auto_examples_tree_plot_cost_complexity_pruning.py para ver un ejemplo de esta poda."
         },
         "criterion": {
           "effect": {
@@ -3277,7 +3277,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se ajusta el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos (es decir, se espera que X e y estén centrados)."
@@ -3401,7 +3401,7 @@
         "fit_intercept": {
           "effect": {
             "off": "El modelo se obliga a pasar por cero, lo cual solo es correcto si tus datos ya están centrados.",
-            "on": "El modelo aprende un valor base además de los efectos de las columnas. Lo correcto para la mayoría de los datos."
+            "on": "El modelo aprende un valor base además de los efectos de las columnas. Es lo correcto para la mayoría de los datos."
           },
           "validRange": "True o False",
           "what": "Si se calcula el intercepto para este modelo. Si se establece en false, no se usará intercepto en los cálculos."
@@ -3508,7 +3508,7 @@
           "what": "Si se usa o no la representación de Hamilton de un proceso ARMA"
         },
         "maxiter": {
-          "what": "El número máximo de evaluaciones de la función. Por defecto es 50"
+          "what": "El número máximo de evaluaciones de la función. El valor predeterminado es 50"
         },
         "measurement_error": {
           "what": "Si se asume o no que las observaciones endógenas endog se midieron con error. El valor predeterminado es False."
@@ -4011,7 +4011,7 @@
         },
         "low_pass": {
           "validRange": "uno de: None, int",
-          "what": "Longitud del filtro pasa-bajos. Debe ser un entero impar >=3. Si no se indica, usa el menor entero impar > period."
+          "what": "Longitud del filtro pasabajos. Debe ser un entero impar >=3. Si no se indica, usa el menor entero impar > period."
         },
         "low_pass_deg": {
           "what": "Grado del LOESS pasa bajos. 0 (constante) o 1 (constante y tendencia)."

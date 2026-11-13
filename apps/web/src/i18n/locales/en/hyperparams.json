@@ -1694,7 +1694,7 @@
           "what": "Maximum number of iterations."
         },
         "preference": {
-          "validRange": "None, a number number, or other forms",
+          "validRange": "None, a number, or other forms",
           "what": "Preferences for each point - points with larger values of preferences are more likely to be chosen as exemplars. The number of exemplars, ie of clusters, is influenced by the input preferences value. If the preferences are not passed as arguments, they will be set to the median of the input similarities."
         }
       },
@@ -2237,7 +2237,7 @@
       },
       "dummy": {
         "constant": {
-          "validRange": "None, a number number, or other forms",
+          "validRange": "None, a number, or other forms",
           "what": "The explicit constant as predicted by the \"constant\" strategy. This parameter is useful only for the \"constant\" strategy."
         },
         "quantile": {
