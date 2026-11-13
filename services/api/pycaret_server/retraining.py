@@ -51,8 +51,9 @@ _log = logging.getLogger(__name__)
 TRIGGERED_BY = "retrain_schedule"
 TERMINAL_RUN_STATUSES = ("succeeded", "failed", "cancelled")
 # Fallback direction for metrics the engine catalogue cannot describe (task
-# extras not installed, custom metrics) or describes wrongly (the engine's
-# Davies-Bouldin container claims greater_is_better). Lower is better.
+# extras not installed, custom metrics). Lower is better. Every entry the
+# engine does describe must agree with it (Davies-Bouldin included, since its
+# container says greater_is_better=False); a test checks that.
 KNOWN_LOWER_IS_BETTER = {
     "mae",
     "mse",
