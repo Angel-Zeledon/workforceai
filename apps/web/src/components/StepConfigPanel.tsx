@@ -9,6 +9,7 @@
 
 import { X } from 'lucide-react';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { StepParamInput } from './StepParamInput';
@@ -36,6 +37,7 @@ export function StepConfigPanel({
   onClose,
   disabled,
 }: StepConfigPanelProps) {
+  const { t } = useTranslation('studio');
   const columnNames = useMemo(() => datasetColumns.map((c) => c.name), [datasetColumns]);
 
   const matchesDtype = useMemo(() => {
@@ -73,7 +75,7 @@ export function StepConfigPanel({
         </div>
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t('actions.close', { ns: 'common' })}
           onClick={onClose}
           className="h-6 w-6 rounded flex items-center justify-center text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 shrink-0"
         >
@@ -84,8 +86,7 @@ export function StepConfigPanel({
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-5">
         {!card && (
           <p className="text-xs text-danger-600 bg-danger-50 dark:bg-danger-500/10 rounded px-2 py-1.5">
-            Unknown step type "{step.type}" — it may have been removed from the engine's
-            catalog.
+            {t('config.unknownStep', { type: step.type })}
           </p>
         )}
 
@@ -93,7 +94,7 @@ export function StepConfigPanel({
         <section>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h4 className="text-xs font-semibold text-ink-700 dark:text-ink-300">
-              Columns
+              {t('config.columns')}
             </h4>
             <button
               type="button"
@@ -103,11 +104,11 @@ export function StepConfigPanel({
               }
               className="text-[11px] text-accent-600 dark:text-accent-400 hover:underline disabled:opacity-50"
             >
-              Select all matching
+              {t('config.selectAllMatching')}
             </button>
           </div>
           {columnNames.length === 0 ? (
-            <p className="text-xs text-ink-500 italic">No dataset columns available yet.</p>
+            <p className="text-xs text-ink-500 italic">{t('config.noColumns')}</p>
           ) : (
             <ul className="space-y-1 max-h-48 overflow-y-auto">
               {datasetColumns.map((col) => {
@@ -140,7 +141,7 @@ export function StepConfigPanel({
                         }`}
                         title={
                           mismatch
-                            ? `This step targets ${(card?.applicable_dtypes ?? []).join('/')} columns`
+                            ? t('config.dtypeMismatch', { dtypes: (card?.applicable_dtypes ?? []).join('/') })
                             : undefined
                         }
                       >
@@ -159,7 +160,7 @@ export function StepConfigPanel({
         {grouped.length > 0 && (
           <section className="space-y-4">
             <h4 className="text-xs font-semibold text-ink-700 dark:text-ink-300">
-              Parameters
+              {t('config.parameters')}
             </h4>
             {grouped.map(([group, params]) => (
               <fieldset key={group} className="space-y-3">
@@ -173,7 +174,7 @@ export function StepConfigPanel({
                     <label className="flex items-baseline gap-1.5 text-xs font-medium text-ink-700 dark:text-ink-300 mb-1">
                       <span>{p.name}</span>
                       {p.required && (
-                        <span className="text-danger-500" aria-label="required">
+                        <span className="text-danger-500" aria-label={t('config.requiredAria')}>
                           *
                         </span>
                       )}

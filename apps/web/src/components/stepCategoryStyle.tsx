@@ -14,9 +14,25 @@
  */
 
 import type { ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+
+type CategoryLabelKey =
+  | 'categories.structural'
+  | 'categories.imputation'
+  | 'categories.scaling'
+  | 'categories.encoding'
+  | 'categories.dimensionality'
+  | 'categories.featureSelection'
+  | 'categories.outliers'
+  | 'categories.datetime'
+  | 'categories.text'
+  | 'categories.other';
 
 export interface CategoryMeta {
-  label: string;
+  /** `studio` catalogue key for a known category; null for a category the
+   *  UI does not know yet (then `rawLabel`, derived from the engine id, is shown). */
+  labelKey: CategoryLabelKey | null;
+  rawLabel: string;
   chip: string;
   iconBg: string;
   iconFg: string;
@@ -37,7 +53,8 @@ const iconProps = {
 
 const CATEGORY_META: Record<string, CategoryMeta> = {
   structural: {
-    label: 'Structural',
+    labelKey: 'categories.structural',
+    rawLabel: '',
     chip: 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300',
     iconBg: 'bg-ink-100 dark:bg-ink-800',
     iconFg: 'text-ink-700 dark:text-ink-300',
@@ -50,7 +67,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   imputation: {
-    label: 'Imputation',
+    labelKey: 'categories.imputation',
+    rawLabel: '',
     chip: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     iconBg: 'bg-amber-100 dark:bg-amber-500/15',
     iconFg: 'text-amber-700 dark:text-amber-300',
@@ -61,7 +79,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   scaling: {
-    label: 'Scaling',
+    labelKey: 'categories.scaling',
+    rawLabel: '',
     chip: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
     iconBg: 'bg-sky-100 dark:bg-sky-500/15',
     iconFg: 'text-sky-700 dark:text-sky-300',
@@ -72,7 +91,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   encoding: {
-    label: 'Encoding',
+    labelKey: 'categories.encoding',
+    rawLabel: '',
     chip: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
     iconBg: 'bg-violet-100 dark:bg-violet-500/15',
     iconFg: 'text-violet-700 dark:text-violet-300',
@@ -83,7 +103,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   dimensionality: {
-    label: 'Dimensionality',
+    labelKey: 'categories.dimensionality',
+    rawLabel: '',
     chip: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
     iconBg: 'bg-cyan-100 dark:bg-cyan-500/15',
     iconFg: 'text-cyan-700 dark:text-cyan-300',
@@ -95,7 +116,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   feature_selection: {
-    label: 'Feature selection',
+    labelKey: 'categories.featureSelection',
+    rawLabel: '',
     chip: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
     iconBg: 'bg-fuchsia-100 dark:bg-fuchsia-500/15',
     iconFg: 'text-fuchsia-700 dark:text-fuchsia-300',
@@ -106,7 +128,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   outliers: {
-    label: 'Outliers',
+    labelKey: 'categories.outliers',
+    rawLabel: '',
     chip: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
     iconBg: 'bg-rose-100 dark:bg-rose-500/15',
     iconFg: 'text-rose-700 dark:text-rose-300',
@@ -118,7 +141,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   datetime: {
-    label: 'Date & time',
+    labelKey: 'categories.datetime',
+    rawLabel: '',
     chip: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
     iconBg: 'bg-teal-100 dark:bg-teal-500/15',
     iconFg: 'text-teal-700 dark:text-teal-300',
@@ -130,7 +154,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
     ),
   },
   text: {
-    label: 'Text',
+    labelKey: 'categories.text',
+    rawLabel: '',
     chip: 'bg-lime-50 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300',
     iconBg: 'bg-lime-100 dark:bg-lime-500/15',
     iconFg: 'text-lime-700 dark:text-lime-300',
@@ -143,7 +168,8 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
 };
 
 export const DEFAULT_CATEGORY_META: CategoryMeta = {
-  label: 'Other',
+  labelKey: 'categories.other',
+  rawLabel: '',
   chip: 'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300',
   iconBg: 'bg-ink-100 dark:bg-ink-800',
   iconFg: 'text-ink-700 dark:text-ink-300',
@@ -157,11 +183,17 @@ export const DEFAULT_CATEGORY_META: CategoryMeta = {
 /** Never throws / returns undefined — future engine categories still
  *  render with a sensible neutral style instead of breaking the UI. */
 export function getCategoryMeta(category: string): CategoryMeta {
-  return CATEGORY_META[category] ?? { ...DEFAULT_CATEGORY_META, label: prettyLabel(category) };
+  if (CATEGORY_META[category]) return CATEGORY_META[category];
+  if (!category) return DEFAULT_CATEGORY_META;
+  return { ...DEFAULT_CATEGORY_META, labelKey: null, rawLabel: prettyLabel(category) };
+}
+
+/** Display label of a category in the active language. */
+export function categoryLabel(meta: CategoryMeta, t: TFunction<'studio'>): string {
+  return meta.labelKey ? t(meta.labelKey) : meta.rawLabel;
 }
 
 function prettyLabel(category: string): string {
-  if (!category) return 'Other';
   return category
     .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))

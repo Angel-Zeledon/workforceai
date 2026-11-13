@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Database, GitBranch, LineChart, Play, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { errorMessage } from '@/api/client';
 import { onboardingApi, sampleDatasetsApi } from '@/api/endpoints';
@@ -35,6 +36,7 @@ interface Step {
 }
 
 export function GetStartedChecklist({ wsId }: { wsId: string }) {
+  const { t } = useTranslation('workspaces');
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [dismissed, setDismissed] = useState(() => readDismissed(wsId));
@@ -59,12 +61,12 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
   if (dismissed) return null;
   if (onboarding.isError) {
     return (
-      <Card header="Get started">
+      <Card header={t('checklist.title')}>
         <p role="alert" className="text-sm text-danger-600">
-          Could not load your progress: {errorMessage(onboarding.error)}
+          {t('checklist.loadError', { error: errorMessage(onboarding.error) })}
         </p>
         <div className="mt-2">
-          <Button onClick={() => void onboarding.refetch()}>Retry</Button>
+          <Button onClick={() => void onboarding.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
         </div>
       </Card>
     );
@@ -81,32 +83,32 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
   const steps: Step[] = [
     {
       key: 'dataset',
-      title: 'Upload a dataset',
-      hint: 'Bring a CSV or connect a source.',
+      title: t('checklist.datasetTitle'),
+      hint: t('checklist.datasetHint'),
       done: progress.datasets > 0,
       to: `/workspaces/${wsId}/datasets`,
       icon: Database,
     },
     {
       key: 'pipeline',
-      title: 'Build a pipeline',
-      hint: 'Chain preprocessing steps visually.',
+      title: t('checklist.pipelineTitle'),
+      hint: t('checklist.pipelineHint'),
       done: progress.pipelines > 0,
       to: `${projectBase}/pipeline-studio`,
       icon: GitBranch,
     },
     {
       key: 'train',
-      title: 'Train algorithms',
-      hint: 'Pick models and start a run.',
+      title: t('checklist.trainTitle'),
+      hint: t('checklist.trainHint'),
       done: progress.runs > 0,
       to: studio,
       icon: Play,
     },
     {
       key: 'review',
-      title: 'Review results',
-      hint: 'Compare models and metrics.',
+      title: t('checklist.reviewTitle'),
+      hint: t('checklist.reviewHint'),
       done: progress.succeeded_run_id !== null,
       to: progress.succeeded_run_id ? `/runs/${progress.succeeded_run_id}/results` : studio,
       icon: LineChart,
@@ -128,14 +130,14 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
     <Card
       header={
         <>
-          <span className="flex-1">Get started</span>
+          <span className="flex-1">{t('checklist.title')}</span>
           <span className="text-xs font-normal tabular-nums text-ink-500">
-            {doneCount} of {steps.length} complete
+            {t('checklist.progress', { done: doneCount, total: steps.length })}
           </span>
         </>
       }
     >
-      <ol className="space-y-1" aria-label="Get started checklist">
+      <ol className="space-y-1" aria-label={t('checklist.listAria')}>
         {steps.map((s) => (
           <li key={s.key}>
             <Link
@@ -164,7 +166,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
                   }`}
                 >
                   {s.title}
-                  {s.done ? <span className="sr-only"> (done)</span> : null}
+                  {s.done ? <span className="sr-only"> {t('checklist.doneSr')}</span> : null}
                 </span>
                 <span className="block truncate text-xs text-ink-500">{s.hint}</span>
               </span>
@@ -181,10 +183,10 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
             disabled={sample.isPending}
             onClick={() => sample.mutate()}
           >
-            {sample.isPending ? 'Creating sample project...' : 'Try a sample dataset'}
+            {sample.isPending ? t('checklist.sampleSubmitting') : t('checklist.sampleSubmit')}
           </Button>
           <Button variant="ghost" onClick={() => setBrowseOpen(true)}>
-            Browse samples
+            {t('checklist.browseSamples')}
           </Button>
           {sample.error ? (
             <p role="alert" className="w-full text-xs text-danger-600">
@@ -195,7 +197,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
       ) : null}
       <div className="mt-2 flex justify-end">
         <Button variant="ghost" onClick={dismiss}>
-          Dismiss
+          {t('checklist.dismiss')}
         </Button>
       </div>
       {browseOpen ? (

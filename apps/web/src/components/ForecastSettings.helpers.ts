@@ -26,6 +26,13 @@ export function minRowsForForecast(f: ResolvedForecast): number {
   return (f.fold + 1) * f.fh + 1;
 }
 
+/** `experiments` catalogue key of the "no date column" notice. */
+export const NO_DATE_NOTICE_KEY = 'forecast.noDateNotice';
+
+/**
+ * English text of the notice, still read by `pages/RunResults.tsx` (group C).
+ * @deprecated Translate `NO_DATE_NOTICE_KEY` with `useTranslation('experiments')` instead.
+ */
 export const NO_DATE_NOTICE = 'No date column: rows are treated as already in time order.';
 
 const DATE_PUNCTUATION = /[-/:]/;

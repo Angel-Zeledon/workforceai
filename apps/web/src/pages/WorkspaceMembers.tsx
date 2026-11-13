@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { membersApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
@@ -18,6 +19,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { formatDate } from '@/i18n/format';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -30,10 +32,23 @@ const ROLE_OPTIONS: WorkspaceRole[] = [
   'service_account',
 ];
 
+/** Catalogue key for each workspace role (the select value stays the API enum). */
+const ROLE_LABEL = {
+  owner: 'roles.owner',
+  admin: 'roles.admin',
+  project_admin: 'roles.project_admin',
+  ml_engineer: 'roles.ml_engineer',
+  data_scientist: 'roles.data_scientist',
+  member: 'roles.member',
+  viewer: 'roles.viewer',
+  service_account: 'roles.service_account',
+} as const satisfies Record<WorkspaceRole, string>;
+
 export function WorkspaceMembers() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const me = useAuthStore((s) => s.user);
+  const { t } = useTranslation('admin');
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -101,19 +116,19 @@ export function WorkspaceMembers() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Members"
-        subtitle={isAdmin ? 'Invite existing users and manage roles.' : 'Read-only view: only workspace admins can change membership.'}
+        title={t('workspaceMembers.title')}
+        subtitle={isAdmin ? t('workspaceMembers.subtitleAdmin') : t('workspaceMembers.subtitleReadOnly')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
               <Link to="/" className="hover:text-ink-900">
-                Workspaces
+                {t('workspaceMembers.breadcrumbWorkspaces')}
               </Link>
               <span className="mx-1">/</span>
               <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
                 {ws.data?.name ?? '…'}
               </Link>
               <span className="mx-1">/</span>
-              <span>Members</span>
+              <span>{t('workspaceMembers.title')}</span>
             </nav>
         }
       />
@@ -121,7 +136,7 @@ export function WorkspaceMembers() {
       {/* ────────── invite form (admins only) */}
       {isAdmin && (
         <div className="card">
-          <h2 className="text-sm font-medium text-ink-900 mb-4">Invite an existing user</h2>
+          <h2 className="text-sm font-medium text-ink-900 mb-4">{t('workspaceMembers.inviteTitle')}</h2>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -131,7 +146,7 @@ export function WorkspaceMembers() {
           >
             <div className="flex-1 min-w-60">
               <label className="field" htmlFor="inv-email">
-                Email
+                {t('workspaceMembers.emailLabel')}
               </label>
               <input
                 id="inv-email"
@@ -139,13 +154,13 @@ export function WorkspaceMembers() {
                 className="input"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="alice@example.com"
+                placeholder={t('workspaceMembers.emailPlaceholder')}
                 required
               />
             </div>
             <div>
               <label className="field" htmlFor="inv-role">
-                Role
+                {t('workspaceMembers.roleLabel')}
               </label>
               <select
                 id="inv-role"
@@ -155,7 +170,7 @@ export function WorkspaceMembers() {
               >
                 {ROLE_OPTIONS.map((r) => (
                   <option key={r} value={r}>
-                    {r}
+                    {t(ROLE_LABEL[r])}
                   </option>
                 ))}
               </select>
@@ -165,7 +180,7 @@ export function WorkspaceMembers() {
               className="btn-primary"
               disabled={invite.isPending || !inviteEmail.trim()}
             >
-              {invite.isPending ? 'Inviting…' : 'Invite'}
+              {invite.isPending ? t('workspaceMembers.inviting') : t('workspaceMembers.invite')}
             </button>
           </form>
           {invite.error && (
@@ -177,10 +192,10 @@ export function WorkspaceMembers() {
       {/* ────────── list */}
       <section>
         <header className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-sm font-medium text-ink-900">All members</h2>
-          <span className="hint">{members.data?.length ?? 0} total</span>
+          <h2 className="text-sm font-medium text-ink-900">{t('workspaceMembers.allMembers')}</h2>
+          <span className="hint">{t('workspaceMembers.total', { count: members.data?.length ?? 0 })}</span>
         </header>
-        {members.isLoading && <p className="hint">Loading…</p>}
+        {members.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
         {members.error && <p className="error">{errorMessage(members.error)}</p>}
 
         {members.data && members.data.length > 0 && (
@@ -188,12 +203,12 @@ export function WorkspaceMembers() {
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">User</th>
-                  <th className="px-4 py-2 text-left font-medium">Role</th>
-                  <th className="px-4 py-2 text-left font-medium">Status</th>
-                  <th className="px-4 py-2 text-left font-medium">Joined</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colUser')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colRole')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colStatus')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colJoined')}</th>
                   {isAdmin && (
-                    <th className="px-4 py-2 text-right font-medium">Action</th>
+                    <th className="px-4 py-2 text-right font-medium">{t('workspaceMembers.colAction')}</th>
                   )}
                 </tr>
               </thead>
@@ -215,7 +230,7 @@ export function WorkspaceMembers() {
                       onRemove={() => {
                         if (
                           window.confirm(
-                            `Remove ${m.email} from this workspace?`,
+                            t('workspaceMembers.removeConfirm', { email: m.email }),
                           )
                         ) {
                           remove.mutate(m.user_id);
@@ -258,12 +273,13 @@ function MemberRow({
   onRemove,
   disabled,
 }: MemberRowProps) {
+  const { t } = useTranslation('admin');
   return (
     <tr className="border-t border-ink-200 hover:bg-ink-50">
       <td className="px-4 py-2">
         <div className="font-medium text-ink-900">
           {m.display_name ?? m.email}
-          {isMe && <span className="ml-2 text-xs text-ink-500">(you)</span>}
+          {isMe && <span className="ml-2 text-xs text-ink-500">{t('workspaceMembers.you')}</span>}
         </div>
         <div className="text-xs text-ink-500 font-mono">{m.email}</div>
       </td>
@@ -273,26 +289,26 @@ function MemberRow({
             className="input py-1 px-2 text-sm"
             value={m.role}
             disabled={disabled || isLastAdmin}
-            title={isLastAdmin ? "Can't demote the last admin" : undefined}
+            title={isLastAdmin ? t('workspaceMembers.lastAdminDemote') : undefined}
             onChange={(e) => onChangeRole(e.target.value as WorkspaceRole)}
           >
             {ROLE_OPTIONS.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {t(ROLE_LABEL[r])}
               </option>
             ))}
           </select>
         ) : (
-          <span className="font-mono text-xs">{m.role}</span>
+          <span className="font-mono text-xs">{m.role in ROLE_LABEL ? t(ROLE_LABEL[m.role]) : m.role}</span>
         )}
       </td>
       <td className="px-4 py-2">
         <span className={m.is_active ? 'text-success-500' : 'text-ink-500'}>
-          {m.is_active ? 'active' : 'deactivated'}
+          {m.is_active ? t('workspaceMembers.active') : t('workspaceMembers.deactivated')}
         </span>
       </td>
       <td className="px-4 py-2 text-xs text-ink-500">
-        {new Date(m.created_at).toLocaleDateString()}
+        {formatDate(m.created_at, 'date')}
       </td>
       {isAdmin && (
         <td className="px-4 py-2 text-right">
@@ -300,9 +316,9 @@ function MemberRow({
             className="btn-ghost text-xs"
             onClick={onRemove}
             disabled={disabled || isLastAdmin}
-            title={isLastAdmin ? "Can't remove the last admin" : undefined}
+            title={isLastAdmin ? t('workspaceMembers.lastAdminRemove') : undefined}
           >
-            Remove
+            {t('workspaceMembers.remove')}
           </button>
         </td>
       )}

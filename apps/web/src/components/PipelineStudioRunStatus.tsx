@@ -25,6 +25,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
@@ -49,6 +50,7 @@ export interface PipelineStudioRunStatusProps {
 }
 
 export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps) {
+  const { t } = useTranslation('studio');
   const run = useQuery({
     queryKey: ['runs', runId],
     queryFn: () => runsApi.get(runId),
@@ -67,7 +69,7 @@ export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps)
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[10px] uppercase tracking-wider text-ink-500">
-            Execution
+            {t('runStatus.execution')}
           </span>
           {pending && (
             <span
@@ -78,14 +80,14 @@ export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps)
           <span
             className={`${r ? STATUS_PILL[r.status] : 'pill-neutral'} capitalize text-[10px]`}
           >
-            {r?.status ?? 'loading'}
+            {r ? t(`runStatus.status.${r.status}`) : t('runStatus.status.loading')}
           </span>
           <span className="font-mono text-[11px] text-ink-500 truncate">
             {runId.slice(0, 8)}
           </span>
         </div>
         <Link to={`/runs/${runId}`} className="btn-ghost text-xs shrink-0">
-          Open full run →
+          {t('runStatus.openFullRun')}
         </Link>
       </div>
 

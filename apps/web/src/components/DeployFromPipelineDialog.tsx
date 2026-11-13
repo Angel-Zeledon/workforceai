@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
@@ -27,6 +28,7 @@ export function DeployFromPipelineDialog({
   pipelineId: string;
   pipelineName?: string | null;
 }) {
+  const { t } = useTranslation('deploy');
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [slug, setSlug] = useState('');
@@ -72,8 +74,10 @@ export function DeployFromPipelineDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Deploy ${pipelineName ?? 'pipeline'}`}
-      description="Spin up a slug-addressable serving endpoint backed by this pipeline."
+      title={
+        pipelineName ? t('fromPipeline.title', { name: pipelineName }) : t('fromPipeline.titleFallback')
+      }
+      description={t('fromPipeline.description')}
     >
       <form
         className="space-y-4"
@@ -83,26 +87,32 @@ export function DeployFromPipelineDialog({
         }}
       >
         <div>
-          <label className="block text-xs text-ink-500 mb-1">Endpoint slug</label>
+          <label className="block text-xs text-ink-500 mb-1">{t('fromPipeline.slugLabel')}</label>
           <input
             className="input"
             value={slug}
             onChange={(e) =>
               setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))
             }
-            placeholder="iris-prod"
+            placeholder={t('fromPipeline.slugPlaceholder')}
             required
           />
           <p className="text-[11px] text-ink-500 mt-1">
-            Lowercase letters, digits, and dashes (3–64 chars). Reachable at{' '}
-            <code className="font-mono">
-              POST /api/v1/deployments/{slug || '<slug>'}/predict
-            </code>
-            .
+            <Trans
+              t={t}
+              i18nKey="fromPipeline.slugHint"
+              components={{
+                code: (
+                  <code className="font-mono">
+                    POST /api/v1/deployments/{slug || '<slug>'}/predict
+                  </code>
+                ),
+              }}
+            />
           </p>
         </div>
         <div>
-          <label className="block text-xs text-ink-500 mb-1">Auth mode</label>
+          <label className="block text-xs text-ink-500 mb-1">{t('fromPipeline.authLabel')}</label>
           <select
             className="input"
             value={authMode}
@@ -110,9 +120,9 @@ export function DeployFromPipelineDialog({
               setAuthMode(e.target.value as 'workspace' | 'api-key' | 'public')
             }
           >
-            <option value="workspace">Workspace (member token)</option>
-            <option value="api-key">API key</option>
-            <option value="public">Public (no auth)</option>
+            <option value="workspace">{t('fromPipeline.authWorkspace')}</option>
+            <option value="api-key">{t('fromPipeline.authApiKey')}</option>
+            <option value="public">{t('fromPipeline.authPublic')}</option>
           </select>
         </div>
         {deploy.error && (
@@ -125,14 +135,14 @@ export function DeployFromPipelineDialog({
             onClick={onClose}
             data-dialog-close
           >
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="submit"
             className="btn-primary"
             disabled={!slugValid || deploy.isPending}
           >
-            {deploy.isPending ? 'Deploying…' : 'Deploy'}
+            {deploy.isPending ? t('fromPipeline.submitting') : t('fromPipeline.submit')}
           </button>
         </div>
       </form>

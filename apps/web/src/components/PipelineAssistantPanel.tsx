@@ -27,6 +27,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
@@ -62,20 +63,22 @@ export interface PipelineAssistantPanelProps {
   className?: string;
 }
 
-const MARK: Record<DiffKind, { icon: typeof Plus; label: string; iconCls: string; rowCls: string }> = {
+const MARK: Record<
+  DiffKind,
+  { icon: typeof Plus; label: 'assistant.diffAdded' | 'assistant.diffRemoved' | 'assistant.diffKept'; iconCls: string; rowCls: string }> = {
   added: {
     icon: Plus,
-    label: 'Added',
+    label: 'assistant.diffAdded',
     iconCls: 'text-success-600 dark:text-success-500',
     rowCls: 'bg-success-50 dark:bg-success-500/10',
   },
   removed: {
     icon: Minus,
-    label: 'Removed',
+    label: 'assistant.diffRemoved',
     iconCls: 'text-danger-600 dark:text-danger-500',
     rowCls: 'bg-danger-50 dark:bg-danger-500/10',
   },
-  kept: { icon: Equal, label: 'Unchanged', iconCls: 'text-ink-400', rowCls: '' },
+  kept: { icon: Equal, label: 'assistant.diffKept', iconCls: 'text-ink-400', rowCls: '' },
 };
 
 export function PipelineAssistantPanel({
@@ -89,6 +92,7 @@ export function PipelineAssistantPanel({
   disabled,
   className = '',
 }: PipelineAssistantPanelProps) {
+  const { t } = useTranslation('studio');
   const bodyId = useId();
   const [open, setOpen] = useState(true);
   const [consultation, setConsultation] = useState<LLMConsultationRead | null>(null);
@@ -155,23 +159,20 @@ export function PipelineAssistantPanel({
           <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
         )}
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" aria-hidden />
-        <span>Pipeline assistant</span>
+        <span>{t('assistant.title')}</span>
       </button>
-      <InfoTooltip label="About the pipeline assistant">
-        Sends this dataset&rsquo;s profile to your workspace&rsquo;s LLM provider: column names
-        (long ones shortened), types, missing values, cardinality and the average / spread of
-        numeric columns with many distinct values. It never sends rows, individual values,
-        minimums or maximums, or statistics of constant, few-valued, sparse or ID-like integer and text columns.
-        The suggestion is checked against the real step and algorithm catalogues, and nothing
-        changes until you accept it.
-      </InfoTooltip>
+      <InfoTooltip label={t('assistant.aboutAria')}>{t('assistant.aboutBody')}</InfoTooltip>
       <Button
         icon={Wand2}
         className="!px-2.5 !py-1 !text-xs"
         disabled={disabled || suggest.isPending || !pipelineSpecId}
         onClick={() => suggest.mutate()}
       >
-        {suggest.isPending ? 'Suggesting…' : consultation ? 'Suggest again' : 'Suggest a pipeline'}
+        {suggest.isPending
+          ? t('assistant.suggesting')
+          : consultation
+            ? t('assistant.suggestAgain')
+            : t('assistant.suggest')}
       </Button>
     </>
   );
@@ -181,25 +182,24 @@ export function PipelineAssistantPanel({
       <div data-testid="pipeline-assistant" id={bodyId} hidden={!open} className="space-y-3">
         {suggest.isPending ? (
           <p className="text-sm text-ink-500">
-            Asking {s.model_name} for a pipeline&hellip;
+            {t('assistant.asking', { model: s.model_name })}
           </p>
         ) : suggest.error ? (
           <div className="space-y-2">
-            <p className="error">Could not get a suggestion: {errorMessage(suggest.error)}</p>
+            <p className="error">{t('assistant.suggestError', { error: errorMessage(suggest.error) })}</p>
             <Button icon={RefreshCw} onClick={() => suggest.mutate()}>
-              Retry
+              {t('actions.retry', { ns: 'common' })}
             </Button>
           </div>
         ) : !consultation ? (
           <p className="text-sm text-ink-500">
-            Get suggested transform steps and algorithms for this dataset. You review the
-            changes as a diff before anything is applied.
+            {t('assistant.intro')}
           </p>
         ) : consultation.error ? (
           <div className="space-y-2">
-            <p className="error">The LLM provider failed: {consultation.error}</p>
+            <p className="error">{t('assistant.providerError', { error: consultation.error })}</p>
             <Button icon={RefreshCw} onClick={() => suggest.mutate()}>
-              Retry
+              {t('actions.retry', { ns: 'common' })}
             </Button>
           </div>
         ) : (
@@ -215,7 +215,7 @@ export function PipelineAssistantPanel({
               </p>
             )}
             {flags.length > 0 && (
-              <ul aria-label="Risk flags" className="flex flex-wrap gap-1">
+              <ul aria-label={t('assistant.riskFlagsAria')} className="flex flex-wrap gap-1">
                 {flags.map((f) => (
                   <li key={f} className="pill-warn inline-flex items-center gap-1 text-[10px]">
                     <AlertTriangle className="h-3 w-3" aria-hidden />
@@ -227,13 +227,13 @@ export function PipelineAssistantPanel({
 
             {empty ? (
               <p className="text-sm text-ink-500">
-                No usable suggestion: every proposed step and algorithm failed validation.
+                {t('assistant.noUsable')}
               </p>
             ) : (
               <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
-                <DiffSection title="Steps">
+                <DiffSection title={t('assistant.steps')}>
                   {stepRows.length === 0 ? (
-                    <p className="text-[11px] italic text-ink-500">No steps.</p>
+                    <p className="text-[11px] italic text-ink-500">{t('assistant.noSteps')}</p>
                   ) : (
                     stepRows.map((r, i) => (
                       <DiffLine key={`${r.kind}-${r.item.id}-${i}`} kind={r.kind}>
@@ -256,10 +256,10 @@ export function PipelineAssistantPanel({
                     ))
                   )}
                 </DiffSection>
-                <DiffSection title="Algorithms">
+                <DiffSection title={t('assistant.algorithms')}>
                   {suggestion.algorithms.length === 0 ? (
                     <p className="text-[11px] italic text-ink-500">
-                      No algorithms suggested; the current selection is kept.
+                      {t('assistant.noAlgorithms')}
                     </p>
                   ) : (
                     algoRows.map((r) => (
@@ -278,8 +278,8 @@ export function PipelineAssistantPanel({
             {decision ? (
               <p role="status" className="text-xs text-ink-500">
                 {decision === 'accepted'
-                  ? 'Applied to the editor. Save to keep it as a new version.'
-                  : 'Suggestion rejected. Nothing was changed.'}
+                  ? t('assistant.applied')
+                  : t('assistant.rejected')}
               </p>
             ) : (
               !empty && (
@@ -291,7 +291,7 @@ export function PipelineAssistantPanel({
                     disabled={disabled || !changed}
                     onClick={() => decide('accepted')}
                   >
-                    Accept
+                    {t('assistant.accept')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -300,10 +300,10 @@ export function PipelineAssistantPanel({
                     disabled={disabled}
                     onClick={() => decide('rejected')}
                   >
-                    Reject
+                    {t('assistant.reject')}
                   </Button>
                   {!changed && (
-                    <span className="text-[11px] text-ink-500">Matches the current pipeline.</span>
+                    <span className="text-[11px] text-ink-500">{t('assistant.matchesCurrent')}</span>
                   )}
                   <span className="ml-auto font-mono text-[10px] text-ink-400">
                     {consultation.model_name}
@@ -330,6 +330,7 @@ function DiffSection({ title, children }: { title: string; children: ReactNode }
 }
 
 function DiffLine({ kind, children }: { kind: DiffKind; children: ReactNode }) {
+  const { t } = useTranslation('studio');
   const m = MARK[kind];
   const Icon = m.icon;
   return (
@@ -337,7 +338,7 @@ function DiffLine({ kind, children }: { kind: DiffKind; children: ReactNode }) {
       data-diff={kind}
       className={`flex items-start gap-1.5 rounded-md px-1.5 py-1 text-xs text-ink-800 dark:text-ink-200 ${m.rowCls}`}
     >
-      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${m.iconCls}`} aria-label={m.label} />
+      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${m.iconCls}`} aria-label={t(m.label)} />
       <span className={`min-w-0 break-words ${kind === 'removed' ? 'line-through decoration-1' : ''}`}>
         {children}
       </span>

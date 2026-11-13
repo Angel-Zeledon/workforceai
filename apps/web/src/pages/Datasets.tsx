@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Camera, RefreshCw } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -21,6 +22,7 @@ import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 
 export function Datasets() {
   const { dataSourceId = '' } = useParams<{
@@ -28,6 +30,7 @@ export function Datasets() {
     dataSourceId: string;
   }>();
   const qc = useQueryClient();
+  const { t } = useTranslation('data');
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
   const [versionsPageRaw, setVersionsPage] = useState(0);
 
@@ -60,10 +63,16 @@ export function Datasets() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={dataSource.data?.name ?? 'Dataset versions'}
+        title={dataSource.data?.name ?? t('datasets.fallbackTitle')}
         subtitle={
           <>
-            Data source <code>{dataSourceId.slice(0, 8)}…</code> ·{' '}
+            <Trans
+              t={t}
+              i18nKey="datasets.sourceId"
+              values={{ id: dataSourceId.slice(0, 8) }}
+              components={{ code: <code /> }}
+            />{' '}
+            ·{' '}
             <span className="pill-neutral">{dataSource.data?.kind}</span>
           </>
         }
@@ -74,7 +83,7 @@ export function Datasets() {
             onClick={() => refresh.mutate()}
             disabled={refresh.isPending}
           >
-            {refresh.isPending ? 'Refreshing...' : 'Refresh now'}
+            {refresh.isPending ? t('datasets.refreshing') : t('datasets.refresh')}
           </Button>
         }
         breadcrumb={<BackButton />}
@@ -83,7 +92,7 @@ export function Datasets() {
       {refresh.error && (
         <Card>
           <p className="text-sm text-red-600 dark:text-red-400">
-            Refresh failed: {errorMessage(refresh.error)}
+            {t('datasets.refreshError', { error: errorMessage(refresh.error) })}
           </p>
         </Card>
       )}
@@ -91,17 +100,17 @@ export function Datasets() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <section className="md:col-span-1">
           <h2 className="h-section mb-3">
-            Versions ({versions.data?.length ?? 0})
+            {t('datasets.versionsTitle', { total: formatInteger(versions.data?.length ?? 0) })}
           </h2>
           {versions.isLoading && (
             <Card>
-              <p className="text-sm text-ink-500">Loading versions...</p>
+              <p className="text-sm text-ink-500">{t('datasets.versionsLoading')}</p>
             </Card>
           )}
           {versions.data && versions.data.length === 0 && (
             <EmptyBox
-              title="No snapshots yet"
-              description="Refresh now to capture the first version of this data source."
+              title={t('datasets.versionsEmptyTitle')}
+              description={t('datasets.versionsEmptyBody')}
             />
           )}
           {versions.data && versions.data.length > 0 && (
@@ -117,17 +126,18 @@ export function Datasets() {
                     }`}
                     onClick={() => setSelectedVersion(v.id)}
                   >
-                    <p className="text-sm font-medium">v{v.version}</p>
+                    <p className="text-sm font-medium">{t('datasets.versionLabel', { version: v.version })}</p>
                     <p className="text-xs text-ink-500 mt-1">
-                      {v.row_count != null ? `${v.row_count} rows` : 'rows unknown'} ·{' '}
+                      {v.row_count != null
+                        ? t('datasets.rows', { count: v.row_count, n: formatInteger(v.row_count) })
+                        : t('datasets.rowsUnknown')}{' '}
+                      ·{' '}
                       {v.byte_count != null
-                        ? `${Math.round(v.byte_count / 1024)} kB`
-                        : 'size unknown'}
+                        ? formatBytes(v.byte_count)
+                        : t('datasets.sizeUnknown')}
                     </p>
                     <p className="text-xs text-ink-500 mt-1">
-                      {v.created_at
-                        ? new Date(v.created_at).toLocaleString()
-                        : 'unknown'}
+                      {v.created_at ? formatDateTime(v.created_at) : t('datasets.dateUnknown')}
                     </p>
                   </button>
                 </li>
@@ -146,7 +156,7 @@ export function Datasets() {
           {active ? (
             <DatasetDetail dataset={active} />
           ) : (
-            <EmptyBox title="Pick a version" description="Select a version to inspect its schema and sample rows." />
+            <EmptyBox title={t('datasets.pickTitle')} description={t('datasets.pickBody')} />
           )}
         </section>
       </div>
@@ -165,23 +175,24 @@ function EmptyBox({ title, description }: { title: string; description: string }
 }
 
 function DatasetDetail({ dataset }: { dataset: Dataset }) {
+  const { t } = useTranslation('data');
   const columns = dataset.schema_json?.columns ?? [];
   const sample = dataset.schema_json?.sample_rows ?? [];
 
   return (
     <div className="space-y-4">
-      <Card header="Schema">
+      <Card header={t('datasets.schemaTitle')}>
         {columns.length === 0 ? (
-          <p className="text-xs text-ink-500">No columns captured.</p>
+          <p className="text-xs text-ink-500">{t('datasets.schemaEmpty')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-ink-500">
                 <tr>
-                  <th className="text-left px-2 py-1 font-medium">Name</th>
-                  <th className="text-left px-2 py-1 font-medium">Dtype</th>
-                  <th className="text-left px-2 py-1 font-medium">Nullable</th>
-                  <th className="text-left px-2 py-1 font-medium">Sample</th>
+                  <th className="text-left px-2 py-1 font-medium">{t('fields.name', { ns: 'common' })}</th>
+                  <th className="text-left px-2 py-1 font-medium">{t('datasets.colDtype')}</th>
+                  <th className="text-left px-2 py-1 font-medium">{t('datasets.colNullable')}</th>
+                  <th className="text-left px-2 py-1 font-medium">{t('datasets.colSample')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,14 +201,14 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
                     key={i}
                     className="border-t border-ink-200 dark:border-ink-800"
                   >
-                    <td className="px-2 py-1 font-medium">{c.name}</td>
+                    <td className="px-2 py-1 font-medium" data-i18n-ignore>{c.name}</td>
                     <td className="px-2 py-1">
                       <code className="text-xs">{c.dtype}</code>
                     </td>
                     <td className="px-2 py-1">
-                      {c.nullable ? 'yes' : 'no'}
+                      {c.nullable ? t('datasets.nullableYes') : t('datasets.nullableNo')}
                     </td>
-                    <td className="px-2 py-1 text-ink-500 truncate max-w-[200px]">
+                    <td className="px-2 py-1 text-ink-500 truncate max-w-[200px]" data-i18n-ignore>
                       {String(c.sample ?? '')}
                     </td>
                   </tr>
@@ -209,8 +220,8 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
       </Card>
 
       {sample.length > 0 && (
-        <Card header={`Sample rows (${sample.length})`}>
-          <div className="overflow-x-auto">
+        <Card header={t('datasets.sampleTitle', { total: formatInteger(sample.length) })}>
+          <div className="overflow-x-auto" data-i18n-ignore>
             <table className="w-full text-xs">
               <thead className="text-ink-500">
                 <tr>

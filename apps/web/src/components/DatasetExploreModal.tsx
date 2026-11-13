@@ -45,9 +45,20 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Dialog } from './Dialog';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, type DatasetColumn, type DatasetProfile } from '@/api/endpoints';
+import {
+  EMPTY_VALUE,
+  formatBytes,
+  formatFixed,
+  formatInteger,
+  formatNumber,
+  formatPercent,
+} from '@/i18n/format';
+import { kindLabelKey, kindShortKey, warningKindLabel } from './dataQuality.helpers';
 
 export interface DatasetExploreModalProps {
   dataSourceId: string;
@@ -64,42 +75,58 @@ const KIND_PALETTE: Record<string, string> = {
   text: 'bg-ink-500/15 text-ink-700 dark:text-ink-300',
 };
 
-function fmtBytes(n?: number | null): string {
-  if (n == null) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} kB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
+function fmtNum(n: number | string | null | undefined): string {
+  if (n == null) return EMPTY_VALUE;
+  if (typeof n === 'string') return n;
+  if (!Number.isFinite(n)) return EMPTY_VALUE;
+  if (Math.abs(n) >= 1000) return formatNumber(n, { maximumFractionDigits: 2 });
+  if (Math.abs(n) >= 1) return formatNumber(n, { maximumFractionDigits: 4 });
+  return formatNumber(n, { maximumSignificantDigits: 4 });
 }
 
-function fmtNum(n: number | string | null | undefined): string {
-  if (n == null) return '—';
-  if (typeof n === 'string') return n;
-  if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  if (Math.abs(n) >= 1) return n.toLocaleString(undefined, { maximumFractionDigits: 4 });
-  return n.toLocaleString(undefined, { maximumSignificantDigits: 4 });
+/** A 0-1 fraction as a percentage with one fixed decimal ("60.0%"). */
+function pct1(fraction: number): string {
+  return formatNumber(fraction, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+/** Label for a `type_counts` key, which the API types as a plain string. */
+function kindName(kind: string, t: TFunction<'data'>): string {
+  const key = kindLabelKey(kind);
+  return key ? t(key) : kind;
+}
+
+function kindShort(kind: string, t: TFunction<'data'>): string {
+  const key = kindShortKey(kind);
+  return key ? t(key) : kind.slice(0, 3);
 }
 
 // Heuristic role hints — informational, not authoritative. The engine
 // doesn't consume these yet; they're surfaced to help the user pick a
 // target / drop ID columns / catch leakage before they configure a run.
-function roleHints(c: DatasetColumn, rowCount: number): Array<{ label: string; tone: string; title: string }> {
+function roleHints(
+  c: DatasetColumn,
+  rowCount: number,
+  t: TFunction<'data'>,
+): Array<{ label: string; tone: string; title: string }> {
   const out: Array<{ label: string; tone: string; title: string }> = [];
   if (c.is_constant) {
-    out.push({ label: 'drop?', tone: 'amber', title: 'Constant column — every value is the same.' });
+    out.push({ label: t('explore.hints.drop'), tone: 'amber', title: t('explore.hints.dropTitle') });
   }
   if (c.is_id_like) {
-    out.push({ label: 'id', tone: 'amber', title: 'ID-like — unique per row, almost certainly not a feature.' });
+    out.push({ label: t('explore.hints.id'), tone: 'amber', title: t('explore.hints.idTitle') });
   }
   if (c.kind === 'boolean' || (c.kind === 'numeric' && c.unique > 0 && c.unique <= 10)) {
-    out.push({ label: 'target?', tone: 'sky', title: 'Low-cardinality numeric / boolean — common target shape.' });
+    out.push({ label: t('explore.hints.target'), tone: 'sky', title: t('explore.hints.targetTitle') });
   }
   if (c.kind === 'categorical' && c.unique > 50 && c.cardinality_pct > 0.8) {
-    out.push({ label: 'leak?', tone: 'rose', title: 'High-cardinality categorical close to row count — possible leakage.' });
+    out.push({ label: t('explore.hints.leak'), tone: 'rose', title: t('explore.hints.leakTitle') });
   }
   if (c.missing_pct > 0.5) {
-    out.push({ label: 'sparse', tone: 'amber', title: `${(c.missing_pct * 100).toFixed(0)}% missing.` });
+    out.push({
+      label: t('explore.hints.sparse'),
+      tone: 'amber',
+      title: t('explore.hints.sparseTitle', { pct: formatPercent(c.missing_pct, 0) }),
+    });
   }
   // unused param — keep signature stable for future heuristics
   void rowCount;
@@ -118,6 +145,7 @@ export function DatasetExploreModal({
   open,
   onClose,
 }: DatasetExploreModalProps) {
+  const { t } = useTranslation('data');
   const profile = useQuery({
     queryKey: ['data-source', dataSourceId, 'profile-explore'],
     queryFn: () => dataSourcesApi.profile(dataSourceId, 50),
@@ -132,17 +160,17 @@ export function DatasetExploreModal({
       size="full"
       noBodyPadding
       title={dataSourceName}
-      description="Interactive exploration — single-call EDA over the latest snapshot."
+      description={t('explore.description')}
     >
       <div className="flex-1 min-h-0 flex flex-col">
         {profile.isLoading && (
           <div className="flex-1 grid place-items-center text-sm text-ink-500">
-            Loading profile…
+            {t('explore.loading')}
           </div>
         )}
         {profile.error && (
           <div className="flex-1 grid place-items-center text-sm text-danger-600">
-            Profile failed: {errorMessage(profile.error)}
+            {t('explore.loadError', { error: errorMessage(profile.error) })}
           </div>
         )}
         {profile.data && <ExploreBody profile={profile.data} />}
@@ -156,6 +184,7 @@ export function DatasetExploreModal({
 type RightTab = 'columns' | 'overview' | 'correlations';
 
 function ExploreBody({ profile }: { profile: DatasetProfile }) {
+  const { t } = useTranslation('data');
   const [selectedCol, setSelectedCol] = useState<string | null>(
     profile.columns[0]?.name ?? null,
   );
@@ -185,15 +214,15 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
         <section className="flex flex-col min-w-0 min-h-0 border-r border-ink-100 dark:border-ink-800" style={{ flex: '7 1 0%' }}>
           <div className="px-4 pt-2 pb-1 shrink-0 flex items-baseline justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-              Sample rows ({profile.sample.length})
+              {t('explore.sampleTitle', { n: formatInteger(profile.sample.length) })}
             </h3>
             {selected && (
               <span className="text-[11px] text-ink-500">
-                Click a column header to inspect
+                {t('explore.sampleHint')}
               </span>
             )}
           </div>
-          <div className="flex-1 overflow-auto px-4 pb-4">
+          <div className="flex-1 overflow-auto px-4 pb-4" data-i18n-ignore>
             <table className="text-xs min-w-full">
               <thead className="bg-ink-50 dark:bg-ink-950/40 sticky top-0 z-10">
                 <tr>
@@ -209,7 +238,7 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
                           ? 'bg-accent-500/10 dark:bg-accent-500/20 text-accent-700 dark:text-accent-300'
                           : 'text-ink-700 dark:text-ink-300'
                       }`}
-                      title={`${c.dtype} · ${c.kind}`}
+                      title={`${c.dtype} · ${t(`kinds.${c.kind}`)}`}
                     >
                       {c.name}
                     </th>
@@ -251,14 +280,14 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
         <section className="flex flex-col min-w-0 min-h-0" style={{ flex: '5 1 0%' }}>
           <div className="px-4 pt-2 shrink-0 flex items-center gap-1 border-b border-ink-100 dark:border-ink-800">
             <TabButton active={tab === 'columns'} onClick={() => setTab('columns')}>
-              Columns
-              <span className="ml-1 text-[10px] text-ink-400">({profile.columns.length})</span>
+              {t('explore.tabColumns')}
+              <span className="ml-1 text-[10px] text-ink-400">({formatInteger(profile.columns.length)})</span>
             </TabButton>
             <TabButton active={tab === 'overview'} onClick={() => setTab('overview')}>
-              Overview
+              {t('explore.tabOverview')}
               {profile.warnings.length > 0 && (
                 <span className="ml-1 text-[10px] px-1 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                  {profile.warnings.length}
+                  {formatInteger(profile.warnings.length)}
                 </span>
               )}
             </TabButton>
@@ -266,9 +295,9 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
               active={tab === 'correlations'}
               onClick={() => setTab('correlations')}
               disabled={!profile.correlations}
-              title={!profile.correlations ? 'No numeric columns to correlate' : undefined}
+              title={!profile.correlations ? t('explore.noCorrelations') : undefined}
             >
-              Correlations
+              {t('explore.tabCorrelations')}
             </TabButton>
           </div>
 
@@ -339,6 +368,7 @@ function ColumnsTab({
   selected: DatasetColumn | null;
   onSelect: (name: string) => void;
 }) {
+  const { t } = useTranslation('data');
   const [search, setSearch] = useState('');
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -357,7 +387,7 @@ function ColumnsTab({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter columns…"
+          placeholder={t('explore.filterPlaceholder')}
           className="input text-xs"
         />
 
@@ -379,9 +409,12 @@ function ColumnsTab({
                       KIND_PALETTE[c.kind] ?? KIND_PALETTE.text
                     }`}
                   >
-                    {c.kind.slice(0, 3)}
+                    {t(`kindsShort.${c.kind}`)}
                   </span>
-                  <span className="text-xs font-medium text-ink-900 dark:text-ink-50 truncate flex-1">
+                  <span
+                    className="text-xs font-medium text-ink-900 dark:text-ink-50 truncate flex-1"
+                    data-i18n-ignore
+                  >
                     {c.name}
                   </span>
                   {c.kind === 'numeric' && c.histogram.length > 0 && (
@@ -393,7 +426,7 @@ function ColumnsTab({
             ))}
             {filtered.length === 0 && (
               <li className="px-3 py-4 text-center text-xs text-ink-500">
-                No columns match "{search}".
+                {t('explore.noMatch', { search })}
               </li>
             )}
           </ul>
@@ -403,7 +436,7 @@ function ColumnsTab({
           <ColumnDetail column={selected} profile={profile} onJump={onSelect} />
         ) : (
           <div className="text-xs text-ink-500 text-center py-6">
-            Select a column to inspect.
+            {t('explore.selectColumn')}
           </div>
         )}
       </div>
@@ -420,6 +453,7 @@ function OverviewTab({
   profile: DatasetProfile;
   onJump: (col: string) => void;
 }) {
+  const { t } = useTranslation('data');
   const missingRanked = useMemo(
     () =>
       [...profile.columns]
@@ -440,27 +474,27 @@ function OverviewTab({
     <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
       <section>
         <h4 className="text-[10px] uppercase tracking-wider text-ink-500 mb-2">
-          Type distribution
+          {t('explore.typeDistribution')}
         </h4>
         <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 space-y-1.5">
-          {typeBars.map((t) => (
-            <div key={t.kind} className="text-xs">
+          {typeBars.map((bar) => (
+            <div key={bar.kind} className="text-xs">
               <div className="flex items-center justify-between mb-0.5">
                 <span
                   className={`text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${
-                    KIND_PALETTE[t.kind] ?? KIND_PALETTE.text
+                    KIND_PALETTE[bar.kind] ?? KIND_PALETTE.text
                   }`}
                 >
-                  {t.kind}
+                  {kindName(bar.kind, t)}
                 </span>
                 <span className="text-ink-500 tabular-nums">
-                  {t.count} · {t.pct.toFixed(0)}%
+                  {formatInteger(bar.count)} · {formatPercent(bar.pct / 100, 0)}
                 </span>
               </div>
               <div className="h-1.5 rounded bg-ink-100 dark:bg-ink-800 overflow-hidden">
                 <div
                   className="h-full bg-accent-500/70"
-                  style={{ width: `${t.pct}%` }}
+                  style={{ width: `${bar.pct}%` }}
                 />
               </div>
             </div>
@@ -470,11 +504,13 @@ function OverviewTab({
 
       <section>
         <h4 className="text-[10px] uppercase tracking-wider text-ink-500 mb-2">
-          Top {missingRanked.length || 'none'} columns by missing %
+          {missingRanked.length
+            ? t('explore.missingTop', { n: formatInteger(missingRanked.length) })
+            : t('explore.missingTopNone')}
         </h4>
         {missingRanked.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
-            ✓ No missing values anywhere.
+            {t('explore.noMissing')}
           </div>
         ) : (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 divide-y divide-ink-100 dark:divide-ink-900">
@@ -486,11 +522,11 @@ function OverviewTab({
                 className="w-full text-left px-3 py-1.5 hover:bg-ink-50 dark:hover:bg-ink-800 text-xs"
               >
                 <div className="flex items-center justify-between mb-0.5">
-                  <span className="font-medium text-ink-900 dark:text-ink-50 truncate">
+                  <span className="font-medium text-ink-900 dark:text-ink-50 truncate" data-i18n-ignore>
                     {c.name}
                   </span>
                   <span className="text-ink-500 tabular-nums">
-                    {c.missing.toLocaleString()} ({(c.missing_pct * 100).toFixed(1)}%)
+                    {formatInteger(c.missing)} ({pct1(c.missing_pct)})
                   </span>
                 </div>
                 <MissingBar pct={c.missing_pct} wide />
@@ -502,11 +538,11 @@ function OverviewTab({
 
       <section>
         <h4 className="text-[10px] uppercase tracking-wider text-ink-500 mb-2">
-          Heuristic warnings ({profile.warnings.length})
+          {t('explore.warningsTitle', { n: formatInteger(profile.warnings.length) })}
         </h4>
         {profile.warnings.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
-            ✓ Nothing flagged.
+            {t('explore.noWarnings')}
           </div>
         ) : (
           <ul className="space-y-1.5">
@@ -527,15 +563,15 @@ function OverviewTab({
                 >
                   <div className="flex items-center justify-between mb-0.5">
                     <span className="font-semibold uppercase tracking-wider text-[10px]">
-                      {w.kind}
+                      {warningKindLabel(w.kind, t)}
                     </span>
                     {w.column && (
-                      <code className="text-[10px] font-mono opacity-80">
+                      <code className="text-[10px] font-mono opacity-80" data-i18n-ignore>
                         {w.column}
                       </code>
                     )}
                   </div>
-                  <p>{w.message}</p>
+                  <p data-i18n-ignore>{w.message}</p>
                 </li>
               );
             })}
@@ -555,6 +591,7 @@ function CorrelationsTab({
   corr: NonNullable<DatasetProfile['correlations']>;
   onJump: (col: string) => void;
 }) {
+  const { t } = useTranslation('data');
   const pairs = useMemo(() => {
     const out: Array<{ a: string; b: string; r: number }> = [];
     for (let i = 0; i < corr.columns.length; i++) {
@@ -578,9 +615,9 @@ function CorrelationsTab({
     <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
       <section>
         <h4 className="text-[10px] uppercase tracking-wider text-ink-500 mb-2">
-          Top {pairs.length} strongest correlations
+          {t('explore.topCorrelations', { n: formatInteger(pairs.length) })}
         </h4>
-        <ul className="space-y-1.5">
+        <ul className="space-y-1.5" data-i18n-ignore>
           {pairs.map((p, i) => {
             const mag = Math.abs(p.r);
             const tone =
@@ -609,7 +646,7 @@ function CorrelationsTab({
                   </button>
                   <span className="ml-auto tabular-nums text-ink-500 w-12 text-right">
                     {p.r >= 0 ? '+' : ''}
-                    {p.r.toFixed(2)}
+                    {formatFixed(p.r, 2)}
                   </span>
                 </div>
                 <div className="mt-0.5 h-1.5 rounded bg-ink-100 dark:bg-ink-800 overflow-hidden">
@@ -629,9 +666,12 @@ function CorrelationsTab({
 
       <section>
         <h4 className="text-[10px] uppercase tracking-wider text-ink-500 mb-2">
-          Heatmap ({N} × {N})
+          {t('explore.heatmap', { n: formatInteger(N) })}
         </h4>
-        <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-2 inline-block max-w-full overflow-auto">
+        <div
+          className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-2 inline-block max-w-full overflow-auto"
+          data-i18n-ignore
+        >
           <svg width={heatmapSize} height={heatmapSize} className="block">
             {corr.matrix.map((row, i) =>
               row.map((v, j) => (
@@ -644,7 +684,7 @@ function CorrelationsTab({
                   fill={correlationColor(v)}
                 >
                   <title>
-                    {corr.columns[i]} × {corr.columns[j]} = {v.toFixed(3)}
+                    {corr.columns[i]} × {corr.columns[j]} = {formatFixed(v, 3)}
                   </title>
                 </rect>
               )),
@@ -675,18 +715,19 @@ function correlationColor(r: number): string {
 // ─── Health strip (top) ─────────────────────────────────────────────
 
 function HealthStrip({ profile }: { profile: DatasetProfile }) {
+  const { t } = useTranslation('data');
   const tiles: Array<{ label: string; value: string; tone?: string }> = [
-    { label: 'Rows', value: profile.shape.rows.toLocaleString() },
-    { label: 'Columns', value: profile.shape.cols.toLocaleString() },
-    { label: 'Memory', value: fmtBytes(profile.memory_bytes) },
+    { label: t('explore.health.rows'), value: formatInteger(profile.shape.rows) },
+    { label: t('explore.health.columns'), value: formatInteger(profile.shape.cols) },
+    { label: t('explore.health.memory'), value: formatBytes(profile.memory_bytes) },
     {
-      label: 'Duplicates',
-      value: profile.duplicates.toLocaleString(),
+      label: t('explore.health.duplicates'),
+      value: formatInteger(profile.duplicates),
       tone: profile.duplicates > 0 ? 'amber' : undefined,
     },
     {
-      label: 'Missing',
-      value: `${(profile.missing_pct * 100).toFixed(1)}%`,
+      label: t('explore.health.missing'),
+      value: pct1(profile.missing_pct),
       tone:
         profile.missing_pct > 0.5
           ? 'red'
@@ -698,27 +739,27 @@ function HealthStrip({ profile }: { profile: DatasetProfile }) {
 
   return (
     <div className="flex flex-wrap items-stretch gap-2">
-      {tiles.map((t) => (
+      {tiles.map((tile) => (
         <div
-          key={t.label}
+          key={tile.label}
           className={`rounded-md border px-3 py-1 ${
-            t.tone === 'amber'
+            tile.tone === 'amber'
               ? 'border-amber-300 bg-amber-50 dark:bg-amber-950/30'
-              : t.tone === 'red'
+              : tile.tone === 'red'
                 ? 'border-danger-300 bg-danger-50 dark:bg-danger-950/30'
                 : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900'
           }`}
         >
           <p className="text-[10px] uppercase tracking-wider text-ink-500 leading-tight">
-            {t.label}
+            {tile.label}
           </p>
           <p className="text-sm font-semibold text-ink-900 dark:text-ink-50 leading-tight">
-            {t.value}
+            {tile.value}
           </p>
         </div>
       ))}
       <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-3 py-1 flex items-center gap-2">
-        <p className="text-[10px] uppercase tracking-wider text-ink-500">Types</p>
+        <p className="text-[10px] uppercase tracking-wider text-ink-500">{t('explore.health.types')}</p>
         <div className="flex items-center gap-1">
           {Object.entries(profile.type_counts).map(([k, v]) => (
             <span
@@ -726,9 +767,13 @@ function HealthStrip({ profile }: { profile: DatasetProfile }) {
               className={`text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${
                 KIND_PALETTE[k] ?? KIND_PALETTE.text
               }`}
-              title={`${v} ${k} column${v === 1 ? '' : 's'}`}
+              title={t('explore.health.typeCountTitle', {
+                count: v,
+                n: formatInteger(v),
+                kind: kindName(k, t),
+              })}
             >
-              {k.slice(0, 3)}·{v}
+              {kindShort(k, t)}·{formatInteger(v)}
             </span>
           ))}
         </div>
@@ -746,11 +791,12 @@ function WarningsStrip({
   warnings: DatasetProfile['warnings'];
   onJump: (col: string) => void;
 }) {
+  const { t } = useTranslation('data');
   if (warnings.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[10px] uppercase tracking-wider text-ink-500 mr-1">
-        Heuristics
+        {t('explore.heuristics')}
       </span>
       {warnings.map((w, i) => {
         const tone =
@@ -768,8 +814,11 @@ function WarningsStrip({
               w.column ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'
             }`}
             title={w.message}
+            data-i18n-ignore
           >
-            {w.column ? `${w.column}: ${w.kind}` : w.kind}
+            {w.column
+              ? t('explore.warningChip', { column: w.column, kind: warningKindLabel(w.kind, t) })
+              : warningKindLabel(w.kind, t)}
           </button>
         );
       })}
@@ -788,28 +837,29 @@ function ColumnDetail({
   profile: DatasetProfile;
   onJump: (col: string) => void;
 }) {
+  const { t } = useTranslation('data');
   const stats = column.stats ?? {};
-  const hints = roleHints(column, profile.shape.rows);
+  const hints = roleHints(column, profile.shape.rows, t);
 
   const statRows: Array<[string, number | string | null | undefined]> = [
-    ['Unique', column.unique],
-    ['Cardinality', `${(column.cardinality_pct * 100).toFixed(1)}%`],
-    ['Missing', `${column.missing} (${(column.missing_pct * 100).toFixed(1)}%)`],
-    ['Dtype', column.dtype],
+    [t('explore.stats.unique'), column.unique],
+    [t('explore.stats.cardinality'), pct1(column.cardinality_pct)],
+    [t('explore.stats.missing'), `${formatInteger(column.missing)} (${pct1(column.missing_pct)})`],
+    [t('explore.stats.dtype'), column.dtype],
   ];
   if (column.kind === 'numeric') {
     statRows.push(
-      ['Min', stats.min ?? null],
-      ['Max', stats.max ?? null],
-      ['Mean', stats.mean ?? null],
-      ['Median', stats.median ?? null],
-      ['Std', stats.std ?? null],
-      ['Q1', stats.q1 ?? null],
-      ['Q3', stats.q3 ?? null],
-      ['Skew', stats.skew ?? null],
-      ['Kurt.', stats.kurtosis ?? null],
-      ['Zeros %', stats.zeros_pct ?? null],
-      ['Outliers (IQR)', stats.outliers_iqr ?? null],
+      [t('explore.stats.min'), stats.min ?? null],
+      [t('explore.stats.max'), stats.max ?? null],
+      [t('explore.stats.mean'), stats.mean ?? null],
+      [t('explore.stats.median'), stats.median ?? null],
+      [t('explore.stats.std'), stats.std ?? null],
+      [t('explore.stats.q1'), stats.q1 ?? null],
+      [t('explore.stats.q3'), stats.q3 ?? null],
+      [t('explore.stats.skew'), stats.skew ?? null],
+      [t('explore.stats.kurtosis'), stats.kurtosis ?? null],
+      [t('explore.stats.zerosPct'), stats.zeros_pct ?? null],
+      [t('explore.stats.outliers'), stats.outliers_iqr ?? null],
     );
   }
 
@@ -821,9 +871,12 @@ function ColumnDetail({
             KIND_PALETTE[column.kind] ?? KIND_PALETTE.text
           }`}
         >
-          {column.kind}
+          {t(`kinds.${column.kind}`)}
         </span>
-        <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate flex-1 min-w-0">
+        <h4
+          className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate flex-1 min-w-0"
+          data-i18n-ignore
+        >
           {column.name}
         </h4>
         {hints.map((h, i) => (
@@ -845,7 +898,10 @@ function ColumnDetail({
             className="flex items-center justify-between border-b border-ink-100 dark:border-ink-900 py-0.5"
           >
             <span className="text-ink-500">{k}</span>
-            <span className="font-medium text-ink-900 dark:text-ink-50 truncate ml-2 tabular-nums">
+            <span
+              className="font-medium text-ink-900 dark:text-ink-50 truncate ml-2 tabular-nums"
+              data-i18n-ignore
+            >
               {fmtNum(v as number | string | null | undefined)}
             </span>
           </div>
@@ -856,7 +912,7 @@ function ColumnDetail({
       {column.kind === 'numeric' && column.histogram.length > 0 && (
         <div>
           <p className="text-[10px] uppercase tracking-wider text-ink-500 mb-1">
-            Distribution
+            {t('explore.distribution')}
           </p>
           <Histogram bins={column.histogram} />
         </div>
@@ -866,7 +922,7 @@ function ColumnDetail({
       {column.kind !== 'numeric' && column.top_values.length > 0 && (
         <div>
           <p className="text-[10px] uppercase tracking-wider text-ink-500 mb-1">
-            Top {column.top_values.length} values
+            {t('explore.topValues', { n: formatInteger(column.top_values.length) })}
           </p>
           <TopValues rows={column.top_values} />
         </div>
@@ -928,6 +984,7 @@ function Sparkline({ bins }: { bins: DatasetColumn['histogram'] }) {
 // ─── Top values bar list ───────────────────────────────────────────
 
 function TopValues({ rows }: { rows: DatasetColumn['top_values'] }) {
+  const { t } = useTranslation('data');
   const max = Math.max(...rows.map((r) => r.pct), 1);
   return (
     <ul className="space-y-1">
@@ -938,10 +995,14 @@ function TopValues({ rows }: { rows: DatasetColumn['top_values'] }) {
               className="font-medium text-ink-900 dark:text-ink-50 truncate max-w-[60%]"
               title={r.value}
             >
-              {r.value || <em className="text-ink-400">empty</em>}
+              {r.value ? (
+                <span data-i18n-ignore>{r.value}</span>
+              ) : (
+                <em className="text-ink-400">{t('explore.emptyValue')}</em>
+              )}
             </span>
             <span className="text-ink-500 tabular-nums">
-              {r.count.toLocaleString()} · {r.pct.toFixed(1)}%
+              {formatInteger(r.count)} · {pct1(r.pct / 100)}
             </span>
           </div>
           <div className="h-1.5 rounded bg-ink-100 dark:bg-ink-800 overflow-hidden">
@@ -967,6 +1028,7 @@ function CorrelatedColumns({
   corr: NonNullable<DatasetProfile['correlations']>;
   onJump: (col: string) => void;
 }) {
+  const { t } = useTranslation('data');
   const idx = corr.columns.indexOf(column);
   if (idx < 0) return null;
   const row = corr.matrix[idx];
@@ -981,9 +1043,9 @@ function CorrelatedColumns({
   return (
     <div>
       <p className="text-[10px] uppercase tracking-wider text-ink-500 mb-1">
-        Top correlated
+        {t('explore.topCorrelated')}
       </p>
-      <ul className="space-y-1">
+      <ul className="space-y-1" data-i18n-ignore>
         {ranked.map((x) => {
           const mag = Math.abs(x.r);
           const tone =
@@ -1014,7 +1076,7 @@ function CorrelatedColumns({
                 </div>
                 <span className="tabular-nums text-ink-500 w-12 text-right">
                   {sign}
-                  {x.r.toFixed(2)}
+                  {formatFixed(x.r, 2)}
                 </span>
               </button>
             </li>
@@ -1033,7 +1095,7 @@ function MissingBar({ pct, wide }: { pct: number; wide?: boolean }) {
   if (display === 0) {
     return (
       <span className={`text-[10px] text-ink-400 ${wide ? 'w-12' : 'w-10'} text-right shrink-0`}>
-        0%
+        {formatPercent(0, 0)}
       </span>
     );
   }
@@ -1046,7 +1108,7 @@ function MissingBar({ pct, wide }: { pct: number; wide?: boolean }) {
       </div>
       {!wide && (
         <span className="text-[9px] text-ink-500 tabular-nums w-6 text-right">
-          {display.toFixed(0)}%
+          {formatPercent(display / 100, 0)}
         </span>
       )}
     </div>

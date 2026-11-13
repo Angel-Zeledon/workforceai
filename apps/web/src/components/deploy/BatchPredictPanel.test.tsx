@@ -106,8 +106,9 @@ describe('BatchPredictPanel', () => {
     await pickAndRun(user);
     expect(createMock).toHaveBeenCalledWith('d-1', expect.any(File), { ignoreExtraColumns: false }, expect.any(Function));
 
-    // While queued / running there is no made-up percentage.
-    expect(await screen.findByText(/waiting to start|predicting/i)).toBeInTheDocument();
+    // While queued / running there is no made-up percentage. (findBy asserts it rendered; with a
+    // 10 ms poll the row can already be replaced by the result before a follow-up expect runs.)
+    await screen.findByText(/waiting to start|predicting/i);
 
     expect(await screen.findByText('1,200 rows predicted')).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledWith('b-1');

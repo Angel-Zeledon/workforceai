@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 
 type CopyState = 'idle' | 'copied' | 'failed';
@@ -18,6 +19,7 @@ export function CopyField({
   value: string;
   multiline?: boolean;
 }) {
+  const { t } = useTranslation('deploy');
   const id = useId();
   const [state, setState] = useState<CopyState>('idle');
   const area = useRef<HTMLTextAreaElement>(null);
@@ -79,10 +81,10 @@ export function CopyField({
         <Button
           icon={state === 'copied' ? Check : Copy}
           onClick={() => void copy()}
-          aria-label={`Copy ${label}`}
+          aria-label={t('copyField.copyAria', { label })}
           className="self-start"
         >
-          {state === 'copied' ? 'Copied' : 'Copy'}
+          {state === 'copied' ? t('actions.copied', { ns: 'common' }) : t('actions.copy', { ns: 'common' })}
         </Button>
       </div>
       <p
@@ -90,9 +92,9 @@ export function CopyField({
         className={state === 'failed' ? 'mt-1 text-[12px] text-danger-600' : 'sr-only'}
       >
         {state === 'failed'
-          ? 'Copy failed - select the text and copy it manually.'
+          ? t('copyField.failed')
           : state === 'copied'
-            ? 'Copied'
+            ? t('actions.copied', { ns: 'common' })
             : ''}
       </p>
     </div>

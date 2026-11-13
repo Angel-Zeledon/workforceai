@@ -20,6 +20,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
   PipelineNode,
   PipelineColumnTransformerNode,
@@ -69,70 +70,70 @@ function inferCategory(node: PipelineNode): StepCategory {
 
 const CATEGORY_STYLE: Record<
   StepCategory,
-  { ring: string; chip: string; iconBg: string; iconFg: string; label: string }
+  { ring: string; chip: string; iconBg: string; iconFg: string; label: `diagram.category.${StepCategory}` }
 > = {
   imputer: {
     ring: 'border-amber-300 dark:border-amber-500/40',
     chip: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
     iconBg: 'bg-amber-100 dark:bg-amber-500/15',
     iconFg: 'text-amber-700 dark:text-amber-300',
-    label: 'Imputer',
+    label: 'diagram.category.imputer',
   },
   scaler: {
     ring: 'border-sky-300 dark:border-sky-500/40',
     chip: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
     iconBg: 'bg-sky-100 dark:bg-sky-500/15',
     iconFg: 'text-sky-700 dark:text-sky-300',
-    label: 'Scaler',
+    label: 'diagram.category.scaler',
   },
   encoder: {
     ring: 'border-violet-300 dark:border-violet-500/40',
     chip: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
     iconBg: 'bg-violet-100 dark:bg-violet-500/15',
     iconFg: 'text-violet-700 dark:text-violet-300',
-    label: 'Encoder',
+    label: 'diagram.category.encoder',
   },
   transformer: {
     ring: 'border-cyan-300 dark:border-cyan-500/40',
     chip: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
     iconBg: 'bg-cyan-100 dark:bg-cyan-500/15',
     iconFg: 'text-cyan-700 dark:text-cyan-300',
-    label: 'Transformer',
+    label: 'diagram.category.transformer',
   },
   selector: {
     ring: 'border-fuchsia-300 dark:border-fuchsia-500/40',
     chip: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-500/15 dark:text-fuchsia-300',
     iconBg: 'bg-fuchsia-100 dark:bg-fuchsia-500/15',
     iconFg: 'text-fuchsia-700 dark:text-fuchsia-300',
-    label: 'Selector',
+    label: 'diagram.category.selector',
   },
   estimator: {
     ring: 'border-accent-400 dark:border-accent-500/50 ring-1 ring-accent-400/20 dark:ring-accent-500/15',
     chip: 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300',
     iconBg: 'bg-accent-500',
     iconFg: 'text-white',
-    label: 'Estimator',
+    label: 'diagram.category.estimator',
   },
   compose: {
     ring: 'border-ink-300 dark:border-ink-700',
     chip: 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300',
     iconBg: 'bg-ink-100 dark:bg-ink-800',
     iconFg: 'text-ink-700 dark:text-ink-300',
-    label: 'Composite',
+    label: 'diagram.category.compose',
   },
   passthrough: {
     ring: 'border-dashed border-ink-300 dark:border-ink-700',
     chip: 'bg-ink-50 text-ink-500 dark:bg-ink-900 dark:text-ink-500',
     iconBg: 'bg-ink-100 dark:bg-ink-800',
     iconFg: 'text-ink-500',
-    label: 'Passthrough',
+    label: 'diagram.category.passthrough',
   },
   other: {
     ring: 'border-ink-200 dark:border-ink-800',
     chip: 'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300',
     iconBg: 'bg-ink-100 dark:bg-ink-800',
     iconFg: 'text-ink-700 dark:text-ink-300',
-    label: 'Step',
+    label: 'diagram.category.other',
   },
 };
 
@@ -267,10 +268,11 @@ function formatParam(v: unknown): string {
 // ─── Main entry ──────────────────────────────────────────────────────
 
 export function PipelineDiagram({ tree }: { tree: PipelineNode | null }) {
+  const { t } = useTranslation('studio');
   if (!tree) {
     return (
       <div className="card text-sm text-ink-500">
-        Pipeline diagram unavailable — the trial pickle could not be inspected.
+        {t('diagram.unavailable')}
       </div>
     );
   }
@@ -336,7 +338,8 @@ function PipelineFlow({
  * as a leaf card so it grounds the DAG without dominating it.
  */
 function Endpoint({ kind }: { kind: 'input' | 'output' }) {
-  const label = kind === 'input' ? 'Input data' : 'Predictions';
+  const { t } = useTranslation('studio');
+  const label = kind === 'input' ? t('diagram.input') : t('diagram.output');
   const icon = kind === 'input' ? 'flask' : 'estimator';
   return (
     <div className="flex justify-center">
@@ -505,12 +508,13 @@ function ColumnTransformerSplit({
   node: PipelineColumnTransformerNode;
   depth: number;
 }) {
+  const { t } = useTranslation('studio');
   const count = node.branches.length;
   return (
     <CompositeFrame
       label="ColumnTransformer"
       name={node.name}
-      sublabel={`${count} branch${count === 1 ? '' : 'es'}`}
+      sublabel={t('diagram.branches', { count })}
     >
       <ForkBus count={count} />
       <div
@@ -538,6 +542,7 @@ function BranchHeader({
   name: string;
   columns: (string | number | boolean)[];
 }) {
+  const { t } = useTranslation('studio');
   const [open, setOpen] = useState(false);
   const visible = open ? columns : columns.slice(0, 4);
   const hidden = columns.length - visible.length;
@@ -561,7 +566,7 @@ function BranchHeader({
             onClick={() => setOpen(true)}
             className="inline-flex items-center px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-[11px] text-ink-600 dark:text-ink-300 hover:bg-ink-200 dark:hover:bg-ink-700"
           >
-            +{hidden} more
+            {t('diagram.moreColumns', { count: hidden })}
           </button>
         )}
         {open && columns.length > 4 && (
@@ -570,7 +575,7 @@ function BranchHeader({
             onClick={() => setOpen(false)}
             className="inline-flex items-center px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-[11px] text-ink-600 dark:text-ink-300 hover:bg-ink-200 dark:hover:bg-ink-700"
           >
-            collapse
+            {t('diagram.collapse')}
           </button>
         )}
       </div>
@@ -587,12 +592,13 @@ function FeatureUnionSplit({
   node: PipelineFeatureUnionNode;
   depth: number;
 }) {
+  const { t } = useTranslation('studio');
   const count = node.branches.length;
   return (
     <CompositeFrame
       label="FeatureUnion"
       name={node.name}
-      sublabel={`${count} branch${count === 1 ? '' : 'es'}`}
+      sublabel={t('diagram.branches', { count })}
     >
       <ForkBus count={count} />
       <div
@@ -624,6 +630,7 @@ function LeafCard({
   node: PipelineLeafNode;
   depth: number;
 }) {
+  const { t } = useTranslation('studio');
   const cat = inferCategory(node);
   const style = CATEGORY_STYLE[cat];
   const [open, setOpen] = useState(false);
@@ -657,7 +664,7 @@ function LeafCard({
               {node.class}
             </span>
             <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded ${style.chip}`}>
-              {style.label}
+              {t(style.label)}
             </span>
           </div>
           {node.module && (
@@ -669,7 +676,7 @@ function LeafCard({
         {!isPassthrough && paramEntries.length > 0 && (
           <div className="text-xs text-ink-500 flex-shrink-0 flex items-center gap-2">
             <span>
-              {paramEntries.length} param{paramEntries.length === 1 ? '' : 's'}
+              {t('diagram.params', { count: paramEntries.length })}
             </span>
             <ChevronIcon open={open} />
           </div>

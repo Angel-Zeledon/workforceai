@@ -63,15 +63,20 @@ export function LegalPage({
         )}
         <div
           role="note"
+          lang={currentLanguage()}
           className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
         >
           {t('legal.templateNote')}
         </div>
         <nav
-          aria-label="Table of contents"
+          aria-labelledby="legal-toc-heading"
           className="mt-6 rounded-xl border border-[#ececef] bg-white p-4 dark:border-ink-800 dark:bg-ink-900"
         >
-          <p lang={currentLanguage()} className="text-xs font-medium uppercase tracking-wide text-ink-500">
+          <p
+            id="legal-toc-heading"
+            lang={currentLanguage()}
+            className="text-xs font-medium uppercase tracking-wide text-ink-500"
+          >
             {t('legal.contents')}
           </p>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">

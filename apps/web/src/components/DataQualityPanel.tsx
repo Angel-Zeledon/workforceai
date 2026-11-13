@@ -11,6 +11,8 @@
 
 import { AlertTriangle, Copy, Info, Lightbulb, Scale, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type {
   DatasetClassBalance,
   DatasetLeakage,
@@ -19,18 +21,35 @@ import type {
   DatasetSuggestedTask,
 } from '@/api/endpoints';
 import { Card } from '@/components/ui/Card';
-import { taskLabel } from './dataQuality.helpers';
+import { taskLabelKey, warningKindLabel } from './dataQuality.helpers';
+import { formatDecimal, formatFixed, formatInteger, formatNumber, formatPercent } from '@/i18n/format';
 
-const COMPONENT_LABEL: Record<string, string> = {
-  missing: 'Missing values',
-  leakage: 'Target leakage',
-  duplicate_rows: 'Duplicate rows',
-  duplicate_columns: 'Duplicate columns',
-  uninformative_columns: 'Constant / ID-like columns',
-  outliers: 'Outliers',
-  high_correlation: 'Correlated pairs',
-  class_balance: 'Class balance',
-};
+const COMPONENT_LABEL = {
+  missing: 'quality.components.missing',
+  leakage: 'quality.components.leakage',
+  duplicate_rows: 'quality.components.duplicateRows',
+  duplicate_columns: 'quality.components.duplicateColumns',
+  uninformative_columns: 'quality.components.uninformativeColumns',
+  outliers: 'quality.components.outliers',
+  high_correlation: 'quality.components.highCorrelation',
+  class_balance: 'quality.components.classBalance',
+} as const;
+
+type ComponentLabelKey = (typeof COMPONENT_LABEL)[keyof typeof COMPONENT_LABEL];
+
+function componentLabel(name: string, t: TFunction<'data'>): string {
+  const key = (COMPONENT_LABEL as Record<string, ComponentLabelKey | undefined>)[name];
+  return key ? t(key) : name;
+}
+
+const SEVERITY_LABEL = {
+  warn: 'quality.severity.warn',
+  error: 'quality.severity.error',
+  info: 'quality.severity.info',
+} as const;
+
+type SeverityLabelKey = (typeof SEVERITY_LABEL)[keyof typeof SEVERITY_LABEL];
+
 
 function scoreTone(score: number): string {
   if (score >= 80) return 'text-emerald-600 dark:text-emerald-400';
@@ -47,8 +66,9 @@ function penaltyBar(penalty: number): string {
 // ─── Quality score ──────────────────────────────────────────
 
 export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
+  const { t } = useTranslation('data');
   return (
-    <Card header="Quality score">
+    <Card header={t('quality.scoreTitle')}>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
         <div className="shrink-0">
           <div className="flex items-baseline gap-2">
@@ -56,24 +76,29 @@ export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
               data-testid="quality-score"
               className={`text-5xl font-semibold tabular-nums tracking-tight ${scoreTone(quality.score)}`}
             >
-              {quality.score.toFixed(0)}
+              {formatInteger(quality.score)}
             </span>
             <span className="text-sm text-ink-500">/ 100</span>
           </div>
           <div className="mt-1 text-xs text-ink-500">
-            Grade{' '}
-            <span className="font-semibold text-ink-800 dark:text-ink-100">{quality.grade}</span>
+            {t('quality.grade')}{' '}
+            <span className="font-semibold text-ink-800 dark:text-ink-100" data-i18n-ignore>
+              {quality.grade}
+            </span>
           </div>
         </div>
-        <ul className="min-w-0 flex-1 space-y-2.5" aria-label="Score components">
+        <ul className="min-w-0 flex-1 space-y-2.5" aria-label={t('quality.componentsAria')}>
           {quality.components.map((c) => (
             <li key={c.name}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
                 <span className="font-medium text-ink-800 dark:text-ink-100">
-                  {COMPONENT_LABEL[c.name] ?? c.name}
+                  {componentLabel(c.name, t)}
                 </span>
                 <span className="text-right font-mono tabular-nums text-ink-500">
-                  penalty {(c.penalty * 100).toFixed(0)}% · weight {c.weight}
+                  {t('quality.penaltyWeight', {
+                    penalty: formatPercent(c.penalty, 0),
+                    weight: formatDecimal(c.weight, 2),
+                  })}
                 </span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800">
@@ -82,14 +107,16 @@ export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
                   style={{ width: `${Math.max(c.penalty > 0 ? 2 : 0, c.penalty * 100)}%` }}
                 />
               </div>
-              <p className="mt-1 text-[11px] text-ink-500">{c.detail}</p>
+              <p className="mt-1 text-[11px] text-ink-500" data-i18n-ignore>
+                {c.detail}
+              </p>
             </li>
           ))}
         </ul>
       </div>
       <p className="mt-4 flex items-start gap-2 text-[11px] text-ink-500">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span>{quality.explanation}</span>
+        <span data-i18n-ignore>{quality.explanation}</span>
       </p>
     </Card>
   );
@@ -98,28 +125,32 @@ export function QualityScoreCard({ quality }: { quality: DatasetQuality }) {
 // ─── Suggested task ─────────────────────────────────────────
 
 export function SuggestedTaskCard({ suggestion }: { suggestion: DatasetSuggestedTask }) {
+  const { t } = useTranslation('data');
+  const taskKey = suggestion.task ? taskLabelKey(suggestion.task) : null;
   return (
     <Card
       header={
         <>
           <Lightbulb className="h-4 w-4 text-accent-600" aria-hidden />
-          <span>Suggested task</span>
+          <span>{t('quality.suggestedTaskTitle')}</span>
         </>
       }
     >
       <div data-testid="suggested-task">
         {suggestion.task ? (
           <div className="text-base font-semibold text-ink-900 dark:text-ink-50">
-            {taskLabel(suggestion.task)}
+            {taskKey ? t(taskKey) : suggestion.task}
           </div>
         ) : (
           <div className="text-base font-semibold text-amber-700 dark:text-amber-400">
-            No task suggested
+            {t('quality.noTaskSuggested')}
           </div>
         )}
-        <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">{suggestion.reason}</p>
+        <p className="mt-1 text-sm text-ink-600 dark:text-ink-300" data-i18n-ignore>
+          {suggestion.reason}
+        </p>
         <p className="mt-2 text-[11px] text-ink-500">
-          Deterministic rule applied to the data; you can override it when creating an experiment.
+          {t('quality.suggestedTaskHint')}
         </p>
       </div>
     </Card>
@@ -143,13 +174,15 @@ function Finding({
   title: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation('data');
+  const sevKey = (SEVERITY_LABEL as Record<string, SeverityLabelKey | undefined>)[severity];
   return (
     <li className="px-3.5 py-3">
       <div className="flex items-center gap-2">
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${SEV_PILL[severity] ?? SEV_PILL.info}`}
         >
-          {severity}
+          {sevKey ? t(sevKey) : severity}
         </span>
         <span className="font-mono text-xs text-ink-700 dark:text-ink-200">{title}</span>
       </div>
@@ -165,6 +198,7 @@ function LeakageSection({
   leakage: DatasetLeakage;
   warnings: DatasetProfile['warnings'];
 }) {
+  const { t } = useTranslation('data');
   const flagged = warnings.filter((w) => w.kind === 'possible_leakage');
   const sampling = leakage.sampling;
   const top = leakage.scores.slice(0, 5);
@@ -173,14 +207,18 @@ function LeakageSection({
       header={
         <>
           <ShieldAlert className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>Target leakage</span>
+          <span>{t('quality.leakageTitle')}</span>
         </>
       }
     >
       {flagged.length === 0 ? (
         <p className="text-sm text-ink-600 dark:text-ink-300">
-          No column associates with {leakage.target ?? 'the target'} at or above{' '}
-          {leakage.suspicious_threshold.toFixed(2)}.
+          {leakage.target
+            ? t('quality.leakageNoneNamed', {
+                target: leakage.target,
+                threshold: formatFixed(leakage.suspicious_threshold, 2),
+              })
+            : t('quality.leakageNone', { threshold: formatFixed(leakage.suspicious_threshold, 2) })}
         </p>
       ) : (
         <ul
@@ -193,10 +231,11 @@ function LeakageSection({
               <Finding key={w.column ?? w.message} severity={w.severity} title={w.column ?? ''}>
                 {score && (
                   <div className="mb-1 font-mono text-xs text-ink-500">
-                    strength {score.strength.toFixed(2)} · {score.measure}
+                    {t('quality.strength', { value: formatFixed(score.strength, 2) })} ·{' '}
+                    <span data-i18n-ignore>{score.measure}</span>
                   </div>
                 )}
-                {w.message}
+                <span data-i18n-ignore>{w.message}</span>
               </Finding>
             );
           })}
@@ -205,7 +244,7 @@ function LeakageSection({
       {top.length > 0 && (
         <div className="mt-4">
           <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-500">
-            Strongest associations with the target
+            {t('quality.strongest')}
           </div>
           <ul className="space-y-1">
             {top.map((s) => (
@@ -223,7 +262,7 @@ function LeakageSection({
                   />
                 </div>
                 <span className="w-10 text-right font-mono tabular-nums text-ink-500">
-                  {s.strength.toFixed(2)}
+                  {formatFixed(s.strength, 2)}
                 </span>
               </li>
             ))}
@@ -237,13 +276,23 @@ function LeakageSection({
         >
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
-            Leakage was scored on a subset:
-            {sampling.sampled &&
-              ` ${sampling.rows_used.toLocaleString()} of ${sampling.rows_total.toLocaleString()} rows (stratified sample)`}
-            {sampling.sampled && sampling.capped && ';'}
-            {sampling.capped &&
-              ` ${sampling.features_scored.toLocaleString()} of ${sampling.features_eligible.toLocaleString()} eligible columns (cap ${sampling.feature_cap.toLocaleString()}, most complete first)`}
-            . Columns outside the subset were not checked.
+            {t('quality.subset', {
+              parts: [
+                sampling.sampled &&
+                  t('quality.subsetRows', {
+                    used: formatInteger(sampling.rows_used),
+                    total: formatInteger(sampling.rows_total),
+                  }),
+                sampling.capped &&
+                  t('quality.subsetColumns', {
+                    scored: formatInteger(sampling.features_scored),
+                    eligible: formatInteger(sampling.features_eligible),
+                    cap: formatInteger(sampling.feature_cap),
+                  }),
+              ]
+                .filter(Boolean)
+                .join('; '),
+            })}
           </span>
         </p>
       )}
@@ -252,20 +301,25 @@ function LeakageSection({
 }
 
 function DuplicateColumnsSection({ groups }: { groups: string[][] }) {
+  const { t } = useTranslation('data');
   return (
     <Card
       header={
         <>
           <Copy className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>Duplicate columns</span>
+          <span>{t('quality.duplicateTitle')}</span>
         </>
       }
     >
       <ul className="space-y-2" data-testid="duplicate-columns">
         {groups.map((g) => (
           <li key={g.join('|')} className="text-sm text-ink-700 dark:text-ink-200">
-            <span className="font-mono text-xs">{g.join(', ')}</span> hold identical values in
-            every row; keep one and drop {g.length - 1}.
+            <Trans
+              t={t}
+              i18nKey="quality.duplicateBody"
+              values={{ columns: g.join(', '), drop: formatInteger(g.length - 1) }}
+              components={{ cols: <span className="font-mono text-xs" data-i18n-ignore /> }}
+            />
           </li>
         ))}
       </ul>
@@ -280,6 +334,7 @@ function ClassBalanceSection({
   balance: DatasetClassBalance;
   warnings: DatasetProfile['warnings'];
 }) {
+  const { t } = useTranslation('data');
   const related = warnings.filter((w) => w.kind === 'class_imbalance' || w.kind === 'rare_class');
   const shown = balance.classes.slice(0, 8);
   return (
@@ -287,9 +342,9 @@ function ClassBalanceSection({
       header={
         <>
           <Scale className="h-4 w-4 text-ink-500" aria-hidden />
-          <span>Class balance</span>
+          <span>{t('quality.balanceTitle')}</span>
           <span className="ml-auto font-mono text-xs font-normal text-ink-500">
-            {balance.imbalance_ratio.toFixed(1)}:1 majority / minority
+            {t('quality.balanceRatio', { ratio: formatFixed(balance.imbalance_ratio, 1) })}
           </span>
         </>
       }
@@ -300,6 +355,7 @@ function ClassBalanceSection({
             <span
               className="w-28 shrink-0 truncate font-mono text-ink-700 dark:text-ink-200"
               title={c.value}
+              data-i18n-ignore
             >
               {c.value}
             </span>
@@ -310,21 +366,25 @@ function ClassBalanceSection({
               />
             </div>
             <span className="w-24 text-right font-mono tabular-nums text-ink-500">
-              {c.count.toLocaleString()} · {(c.pct * 100).toFixed(1)}%
+              {formatInteger(c.count)} ·{' '}
+              {formatNumber(c.pct, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </span>
           </li>
         ))}
       </ul>
       {balance.classes.length > shown.length && (
         <p className="mt-1.5 text-[11px] text-ink-500">
-          + {balance.classes.length - shown.length} more classes
+          {t('quality.moreClasses', {
+            count: balance.classes.length - shown.length,
+            n: formatInteger(balance.classes.length - shown.length),
+          })}
         </p>
       )}
       {related.length > 0 && (
         <ul className="-mx-3.5 mt-3 divide-y divide-[#f1f1f3] border-t border-[#f1f1f3] dark:divide-ink-800 dark:border-ink-800">
           {related.map((w) => (
-            <Finding key={w.kind} severity={w.severity} title={w.kind.replace(/_/g, ' ')}>
-              {w.message}
+            <Finding key={w.kind} severity={w.severity} title={warningKindLabel(w.kind, t)}>
+              <span data-i18n-ignore>{w.message}</span>
             </Finding>
           ))}
         </ul>
@@ -339,15 +399,13 @@ export function DataQualityPanel({ profile }: { profile: DatasetProfile }) {
   const { quality, suggested_task: suggestion, leakage, class_balance: balance } = profile;
   const dupGroups = profile.duplicate_columns ?? [];
   const hasTarget = !!profile.target;
+  const { t } = useTranslation('data');
   return (
     <div className="space-y-4">
       {!hasTarget && (
         <p className="flex items-start gap-2 rounded-lg border border-[#ececef] bg-white px-3 py-2 text-xs text-ink-600 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden />
-          <span>
-            No target column is recorded for this dataset, so leakage and class balance are not
-            assessed and are left out of the score rather than counted as clean.
-          </span>
+          <span>{t('quality.noTarget')}</span>
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-3">

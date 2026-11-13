@@ -1,6 +1,8 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { ModelParameterCard, ParameterEffect } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { Select } from '@/components/ui/Select';
@@ -21,30 +23,34 @@ export interface ParameterFieldProps {
 const inputCls =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 
-function defaultLabel(p: ModelParameterCard): string {
+/** Python's `None`: a code literal (users may type it back), so never translated. */
+const PY_NONE = 'None';
+
+function defaultLabel(p: ModelParameterCard, t: TFunction<'experiments'>): string {
   const v = p.default;
-  if (v === null || v === undefined) return 'None';
-  if (p.kind === 'bool') return v ? 'on' : 'off';
+  if (v === null || v === undefined) return PY_NONE;
+  if (p.kind === 'bool') return v ? t('parameterField.boolOn') : t('parameterField.boolOff');
   return typeof v === 'string' ? v : JSON.stringify(v);
 }
 
-function hintSuffix(p: ModelParameterCard): string | null {
+function hintSuffix(p: ModelParameterCard, t: TFunction<'experiments'>): string | null {
   const parts: string[] = [];
   const numeric = p.kind === 'int' || p.kind === 'float' || p.kind === 'unknown';
   if (numeric && p.minimum !== null && p.maximum !== null) {
-    parts.push(`range ${p.minimum}–${p.maximum}`);
+    parts.push(t('parameterField.hintRange', { min: p.minimum, max: p.maximum }));
   }
-  if (p.kind !== 'enum') parts.push(`default ${defaultLabel(p)}`);
+  if (p.kind !== 'enum') parts.push(t('parameterField.hintDefault', { value: defaultLabel(p, t) }));
   return parts.length ? parts.join(' · ') : null;
 }
 
 export function ParameterField({ param, value, hasValue, onChange, error }: ParameterFieldProps) {
+  const { t } = useTranslation('experiments');
   const current = hasValue ? value : param.default;
   const commit = (v: unknown) =>
     sameValue(v, param.default) ? onChange({ set: false }) : onChange({ set: true, value: v });
   const clear = () => onChange({ set: false });
 
-  const suffix = hintSuffix(param);
+  const suffix = hintSuffix(param, t);
   const description = suffix;
   const bounded =
     (param.kind === 'int' || param.kind === 'float') &&
@@ -57,10 +63,13 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
   } else if (param.kind === 'enum' && param.choices) {
     const keyOf = (v: unknown) => JSON.stringify(v ?? null);
     const labelOf = (v: unknown) =>
-      v === null || v === undefined ? 'None' : typeof v === 'string' ? v : JSON.stringify(v);
+      v === null || v === undefined ? PY_NONE : typeof v === 'string' ? v : JSON.stringify(v);
     const choices = param.choices.filter((c) => !sameValue(c, param.default));
     const options = [
-      { value: keyOf(param.default), label: `${labelOf(param.default)} · default` },
+      {
+        value: keyOf(param.default),
+        label: t('parameterField.defaultOption', { value: labelOf(param.default) }),
+      },
       ...choices.map((c) => ({ value: keyOf(c), label: labelOf(c) })),
     ];
     control = (
@@ -89,7 +98,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         integer={param.kind === 'int'}
         allowOutOfRange
         value={num}
-        placeholder={defaultLabel(param)}
+        placeholder={defaultLabel(param, t)}
         onChange={commit}
         onClear={clear}
       />
@@ -119,7 +128,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         <span className="break-all font-mono text-[12.5px] font-medium text-ink-800 dark:text-ink-100">
           {param.name}
         </span>
-        <InfoTooltip label={`About ${param.name}`}>
+        <InfoTooltip label={t('parameterField.aboutAria', { name: param.name })}>
           <ParameterHelp param={param} />
         </InfoTooltip>
       </span>
@@ -128,8 +137,8 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
         {hasValue && (
           <button
             type="button"
-            aria-label={`Reset ${param.name}`}
-            title="Back to default"
+            aria-label={t('parameterField.resetAria', { name: param.name })}
+            title={t('parameterField.resetTitle')}
             onClick={clear}
             className="shrink-0 rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-800 dark:hover:bg-ink-800 dark:hover:text-ink-100"
           >
@@ -151,32 +160,38 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
 }
 
 function EffectSection({ effect }: { effect: ParameterEffect }) {
+  const { t } = useTranslation('experiments');
   return (
     <>
       <EffectBody effect={effect} />
       {effect.condition && (
-        <p className="mt-2 text-ink-500 dark:text-ink-400">Only used when {effect.condition}.</p>
+        <p className="mt-2 text-ink-500 dark:text-ink-400">
+          {t('parameterField.help.onlyWhen', { condition: effect.condition })}
+        </p>
       )}
     </>
   );
 }
 
 function EffectBody({ effect }: { effect: ParameterEffect }) {
+  const { t } = useTranslation('experiments');
   switch (effect.kind) {
     case 'numeric':
       return (
-        <Section title="Effect">
+        <Section title={t('parameterField.help.effectTitle')}>
           <p>
-            <strong className="font-semibold">Increasing:</strong> {effect.increase}
+            <strong className="font-semibold">{t('parameterField.help.increasing')}</strong>{' '}
+            {effect.increase}
           </p>
           <p className="mt-1">
-            <strong className="font-semibold">Decreasing:</strong> {effect.decrease}
+            <strong className="font-semibold">{t('parameterField.help.decreasing')}</strong>{' '}
+            {effect.decrease}
           </p>
         </Section>
       );
     case 'choice':
       return (
-        <Section title="Options">
+        <Section title={t('parameterField.help.optionsTitle')}>
           <ul className="space-y-1">
             {Object.entries(effect.options).map(([value, meaning]) => (
               <li key={value}>
@@ -188,18 +203,18 @@ function EffectBody({ effect }: { effect: ParameterEffect }) {
       );
     case 'toggle':
       return (
-        <Section title="On / Off">
+        <Section title={t('parameterField.help.toggleTitle')}>
           <p>
-            <strong className="font-semibold">On:</strong> {effect.on}
+            <strong className="font-semibold">{t('parameterField.help.on')}</strong> {effect.on}
           </p>
           <p className="mt-1">
-            <strong className="font-semibold">Off:</strong> {effect.off}
+            <strong className="font-semibold">{t('parameterField.help.off')}</strong> {effect.off}
           </p>
         </Section>
       );
     case 'note':
       return (
-        <Section title="Note">
+        <Section title={t('parameterField.help.noteTitle')}>
           <p>{effect.text}</p>
         </Section>
       );
@@ -217,22 +232,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Tooltip body: what it is, the allowed/suggested range, and what moving it does. */
+/** Tooltip body: what it is, the allowed/suggested range, and what moving it does.
+ *  The descriptions come verbatim from the engine (`describe_model`); only
+ *  the framing around them is translated. */
 function ParameterHelp({ param }: { param: ModelParameterCard }) {
+  const { t } = useTranslation('experiments');
   const what = param.long_description || param.description;
   const suggested =
     param.minimum !== null && param.maximum !== null
-      ? `Suggested search range ${param.minimum} – ${param.maximum}`
+      ? t('parameterField.help.suggested', { min: param.minimum, max: param.maximum })
       : null;
   const rangeLines = [
-    param.valid_range ? `Allowed: ${param.valid_range}` : null,
+    param.valid_range ? t('parameterField.help.allowed', { range: param.valid_range }) : null,
     suggested,
-    `Default: ${defaultLabel(param)}`,
+    t('parameterField.help.default', { value: defaultLabel(param, t) }),
   ].filter((l): l is string => Boolean(l));
   return (
     <>
-      {what && <Section title="What it is">{what}</Section>}
-      <Section title="Range">
+      {what && <Section title={t('parameterField.help.whatTitle')}>{what}</Section>}
+      <Section title={t('parameterField.help.rangeTitle')}>
         {rangeLines.map((l) => (
           <div key={l}>{l}</div>
         ))}
@@ -251,6 +269,7 @@ function NumberBox({
   current: unknown;
   onCommit: (v: number | undefined) => void;
 }) {
+  const { t } = useTranslation('experiments');
   const [text, setText] = useState(current === undefined ? '' : String(current));
   useEffect(() => setText(current === undefined ? '' : String(current)), [current]);
   return (
@@ -258,7 +277,7 @@ function NumberBox({
       type="number"
       aria-label={param.name}
       className={inputCls}
-      placeholder={defaultLabel(param)}
+      placeholder={defaultLabel(param, t)}
       min={param.minimum ?? undefined}
       max={param.maximum ?? undefined}
       step={param.kind === 'int' ? 1 : 'any'}
@@ -289,6 +308,7 @@ function LiteralBox({
   onCommit: (v: unknown) => void;
   onPick: (v: unknown) => void;
 }) {
+  const { t } = useTranslation('experiments');
   const listId = useId();
   const [text, setText] = useState(formatLiteral(current));
   const [touched, setTouched] = useState(false);
@@ -303,7 +323,7 @@ function LiteralBox({
         type="text"
         aria-label={param.name}
         className={`${inputCls} font-mono`}
-        placeholder={defaultLabel(param)}
+        placeholder={defaultLabel(param, t)}
         list={param.choices?.length ? listId : undefined}
         value={text}
         onChange={(e) => {
@@ -324,7 +344,10 @@ function LiteralBox({
               <option key={JSON.stringify(c)} value={formatLiteral(c)} />
             ))}
           </datalist>
-          <ul aria-label={`${param.name} suggestions`} className="mt-1.5 flex flex-wrap gap-1.5">
+          <ul
+            aria-label={t('parameterField.suggestionsAria', { name: param.name })}
+            className="mt-1.5 flex flex-wrap gap-1.5"
+          >
             {param.choices.map((c) => (
               <li key={JSON.stringify(c)}>
                 <button
@@ -332,7 +355,7 @@ function LiteralBox({
                   onClick={() => onPick(c)}
                   className="rounded-md border border-ink-200 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-300 dark:hover:bg-ink-800"
                 >
-                  {c === null ? 'None' : formatLiteral(c)}
+                  {c === null ? PY_NONE : formatLiteral(c)}
                 </button>
               </li>
             ))}

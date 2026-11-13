@@ -722,7 +722,7 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
     expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
-    expect(screen.getByText('(1 steps)')).toBeInTheDocument();
+    expect(screen.getByText('(1 step)')).toBeInTheDocument();
     // The model-selection block now summarises the suggested algorithm.
     expect(screen.queryByText('Pick an algorithm')).toBeNull();
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));

@@ -167,7 +167,7 @@ describe('<UsagePlan>', () => {
 
   it('formats bytes in binary units', () => {
     expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(1536)).toBe('1.5 KB');
-    expect(formatBytes(25 * 1024 * 1024)).toBe('25 MB');
+    expect(formatBytes(1536)).toBe('1.50 KB');
+    expect(formatBytes(25 * 1024 * 1024)).toBe('25.0 MB');
   });
 });

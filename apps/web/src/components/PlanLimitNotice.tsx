@@ -4,6 +4,7 @@
  */
 
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, Gauge } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { planLimitFromError, usagePlanPath } from '@/api/planLimit';
@@ -17,6 +18,7 @@ export interface PlanLimitNoticeProps {
 }
 
 export function PlanLimitNotice({ error, workspaceId, fallback, className = '' }: PlanLimitNoticeProps) {
+  const { t } = useTranslation('settings');
   const limit = planLimitFromError(error);
   if (!limit) {
     return (
@@ -39,7 +41,7 @@ export function PlanLimitNotice({ error, workspaceId, fallback, className = '' }
           to={usagePlanPath(workspaceId)}
           className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-700 hover:underline dark:text-accent-300"
         >
-          View usage &amp; plan
+          {t('planLimitNotice.viewUsage')}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       ) : null}

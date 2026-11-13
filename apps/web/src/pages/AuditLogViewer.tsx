@@ -12,15 +12,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
+import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 
 export function AuditLogViewer() {
   const me = useAuthStore((s) => s.user);
+  const { t } = useTranslation('admin');
   const [action, setAction] = useState('');
   const [targetType, setTargetType] = useState('');
   const [limit, setLimit] = useState(100);
@@ -47,11 +50,13 @@ export function AuditLogViewer() {
   if (me && !me.is_superuser) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Audit log</h1>
+        <h1 className="text-xl font-semibold">{t('auditLog.title')}</h1>
         <p className="error">
-          Superuser privilege required to view the installation-wide audit log.
-          Workspace admins see a scoped log at{' '}
-          <code className="font-mono text-xs">/workspaces/:id/audit</code>.
+          <Trans
+            t={t}
+            i18nKey="auditLog.forbidden"
+            components={{ code: <code className="font-mono text-xs" /> }}
+          />
         </p>
       </div>
     );
@@ -62,19 +67,15 @@ export function AuditLogViewer() {
       <header>
         <nav className="text-xs text-ink-500 mb-2">
           <Link to="/" className="hover:text-ink-900">
-            Home
+            {t('auditLog.breadcrumbHome')}
           </Link>
           <span className="mx-1">/</span>
-          <span>Admin</span>
+          <span>{t('auditLog.breadcrumbAdmin')}</span>
           <span className="mx-1">/</span>
-          <span>Audit log</span>
+          <span>{t('auditLog.title')}</span>
         </nav>
-        <h1 className="text-xl font-semibold">Audit log</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Every mutating API call (POST / PATCH / PUT / DELETE) on /api/v1/* is
-          recorded here with the caller + scrubbed payload. Reads are not
-          logged.
-        </p>
+        <h1 className="text-xl font-semibold">{t('auditLog.title')}</h1>
+        <p className="mt-1 text-sm text-ink-500">{t('auditLog.intro')}</p>
       </header>
 
       <section className="card">
@@ -87,31 +88,31 @@ export function AuditLogViewer() {
         >
           <div>
             <label className="field" htmlFor="f-action">
-              action
+              {t('auditLog.filterAction')}
             </label>
             <input
               id="f-action"
               className="input"
-              placeholder="e.g. workspaces.create"
+              placeholder={t('auditLog.filterActionPlaceholder')}
               value={action}
               onChange={(e) => setAction(e.target.value)}
             />
           </div>
           <div>
             <label className="field" htmlFor="f-target">
-              target_type
+              {t('auditLog.filterTargetType')}
             </label>
             <input
               id="f-target"
               className="input"
-              placeholder="e.g. workspace"
+              placeholder={t('auditLog.filterTargetTypePlaceholder')}
               value={targetType}
               onChange={(e) => setTargetType(e.target.value)}
             />
           </div>
           <div>
             <label className="field" htmlFor="f-limit">
-              limit
+              {t('auditLog.filterLimit')}
             </label>
             <input
               id="f-limit"
@@ -125,13 +126,13 @@ export function AuditLogViewer() {
           </div>
           <div className="flex items-end">
             <button type="submit" className="btn-secondary">
-              Apply
+              {t('actions.apply', { ns: 'common' })}
             </button>
           </div>
         </form>
       </section>
 
-      {rows.isLoading && <p className="hint">Loading…</p>}
+      {rows.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
       {rows.error && <p className="error">{errorMessage(rows.error)}</p>}
 
       {rows.data && (
@@ -139,19 +140,19 @@ export function AuditLogViewer() {
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">When</th>
-                <th className="px-4 py-2 text-left font-medium">Action</th>
-                <th className="px-4 py-2 text-left font-medium">Method</th>
-                <th className="px-4 py-2 text-left font-medium">Path</th>
-                <th className="px-4 py-2 text-left font-medium">Status</th>
-                <th className="px-4 py-2 text-left font-medium">User</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colWhen')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colAction')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colMethod')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colPath')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colStatus')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('auditLog.colUser')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.data.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center hint">
-                    No matching audit rows.
+                    {t('auditLog.empty')}
                   </td>
                 </tr>
               )}
@@ -189,6 +190,7 @@ function RowCells({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation('admin');
   const tone =
     row.status_code && row.status_code >= 500
       ? 'text-danger-500'
@@ -202,7 +204,7 @@ function RowCells({
         onClick={onToggle}
       >
         <td className="px-4 py-2 text-xs text-ink-500 font-mono whitespace-nowrap">
-          {new Date(row.created_at).toLocaleString()}
+          {formatDateTime(row.created_at)}
         </td>
         <td className="px-4 py-2 font-mono text-xs text-ink-900">{row.action}</td>
         <td className="px-4 py-2 font-mono text-xs text-ink-500">
@@ -215,10 +217,10 @@ function RowCells({
           {row.path}
         </td>
         <td className={`px-4 py-2 font-mono text-xs ${tone}`}>
-          {row.status_code ?? '—'}
+          {row.status_code ?? EMPTY_VALUE}
         </td>
         <td className="px-4 py-2 font-mono text-xs text-ink-500 truncate max-w-xs">
-          {row.user_id ?? '—'}
+          {row.user_id ?? EMPTY_VALUE}
         </td>
       </tr>
       {expanded && (
@@ -227,31 +229,41 @@ function RowCells({
             <div className="grid gap-3 md:grid-cols-2">
               <div>
                 <p className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Payload (scrubbed)
+                  {t('auditLog.payload')}
                 </p>
-                <pre className="bg-white border border-ink-200 rounded p-2 font-mono text-xs text-ink-900 overflow-x-auto">
-                  {row.payload ? JSON.stringify(row.payload, null, 2) : '(none)'}
-                </pre>
+                {row.payload ? (
+                  <pre
+                    data-i18n-ignore
+                    className="bg-white border border-ink-200 rounded p-2 font-mono text-xs text-ink-900 overflow-x-auto"
+                  >
+                    {JSON.stringify(row.payload, null, 2)}
+                  </pre>
+                ) : (
+                  <pre className="bg-white border border-ink-200 rounded p-2 font-mono text-xs text-ink-900 overflow-x-auto">
+                    {t('auditLog.payloadNone')}
+                  </pre>
+                )}
               </div>
-              <div className="space-y-1 text-xs text-ink-500 font-mono">
+              {/* API field names and raw values: not translated. */}
+              <div data-i18n-ignore className="space-y-1 text-xs text-ink-500 font-mono">
                 <p>
-                  workspace_id: <span className="text-ink-900">{row.workspace_id ?? '—'}</span>
+                  workspace_id: <span className="text-ink-900">{row.workspace_id ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
                   target_type:{' '}
-                  <span className="text-ink-900">{row.target_type ?? '—'}</span>
+                  <span className="text-ink-900">{row.target_type ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
-                  target_id: <span className="text-ink-900">{row.target_id ?? '—'}</span>
+                  target_id: <span className="text-ink-900">{row.target_id ?? EMPTY_VALUE}</span>
                 </p>
                 <p>
-                  ip_address: <span className="text-ink-900">{row.ip_address ?? '—'}</span>
+                  ip_address: <span className="text-ink-900">{row.ip_address ?? EMPTY_VALUE}</span>
                 </p>
                 <p
                   className="truncate"
                   title={row.user_agent ?? undefined}
                 >
-                  user_agent: <span className="text-ink-900">{row.user_agent ?? '—'}</span>
+                  user_agent: <span className="text-ink-900">{row.user_agent ?? EMPTY_VALUE}</span>
                 </p>
               </div>
             </div>

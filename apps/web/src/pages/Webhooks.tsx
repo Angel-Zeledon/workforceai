@@ -9,11 +9,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { webhooksApi, type Webhook } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { formatDateTime } from '@/i18n/format';
 
 const EVENT_TYPES = [
   'run.succeeded',
@@ -31,6 +33,7 @@ export function Webhooks() {
   const { wsId } = useParams<{ wsId: string }>();
   const workspaceId = wsId ?? '';
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
 
   const list = useQuery({
     queryKey: ['workspaces', workspaceId, 'webhooks'],
@@ -62,33 +65,32 @@ export function Webhooks() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Webhooks"
-        subtitle="Outgoing HTTP POSTs on platform events, HMAC-SHA256 signed via the configured secret."
+        title={t('webhooks.title')}
+        subtitle={t('webhooks.subtitle')}
       />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <NewWebhookForm workspaceId={workspaceId} />
 
       <section>
-        <h2 className="h-section mb-4">Subscriptions</h2>
+        <h2 className="h-section mb-4">{t('webhooks.subscriptionsTitle')}</h2>
         {list.isPending ? (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         ) : !list.data || list.data.items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
-            No webhooks yet — subscribe to platform events to integrate Slack,
-            PagerDuty, or your own service.
+            {t('webhooks.empty')}
           </div>
         ) : (
           <div className="card overflow-hidden p-0">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">URL</th>
-                  <th className="px-4 py-2 text-left font-medium">Events</th>
-                  <th className="px-4 py-2 text-center font-medium">Secret</th>
-                  <th className="px-4 py-2 text-left font-medium">Last fired</th>
-                  <th className="px-4 py-2 text-center font-medium">Enabled</th>
-                  <th className="px-4 py-2 text-right font-medium">Actions</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.url')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.events')}</th>
+                  <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.secret')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.lastFired')}</th>
+                  <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.enabled')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('webhooks.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -114,12 +116,12 @@ export function Webhooks() {
                     </td>
                     <td className="px-4 py-2 text-center">
                       {w.has_secret ? (
-                        <span className="pill-success" title="Encrypted at rest">
-                          signed
+                        <span className="pill-success" title={t('webhooks.signedTitle')}>
+                          {t('webhooks.signed')}
                         </span>
                       ) : (
-                        <span className="pill-warn" title="No HMAC secret">
-                          unsigned
+                        <span className="pill-warn" title={t('webhooks.unsignedTitle')}>
+                          {t('webhooks.unsigned')}
                         </span>
                       )}
                     </td>
@@ -128,19 +130,19 @@ export function Webhooks() {
                         <div className="flex items-center gap-2">
                           {w.last_status_code && w.last_status_code < 400 ? (
                             <span className="pill-success">
-                              HTTP {w.last_status_code}
+                              {t('webhooks.httpStatus', { code: w.last_status_code })}
                             </span>
                           ) : (
                             <span className="pill-danger">
-                              HTTP {w.last_status_code ?? '—'}
+                              {t('webhooks.httpStatus', { code: w.last_status_code ?? '—' })}
                             </span>
                           )}
                           <span className="text-ink-500">
-                            {new Date(w.last_fired_at).toLocaleString()}
+                            {formatDateTime(w.last_fired_at)}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-ink-400">never</span>
+                        <span className="text-ink-400">{t('webhooks.never')}</span>
                       )}
                     </td>
                     <td className="px-4 py-2 text-center">
@@ -159,16 +161,16 @@ export function Webhooks() {
                         disabled={test.isPending}
                         onClick={() => test.mutate(w.id)}
                       >
-                        Test
+                        {t('webhooks.test')}
                       </button>
                       <span className="text-ink-300 mx-1">·</span>
                       <button
                         className="text-danger-600 hover:underline"
                         onClick={() => {
-                          if (confirm(`Delete ${w.url}?`)) remove.mutate(w.id);
+                          if (confirm(t('webhooks.deleteConfirm', { url: w.url }))) remove.mutate(w.id);
                         }}
                       >
-                        Delete
+                        {t('actions.delete', { ns: 'common' })}
                       </button>
                     </td>
                   </tr>
@@ -191,6 +193,7 @@ export function Webhooks() {
 
 function NewWebhookForm({ workspaceId }: { workspaceId: string }) {
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
   const [url, setUrl] = useState('');
   const [secret, setSecret] = useState('');
   const [selected, setSelected] = useState<Set<string>>(
@@ -213,21 +216,21 @@ function NewWebhookForm({ workspaceId }: { workspaceId: string }) {
 
   return (
     <section className="card">
-      <h2 className="text-sm font-medium text-ink-900 mb-3">New webhook</h2>
+      <h2 className="text-sm font-medium text-ink-900 mb-3">{t('webhooks.newTitle')}</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label className="field" htmlFor="url">Target URL</label>
+          <label className="field" htmlFor="url">{t('webhooks.urlLabel')}</label>
           <input
             id="url"
             className="input"
-            placeholder="https://example.com/hook"
+            placeholder={t('webhooks.urlPlaceholder')}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
         <div>
           <label className="field" htmlFor="secret">
-            Shared secret (optional, ≥ 8 chars)
+            {t('webhooks.secretLabel')}
           </label>
           <input
             id="secret"
@@ -235,11 +238,11 @@ function NewWebhookForm({ workspaceId }: { workspaceId: string }) {
             type="password"
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
-            placeholder="used for HMAC signature"
+            placeholder={t('webhooks.secretPlaceholder')}
           />
         </div>
         <div className="md:col-span-2">
-          <div className="field mb-2">Event types</div>
+          <div className="field mb-2">{t('webhooks.eventTypesLabel')}</div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
             {EVENT_TYPES.map((e) => {
               const checked = selected.has(e);
@@ -276,7 +279,7 @@ function NewWebhookForm({ workspaceId }: { workspaceId: string }) {
           }
           onClick={() => create.mutate()}
         >
-          {create.isPending ? 'Creating…' : 'Create webhook'}
+          {create.isPending ? t('webhooks.submitting') : t('webhooks.submit')}
         </button>
         {create.error && (
           <p className="error">{errorMessage(create.error)}</p>

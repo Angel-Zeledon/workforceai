@@ -1,4 +1,6 @@
+import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
+import { formatFixed, formatInteger } from '@/i18n/format';
 
 export type UploadFormat = 'csv' | 'excel' | 'parquet';
 
@@ -17,10 +19,13 @@ export function formatForFile(fileName: string): UploadFormat | null {
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 
 /** Message when `file` is over the server limit, otherwise null. */
-export function sizeError(file: File): string | null {
+export function sizeError(file: File, t: TFunction<'data'>): string | null {
   if (file.size <= MAX_UPLOAD_BYTES) return null;
-  const mb = (file.size / 1024 / 1024).toFixed(1);
-  return `"${file.name}" is ${mb} MB; the server accepts files up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`;
+  return t('addData.tooBig', {
+    name: file.name,
+    size: formatFixed(file.size / 1024 / 1024, 1),
+    max: formatInteger(MAX_UPLOAD_BYTES / 1024 / 1024),
+  });
 }
 
 // pandas names the missing package when an optional reader is not installed.
@@ -28,13 +33,17 @@ const EXCEL_MISSING = /Missing optional dependency|No module named|ImportError/i
 const PARQUET_MISSING = /Unable to find a usable engine|Missing optional dependency|No module named|ImportError/i;
 
 /** Turn an upload failure into a plain-language message. */
-export function uploadErrorMessage(err: unknown, format: UploadFormat | null): string {
+export function uploadErrorMessage(
+  err: unknown,
+  format: UploadFormat | null,
+  t: TFunction<'data'>,
+): string {
   const message = errorMessage(err);
   if (format === 'excel' && EXCEL_MISSING.test(message)) {
-    return "Excel support isn't installed on this server. Ask an administrator to install the excel extra (pycaret-server[excel]).";
+    return t('addData.excelMissing');
   }
   if (format === 'parquet' && PARQUET_MISSING.test(message)) {
-    return "Parquet support isn't installed on this server. Ask an administrator to install the parquet extra (pycaret-server[parquet]).";
+    return t('addData.parquetMissing');
   }
   return message;
 }

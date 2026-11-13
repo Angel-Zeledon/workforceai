@@ -12,6 +12,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   datasetsApi,
@@ -37,24 +38,26 @@ import type { PipelineSpecRead, TaskType } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { formatDate } from '@/i18n/format';
 
 interface TaskOption {
   value: TaskType;
-  label: string;
+  label: `list.taskOptions.${TaskType}`;
   needsTarget: boolean;
 }
 
 // Time series needs a target: the column (series) to forecast.
 const TASK_OPTIONS: TaskOption[] = [
-  { value: 'classification', label: 'Classification', needsTarget: true },
-  { value: 'regression', label: 'Regression', needsTarget: true },
-  { value: 'clustering', label: 'Clustering', needsTarget: false },
-  { value: 'anomaly', label: 'Anomaly detection', needsTarget: false },
-  { value: 'time_series', label: 'Time series forecasting', needsTarget: true },
+  { value: 'classification', label: 'list.taskOptions.classification', needsTarget: true },
+  { value: 'regression', label: 'list.taskOptions.regression', needsTarget: true },
+  { value: 'clustering', label: 'list.taskOptions.clustering', needsTarget: false },
+  { value: 'anomaly', label: 'list.taskOptions.anomaly', needsTarget: false },
+  { value: 'time_series', label: 'list.taskOptions.time_series', needsTarget: true },
 ];
 
 export function PipelineStudioList() {
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
+  const { t } = useTranslation('studio');
   const nav = useNavigate();
   const qc = useQueryClient();
 
@@ -95,11 +98,11 @@ export function PipelineStudioList() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Pipeline Studio"
-        subtitle="Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten."
+        title={t('list.title')}
+        subtitle={t('list.subtitle')}
         actions={
           <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-            New pipeline
+            {t('list.newPipeline')}
           </Button>
         }
         breadcrumb={
@@ -107,7 +110,7 @@ export function PipelineStudioList() {
           <BackButton />
           <nav className="text-xs text-ink-500">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                Workspaces
+                {t('items.workspaces', { ns: 'nav' })}
               </Link>
               <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
               <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
@@ -121,13 +124,13 @@ export function PipelineStudioList() {
                 {project.data?.name ?? '…'}
               </Link>
               <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <span className="text-ink-700 dark:text-ink-300">Pipeline Studio</span>
+              <span className="text-ink-700 dark:text-ink-300">{t('list.title')}</span>
             </nav>
           </>
         }
       />
 
-      {specs.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
+      {specs.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
       {specs.error && (
         <div className="card text-sm text-danger-600">{errorMessage(specs.error)}</div>
       )}
@@ -138,11 +141,10 @@ export function PipelineStudioList() {
             <Workflow className="h-4 w-4" />
           </div>
           <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-            No pipelines yet
+            {t('list.emptyTitle')}
           </h3>
           <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-            Assemble a chain of preprocessing steps and a model selection, then run it against a
-            dataset.
+            {t('list.emptyBody')}
           </p>
           <Button
             variant="primary"
@@ -150,7 +152,7 @@ export function PipelineStudioList() {
             className="mt-5"
             onClick={() => setCreateOpen(true)}
           >
-            Create your first pipeline
+            {t('list.emptyCta')}
           </Button>
         </div>
       )}
@@ -177,39 +179,39 @@ export function PipelineStudioList() {
                     <p className="mt-0.5 truncate text-xs text-ink-500">
                       {taskByExperimentId.get(spec.experiment_id) && (
                         <span className="pill-neutral mr-1.5">
-                          {taskByExperimentId.get(spec.experiment_id)}
+                          {t(`tasks.${taskByExperimentId.get(spec.experiment_id)!}`)}
                         </span>
                       )}
-                      {spec.steps.length} step{spec.steps.length === 1 ? '' : 's'}
+                      {t('list.steps', { count: spec.steps.length })}
                     </p>
                   </div>
                 </Link>
                 <div className="flex shrink-0 items-center gap-1">
                   <span className="pill-accent mr-2 text-[10px] uppercase tracking-wide">
-                    v{spec.version}
+                    {t('list.version', { version: spec.version })}
                   </span>
                   <span className="mr-2 hidden text-xs tabular-nums text-ink-400 sm:inline">
-                    {new Date(spec.created_at).toLocaleDateString()}
+                    {formatDate(spec.created_at, 'date')}
                   </span>
                   <Button
                     variant="ghost"
                     icon={Copy}
-                    aria-label={`Duplicate ${spec.name}`}
-                    title="Duplicate"
+                    aria-label={t('list.duplicateAria', { name: spec.name })}
+                    title={t('management.duplicateSubmit')}
                     onClick={() => setDuplicating(spec)}
                   />
                   <Button
                     variant="ghost"
                     icon={LayoutTemplate}
-                    aria-label={`Save ${spec.name} as template`}
-                    title="Save as template"
+                    aria-label={t('list.saveTemplateAria', { name: spec.name })}
+                    title={t('management.saveTemplateTitle')}
                     onClick={() => setTemplating(spec)}
                   />
                   <Button
                     variant="ghost"
                     icon={Trash2}
-                    aria-label={`Delete ${spec.name}`}
-                    title="Delete"
+                    aria-label={t('list.deleteAria', { name: spec.name })}
+                    title={t('actions.delete', { ns: 'common' })}
                     onClick={() => setDeleting(spec)}
                   />
                 </div>
@@ -272,6 +274,7 @@ function CreatePipelineDialog({
   projectId: string;
   onCreated: (specId: string) => void;
 }) {
+  const { t } = useTranslation('studio');
   const [name, setName] = useState('');
   const [task, setTask] = useState<TaskType>('classification');
   const [dataSourceId, setDataSourceId] = useState('');
@@ -284,7 +287,7 @@ function CreatePipelineDialog({
   });
   const csvs = (dataSources.data ?? []).filter((d) => d.kind === 'csv_upload');
 
-  const taskCfg = TASK_OPTIONS.find((t) => t.value === task) ?? TASK_OPTIONS[0];
+  const taskCfg = TASK_OPTIONS.find((o) => o.value === task) ?? TASK_OPTIONS[0];
 
   const profile = useQuery({
     queryKey: ['data-sources', dataSourceId, 'profile-for-create'],
@@ -303,7 +306,7 @@ function CreatePipelineDialog({
         datasets = await datasetsApi.list(dataSourceId);
       }
       const dataset = datasets[datasets.length - 1];
-      if (!dataset) throw new Error('Could not snapshot this data source.');
+      if (!dataset) throw new Error(t('management.snapshotError'));
 
       return pipelineSpecsApi.create(projectId, {
         name: name.trim(),
@@ -332,15 +335,15 @@ function CreatePipelineDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New pipeline"
-      description="Pick a task and dataset to start building. You can edit everything after creating it."
+      title={t('list.newPipeline')}
+      description={t('list.createBody')}
       footer={
         <div className="flex items-center justify-end gap-2 w-full">
           <Button onClick={onClose} data-dialog-close>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </Button>
           <Button variant="primary" disabled={!canSubmit} onClick={() => create.mutate()}>
-            {create.isPending ? 'Creating…' : 'Create pipeline'}
+            {create.isPending ? t('management.creating') : t('management.createPipeline')}
           </Button>
         </div>
       }
@@ -348,20 +351,20 @@ function CreatePipelineDialog({
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="pipeline-name">
-            Name
+            {t('fields.name', { ns: 'common' })}
           </label>
           <input
             id="pipeline-name"
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. customer churn recipe"
+            placeholder={t('list.namePlaceholder')}
           />
         </div>
 
         <div>
           <label className="field" htmlFor="pipeline-task">
-            Task
+            {t('list.taskLabel')}
           </label>
           <Select
             id="pipeline-task"
@@ -370,17 +373,17 @@ function CreatePipelineDialog({
               setTask(v as TaskType);
               setTarget('');
             }}
-            options={TASK_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
+            options={TASK_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
           />
         </div>
 
         <div>
           <label className="field" htmlFor="pipeline-dataset">
-            Dataset
+            {t('management.datasetLabel')}
           </label>
           {csvs.length === 0 ? (
             <p className="text-xs text-ink-500">
-              No CSV data sources in this workspace yet — upload one first.
+              {t('list.noCsvSources')}
             </p>
           ) : (
             <Select
@@ -388,7 +391,7 @@ function CreatePipelineDialog({
               value={dataSourceId}
               onChange={setDataSourceId}
               options={[
-                { value: '', label: '— pick a data source —' },
+                { value: '', label: t('list.pickDataSource') },
                 ...csvs.map((d) => ({ value: d.id, label: d.name })),
               ]}
             />
@@ -398,7 +401,7 @@ function CreatePipelineDialog({
         {taskCfg.needsTarget && dataSourceId && (
           <div>
             <label className="field" htmlFor="pipeline-target">
-              Target column
+              {t('management.targetLabel')}
             </label>
             {profile.data?.columns && profile.data.columns.length > 0 ? (
               <Select
@@ -406,7 +409,7 @@ function CreatePipelineDialog({
                 value={target}
                 onChange={setTarget}
                 options={[
-                  { value: '', label: '— pick a column —' },
+                  { value: '', label: t('list.pickColumn') },
                   ...profile.data.columns.map((c) => ({ value: c.name, label: c.name })),
                 ]}
               />
@@ -416,13 +419,12 @@ function CreatePipelineDialog({
                 className="input"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder="e.g. churn"
+                placeholder={t('management.targetPlaceholder')}
               />
             )}
             {task === 'time_series' && (
               <p className="mt-1 text-[12px] text-ink-500">
-                The series to forecast. A single date column becomes the time index; other
-                columns are used as exogenous inputs.
+                {t('list.timeSeriesTargetHint')}
               </p>
             )}
           </div>

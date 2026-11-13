@@ -10,6 +10,7 @@
  */
 
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { StepParameterCard } from '@/api/types';
 
 export interface StepParamInputProps {
@@ -34,6 +35,7 @@ export function StepParamInput({
   metricIds,
   disabled,
 }: StepParamInputProps) {
+  const { t } = useTranslation('studio');
   const id = useId();
 
   switch (param.kind) {
@@ -99,7 +101,7 @@ export function StepParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('paramInput.none')}</option>}
           {(param.choices ?? []).map((c) => (
             <option key={c} value={c}>
               {c}
@@ -117,7 +119,7 @@ export function StepParamInput({
             id={id}
             type="text"
             className="input"
-            placeholder="column name"
+            placeholder={t('paramInput.columnPlaceholder')}
             value={sel}
             onChange={(e) => onChange(e.target.value || null)}
             disabled={disabled}
@@ -134,7 +136,7 @@ export function StepParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('paramInput.none')}</option>}
           {columns.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -147,7 +149,7 @@ export function StepParamInput({
     case 'columns': {
       const selected = Array.isArray(value) ? (value as string[]) : [];
       if (!columns || columns.length === 0) {
-        return <p className="text-xs text-ink-500 italic">No columns available.</p>;
+        return <p className="text-xs text-ink-500 italic">{t('paramInput.noColumns')}</p>;
       }
       return (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5 max-h-40 overflow-y-auto">
@@ -189,7 +191,7 @@ export function StepParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('paramInput.none')}</option>}
           {(modelIds ?? []).map((m) => (
             <option key={m} value={m}>
               {m}
@@ -210,7 +212,7 @@ export function StepParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('paramInput.none')}</option>}
           {(metricIds ?? []).map((m) => (
             <option key={m} value={m}>
               {m}
@@ -260,6 +262,7 @@ function ListParamEditor({
   onChange: (v: unknown[]) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation('studio');
   const [draft, setDraft] = useState('');
 
   function commitDraft() {
@@ -276,7 +279,7 @@ function ListParamEditor({
           type="text"
           className="input text-sm"
           value={draft}
-          placeholder="type a value, press Enter"
+          placeholder={t('paramInput.listPlaceholder')}
           disabled={disabled}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -292,7 +295,7 @@ function ListParamEditor({
           disabled={disabled || !draft.trim()}
           onClick={commitDraft}
         >
-          Add
+          {t('actions.add', { ns: 'common' })}
         </button>
       </div>
       {value.length > 0 && (
@@ -305,7 +308,7 @@ function ListParamEditor({
               {String(v)}
               <button
                 type="button"
-                aria-label={`Remove ${String(v)}`}
+                aria-label={t('paramInput.removeValue', { value: String(v) })}
                 disabled={disabled}
                 onClick={() => onChange(value.filter((_, idx) => idx !== i))}
                 className="text-ink-400 hover:text-danger-500"

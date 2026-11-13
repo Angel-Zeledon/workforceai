@@ -15,17 +15,23 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { llmApi } from '@/api/endpoints';
+import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 
-const TYPE_LABELS: Record<string, string> = {
-  'analyze-dataset': 'Dataset consultant',
-  'design-experiment': 'Experiment designer',
-  'explain-run': 'Run explainer',
-  'debug-run': 'Failure debugger',
-  'review-deployment': 'Deployment reviewer',
-  'analyze-drift': 'Drift analyst',
-};
+const TYPE_LABELS = {
+  'analyze-dataset': 'aiAdvisor.types.analyzeDataset',
+  'design-experiment': 'aiAdvisor.types.designExperiment',
+  'explain-run': 'aiAdvisor.types.explainRun',
+  'debug-run': 'aiAdvisor.types.debugRun',
+  'review-deployment': 'aiAdvisor.types.reviewDeployment',
+  'analyze-drift': 'aiAdvisor.types.analyzeDrift',
+} as const;
+
+function typeLabelKey(type: string) {
+  return Object.hasOwn(TYPE_LABELS, type) ? TYPE_LABELS[type as keyof typeof TYPE_LABELS] : null;
+}
 
 function _wsIdFromPath(pathname: string): string | null {
   const m = pathname.match(/^\/workspaces\/([^/]+)/);
@@ -33,6 +39,7 @@ function _wsIdFromPath(pathname: string): string | null {
 }
 
 export function AIAdvisorWidget() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const params = useParams<{ wsId?: string; id?: string }>();
@@ -49,10 +56,10 @@ export function AIAdvisorWidget() {
               : 'bg-white text-ink-800 border-ink-200 hover:bg-ink-50 dark:bg-ink-900 dark:text-ink-100 dark:border-ink-800 dark:hover:bg-ink-800'
           }`}
         onClick={() => setOpen((v) => !v)}
-        aria-label="Toggle AI Advisor"
+        aria-label={t('aiAdvisor.toggleAria')}
       >
         <SparkIcon />
-        <span>AI</span>
+        <span>{t('aiAdvisor.button')}</span>
       </button>
       {open && (
         <AdvisorPanel
@@ -94,6 +101,7 @@ function AdvisorPanel({
   workspaceId: string | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const { data: settings, isPending: loadingSettings } = useQuery({
     queryKey: ['workspaces', workspaceId, 'llm', 'settings'],
     queryFn: () => llmApi.getSettings(workspaceId ?? ''),
@@ -109,14 +117,14 @@ function AdvisorPanel({
     <div
       className="fixed inset-y-0 right-0 z-50 w-[380px] bg-white dark:bg-ink-900 shadow-soft-3 border-l border-ink-200 dark:border-ink-800 flex flex-col"
       role="complementary"
-      aria-label="AI Advisor panel"
+      aria-label={t('aiAdvisor.panelAria')}
     >
       <header className="flex items-center justify-between px-5 py-4 border-b border-ink-200 dark:border-ink-800">
-        <h2 className="h-section">AI Advisor</h2>
+        <h2 className="h-section">{t('aiAdvisor.title')}</h2>
         <button
           className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 transition-colors text-lg leading-none"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('actions.close')}
         >
           ×
         </button>
@@ -124,77 +132,85 @@ function AdvisorPanel({
 
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
         {!workspaceId ? (
-          <p className="hint">
-            Open a workspace to use the AI Advisor — recent insights are scoped per workspace.
-          </p>
+          <p className="hint">{t('aiAdvisor.noWorkspace')}</p>
         ) : loadingSettings ? (
-          <p className="hint">Checking provider…</p>
+          <p className="hint">{t('aiAdvisor.checkingProvider')}</p>
         ) : !settings ? (
           <ConnectPrompt workspaceId={workspaceId} />
         ) : (
           <>
             <section>
               <p className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Provider
+                {t('aiAdvisor.provider')}
               </p>
               <p className="text-sm font-mono text-ink-900">
                 {settings.provider} · {settings.model_name}
               </p>
               <p className="hint mt-1">
                 {settings.has_api_key
-                  ? 'Key encrypted at rest.'
-                  : 'No API key set — advisories disabled.'}
+                  ? t('aiAdvisor.keyEncrypted')
+                  : t('aiAdvisor.noKey')}
               </p>
             </section>
 
             <section>
               <p className="text-xs uppercase tracking-wider text-ink-500 mb-2">
-                Recent consultations
+                {t('aiAdvisor.recent')}
               </p>
               {loadingC ? (
-                <p className="hint">Loading…</p>
+                <p className="hint">{t('states.loading')}</p>
               ) : !consultations || consultations.length === 0 ? (
                 <p className="hint">
-                  No advisories run yet. Try the dataset consultant on a CSV upload, or the
-                  experiment designer on{' '}
-                  <Link
-                    to={`/workspaces/${workspaceId}`}
-                    onClick={onClose}
-                    className="text-accent-600"
-                  >
-                    a new experiment
-                  </Link>
-                  .
+                  <Trans
+                    t={t}
+                    i18nKey="aiAdvisor.recentEmpty"
+                    components={{
+                      newExperiment: (
+                        <Link
+                          to={`/workspaces/${workspaceId}`}
+                          onClick={onClose}
+                          className="text-accent-600"
+                        />
+                      ),
+                    }}
+                  />
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {consultations.map((c) => (
-                    <li
-                      key={c.id}
-                      className="card text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-ink-900">
-                          {TYPE_LABELS[c.type] ?? c.type}
-                        </span>
-                        <span className="text-ink-500">
-                          {c.latency_ms ? `${c.latency_ms.toFixed(0)}ms` : '—'}
-                        </span>
-                      </div>
-                      <p className="text-ink-600 mt-1 line-clamp-2">
-                        {c.response_json?.reasoning_summary ?? c.error ?? ''}
-                      </p>
-                      <p className="text-ink-400 font-mono mt-1">
-                        {new Date(c.created_at).toLocaleString()}
-                      </p>
-                    </li>
-                  ))}
+                  {consultations.map((c) => {
+                    const typeKey = typeLabelKey(c.type);
+                    return (
+                      <li
+                        key={c.id}
+                        className="card text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-ink-900">
+                            {typeKey ? t(typeKey) : c.type}
+                          </span>
+                          <span className="text-ink-500">
+                            {c.latency_ms
+                              ? t('aiAdvisor.latencyMs', { ms: formatInteger(c.latency_ms) })
+                              : EMPTY_VALUE}
+                          </span>
+                        </div>
+                        <p className="text-ink-600 mt-1 line-clamp-2">
+                          {c.response_json?.reasoning_summary ?? c.error ?? ''}
+                        </p>
+                        <p className="text-ink-400 font-mono mt-1">
+                          {formatDateTime(c.created_at)}
+                        </p>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
 
             <section>
-              <p className="text-xs uppercase tracking-wider text-ink-500 mb-2">Quick jump</p>
+              <p className="text-xs uppercase tracking-wider text-ink-500 mb-2">
+                {t('aiAdvisor.quickJump')}
+              </p>
               <ul className="space-y-1 text-sm">
                 <li>
                   <Link
@@ -202,7 +218,7 @@ function AdvisorPanel({
                     onClick={onClose}
                     className="text-accent-600 hover:underline"
                   >
-                    → Workspace home (dataset consultant + designer)
+                    {t('aiAdvisor.jumpHome')}
                   </Link>
                 </li>
                 <li>
@@ -211,7 +227,7 @@ function AdvisorPanel({
                     onClick={onClose}
                     className="text-accent-600 hover:underline"
                   >
-                    → Provider settings
+                    {t('aiAdvisor.jumpProvider')}
                   </Link>
                 </li>
                 <li>
@@ -220,7 +236,7 @@ function AdvisorPanel({
                     onClick={onClose}
                     className="text-accent-600 hover:underline"
                   >
-                    → Full consultation history (audit log)
+                    {t('aiAdvisor.jumpHistory')}
                   </Link>
                 </li>
               </ul>
@@ -233,21 +249,16 @@ function AdvisorPanel({
 }
 
 function ConnectPrompt({ workspaceId }: { workspaceId: string }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-700">
-        No LLM provider configured for this workspace yet.
-      </p>
-      <p className="hint">
-        The 6 AI advisories — dataset consultant, experiment designer, run explainer,
-        failure debugger, deployment reviewer, drift analyst — all route through the
-        provider you configure here.
-      </p>
+      <p className="text-sm text-ink-700">{t('aiAdvisor.connectTitle')}</p>
+      <p className="hint">{t('aiAdvisor.connectBody')}</p>
       <Link
         to={`/workspaces/${workspaceId}/llm`}
         className="btn-primary inline-block"
       >
-        Connect a provider
+        {t('aiAdvisor.connectButton')}
       </Link>
     </div>
   );

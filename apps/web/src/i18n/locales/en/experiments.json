@@ -1,1 +1,374 @@
-{}
+{
+  "dynamicForm": {
+    "noneOption": "— none —",
+    "columnPlaceholder": "column name",
+    "requiredAria": "required"
+  },
+  "parameterField": {
+    "aboutAria": "About {{name}}",
+    "resetAria": "Reset {{name}}",
+    "resetTitle": "Back to default",
+    "hintRange": "range {{min}}–{{max}}",
+    "hintDefault": "default {{value}}",
+    "defaultOption": "{{value}} · default",
+    "boolOn": "on",
+    "boolOff": "off",
+    "suggestionsAria": "{{name}} suggestions",
+    "help": {
+      "whatTitle": "What it is",
+      "rangeTitle": "Range",
+      "allowed": "Allowed: {{range}}",
+      "suggested": "Suggested search range {{min}} – {{max}}",
+      "default": "Default: {{value}}",
+      "effectTitle": "Effect",
+      "increasing": "Increasing:",
+      "decreasing": "Decreasing:",
+      "optionsTitle": "Options",
+      "toggleTitle": "On / Off",
+      "on": "On:",
+      "off": "Off:",
+      "noteTitle": "Note",
+      "onlyWhen": "Only used when {{condition}}."
+    }
+  },
+  "algorithms": {
+    "tasks": {
+      "classification": "Classification",
+      "regression": "Regression",
+      "clustering": "Clustering",
+      "anomaly": "Anomaly",
+      "time_series": "Time series"
+    },
+    "list": {
+      "taskAria": "Task",
+      "otherTaskTitle": "This pipeline's task is {{task}}",
+      "searchAria": "Search algorithms",
+      "searchPlaceholder": "Search algorithm",
+      "noMatch": "No algorithms match.",
+      "otherFamily": "Other"
+    },
+    "card": {
+      "collapseAria": "Collapse {{name}}",
+      "expandAria": "Expand {{name}}",
+      "modeAria": "{{name}} mode",
+      "automatic": "Automatic",
+      "manual": "Manual",
+      "removeAria": "Remove {{name}}",
+      "loadingParams": "Loading parameters…",
+      "loadParamsError": "Could not load this algorithm's parameters.",
+      "advanced": "Advanced parameters ({{n}})",
+      "resetDefaults": "Reset to defaults",
+      "usesDefaults": "Uses the algorithm's default values."
+    },
+    "tuningDisabled": {
+      "taskUnsupported": "Tuning is available for classification and regression.",
+      "loadFailed": "Couldn't load this algorithm's parameters.",
+      "noSearchSpace": "This algorithm has no search space to tune.",
+      "allManual": "Every searchable parameter is set manually."
+    },
+    "tuning": {
+      "label": "Tuning",
+      "aboutAria": "About tuning {{name}}",
+      "about": "Searches this algorithm's own hyperparameter ranges after training. Random search tries a set number of combinations; grid search tries every combination (at most {{max}}); Bayesian search (optuna, TPE) uses the scores so far to pick the next combination. Parameters you set manually stay fixed and are not searched.",
+      "methodAria": "{{name}} tuning",
+      "none": "None",
+      "random": "Random search",
+      "grid": "Grid search",
+      "bayesian": "Bayesian",
+      "bayesianUnavailable": "Bayesian search needs optuna, which is not installed on this server (pycaret-server[tuning]).",
+      "iterations": "Iterations",
+      "trials": "Trials",
+      "trialsAboutAria": "About trials",
+      "trialsAbout": "How many hyperparameter combinations Bayesian search may try ({{min}} to {{max}}, default {{default}}). Each trial is one cross-validated fit, so more trials usually find better settings but take proportionally longer.",
+      "timeout": "Timeout (s)",
+      "timeoutAboutAria": "About the tuning timeout",
+      "timeoutAbout": "Wall-clock limit for the search, in seconds ({{min}} to {{max}}, default {{default}}). When it runs out, no new trial starts; the one in progress finishes and the best result so far is kept. The trial page shows how many trials ran.",
+      "folds": "CV folds"
+    },
+    "step": {
+      "selected_one": "{{count}} algorithm selected",
+      "selected_other": "{{count}} algorithms selected",
+      "train_one": "Train {{count}} algorithm",
+      "train_other": "Train {{count}} algorithms",
+      "starting": "Starting…"
+    }
+  },
+  "forecast": {
+    "title": "Forecast settings",
+    "dateColumn": "Date column",
+    "dateColumnAboutAria": "About the date column",
+    "dateColumnAbout": "The column of dates or timestamps that puts the rows in time order. It becomes the series’ time index, so no step may use it. Automatic picks the only column that looks like dates. With no date column the rows are taken to be in time order already; with several you must pick one. Missing or repeated dates stop training with an explanation.",
+    "automatic": "Automatic",
+    "looksLikeDates": "{{column}} (looks like dates)",
+    "horizon": "Forecast horizon",
+    "horizonAboutAria": "About the forecast horizon",
+    "horizonAbout": "How many future periods each forecast covers (for monthly data, 12 means one year ahead). Range {{min}} to {{max}}. The last {{fh}} periods are held out to score the models, and each cross-validation fold forecasts {{fh}} periods too, so a longer horizon needs a longer series and is usually harder to forecast well.",
+    "periods": "periods",
+    "folds": "CV folds",
+    "foldsAboutAria": "About cross-validation folds",
+    "foldsAbout": "How many times each model is trained on the past and scored on the next {{fh}} periods. Range {{min}} to {{max}}. More folds give a steadier score but take longer and need more history.",
+    "foldStrategy": "Fold strategy",
+    "foldStrategyAboutAria": "About the fold strategy",
+    "foldStrategyAbout": "Expanding: every fold trains on all history up to its cutoff, so later folds see more data. Sliding: every fold trains on a window of the same length that moves forward, which suits series whose behaviour drifts over time.",
+    "expanding": "Expanding",
+    "sliding": "Sliding",
+    "noDateNotice": "No date column: rows are treated as already in time order.",
+    "severalDates": "Several columns look like dates ({{columns}}). Pick the date column that orders the series.",
+    "tooShort": "These settings need at least {{needed}} rows; this dataset has {{rows}}. Lower the horizon or the number of folds.",
+    "minRows": "These settings need at least {{needed}} rows of history."
+  },
+  "stepper": {
+    "aria": "Pipeline steps",
+    "data": "Data",
+    "transforms": "Transforms",
+    "algorithms": "Algorithms",
+    "results": "Results"
+  },
+  "trialsCard": {
+    "title": "Trials",
+    "filterAria": "Filter trials by kind",
+    "kindOptions": {
+      "all": "All kinds",
+      "compare": "Compare",
+      "tuned": "Tuned",
+      "ensembled": "Ensembled",
+      "blended": "Blended",
+      "stacked": "Stacked",
+      "manual": "Manual"
+    },
+    "kind": {
+      "compare": "compare",
+      "tuned": "tuned",
+      "ensembled": "ensembled",
+      "blended": "blended",
+      "stacked": "stacked",
+      "manual": "manual"
+    },
+    "status": {
+      "queued": "queued",
+      "running": "running",
+      "succeeded": "succeeded",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "loading": "Loading trials…",
+    "emptyTitle": "No trials yet",
+    "emptyBody": "Run a compare or create plan above to produce pipeline candidates.",
+    "standalone": "Standalone",
+    "runGroup": "Run · {{id}}…",
+    "trials_one": "{{count}} trial",
+    "trials_other": "{{count}} trials",
+    "columns": {
+      "kind": "Kind",
+      "primaryMetric": "Primary metric",
+      "age": "Age"
+    },
+    "open": "Open"
+  },
+  "designer": {
+    "title": "AI experiment designer",
+    "intro": "Describe what you want to do + pick a dataset; the LLM proposes a full RunConfig.",
+    "datasetLabel": "Dataset",
+    "datasetPlaceholder": "— pick an uploaded CSV —",
+    "noCsvs": "No CSVs in this workspace yet. Upload one from the workspace home page, then come back.",
+    "goalLabel": "Goal",
+    "goalPlaceholder": "e.g. Predict churn with a high-recall model; compare logistic + tree-based baselines.",
+    "submit": "Design experiment",
+    "submitting": "Designing…",
+    "suggestedAction": "Suggested action",
+    "reasoning": "Reasoning",
+    "riskFlags": "Risk flags",
+    "suggestedConfig": "Suggested RunConfig",
+    "advisoryNote": "Advisory — copy values into the wizard below. A one-click apply lands once <code>RunConfig</code> is a first-class Pydantic shape (ROADMAP MVP-1 exit).",
+    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+  },
+  "newExperiment": {
+    "crumb": "New experiment",
+    "title": "New experiment",
+    "subtitle": "Configure the run, pick a dataset, and launch — all on one screen.",
+    "askAi": "Ask AI",
+    "askAiTitle": "Ask AI to propose a configuration",
+    "templateLabel": "Start from template",
+    "templatePlaceholder": "— pick to pre-fill setup params —",
+    "templateHint": "Templates pre-fill the advanced configuration. You can still tweak any param before submitting.",
+    "tasks": {
+      "classification": {
+        "label": "Classification",
+        "description": "Predict a category or label.",
+        "inSentence": "classification"
+      },
+      "regression": {
+        "label": "Regression",
+        "description": "Predict a numeric value.",
+        "inSentence": "regression"
+      },
+      "clustering": {
+        "label": "Clustering",
+        "description": "Discover groups in unlabeled data.",
+        "inSentence": "clustering"
+      },
+      "anomaly": {
+        "label": "Anomaly detection",
+        "description": "Flag unusual rows.",
+        "inSentence": "anomaly detection"
+      },
+      "time_series": {
+        "label": "Time series",
+        "description": "Forecast a value over time.",
+        "inSentence": "time series"
+      }
+    },
+    "identity": {
+      "title": "Identity & task",
+      "description": "Give it a name and tell us what kind of model you want.",
+      "nameLabel": "Experiment name",
+      "namePlaceholder": "e.g. baseline",
+      "taskLabel": "Task"
+    },
+    "suggestion": {
+      "suggested": "Suggested for this dataset: <strong>{{task}}</strong>.",
+      "suggestedOther": "Suggested for this dataset: <strong>{{task}}</strong> (you chose a different task).",
+      "notPreselected": "Not pre-selected (no target known):",
+      "noTask": "No task suggested."
+    },
+    "data": {
+      "title": "Data source",
+      "description": "Pick a CSV from this workspace. Each experiment runs against one dataset.",
+      "loading": "Loading data sources…",
+      "emptyTitle": "No data sources in this workspace yet",
+      "emptyBody": "You need to upload a CSV before configuring an experiment. Head to the workspace, drop a file in, then come back here.",
+      "uploadCta": "Upload a CSV →",
+      "targetLabel": "Target column",
+      "targetPlaceholder": "— pick a column —",
+      "targetInputPlaceholder": "e.g. churn",
+      "chooseFromData": "Choose from data",
+      "targetAutoHint": "Auto-detected from the column names. Override above if you want a different column.",
+      "targetHint_one": "The column the model will learn to predict. {{name}} has {{count}} column.",
+      "targetHint_other": "The column the model will learn to predict. {{name}} has {{count}} columns.",
+      "rows_one": "{{rows}} row",
+      "rows_other": "{{rows}} rows",
+      "cols_one": "{{count}} col",
+      "cols_other": "{{count}} cols",
+      "exploreTitle": "Open EDA dashboard",
+      "explore": "Explore →"
+    },
+    "config": {
+      "title": "Configuration",
+      "description": "Train/test split, preprocessing, and cross-validation. Defaults are sensible — tweak what you need.",
+      "loading": "Loading schema from the engine…"
+    },
+    "launch": {
+      "title": "Ready to launch?",
+      "needName": "Give the experiment a name to continue.",
+      "needSource": "Pick a data source above to continue.",
+      "needTarget": "Pick the target column to continue.",
+      "loadingSchema": "Loading the engine schema…",
+      "ready": "Ready when you are.",
+      "summary": "Will create \"{{name}}\", a {{task}} experiment.",
+      "summaryTarget": "Will create \"{{name}}\", a {{task}} experiment predicting {{target}}.",
+      "summarySource": "Will create \"{{name}}\", a {{task}} experiment, then compare models against {{dataset}}.",
+      "summaryTargetSource": "Will create \"{{name}}\", a {{task}} experiment predicting {{target}}, then compare models against {{dataset}}.",
+      "submit": "Create & run experiment",
+      "submitting": "Creating…",
+      "schemaNotLoaded": "Setup schema not loaded yet."
+    }
+  },
+  "experimentDetail": {
+    "task": {
+      "classification": "classification",
+      "regression": "regression",
+      "clustering": "clustering",
+      "anomaly": "anomaly",
+      "time_series": "time_series"
+    },
+    "target": "target: <col>{{target}}</col>",
+    "tabsAria": "Experiment sections",
+    "tabs": {
+      "runs": "Runs",
+      "setup": "Setup parameters",
+      "comments": "Comments"
+    },
+    "runsEmptyTitle": "No runs yet",
+    "runsEmptyBody": "The first run is submitted when you create the experiment.",
+    "columns": {
+      "plan": "Plan",
+      "dataset": "Dataset",
+      "duration": "Duration"
+    },
+    "status": {
+      "queued": "queued",
+      "running": "running",
+      "succeeded": "succeeded",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "setupEmpty": "Using engine defaults for every parameter (none overridden).",
+    "newRun": {
+      "title": "New run",
+      "description": "Submit another run of \"{{name}}\".",
+      "planLabel": "Plan",
+      "plans": {
+        "compare": "compare — leaderboard",
+        "create": "create — train one model",
+        "search": "search — preprocess × models",
+        "setup": "setup — preprocess only"
+      },
+      "modelLabel": "Model",
+      "modelOption": "{{id}} — {{name}}",
+      "modelOptionUnavailable": "{{id}} — {{name}} (install required)",
+      "sourceLabel": "Data source",
+      "csvGroup": "Workspace CSVs",
+      "samplesGroup": "Built-in samples",
+      "sampleOption": "{{name}} ({{task}})",
+      "noCsvs": "No CSVs in this workspace yet.",
+      "uploadOne": "Upload one →",
+      "defaultsHint": "Defaults to whatever the previous run used.",
+      "submit": "Submit run",
+      "submitting": "Submitting…"
+    }
+  },
+  "configForm": {
+    "split": {
+      "title": "Train / test split",
+      "train": "Train {{pct}}",
+      "test": "Test {{pct}}",
+      "trainRows_one": "· {{rows}} row",
+      "trainRows_other": "· {{rows}} rows",
+      "testRows_one": "{{rows}} row ·",
+      "testRows_other": "{{rows}} rows ·"
+    },
+    "preprocessing": {
+      "title": "Preprocessing",
+      "hint": "Toggle the transformations applied to numeric features before training.",
+      "normalize": "Normalize",
+      "normalizeBody": "Z-score scale numeric features. Helps KNN, SVM, neural nets — anything distance-based.",
+      "transformation": "Transformation",
+      "transformationBody": "Yeo-Johnson power transform — pushes skewed numerics toward a Gaussian.",
+      "removeOutliers": "Remove outliers",
+      "removeOutliersBody": "Drop rows flagged by Isolation Forest before training. Off by default — outliers are sometimes signal.",
+      "featureSelection": "Feature selection",
+      "featureSelectionBody": "Quick importance pass; drop low-signal features. Speeds up wide datasets."
+    },
+    "cv": {
+      "title": "Cross-validation & runtime",
+      "hint": "How the engine validates each model and what to pin for reproducibility.",
+      "folds": "Folds",
+      "foldStrategy": "Fold strategy",
+      "seed": "Random seed (optional)",
+      "seedPlaceholder": "random",
+      "clear": "clear",
+      "useGpu": "Use GPU",
+      "gpuOn": "GPU enabled",
+      "gpuOff": "CPU only",
+      "strategies": {
+        "kfold": "K-fold",
+        "stratifiedkfold": "Stratified",
+        "groupkfold": "Group"
+      }
+    },
+    "others": {
+      "title": "Other options",
+      "hint": "Schema-driven fallback — these came from the engine but don't have a dedicated widget yet."
+    }
+  }
+}

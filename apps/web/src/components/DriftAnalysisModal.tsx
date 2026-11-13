@@ -7,9 +7,12 @@
 
 import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
+import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
+import { DRIFT_STATUS_LABEL } from './driftStatus';
 
 export interface DriftAnalysisModalProps {
   report: DriftReportRead;
@@ -28,6 +31,7 @@ function verdictTone(suggestedAction: string): string {
 }
 
 export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModalProps) {
+  const { t } = useTranslation('monitoring');
   const analyze = useMutation({
     mutationFn: () => llmApi.analyzeDrift({ drift_report_id: report.id }),
   });
@@ -68,20 +72,25 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
       >
         <header className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-sm font-medium text-ink-900">✨ Drift analysis</h2>
+            <h2 className="text-sm font-medium text-ink-900">✨ {t('analysis.title')}</h2>
             <p className="hint mt-1">
-              Report from{' '}
-              <span className="font-mono text-ink-900">
-                {new Date(report.window_start).toLocaleDateString()}
-              </span>{' '}
-              to{' '}
-              <span className="font-mono text-ink-900">
-                {new Date(report.window_end).toLocaleDateString()}
-              </span>{' '}
-              · overall score {report.drift_score.toFixed(3)} ({report.drift_status})
+              <Trans
+                t={t}
+                i18nKey="analysis.window"
+                values={{
+                  score: formatFixed(report.drift_score, 3),
+                  status: DRIFT_STATUS_LABEL[report.drift_status]
+                    ? t(DRIFT_STATUS_LABEL[report.drift_status]!)
+                    : report.drift_status,
+                }}
+                components={{
+                  from: <span className="font-mono text-ink-900">{formatDate(report.window_start, 'date')}</span>,
+                  to: <span className="font-mono text-ink-900">{formatDate(report.window_end, 'date')}</span>,
+                }}
+              />
             </p>
           </div>
-          <button onClick={onClose} className="btn-ghost text-xs" aria-label="Close">
+          <button onClick={onClose} className="btn-ghost text-xs" aria-label={t('actions.close', { ns: 'common' })}>
             ✕
           </button>
         </header>
@@ -89,17 +98,17 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
         {/* ─────────────── the snapshot the analyst is reading from */}
         <section className="mb-5">
           <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-2">
-            Feature drift snapshot
+            {t('analysis.snapshot')}
           </h3>
           {sortedFeatures.length === 0 ? (
-            <p className="hint">No per-feature breakdown recorded.</p>
+            <p className="hint">{t('analysis.noBreakdown')}</p>
           ) : (
             <table className="w-full text-xs">
               <thead className="text-ink-500">
                 <tr>
-                  <th className="text-left font-medium py-1">Feature</th>
-                  <th className="text-left font-medium py-1">Kind</th>
-                  <th className="text-right font-medium py-1">Score</th>
+                  <th className="text-left font-medium py-1">{t('analysis.colFeature')}</th>
+                  <th className="text-left font-medium py-1">{t('analysis.colKind')}</th>
+                  <th className="text-right font-medium py-1">{t('analysis.colScore')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -108,7 +117,9 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
                     <td className="py-1 font-mono text-ink-900">{name}</td>
                     <td className="py-1 font-mono text-ink-500">{entry.kind}</td>
                     <td className="py-1 text-right font-mono">
-                      {entry.kind === 'insufficient_data' ? 'not scored' : entry.score.toFixed(3)}
+                      {entry.kind === 'insufficient_data'
+                        ? t('analysis.notScored')
+                        : formatFixed(entry.score, 3)}
                     </td>
                   </tr>
                 ))}
@@ -118,7 +129,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
         </section>
 
         {/* ─────────────── LLM output */}
-        {analyze.isPending && <p className="hint">Asking the analyst…</p>}
+        {analyze.isPending && <p className="hint">{t('analysis.pending')}</p>}
         {analyze.error && <p className="error">{errorMessage(analyze.error)}</p>}
 
         {advice && (
@@ -126,7 +137,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
             {advice.suggested_action && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Verdict
+                  {t('analysis.verdict')}
                 </h3>
                 <p className={`text-lg font-medium ${tone}`}>{advice.suggested_action}</p>
               </section>
@@ -135,7 +146,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
             {advice.reasoning_summary && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Reasoning
+                  {t('analysis.reasoning')}
                 </h3>
                 <p className="text-sm text-ink-600 whitespace-pre-wrap">
                   {advice.reasoning_summary}
@@ -146,7 +157,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
             {advice.risk_flags.length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Risks flagged
+                  {t('analysis.risks')}
                 </h3>
                 <div className="flex flex-wrap gap-1">
                   {advice.risk_flags.map((r) => (
@@ -161,7 +172,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
             {Object.keys(advice.suggested_config_json).length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Hints
+                  {t('analysis.hints')}
                 </h3>
                 <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
                   {JSON.stringify(advice.suggested_config_json, null, 2)}
@@ -171,8 +182,11 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
 
             {analyze.data && (
               <p className="hint pt-3 border-t border-ink-200">
-                {analyze.data.provider} · {analyze.data.model_name} ·{' '}
-                {analyze.data.latency_ms?.toFixed(0)}ms
+                {t('analysis.meta', {
+                  provider: analyze.data.provider,
+                  model: analyze.data.model_name,
+                  latency: formatInteger(analyze.data.latency_ms),
+                })}
               </p>
             )}
           </div>
@@ -180,7 +194,7 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
 
         <footer className="mt-6 flex justify-end">
           <button onClick={onClose} className="btn-secondary">
-            Close
+            {t('actions.close', { ns: 'common' })}
           </button>
         </footer>
       </div>

@@ -12,6 +12,7 @@
  */
 
 import { useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface InfoIconProps {
   /** The tooltip content. Strings are wrapped, ReactNodes pass through. */
@@ -35,10 +36,12 @@ const ARROW_STYLE: Record<'top' | 'bottom', string> = {
 
 export function InfoIcon({
   children,
-  label = 'More info',
+  label: labelProp,
   side = 'top',
   className,
 }: InfoIconProps) {
+  const { t } = useTranslation();
+  const label = labelProp ?? t('infoIcon.label');
   const id = useId();
   const [open, setOpen] = useState(false);
 
@@ -59,7 +62,10 @@ export function InfoIcon({
         aria-describedby={open ? id : undefined}
         className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[10px] leading-none text-ink-500 hover:text-ink-700 dark:hover:text-ink-300 border border-ink-300 dark:border-ink-700 hover:border-ink-500 dark:hover:border-ink-500 transition-colors cursor-help bg-transparent"
       >
-        <span aria-hidden>i</span>
+        {/* Decorative glyph, not copy. */}
+        <span aria-hidden data-i18n-ignore>
+          i
+        </span>
       </button>
       {open && (
         <span
