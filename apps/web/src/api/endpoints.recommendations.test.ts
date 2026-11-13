@@ -11,15 +11,17 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { dataSourcesApi } from './endpoints';
+import { dataSourcesApi, pipelineSpecsApi } from './endpoints';
 import { api } from './client';
 
 vi.mock('./client', () => ({
-  api: { get: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
   errorMessage: (e: unknown) => String(e),
 }));
 
 const get = api.get as unknown as Mock;
+const post = api.post as unknown as Mock;
+const del = api.delete as unknown as Mock;
 
 const RESPONSE = {
   data_source_id: 'src-1',
@@ -79,5 +81,34 @@ describe('dataSourcesApi.recommendations', () => {
     expect(get).toHaveBeenCalledWith('/data-sources/src-1/recommendations', {
       params: {},
     });
+  });
+});
+
+describe('pipelineSpecsApi recommendation dismissals', () => {
+  const DISMISSALS = { spec_family_id: 'fam-1', data_source_id: 'src-1', rules: ['pca_many_variables'] };
+  const URL = '/pipeline-specs/spec-1/recommendation-dismissals';
+
+  beforeEach(() => {
+    get.mockResolvedValue({ data: DISMISSALS });
+    post.mockResolvedValue({ data: DISMISSALS });
+    del.mockResolvedValue({ data: { ...DISMISSALS, rules: [] } });
+  });
+
+  it('GETs the caller dismissals for the spec', async () => {
+    expect(await pipelineSpecsApi.recommendationDismissals('spec-1')).toEqual(DISMISSALS);
+    expect(get).toHaveBeenCalledWith(URL);
+  });
+
+  it('POSTs one rule to dismiss it', async () => {
+    await pipelineSpecsApi.dismissRecommendation('spec-1', 'pca_many_variables');
+    expect(post).toHaveBeenCalledWith(URL, { rule: 'pca_many_variables' });
+  });
+
+  it('DELETEs one rule, or every rule when none is given', async () => {
+    await pipelineSpecsApi.restoreRecommendations('spec-1', 'pca_many_variables');
+    expect(del).toHaveBeenCalledWith(URL, { params: { rule: 'pca_many_variables' } });
+    del.mockClear();
+    await pipelineSpecsApi.restoreRecommendations('spec-1');
+    expect(del).toHaveBeenCalledWith(URL, { params: undefined });
   });
 });

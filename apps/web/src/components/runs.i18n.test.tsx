@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   debugRun: vi.fn(),
   explainRun: vi.fn(),
   recommendations: vi.fn(),
+  recommendationDismissals: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -37,6 +38,7 @@ vi.mock('@/api/endpoints', () => ({
   describeApi: { models: api.models },
   llmApi: { debugRun: api.debugRun, explainRun: api.explainRun },
   dataSourcesApi: { recommendations: api.recommendations },
+  pipelineSpecsApi: { recommendationDismissals: api.recommendationDismissals },
 }));
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 vi.mock('@/components/NetworkAnimation', () => ({ NetworkAnimation: () => null }));
@@ -319,12 +321,18 @@ describe('no raw literals: results widgets', () => {
         },
       ],
     });
+    api.recommendationDismissals.mockResolvedValue({
+      spec_family_id: 'fam',
+      data_source_id: 'src',
+      rules: [],
+    });
     const catalog = new Map<string, StepCard>([
       ['drop_columns', { id: 'drop_columns', name: 'Drop columns', category: 'structural' } as StepCard],
     ]);
     renderPseudo(
       <RecommendationsPanel
         dataSourceId="src"
+        pipelineSpecId="spec"
         targetColumn="churn"
         catalogById={catalog}
         onAccept={() => {}}

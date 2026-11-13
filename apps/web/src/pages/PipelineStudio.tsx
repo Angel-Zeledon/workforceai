@@ -606,6 +606,7 @@ export function PipelineStudio() {
         <RecommendationsPanel
           className="mb-3"
           dataSourceId={dataSourceId}
+          pipelineSpecId={spec.data.id}
           targetColumn={target}
           catalogById={catalogById}
           onAccept={handleAcceptRecommendation}

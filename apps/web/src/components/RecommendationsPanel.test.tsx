@@ -6,12 +6,28 @@ import { RecommendationsPanel } from './RecommendationsPanel';
 import type { RecommendationResponse, StepCard } from '@/api/types';
 
 const recommendationsMock = vi.fn();
+const listDismissalsMock = vi.fn();
+const dismissMock = vi.fn();
+const restoreMock = vi.fn();
 
 vi.mock('@/api/endpoints', () => ({
   dataSourcesApi: {
     recommendations: (id: string, opts?: unknown) => recommendationsMock(id, opts),
   },
+  pipelineSpecsApi: {
+    recommendationDismissals: (id: string) => listDismissalsMock(id),
+    dismissRecommendation: (id: string, rule: string) => dismissMock(id, rule),
+    restoreRecommendations: (id: string, rule?: string) => restoreMock(id, rule),
+  },
 }));
+
+/** A tiny stand-in for the server's per-user dismissal store. */
+let serverRules: string[] = [];
+const dismissals = () => ({
+  spec_family_id: 'fam-1',
+  data_source_id: 'src-1',
+  rules: [...serverRules],
+});
 
 /** Verbatim engine output. These two `reasoning` strings are copied
  *  character-for-character from the assertions in
@@ -88,6 +104,7 @@ function wrap(props: Partial<Parameters<typeof RecommendationsPanel>[0]> = {}) {
     <QueryClientProvider client={qc}>
       <RecommendationsPanel
         dataSourceId="src-1"
+        pipelineSpecId="spec-1"
         targetColumn="churn"
         catalogById={CATALOG}
         onAccept={vi.fn()}
@@ -102,6 +119,16 @@ function wrap(props: Partial<Parameters<typeof RecommendationsPanel>[0]> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   recommendationsMock.mockResolvedValue(RESPONSE);
+  serverRules = [];
+  listDismissalsMock.mockImplementation(async () => dismissals());
+  dismissMock.mockImplementation(async (_id: string, rule: string) => {
+    if (!serverRules.includes(rule)) serverRules.push(rule);
+    return dismissals();
+  });
+  restoreMock.mockImplementation(async (_id: string, rule?: string) => {
+    serverRules = rule === undefined ? [] : serverRules.filter((r) => r !== rule);
+    return dismissals();
+  });
 });
 
 describe('<RecommendationsPanel>', () => {
@@ -163,7 +190,7 @@ describe('<RecommendationsPanel>', () => {
     expect(onEditColumns).toHaveBeenCalledWith(RESPONSE.recommendations[1].step);
   });
 
-  it('Dismiss hides the recommendation client-side without touching the API', async () => {
+  it('Dismiss hides the recommendation and saves the rule for this spec', async () => {
     const onAccept = vi.fn();
     const user = userEvent.setup();
     render(wrap({ onAccept }));
@@ -171,10 +198,39 @@ describe('<RecommendationsPanel>', () => {
     await user.click(await screen.findByRole('button', { name: /dismiss robust scaler/i }));
 
     expect(screen.queryByText(OUTLIER_REASON)).not.toBeInTheDocument();
+    expect(dismissMock).toHaveBeenCalledWith('spec-1', 'robust_scaler_outliers');
     // The other one is untouched, and nothing was accepted or re-fetched.
     expect(screen.getByText(CONSTANT_REASON)).toBeInTheDocument();
     expect(onAccept).not.toHaveBeenCalled();
     expect(recommendationsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides recommendations dismissed earlier (they survive a reload)', async () => {
+    serverRules = ['robust_scaler_outliers'];
+    render(wrap());
+
+    expect(await screen.findByText(CONSTANT_REASON)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(OUTLIER_REASON)).not.toBeInTheDocument());
+    expect(listDismissalsMock).toHaveBeenCalledWith('spec-1');
+  });
+
+  it('brings a dismissal back and says so when saving it fails', async () => {
+    dismissMock.mockRejectedValue(new Error('503: database away'));
+    const user = userEvent.setup();
+    render(wrap());
+
+    await user.click(await screen.findByRole('button', { name: /dismiss robust scaler/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('503: database away');
+    expect(screen.getByText(OUTLIER_REASON)).toBeInTheDocument();
+  });
+
+  it('still shows recommendations when the saved dismissals cannot be loaded', async () => {
+    listDismissalsMock.mockRejectedValue(new Error('boom'));
+    render(wrap());
+
+    expect(await screen.findByText(OUTLIER_REASON)).toBeInTheDocument();
+    expect(screen.getByText(CONSTANT_REASON)).toBeInTheDocument();
   });
 
   it('says so when every recommendation has been dismissed, and can bring them back', async () => {
@@ -184,9 +240,11 @@ describe('<RecommendationsPanel>', () => {
     await user.click(await screen.findByRole('button', { name: /dismiss robust scaler/i }));
     await user.click(screen.getByRole('button', { name: /dismiss drop columns/i }));
 
-    expect(screen.getByText(/all 2 recommendations dismissed/i)).toBeInTheDocument();
+    expect(await screen.findByText(/all 2 recommendations dismissed/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /show dismissed/i }));
-    expect(screen.getByText(OUTLIER_REASON)).toBeInTheDocument();
+    expect(await screen.findByText(OUTLIER_REASON)).toBeInTheDocument();
+    expect(restoreMock).toHaveBeenCalledWith('spec-1', undefined);
+    expect(serverRules).toEqual([]);
   });
 
   it('reports "nothing to recommend" as a real answer, not an empty box', async () => {
@@ -229,6 +287,7 @@ describe('<RecommendationsPanel>', () => {
     render(wrap({ dataSourceId: null }));
 
     expect(recommendationsMock).not.toHaveBeenCalled();
+    expect(listDismissalsMock).not.toHaveBeenCalled();
     expect(screen.getByText(/nothing to analyse/i)).toBeInTheDocument();
   });
 
