@@ -69,7 +69,10 @@ jobs:
           enable-cache: true
 
       - name: uv sync (all workspace packages + all extras)
-        run: uv sync --all-packages --all-extras
+        # The deep-learning extras (torch, TensorFlow; ~1.5 GB) are left out of
+        # every --all-extras sync. Their real-training tests are opt-in via
+        # PYCARET_RUN_DEEP_TESTS=1 and skip without the frameworks.
+        run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras
 
       - name: Environment summary
         run: |
@@ -129,7 +132,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --all-packages --all-extras
+      - run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras
       - name: pytest -m integration
         run: |
           # A skip here means a service was unreachable: treat as failure.
@@ -185,8 +188,8 @@ jobs:
 
       - name: uv sync (all workspace packages + all extras)
         # `psycopg` lives in the `postgres` extra, so --all-extras is not
-        # optional here.
-        run: uv sync --all-packages --all-extras
+        # optional here. The deep-learning extras are not needed.
+        run: uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras
 
       - name: alembic upgrade head (first pass)
         run: uv run --package pycaret-server pycaret-server migrate
@@ -297,7 +300,7 @@ jobs:
           python-version: "3.13"
           enable-cache: true
       - name: uv sync --all-extras
-        run: uv sync --all-extras
+        run: uv sync --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras
       - name: Install nbclient + ipykernel
         run: uv pip install nbclient ipykernel
       - name: Execute notebooks

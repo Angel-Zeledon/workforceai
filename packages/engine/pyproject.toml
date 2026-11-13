@@ -92,7 +92,56 @@ interpret = [
   "shap>=0.46",
 ]
 
+# Neural-network estimators backed by PyTorch, exposed to the registry through
+# skorch's sklearn-compatible wrapper. Deliberately an extra and never core:
+# CPU torch is ~500 MB installed and the CUDA build is multiple GB, which is
+# not a cost every `pip install pycaret` user should pay.
+#
+# CPU-ONLY BY DEFAULT. On Linux, PyPI's default `torch` wheel bundles the CUDA
+# runtime (~2.5 GB of `nvidia-*` packages). To get the small wheel there:
+#     pip install pycaret[deep-torch] --extra-index-url https://download.pytorch.org/whl/cpu
+# On Windows and macOS the PyPI wheel is already CPU-only. This repo's own
+# environment pins the CPU index via `[tool.uv.sources]` in the root pyproject.
+#
+# PLATFORM MARKERS. torch publishes no source distribution, so an install on a
+# platform without a wheel fails outright. The markers list the platforms that
+# have one (Linux x86_64/aarch64, Windows x64, Windows ARM64 up to Python 3.13,
+# macOS Apple Silicon; macOS Intel was dropped by torch). Elsewhere the extra
+# installs nothing, `torch_available()` is False and the models are simply
+# absent from the catalogue, so `--all-extras` never fails because of it.
+deep-torch = [
+  "torch>=2.2; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.14') or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+  "skorch>=1.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.14') or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+]
+
+# Neural-network estimators backed by Keras 3, exposed to the registry through
+# SciKeras' sklearn-compatible wrapper, on the TensorFlow backend.
+#
+# PLATFORM MARKERS. Neither TensorFlow package publishes a source distribution,
+# and the wheels are narrow: `tensorflow-cpu` only for x86_64 Linux and x64
+# Windows, `tensorflow` (CPU-only there anyway) for Apple Silicon macOS, and
+# neither for Python 3.14+ yet. Keras 3 cannot import without its backend, so
+# keras and scikeras carry the same marker: where there is no TensorFlow wheel
+# the extra installs nothing and the Keras models report unavailable instead
+# of breaking the install. Lift the Python bound when TensorFlow ships wheels.
+deep-keras = [
+  "keras>=3.4; python_version < '3.14' and ((sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'darwin' and platform_machine == 'arm64'))",
+  "scikeras>=0.13; python_version < '3.14' and ((sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'darwin' and platform_machine == 'arm64'))",
+  "tensorflow-cpu>=2.16; python_version < '3.14' and ((sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64'))",
+  "tensorflow>=2.16; python_version < '3.14' and sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+# Both deep-learning backends. Roughly 1.5 GB installed where both apply — see the
+# "Neural-network estimators behind optional extras" entry in
+# docs/revamp/DECISIONS.md. Without an extra the models are simply absent from
+# the catalogue; nothing in `import pycaret` touches a framework.
+deep = [
+  "pycaret[deep-torch,deep-keras]",
+]
+
 # Everything a notebook / power user wants in one line.
+# NOTE: `deep` is deliberately NOT in `full`. `full` is meant to stay
+# installable on a laptop over hotel wifi; the deep-learning stack is opt-in.
 full = [
   "pycaret[notebook,export,anomaly,timeseries,interpret]",
 ]

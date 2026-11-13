@@ -109,7 +109,17 @@ class SupervisedExperiment(Experiment):
 
     # Models excluded by default when turbo=True — known to be slow on
     # datasets larger than a few hundred rows. Mirrors the legacy default.
-    _TURBO_EXCLUDE = frozenset({"rbfsvm", "gpc", "mlp"})
+    #
+    # `torch_mlp` / `keras_mlp` are here for the same reason `mlp` is: training
+    # a network for N epochs on every CV fold dominates the runtime of a default
+    # `compare_models()`. They remain first-class registry entries — pass them
+    # in `include=[...]`, or call `compare_models(turbo=False)`, to rank them
+    # against the classical models on identical folds.
+    #
+    # NOTE: this frozenset, not the containers' `is_turbo` flag, is what the
+    # native compare path actually consults; the flag only reaches the model
+    # catalogue (`ModelCard.is_turbo`). Keep the two in agreement.
+    _TURBO_EXCLUDE = frozenset({"rbfsvm", "gpc", "mlp", "torch_mlp", "keras_mlp"})
 
     def compare_models(
         self,

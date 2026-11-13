@@ -698,6 +698,97 @@ _CLASS_OVERRIDES: dict[tuple[str, str], Effect | None] = {
 }
 
 
+# --- deep-learning MLPs (``pycaret.deep``, optional extras) ---------------
+# Their family is "Neural networks", whose family-level ``learning_rate`` note
+# describes scikit-learn's step *schedule* (a pick-one). Here ``learning_rate``
+# is the step size itself, so every note for these estimators is keyed by class.
+_DEEP_MLP_CLASSES = (
+    "TorchMLPClassifier",
+    "TorchMLPRegressor",
+    "KerasMLPClassifier",
+    "KerasMLPRegressor",
+)
+
+_DEEP_MLP_NOTES: dict[str, Effect] = {
+    "hidden_layers": _note(
+        "The shape of the network: one number per hidden layer, in order, for example 64,32 "
+        "is a layer of 64 units followed by one of 32. More or wider layers can learn more "
+        "complex patterns but train slower and overfit more easily."
+    ),
+    "activation": _choice_map(
+        {
+            "relu": "Fast and works well in most cases. The usual default.",
+            "tanh": "Smooth S-shaped output between -1 and 1.",
+            "sigmoid": "Smooth S-shaped output between 0 and 1. Can make deep networks "
+            "learn slowly.",
+            "elu": "Like relu but smooth below zero, which can make training steadier.",
+            "selu": "Keeps the signal well scaled through many layers on its own.",
+        }
+    ),
+    "optimizer": _choice_map(
+        {
+            "adam": "Adapts the step for every weight. A strong default.",
+            "adamw": "Adam with decoupled weight decay, which often generalises a little "
+            "better. Uses a weight_decay of 0.01 unless you set one; at 0 it is the same as adam.",
+            "sgd": "Plain gradient descent. Needs a carefully chosen learning rate.",
+            "rmsprop": "Adapts the step from recent gradients. A solid alternative to adam.",
+        }
+    ),
+    "learning_rate": _e(
+        "Takes bigger steps when updating the weights: trains faster but can become unstable "
+        "or miss the best fit.",
+        "Takes smaller steps: steadier and often more accurate, but needs more epochs.",
+    ),
+    "dropout": _e(
+        "Switches off more units at random while training, which fights overfitting; too high "
+        "and the network cannot learn enough.",
+        "Switches off fewer units, so the network fits the training data more closely and may "
+        "overfit. At 0 nothing is switched off.",
+    ),
+    "weight_decay": _e(
+        "Penalises large weights more, giving a smoother network that overfits less; too high "
+        "underfits.",
+        "Penalises less, so the network fits the training data more closely. At 0 there is no "
+        "penalty. Left empty, adamw uses 0.01 and the other optimizers use 0.",
+    ),
+    "epochs": _e(
+        "Allows more passes over the data, which helps the network finish learning but takes "
+        "longer and can overfit when early stopping is off.",
+        "Stops after fewer passes: faster, but the network may not have finished learning.",
+    ),
+    "early_stopping": _toggle(
+        "Keeps part of the training rows aside and stops once the network stops improving on "
+        "them, keeping the best version. Saves time and limits overfitting.",
+        "Trains on every training row for the full number of epochs.",
+    ),
+    "early_stopping_patience": _e(
+        "Waits longer for an improvement before stopping, which tolerates noisy progress but "
+        "trains longer.",
+        "Stops sooner once progress stalls: faster, but may stop before the best result.",
+    ),
+    "validation_fraction": _e(
+        "Keeps more rows aside to judge when to stop, which makes stopping more reliable but "
+        "leaves fewer rows to learn from.",
+        "Keeps fewer rows aside: more rows to learn from, but the stopping signal is noisier.",
+    ),
+    "device": _note(
+        "Where the network trains: cpu (the default), cuda for a GPU, or auto to use a GPU "
+        "when one is available."
+    ),
+}
+
+_CLASS_OVERRIDES.update(
+    {(cls, name): note for cls in _DEEP_MLP_CLASSES for name, note in _DEEP_MLP_NOTES.items()}
+)
+_CONDITIONS.update(
+    {
+        (cls, name): "early_stopping is on"
+        for cls in _DEEP_MLP_CLASSES
+        for name in ("early_stopping_patience", "validation_fraction")
+    }
+)
+
+
 def effect_for(
     name: str, family: str | None = None, class_name: str | None = None
 ) -> Effect | None:

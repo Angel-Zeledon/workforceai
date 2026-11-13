@@ -22,6 +22,18 @@ members = [
 pycaret = { workspace = true }
 pycaret-server = { workspace = true }
 pycaret-monitor = { workspace = true }
+# CPU-only torch for this repo's own environment and CI. PyPI's default `torch`
+# wheel is CPU-only on Windows/macOS but CUDA-bundled on Linux (~2.5 GB of
+# `nvidia-*` transitive packages). Pinning the index here keeps `uv sync
+# --extra deep` the same size on every platform. Package *metadata* cannot
+# express an index, so `pip` users get the instructions in
+# packages/engine/pyproject.toml's `deep-torch` comment instead.
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 # --- shared tooling defaults -------------------------------------------------
 #
