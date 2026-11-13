@@ -47,10 +47,17 @@ function cached<T extends Intl.NumberFormat | Intl.DateTimeFormat | Intl.Relativ
 
 export type DateInput = string | number | Date | null | undefined;
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 function toDate(v: DateInput): Date | null {
   if (v === null || v === undefined || v === '') return null;
   const d = v instanceof Date ? v : new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Date-only strings (`YYYY-MM-DD`) parse as UTC midnight; format them in UTC so they never shift a day. */
+function isDateOnly(v: DateInput): boolean {
+  return typeof v === 'string' && DATE_ONLY.test(v);
 }
 
 const DATE_STYLES = {
@@ -73,7 +80,8 @@ export function formatDate(
 ): string {
   const d = toDate(value);
   if (!d) return EMPTY_VALUE;
-  const opts = typeof style === 'string' ? DATE_STYLES[style] : style;
+  const base = typeof style === 'string' ? DATE_STYLES[style] : style;
+  const opts: Intl.DateTimeFormatOptions = isDateOnly(value) ? { ...base, timeZone: 'UTC' } : base;
   return cached('dt', opts, (l) => new Intl.DateTimeFormat(l, opts)).format(d);
 }
 
@@ -120,7 +128,7 @@ export function formatInteger(value: number | null | undefined): string {
   return formatNumber(value, { maximumFractionDigits: 0 });
 }
 
-/** Metric-style number with at most `digits` decimals (default 4). */
+/** Metric-style number with at most `digits` decimals (default 4). Drops trailing zeros: NOT a `toFixed` replacement — use `formatFixed`. */
 export function formatDecimal(value: number | null | undefined, digits = 4): string {
   return formatNumber(value, { maximumFractionDigits: digits });
 }
@@ -133,4 +141,36 @@ export function formatPercent(value: number | null | undefined, digits = 1): str
 /** Compact magnitude: 12_300 -> "12K" / "12 mil". */
 export function formatCompact(value: number | null | undefined): string {
   return formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 });
+}
+
+/** Exactly `digits` decimals with locale marks: the locale-aware `toFixed`. */
+export function formatFixed(value: number | null | undefined, digits = 2): string {
+  return formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+
+/** Binary size: 1536 -> "1.5 KB" / "1,5 KB". */
+export function formatBytes(value: number | null | undefined): string {
+  if (!isNum(value) || value < 0) return EMPTY_VALUE;
+  let v = value;
+  let i = 0;
+  while (v >= 1024 && i < BYTE_UNITS.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  const digits = i === 0 ? 0 : v < 10 ? 2 : 1;
+  return `${formatFixed(v, digits)} ${BYTE_UNITS[i]}`;
+}
+
+/** Elapsed time from milliseconds: "850 ms", "12.3 s", "4m 05s", "2h 07m". */
+export function formatDuration(ms: number | null | undefined): string {
+  if (!isNum(ms) || ms < 0) return EMPTY_VALUE;
+  if (ms < 1000) return `${formatInteger(Math.round(ms))} ms`;
+  const s = ms / 1000;
+  if (s < 60) return `${formatFixed(s, 1)} s`;
+  const m = Math.floor(s / 60);
+  const rem = Math.round(s - m * 60);
+  if (m < 60) return `${m}m ${String(rem).padStart(2, '0')}s`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }

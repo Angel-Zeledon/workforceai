@@ -5,7 +5,10 @@ import { LANGUAGE_STORAGE_KEY, currentLanguage, i18n, setLanguage } from '@/i18n
 import { en, es, NAMESPACES } from '@/i18n/resources';
 import {
   EMPTY_VALUE,
+  formatBytes,
   formatDate,
+  formatDuration,
+  formatFixed,
   formatInteger,
   formatNumber,
   formatPercent,
@@ -98,6 +101,27 @@ describe('format helpers', () => {
     expect(formatRelativeTime(now - 3 * 60_000, now)).toBe('3 minutes ago');
     await i18n.changeLanguage('es');
     expect(formatRelativeTime(now - 3 * 60_000, now)).toBe('hace 3 minutos');
+  });
+
+  it('date-only strings never shift a day', () => {
+    expect(formatDate('2026-01-15', { year: 'numeric', month: 'short', day: 'numeric' })).toBe('Jan 15, 2026');
+  });
+
+  it('fixed decimals, bytes and durations', async () => {
+    expect(formatFixed(0.5, 3)).toBe('0.500');
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(1536)).toBe('1.50 KB');
+    expect(formatBytes(5 * 1024 * 1024 * 1024)).toBe('5.00 GB');
+    expect(formatDuration(850)).toBe('850 ms');
+    expect(formatDuration(12_340)).toBe('12.3 s');
+    expect(formatDuration(245_000)).toBe('4m 05s');
+    expect(formatDuration(7_620_000)).toBe('2h 07m');
+    await i18n.changeLanguage('es');
+    // es-419 uses a decimal point, es-ES a comma: follow whatever Intl says for the active locale.
+    const dec = new Intl.NumberFormat(intlLocale()).format(1.5).charAt(1);
+    expect(formatFixed(0.5, 3)).toBe(`0${dec}500`);
+    expect(formatBytes(1536)).toBe(`1${dec}50 KB`);
+    expect(formatDuration(12_340)).toBe(`12${dec}3 s`);
   });
 
   it('missing values render as the empty marker', () => {
