@@ -22,6 +22,10 @@ Algorithm:
    least ``MIN_LEVEL_SHARE`` (5%) of the reference, at most ``PSI_BINS`` of
    them; all other levels share one "other" bucket, and bucket shares are
    smoothed (+``LEVEL_SMOOTHING`` per bucket) rather than floored.
+   A categorical feature with no such level (every reference level under 5%)
+   is reported as ``not_monitored`` with ``psi`` ``None`` and is not scored:
+   pooled into one bucket its PSI would be 0 by construction, which reads as
+   "stable" for something that cannot be measured this way.
 4. ``drift_score`` is the mean of the scored features' ``score`` (capped at
    1), bucketed by ``bucket_status``.
 
@@ -37,7 +41,16 @@ from one window inflate PSI whatever the sample size, so a flat
 high-cardinality column (zip codes, SKUs) breached on almost every check.
 Pooled, such a column is one bucket and stays quiet; the price is that a
 shift *among* rare levels (each under 5%) is not detected, only a change in
-how much of the traffic the common levels carry.
+how much of the traffic the common levels carry. A column with no common
+level at all (a flat ID-like column) is therefore not monitored, including a
+collapse of its traffic onto one value; it is reported as ``not_monitored``
+rather than as a PSI of 0.
+
+The training-data fallback reads the training CSV synchronously. Every caller
+runs off the event loop: the ``POST .../drift-check`` route is a plain ``def``
+(FastAPI runs it in its threadpool) and the scheduler calls
+:func:`check_drift` from an APScheduler ``BackgroundScheduler`` thread. Keep
+it that way; an ``async`` caller must wrap it in ``run_in_threadpool``.
 
 Persists one ``DriftReport`` row per check that scored at least one feature.
 A check where every feature is below ``min_samples`` is not stored (it would
@@ -294,6 +307,20 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
             psi = _psi_categorical(b, c) if len(set(b)) <= PSI_BINS else _psi(b, c)
             score = psi
             kind = "psi"
+        elif not _common_levels(base_vals):
+            # Every level is pooled into "other": PSI is 0 by construction and
+            # Cramer's V over hundreds of rare levels is sampling noise.
+            # (Low-cardinality numerics never get here: with at most PSI_BINS
+            # levels one holds at least 10% of the reference.)
+            feature_drift[name] = {
+                "score": 0.0,
+                "kind": "not_monitored",
+                "psi": None,
+                "reason": "no_common_level",
+                "n_reference": n_ref,
+                "n_current": n_cur,
+            }
+            continue
         else:
             score = _chi2_categorical(base_vals, cur_vals)
             psi = _psi_categorical(base_vals, cur_vals)
@@ -311,16 +338,32 @@ def check_drift(db: Session, deployment_id: str, user_id: str | None) -> DriftCh
     if not scores:
         # Nothing was measured: a stored 0.0 / "none" would read as "no drift".
         short = sum(1 for e in feature_drift.values() if e["kind"] == "insufficient_data")
+        unmonitored = sum(1 for e in feature_drift.values() if e["kind"] == "not_monitored")
         _log.info(
-            "drift_check for deployment %s scored no feature (%d below min_samples)",
+            "drift_check for deployment %s scored no feature "
+            "(%d below min_samples, %d not monitored)",
             deployment_id,
             short,
+            unmonitored,
+        )
+        if unmonitored and not short:
+            return DriftCheckResult(
+                None,
+                f"No feature can be scored: {unmonitored} feature(s) have no level with "
+                f"{MIN_LEVEL_SHARE:.0%} of the reference values, so PSI cannot monitor "
+                "them. Nothing was recorded.",
+            )
+        not_monitored = (
+            f" {unmonitored} other feature(s) are not monitored (no level with "
+            f"{MIN_LEVEL_SHARE:.0%} of the reference values)."
+            if unmonitored
+            else ""
         )
         return DriftCheckResult(
             None,
             f"No feature has {cfg.min_samples} values on both sides yet: {short} "
             f"feature(s) below the minimum after {total} logged predictions since this "
-            "model went live. Nothing was recorded.",
+            f"model went live.{not_monitored} Nothing was recorded.",
         )
 
     drift_score = round(sum(scores) / len(scores), 4)
@@ -586,6 +629,21 @@ def _bucketize(values: list[float], edges: list[float]) -> list[int]:
 _OTHER_LEVEL = object()
 
 
+def _common_levels(baseline: list[Any]) -> set[str]:
+    """Reference levels that get their own frequency-PSI bucket.
+
+    At most ``PSI_BINS`` levels, each holding at least ``MIN_LEVEL_SHARE`` of
+    ``baseline``. Empty means every level is pooled into "other", so a
+    frequency PSI cannot see any change in the column.
+    """
+    base_all = Counter(str(v) for v in baseline)
+    base_n = sum(base_all.values())
+    if not base_n:
+        return set()
+    ranked = sorted(base_all.items(), key=lambda kv: (-kv[1], kv[0]))
+    return {level for level, n in ranked[:PSI_BINS] if n / base_n >= MIN_LEVEL_SHARE}
+
+
 def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
     """PSI over category frequencies, with rare levels pooled and smoothing.
 
@@ -600,14 +658,13 @@ def _psi_categorical(baseline: list[Any], current: list[Any]) -> float:
     window, and a floored empty bucket alone adds ~0.05 PSI, so per-level
     buckets alert on every check with no drift. Pooling keeps such a column in
     one bucket (no false alarm), while a level that becomes or stops being
-    common still moves its own bucket or "other".
+    common still moves its own bucket or "other" (when the column has at
+    least one level above 5%; with none there is one bucket and the result
+    is 0, see :func:`_common_levels`).
     """
-    base_all = Counter(str(v) for v in baseline)
-    base_n = sum(base_all.values())
-    if not base_n or not current:
+    if not baseline or not current:
         return 0.0
-    ranked = sorted(base_all.items(), key=lambda kv: (-kv[1], kv[0]))
-    keep = {level for level, n in ranked[:PSI_BINS] if n / base_n >= MIN_LEVEL_SHARE}
+    keep = _common_levels(baseline)
 
     def bucket(value: Any) -> Any:
         level = str(value)

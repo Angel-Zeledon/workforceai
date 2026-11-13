@@ -958,13 +958,22 @@ export interface PatchRoleRequest {
 
 export type DriftStatus = 'none' | 'mild' | 'moderate' | 'severe';
 
-export type DriftKind = 'psi' | 'ks' | 'chi2' | 'missing_rate' | 'insufficient_data';
+export type DriftKind =
+  | 'psi'
+  | 'ks'
+  | 'chi2'
+  | 'missing_rate'
+  | 'insufficient_data'
+  /** No category holds 5% of the reference: a frequency PSI cannot see it. */
+  | 'not_monitored';
 
 export interface FeatureDriftEntry {
   score: number;
   kind: DriftKind;
-  /** Uncapped PSI; null when the feature had too few samples to score. */
+  /** Uncapped PSI; null when the feature was not scored (too few samples, or not monitored). */
   psi?: number | null;
+  /** Why a `not_monitored` feature is not scored. */
+  reason?: string;
   n_reference?: number;
   n_current?: number;
 }
@@ -1031,7 +1040,13 @@ export interface DriftSettings {
   last_status: string | null;
   last_error: string | null;
   latest_report_at: string | null;
-  features: { name: string; psi: number | null; insufficient: boolean }[];
+  features: {
+    name: string;
+    psi: number | null;
+    insufficient: boolean;
+    /** No category holds 5% of the reference, so PSI cannot monitor it. */
+    not_monitored?: boolean;
+  }[];
 }
 
 export interface DriftSettingsUpdate {

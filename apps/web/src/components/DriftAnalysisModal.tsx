@@ -117,9 +117,15 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
                     <td className="py-1 font-mono text-ink-900">{name}</td>
                     <td className="py-1 font-mono text-ink-500">{entry.kind}</td>
                     <td className="py-1 text-right font-mono">
-                      {entry.kind === 'insufficient_data'
-                        ? t('analysis.notScored')
-                        : formatFixed(entry.score, 3)}
+                      {entry.kind === 'insufficient_data' ? (
+                        t('analysis.notScored')
+                      ) : entry.kind === 'not_monitored' ? (
+                        <span title={t('analysis.notMonitoredHint')}>
+                          {t('analysis.notMonitored')}
+                        </span>
+                      ) : (
+                        formatFixed(entry.score, 3)
+                      )}
                     </td>
                   </tr>
                 ))}

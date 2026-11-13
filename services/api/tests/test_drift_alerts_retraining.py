@@ -714,14 +714,73 @@ def test_flat_high_cardinality_categoricals_stay_quiet_but_a_real_shift_alerts(c
         _log_rows(ws, dep, batch(zipf))
         body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
         fd = body["report"]["feature_drift_json"]
-        assert max(fd[f]["psi"] for f in ("zip", "sku", "channel")) < 0.16, fd
+        assert fd["channel"]["psi"] < 0.16, fd
+        # No zip/sku level holds 5% of the reference: not monitored, not "0.000".
+        for f in ("zip", "sku"):
+            assert fd[f]["kind"] == "not_monitored" and fd[f]["psi"] is None, fd
         assert body["alert"] is None
     assert fired == []
+    settings = client.get(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok)).json()
+    features = {f["name"]: f for f in settings["features"]}
+    assert features["zip"]["not_monitored"] and features["zip"]["psi"] is None
+    assert not features["channel"]["not_monitored"]
 
     _log_rows(ws, dep, batch(list(reversed(zipf))))  # the channel mix really shifts
     body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
     assert [b["feature"] for b in body["alert"]["breached_features"]] == ["channel"]
     assert [e for e, _ in fired] == ["drift.alert"]
+
+
+def test_column_without_a_common_level_is_not_monitored_even_when_it_collapses(client, fired):
+    """N3-3: a flat ID-like column would score PSI 0.000 ("stable") by construction."""
+    import random
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=200, reference_rows=200, window_rows=200)
+    rng = random.Random(11)
+    ids = [f"U{i:04d}" for i in range(1000)]
+    _log_rows(ws, dep, [{"user": rng.choice(ids), "x": rng.random()} for _ in range(200)])
+    # All traffic collapses onto one id: invisible to a pooled frequency PSI.
+    _log_rows(ws, dep, [{"user": "U0001", "x": rng.random()} for _ in range(200)])
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    fd = body["report"]["feature_drift_json"]
+    assert fd["user"] == {
+        "score": 0.0,
+        "kind": "not_monitored",
+        "psi": None,
+        "reason": "no_common_level",
+        "n_reference": 200,
+        "n_current": 200,
+    }
+    # Only the scored feature counts towards the report score.
+    assert body["report"]["drift_score"] == fd["x"]["score"]
+    assert body["alert"] is None and fired == []
+
+
+def test_check_with_only_unmonitorable_features_is_not_stored(client, fired):
+    import random
+
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, min_samples=200, reference_rows=200, window_rows=200)
+    rng = random.Random(12)
+    ids = [f"U{i:04d}" for i in range(1000)]
+    _log_rows(ws, dep, [{"user": rng.choice(ids)} for _ in range(400)])
+    body = client.post(f"/api/v1/deployments/{dep}/drift-check", headers=_auth(tok)).json()
+    assert body["report"] is None
+    assert "1 feature(s) have no level with 5% of the reference" in body["message"]
+
+
+def test_drift_check_route_runs_off_the_event_loop():
+    """The training fallback reads a CSV synchronously; callers must stay threaded."""
+    import inspect
+
+    from pycaret_server.api.drift_alerts import check_drift_now
+    from pycaret_server.drift_monitor import check_drift
+
+    assert not inspect.iscoroutinefunction(check_drift_now)
+    assert not inspect.iscoroutinefunction(check_drift)
 
 
 def test_categorical_psi_pools_rare_levels_and_keeps_two_level_behaviour():
@@ -1306,9 +1365,21 @@ def test_metric_direction_comes_from_the_engine_with_fallback():
     assert higher_is_better("MedAE", "regression") is False
     assert higher_is_better("SMAPE", "time_series") is False
     assert higher_is_better("MASE", None) is False
-    # The engine's container claims greater_is_better; it is an error score.
+    # Lower is better, in the engine container and in the server fallback.
     assert higher_is_better("Davies-Bouldin", "clustering") is False
+    assert higher_is_better("Davies-Bouldin", None) is False
     assert higher_is_better("Silhouette", "clustering") is True
+
+
+def test_known_lower_is_better_fallback_agrees_with_the_engine():
+    """The server fallback may only fill gaps, never contradict the engine."""
+    from pycaret_server.retraining import KNOWN_LOWER_IS_BETTER, engine_metric_directions
+
+    for task in ("classification", "regression", "clustering", "anomaly", "time_series"):
+        for name, greater in engine_metric_directions(task).items():
+            if name.lower() in KNOWN_LOWER_IS_BETTER:
+                assert greater is False, (task, name)
+    assert engine_metric_directions("clustering")["Davies-Bouldin"] is False
 
 
 def test_retrain_medae_worse_candidate_is_kept(client, fake_dispatch):

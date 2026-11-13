@@ -174,6 +174,7 @@ function ThresholdsCard({
       )
     : t('alerts.noRunYet');
   const insufficient = settings.features.filter((f) => f.insufficient).length;
+  const notMonitored = settings.features.filter((f) => f.not_monitored).length;
 
   return (
     <Card
@@ -359,6 +360,7 @@ function ThresholdsCard({
                 })
               : t('alerts.scoring', { min: settings.min_rows, logged: settings.logs_since_live })}
             {insufficient > 0 ? ` ${t('alerts.insufficient', { count: insufficient })}` : ''}
+            {notMonitored > 0 ? ` ${t('alerts.notMonitored', { count: notMonitored })}` : ''}
           </span>
           <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
             {check.isPending ? t('alerts.checking') : t('alerts.checkNow')}

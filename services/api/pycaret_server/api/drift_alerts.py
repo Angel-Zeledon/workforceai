@@ -158,6 +158,9 @@ def _settings_payload(db: Session, dep: Deployment, sched: ScheduledJob | None) 
                     "psi": feature_psi(entry),
                     "insufficient": isinstance(entry, dict)
                     and entry.get("kind") == "insufficient_data",
+                    # No level holds 5% of the reference: PSI cannot see it.
+                    "not_monitored": isinstance(entry, dict)
+                    and entry.get("kind") == "not_monitored",
                 }
             )
     schedule = dict(sched.schedule or {}) if sched else {}
