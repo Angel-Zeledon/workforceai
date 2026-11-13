@@ -775,6 +775,41 @@ export interface Deployment {
   created_by: string;
 }
 
+// ──────────────────────────────────────────────────────────── batch predictions
+
+export type BatchJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** Set by the server when the uploaded file does not match the model's columns. */
+export interface BatchJobErrorDetails {
+  missing_columns?: string[];
+  extra_columns?: string[];
+  expected_columns?: string[];
+}
+
+/** One file-based batch prediction (`/batch-jobs/{id}`). */
+export interface BatchJob {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  job_id: string | null;
+  status: BatchJobStatus;
+  input_format: 'csv' | 'excel' | 'parquet';
+  input_filename: string | null;
+  input_bytes: number | null;
+  output_filename: string | null;
+  n_rows: number | null;
+  options: { ignore_extra_columns?: boolean };
+  error: string | null;
+  error_details: BatchJobErrorDetails | null;
+  warnings: string[];
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  created_by: string | null;
+  /** Relative API path of the result file; set once the job succeeded. */
+  download_url: string | null;
+}
+
 // ──────────────────────────────────────────────────────────── WebSocket payload
 
 /** Event as delivered over the WebSocket (matches engine Event.to_dict()). */
