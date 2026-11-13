@@ -9,11 +9,14 @@
  */
 
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/state/auth';
+import { formatInteger } from '@/i18n/format';
 
 const API_BASE = '/api/v1';
 
 export function BackupRestoreCard() {
+  const { t } = useTranslation('admin');
   const accessToken = useAuthStore((s) => s.accessToken);
   const [busy, setBusy] = useState<'idle' | 'backing-up' | 'restoring'>('idle');
   const [message, setMessage] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export function BackupRestoreCard() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setMessage('Backup downloaded.');
+      setMessage(t('backupRestore.downloaded'));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -49,11 +52,7 @@ export function BackupRestoreCard() {
   }
 
   async function restoreBackup(file: File) {
-    if (
-      !confirm(
-        `Restore from "${file.name}"?\n\nThis WIPES the current database + artifact dir and replaces them.`,
-      )
-    ) {
+    if (!confirm(t('backupRestore.restoreConfirm', { name: file.name }))) {
       return;
     }
     setBusy('restoring');
@@ -77,7 +76,10 @@ export function BackupRestoreCard() {
         0,
       );
       setMessage(
-        `Restored ${total} rows across ${Object.keys(result.restored_rows ?? {}).length} tables. Reload to refresh the UI state.`,
+        t('backupRestore.restored', {
+          count: total,
+          tables: formatInteger(Object.keys(result.restored_rows ?? {}).length),
+        }),
       );
     } catch (e) {
       setError((e as Error).message);
@@ -89,21 +91,18 @@ export function BackupRestoreCard() {
 
   return (
     <section className="card">
-      <h2 className="h-section mb-2">Backup &amp; restore</h2>
-      <p className="text-sm text-ink-500 mb-4">
-        Tarball includes the entire database + every artifact under the
-        configured artifact directory. Sessions are not backed up.
-      </p>
+      <h2 className="h-section mb-2">{t('backupRestore.title')}</h2>
+      <p className="text-sm text-ink-500 mb-4">{t('backupRestore.body')}</p>
       <div className="flex flex-wrap gap-2">
         <button
           className="btn-secondary"
           disabled={busy !== 'idle'}
           onClick={downloadBackup}
         >
-          {busy === 'backing-up' ? 'Building…' : 'Download backup (.tar.gz)'}
+          {busy === 'backing-up' ? t('backupRestore.building') : t('backupRestore.download')}
         </button>
         <label className="btn-secondary cursor-pointer">
-          {busy === 'restoring' ? 'Restoring…' : 'Restore from file…'}
+          {busy === 'restoring' ? t('backupRestore.restoring') : t('backupRestore.restore')}
           <input
             ref={fileRef}
             type="file"

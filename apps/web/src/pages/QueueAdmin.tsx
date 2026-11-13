@@ -8,24 +8,21 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { queueAdminApi } from '@/api/endpoints';
 import { PageHeader } from '@/components/ui/PageHeader';
-
-function ageSeconds(iso: string | null): number | null {
-  if (!iso) return null;
-  return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-}
+import { EMPTY_VALUE, formatInteger, formatRelativeTime } from '@/i18n/format';
 
 function ageLabel(iso: string | null): string {
-  const s = ageSeconds(iso);
-  if (s === null) return '—';
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  return `${Math.round(s / 3600)}h ago`;
+  if (!iso) return EMPTY_VALUE;
+  // Clamp future timestamps (clock skew) to "now", as the old label did.
+  const ts = Math.min(Date.now(), new Date(iso).getTime());
+  return formatRelativeTime(ts);
 }
 
 export function QueueAdmin() {
+  const { t } = useTranslation('admin');
   const queues = useQuery({
     queryKey: ['admin', 'queues'],
     queryFn: queueAdminApi.queues,
@@ -45,28 +42,28 @@ export function QueueAdmin() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Queues & workers"
-        subtitle="Per-class queue depth and active worker locks. Auto-refreshes every 5s."
+        title={t('queueAdmin.title')}
+        subtitle={t('queueAdmin.subtitle')}
         breadcrumb={<BackButton />}
       />
 
       <section>
-        <h2 className="h-section mb-3">System capabilities</h2>
+        <h2 className="h-section mb-3">{t('queueAdmin.systemTitle')}</h2>
         {system.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {system.data && (
           <div className="card grid gap-3 md:grid-cols-3 text-sm">
             <div>
-              <div className="muted small">Runs backend</div>
+              <div className="muted small">{t('queueAdmin.runsBackend')}</div>
               <div className="font-mono mt-0.5">{system.data.runs_backend}</div>
               {system.data.runs_backend === 'redis' && (
                 <div className="mt-1 text-xs">
-                  Redis{' '}
+                  {t('queueAdmin.redis')}{' '}
                   {system.data.redis.healthy ? (
-                    <span className="pill-success">healthy</span>
+                    <span className="pill-success">{t('queueAdmin.healthy')}</span>
                   ) : (
-                    <span className="pill-danger">unreachable</span>
+                    <span className="pill-danger">{t('queueAdmin.unreachable')}</span>
                   )}
                   {system.data.redis.error && (
                     <span className="ml-2 text-danger-600">
@@ -77,25 +74,28 @@ export function QueueAdmin() {
               )}
             </div>
             <div>
-              <div className="muted small">GPU</div>
+              <div className="muted small">{t('queueAdmin.gpu')}</div>
               {system.data.gpu.available ? (
                 <>
                   <div className="font-mono mt-0.5">
-                    {system.data.gpu.count}× device
-                    {system.data.gpu.count === 1 ? '' : 's'}
+                    {t('queueAdmin.gpuDevices', { count: system.data.gpu.count })}
                   </div>
                   <div className="text-xs mt-1 text-ink-500 truncate">
                     {system.data.gpu.devices.join(', ')}
                   </div>
                   <div className="text-xs mt-1 muted">
-                    detected via{' '}
-                    <code className="font-mono">{system.data.gpu.source}</code>
+                    <Trans
+                      t={t}
+                      i18nKey="queueAdmin.gpuDetectedVia"
+                      values={{ source: system.data.gpu.source }}
+                      components={{ code: <code className="font-mono" /> }}
+                    />
                   </div>
                 </>
               ) : (
                 <>
                   <div className="font-mono mt-0.5 text-ink-500">
-                    none detected
+                    {t('queueAdmin.gpuNone')}
                   </div>
                   {system.data.gpu.error && (
                     <div className="text-xs mt-1 text-ink-500">
@@ -106,7 +106,7 @@ export function QueueAdmin() {
               )}
             </div>
             <div>
-              <div className="muted small">Worker queues (env)</div>
+              <div className="muted small">{t('queueAdmin.workerQueues')}</div>
               <div className="flex flex-wrap gap-1 mt-0.5">
                 {system.data.worker_queues.map((q) => (
                   <span
@@ -118,7 +118,7 @@ export function QueueAdmin() {
                     }
                     title={
                       q === 'gpu' && !system.data?.gpu.available
-                        ? 'No GPU available — gpu queue jobs will be released'
+                        ? t('queueAdmin.gpuQueueWarning')
                         : undefined
                     }
                   >
@@ -132,9 +132,9 @@ export function QueueAdmin() {
       </section>
 
       <section>
-        <h2 className="h-section mb-3">Queues</h2>
+        <h2 className="h-section mb-3">{t('queueAdmin.queuesTitle')}</h2>
         {queues.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {queues.error && (
           <div className="card text-sm text-danger-600">
@@ -143,8 +143,7 @@ export function QueueAdmin() {
         )}
         {queues.data && queues.data.queues.length === 0 && (
           <div className="card text-sm text-ink-500">
-            No queues have seen traffic yet. Submit a run to populate the
-            default queue.
+            {t('queueAdmin.queuesEmpty')}
           </div>
         )}
         {queues.data && queues.data.queues.length > 0 && (
@@ -152,15 +151,15 @@ export function QueueAdmin() {
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Queue</th>
-                  <th className="px-4 py-2 text-right font-medium">Queued</th>
-                  <th className="px-4 py-2 text-right font-medium">Running</th>
-                  <th className="px-4 py-2 text-right font-medium">Failed</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('queueAdmin.colQueue')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colQueued')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colRunning')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('queueAdmin.colFailed')}</th>
                   <th className="px-4 py-2 text-right font-medium">
-                    Succeeded
+                    {t('queueAdmin.colSucceeded')}
                   </th>
                   <th className="px-4 py-2 text-right font-medium">
-                    Throughput / hr
+                    {t('queueAdmin.colThroughput')}
                   </th>
                 </tr>
               </thead>
@@ -173,26 +172,26 @@ export function QueueAdmin() {
                     <td className="px-4 py-2 font-medium">{q.name}</td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {q.queued > 0 ? (
-                        <span className="pill-accent">{q.queued}</span>
+                        <span className="pill-accent">{formatInteger(q.queued)}</span>
                       ) : (
-                        q.queued
+                        formatInteger(q.queued)
                       )}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {q.running}
+                      {formatInteger(q.running)}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {q.failed > 0 ? (
-                        <span className="text-danger-600">{q.failed}</span>
+                        <span className="text-danger-600">{formatInteger(q.failed)}</span>
                       ) : (
-                        q.failed
+                        formatInteger(q.failed)
                       )}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {q.succeeded}
+                      {formatInteger(q.succeeded)}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {q.recent_throughput_1h}
+                      {formatInteger(q.recent_throughput_1h)}
                     </td>
                   </tr>
                 ))}
@@ -203,18 +202,17 @@ export function QueueAdmin() {
       </section>
 
       <section>
-        <h2 className="h-section mb-3">Active workers</h2>
+        <h2 className="h-section mb-3">{t('queueAdmin.workersTitle')}</h2>
         {workers.isLoading && (
-          <div className="card text-sm text-ink-500">Loading…</div>
+          <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {workers.data && workers.data.workers.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
             <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-              No workers currently holding a lock
+              {t('queueAdmin.workersEmptyTitle')}
             </p>
             <p className="mt-1 text-xs text-ink-500">
-              Workers only appear here while they're processing a job.
-              Start one with <code>pycaret-server worker</code>.
+              <Trans t={t} i18nKey="queueAdmin.workersEmptyBody" components={{ code: <code /> }} />
             </p>
           </div>
         )}
@@ -223,12 +221,12 @@ export function QueueAdmin() {
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Worker</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('queueAdmin.colWorker')}</th>
                   <th className="px-4 py-2 text-right font-medium">
-                    In flight
+                    {t('queueAdmin.colInFlight')}
                   </th>
                   <th className="px-4 py-2 text-left font-medium">
-                    Last lock
+                    {t('queueAdmin.colLastLock')}
                   </th>
                 </tr>
               </thead>
@@ -242,7 +240,7 @@ export function QueueAdmin() {
                       {w.worker_id}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {w.running_jobs}
+                      {formatInteger(w.running_jobs)}
                     </td>
                     <td className="px-4 py-2 text-xs text-ink-500">
                       {ageLabel(w.last_lock_at)}
