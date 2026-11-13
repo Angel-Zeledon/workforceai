@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { gitApi, projectsApi, secretsApi } from '@/api/endpoints';
@@ -16,6 +17,7 @@ import type { GitProvider, GitRepository, PublishResult } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime } from '@/i18n/format';
 
 const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'github', label: 'GitHub' },
@@ -27,6 +29,7 @@ const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
 export function GitRepositories() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
   const [createOpen, setCreateOpen] = useState(false);
   const [lastPublish, setLastPublish] = useState<PublishResult | null>(null);
 
@@ -61,11 +64,11 @@ export function GitRepositories() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Git repositories"
-        subtitle="Project to Git repo sync. Publishes experiments, trials and runs as YAML manifests (artifact URIs only)."
+        title={t('gitRepositories.title')}
+        subtitle={t('gitRepositories.subtitle')}
         actions={
           <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            Link repository
+            {t('gitRepositories.linkButton')}
           </button>
         }
         breadcrumb={<BackButton />}
@@ -81,25 +84,29 @@ export function GitRepositories() {
         >
           {lastPublish.ok ? (
             <p>
-              Published to <code>{lastPublish.sha?.slice(0, 12)}…</code>
+              <Trans
+                t={t}
+                i18nKey="gitRepositories.publishedTo"
+                values={{ sha: lastPublish.sha?.slice(0, 12) ?? '' }}
+                components={{ sha: <code /> }}
+              />
             </p>
           ) : (
             <p className="text-danger-600">
-              Publish failed: {lastPublish.error}
+              {t('gitRepositories.publishFailed', { error: lastPublish.error })}
             </p>
           )}
         </div>
       )}
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No repositories linked</h3>
+          <h3 className="text-base font-semibold">{t('gitRepositories.emptyTitle')}</h3>
           <p className="mt-1 text-sm text-ink-500">
-            Add a GitHub / GitLab / Gitea / Bitbucket repo and assign
-            it to a project to enable manifest sync.
+            {t('gitRepositories.emptyBody')}
           </p>
         </div>
       )}
@@ -114,7 +121,7 @@ export function GitRepositories() {
                 publish.mutate(r.id);
               }}
               onDelete={() => {
-                if (confirm(`Unlink "${r.url}"?`)) {
+                if (confirm(t('gitRepositories.unlinkConfirm', { url: r.url }))) {
                   remove.mutate(r.id);
                 }
               }}
@@ -157,36 +164,46 @@ function RepoRow({
   publishing: boolean;
   patching: boolean;
 }) {
+  const { t } = useTranslation('automation');
   return (
     <li className="card flex items-start gap-4">
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium truncate">{repo.url}</span>
           <span className="pill-neutral">{repo.provider}</span>
-          {!repo.enabled && <span className="pill-neutral">disabled</span>}
+          {!repo.enabled && <span className="pill-neutral">{t('gitRepositories.disabled')}</span>}
           {repo.auto_publish && (
             <span className="pill bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300">
-              auto-publish
+              {t('gitRepositories.autoPublishPill')}
             </span>
           )}
           {repo.last_push_status === 'ok' && (
-            <span className="pill-success">last ok</span>
+            <span className="pill-success">{t('gitRepositories.lastOk')}</span>
           )}
           {repo.last_push_status === 'error' && (
             <span className="pill bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-              last error
+              {t('gitRepositories.lastError')}
             </span>
           )}
         </div>
         <p className="text-xs text-ink-500 mt-1">
-          branch <code>{repo.default_branch}</code>
-          {repo.path_prefix ? ` · prefix ${repo.path_prefix}` : ''}
-          {repo.project_id ? ` · project ${repo.project_id.slice(0, 8)}…` : ''}
+          <Trans
+            t={t}
+            i18nKey="gitRepositories.branch"
+            values={{ branch: repo.default_branch }}
+            components={{ code: <code /> }}
+          />
+          {repo.path_prefix ? t('gitRepositories.prefix', { prefix: repo.path_prefix }) : ''}
+          {repo.project_id ? t('gitRepositories.project', { id: repo.project_id.slice(0, 8) }) : ''}
         </p>
         {repo.last_push_at && (
           <p className="text-xs text-ink-500 mt-1">
-            last pushed {new Date(repo.last_push_at).toLocaleString()}
-            {repo.last_push_sha ? ` (${repo.last_push_sha.slice(0, 12)}…)` : ''}
+            {repo.last_push_sha
+              ? t('gitRepositories.lastPushedSha', {
+                  when: formatDateTime(repo.last_push_at),
+                  sha: repo.last_push_sha.slice(0, 12),
+                })
+              : t('gitRepositories.lastPushed', { when: formatDateTime(repo.last_push_at) })}
           </p>
         )}
         {repo.last_push_error && (
@@ -199,9 +216,9 @@ function RepoRow({
             disabled={patching || !repo.project_id || !repo.enabled}
             onChange={(e) => onToggleAutoPublish(e.target.checked)}
           />
-          Auto-publish on every Run completion
+          {t('gitRepositories.autoPublishLabel')}
           {!repo.project_id && (
-            <span className="text-ink-400">(needs a project link)</span>
+            <span className="text-ink-400">{t('gitRepositories.needsProject')}</span>
           )}
         </label>
       </div>
@@ -213,20 +230,20 @@ function RepoRow({
           disabled={publishing || !repo.project_id || !repo.enabled}
           title={
             !repo.project_id
-              ? 'Bind the repo to a project before publishing'
+              ? t('gitRepositories.publishNeedsProject')
               : !repo.enabled
-                ? 'Repo is disabled'
-                : 'Publish now'
+                ? t('gitRepositories.publishDisabled')
+                : t('gitRepositories.publishNow')
           }
         >
-          {publishing ? 'Publishing…' : 'Publish'}
+          {publishing ? t('gitRepositories.publishing') : t('gitRepositories.publish')}
         </button>
         <button
           type="button"
           className="text-xs text-danger-600 hover:underline"
           onClick={onDelete}
         >
-          Unlink
+          {t('gitRepositories.unlink')}
         </button>
       </div>
     </li>
@@ -244,6 +261,7 @@ function NewRepoDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation('automation');
   const [provider, setProvider] = useState<GitProvider>('github');
   const [url, setUrl] = useState('');
   const [defaultBranch, setDefaultBranch] = useState('main');
@@ -285,10 +303,10 @@ function NewRepoDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} title="Link Git repository" size="md">
+    <Dialog open={open} onClose={onClose} title={t('gitRepositories.dialogTitle')} size="md">
       <div className="space-y-3">
         <label className="field">
-          <span className="muted small">Provider</span>
+          <span className="muted small">{t('gitRepositories.providerLabel')}</span>
           <select
             className="input w-full"
             value={provider}
@@ -302,18 +320,18 @@ function NewRepoDialog({
           </select>
         </label>
         <label className="field">
-          <span className="muted small">Clone URL</span>
+          <span className="muted small">{t('gitRepositories.urlLabel')}</span>
           <input
             className="input w-full"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://github.com/owner/repo.git"
+            placeholder={t('gitRepositories.urlPlaceholder')}
             autoFocus
           />
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="field">
-            <span className="muted small">Default branch</span>
+            <span className="muted small">{t('gitRepositories.branchLabel')}</span>
             <input
               className="input w-full"
               value={defaultBranch}
@@ -321,23 +339,23 @@ function NewRepoDialog({
             />
           </label>
           <label className="field">
-            <span className="muted small">Path prefix (optional)</span>
+            <span className="muted small">{t('gitRepositories.prefixLabel')}</span>
             <input
               className="input w-full"
               value={pathPrefix}
               onChange={(e) => setPathPrefix(e.target.value)}
-              placeholder="pycaret/"
+              placeholder={t('gitRepositories.prefixPlaceholder')}
             />
           </label>
         </div>
         <label className="field">
-          <span className="muted small">Project</span>
+          <span className="muted small">{t('gitRepositories.projectLabel')}</span>
           <select
             className="input w-full"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
           >
-            <option value="">(none — publish via API only)</option>
+            <option value="">{t('gitRepositories.projectNone')}</option>
             {(projects.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -346,13 +364,13 @@ function NewRepoDialog({
           </select>
         </label>
         <label className="field">
-          <span className="muted small">PAT secret</span>
+          <span className="muted small">{t('gitRepositories.secretLabel')}</span>
           <select
             className="input w-full"
             value={secretId}
             onChange={(e) => setSecretId(e.target.value)}
           >
-            <option value="">(public repo — no PAT)</option>
+            <option value="">{t('gitRepositories.secretNone')}</option>
             {(secrets.data ?? [])
               .filter((s) => s.kind === 'git_pat' || s.kind === 'opaque')
               .map((s) => (
@@ -369,10 +387,10 @@ function NewRepoDialog({
             disabled={!projectId}
             onChange={(e) => setAutoPublish(e.target.checked)}
           />
-          Auto-publish on every Run completion
+          {t('gitRepositories.autoPublishLabel')}
           {!projectId && (
             <span className="text-xs text-ink-400">
-              (select a project above to enable)
+              {t('gitRepositories.selectProjectHint')}
             </span>
           )}
         </label>
@@ -383,7 +401,7 @@ function NewRepoDialog({
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="button"
@@ -391,7 +409,7 @@ function NewRepoDialog({
             disabled={!url.trim() || save.isPending}
             onClick={() => save.mutate()}
           >
-            {save.isPending ? 'Saving…' : 'Link'}
+            {save.isPending ? t('gitRepositories.submitting') : t('gitRepositories.submit')}
           </button>
         </div>
       </div>

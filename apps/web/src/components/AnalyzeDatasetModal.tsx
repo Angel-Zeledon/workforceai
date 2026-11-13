@@ -15,9 +15,11 @@
  */
 
 import { useMutation } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useEffect } from 'react';
+import { formatInteger } from '@/i18n/format';
 
 export interface AnalyzeDatasetModalProps {
   workspaceId: string;
@@ -36,6 +38,7 @@ export function AnalyzeDatasetModal({
   open,
   onClose,
 }: AnalyzeDatasetModalProps) {
+  const { t } = useTranslation('data');
   const analyze = useMutation({
     mutationFn: () =>
       llmApi.analyzeDataset({
@@ -75,19 +78,23 @@ export function AnalyzeDatasetModal({
       >
         <header className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-sm font-medium text-ink-900">AI dataset consultant</h2>
+            <h2 className="text-sm font-medium text-ink-900">{t('analyze.title')}</h2>
             <p className="hint mt-1">
-              Analyzing{' '}
-              <code className="font-mono text-ink-900">{dataSourceName}</code>
+              <Trans
+                t={t}
+                i18nKey="analyze.analyzing"
+                values={{ name: dataSourceName }}
+                components={{ code: <code className="font-mono text-ink-900" data-i18n-ignore /> }}
+              />
             </p>
           </div>
-          <button onClick={onClose} className="btn-ghost text-xs" aria-label="Close">
+          <button onClick={onClose} className="btn-ghost text-xs" aria-label={t('actions.close', { ns: 'common' })}>
             ✕
           </button>
         </header>
 
         {analyze.isPending && (
-          <p className="hint">Consulting the LLM… this usually takes a few seconds.</p>
+          <p className="hint">{t('analyze.pending')}</p>
         )}
         {analyze.error && <p className="error">{errorMessage(analyze.error)}</p>}
 
@@ -96,18 +103,18 @@ export function AnalyzeDatasetModal({
             {advice.suggested_action && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Suggested action
+                  {t('analyze.suggestedAction')}
                 </h3>
-                <p className="text-ink-900">{advice.suggested_action}</p>
+                <p className="text-ink-900" data-i18n-ignore>{advice.suggested_action}</p>
               </section>
             )}
 
             {advice.reasoning_summary && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Reasoning
+                  {t('analyze.reasoning')}
                 </h3>
-                <p className="text-sm text-ink-600 whitespace-pre-wrap">
+                <p className="text-sm text-ink-600 whitespace-pre-wrap" data-i18n-ignore>
                   {advice.reasoning_summary}
                 </p>
               </section>
@@ -116,9 +123,9 @@ export function AnalyzeDatasetModal({
             {advice.risk_flags.length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Risk flags
+                  {t('analyze.riskFlags')}
                 </h3>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1" data-i18n-ignore>
                   {advice.risk_flags.map((r) => (
                     <span
                       key={r}
@@ -133,22 +140,26 @@ export function AnalyzeDatasetModal({
 
             <section>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Suggested config
+                {t('analyze.suggestedConfig')}
               </h3>
-              <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
+              <pre
+                className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto"
+                data-i18n-ignore
+              >
                 {JSON.stringify(advice.suggested_config_json, null, 2)}
               </pre>
               <p className="hint mt-2">
-                Advisory only. Copy values you like into the New Experiment wizard — a
-                one-click apply button lands once `RunConfig` is a first-class shape
-                (ROADMAP MVP-1 exit).
+                {t('analyze.advisory')}
               </p>
             </section>
 
             {analyze.data && (
               <p className="hint pt-3 border-t border-ink-200">
-                {analyze.data.provider} · {analyze.data.model_name} ·{' '}
-                {analyze.data.latency_ms?.toFixed(0)}ms
+                {t('analyze.footer', {
+                  provider: analyze.data.provider,
+                  model: analyze.data.model_name,
+                  ms: formatInteger(analyze.data.latency_ms),
+                })}
               </p>
             )}
           </div>
@@ -156,7 +167,7 @@ export function AnalyzeDatasetModal({
 
         <footer className="mt-6 flex justify-end">
           <button onClick={onClose} className="btn-secondary">
-            Close
+            {t('actions.close', { ns: 'common' })}
           </button>
         </footer>
       </div>

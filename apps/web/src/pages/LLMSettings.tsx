@@ -20,42 +20,38 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { llmApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { formatInteger, formatRelativeTime } from '@/i18n/format';
 
 type ProviderChoice = {
   value: LLMProviderName;
-  label: string;
+  /** Catalogue key (ns `settings`). */
+  label:
+    | 'llmSettings.providers.anthropic'
+    | 'llmSettings.providers.openai'
+    | 'llmSettings.providers.google'
+    | 'llmSettings.providers.azureOpenai'
+    | 'llmSettings.providers.ollama'
+    | 'llmSettings.providers.customOpenaiCompatible';
   defaultModel: string;
   supported: boolean;
 };
 
 const PROVIDERS: ProviderChoice[] = [
-  { value: 'anthropic', label: 'Anthropic (Claude)', defaultModel: 'claude-sonnet-4-6', supported: true },
-  { value: 'openai', label: 'OpenAI (GPT)', defaultModel: 'gpt-4o-mini', supported: true },
-  { value: 'google', label: 'Google Gemini', defaultModel: '', supported: false },
-  { value: 'azure_openai', label: 'Azure OpenAI', defaultModel: '', supported: false },
-  { value: 'ollama', label: 'Ollama (local)', defaultModel: '', supported: false },
-  { value: 'custom_openai_compatible', label: 'Custom OpenAI-compatible', defaultModel: '', supported: false },
+  { value: 'anthropic', label: 'llmSettings.providers.anthropic', defaultModel: 'claude-sonnet-4-6', supported: true },
+  { value: 'openai', label: 'llmSettings.providers.openai', defaultModel: 'gpt-4o-mini', supported: true },
+  { value: 'google', label: 'llmSettings.providers.google', defaultModel: '', supported: false },
+  { value: 'azure_openai', label: 'llmSettings.providers.azureOpenai', defaultModel: '', supported: false },
+  { value: 'ollama', label: 'llmSettings.providers.ollama', defaultModel: '', supported: false },
+  { value: 'custom_openai_compatible', label: 'llmSettings.providers.customOpenaiCompatible', defaultModel: '', supported: false },
 ];
 
-function fmtRelative(iso?: string | null): string {
-  if (!iso) return 'unknown';
-  const t = new Date(iso).getTime();
-  const ms = Date.now() - t;
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s ago`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  return `${d}d ago`;
-}
-
 export function LLMSettings() {
+  const { t } = useTranslation('settings');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
 
@@ -130,19 +126,19 @@ export function LLMSettings() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="LLM provider settings"
-        subtitle="Which LLM answers dataset and experiment consultations. Advisory only: the deterministic engine executes what you approve."
+        title={t('llmSettings.title')}
+        subtitle={t('llmSettings.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                Workspaces
+                {t('items.workspaces', { ns: 'nav' })}
               </Link>
               <span className="mx-1">/</span>
               <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
                 {ws.data?.name ?? '…'}
               </Link>
               <span className="mx-1">/</span>
-              <span>LLM</span>
+              <span>{t('llmSettings.breadcrumb')}</span>
             </nav>
         }
       />
@@ -152,23 +148,32 @@ export function LLMSettings() {
       {/* Status banner — always visible so user knows what state they're in. */}
       {settings.isLoading ? (
         <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
-          Loading current settings…
+          {t('llmSettings.loading')}
         </div>
       ) : stored ? (
         <div className="rounded-md border border-emerald-300/70 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-3">
           <CheckBadge />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
-              API key on file
+              {t('llmSettings.keyOnFile')}
             </p>
             <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300/80">
-              {settings.data?.provider} · model{' '}
-              <code className="font-mono">{settings.data?.model_name}</code> ·
-              saved {fmtRelative(settings.data?.created_at)}
+              <Trans
+                t={t}
+                i18nKey="llmSettings.storedSummary"
+                values={{
+                  provider: settings.data?.provider,
+                  model: settings.data?.model_name,
+                  when: settings.data?.created_at
+                    ? formatRelativeTime(settings.data.created_at)
+                    : t('llmSettings.unknownTime'),
+                }}
+                components={{ code: <code className="font-mono" /> }}
+              />
               {!settings.data?.enabled && (
                 <>
                   {' '}
-                  · <span className="font-medium text-amber-700 dark:text-amber-300">disabled</span>
+                  · <span className="font-medium text-amber-700 dark:text-amber-300">{t('llmSettings.disabled')}</span>
                 </>
               )}
             </p>
@@ -179,17 +184,17 @@ export function LLMSettings() {
               className="btn-secondary text-xs"
               disabled={test.isPending}
               onClick={() => test.mutate()}
-              title="Round-trip probe the configured provider"
+              title={t('llmSettings.testHint')}
             >
-              {test.isPending ? 'Testing…' : 'Test connection'}
+              {test.isPending ? t('llmSettings.testing') : t('llmSettings.testConnection')}
             </button>
             <button
               type="button"
               className="btn-secondary text-xs"
               onClick={() => setRotating((v) => !v)}
-              title="Replace the stored API key"
+              title={t('llmSettings.rotateHint')}
             >
-              {rotating ? 'Cancel rotation' : 'Rotate key'}
+              {rotating ? t('llmSettings.cancelRotation') : t('llmSettings.rotateKey')}
             </button>
             <button
               type="button"
@@ -197,16 +202,14 @@ export function LLMSettings() {
               disabled={clear.isPending}
               onClick={() => {
                 if (
-                  window.confirm(
-                    'Clear stored LLM settings? The API key + all provider config will be deleted. LLM features will fail until a new key is saved.',
-                  )
+                  window.confirm(t('llmSettings.clearConfirm'))
                 ) {
                   clear.mutate();
                 }
               }}
-              title="Delete the stored key + provider row"
+              title={t('llmSettings.clearHint')}
             >
-              {clear.isPending ? 'Clearing…' : 'Clear'}
+              {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
             </button>
           </div>
         </div>
@@ -215,12 +218,10 @@ export function LLMSettings() {
           <WarnBadge />
           <div className="flex-1">
             <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-              No API key on file
+              {t('llmSettings.noKeyTitle')}
             </p>
             <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300/80">
-              The AI dataset consultant, experiment designer, run debugger, and
-              every other LLM-backed feature will fail with 400 until a key is
-              saved below.
+              {t('llmSettings.noKeyBody')}
             </p>
           </div>
         </div>
@@ -236,15 +237,19 @@ export function LLMSettings() {
           }`}
         >
           {test.data.ok
-            ? `✓ connected in ${test.data.latency_ms?.toFixed(0)}ms (${test.data.provider} · ${test.data.model_name})`
-            : `✗ ${test.data.error ?? 'failed'}`}
+            ? `✓ ${t('llmSettings.testOk', {
+                ms: formatInteger(test.data.latency_ms),
+                provider: test.data.provider,
+                model: test.data.model_name,
+              })}`
+            : `✗ ${test.data.error ?? t('llmSettings.testFailed')}`}
         </div>
       )}
       {test.error && (
         <p className="error">{errorMessage(test.error)}</p>
       )}
       {clear.error && (
-        <p className="error">Clear failed: {errorMessage(clear.error)}</p>
+        <p className="error">{t('llmSettings.clearFailed', { error: errorMessage(clear.error) })}</p>
       )}
 
       </div>
@@ -258,7 +263,7 @@ export function LLMSettings() {
       >
         <div>
           <label className="field" htmlFor="provider">
-            Provider <span className="text-danger-500">*</span>
+            {t('llmSettings.providerLabel')} <span className="text-danger-500">*</span>
           </label>
           <select
             id="provider"
@@ -273,20 +278,22 @@ export function LLMSettings() {
           >
             {PROVIDERS.map((p) => (
               <option key={p.value} value={p.value} disabled={!p.supported}>
-                {p.label}
-                {!p.supported ? ' — (coming later)' : ''}
+                {p.supported ? t(p.label) : t('llmSettings.comingLater', { label: t(p.label) })}
               </option>
             ))}
           </select>
           <p className="hint mt-1">
-            Anthropic and OpenAI are first-class today. More providers hit this
-            same router pattern; see <code className="font-mono">DECISIONS.md</code>.
+            <Trans
+              t={t}
+              i18nKey="llmSettings.providerHint"
+              components={{ code: <code className="font-mono" /> }}
+            />
           </p>
         </div>
 
         <div>
           <label className="field" htmlFor="model">
-            Model name <span className="text-danger-500">*</span>
+            {t('llmSettings.modelLabel')} <span className="text-danger-500">*</span>
           </label>
           <input
             id="model"
@@ -301,7 +308,7 @@ export function LLMSettings() {
         {needsKeyInput ? (
           <div>
             <label className="field" htmlFor="apikey">
-              {rotating ? 'New API key' : 'API key'}{' '}
+              {rotating ? t('llmSettings.newApiKeyLabel') : t('llmSettings.apiKeyLabel')}{' '}
               <span className="text-danger-500">*</span>
             </label>
             <input
@@ -316,27 +323,32 @@ export function LLMSettings() {
               required
             />
             <p className="hint mt-1">
-              Stored encrypted at rest via Fernet (PYCARET_SECRETS_KEY).
-              KMS/Vault wrapping tracked in <code className="font-mono">ROADMAP.md</code> V2.
+              <Trans
+                t={t}
+                i18nKey="llmSettings.apiKeyHint"
+                components={{ code: <code className="font-mono" /> }}
+              />
             </p>
           </div>
         ) : (
           <div className="rounded-md border border-dashed border-ink-200 dark:border-ink-700 px-3 py-2 text-xs text-ink-500 flex items-center gap-2">
             <LockIcon />
-            <span>API key hidden — use <strong>Rotate key</strong> above to replace.</span>
+            <span>
+              <Trans t={t} i18nKey="llmSettings.keyHidden" components={{ strong: <strong /> }} />
+            </span>
           </div>
         )}
 
         <div>
           <label className="field" htmlFor="baseurl">
-            Base URL (optional)
+            {t('llmSettings.baseUrlLabel')}
           </label>
           <input
             id="baseurl"
             className="input"
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder="https://api.openai.com/v1   (Azure / Ollama / proxies)"
+            placeholder={t('llmSettings.baseUrlPlaceholder')}
           />
         </div>
 
@@ -347,14 +359,18 @@ export function LLMSettings() {
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
-          <span className="text-sm text-ink-900 dark:text-ink-50">Enabled</span>
+          <span className="text-sm text-ink-900 dark:text-ink-50">{t('llmSettings.enabled')}</span>
         </label>
 
         {save.error && <p className="error">{errorMessage(save.error)}</p>}
 
         <div className="flex items-center justify-end gap-2">
           <button type="submit" className="btn-primary" disabled={!canSave}>
-            {save.isPending ? 'Saving…' : stored ? 'Save changes' : 'Save'}
+            {save.isPending
+              ? t('states.saving', { ns: 'common' })
+              : stored
+                ? t('llmSettings.saveChanges')
+                : t('actions.save', { ns: 'common' })}
           </button>
         </div>
       </form>

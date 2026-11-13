@@ -8,6 +8,7 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
 import {
@@ -21,13 +22,14 @@ import {
 /** Pill shown next to connector kinds that have not been proven against the
  *  real service. Renders nothing for stable kinds. */
 export function MaturityBadge({ maturity }: { maturity?: string }) {
+  const { t } = useTranslation('settings');
   if (maturity !== 'experimental') return null;
   return (
     <span
       className="pill-warn"
-      title="Implemented but not yet verified against the real service"
+      title={t('connectionForm.experimentalHint')}
     >
-      Experimental
+      {t('connectionForm.experimental')}
     </span>
   );
 }
@@ -54,6 +56,7 @@ export function ConnectionFields({
   newPassword,
   onNewPasswordChange,
 }: ConnectionFieldsProps) {
+  const { t } = useTranslation('settings');
   const secrets = useQuery({
     queryKey: ['secrets', wsId],
     queryFn: () => secretsApi.list(wsId),
@@ -63,11 +66,13 @@ export function ConnectionFields({
     () => [
       {
         value: '',
-        label: secretIsOptional(kind) ? 'None / add a new key' : 'Add a new password',
+        label: secretIsOptional(kind)
+          ? t('connectionForm.secretNoneOrNewKey')
+          : t('connectionForm.secretNewPassword'),
       },
       ...(secrets.data ?? []).map((s) => ({ value: s.id, label: s.name })),
     ],
-    [secrets.data, kind],
+    [secrets.data, kind, t],
   );
   const schema = KIND_SCHEMAS[kind] ?? [];
   const loginHint = readOnlyLoginHint(kind);
@@ -76,7 +81,7 @@ export function ConnectionFields({
     <div className="space-y-3">
       {schema.map((f) => (
         <label key={f.key} className="block">
-          <span className="field">{f.label}</span>
+          <span className="field">{t(`connectionForm.fields.${f.label}`)}</span>
           <input
             className="input w-full"
             type={f.type ?? 'text'}
@@ -88,15 +93,15 @@ export function ConnectionFields({
       ))}
       {loginHint && (
         <p className="text-xs text-ink-500" data-testid="read-only-login-hint">
-          {loginHint}
+          {t(loginHint)}
         </p>
       )}
       {kindUsesSecret(kind) && (
         <>
           <div>
-            <span className="field">Credentials</span>
+            <span className="field">{t('connectionForm.credentialsLabel')}</span>
             <Select
-              aria-label="Credentials"
+              aria-label={t('connectionForm.credentialsLabel')}
               value={secretId}
               onChange={onSecretIdChange}
               options={secretOptions}
@@ -105,8 +110,9 @@ export function ConnectionFields({
           {!secretId && (
             <div>
               <label className="field" htmlFor="connection-password">
-                {secretLabel(kind)}
-                {secretIsOptional(kind) ? ' (optional)' : ''}
+                {secretIsOptional(kind)
+                  ? t('connectionForm.secretOptional', { label: t(secretLabel(kind)) })
+                  : t(secretLabel(kind))}
               </label>
               {kind === 'bigquery' ? (
                 <textarea
@@ -128,10 +134,8 @@ export function ConnectionFields({
                 />
               )}
               <span className="mt-1 block text-xs text-ink-500">
-                {secretIsOptional(kind)
-                  ? "Leave empty to use the server's own Google credentials. "
-                  : ''}
-                Saved as an encrypted workspace secret; it is never shown again.
+                {secretIsOptional(kind) ? `${t('connectionForm.googleFallbackHint')} ` : ''}
+                {t('connectionForm.savedAsSecretHint')}
               </span>
             </div>
           )}

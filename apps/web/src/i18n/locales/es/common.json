@@ -94,5 +94,68 @@
   "slider": {
     "value": "Valor",
     "valueOf": "Valor de {{label}}"
+  },
+  "infoIcon": {
+    "label": "Más información"
+  },
+  "commandPalette": {
+    "placeholder": "Ir a…  (prueba “deriva” o “comparar”)",
+    "noMatches": "Sin resultados.",
+    "upDownSr": "arriba/abajo",
+    "toNavigate": "para navegar",
+    "enterSr": "intro",
+    "toSelect": "para seleccionar",
+    "escToClose": "esc para cerrar",
+    "commands": {
+      "workspacesHint": "Lista principal",
+      "apiKeysHint": "Tokens de acceso personal",
+      "auditHint": "Administración",
+      "queuesHint": "Administración (fase 14)",
+      "wsHome": "Panel del espacio de trabajo",
+      "wsHomeHint": "KPI y ejecuciones recientes",
+      "wsDetail": "Conjuntos de datos y proyectos",
+      "drift": "Panel de deriva",
+      "driftHint": "Cambios en la distribución",
+      "modelsHint": "Modelos con nombre, versionados y bajo gobernanza",
+      "monitoringHint": "Reglas de alerta y series temporales de métricas",
+      "lineage": "Grafo de linaje",
+      "lineageHint": "Conjunto de datos → prueba → despliegue",
+      "approvalsHint": "Bandeja de aprobaciones de gobernanza",
+      "connectionsHint": "Backends de BD / S3 y prueba",
+      "secretsHint": "Credenciales cifradas",
+      "git": "Repositorios Git",
+      "gitHint": "Sincronización de manifiestos",
+      "llmHint": "Configura las claves del proveedor",
+      "members": "Miembros del espacio de trabajo"
+    }
+  },
+  "aiAdvisor": {
+    "toggleAria": "Mostrar u ocultar el Asesor de IA",
+    "button": "IA",
+    "panelAria": "Panel del Asesor de IA",
+    "title": "Asesor de IA",
+    "noWorkspace": "Abre un espacio de trabajo para usar el Asesor de IA: las sugerencias recientes son de cada espacio de trabajo.",
+    "checkingProvider": "Verificando el proveedor…",
+    "provider": "Proveedor",
+    "keyEncrypted": "Clave cifrada en reposo.",
+    "noKey": "No hay clave de API: las asesorías están desactivadas.",
+    "recent": "Consultas recientes",
+    "recentEmpty": "Todavía no hay asesorías. Prueba el consultor de conjuntos de datos al subir un CSV, o el diseñador de experimentos en <newExperiment>un experimento nuevo</newExperiment>.",
+    "latencyMs": "{{ms}} ms",
+    "quickJump": "Acceso rápido",
+    "jumpHome": "→ Inicio del espacio de trabajo (consultor de datos + diseñador)",
+    "jumpProvider": "→ Configuración del proveedor",
+    "jumpHistory": "→ Historial completo de consultas (registro de auditoría)",
+    "connectTitle": "Este espacio de trabajo todavía no tiene un proveedor de LLM configurado.",
+    "connectBody": "Las 6 asesorías de IA (consultor de conjuntos de datos, diseñador de experimentos, explicador de ejecuciones, depurador de fallos, revisor de despliegues y analista de deriva) usan el proveedor que configures aquí.",
+    "connectButton": "Conectar un proveedor",
+    "types": {
+      "analyzeDataset": "Consultor de conjuntos de datos",
+      "designExperiment": "Diseñador de experimentos",
+      "explainRun": "Explicador de ejecuciones",
+      "debugRun": "Depurador de fallos",
+      "reviewDeployment": "Revisor de despliegues",
+      "analyzeDrift": "Analista de deriva"
+    }
   }
 }

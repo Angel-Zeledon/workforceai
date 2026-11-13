@@ -94,5 +94,68 @@
   "slider": {
     "value": "Value",
     "valueOf": "{{label}} value"
+  },
+  "infoIcon": {
+    "label": "More info"
+  },
+  "commandPalette": {
+    "placeholder": "Jump to…  (try “drift” or “compare”)",
+    "noMatches": "No matches.",
+    "upDownSr": "up/down",
+    "toNavigate": "to navigate",
+    "enterSr": "enter",
+    "toSelect": "to select",
+    "escToClose": "esc to close",
+    "commands": {
+      "workspacesHint": "Top-level list",
+      "apiKeysHint": "Personal access tokens",
+      "auditHint": "Admin",
+      "queuesHint": "Phase 14 admin",
+      "wsHome": "Workspace dashboard",
+      "wsHomeHint": "KPIs + recent runs",
+      "wsDetail": "Datasets & projects",
+      "drift": "Drift dashboard",
+      "driftHint": "Distribution shifts",
+      "modelsHint": "Named, versioned, governance-tracked models",
+      "monitoringHint": "Alert rules + metric time-series",
+      "lineage": "Lineage graph",
+      "lineageHint": "Dataset → trial → deployment",
+      "approvalsHint": "Governance gate inbox",
+      "connectionsHint": "DB / S3 backends + test",
+      "secretsHint": "Encrypted credentials",
+      "git": "Git repositories",
+      "gitHint": "Manifest sync",
+      "llmHint": "Configure provider keys",
+      "members": "Workspace members"
+    }
+  },
+  "aiAdvisor": {
+    "toggleAria": "Toggle AI Advisor",
+    "button": "AI",
+    "panelAria": "AI Advisor panel",
+    "title": "AI Advisor",
+    "noWorkspace": "Open a workspace to use the AI Advisor — recent insights are scoped per workspace.",
+    "checkingProvider": "Checking provider…",
+    "provider": "Provider",
+    "keyEncrypted": "Key encrypted at rest.",
+    "noKey": "No API key set — advisories disabled.",
+    "recent": "Recent consultations",
+    "recentEmpty": "No advisories run yet. Try the dataset consultant on a CSV upload, or the experiment designer on <newExperiment>a new experiment</newExperiment>.",
+    "latencyMs": "{{ms}}ms",
+    "quickJump": "Quick jump",
+    "jumpHome": "→ Workspace home (dataset consultant + designer)",
+    "jumpProvider": "→ Provider settings",
+    "jumpHistory": "→ Full consultation history (audit log)",
+    "connectTitle": "No LLM provider configured for this workspace yet.",
+    "connectBody": "The 6 AI advisories — dataset consultant, experiment designer, run explainer, failure debugger, deployment reviewer, drift analyst — all route through the provider you configure here.",
+    "connectButton": "Connect a provider",
+    "types": {
+      "analyzeDataset": "Dataset consultant",
+      "designExperiment": "Experiment designer",
+      "explainRun": "Run explainer",
+      "debugRun": "Failure debugger",
+      "reviewDeployment": "Deployment reviewer",
+      "analyzeDrift": "Drift analyst"
+    }
   }
 }

@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   dataSourcesApi,
   deploymentsApi,
@@ -23,8 +24,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { Tabs } from '@/components/ui/Tabs';
+import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 
 export function WorkspaceDetail() {
+  const { t } = useTranslation('workspaces');
   const { id = '' } = useParams<{ id: string }>();
 
   const ws = useQuery({
@@ -67,7 +70,7 @@ export function WorkspaceDetail() {
     <div className="space-y-6">
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
-        title={ws.data?.name ?? 'Loading…'}
+        title={ws.data?.name ?? t('states.loading', { ns: 'common' })}
         subtitle={ws.data?.description || undefined}
         actions={
           <button
@@ -76,13 +79,13 @@ export function WorkspaceDetail() {
             className="btn-primary shrink-0"
           >
             <PlusIcon />
-            New project
+            {t('detail.newProject')}
           </button>
         }
         breadcrumb={
           <nav className="text-xs text-ink-500">
               <Link to="/" className="hover:text-ink-900 dark:text-ink-50 transition-colors">
-                Workspaces
+                {t('detail.breadcrumb')}
               </Link>
               <span className="mx-1.5 text-ink-300">/</span>
               <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? '…'}</span>
@@ -92,37 +95,37 @@ export function WorkspaceDetail() {
 
       {/* ─── Stats strip ─────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden bg-ink-200 dark:bg-ink-800 border border-ink-200 dark:border-ink-800">
-        <Stat label="Projects" value={projectCount} />
-        <Stat label="Data sources" value={dataSourceCount} />
+        <Stat label={t('detail.statProjects')} value={projectCount} />
+        <Stat label={t('detail.statDataSources')} value={dataSourceCount} />
         <Stat
-          label="Model versions"
+          label={t('detail.statModelVersions')}
           value={pipelineCount}
           to={`/workspaces/${id}/models`}
         />
         <Stat
-          label="Deployments"
+          label={t('detail.statDeployments')}
           value={deploymentCount}
           to={`/workspaces/${id}/deployments`}
         />
       </div>
 
       <Tabs
-        aria-label="Workspace sections"
+        aria-label={t('detail.tabsAria')}
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'projects', label: 'Projects', badge: projectCount },
-          { value: 'data', label: 'Data sources', badge: dataSourceCount },
+          { value: 'projects', label: t('detail.tabProjects'), badge: projectCount },
+          { value: 'data', label: t('detail.tabDataSources'), badge: dataSourceCount },
         ]}
       >
         {tab === 'data' ? (
           id ? <DataSourcesSection workspaceId={id} /> : null
         ) : (
           <section>
-            <h2 className="sr-only">Projects</h2>
+            <h2 className="sr-only">{t('detail.tabProjects')}</h2>
 
             {projects.isLoading && (
-              <div className="card text-sm text-ink-500">Loading…</div>
+              <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
             )}
             {projects.error && (
               <div className="card text-sm text-danger-600">
@@ -133,10 +136,10 @@ export function WorkspaceDetail() {
             {projects.data && projectCount === 0 && (
               <EmptyState
                 icon={<FolderIcon />}
-                title="No projects yet"
-                description="A project groups experiments, runs, pipelines, and deployments around one ML problem. Create your first one to get started."
+                title={t('detail.emptyTitle')}
+                description={t('detail.emptyBody')}
                 cta={{
-                  label: 'Create your first project',
+                  label: t('detail.emptyCta'),
                   onClick: () => setNewProjectOpen(true),
                 }}
               />
@@ -164,18 +167,18 @@ export function WorkspaceDetail() {
                             </p>
                           ) : (
                             <p className="mt-1 text-xs text-ink-400 italic">
-                              No description
+                              {t('list.noDescription')}
                             </p>
                           )}
                           <div className="mt-auto pt-3 flex items-center justify-between gap-3 text-[11px] text-ink-500">
-                            <span title={new Date(p.created_at).toLocaleString()}>
-                              Created {fmtRelativeDate(p.created_at)}
+                            <span title={formatDateTime(p.created_at)}>
+                              {t('detail.createdAgo', { when: formatRelativeTime(p.created_at) })}
                             </span>
                             {p.tags.length > 0 && (
                               <span className="flex flex-wrap gap-1 justify-end">
-                                {p.tags.slice(0, 3).map((t) => (
-                                  <span key={t} className="pill-neutral">
-                                    {t}
+                                {p.tags.slice(0, 3).map((tag) => (
+                                  <span key={tag} className="pill-neutral">
+                                    {tag}
                                   </span>
                                 ))}
                                 {p.tags.length > 3 && (
@@ -204,28 +207,6 @@ export function WorkspaceDetail() {
       />
     </div>
   );
-}
-
-// ─── Relative-date helper ─────────────────────────────────────────
-
-function fmtRelativeDate(iso: string): string {
-  const then = new Date(iso).getTime();
-  if (!Number.isFinite(then)) return '—';
-  const diffMs = Date.now() - then;
-  const sec = Math.round(diffMs / 1000);
-  if (sec < 60) return 'just now';
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const days = Math.round(hr / 24);
-  if (days < 7) return `${days}d ago`;
-  if (days < 30) return `${Math.round(days / 7)}w ago`;
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
 }
 
 // ─── Stats card ────────────────────────────────────────────────────
@@ -314,6 +295,7 @@ function NewProjectDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -335,7 +317,7 @@ function NewProjectDialog({
         description: description || undefined,
         tags: tagsInput
           .split(',')
-          .map((t) => t.trim())
+          .map((tag) => tag.trim())
           .filter(Boolean),
       }),
     onSuccess: () => {
@@ -348,8 +330,8 @@ function NewProjectDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New project"
-      description="A project groups experiments, runs, pipelines, and deployments around one ML problem."
+      title={t('newProject.title')}
+      description={t('newProject.description')}
     >
       <form
         onSubmit={(e) => {
@@ -360,21 +342,21 @@ function NewProjectDialog({
       >
         <div>
           <label className="field" htmlFor="p-name">
-            Name <span className="text-ink-400 dark:text-ink-500 font-normal">*</span>
+            {t('fields.name', { ns: 'common' })} <span className="text-ink-400 dark:text-ink-500 font-normal">*</span>
           </label>
           <input
             id="p-name"
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. juice-classification"
+            placeholder={t('newProject.namePlaceholder')}
             autoFocus
             required
           />
         </div>
         <div>
           <label className="field" htmlFor="p-desc">
-            Description
+            {t('fields.description', { ns: 'common' })}
           </label>
           <textarea
             id="p-desc"
@@ -382,32 +364,32 @@ function NewProjectDialog({
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="What's this project about?"
+            placeholder={t('newProject.descriptionPlaceholder')}
           />
         </div>
         <div>
           <label className="field" htmlFor="p-tags">
-            Tags
+            {t('fields.tags', { ns: 'common' })}
           </label>
           <input
             id="p-tags"
             className="input"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
-            placeholder="comma, separated"
+            placeholder={t('newProject.tagsPlaceholder')}
           />
         </div>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="submit"
             className="btn-primary"
             disabled={create.isPending || !name.trim()}
           >
-            {create.isPending ? 'Creating…' : 'Create project'}
+            {create.isPending ? t('newProject.submitting') : t('newProject.submit')}
           </button>
         </div>
       </form>

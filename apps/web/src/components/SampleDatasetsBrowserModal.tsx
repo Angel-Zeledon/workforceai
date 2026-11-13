@@ -23,21 +23,16 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
 import { sampleDatasetsApi, type SampleDataset } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatBytes, formatInteger } from '@/i18n/format';
 
 export interface SampleDatasetsBrowserModalProps {
   workspaceId: string;
   open: boolean;
   onClose: () => void;
-}
-
-function fmtBytes(n: number | null | undefined): string {
-  if (n == null) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} kB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function bucketOf(task: string): string {
@@ -61,19 +56,37 @@ const BUCKET_PALETTE: Record<string, string> = {
   Other: 'bg-ink-500/15 text-ink-700 dark:text-ink-300',
 };
 
+const BUCKET_LABEL = {
+  All: 'samples.buckets.all',
+  Classification: 'samples.buckets.classification',
+  Regression: 'samples.buckets.regression',
+  Clustering: 'samples.buckets.clustering',
+  NLP: 'samples.buckets.nlp',
+  Anomaly: 'samples.buckets.anomaly',
+  Association: 'samples.buckets.association',
+  Other: 'samples.buckets.other',
+} as const;
+
+type BucketLabelKey = (typeof BUCKET_LABEL)[keyof typeof BUCKET_LABEL];
+
+function bucketLabelKey(bucket: string): BucketLabelKey {
+  return (BUCKET_LABEL as Record<string, BucketLabelKey | undefined>)[bucket] ?? BUCKET_LABEL.Other;
+}
+
 export function SampleDatasetsBrowserModal({
   workspaceId,
   open,
   onClose,
 }: SampleDatasetsBrowserModalProps) {
+  const { t } = useTranslation('data');
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="full"
       noBodyPadding
-      title="Sample datasets"
-      description="Bundled public datasets — click Add to register a sample as a workspace DataSource. The CSV stays on disk; the workspace just keeps a pointer."
+      title={t('samples.title')}
+      description={t('samples.description')}
     >
       <Body workspaceId={workspaceId} />
     </Dialog>
@@ -81,6 +94,7 @@ export function SampleDatasetsBrowserModal({
 }
 
 function Body({ workspaceId }: { workspaceId: string }) {
+  const { t } = useTranslation('data');
   const catalog = useQuery({
     queryKey: ['sample-datasets'],
     queryFn: () => sampleDatasetsApi.list(),
@@ -90,14 +104,14 @@ function Body({ workspaceId }: { workspaceId: string }) {
   if (catalog.isLoading) {
     return (
       <div className="flex-1 min-h-0 grid place-items-center text-sm text-ink-500">
-        Loading catalog…
+        {t('samples.loading')}
       </div>
     );
   }
   if (catalog.error) {
     return (
       <div className="flex-1 min-h-0 grid place-items-center text-sm text-danger-600">
-        Catalog failed: {errorMessage(catalog.error)}
+        {t('samples.loadError', { error: errorMessage(catalog.error) })}
       </div>
     );
   }
@@ -113,6 +127,7 @@ function Grid({
   all: SampleDataset[];
 }) {
   const qc = useQueryClient();
+  const { t } = useTranslation('data');
   const [search, setSearch] = useState('');
   const [bucket, setBucket] = useState<string>('All');
   // Track per-sample registration state for the "added ✓" UI without doing a
@@ -173,7 +188,7 @@ function Grid({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, task, or target column…"
+          placeholder={t('samples.searchPlaceholder')}
           className="input text-sm"
         />
         <div className="flex flex-wrap items-center gap-1.5">
@@ -188,8 +203,8 @@ function Grid({
                   : 'bg-ink-100 dark:bg-ink-800 text-ink-700 dark:text-ink-300 hover:bg-ink-200 dark:hover:bg-ink-700'
               }`}
             >
-              {b.name}
-              <span className="ml-1 opacity-60">{b.count}</span>
+              {t(bucketLabelKey(b.name))}
+              <span className="ml-1 opacity-60">{formatInteger(b.count)}</span>
             </button>
           ))}
         </div>
@@ -199,7 +214,7 @@ function Grid({
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
         {filtered.length === 0 ? (
           <div className="text-center text-sm text-ink-500 py-12">
-            No datasets match "{search}".
+            {t('samples.noMatch', { search })}
           </div>
         ) : (
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -217,37 +232,48 @@ function Grid({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
+                      <h3
+                        className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate"
+                        data-i18n-ignore
+                      >
                         {s.name}
                       </h3>
-                      <p className="text-[11px] text-ink-500 truncate" title={s.default_task}>
+                      <p
+                        className="text-[11px] text-ink-500 truncate"
+                        title={s.default_task}
+                        data-i18n-ignore
+                      >
                         {s.default_task}
                       </p>
                     </div>
                     <span
                       className={`text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded shrink-0 ${tone}`}
                     >
-                      {b}
+                      {t(bucketLabelKey(b))}
                     </span>
                   </div>
 
                   <div className="text-xs text-ink-600 dark:text-ink-400 grid grid-cols-2 gap-x-2 gap-y-0.5">
-                    <span className="text-ink-500">Rows</span>
+                    <span className="text-ink-500">{t('samples.rows')}</span>
                     <span className="tabular-nums font-medium text-right">
-                      {s.instances.toLocaleString()}
+                      {formatInteger(s.instances)}
                     </span>
-                    <span className="text-ink-500">Cols</span>
+                    <span className="text-ink-500">{t('samples.cols')}</span>
                     <span className="tabular-nums font-medium text-right">
-                      {s.attributes}
+                      {formatInteger(s.attributes)}
                     </span>
-                    <span className="text-ink-500">Size</span>
+                    <span className="text-ink-500">{t('samples.size')}</span>
                     <span className="tabular-nums font-medium text-right">
-                      {fmtBytes(s.size_bytes)}
+                      {formatBytes(s.size_bytes)}
                     </span>
                     {s.target_1 && (
                       <>
-                        <span className="text-ink-500">Target</span>
-                        <span className="font-mono text-[11px] truncate text-right" title={s.target_1}>
+                        <span className="text-ink-500">{t('samples.target')}</span>
+                        <span
+                          className="font-mono text-[11px] truncate text-right"
+                          title={s.target_1}
+                          data-i18n-ignore
+                        >
                           {s.target_1}
                         </span>
                       </>
@@ -257,12 +283,12 @@ function Grid({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {s.has_missing && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                        missing values
+                        {t('samples.missingValues')}
                       </span>
                     )}
                     {!s.available && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-danger-500/15 text-danger-700 dark:text-danger-300">
-                        not on disk
+                        {t('samples.notOnDisk')}
                       </span>
                     )}
                   </div>
@@ -286,10 +312,10 @@ function Grid({
                     }`}
                   >
                     {isAdded
-                      ? '✓ Added to workspace'
+                      ? t('samples.added')
                       : isPending
-                        ? 'Adding…'
-                        : 'Add to workspace'}
+                        ? t('samples.adding')
+                        : t('samples.add')}
                   </button>
                 </li>
               );

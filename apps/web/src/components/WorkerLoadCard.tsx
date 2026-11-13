@@ -16,7 +16,9 @@
 
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
+import { EMPTY_VALUE, formatDuration, formatFixed, formatInteger, formatPercent } from '@/i18n/format';
 
 type TrialStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
@@ -49,6 +51,15 @@ const STATUS_DOT: Record<TrialStatus, string> = {
   cancelled: 'bg-amber-400',
 };
 
+/** Labels for the statuses that reach the chip's fallback branch. */
+const TERMINAL_STATUS = {
+  queued: 'workerLoad.status.waiting',
+  running: 'workerLoad.status.training',
+  succeeded: 'workerLoad.status.succeeded',
+  failed: 'workerLoad.status.failed',
+  cancelled: 'workerLoad.status.cancelled',
+} as const satisfies Record<TrialStatus, string>;
+
 const STATUS_TEXT: Record<TrialStatus, string> = {
   queued: 'text-ink-500',
   running: 'text-accent-700 dark:text-accent-300 font-medium',
@@ -58,15 +69,11 @@ const STATUS_TEXT: Record<TrialStatus, string> = {
 };
 
 function fmtMs(ms: number | null | undefined): string {
-  if (!ms) return '—';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${(s - m * 60).toFixed(0)}s`;
+  return ms ? formatDuration(ms) : EMPTY_VALUE;
 }
 
 export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
+  const { t } = useTranslation('admin');
   // Poll while anything's still in flight; stop polling once all
   // trials are terminal (saves bandwidth + DB hits).
   const trials = useQuery({
@@ -122,7 +129,7 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
   }, [trials.data]);
 
   if (trials.isLoading) {
-    return <div className="card text-sm text-ink-500">Loading worker activity…</div>;
+    return <div className="card text-sm text-ink-500">{t('workerLoad.loading')}</div>;
   }
 
   const items = (trials.data?.items ?? []) as TrialLite[];
@@ -136,19 +143,29 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
       <header className="flex items-baseline justify-between gap-4">
         <div>
           <h3 className="h-section">
-            {allTerminal ? 'Compare summary' : 'Workers'}
+            {allTerminal ? t('workerLoad.summaryTitle') : t('workerLoad.workersTitle')}
           </h3>
           <p className="muted small mt-1">
             {allTerminal
-              ? `Finished — ${stats.succeeded} succeeded${stats.failed ? `, ${stats.failed} failed` : ''}.`
-              : `${stats.running} running · ${stats.queued} queued · ${stats.completed}/${stats.total} done`}
+              ? stats.failed
+                ? t('workerLoad.finishedWithFailures', {
+                    succeeded: formatInteger(stats.succeeded),
+                    failed: formatInteger(stats.failed),
+                  })
+                : t('workerLoad.finished', { succeeded: formatInteger(stats.succeeded) })
+              : t('workerLoad.progress', {
+                  running: formatInteger(stats.running),
+                  queued: formatInteger(stats.queued),
+                  completed: formatInteger(stats.completed),
+                  total: formatInteger(stats.total),
+                })}
           </p>
         </div>
         {!allTerminal && stats.etaMs != null && (
           <div className="text-right">
-            <p className="muted small">ETA</p>
+            <p className="muted small">{t('workerLoad.eta')}</p>
             <p className="text-sm font-medium tabular-nums">
-              ~{fmtMs(stats.etaMs)} remaining
+              {t('workerLoad.etaRemaining', { duration: fmtMs(stats.etaMs) })}
             </p>
           </div>
         )}
@@ -157,9 +174,16 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
       {/* Progress bar */}
       <div>
         <div className="flex justify-between text-xs muted mb-1">
-          <span>{Math.round(stats.pctComplete)}% complete</span>
           <span>
-            avg per trial: <span className="tabular-nums">{fmtMs(stats.avgMs)}</span>
+            {t('workerLoad.percentComplete', { percent: formatPercent(stats.pctComplete / 100, 0) })}
+          </span>
+          <span>
+            <Trans
+              t={t}
+              i18nKey="workerLoad.avgPerTrial"
+              values={{ duration: fmtMs(stats.avgMs) }}
+              components={{ num: <span className="tabular-nums" /> }}
+            />
           </span>
         </div>
         <div className="h-2 w-full rounded-full bg-ink-100 dark:bg-ink-800 overflow-hidden">
@@ -183,20 +207,20 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
       {failedTrials.length > 0 && (
         <div className="rounded-md border border-danger-200 dark:border-danger-500/30 bg-danger-50/60 dark:bg-danger-500/5 px-3 py-2.5 space-y-1.5">
           <p className="text-xs font-medium text-danger-700 dark:text-danger-400">
-            {failedTrials.length} trial{failedTrials.length === 1 ? '' : 's'} failed
+            {t('workerLoad.trialsFailed', { count: failedTrials.length })}
           </p>
           <ul className="space-y-1">
-            {failedTrials.map((t) => (
+            {failedTrials.map((tr) => (
               <li
-                key={t.id}
+                key={tr.id}
                 className="text-[11px] text-danger-700 dark:text-danger-400"
               >
-                <span className="font-mono font-medium">{t.model_id}</span>
+                <span className="font-mono font-medium">{tr.model_id}</span>
                 <span className="mx-1.5 text-danger-400" aria-hidden>
                   ·
                 </span>
                 <span className="break-words whitespace-pre-wrap">
-                  {t.error || 'The engine recorded no error detail for this trial.'}
+                  {tr.error || t('workerLoad.noErrorDetail')}
                 </span>
               </li>
             ))}
@@ -208,6 +232,7 @@ export function WorkerLoadCard({ runId, runIsTerminal }: WorkerLoadCardProps) {
 }
 
 function TrialChip({ trial }: { trial: TrialLite }) {
+  const { t } = useTranslation('admin');
   const primary = (() => {
     const m = trial.metrics ?? {};
     for (const k of ['Accuracy', 'AUC', 'F1', 'R2'] as const) {
@@ -226,14 +251,14 @@ function TrialChip({ trial }: { trial: TrialLite }) {
         <p className="text-sm font-medium truncate">{trial.model_id}</p>
         <p className={`text-xs truncate ${STATUS_TEXT[trial.status]}`}>
           {trial.status === 'succeeded' && primary
-            ? `${primary.name} ${primary.value.toFixed(3)}`
+            ? `${primary.name} ${formatFixed(primary.value, 3)}`
             : trial.status === 'running'
-              ? 'training…'
+              ? t('workerLoad.status.training')
               : trial.status === 'queued'
-                ? 'waiting'
+                ? t('workerLoad.status.waiting')
                 : trial.status === 'failed'
-                  ? 'failed'
-                  : trial.status}
+                  ? t('workerLoad.status.failed')
+                  : t(TERMINAL_STATUS[trial.status], { defaultValue: trial.status })}
         </p>
       </div>
       {trial.status === 'succeeded' && trial.duration_ms != null && (

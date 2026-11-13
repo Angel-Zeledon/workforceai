@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
 
@@ -45,6 +46,7 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   // Toggle on ⌘/Ctrl-K.
   useEffect(() => {
@@ -68,19 +70,29 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
 
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
-      { id: 'home', label: 'Workspaces', hint: 'Top-level list', to: '/' },
+      {
+        id: 'home',
+        label: t('items.workspaces', { ns: 'nav' }),
+        hint: t('commandPalette.commands.workspacesHint'),
+        to: '/',
+      },
       {
         id: 'apikeys',
-        label: 'API keys',
-        hint: 'Personal access tokens',
+        label: t('items.apiKeys', { ns: 'nav' }),
+        hint: t('commandPalette.commands.apiKeysHint'),
         to: '/account/api-keys',
         keywords: 'token credential',
       },
-      { id: 'audit', label: 'Audit log', hint: 'Admin', to: '/admin/audit' },
+      {
+        id: 'audit',
+        label: t('items.auditLog', { ns: 'nav' }),
+        hint: t('commandPalette.commands.auditHint'),
+        to: '/admin/audit',
+      },
       {
         id: 'queues',
-        label: 'Queues & workers',
-        hint: 'Phase 14 admin',
+        label: t('items.queues', { ns: 'nav' }),
+        hint: t('commandPalette.commands.queuesHint'),
         to: '/admin/queues',
         keywords: 'worker depth gpu cpu',
       },
@@ -89,92 +101,92 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
       list.unshift(
         {
           id: 'ws-home',
-          label: 'Workspace dashboard',
-          hint: 'KPIs + recent runs',
+          label: t('commandPalette.commands.wsHome'),
+          hint: t('commandPalette.commands.wsHomeHint'),
           to: `/workspaces/${wsId}/home`,
           keywords: 'overview cockpit',
         },
         {
           id: 'ws-detail',
-          label: 'Datasets & projects',
+          label: t('commandPalette.commands.wsDetail'),
           to: `/workspaces/${wsId}`,
         },
         {
           id: 'drift',
-          label: 'Drift dashboard',
-          hint: 'Distribution shifts',
+          label: t('commandPalette.commands.drift'),
+          hint: t('commandPalette.commands.driftHint'),
           to: `/workspaces/${wsId}/drift`,
           keywords: 'monitoring data quality',
         },
         {
           id: 'models',
-          label: 'Model registry',
-          hint: 'Named, versioned, governance-tracked models',
+          label: t('items.modelRegistry', { ns: 'nav' }),
+          hint: t('commandPalette.commands.modelsHint'),
           to: `/workspaces/${wsId}/models`,
           keywords: 'register promote rollback pipeline versions',
         },
         {
           id: 'deployments',
-          label: 'Deployments',
+          label: t('items.deployments', { ns: 'nav' }),
           to: `/workspaces/${wsId}/deployments`,
         },
         {
           id: 'monitoring',
-          label: 'Monitoring',
-          hint: 'Alert rules + metric time-series',
+          label: t('items.monitoring', { ns: 'nav' }),
+          hint: t('commandPalette.commands.monitoringHint'),
           to: `/workspaces/${wsId}/monitoring`,
           keywords: 'alerts slack email latency',
         },
         {
           id: 'lineage',
-          label: 'Lineage graph',
-          hint: 'Dataset → trial → deployment',
+          label: t('commandPalette.commands.lineage'),
+          hint: t('commandPalette.commands.lineageHint'),
           to: `/workspaces/${wsId}/lineage`,
           keywords: 'provenance graph dag',
         },
         {
           id: 'approvals',
-          label: 'Approvals',
-          hint: 'Governance gate inbox',
+          label: t('items.approvals', { ns: 'nav' }),
+          hint: t('commandPalette.commands.approvalsHint'),
           to: `/workspaces/${wsId}/approvals`,
           keywords: 'gate sign off promote',
         },
         {
           id: 'connections',
-          label: 'Connections',
-          hint: 'DB / S3 backends + test',
+          label: t('items.connections', { ns: 'nav' }),
+          hint: t('commandPalette.commands.connectionsHint'),
           to: `/workspaces/${wsId}/connections`,
           keywords: 'postgres backend credentials',
         },
         {
           id: 'secrets',
-          label: 'Secrets',
-          hint: 'Encrypted credentials',
+          label: t('items.secrets', { ns: 'nav' }),
+          hint: t('commandPalette.commands.secretsHint'),
           to: `/workspaces/${wsId}/secrets`,
           keywords: 'password api key pat',
         },
         {
           id: 'git',
-          label: 'Git repositories',
-          hint: 'Manifest sync',
+          label: t('commandPalette.commands.git'),
+          hint: t('commandPalette.commands.gitHint'),
           to: `/workspaces/${wsId}/git`,
           keywords: 'github gitlab publish yaml',
         },
         {
           id: 'llm',
-          label: 'LLM settings',
-          hint: 'Configure provider keys',
+          label: t('items.llmSettings', { ns: 'nav' }),
+          hint: t('commandPalette.commands.llmHint'),
           to: `/workspaces/${wsId}/llm`,
         },
         {
           id: 'members',
-          label: 'Workspace members',
+          label: t('commandPalette.commands.members'),
           to: `/workspaces/${wsId}/members`,
         },
       );
     }
     return list;
-  }, [wsId]);
+  }, [wsId, t]);
 
   const filtered = useMemo(() => {
     if (!query) return commands;
@@ -232,7 +244,7 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Jump to…  (try “drift” or “compare”)"
+          placeholder={t('commandPalette.placeholder')}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault();
@@ -270,7 +282,7 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
                 fontSize: 13,
               }}
             >
-              No matches.
+              {t('commandPalette.noMatches')}
             </div>
           ) : (
             filtered.map((c, i) => (
@@ -312,12 +324,12 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <ArrowUp size={12} aria-hidden />
             <ArrowDown size={12} aria-hidden />
-            <span className="sr-only">up/down</span>
-            to navigate
+            <span className="sr-only">{t('commandPalette.upDownSr')}</span>
+            {t('commandPalette.toNavigate')}
             <CornerDownLeft size={12} aria-hidden style={{ marginLeft: 8 }} />
-            <span className="sr-only">enter</span>
-            to select
-            <span style={{ marginLeft: 8 }}>esc to close</span>
+            <span className="sr-only">{t('commandPalette.enterSr')}</span>
+            {t('commandPalette.toSelect')}
+            <span style={{ marginLeft: 8 }}>{t('commandPalette.escToClose')}</span>
           </span>
           <span>⌘K</span>
         </div>

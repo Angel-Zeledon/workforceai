@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 import {
   deploymentsApi,
@@ -22,6 +23,7 @@ import { Play } from 'lucide-react';
 import { GetStartedChecklist } from '@/components/GetStartedChecklist';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EMPTY_VALUE, formatFixed } from '@/i18n/format';
 
 const STATUS_PILL: Record<string, string> = {
   succeeded: 'pill-success',
@@ -31,12 +33,23 @@ const STATUS_PILL: Record<string, string> = {
   cancelled: 'pill-warn',
 };
 
+const STATUS_KEY = {
+  succeeded: 'home.status.succeeded',
+  running: 'home.status.running',
+  queued: 'home.status.queued',
+  failed: 'home.status.failed',
+  cancelled: 'home.status.cancelled',
+} as const;
+
 function StatusPill({ status }: { status: string }) {
+  const { t } = useTranslation('workspaces');
   const cls = STATUS_PILL[status] ?? 'pill-neutral';
-  return <span className={`${cls} capitalize`}>{status}</span>;
+  const key = STATUS_KEY[status as keyof typeof STATUS_KEY];
+  return <span className={`${cls} capitalize`}>{key ? t(key) : status}</span>;
 }
 
 export function WorkspaceHome() {
+  const { t } = useTranslation('workspaces');
   const { wsId = '' } = useParams<{ wsId: string }>();
 
   const ws = useQuery({
@@ -97,60 +110,60 @@ export function WorkspaceHome() {
   }, [recentRuns.data]);
 
   const tiles = [
-    { label: 'Projects', value: projects.data?.length ?? '—' },
-    { label: 'Experiments', value: experiments.data?.length ?? '—' },
-    { label: 'Runs (7d)', value: last7dCount },
-    { label: 'Model versions', value: pipelines.data?.length ?? '—' },
-    { label: 'Deployments', value: deployments.data?.length ?? '—' },
+    { id: 'projects', label: t('home.kpiProjects'), value: projects.data?.length ?? EMPTY_VALUE },
+    { id: 'experiments', label: t('home.kpiExperiments'), value: experiments.data?.length ?? EMPTY_VALUE },
+    { id: 'runs7d', label: t('home.kpiRuns7d'), value: last7dCount },
+    { id: 'models', label: t('home.kpiModelVersions'), value: pipelines.data?.length ?? EMPTY_VALUE },
+    { id: 'deployments', label: t('home.kpiDeployments'), value: deployments.data?.length ?? EMPTY_VALUE },
   ];
 
   const shortcuts: ShortcutRow[] = [
     {
       to: `/workspaces/${wsId}`,
-      label: 'Datasets & projects',
-      desc: 'Upload CSVs, organise projects',
+      label: t('home.shortcuts.data'),
+      desc: t('home.shortcuts.dataDesc'),
       icon: <FolderIcon />,
     },
     {
       to: `/workspaces/${wsId}/models`,
-      label: 'Model registry',
-      desc: 'Named, versioned, governance-tracked models',
+      label: t('home.shortcuts.models'),
+      desc: t('home.shortcuts.modelsDesc'),
       icon: <PipelineIcon />,
     },
     {
       to: `/workspaces/${wsId}/deployments`,
-      label: 'Deployments',
-      desc: 'Live serving endpoints',
+      label: t('home.shortcuts.deployments'),
+      desc: t('home.shortcuts.deploymentsDesc'),
       icon: <DeployIcon />,
     },
     {
       to: `/workspaces/${wsId}/drift`,
-      label: 'Drift dashboard',
-      desc: 'Distribution shift over time',
+      label: t('home.shortcuts.drift'),
+      desc: t('home.shortcuts.driftDesc'),
       icon: <DriftIcon />,
     },
     {
       to: `/workspaces/${wsId}/schedules`,
-      label: 'Schedules',
-      desc: 'Cron-style monitors + retraining',
+      label: t('home.shortcuts.schedules'),
+      desc: t('home.shortcuts.schedulesDesc'),
       icon: <ClockIcon />,
     },
     {
       to: `/workspaces/${wsId}/webhooks`,
-      label: 'Webhooks',
-      desc: 'Outgoing event hooks',
+      label: t('home.shortcuts.webhooks'),
+      desc: t('home.shortcuts.webhooksDesc'),
       icon: <HookIcon />,
     },
     {
       to: `/workspaces/${wsId}/llm`,
-      label: 'LLM settings',
-      desc: 'Configure AI provider',
+      label: t('home.shortcuts.llm'),
+      desc: t('home.shortcuts.llmDesc'),
       icon: <SparkIcon />,
     },
     {
       to: `/workspaces/${wsId}/members`,
-      label: 'Members',
-      desc: 'Roles + invitations',
+      label: t('home.shortcuts.members'),
+      desc: t('home.shortcuts.membersDesc'),
       icon: <UsersIcon />,
     },
   ];
@@ -159,12 +172,12 @@ export function WorkspaceHome() {
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={ws.data?.name ?? 'Workspace'}
-        subtitle="Overview of activity, models, and deployments."
+        title={ws.data?.name ?? t('home.titleFallback')}
+        subtitle={t('home.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                Workspaces
+                {t('detail.breadcrumb')}
               </Link>
               <span className="mx-1.5 text-ink-300">/</span>
               <span className="text-ink-700 dark:text-ink-300">{ws.data?.name ?? ''}</span>
@@ -176,13 +189,13 @@ export function WorkspaceHome() {
 
       {/* ─── KPI strip ───────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="card-tight">
+        {tiles.map((tile) => (
+          <div key={tile.id} className="card-tight">
             <p className="text-[11px] uppercase tracking-wider text-ink-500 font-medium">
-              {t.label}
+              {tile.label}
             </p>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-ink-900 dark:text-ink-50">
-              {t.value}
+              {tile.value}
             </p>
           </div>
         ))}
@@ -192,15 +205,15 @@ export function WorkspaceHome() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recent runs spans 2 cols on lg+ */}
         <section className="card lg:col-span-2">
-          <h2 className="h-section mb-4">Recent runs</h2>
+          <h2 className="h-section mb-4">{t('home.recentRuns')}</h2>
           {recentRuns.isLoading ? (
-            <p className="text-sm text-ink-500">Loading…</p>
+            <p className="text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</p>
           ) : (recentRuns.data?.length ?? 0) === 0 ? (
             <EmptyState
               icon={Play}
-              title="No runs yet"
-              description="Train algorithms on a dataset and your runs will show up here."
-              action={{ label: 'Start a pipeline', to: `/workspaces/${wsId}` }}
+              title={t('home.runsEmptyTitle')}
+              description={t('home.runsEmptyBody')}
+              action={{ label: t('home.runsEmptyCta'), to: `/workspaces/${wsId}` }}
             />
           ) : (
             <ul className="-mx-2">
@@ -221,8 +234,8 @@ export function WorkspaceHome() {
                     </div>
                     <span className="text-xs text-ink-500 tabular-nums shrink-0">
                       {r.duration_ms != null
-                        ? `${(r.duration_ms / 1000).toFixed(1)}s`
-                        : '—'}
+                        ? t('home.durationSeconds', { value: formatFixed(r.duration_ms / 1000, 1) })
+                        : EMPTY_VALUE}
                     </span>
                   </Link>
                 </li>
@@ -233,7 +246,7 @@ export function WorkspaceHome() {
 
         {/* Shortcuts — modern: small icon + label + description, subtle hover */}
         <section className="card">
-          <h2 className="h-section mb-4">Shortcuts</h2>
+          <h2 className="h-section mb-4">{t('home.shortcutsTitle')}</h2>
           <ul className="-mx-2">
             {shortcuts.map((s) => (
               <li key={s.to}>

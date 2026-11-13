@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { governanceApi } from '@/api/endpoints';
 import { BackButton } from '@/components/BackButton';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
@@ -25,9 +26,18 @@ const STATUS_PILL: Record<ApprovalStatus, string> = {
   cancelled: 'pill-neutral',
 };
 
+const STATUS_KEY = {
+  pending: 'approvals.status.pending',
+  approved: 'approvals.status.approved',
+  executed: 'approvals.status.executed',
+  rejected: 'approvals.status.rejected',
+  cancelled: 'approvals.status.cancelled',
+} as const satisfies Record<ApprovalStatus, string>;
+
 export function Approvals() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
+  const { t } = useTranslation('automation');
   const [filter, setFilter] = useState<ApprovalStatus | ''>('pending');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -67,8 +77,8 @@ export function Approvals() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Approvals"
-        subtitle="Governance gates for sensitive actions. Approve, reject, or execute pending requests."
+        title={t('approvals.title')}
+        subtitle={t('approvals.subtitle')}
         breadcrumb={<BackButton />}
       />
 
@@ -88,7 +98,7 @@ export function Approvals() {
                   : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300'
               }`}
             >
-              {f || 'all'}
+              {f ? t(STATUS_KEY[f]) : t('approvals.status.all')}
             </button>
           ),
         )}
@@ -97,12 +107,14 @@ export function Approvals() {
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section>
           <h2 className="h-section mb-3">
-            {list.data?.length ?? 0} request{(list.data?.length ?? 0) === 1 ? '' : 's'}
+            {t('approvals.requests', { count: list.data?.length ?? 0 })}
           </h2>
-          {list.isLoading && <div className="card text-sm text-ink-500">Loading…</div>}
+          {list.isLoading && (
+            <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+          )}
           {list.data && list.data.length === 0 && (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
-              <p className="text-sm text-ink-500">No approvals in this state.</p>
+              <p className="text-sm text-ink-500">{t('approvals.empty')}</p>
             </div>
           )}
           {list.data && list.data.length > 0 && (
@@ -133,7 +145,7 @@ export function Approvals() {
             />
           ) : (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
-              <p className="text-sm text-ink-500">Pick a request to inspect.</p>
+              <p className="text-sm text-ink-500">{t('approvals.pickRequest')}</p>
             </div>
           )}
         </section>
@@ -151,6 +163,7 @@ function ApprovalRow({
   active: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation('automation');
   return (
     <li>
       <button
@@ -164,15 +177,19 @@ function ApprovalRow({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">{approval.action}</span>
-          <span className={STATUS_PILL[approval.status]}>{approval.status}</span>
+          <span className={STATUS_PILL[approval.status]}>
+            {STATUS_KEY[approval.status] ? t(STATUS_KEY[approval.status]) : approval.status}
+          </span>
         </div>
         <p className="text-xs text-ink-500 mt-1">
           {approval.target_kind}
           {approval.target_id ? ` · ${approval.target_id.slice(0, 8)}…` : ''}
         </p>
         <p className="text-xs text-ink-500 mt-1">
-          {(approval.approvals ?? []).length}/{approval.required_approvals}{' '}
-          signatures
+          {t('approvals.signatureCount', {
+            done: (approval.approvals ?? []).length,
+            required: approval.required_approvals,
+          })}
         </p>
       </button>
     </li>
@@ -196,29 +213,30 @@ function ApprovalDetail({
   onExecute: () => void;
   isPending: boolean;
 }) {
+  const { t } = useTranslation('automation');
   const sigs = approval.approvals ?? [];
   return (
     <div className="card space-y-4">
       <header>
         <h3 className="text-base font-semibold">{approval.action}</h3>
         <p className="text-xs text-ink-500 mt-1">
-          Target: <code>{approval.target_kind}</code>{' '}
+          {t('approvals.target')} <code>{approval.target_kind}</code>{' '}
           {approval.target_id ? <code>{approval.target_id}</code> : null}
         </p>
       </header>
 
       <div>
-        <p className="text-xs text-ink-500 mb-1">Signatures</p>
+        <p className="text-xs text-ink-500 mb-1">{t('approvals.signaturesTitle')}</p>
         <div className="space-y-1">
           {sigs.length === 0 && (
-            <p className="text-sm text-ink-400">No signatures yet.</p>
+            <p className="text-sm text-ink-400">{t('approvals.noSignatures')}</p>
           )}
           {sigs.map((s, i) => (
             <div
               key={i}
               className="text-xs text-ink-600 dark:text-ink-300 border-l-2 border-accent-500 pl-2"
             >
-              {s.user_id} · {s.approved_at ? 'approved' : 'rejected'}
+              {s.user_id} · {s.approved_at ? t('approvals.signatureApproved') : t('approvals.signatureRejected')}
               {s.comment ? ` — ${s.comment}` : ''}
             </div>
           ))}
@@ -228,9 +246,9 @@ function ApprovalDetail({
       {approval.request_payload && (
         <details>
           <summary className="text-xs text-ink-500 cursor-pointer">
-            request payload
+            {t('approvals.requestPayload')}
           </summary>
-          <pre className="mt-2 text-xs bg-ink-50 dark:bg-ink-950 p-2 rounded">
+          <pre className="mt-2 text-xs bg-ink-50 dark:bg-ink-950 p-2 rounded" data-i18n-ignore>
             {JSON.stringify(approval.request_payload, null, 2)}
           </pre>
         </details>
@@ -241,7 +259,7 @@ function ApprovalDetail({
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Comment (optional)…"
+            placeholder={t('approvals.commentPlaceholder')}
             className="input w-full"
             rows={2}
           />
@@ -252,7 +270,7 @@ function ApprovalDetail({
               disabled={isPending}
               className="btn-primary"
             >
-              Approve
+              {t('approvals.approve')}
             </button>
             <button
               type="button"
@@ -260,7 +278,7 @@ function ApprovalDetail({
               disabled={isPending}
               className="btn-secondary"
             >
-              Reject
+              {t('approvals.reject')}
             </button>
           </div>
         </div>
@@ -272,7 +290,7 @@ function ApprovalDetail({
           disabled={isPending}
           className="btn-primary"
         >
-          Execute action
+          {t('approvals.execute')}
         </button>
       )}
     </div>
