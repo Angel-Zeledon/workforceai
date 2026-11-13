@@ -128,8 +128,33 @@ function renderAt(trial: Record<string, unknown> = TRIAL) {
   );
 }
 
+// TrialDetail renders a large DOM, and every `screen.getByRole` walks all of
+// it, computing roles, accessible names and visibility (~200 ms per query on a
+// quiet machine). With a dozen such queries and clicks in one test, a test
+// took ~3 s alone and passed the 5 s timeout when other suites ran alongside.
+// The role queries below are scoped to the tab list, or to the section that
+// holds the tabs and the open tab's content (found by attribute, which is
+// cheap); they assert the same roles and names. The tab tours are also split
+// so each test does one tab's worth of work.
+function tablist(): HTMLElement {
+  const el = document.querySelector<HTMLElement>('[role="tablist"]');
+  expect(el).not.toBeNull();
+  return el as HTMLElement;
+}
 const tab = (name: string) =>
-  screen.getByRole('tab', { name: new RegExp(`^${pseudo(name).replace(/[[\]().]/g, '\\$&')}`) });
+  within(tablist()).getByRole('tab', {
+    name: new RegExp(`^${pseudo(name).replace(/[[\]().]/g, '\\$&')}`),
+  });
+const panel = () => within(tablist().closest('section') as HTMLElement);
+
+/** Render, wait for the header, and open tab `name` (if given). */
+async function openTab(name?: string, trial?: Record<string, unknown>) {
+  const user = userEvent.setup();
+  renderAt(trial);
+  await screen.findByText(pseudo('This trial'));
+  if (name) await user.click(tab(name));
+  return user;
+}
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
@@ -184,41 +209,49 @@ describe('no raw literals: trial detail', () => {
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
-  it('pipeline, hyperparameters, plots and artifact tabs', async () => {
-    renderAt();
-    await screen.findByText(pseudo('This trial'));
-    await userEvent.click(tab('Pipeline'));
-    await userEvent.click(screen.getByRole('button', { name: /scaler/ }));
+  it('pipeline tab', async () => {
+    const user = await openTab('Pipeline');
+    await user.click(panel().getByRole('button', { name: /scaler/ }));
     await screen.findByText('with_mean');
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(tab('Hyperparameters'));
+  });
+
+  it('hyperparameters tab', async () => {
+    await openTab('Hyperparameters');
     await screen.findByText(pseudo('Parameter'));
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(tab('Plots'));
+  });
+
+  it('plots tab', async () => {
+    const user = await openTab('Plots');
     await screen.findByText(pseudo('Confusion matrix'));
-    await userEvent.click(screen.getByRole('button', { name: /Other/ }));
+    await user.click(panel().getByRole('button', { name: /Other/ }));
     expect(await screen.findAllByTestId('plotly-figure')).toHaveLength(1);
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(tab('Artifact'));
+  });
+
+  it('artifact tab', async () => {
+    await openTab('Artifact');
     await screen.findByText(pseudo('Stored path'));
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
-  it('predict and validation tabs', async () => {
-    renderAt();
-    await screen.findByText(pseudo('This trial'));
-    await userEvent.click(tab('Predict'));
+  it('predict tab', async () => {
+    const user = await openTab('Predict');
     await screen.findByText(pseudo('Input rows'));
     // The textarea holds user-editable JSON (data).
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(screen.getByRole('button', { name: pseudo('Run prediction') }));
+    await user.click(panel().getByRole('button', { name: pseudo('Run prediction') }));
     await screen.findByText(pseudo('Prediction'));
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(tab('Validation'));
+  });
+
+  it('validation tab and cohort metrics', async () => {
+    const user = await openTab('Validation');
     await screen.findByText(pseudo('mean ± std'));
     expectNoRawLiterals(document.body, { allow: DATA });
-    await userEvent.click(screen.getByRole('button', { name: pseudo('Cohort metrics') }));
-    await userEvent.selectOptions(await screen.findByRole('combobox'), 'petal_width');
+    await user.click(panel().getByRole('button', { name: pseudo('Cohort metrics') }));
+    await user.selectOptions(await panel().findByRole('combobox'), 'petal_width');
     await screen.findByText('low');
     expectNoRawLiterals(document.body, { allow: DATA });
   });
