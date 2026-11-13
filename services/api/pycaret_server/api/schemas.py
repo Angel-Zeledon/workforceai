@@ -367,6 +367,28 @@ class RecommendationResponse(BaseModel):
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 
+# Engine rule ids are snake_case (``impute_numeric``, ``pca_many_variables``).
+RECOMMENDATION_RULE_PATTERN = r"^[a-z0-9_]{1,64}$"
+
+
+class RecommendationDismissalCreate(BaseModel):
+    """Request body for ``POST /pipeline-specs/{id}/recommendation-dismissals``."""
+
+    rule: str = Field(pattern=RECOMMENDATION_RULE_PATTERN)
+
+
+class RecommendationDismissalsResponse(BaseModel):
+    """The caller's dismissed recommendation rules for one spec family.
+
+    Scoped to the family's current data source: ``data_source_id`` is
+    ``None`` (and ``rules`` empty) when the spec has no dataset yet.
+    """
+
+    spec_family_id: str
+    data_source_id: str | None = None
+    rules: list[str] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------- runs
 
 

@@ -8,21 +8,45 @@ duplicated) and feeds it into the engine's pure rule-based
 
 See ``docs/superpowers/specs/2026-07-18-recommendation-engine-design.md``
 for the full rule table and API contract.
+
+Dismissals (Studio v2 P8) are persisted per user, per pipeline spec family and
+per the family's data source:
+
+  GET     /pipeline-specs/{spec_id}/recommendation-dismissals
+  POST    /pipeline-specs/{spec_id}/recommendation-dismissals         {rule}
+  DELETE  /pipeline-specs/{spec_id}/recommendation-dismissals[?rule=]
+
+A dismissal is the caller's own view preference, not a change to the project,
+so every route needs only ``viewer`` on the spec's project (T27 project
+roles); a caller without access gets 404, like every spec route.
 """
 
 from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pycaret.steps.recommender import recommend_steps
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api import data_sources
-from pycaret_server.api.schemas import RecommendationResponse
+from pycaret_server.api.project_access import require_spec_role
+from pycaret_server.api.schemas import (
+    RECOMMENDATION_RULE_PATTERN,
+    RecommendationDismissalCreate,
+    RecommendationDismissalsResponse,
+    RecommendationResponse,
+)
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Experiment, get_db
+from pycaret_server.db import (
+    Dataset,
+    Experiment,
+    PipelineSpec,
+    RecommendationDismissal,
+    get_db,
+)
 
 router = APIRouter(tags=["recommendations"])
 
@@ -113,3 +137,125 @@ def get_recommendations(
         target_column=effective_target,
         recommendations=recommendations,
     )
+
+
+# ------------------------------------------------------------------ dismissals
+
+
+def _dismissal_scope(
+    db: Session, user: CurrentUser, spec_id: str, *, include_deleted: bool = False
+) -> tuple[PipelineSpec, str | None]:
+    """The spec (checked for ``viewer``) and the data source it was built on."""
+    spec, _exp, _proj = require_spec_role(
+        db, user, spec_id, "viewer", include_deleted=include_deleted
+    )
+    data_source_id = (
+        db.scalar(select(Dataset.data_source_id).where(Dataset.id == spec.dataset_id))
+        if spec.dataset_id
+        else None
+    )
+    return spec, data_source_id
+
+
+def _dismissed(
+    db: Session, user_id: str, spec: PipelineSpec, data_source_id: str | None
+) -> RecommendationDismissalsResponse:
+    rules: list[str] = []
+    if data_source_id is not None:
+        rules = list(
+            db.scalars(
+                select(RecommendationDismissal.rule)
+                .where(
+                    RecommendationDismissal.user_id == user_id,
+                    RecommendationDismissal.spec_family_id == spec.family_id,
+                    RecommendationDismissal.data_source_id == data_source_id,
+                )
+                .order_by(RecommendationDismissal.created_at, RecommendationDismissal.rule)
+            ).all()
+        )
+    return RecommendationDismissalsResponse(
+        spec_family_id=spec.family_id, data_source_id=data_source_id, rules=rules
+    )
+
+
+@router.get(
+    "/pipeline-specs/{spec_id}/recommendation-dismissals",
+    response_model=RecommendationDismissalsResponse,
+)
+def list_recommendation_dismissals(
+    spec_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> RecommendationDismissalsResponse:
+    """Rules the caller dismissed for this spec family and its data source."""
+    # Old (soft-deleted) versions stay readable by id, like the spec itself.
+    spec, data_source_id = _dismissal_scope(db, user, spec_id, include_deleted=True)
+    return _dismissed(db, user.id, spec, data_source_id)
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/recommendation-dismissals",
+    response_model=RecommendationDismissalsResponse,
+)
+def dismiss_recommendation(
+    spec_id: str,
+    payload: RecommendationDismissalCreate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> RecommendationDismissalsResponse:
+    """Dismiss one rule. Idempotent: dismissing it again changes nothing."""
+    spec, data_source_id = _dismissal_scope(db, user, spec_id)
+    if data_source_id is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "this pipeline has no dataset, so it has no recommendations to dismiss",
+        )
+    exists = db.scalar(
+        select(RecommendationDismissal.id).where(
+            RecommendationDismissal.user_id == user.id,
+            RecommendationDismissal.spec_family_id == spec.family_id,
+            RecommendationDismissal.data_source_id == data_source_id,
+            RecommendationDismissal.rule == payload.rule,
+        )
+    )
+    if exists is None:
+        db.add(
+            RecommendationDismissal(
+                user_id=user.id,
+                experiment_id=spec.experiment_id,
+                spec_family_id=spec.family_id,
+                data_source_id=data_source_id,
+                rule=payload.rule,
+            )
+        )
+        try:
+            db.commit()
+        except IntegrityError:
+            # A concurrent request dismissed the same rule first.
+            db.rollback()
+    return _dismissed(db, user.id, spec, data_source_id)
+
+
+@router.delete(
+    "/pipeline-specs/{spec_id}/recommendation-dismissals",
+    response_model=RecommendationDismissalsResponse,
+)
+def restore_recommendations(
+    spec_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    rule: Annotated[str | None, Query(pattern=RECOMMENDATION_RULE_PATTERN)] = None,
+) -> RecommendationDismissalsResponse:
+    """Bring back one dismissed rule (``?rule=``) or all of them."""
+    spec, data_source_id = _dismissal_scope(db, user, spec_id)
+    if data_source_id is not None:
+        stmt = delete(RecommendationDismissal).where(
+            RecommendationDismissal.user_id == user.id,
+            RecommendationDismissal.spec_family_id == spec.family_id,
+            RecommendationDismissal.data_source_id == data_source_id,
+        )
+        if rule is not None:
+            stmt = stmt.where(RecommendationDismissal.rule == rule)
+        db.execute(stmt.execution_options(synchronize_session=False))
+        db.commit()
+    return _dismissed(db, user.id, spec, data_source_id)
