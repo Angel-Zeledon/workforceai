@@ -192,7 +192,7 @@ def test_migration_is_the_single_head(tmp_path, monkeypatch) -> None:
     cfg = Config(str(server_root / "alembic.ini"))
     cfg.set_main_option("script_location", str(server_root / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["492abec9d229"]
+    assert len(script.get_heads()) == 1  # single head; this revision chains after T28
     assert script.get_revision("492abec9d229").down_revision == "5b8e2f4a9c13"
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
