@@ -13,6 +13,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
@@ -31,6 +32,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
+import { formatDuration, formatInteger } from '@/i18n/format';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -40,20 +42,21 @@ const STATUS_PILL: Record<string, string> = {
   cancelled: 'pill-warn',
 };
 
-function formatDuration(ms: number | null | undefined): string {
-  if (ms == null) return '—';
-  if (ms < 1000) return `${ms.toFixed(0)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${(s - m * 60).toFixed(0)}s`;
-}
-
 function isPending(r: Run | undefined): boolean {
   return !!r && (r.status === 'queued' || r.status === 'running');
 }
 
+const RUN_STATUS = {
+  queued: 'runStatus.queued',
+  running: 'runStatus.running',
+  succeeded: 'runStatus.succeeded',
+  failed: 'runStatus.failed',
+  cancelled: 'runStatus.cancelled',
+} as const;
+type RunStatusKey = (typeof RUN_STATUS)[keyof typeof RUN_STATUS];
+
 export function RunDetail() {
+  const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
   const qc = useQueryClient();
 
@@ -75,11 +78,15 @@ export function RunDetail() {
   const snapshot = (r?.snapshot ?? {}) as Record<string, unknown>;
   const snapshotEntries = Object.entries(snapshot);
   const [userTab, setTab] = useState<string | null>(null);
-  const tabs = [
+  const tabDefs = [
     ...runTabs(r?.status, !!r?.workspace_id, snapshotEntries.length),
-    { value: 'comments', label: 'Comments' },
+    { value: 'comments', label: 'runDetail.tabs.comments' as const },
   ];
-  const tab = effectiveRunTab(userTab, tabs, r?.status);
+  const tab = effectiveRunTab(userTab, tabDefs, r?.status);
+  const tabs = tabDefs.map((d) => ({ ...d, label: t(d.label) }));
+  const statusKey = r?.status
+    ? (RUN_STATUS as Record<string, RunStatusKey | undefined>)[r.status]
+    : undefined;
 
   // Event log drawer state — auto-opens once when the run starts running
   // so users see live activity without having to discover the button.
@@ -113,20 +120,22 @@ export function RunDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Run"
+        title={t('runDetail.title')}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             {r?.status && (
               <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
-                {r.status}
+                {statusKey ? t(statusKey) : r.status}
               </span>
             )}
             {r?.duration_ms != null && (
               <span>
-                ran for{' '}
-                <span className="font-mono text-ink-700 dark:text-ink-300">
-                  {formatDuration(r.duration_ms)}
-                </span>
+                <Trans
+                  t={t}
+                  i18nKey="runDetail.ranFor"
+                  values={{ duration: formatDuration(r.duration_ms) }}
+                  components={{ d: <span className="font-mono text-ink-700 dark:text-ink-300" /> }}
+                />
               </span>
             )}
           </span>
@@ -136,11 +145,11 @@ export function RunDetail() {
             <BackButton />
             <nav className="text-xs text-ink-500">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            Workspaces
+            {t('items.workspaces', { ns: 'nav' })}
           </Link>
           <span className="mx-1.5 text-ink-300">/</span>
           <span className="text-ink-700 dark:text-ink-300 font-mono">
-            Run · {runId}
+            {t('runDetail.breadcrumb', { id: runId })}
           </span>
         </nav>
           </>
@@ -165,7 +174,7 @@ export function RunDetail() {
               >
                 <path d="M4 6h16M4 12h16M4 18h10" />
               </svg>
-              Event log
+              {t('eventStream.title')}
               {r && isPending(r) && (
                 <span className="ml-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse" />
               )}
@@ -174,15 +183,15 @@ export function RunDetail() {
               <Link
                 to={`/runs/${runId}/model-card`}
                 className="btn-secondary"
-                title="Plots + metrics for the run's best trial"
+                title={t('runDetail.bestTrialHint')}
               >
-                Open best trial →
+                {t('runDetail.bestTrial')}
               </Link>
             )}
             {r?.status === 'succeeded' &&
               ((r.snapshot ?? {}) as Record<string, unknown>).task === 'time_series' && (
                 <Link to={`/runs/${runId}/forecast`} className="btn-secondary">
-                  Forecast workbench
+                  {t('runDetail.forecastWorkbench')}
                 </Link>
               )}
             {r && isPending(r) && canEdit && (
@@ -191,7 +200,7 @@ export function RunDetail() {
                 onClick={() => cancel.mutate()}
                 disabled={cancel.isPending}
               >
-                {cancel.isPending ? 'Cancelling…' : 'Cancel'}
+                {cancel.isPending ? t('runDetail.cancelling') : t('actions.cancel', { ns: 'common' })}
               </button>
             )}
           </>
@@ -206,7 +215,7 @@ export function RunDetail() {
       {cancel.error && <p className="error">{errorMessage(cancel.error)}</p>}
 
       <Tabs
-        aria-label="Run sections"
+        aria-label={t('runDetail.sectionsAria')}
         value={tab}
         onChange={setTab}
         tabs={tabs}
@@ -253,13 +262,10 @@ export function RunDetail() {
         {/* ────────── Snapshot */}
         {tab === 'request' && (
         <section>
-          <h2 className="h-section">Request snapshot</h2>
-          <p className="text-xs text-ink-500 mb-3">
-            Frozen copy of every parameter the engine received when this run was
-            submitted. Use it to reproduce the result.
-          </p>
+          <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
+          <p className="text-xs text-ink-500 mb-3">{t('runDetail.snapshotHint')}</p>
           {snapshotEntries.length === 0 ? (
-            <p className="text-sm text-ink-500">Snapshot not available.</p>
+            <p className="text-sm text-ink-500">{t('runDetail.snapshotEmpty')}</p>
           ) : (
             <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
               {snapshotEntries.map(([k, v]) => (
@@ -315,6 +321,7 @@ function PromotedPipelinesSection({
   runId: string;
   workspaceId: string;
 }) {
+  const { t } = useTranslation('runs');
   const list = useQuery({
     queryKey: ['pipelines', 'by-workspace', workspaceId],
     queryFn: () => pipelinesApi.list(workspaceId),
@@ -331,12 +338,14 @@ function PromotedPipelinesSection({
   if (fromThisRun.length === 0) {
     return (
       <section>
-        <h2 className="h-section mb-3">Promoted versions</h2>
+        <h2 className="h-section mb-3">{t('runDetail.tabs.promoted')}</h2>
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-8 text-center">
           <p className="text-sm text-ink-500">
-            No trial from this run has been promoted yet. Open any trial in the
-            leaderboard above and click <span className="font-medium">Promote</span>{' '}
-            to register it on the Model registry.
+            <Trans
+              t={t}
+              i18nKey="runDetail.promotedEmpty"
+              components={{ b: <span className="font-medium" /> }}
+            />
           </p>
         </div>
       </section>
@@ -355,8 +364,8 @@ function PromotedPipelinesSection({
     <section>
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
         <h2 className="h-section">
-          Promoted versions{' '}
-          <span className="text-ink-400 font-normal">({fromThisRun.length})</span>
+          {t('runDetail.tabs.promoted')}{' '}
+          <span className="text-ink-400 font-normal">({formatInteger(fromThisRun.length)})</span>
         </h2>
       </div>
       <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
@@ -366,7 +375,7 @@ function PromotedPipelinesSection({
             className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap"
           >
             <div className="min-w-0 flex items-center gap-3">
-              <span className="pill-accent">v{p.version}</span>
+              <span className="pill-accent">{t('runDetail.version', { version: p.version })}</span>
               <div className="min-w-0">
                 <Link
                   to={registryHref(p)}
@@ -388,14 +397,14 @@ function PromotedPipelinesSection({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link to={registryHref(p)} className="btn-ghost text-xs">
-                Open in registry →
+                {t('runDetail.openInRegistry')}
               </Link>
               <button
                 type="button"
                 className="btn-primary text-sm"
                 onClick={() => setDeployTarget(p)}
               >
-                Deploy
+                {t('runDetail.deploy')}
               </button>
             </div>
           </li>

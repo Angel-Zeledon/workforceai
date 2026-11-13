@@ -4,7 +4,11 @@ import { effectiveRunTab, runTabs } from './runDetail.helpers';
 describe('run detail tabs', () => {
   it('defaults to Diagnosis for failed runs, Results otherwise', () => {
     const failed = runTabs('failed', true, 3);
-    expect(failed.map((t) => t.label)).toEqual(['Results', 'Diagnosis', 'Request snapshot']);
+    expect(failed.map((t) => t.label)).toEqual([
+      'runDetail.tabs.results',
+      'runDetail.tabs.diagnosis',
+      'runDetail.tabs.request',
+    ]);
     expect(effectiveRunTab(null, failed, 'failed')).toBe('insights');
     expect(effectiveRunTab(null, runTabs('running', true, 0), 'running')).toBe('results');
     expect(effectiveRunTab(null, runTabs(undefined, false, 0), undefined)).toBe('results');

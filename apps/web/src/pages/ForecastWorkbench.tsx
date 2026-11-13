@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 import { plotsApi, runsApi } from '../api/endpoints';
 import { PlotlyFigure } from '../components/PlotlyFigure';
@@ -30,6 +31,7 @@ function usePlot(runId: string, kind: string) {
 }
 
 export function ForecastWorkbench() {
+  const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
   const run = useQuery({
     queryKey: ['runs', runId],
@@ -47,31 +49,31 @@ export function ForecastWorkbench() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Forecast workbench"
+        title={t('forecastWorkbench.title')}
         subtitle={
           run.data?.status === 'succeeded'
-            ? 'Diagnostics for the time-series model.'
-            : 'Awaiting run completion…'
+            ? t('forecastWorkbench.subtitle')
+            : t('forecastWorkbench.awaiting')
         }
         breadcrumb={
           <nav>
             <Link to={`/runs/${runId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-              Run {runId.slice(0, 8)}…
+              {t('forecastWorkbench.runCrumb', { id: runId.slice(0, 8) })}
             </Link>{' '}
-            / Forecast workbench
+            / {t('forecastWorkbench.title')}
           </nav>
         }
       />
 
       <Tabs
-        aria-label="Forecast diagnostics"
+        aria-label={t('forecastWorkbench.tabsAria')}
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'forecast', label: 'Forecast' },
-          { value: 'decomposition', label: 'Decomposition' },
-          { value: 'residuals', label: 'Residuals' },
-          { value: 'acf', label: 'ACF / PACF' },
+          { value: 'forecast', label: t('forecastWorkbench.tabs.forecast') },
+          { value: 'decomposition', label: t('forecastWorkbench.tabs.decomposition') },
+          { value: 'residuals', label: t('forecastWorkbench.tabs.residuals') },
+          { value: 'acf', label: t('forecastWorkbench.tabs.acf') },
         ]}
       >
         {tab === 'forecast' && (
@@ -81,8 +83,8 @@ export function ForecastWorkbench() {
         loading={forecast.isLoading}
         error={forecast.error ?? undefined}
         onRetry={() => forecast.refetch()}
-        title="Forecast vs. actual"
-        caption="Point predictions over the holdout horizon, with optional confidence band."
+        title={t('forecastWorkbench.forecastTitle')}
+        caption={t('forecastWorkbench.forecastCaption')}
         height={420}
       />
           </>
@@ -94,7 +96,7 @@ export function ForecastWorkbench() {
         loading={decomposition.isLoading}
         error={decomposition.error ?? undefined}
         onRetry={() => decomposition.refetch()}
-        title="Trend / seasonal / residual decomposition"
+        title={t('forecastWorkbench.decompositionTitle')}
         height={620}
       />
           </>
@@ -106,7 +108,7 @@ export function ForecastWorkbench() {
         loading={residuals.isLoading}
         error={residuals.error ?? undefined}
         onRetry={() => residuals.refetch()}
-        title="Residual diagnostics"
+        title={t('forecastWorkbench.residualsTitle')}
         height={560}
       />
           </>
@@ -118,14 +120,14 @@ export function ForecastWorkbench() {
           loading={acf.isLoading}
           error={acf.error ?? undefined}
           onRetry={() => acf.refetch()}
-          title="Autocorrelation"
+          title={t('forecastWorkbench.acfTitle')}
         />
         <PlotlyFigure
           figure={pacf.data?.figure}
           loading={pacf.isLoading}
           error={pacf.error ?? undefined}
           onRetry={() => pacf.refetch()}
-          title="Partial autocorrelation"
+          title={t('forecastWorkbench.pacfTitle')}
         />
           </div>
         )}
