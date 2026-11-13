@@ -39,6 +39,7 @@ function setup(task: TaskType, selection: ModelSelection, datasetRows?: number) 
           onTrain={onTrain}
           onCancel={vi.fn()}
           datasetRows={datasetRows}
+          dateColumns={['month', 'promo']}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -83,6 +84,21 @@ describe('AlgorithmsStep forecast settings', () => {
     expect(onTrain).toHaveBeenCalledWith(
       expect.objectContaining({ forecast: { fh: 24, fold: 2, fold_strategy: 'sliding' } }),
     );
+  });
+
+  it('lets the user name the date column (Automatic by default)', async () => {
+    const { onTrain } = setup('time_series', NAIVE);
+    const date = screen.getByLabelText('Date column');
+    expect(date).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'About the date column' })).toBeInTheDocument();
+    await userEvent.selectOptions(date, 'month');
+    await userEvent.click(screen.getByRole('button', { name: /Train 1 algorithm/ }));
+    expect(onTrain.mock.calls[0]![0].forecast).toEqual({
+      fh: 12,
+      fold: 3,
+      fold_strategy: 'expanding',
+      date_column: 'month',
+    });
   });
 
   it('warns and blocks training when the dataset is too short', () => {

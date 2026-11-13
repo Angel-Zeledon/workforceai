@@ -163,9 +163,14 @@ export function PipelineStudio() {
   // Time series: the target (the series itself) stays pickable, because
   // invertible transforms may act on it; every other column is exogenous.
   const isForecast = experiment.data?.task === 'time_series';
+  // An explicitly chosen date column is the series' index, never a step input.
+  const dateColumn = isForecast ? (modelSelection.forecast?.date_column ?? null) : null;
   const datasetColumns = useMemo(
-    () => (profile.data?.columns ?? []).filter((c) => isForecast || c.name !== target),
-    [profile.data, target, isForecast],
+    () =>
+      (profile.data?.columns ?? []).filter(
+        (c) => (isForecast || c.name !== target) && c.name !== dateColumn,
+      ),
+    [profile.data, target, isForecast, dateColumn],
   );
   /** Step types offered in the catalogue: forecasting only gets the ones
    *  valid for the target series or the exogenous columns. */
@@ -570,6 +575,9 @@ export function PipelineStudio() {
           trainError={trainAction.error}
           resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
           datasetRows={profile.data?.shape.rows ?? null}
+          dateColumns={(profile.data?.columns ?? [])
+            .map((c) => c.name)
+            .filter((n) => n !== target)}
         />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">
@@ -617,7 +625,8 @@ export function PipelineStudio() {
           >
             Time series: a step on <span className="font-mono">{target}</span> transforms the
             series itself and is undone on the forecasts (scalers, power and log transforms
-            only). Steps on other columns prepare the exogenous inputs.
+            only). Steps on other columns prepare the exogenous inputs. The date column orders
+            the series and cannot be used by a step.
           </p>
         )}
         <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">

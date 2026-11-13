@@ -1203,6 +1203,10 @@ export interface PlotEnvelope {
   task: string;
   figure: PlotlyFigure;
   generated_at: string;
+  /** Anomaly plots: rows actually scored (a fixed-seed sample when capped). */
+  rows_scored?: number;
+  /** Anomaly plots: rows in the run's dataset. */
+  rows_total?: number;
 }
 
 // ──────────────────────────────────────────────────── Pipeline Studio
@@ -1279,6 +1283,8 @@ export interface ForecastSettings {
   /** Number of cross-validation folds. */
   fold?: number;
   fold_strategy?: FoldStrategy;
+  /** Column that orders the series (becomes its time index); detected when omitted. */
+  date_column?: string;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a

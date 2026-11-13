@@ -41,6 +41,8 @@ export interface AlgorithmsStepProps {
   resultsHref?: string | null;
   /** Rows in the pipeline's dataset, when known (time series: length check). */
   datasetRows?: number | null;
+  /** Time series: columns the user may pick as the date column. */
+  dateColumns?: string[];
 }
 
 export function AlgorithmsStep({
@@ -53,6 +55,7 @@ export function AlgorithmsStep({
   trainError,
   resultsHref,
   datasetRows,
+  dateColumns,
 }: AlgorithmsStepProps) {
   const [entries, setEntries] = useState<ModelSelectionEntry[]>(() =>
     entriesFromSelection(modelSelection),
@@ -93,6 +96,7 @@ export function AlgorithmsStep({
               value={forecast}
               onChange={setForecast}
               rows={datasetRows}
+              dateColumns={dateColumns}
               disabled={training}
             />
           )}

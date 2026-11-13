@@ -10,6 +10,7 @@ import type { FoldStrategy, ForecastSettings as ForecastSettingsValue } from '@/
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Select } from '@/components/ui/Select';
 import {
   FH_RANGE,
   FORECAST_FOLDS_RANGE,
@@ -70,12 +71,21 @@ export interface ForecastSettingsProps {
   onChange: (next: ForecastSettingsValue) => void;
   /** Rows in the dataset, when known — used to warn about a too-short series. */
   rows?: number | null;
+  /** Columns that may order the series (every column but the target). */
+  dateColumns?: string[];
   disabled?: boolean;
 }
 
-export function ForecastSettings({ value, onChange, rows, disabled }: ForecastSettingsProps) {
+export function ForecastSettings({
+  value,
+  onChange,
+  rows,
+  dateColumns = [],
+  disabled,
+}: ForecastSettingsProps) {
   const fhId = useId();
   const foldId = useId();
+  const dateId = useId();
   const f = resolveForecast(value);
   const needed = minRowsForForecast(f);
   const tooShort = rows != null && rows < needed;
@@ -91,6 +101,31 @@ export function ForecastSettings({ value, onChange, rows, disabled }: ForecastSe
       }
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px]">
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={dateId} className="font-medium text-ink-700 dark:text-ink-200">
+            Date column
+          </label>
+          <InfoTooltip label="About the date column">
+            The column of dates or timestamps that puts the rows in time order. It becomes the
+            series&rsquo; time index, so no step may use it. Automatic picks the only column that
+            looks like dates; training stops with an explanation when there is none or more than
+            one, or when dates are missing or repeated.
+          </InfoTooltip>
+          <Select
+            id={dateId}
+            className="w-44"
+            value={f.date_column ?? ''}
+            disabled={disabled}
+            onChange={(v) => {
+              const base = { fh: f.fh, fold: f.fold, fold_strategy: f.fold_strategy };
+              onChange(v ? { ...base, date_column: v } : base);
+            }}
+            options={[
+              { value: '', label: 'Automatic' },
+              ...dateColumns.map((c) => ({ value: c, label: c })),
+            ]}
+          />
+        </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor={fhId} className="font-medium text-ink-700 dark:text-ink-200">
             Forecast horizon

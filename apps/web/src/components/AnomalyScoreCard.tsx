@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { PlotEnvelope } from '@/api/types';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
@@ -47,7 +48,23 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
     return { ...fig, layout };
   }, [plot.data]);
 
-  if (!trialId) return null;
+  // Show the API's own explanation (e.g. inline-data runs cannot be re-scored).
+  const error = useMemo(
+    () => (plot.error ? new Error(errorMessage(plot.error)) : undefined),
+    [plot.error],
+  );
+  const rowsScored = plot.data?.rows_scored;
+  const rowsTotal = plot.data?.rows_total;
+
+  if (!trialId) {
+    return (
+      <Card header={<span>Anomaly score distribution</span>}>
+        <p className="text-sm text-ink-500">
+          No detector has a saved model yet, so there are no scores to show.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card
@@ -74,11 +91,17 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
       <PlotlyFigure
         figure={figure}
         loading={plot.isLoading}
-        error={plot.error ?? undefined}
+        error={error}
         onRetry={() => void plot.refetch()}
         height={300}
         hideToolbar
       />
+      {rowsScored != null && rowsTotal != null && rowsScored < rowsTotal && (
+        <p className="mt-2 text-[12px] text-ink-500">
+          Scores of a random sample of {rowsScored.toLocaleString()} of{' '}
+          {rowsTotal.toLocaleString()} rows.
+        </p>
+      )}
     </Card>
   );
 }

@@ -120,6 +120,32 @@ describe('<RunResults> for anomaly and time-series runs', () => {
     ).toBeInTheDocument();
   });
 
+  it('says when the scores are a sample and shows the API reason on failure', async () => {
+    vi.mocked(runsApi.trialPlot).mockImplementation((_run, trialId) =>
+      trialId === 'iforest'
+        ? Promise.resolve({
+            kind: 'score_distribution',
+            task: 'anomaly',
+            generated_at: '',
+            rows_scored: 20000,
+            rows_total: 50000,
+            figure: { data: [{ type: 'histogram', x: [0.1] }], layout: {} },
+          } as never)
+        : Promise.reject(
+            Object.assign(new Error('Request failed with status code 404'), {
+              isAxiosError: true,
+              response: { status: 404, data: { detail: 'Inline-data runs cannot be re-scored.' } },
+            }),
+          ),
+    );
+    setup('anomaly', {}, [trial('iforest'), trial('knn')]);
+    expect(
+      await screen.findByText(/random sample of 20,000 of 50,000 rows/),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Detector' }), 'knn');
+    expect(await screen.findByText(/Inline-data runs cannot be re-scored/)).toBeInTheDocument();
+  });
+
   it('ranks forecasters by MASE (lower is better) and shows the forecast settings', async () => {
     setup('time_series', { setup_params: { fh: 6, fold: 2, fold_strategy: 'sliding' } }, [
       trial('naive', { metrics: { MASE: 2.5, MAE: 10 } }),
