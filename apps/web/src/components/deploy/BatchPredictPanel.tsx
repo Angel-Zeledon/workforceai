@@ -41,6 +41,10 @@ import {
   columnIssues,
   describeJobError,
   formatBytes,
+  hasLiveJob,
+  isPermanentPollError,
+  MAX_POLL_FAILURES,
+  nextPollDelay,
   isSupportedBatchFile,
   isTerminal,
   resultFilename,
@@ -96,30 +100,41 @@ export function BatchPredictPanel({
     },
     onSuccess: (job) => {
       qc.setQueryData(['batch-job', job.id], job);
-      setJobId(job.id);
+      followJob(job.id);
       void qc.invalidateQueries({ queryKey: listKey });
     },
     onSettled: () => setUploadFraction(null),
   });
 
+  // Polls back off on failure and stop after MAX_POLL_FAILURES (or at once on a 4xx);
+  // the user gets an error with a Retry button instead of an endless request loop.
+  const jobPoll = usePollFailures();
   const job = useQuery({
     queryKey: ['batch-job', jobId],
-    queryFn: () => batchPredictionsApi.get(jobId!),
+    queryFn: jobPoll.track(() => batchPredictionsApi.get(jobId!)),
     enabled: !!jobId,
+    retry: false,
     refetchInterval: (q) => {
       const s = q.state.data?.status;
-      return s && isTerminal(s) ? false : pollMs;
+      return s && isTerminal(s) ? false : nextPollDelay(jobPoll.ref.current, pollMs);
     },
   });
 
+  const listPoll = usePollFailures();
   const recent = useQuery({
     queryKey: listKey,
-    queryFn: () => batchPredictionsApi.list(deploymentId, 10),
+    queryFn: listPoll.track(() => batchPredictionsApi.list(deploymentId, 10)),
     enabled: !!deploymentId,
-    // Keep unfinished jobs (e.g. started on an earlier visit) moving in the list.
+    retry: false,
+    // Keep recent unfinished jobs (e.g. started on an earlier visit) moving in the list.
     refetchInterval: (q) =>
-      q.state.data?.some((j) => !isTerminal(j.status)) ? pollMs * 2 : false,
+      hasLiveJob(q.state.data) ? nextPollDelay(listPoll.ref.current, pollMs * 2) : false,
   });
+
+  const followJob = (id: string | null) => {
+    jobPoll.reset();
+    setJobId(id);
+  };
 
   // Refresh the recent list once the tracked job finishes.
   const status = job.data?.status;
@@ -147,12 +162,12 @@ export function BatchPredictPanel({
     if (!file) return;
     const ignore = opts?.ignoreExtra ?? ignoreExtra;
     if (opts?.ignoreExtra) setIgnoreExtra(true);
-    setJobId(null);
+    followJob(null);
     upload.mutate({ file, ignoreExtra: ignore });
   };
 
   const reset = () => {
-    setJobId(null);
+    followJob(null);
     setFile(null);
     setFileError(null);
     upload.reset();
@@ -216,12 +231,20 @@ export function BatchPredictPanel({
           <p className="text-[13px] text-ink-500">Loading job status...</p>
         )}
         {jobId && job.error && (
-          <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
-            {errorMessage(job.error)}
-          </p>
+          <PollError
+            error={job.error}
+            stopped={jobPoll.stopped}
+            what="this job's status"
+            onRetry={() => {
+              jobPoll.reset();
+              void job.refetch();
+            }}
+          />
         )}
 
-        {current && (current.status === 'queued' || current.status === 'running') && (
+        {current &&
+          !jobPoll.stopped &&
+          (current.status === 'queued' || current.status === 'running') && (
           <div className="space-y-2">
             <Progress label={`${STATUS_LABEL[current.status]}: ${current.input_filename ?? 'file'}`} />
             <p className="text-[12px] text-ink-500">
@@ -245,12 +268,17 @@ export function BatchPredictPanel({
           jobs={recent.data ?? []}
           loading={recent.isLoading}
           error={recent.error}
+          stopped={listPoll.stopped || !hasLiveJob(recent.data)}
+          onRetry={() => {
+            listPoll.reset();
+            void recent.refetch();
+          }}
           activeId={jobId}
           onView={(j) => {
             upload.reset();
             // Seed with the listed row so the view renders at once; polling refreshes it.
             qc.setQueryData(['batch-job', j.id], j);
-            setJobId(j.id);
+            followJob(j.id);
           }}
         />
       </div>
@@ -636,7 +664,8 @@ function FailedStep({
               <div className="space-y-1.5">
                 <p className="text-[12.5px] text-ink-800 dark:text-ink-100">
                   <span className="font-medium">Extra columns ({issues.extra.length}).</span>{' '}
-                  The model does not use these. Remove them, or turn on "Ignore extra columns":
+                  The model does not use these. Remove them, or upload the file again with
+                  "Ignore extra columns" turned on:
                 </p>
                 <ColumnChips columns={issues.extra} tone="warn" />
               </div>
@@ -679,18 +708,88 @@ function JobErrorBody({ job }: { job: BatchJob }) {
   );
 }
 
+// ─────────────────────────────────────────────────────────── polling errors
+
+/**
+ * Counts consecutive failed polls for one query. `track` wraps the query
+ * function; `ref` is read by `refetchInterval`, `count`/`stopped` drive the UI.
+ */
+function usePollFailures() {
+  const ref = useRef(0);
+  const [count, setCount] = useState(0);
+  const track =
+    <T,>(fn: () => Promise<T>) =>
+    async (): Promise<T> => {
+      try {
+        const result = await fn();
+        ref.current = 0;
+        setCount(0);
+        return result;
+      } catch (err) {
+        ref.current = isPermanentPollError(err) ? MAX_POLL_FAILURES : ref.current + 1;
+        setCount(ref.current);
+        throw err;
+      }
+    };
+  const reset = () => {
+    ref.current = 0;
+    setCount(0);
+  };
+  return { ref, track, reset, stopped: count >= MAX_POLL_FAILURES };
+}
+
+function PollError({
+  error,
+  stopped,
+  what,
+  onRetry,
+}: {
+  error: unknown;
+  /** Polling gave up (or never polls): offer Retry instead of "trying again". */
+  stopped: boolean;
+  what: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-3 py-2 text-[12.5px] text-danger-600 dark:bg-danger-500/15 dark:text-danger-500"
+    >
+      <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 break-words">
+        {stopped
+          ? `Could not load ${what}: ${errorMessage(error)}`
+          : `Could not load ${what} (${errorMessage(error)}). Trying again...`}
+      </span>
+      {stopped && (
+        <Button variant="secondary" icon={RotateCcw} onClick={onRetry} className="!px-2 !py-1 text-[12px]">
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────── recent jobs
+
+function failureReason(j: BatchJob): string {
+  return columnIssues(j) ? "The file's columns do not match the model" : describeJobError(j).summary;
+}
 
 function RecentJobs({
   jobs,
   loading,
   error,
+  stopped,
+  onRetry,
   activeId,
   onView,
 }: {
   jobs: BatchJob[];
   loading: boolean;
   error: unknown;
+  stopped: boolean;
+  onRetry: () => void;
   activeId: string | null;
   onView: (job: BatchJob) => void;
 }) {
@@ -702,11 +801,10 @@ function RecentJobs({
     <section className="space-y-2 border-t border-[#f1f1f3] pt-3 dark:border-ink-800">
       <h3 className="text-[12px] font-medium uppercase tracking-wider text-ink-500">Recent jobs</h3>
       {error ? (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
-          {errorMessage(error)}
-        </p>
-      ) : jobs.length === 0 ? (
-        <p className="text-[12.5px] text-ink-500">No batch predictions yet.</p>
+        <PollError error={error} stopped={stopped} what="recent jobs" onRetry={onRetry} />
+      ) : null}
+      {jobs.length === 0 ? (
+        error ? null : <p className="text-[12.5px] text-ink-500">No batch predictions yet.</p>
       ) : (
         <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label="Recent batch jobs">
           {jobs.map((j) => (
@@ -728,6 +826,14 @@ function RecentJobs({
                   {formatDateTime(j.created_at)}
                   {j.n_rows != null && ` · ${j.n_rows.toLocaleString()} rows`}
                 </p>
+                {j.status === 'failed' && (
+                  <p
+                    className="truncate text-[11.5px] text-danger-600 dark:text-danger-500"
+                    title={failureReason(j)}
+                  >
+                    {failureReason(j)}
+                  </p>
+                )}
               </div>
               {j.status === 'succeeded' ? (
                 <Button

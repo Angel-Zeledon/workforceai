@@ -128,3 +128,36 @@ export function describeJobError(job: BatchJob): JobErrorText {
   }
   return { summary: 'The batch prediction failed.', detail: raw };
 }
+
+// ─────────────────────────────────────────────────────────── polling
+
+/** Consecutive failed polls after which the panel stops and asks the user to retry. */
+export const MAX_POLL_FAILURES = 3;
+
+/** Unfinished jobs older than this no longer keep the recent list polling (stuck rows). */
+export const STALE_JOB_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * A poll error that retrying will not fix: any 4xx except timeout (408) and
+ * rate limiting (429), e.g. the job was deleted (404) or access was lost.
+ */
+export function isPermanentPollError(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } } | null)?.response?.status;
+  return status != null && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/**
+ * Delay before the next poll: the base interval, doubled after each
+ * consecutive failure, and `false` (stop) once `MAX_POLL_FAILURES` is hit.
+ */
+export function nextPollDelay(failures: number, baseMs: number): number | false {
+  if (failures >= MAX_POLL_FAILURES) return false;
+  return baseMs * 2 ** failures;
+}
+
+/** True when some listed job is still queued/running and was created recently. */
+export function hasLiveJob(jobs: BatchJob[] | undefined, now: number = Date.now()): boolean {
+  return (jobs ?? []).some(
+    (j) => !isTerminal(j.status) && now - new Date(j.created_at).getTime() < STALE_JOB_MS,
+  );
+}

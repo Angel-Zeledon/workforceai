@@ -132,7 +132,10 @@ export function Monitoring() {
                     key={r.id}
                     rule={r}
                     deploymentSlug={deploymentSlug(r.deployment_id)}
-                    busy={toggle.isPending || remove.isPending}
+                    busy={
+                      (toggle.isPending && toggle.variables?.id === r.id) ||
+                      (remove.isPending && remove.variables === r.id)
+                    }
                     onToggle={() => toggle.mutate(r)}
                     onDelete={() => {
                       if (window.confirm(`Delete alert rule "${r.name}"?`)) remove.mutate(r.id);

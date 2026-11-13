@@ -204,4 +204,85 @@ describe('BatchPredictPanel', () => {
     await user.click(await screen.findByRole('button', { name: /download predictions for old.csv/i }));
     await waitFor(() => expect(downloadMock).toHaveBeenCalledWith('b-9', 'old_predictions.csv'));
   });
+
+  it('backs off and stops polling the job after repeated errors, then offers Retry', async () => {
+    const user = userEvent.setup();
+    createMock.mockResolvedValue(job());
+    getMock.mockRejectedValue(new Error('Network Error'));
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
+    await pickAndRun(user);
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(getMock).toHaveBeenCalledTimes(3);
+    expect(screen.getByText(/could not load this job's status: network error/i)).toBeInTheDocument();
+    // No spinner pretending the job is still being followed.
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    // Polling has really stopped: no further requests.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(getMock).toHaveBeenCalledTimes(3);
+
+    getMock.mockResolvedValue(job({ status: 'succeeded', n_rows: 5 }));
+    await user.click(retry);
+    expect(await screen.findByText('5 rows predicted')).toBeInTheDocument();
+    expect(getMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('stops polling at once when the job is gone (404)', async () => {
+    const user = userEvent.setup();
+    createMock.mockResolvedValue(job());
+    getMock.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        isAxiosError: true,
+        response: { status: 404, data: { detail: 'batch job not found' } },
+      }),
+    );
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
+    await pickAndRun(user);
+    expect(await screen.findByText(/batch job not found/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling the recent list after repeated errors', async () => {
+    const user = userEvent.setup();
+    listMock
+      .mockResolvedValueOnce([job({ id: 'b-7', status: 'running', created_at: new Date().toISOString() })])
+      .mockRejectedValue(new Error('Network Error'));
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={5} />));
+    const retry = await screen.findByRole('button', { name: 'Retry' }, { timeout: 2000 });
+    // 1 success + MAX_POLL_FAILURES (3) failed polls, then nothing more.
+    expect(listMock).toHaveBeenCalledTimes(4);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(listMock).toHaveBeenCalledTimes(4);
+    // The last known rows stay visible next to the error.
+    expect(screen.getByRole('list', { name: 'Recent batch jobs' })).toBeInTheDocument();
+
+    listMock.mockResolvedValue([]);
+    await user.click(retry);
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(5));
+  });
+
+  it('does not keep polling the list for a job stuck for hours', async () => {
+    listMock.mockResolvedValue([
+      job({ id: 'b-8', status: 'queued', created_at: '2020-01-01T00:00:00Z' }),
+    ]);
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={5} />));
+    expect(await screen.findByText('Waiting to start')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows why a failed job failed in the recent list', async () => {
+    listMock.mockResolvedValue([
+      job({
+        id: 'b-3',
+        status: 'failed',
+        error: 'x',
+        error_details: { missing_columns: ['age'], extra_columns: [] },
+      }),
+    ]);
+    render(wrap(<BatchPredictPanel deploymentId="d-1" active pollMs={10} />));
+    expect(await screen.findByText("The file's columns do not match the model")).toBeInTheDocument();
+  });
 });

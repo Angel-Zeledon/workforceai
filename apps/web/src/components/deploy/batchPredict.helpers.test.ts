@@ -4,7 +4,12 @@ import {
   columnIssues,
   describeJobError,
   formatBytes,
+  hasLiveJob,
+  isPermanentPollError,
   isSupportedBatchFile,
+  MAX_POLL_FAILURES,
+  nextPollDelay,
+  STALE_JOB_MS,
   isTerminal,
   resultFilename,
   templateCsv,
@@ -122,5 +127,31 @@ describe('batchPredict helpers', () => {
       summary: 'The batch prediction failed.',
       detail: 'weird',
     });
+  });
+
+  it('backs off polling and stops after repeated failures', () => {
+    expect(nextPollDelay(0, 1000)).toBe(1000);
+    expect(nextPollDelay(1, 1000)).toBe(2000);
+    expect(nextPollDelay(2, 1000)).toBe(4000);
+    expect(nextPollDelay(MAX_POLL_FAILURES, 1000)).toBe(false);
+  });
+
+  it('treats 4xx (except 408 / 429) as errors retrying will not fix', () => {
+    expect(isPermanentPollError(httpError(404, 'batch job not found'))).toBe(true);
+    expect(isPermanentPollError(httpError(403, 'forbidden'))).toBe(true);
+    expect(isPermanentPollError(httpError(408, 'timeout'))).toBe(false);
+    expect(isPermanentPollError(httpError(429, 'slow down'))).toBe(false);
+    expect(isPermanentPollError(httpError(503, 'down'))).toBe(false);
+    expect(isPermanentPollError(new Error('Network Error'))).toBe(false);
+  });
+
+  it('only keeps the list polling for recent unfinished jobs', () => {
+    const now = Date.parse('2026-11-11T12:00:00Z');
+    const recent = job({ status: 'running', created_at: '2026-11-11T11:00:00Z' });
+    const stuck = job({ status: 'queued', created_at: new Date(now - STALE_JOB_MS - 1).toISOString() });
+    const done = job({ status: 'succeeded', created_at: '2026-11-11T11:59:00Z' });
+    expect(hasLiveJob([recent, done], now)).toBe(true);
+    expect(hasLiveJob([stuck, done], now)).toBe(false);
+    expect(hasLiveJob(undefined, now)).toBe(false);
   });
 });
