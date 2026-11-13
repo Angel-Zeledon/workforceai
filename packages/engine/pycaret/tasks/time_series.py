@@ -407,7 +407,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         # ---- CV (when requested)
         y_train = self._fit_state["y_train"]
         x_train = self._fit_state.get("X_train")  # may be None for univariate
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
         fit_kwargs = fit_kwargs or {}
         # sktime forecasters that need fh-in-fit get fh from CV.
         if "fh" not in fit_kwargs and cv is not None:
@@ -988,7 +988,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         param_grid = {f"{actual_estimator_label}__{k}": v for k, v in param_grid.items()}
 
         # ---- fold + scoring
-        cv = fold if fold is not None else self._fit_state["fold_generator"]
+        cv = self._resolve_cv(fold)
         metrics_registry = self._build_ts_metric_registry()
         # Resolve the optimize metric (display name → container) — fall back to
         # ID-based lookup if user passed e.g. "mase".
