@@ -51,6 +51,10 @@ Branch `feat/studio-v2`.
 - `ADDED` — **Engine model catalogue with every hyperparameter, derived from the registries.** `pycaret/api/catalogue.py` builds `ModelCard`/`ParameterCard` objects from `get_all_model_containers()` for all five tasks (classification, regression, clustering, anomaly, time series) instead of hand-written literals; `pycaret/api/describe.py` now delegates to it. `describe_model` returns the full hyperparameter list (kind, default, min/max, choices, description, group); `list_models` leaves it empty for payload size.
 - `ADDED` — **Algorithm `family` on `ModelCard`.** New `family: str` field (`pycaret/api/cards.py`), derived deterministically in `catalogue.py` from the estimator's module path (Trees & ensembles, Linear models, Neighbors, Support vector machines, Naive Bayes, Neural networks, Clustering, Anomaly detection, Forecasting, else Other). Serialised by `to_dict()` and so returned by `GET /api/v1/describe/models` and `GET /api/v1/describe/models/{model_id}`.
 
+### Changed
+
+- `CHANGED`, `SECURITY` — **Service accounts are read-only.** With project roles (T27), workspace `viewer` and `service_account` members are capped at project `viewer`: a service account can no longer create projects, submit runs, promote trials or post comments.
+
 ### Tests
 
 - `TESTS` — **Catalogue tests** (`packages/engine/tests/test_catalogue.py`) cover all five tasks, `rf` hyperparameters and family, `lr` family; two server tests in `services/api/tests/test_api.py` cover the family in the list and hyperparameters on the single-model route.
