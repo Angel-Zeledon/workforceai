@@ -306,14 +306,20 @@ async def stripe_webhook(
         applied = await run_in_threadpool(apply_event, db, event)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except Exception as exc:
+        # 500 makes Stripe retry; a permanent cause (missing subscription,
+        # key without Subscriptions read access) would retry for days, so
+        # make it visible. Only the event id and error type are logged.
+        _log.error(
+            "billing: could not apply Stripe event %s (%s)", event.get("id"), type(exc).__name__
+        )
+        raise
     return {"received": True, "duplicate": not applied}
 
 
 async def _read_capped_body(request: Request, limit: int) -> bytes:
     """Read the body, refusing anything over ``limit`` bytes with 413."""
-    too_large = HTTPException(
-        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"body exceeds {limit} bytes"
-    )
+    too_large = HTTPException(413, f"body exceeds {limit} bytes")
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
         raise too_large

@@ -1259,6 +1259,17 @@ def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
         spec.slot_job_id = reserve_action_slot(db, run_id=spec.run_id)
 
 
+def _submit_action(spec: TrialActionSpec) -> None:
+    """Hand the action to the executor; release its slot if that fails."""
+    try:
+        get_orchestrator().submit_trial_action(spec)
+    except Exception:
+        from pycaret_server.runs.orchestrator import _set_slot_job
+
+        _set_slot_job(spec.slot_job_id, "failed")
+        raise
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/tune",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1288,7 +1299,7 @@ def tune_trial(
     action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
     _check_action_quota(db, spec)
-    get_orchestrator().submit_trial_action(spec)
+    _submit_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
 
@@ -1325,7 +1336,7 @@ def ensemble_trial(
         r, t, action="ensemble", action_params=action_params, db=db
     )
     _check_action_quota(db, spec)
-    get_orchestrator().submit_trial_action(spec)
+    _submit_action(spec)
     return {
         "action": "ensemble",
         "run_id": run_id,

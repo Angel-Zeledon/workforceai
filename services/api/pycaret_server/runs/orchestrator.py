@@ -30,7 +30,7 @@ from typing import Any
 
 import pandas as pd
 from pycaret.core.tasks import TaskType
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
@@ -1101,31 +1101,45 @@ def execute_trial_job(job_id: str) -> None:
                 if cv_history:
                     trial_params["_cv_history"] = cv_history
             finished = datetime.now(UTC)
-            trial.metrics = metrics_dict
-            trial.stored_path = artifact["stored_path"]
-            trial.sha256 = artifact["sha256"]
-            trial.size_bytes = artifact["size_bytes"]
-            trial.params = trial_params
-            trial.status = "succeeded"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.succeeded")
-            explain_args = (
-                exp,
-                model,
-                spec.task,
-                _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
-            )
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "metrics": metrics_dict,
+                    "stored_path": artifact["stored_path"],
+                    "sha256": artifact["sha256"],
+                    "size_bytes": artifact["size_bytes"],
+                    "params": trial_params,
+                    "status": "succeeded",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.succeeded")
+                explain_args = (
+                    exp,
+                    model,
+                    spec.task,
+                    _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
+                )
+            else:
+                # Cancelled during the fit: not a result, so drop the artifact.
+                _discard_artifact(artifact["stored_path"])
         except Exception as exc:  # noqa: BLE001
             _log.exception("trial job %s failed", job_id)
+            session.rollback()
             finished = datetime.now(UTC)
-            trial.status = "failed"
-            trial.error = f"{type(exc).__name__}: {exc}"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.failed")
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.failed")
 
         # Last Trial standing? Flip the Run.
         reconcile_run_status(session, run_id)
@@ -1142,6 +1156,42 @@ def execute_trial_job(job_id: str) -> None:
                 _log.exception("could not persist explainability for trial %s", trial_id)
     finally:
         session.close()
+
+
+TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> bool:
+    """Write a trial's terminal state unless it already has one.
+
+    A trial cancelled while its fit was running must stay ``cancelled``; the
+    conditional UPDATE makes that race-free. Commits either way and returns
+    True only when this call wrote the row (the caller then runs side
+    effects such as events and explainability).
+    """
+    result = session.execute(
+        update(Trial)
+        .where(Trial.id == trial_id, Trial.status.notin_(TERMINAL_TRIAL_STATES))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    trial = session.get(Trial, trial_id)
+    if trial is not None:
+        session.refresh(trial)
+    return bool(result.rowcount)
+
+
+def _discard_artifact(uri: str | None) -> None:
+    """Best-effort delete of an artifact whose trial was cancelled mid-fit."""
+    if not uri:
+        return
+    try:
+        from pycaret_server.storage import get_object_store
+
+        get_object_store().delete(uri)
+    except Exception:  # noqa: BLE001
+        _log.warning("could not delete artifact of cancelled trial: %s", uri)
 
 
 def reconcile_run_status(session, run_id: str) -> None:

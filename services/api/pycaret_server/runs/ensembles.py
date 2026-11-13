@@ -510,8 +510,10 @@ def execute_ensemble_job(job_id: str) -> None:
     from pycaret_server.runs.orchestrator import (
         RunSpec,
         _build_experiment,
+        _discard_artifact,
         _duration_ms,
         _extract_params,
+        _finish_trial_if_active,
         _fire_run_event,
         get_orchestrator,
     )
@@ -599,26 +601,38 @@ def execute_ensemble_job(job_id: str) -> None:
             )
 
             finished = datetime.now(UTC)
-            trial.metrics = _comparable_metrics(getattr(result, "metrics", None))
-            trial.stored_path = uri
-            trial.sha256 = hashlib.sha256(blob).hexdigest()
-            trial.size_bytes = len(blob)
-            trial.params = {**dict(trial.params or {}), **_extract_params(pipeline)}
-            trial.status = "succeeded"
-            trial.error = None
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run.id, "trial.succeeded")
+            if _finish_trial_if_active(
+                session,
+                trial.id,
+                {
+                    "metrics": _comparable_metrics(getattr(result, "metrics", None)),
+                    "stored_path": uri,
+                    "sha256": hashlib.sha256(blob).hexdigest(),
+                    "size_bytes": len(blob),
+                    "params": {**dict(trial.params or {}), **_extract_params(pipeline)},
+                    "status": "succeeded",
+                    "error": None,
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run.id, "trial.succeeded")
+            else:
+                _discard_artifact(uri)  # cancelled while it was being built
         except Exception as exc:  # noqa: BLE001
             _log.exception("ensemble job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            trial.status = "failed"
-            trial.error = f"{type(exc).__name__}: {exc}"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run.id, "trial.failed")
+            if _finish_trial_if_active(
+                session,
+                trial.id,
+                {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run.id, "trial.failed")
     finally:
         session.close()

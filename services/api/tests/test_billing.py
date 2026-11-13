@@ -911,3 +911,49 @@ def test_prod_refuses_half_configured_stripe(monkeypatch) -> None:
             secrets_key="k",
             stripe_secret_key="sk_live_x",
         )
+
+
+def test_webhook_streamed_body_is_capped(billing: World, stripe_sdk) -> None:
+    def chunks():
+        for _ in range(1100):
+            yield b" " * 1024
+
+    r = billing.client.post(
+        "/api/v1/billing/stripe/webhook",
+        content=chunks(),
+        headers={"Content-Type": "application/json", "Stripe-Signature": "t=1,v1=x"},
+    )
+    assert r.status_code == 413
+
+
+def test_stripe_outage_leaves_nothing_applied(
+    billing: World, stripe_sdk, monkeypatch, caplog
+) -> None:
+    from pycaret_server.billing import stripe_gateway as gw
+    from pycaret_server.db import BillingEvent
+
+    def down(sub_id):
+        raise RuntimeError("stripe unavailable")
+
+    monkeypatch.setattr(gw, "retrieve_subscription", down)
+    _set_workspace(billing.ws, stripe_customer_id="cus_9")
+    payload = _event(
+        "checkout.session.completed",
+        {
+            "id": "cs_x",
+            "object": "checkout.session",
+            "mode": "subscription",
+            "client_reference_id": billing.ws,
+            "customer": "cus_9",
+            "subscription": "sub_1",
+        },
+        event_id="evt_down",
+    )
+    caplog.set_level(logging.ERROR)
+    with pytest.raises(RuntimeError):  # TestClient re-raises; Stripe would see a 500
+        _deliver(billing, payload)
+    assert "evt_down" in caplog.text
+    ws = _workspace(billing.ws)
+    assert (ws.stripe_subscription_id, ws.plan) == (None, "free")
+    with _db() as db:
+        assert db.query(BillingEvent).filter_by(event_id="evt_down").count() == 0

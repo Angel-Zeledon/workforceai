@@ -16,6 +16,10 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
   - Hosted deployments get plans without forking the codebase, and self-hosted deployments see no change: no new required config, no new dependency, no limits.
   - The secret key is held as `SecretStr`, passed per call (`api_key=`), never set on the module, logged or returned; the webhook path is excluded from audit-log body capture.
   - `PYCARET_ENVIRONMENT=prod` refuses to boot with only one of the two Stripe secrets, because half-configured billing would silently fall back to unlimited plans.
+- **Operator setup (webhook contract):**
+  - The Stripe webhook endpoint (`POST /api/v1/billing/stripe/webhook`) must send `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. A subscription only becomes the workspace's current one through `checkout.session.completed`; an endpoint without that event never upgrades anyone.
+  - Subscription events are not applied from their payload: the server re-fetches the subscription (`stripe.Subscription.retrieve`) and applies its live state, ignores events for any subscription other than the current one, and skips events older than the last one applied (`workspaces.billing_event_created`).
+  - A restricted secret key needs write access to Customers, Checkout Sessions and Customer Portal sessions, and read access to Subscriptions (for the re-fetch).
 
 ---
 
