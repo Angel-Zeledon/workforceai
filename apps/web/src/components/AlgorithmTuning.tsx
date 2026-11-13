@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ModelSelectionEntry, TuningConfig, TuningMethod } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { formatInteger } from '@/i18n/format';
 
 /** Mirrors services/api/pycaret_server/tuning_limits.py. */
 export const DEFAULT_TUNING_ITER = 10;
@@ -13,9 +15,6 @@ export const DEFAULT_TUNING_TRIALS = 20;
 export const TUNING_TRIALS_RANGE = { min: 1, max: 200 } as const;
 export const DEFAULT_TUNING_TIMEOUT_S = 600;
 export const TUNING_TIMEOUT_RANGE = { min: 10, max: 3600 } as const;
-
-const BAYESIAN_UNAVAILABLE =
-  'Bayesian search needs optuna, which is not installed on this server (pycaret-server[tuning]).';
 
 const inputCls =
   'w-16 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -82,6 +81,7 @@ export function AlgorithmTuning({
   disabledReason,
   bayesianAvailable = false,
 }: AlgorithmTuningProps) {
+  const { t } = useTranslation('experiments');
   const itersId = useId();
   const foldsId = useId();
   const trialsId = useId();
@@ -117,34 +117,32 @@ export function AlgorithmTuning({
       title={disabledReason ?? undefined}
     >
       <span className="flex items-center gap-1.5 font-medium text-ink-700 dark:text-ink-200">
-        Tuning
-        <InfoTooltip label={`About tuning ${name}`}>
-          Searches this algorithm's own hyperparameter ranges after training. Random search tries a
-          set number of combinations; grid search tries every combination (at most {MAX_GRID_COMBINATIONS});
-          Bayesian search (optuna, TPE) uses the scores so far to pick the next combination. Parameters
-          you set manually stay fixed and are not searched.
+        {t('algorithms.tuning.label')}
+        <InfoTooltip label={t('algorithms.tuning.aboutAria', { name })}>
+          {t('algorithms.tuning.about', { max: formatInteger(MAX_GRID_COMBINATIONS) })}
         </InfoTooltip>
       </span>
       <SegmentedControl
-        aria-label={`${name} tuning`}
+        aria-label={t('algorithms.tuning.methodAria', { name })}
         className="!p-0.5 !text-xs font-medium"
         value={method}
         onChange={setMethod}
         options={[
-          { value: 'none', label: 'None', disabled },
-          { value: 'random', label: 'Random search', disabled, title: disabledReason ?? undefined },
-          { value: 'grid', label: 'Grid search', disabled, title: disabledReason ?? undefined },
+          { value: 'none', label: t('algorithms.tuning.none'), disabled },
+          { value: 'random', label: t('algorithms.tuning.random'), disabled, title: disabledReason ?? undefined },
+          { value: 'grid', label: t('algorithms.tuning.grid'), disabled, title: disabledReason ?? undefined },
           {
             value: 'optuna',
-            label: 'Bayesian',
+            label: t('algorithms.tuning.bayesian'),
             disabled: bayesianDisabled,
-            title: disabledReason ?? (bayesianAvailable ? undefined : BAYESIAN_UNAVAILABLE),
+            title:
+              disabledReason ?? (bayesianAvailable ? undefined : t('algorithms.tuning.bayesianUnavailable')),
           },
         ]}
       />
       {method === 'random' && (
         <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500">
-          Iterations
+          {t('algorithms.tuning.iterations')}
           <IntBox
             id={itersId}
             value={tuning?.n_iter ?? DEFAULT_TUNING_ITER}
@@ -156,7 +154,7 @@ export function AlgorithmTuning({
       )}
       {method === 'optuna' && (
         <span className="flex items-center gap-1.5 text-ink-500">
-          <label htmlFor={trialsId}>Trials</label>
+          <label htmlFor={trialsId}>{t('algorithms.tuning.trials')}</label>
           <IntBox
             id={trialsId}
             value={tuning?.n_trials ?? DEFAULT_TUNING_TRIALS}
@@ -164,17 +162,18 @@ export function AlgorithmTuning({
             high={TUNING_TRIALS_RANGE.max}
             onCommit={(n) => update({ ...tuning, method, n_trials: n })}
           />
-          <InfoTooltip label="About trials">
-            How many hyperparameter combinations Bayesian search may try ({TUNING_TRIALS_RANGE.min} to{' '}
-            {TUNING_TRIALS_RANGE.max}, default {DEFAULT_TUNING_TRIALS}). Each trial is one
-            cross-validated fit, so more trials usually find better settings but take
-            proportionally longer.
+          <InfoTooltip label={t('algorithms.tuning.trialsAboutAria')}>
+            {t('algorithms.tuning.trialsAbout', {
+              min: formatInteger(TUNING_TRIALS_RANGE.min),
+              max: formatInteger(TUNING_TRIALS_RANGE.max),
+              default: formatInteger(DEFAULT_TUNING_TRIALS),
+            })}
           </InfoTooltip>
         </span>
       )}
       {method === 'optuna' && (
         <span className="flex items-center gap-1.5 text-ink-500">
-          <label htmlFor={timeoutId}>Timeout (s)</label>
+          <label htmlFor={timeoutId}>{t('algorithms.tuning.timeout')}</label>
           <IntBox
             id={timeoutId}
             wide
@@ -183,17 +182,18 @@ export function AlgorithmTuning({
             high={TUNING_TIMEOUT_RANGE.max}
             onCommit={(n) => update({ ...tuning, method, timeout: n })}
           />
-          <InfoTooltip label="About the tuning timeout">
-            Wall-clock limit for the search, in seconds ({TUNING_TIMEOUT_RANGE.min} to{' '}
-            {TUNING_TIMEOUT_RANGE.max}, default {DEFAULT_TUNING_TIMEOUT_S}). When it runs out, no new
-            trial starts; the one in progress finishes and the best result so far is kept. The trial
-            page shows how many trials ran.
+          <InfoTooltip label={t('algorithms.tuning.timeoutAboutAria')}>
+            {t('algorithms.tuning.timeoutAbout', {
+              min: formatInteger(TUNING_TIMEOUT_RANGE.min),
+              max: formatInteger(TUNING_TIMEOUT_RANGE.max),
+              default: formatInteger(DEFAULT_TUNING_TIMEOUT_S),
+            })}
           </InfoTooltip>
         </span>
       )}
       {method !== 'none' && (
         <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500">
-          CV folds
+          {t('algorithms.tuning.folds')}
           <IntBox
             id={foldsId}
             value={tuning?.folds ?? DEFAULT_TUNING_FOLDS}

@@ -1,9 +1,10 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ModelCard, TaskType } from '@/api/types';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { TASK_TABS, groupModels, taskLabel } from './AlgorithmsStep.helpers';
+import { TASK_TABS, groupModels, taskLabelKey } from './AlgorithmsStep.helpers';
 
 export interface AlgorithmListProps {
   task: TaskType;
@@ -14,45 +15,51 @@ export interface AlgorithmListProps {
 }
 
 export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }: AlgorithmListProps) {
+  const { t } = useTranslation('experiments');
   const [query, setQuery] = useState('');
   const groups = useMemo(() => groupModels(models, query), [models, query]);
   const selected = new Set(selectedIds);
+  const labelKey = taskLabelKey(task);
+  const taskName = labelKey ? t(labelKey) : task;
+  // `groupModels` buckets models without a family under 'Other'.
+  const familyLabel = (family: string) =>
+    family === 'Other' ? t('algorithms.list.otherFamily') : family;
 
   return (
     <div className="rounded-xl border border-[#ececef] bg-white p-3.5 dark:border-ink-800 dark:bg-ink-900">
       {/* Five tabs need ~300px at 12.5px type; the panel body is 252px at
           280px wide and about 315px at 375px, so the row scrolls horizontally. */}
       <SegmentedControl
-        aria-label="Task"
+        aria-label={t('algorithms.list.taskAria')}
         className="mb-2.5 overflow-x-auto"
         buttonClassName="shrink-0 whitespace-nowrap !px-2.5"
         value={task}
         onChange={() => undefined}
-        options={TASK_TABS.map((t) => ({
-          value: t.value,
-          label: t.label,
-          disabled: t.value !== task,
-          title: t.value !== task ? `This pipeline's task is ${taskLabel(task)}` : undefined,
+        options={TASK_TABS.map((tab) => ({
+          value: tab.value,
+          label: t(tab.label),
+          disabled: tab.value !== task,
+          title: tab.value !== task ? t('algorithms.list.otherTaskTitle', { task: taskName }) : undefined,
         }))}
       />
       <label className="mb-1.5 flex items-center gap-2 rounded-[9px] border border-ink-200 px-2.5 py-[7px] text-[13px] text-ink-400 focus-within:border-accent-500 dark:border-ink-700">
         <Search className="h-4 w-4 shrink-0" aria-hidden />
         <input
           type="search"
-          aria-label="Search algorithms"
-          placeholder="Search algorithm"
+          aria-label={t('algorithms.list.searchAria')}
+          placeholder={t('algorithms.list.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full bg-transparent text-ink-800 outline-none placeholder:text-ink-400 dark:text-ink-100"
         />
       </label>
       {groups.length === 0 && (
-        <p className="px-1 py-3 text-[13px] text-ink-500">No algorithms match.</p>
+        <p className="px-1 py-3 text-[13px] text-ink-500">{t('algorithms.list.noMatch')}</p>
       )}
       {groups.map((g) => (
-        <section key={g.family} aria-label={g.family}>
+        <section key={g.family} aria-label={familyLabel(g.family)}>
           <h3 className="mb-1 ml-1 mt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-400">
-            {g.family}
+            {familyLabel(g.family)}
           </h3>
           {g.models.map((m) => {
             const on = selected.has(m.id);

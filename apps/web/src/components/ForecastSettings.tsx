@@ -6,15 +6,17 @@
 
 import { CalendarRange } from 'lucide-react';
 import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { FoldStrategy, ForecastSettings as ForecastSettingsValue } from '@/api/types';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
+import { formatInteger } from '@/i18n/format';
 import {
   FH_RANGE,
   FORECAST_FOLDS_RANGE,
-  NO_DATE_NOTICE,
+  NO_DATE_NOTICE_KEY,
   minRowsForForecast,
   resolveForecast,
 } from './ForecastSettings.helpers';
@@ -87,6 +89,7 @@ export function ForecastSettings({
   dateCandidates = [],
   disabled,
 }: ForecastSettingsProps) {
+  const { t } = useTranslation('experiments');
   const fhId = useId();
   const foldId = useId();
   const dateId = useId();
@@ -102,22 +105,16 @@ export function ForecastSettings({
       header={
         <>
           <CalendarRange className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
-          <span>Forecast settings</span>
+          <span>{t('forecast.title')}</span>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13px]">
         <div className="flex items-center gap-1.5">
           <label htmlFor={dateId} className="font-medium text-ink-700 dark:text-ink-200">
-            Date column
+            {t('forecast.dateColumn')}
           </label>
-          <InfoTooltip label="About the date column">
-            The column of dates or timestamps that puts the rows in time order. It becomes the
-            series&rsquo; time index, so no step may use it. Automatic picks the only column that
-            looks like dates. With no date column the rows are taken to be in time order already;
-            with several you must pick one. Missing or repeated dates stop training with an
-            explanation.
-          </InfoTooltip>
+          <InfoTooltip label={t('forecast.dateColumnAboutAria')}>{t('forecast.dateColumnAbout')}</InfoTooltip>
           <Select
             id={dateId}
             className="w-44"
@@ -128,21 +125,22 @@ export function ForecastSettings({
               onChange(v ? { ...base, date_column: v } : base);
             }}
             options={[
-              { value: '', label: 'Automatic' },
-              ...dateCandidates.map((c) => ({ value: c, label: `${c} (looks like dates)` })),
+              { value: '', label: t('forecast.automatic') },
+              ...dateCandidates.map((c) => ({ value: c, label: t('forecast.looksLikeDates', { column: c }) })),
               ...others.map((c) => ({ value: c, label: c })),
             ]}
           />
         </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor={fhId} className="font-medium text-ink-700 dark:text-ink-200">
-            Forecast horizon
+            {t('forecast.horizon')}
           </label>
-          <InfoTooltip label="About the forecast horizon">
-            How many future periods each forecast covers (for monthly data, 12 means one year
-            ahead). Range {FH_RANGE.min} to {FH_RANGE.max}. The last {f.fh} periods are held out
-            to score the models, and each cross-validation fold forecasts {f.fh} periods too, so
-            a longer horizon needs a longer series and is usually harder to forecast well.
+          <InfoTooltip label={t('forecast.horizonAboutAria')}>
+            {t('forecast.horizonAbout', {
+              min: formatInteger(FH_RANGE.min),
+              max: formatInteger(FH_RANGE.max),
+              fh: formatInteger(f.fh),
+            })}
           </InfoTooltip>
           <IntBox
             id={fhId}
@@ -152,16 +150,18 @@ export function ForecastSettings({
             disabled={disabled}
             onCommit={(n) => onChange({ ...f, fh: n })}
           />
-          <span className="text-ink-500">periods</span>
+          <span className="text-ink-500">{t('forecast.periods')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor={foldId} className="font-medium text-ink-700 dark:text-ink-200">
-            CV folds
+            {t('forecast.folds')}
           </label>
-          <InfoTooltip label="About cross-validation folds">
-            How many times each model is trained on the past and scored on the next {f.fh}{' '}
-            periods. Range {FORECAST_FOLDS_RANGE.min} to {FORECAST_FOLDS_RANGE.max}. More folds
-            give a steadier score but take longer and need more history.
+          <InfoTooltip label={t('forecast.foldsAboutAria')}>
+            {t('forecast.foldsAbout', {
+              fh: formatInteger(f.fh),
+              min: formatInteger(FORECAST_FOLDS_RANGE.min),
+              max: formatInteger(FORECAST_FOLDS_RANGE.max),
+            })}
           </InfoTooltip>
           <IntBox
             id={foldId}
@@ -173,33 +173,28 @@ export function ForecastSettings({
           />
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="font-medium text-ink-700 dark:text-ink-200">Fold strategy</span>
-          <InfoTooltip label="About the fold strategy">
-            Expanding: every fold trains on all history up to its cutoff, so later folds see more
-            data. Sliding: every fold trains on a window of the same length that moves forward,
-            which suits series whose behaviour drifts over time.
-          </InfoTooltip>
+          <span className="font-medium text-ink-700 dark:text-ink-200">{t('forecast.foldStrategy')}</span>
+          <InfoTooltip label={t('forecast.foldStrategyAboutAria')}>{t('forecast.foldStrategyAbout')}</InfoTooltip>
           <SegmentedControl<FoldStrategy>
-            aria-label="Fold strategy"
+            aria-label={t('forecast.foldStrategy')}
             className="!p-0.5 !text-xs font-medium"
             value={f.fold_strategy}
             onChange={(s) => onChange({ ...f, fold_strategy: s })}
             options={[
-              { value: 'expanding', label: 'Expanding', disabled },
-              { value: 'sliding', label: 'Sliding', disabled },
+              { value: 'expanding', label: t('forecast.expanding'), disabled },
+              { value: 'sliding', label: t('forecast.sliding'), disabled },
             ]}
           />
         </div>
       </div>
       {auto && dateCandidates.length === 0 && (
         <p className="mt-2 text-[12px] text-ink-600 dark:text-ink-300" data-testid="no-date-notice">
-          {NO_DATE_NOTICE}
+          {t(NO_DATE_NOTICE_KEY)}
         </p>
       )}
       {auto && dateCandidates.length > 1 && (
         <p className="mt-2 text-[12px] text-danger-600 dark:text-danger-500" role="alert">
-          Several columns look like dates ({dateCandidates.join(', ')}). Pick the date column
-          that orders the series.
+          {t('forecast.severalDates', { columns: dateCandidates.join(', ') })}
         </p>
       )}
       <p
@@ -207,8 +202,8 @@ export function ForecastSettings({
         role={tooShort ? 'alert' : undefined}
       >
         {tooShort
-          ? `These settings need at least ${needed} rows; this dataset has ${rows}. Lower the horizon or the number of folds.`
-          : `These settings need at least ${needed} rows of history.`}
+          ? t('forecast.tooShort', { needed: formatInteger(needed), rows: formatInteger(rows) })
+          : t('forecast.minRows', { needed: formatInteger(needed) })}
       </p>
     </Card>
   );
