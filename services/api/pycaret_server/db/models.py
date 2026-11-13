@@ -15,6 +15,7 @@ Tables (v1):
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
 - comments                  markdown comments on experiments, pipeline specs, runs
+- recommendation_dismissals per-user dismissed Studio recommendations (spec family × dataset)
 - experiments               configured Experiment
 - runs                      one invocation of an experiment
 - events                    append-only engine event stream per run
@@ -317,6 +318,42 @@ class Comment(UUIDMixin, TimestampMixin, Base):
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class RecommendationDismissal(UUIDMixin, TimestampMixin, Base):
+    """A Pipeline Studio recommendation one user dismissed.
+
+    Recommendations come from the deterministic engine for a dataset, and a
+    recommendation is identified by its ``rule`` (the engine mints a fresh
+    step id on every call). A dismissal is personal and scoped to one spec
+    family (so it survives new spec versions) and the data source that family
+    was built on (so switching datasets brings the recommendations back).
+    ``experiment_id`` is the family's backing experiment; its ORM cascade
+    removes dismissals with the experiment or project, even on SQLite.
+    """
+
+    __tablename__ = "recommendation_dismissals"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "spec_family_id",
+            "data_source_id",
+            "rule",
+            name="uq_recommendation_dismissal",
+        ),
+    )
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    experiment_id: Mapped[str] = mapped_column(
+        ForeignKey("experiments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    spec_family_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    data_source_id: Mapped[str] = mapped_column(
+        ForeignKey("data_sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class Experiment(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "experiments"
     __table_args__ = (UniqueConstraint("project_id", "name", name="uq_experiment_name"),)
@@ -342,6 +379,11 @@ class Experiment(UUIDMixin, TimestampMixin, Base):
     )
     runs: Mapped[list[Run]] = relationship(
         back_populates="experiment", cascade="all, delete-orphan"
+    )
+    # ORM cascade (SQLite does not enforce FK cascades): a deleted experiment
+    # or project takes its Studio recommendation dismissals with it.
+    recommendation_dismissals: Mapped[list[RecommendationDismissal]] = relationship(
+        cascade="all, delete-orphan"
     )
 
 

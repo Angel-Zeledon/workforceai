@@ -13,7 +13,9 @@
  *      rules found nothing" are three different answers.
  *   3. Nothing here mutates the pipeline. Accept / Edit columns hand the step
  *      dict up to `PipelineStudio`, which owns `steps` and the PATCH. Dismiss
- *      is local only.
+ *      is a personal preference saved server-side
+ *      (`/pipeline-specs/:id/recommendation-dismissals`, per user, spec family
+ *      and data source), so it survives reloads and new spec versions.
  *
  * Layout: a collapsible card at the top of the canvas column. The list scrolls
  * inside the card so it never pushes the pipeline out of the viewport-fitting
@@ -21,20 +23,27 @@
  */
 
 import { useId, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Check, ChevronDown, ChevronRight, Columns3, Lightbulb, RefreshCw, X } from 'lucide-react';
-import { dataSourcesApi } from '@/api/endpoints';
+import { dataSourcesApi, pipelineSpecsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { getCategoryMeta } from './stepCategoryStyle';
-import type { PipelineSpecStep, StepCard, StepRecommendation } from '@/api/types';
+import type {
+  PipelineSpecStep,
+  RecommendationDismissals,
+  StepCard,
+  StepRecommendation,
+} from '@/api/types';
 
 export interface RecommendationsPanelProps {
   /** `PipelineSpecRead.data_source_id`; `null` when no dataset is left to analyse. */
   dataSourceId: string | null;
+  /** The spec being edited; dismissals are stored for its family and data source. */
+  pipelineSpecId: string;
   /** The supervised label, forwarded so the rules hold it out. */
   targetColumn?: string | null;
   /** Catalog cards by step id, used only for display names. */
@@ -53,6 +62,7 @@ export interface RecommendationsPanelProps {
 
 export function RecommendationsPanel({
   dataSourceId,
+  pipelineSpecId,
   targetColumn,
   catalogById,
   onAccept,
@@ -76,7 +86,42 @@ export function RecommendationsPanel({
 
   // Keyed by `rule`, not `step.id`: the engine mints a fresh uuid per step on
   // every call, so an id-keyed dismissal would come back on the next refetch.
-  const [dismissedRules, setDismissedRules] = useState<string[]>([]);
+  const queryClient = useQueryClient();
+  const dismissalsKey = ['pipeline-specs', pipelineSpecId, 'recommendation-dismissals'];
+  const dismissals = useQuery({
+    queryKey: dismissalsKey,
+    queryFn: () => pipelineSpecsApi.recommendationDismissals(pipelineSpecId),
+    enabled: !!pipelineSpecId && !!dataSourceId,
+  });
+  // A failed load leaves nothing hidden: showing a dismissed recommendation
+  // again is harmless, hiding one the user never dismissed is not.
+  const dismissedRules = useMemo(() => dismissals.data?.rules ?? [], [dismissals.data]);
+
+  // Optimistic: the card disappears (or comes back) at once; the server's
+  // answer replaces the cache, and a failure rolls back and says so.
+  const changeDismissals = useMutation({
+    mutationFn: (change: { dismiss: string } | { restoreAll: true }) =>
+      'dismiss' in change
+        ? pipelineSpecsApi.dismissRecommendation(pipelineSpecId, change.dismiss)
+        : pipelineSpecsApi.restoreRecommendations(pipelineSpecId),
+    onMutate: async (change) => {
+      await queryClient.cancelQueries({ queryKey: dismissalsKey });
+      const previous = queryClient.getQueryData<RecommendationDismissals>(dismissalsKey);
+      const rules = 'dismiss' in change ? [...(previous?.rules ?? []), change.dismiss] : [];
+      queryClient.setQueryData<RecommendationDismissals>(dismissalsKey, {
+        spec_family_id: previous?.spec_family_id ?? '',
+        data_source_id: previous?.data_source_id ?? dataSourceId,
+        rules,
+      });
+      return { previous };
+    },
+    onError: (_err, _change, context) => {
+      queryClient.setQueryData(dismissalsKey, context?.previous);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(dismissalsKey, data);
+    },
+  });
   const [open, setOpen] = useState(true);
 
   const all = useMemo(
@@ -130,6 +175,13 @@ export function RecommendationsPanel({
     <Card header={header} className={className}>
       <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
         <div className="max-h-64 overflow-y-auto pr-1">
+          {changeDismissals.error && (
+            <p role="alert" className="error mb-2">
+              {t('recommendations.dismissError', {
+                error: errorMessage(changeDismissals.error),
+              })}
+            </p>
+          )}
           {!dataSourceId ? (
             <p className="text-sm text-ink-500">{t('recommendations.noSource')}</p>
           ) : query.isLoading ? (
@@ -150,7 +202,10 @@ export function RecommendationsPanel({
               <p className="text-sm text-ink-500">
                 {t('recommendations.allDismissed', { count: all.length })}
               </p>
-              <Button onClick={() => setDismissedRules([])}>
+              <Button
+                onClick={() => changeDismissals.mutate({ restoreAll: true })}
+                disabled={changeDismissals.isPending}
+              >
                 {t('recommendations.showDismissed')}
               </Button>
             </div>
@@ -165,7 +220,7 @@ export function RecommendationsPanel({
                   applied={appliedStepIds.includes(rec.step.id)}
                   onAccept={() => onAccept(rec.step)}
                   onEditColumns={() => onEditColumns(rec.step)}
-                  onDismiss={() => setDismissedRules((prev) => [...prev, rec.rule])}
+                  onDismiss={() => changeDismissals.mutate({ dismiss: rec.rule })}
                 />
               ))}
             </ul>

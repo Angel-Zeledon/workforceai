@@ -64,6 +64,7 @@ import type {
   CommentList,
   CommentRead,
   CommentTargetType,
+  RecommendationDismissals,
   RecommendationResponse,
   Run,
   RunCreate,
@@ -1094,6 +1095,26 @@ export const pipelineSpecsApi = {
       .then((r) => r.data),
   get: (spec_id: string) =>
     api.get<PipelineSpecRead>(`/pipeline-specs/${spec_id}`).then((r) => r.data),
+  /** The caller's dismissed recommendation rules for this spec's family and
+   *  data source (persisted per user; see `api/recommendations.py`). */
+  recommendationDismissals: (spec_id: string) =>
+    api
+      .get<RecommendationDismissals>(`/pipeline-specs/${spec_id}/recommendation-dismissals`)
+      .then((r) => r.data),
+  /** Dismiss one recommendation rule. Idempotent. */
+  dismissRecommendation: (spec_id: string, rule: string) =>
+    api
+      .post<RecommendationDismissals>(`/pipeline-specs/${spec_id}/recommendation-dismissals`, {
+        rule,
+      })
+      .then((r) => r.data),
+  /** Bring back one dismissed rule, or every one when `rule` is omitted. */
+  restoreRecommendations: (spec_id: string, rule?: string) =>
+    api
+      .delete<RecommendationDismissals>(`/pipeline-specs/${spec_id}/recommendation-dismissals`, {
+        params: rule !== undefined ? { rule } : undefined,
+      })
+      .then((r) => r.data),
   /** Every version in this spec's family, oldest first. */
   versions: (family_id: string) =>
     api

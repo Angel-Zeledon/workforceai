@@ -175,6 +175,7 @@
     "allDismissed_one": "All {{count}} recommendation dismissed.",
     "allDismissed_other": "All {{count}} recommendations dismissed.",
     "showDismissed": "Show dismissed",
+    "dismissError": "Could not save the change to dismissed recommendations: {{error}}",
     "everyColumn": "Applies to every column.",
     "added": "Added",
     "accept": "Accept",

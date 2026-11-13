@@ -18,6 +18,9 @@ const modelsMock = vi.fn();
 const metricsMock = vi.fn();
 const profileMock = vi.fn();
 const recommendationsMock = vi.fn();
+const listDismissalsMock = vi.fn();
+const dismissMock = vi.fn();
+const restoreDismissalsMock = vi.fn();
 const listForExperimentMock = vi.fn();
 const getRunMock = vi.fn();
 const runTrialsMock = vi.fn();
@@ -32,6 +35,9 @@ vi.mock('@/api/endpoints', () => ({
     validate: (id: string, cols: unknown) => validateSpecMock(id, cols),
     execute: (id: string, body: unknown) => executeSpecMock(id, body),
     versions: (familyId: string) => versionsMock(familyId),
+    recommendationDismissals: (id: string) => listDismissalsMock(id),
+    dismissRecommendation: (id: string, rule: string) => dismissMock(id, rule),
+    restoreRecommendations: (id: string, rule?: string) => restoreDismissalsMock(id, rule),
   },
   experimentsApi: { get: (projectId: string, id: string) => getExperimentMock(projectId, id) },
   pipelineStepsApi: { catalog: () => catalogMock() },
@@ -171,6 +177,21 @@ beforeEach(() => {
     data_source_id: 'src-1',
     target_column: 'target',
     recommendations: [],
+  });
+  listDismissalsMock.mockResolvedValue({
+    spec_family_id: 'fam-1',
+    data_source_id: 'src-1',
+    rules: [],
+  });
+  dismissMock.mockImplementation(async (_id: string, rule: string) => ({
+    spec_family_id: 'fam-1',
+    data_source_id: 'src-1',
+    rules: [rule],
+  }));
+  restoreDismissalsMock.mockResolvedValue({
+    spec_family_id: 'fam-1',
+    data_source_id: 'src-1',
+    rules: [],
   });
   profileMock.mockResolvedValue({
     name: 'iris.csv',
@@ -673,6 +694,9 @@ describe('<PipelineStudio>', () => {
     await user.click(await screen.findByRole('button', { name: /dismiss standard scaler/i }));
     expect(screen.queryByText(RECOMMENDATION_REASON)).not.toBeInTheDocument();
     expect(updateSpecMock).not.toHaveBeenCalled();
+    // Persisted for the spec being edited (its family + data source, server-side).
+    await waitFor(() => expect(dismissMock).toHaveBeenCalledTimes(1));
+    expect(dismissMock.mock.calls[0][0]).toBe('spec-1');
   });
 
   it('the card collapses and expands from its header button', async () => {

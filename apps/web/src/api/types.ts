@@ -1476,6 +1476,17 @@ export interface RecommendationResponse {
   recommendations: StepRecommendation[];
 }
 
+/** `GET|POST|DELETE /pipeline-specs/:id/recommendation-dismissals` — the
+ *  caller's own dismissed recommendation rules, persisted server-side per
+ *  user, spec family (so they survive new versions) and the family's data
+ *  source. `data_source_id` is `null` (and `rules` empty) when the spec has
+ *  no dataset. Matches `RecommendationDismissalsResponse` (`api/schemas.py`). */
+export interface RecommendationDismissals {
+  spec_family_id: string;
+  data_source_id: string | null;
+  rules: string[];
+}
+
 export interface PlotKindDetail {
   requires: string[];
   binary_only?: boolean;

@@ -45,6 +45,7 @@ from pycaret_server.db import (
     Experiment,
     PasswordResetToken,
     ProjectMember,
+    RecommendationDismissal,
     Run,
     User,
     Workspace,
@@ -514,6 +515,11 @@ def delete_me(
         db.delete(m)
     for pm in db.scalars(select(ProjectMember).where(ProjectMember.user_id == user.id)).all():
         db.delete(pm)
+    db.execute(
+        delete(RecommendationDismissal)
+        .where(RecommendationDismissal.user_id == user.id)
+        .execution_options(synchronize_session=False)
+    )
 
     now = datetime.now(UTC)
     _revoke_sessions(db, user.id)

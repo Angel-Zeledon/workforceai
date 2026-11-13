@@ -175,6 +175,7 @@
     "allDismissed_one": "Descartaste {{count}} recomendación.",
     "allDismissed_other": "Descartaste las {{count}} recomendaciones.",
     "showDismissed": "Mostrar descartadas",
+    "dismissError": "No se pudo guardar el cambio en las recomendaciones descartadas: {{error}}",
     "everyColumn": "Se aplica a todas las columnas.",
     "added": "Agregado",
     "accept": "Aceptar",
