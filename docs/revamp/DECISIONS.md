@@ -18,6 +18,8 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
   - Typed keys and the no-raw-literal harness make missing or untranslated strings a test failure instead of a review comment.
   - Legal text must not be machine-translated without legal review, so it stays English and says so.
 
+---
+
 ## 2026-11-12 · Stripe billing as an optional `billing` extra; self-hosted stays unlimited
 
 - **Decision:** `services/api` adds an optional extra `billing = ["stripe>=11"]` (locked at 16.1.0; pure Python, so no platform markers). The SDK is imported only in `pycaret_server/billing/stripe_gateway.py`, lazily. Hosted billing is on exactly when both `PYCARET_STRIPE_SECRET_KEY` and `PYCARET_STRIPE_WEBHOOK_SECRET` are set; otherwise every workspace reports the unlimited `self_hosted` plan and no quota is enforced. With billing on, workspaces are `free`, `pro` or `team`, with limits from `PYCARET_PLAN_LIMITS` (placeholder defaults, merged key by key) and display prices from `PYCARET_PLAN_PRICE_LABEL_*`; no real price is in the code. Upgrades go through Stripe Checkout, management through the Customer Portal, and the plan changes only when a webhook verified with `stripe.Webhook.construct_event` reports a subscription whose Price id maps to a configured plan. Processed event ids are stored in `billing_events` so redeliveries are no-ops. Quota refusals are HTTP 402 with `{code: "plan_limit", limit, current, max, plan, message}`.
@@ -34,8 +36,6 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
   - The Stripe webhook endpoint (`POST /api/v1/billing/stripe/webhook`) must send `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. A subscription only becomes the workspace's current one through `checkout.session.completed`; an endpoint without that event never upgrades anyone.
   - Subscription events are not applied from their payload: the server re-fetches the subscription (`stripe.Subscription.retrieve`) and applies its live state, ignores events for any subscription other than the current one, and skips events older than the last one applied (`workspaces.billing_event_created`).
   - A restricted secret key needs write access to Customers, Checkout Sessions and Customer Portal sessions, and read access to Subscriptions (for the re-fetch).
-
----
 
 ## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
 
