@@ -364,10 +364,13 @@ def create_ensemble_trial(
     user_id: str | None = None,
 ) -> Trial:
     """Persist the queued ensemble Trial + its Job, then submit the Job."""
+    from pycaret_server.billing.plans import check_trial_dispatch
     from pycaret_server.config import get_settings
 
     snapshot = dict(run.snapshot or {})
     workspace_id = members[0].workspace_id
+    setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
+    check_trial_dispatch(db, workspace_id, requested=1, use_gpu=bool(setup_params.get("use_gpu")))
     trial = Trial(
         run_id=run.id,
         experiment_id=run.experiment_id,
@@ -384,7 +387,6 @@ def create_ensemble_trial(
     db.add(trial)
     db.flush()  # assigns trial.id; trial + job commit together below
 
-    setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
     queue = "gpu" if setup_params.get("use_gpu") else "default"
     job = Job(
         kind="ensemble",

@@ -1188,6 +1188,18 @@ def _build_action_spec_from_trial(
     )
 
 
+def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
+    """A tune / bag / boost action queues one trial; apply the plan quota."""
+    from pycaret_server.billing.plans import check_trial_dispatch
+
+    check_trial_dispatch(
+        db,
+        spec.workspace_id,
+        requested=1,
+        use_gpu=bool((spec.setup_params or {}).get("use_gpu")),
+    )
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/tune",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1216,6 +1228,7 @@ def tune_trial(
         )
     action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
+    _check_action_quota(db, spec)
     get_orchestrator().submit_trial_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
@@ -1252,6 +1265,7 @@ def ensemble_trial(
     spec = _build_action_spec_from_trial(
         r, t, action="ensemble", action_params=action_params, db=db
     )
+    _check_action_quota(db, spec)
     get_orchestrator().submit_trial_action(spec)
     return {
         "action": "ensemble",

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The shipped dev JWT secret. Public knowledge — anyone can mint a token
@@ -26,6 +26,53 @@ _MIN_JWT_SECRET_LENGTH = 32
 # `PYCARET_ENVIRONMENT=production` — a likelier spelling than the `PROD`
 # case already handled — silently skipped `_guard_production` entirely.
 Environment = Literal["dev", "staging", "prod"]
+
+_MB = 1024 * 1024
+_GB = 1024 * _MB
+
+
+class PlanLimits(BaseModel):
+    """Quota for one plan. ``None`` means unlimited."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_dataset_bytes: int | None = Field(default=None, ge=0)
+    max_datasets: int | None = Field(default=None, ge=0)
+    max_concurrent_trials: int | None = Field(default=None, ge=0)
+    max_storage_bytes: int | None = Field(default=None, ge=0)
+    max_members: int | None = Field(default=None, ge=0)
+    gpu: bool = True
+
+
+# Placeholder quotas for the hosted plans; operators override them through
+# PYCARET_PLAN_LIMITS. A compare run spawns one trial per algorithm (about 20
+# for classification), so the free concurrency cap leaves room for one.
+DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
+    "free": {
+        "max_dataset_bytes": 25 * _MB,
+        "max_datasets": 10,
+        "max_concurrent_trials": 25,
+        "max_storage_bytes": 1 * _GB,
+        "max_members": 3,
+        "gpu": False,
+    },
+    "pro": {
+        "max_dataset_bytes": 250 * _MB,
+        "max_datasets": 100,
+        "max_concurrent_trials": 100,
+        "max_storage_bytes": 25 * _GB,
+        "max_members": 10,
+        "gpu": True,
+    },
+    "team": {
+        "max_dataset_bytes": 1 * _GB,
+        "max_datasets": 1000,
+        "max_concurrent_trials": 400,
+        "max_storage_bytes": 250 * _GB,
+        "max_members": 100,
+        "gpu": True,
+    },
+}
 
 
 class Settings(BaseSettings):
@@ -210,6 +257,26 @@ class Settings(BaseSettings):
     rate_limit_reset_email: int = Field(3, ge=0)
     rate_limit_reset_window_seconds: int = Field(3600, ge=1)
 
+    # --- Plans, quotas and billing (Studio v2, Task 28) ---
+    # Billing is on exactly when BOTH Stripe secrets are set. With billing
+    # off (the self-hosted default) every workspace reports the unlimited
+    # ``self_hosted`` plan and nothing is enforced. SecretStr keeps the keys
+    # out of reprs and logs; they are never returned by any route.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    # Stripe Price ids for the paid plans (``price_...``). The webhook maps a
+    # subscription's price back to a plan through these, never through a
+    # client-supplied plan name.
+    stripe_price_id_pro: str | None = None
+    stripe_price_id_team: str | None = None
+    # Display-only price labels. Placeholders: real prices live in Stripe.
+    plan_price_label_pro: str = "Price set by operator"
+    plan_price_label_team: str = "Price set by operator"
+    # Per-plan limits, merged over ``DEFAULT_PLAN_LIMITS`` (so an override
+    # may name one plan and one key). JSON env, e.g.
+    # PYCARET_PLAN_LIMITS='{"free": {"max_members": 5}}'. ``null`` = unlimited.
+    plan_limits: dict[str, PlanLimits] = Field(default_factory=dict, validate_default=True)
+
     @field_validator("environment", mode="before")
     @classmethod
     def _normalize_environment(cls, v: object) -> object:
@@ -252,6 +319,40 @@ class Settings(BaseSettings):
             )
         return v.rstrip("/")
 
+    @field_validator("plan_limits", mode="before")
+    @classmethod
+    def _merge_plan_limits(cls, v: object) -> object:
+        """Overlay operator overrides on the default limits, key by key."""
+        if v is None:
+            v = {}
+        if not isinstance(v, dict):
+            return v
+        unknown = sorted(set(v) - set(DEFAULT_PLAN_LIMITS))
+        if unknown:
+            raise ValueError(
+                f"PYCARET_PLAN_LIMITS has unknown plans {unknown}; "
+                f"valid: {sorted(DEFAULT_PLAN_LIMITS)}"
+            )
+        merged: dict[str, object] = {}
+        for plan, defaults in DEFAULT_PLAN_LIMITS.items():
+            override = v.get(plan) or {}
+            if isinstance(override, PlanLimits):
+                override = override.model_dump(exclude_unset=True)
+            if not isinstance(override, dict):
+                raise ValueError(f"PYCARET_PLAN_LIMITS[{plan!r}] must be an object")
+            merged[plan] = {**defaults, **override}
+        return merged
+
+    @property
+    def billing_enabled(self) -> bool:
+        """True when both Stripe secrets are configured (hosted billing)."""
+        return bool(
+            self.stripe_secret_key
+            and self.stripe_secret_key.get_secret_value().strip()
+            and self.stripe_webhook_secret
+            and self.stripe_webhook_secret.get_secret_value().strip()
+        )
+
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
         """Refuse to boot a prod deploy on dev-grade secrets.
@@ -291,6 +392,11 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_PUBLIC_BASE_URL is unset while PYCARET_SMTP_HOST is set; "
                 "reset links need the web app's public URL (e.g. https://studio.example.com)"
+            )
+        if bool(self.stripe_secret_key) != bool(self.stripe_webhook_secret):
+            # Half-configured billing silently stays off (unlimited plans).
+            problems.append(
+                "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"
             )
         if problems:
             raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))

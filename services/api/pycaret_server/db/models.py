@@ -10,6 +10,7 @@ Tables (v1):
 - users                     local user store
 - workspaces                top-level containers
 - workspace_members         user × workspace × role
+- billing_events            processed Stripe webhook event ids (idempotency)
 - data_sources              CSV upload / S3 / Postgres connection
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
@@ -154,6 +155,16 @@ class Workspace(UUIDMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     config: Mapped[dict | None] = mapped_column(JSON)  # theme, default compute, etc.
+    # Hosted billing (Studio v2, Task 28). Only consulted while billing is on
+    # (both Stripe secrets set); otherwise every workspace is ``self_hosted``.
+    # ``plan`` is written by the signed Stripe webhook, never by a client.
+    plan: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="free", server_default="free"
+    )
+    plan_status: Mapped[str | None] = mapped_column(String(32))
+    plan_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), index=True)
 
     members: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
@@ -169,6 +180,22 @@ class Workspace(UUIDMixin, TimestampMixin, Base):
     )
     data_sources: Mapped[list[DataSource]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
+    )
+
+
+class BillingEvent(UUIDMixin, TimestampMixin, Base):
+    """A processed Stripe webhook event, kept so redeliveries are no-ops.
+
+    Stripe retries deliveries and may send one event more than once; the
+    unique ``event_id`` makes the webhook idempotent.
+    """
+
+    __tablename__ = "billing_events"
+
+    event_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
     )
 
 

@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.datasources.uploads import (
     delete_upload,
     read_upload_bytes,
@@ -239,11 +240,13 @@ async def upload_csv(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
+    check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
         target = staging / f"{file_id}.csv"
         sha256_hex, total = await _stream_upload_to_disk(file, target)
+        check_dataset_upload(db, workspace_id, total)
 
         # Sample the file with pandas so the UI has column metadata immediately.
         try:
@@ -306,12 +309,14 @@ async def upload_excel(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
+    check_dataset_count(db, workspace_id)
 
     suffix = Path(file.filename or "").suffix.lower() or ".xlsx"
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
         target = staging / f"{file_id}{suffix}"
         sha256_hex, total = await _stream_upload_to_disk(file, target)
+        check_dataset_upload(db, workspace_id, total)
 
         try:
             with pd.ExcelFile(target) as xls:
@@ -371,11 +376,13 @@ async def upload_parquet(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
+    check_dataset_count(db, workspace_id)
 
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
         target = staging / f"{file_id}.parquet"
         sha256_hex, total = await _stream_upload_to_disk(file, target)
+        check_dataset_upload(db, workspace_id, total)
 
         try:
             sample = pd.read_parquet(target)
@@ -455,6 +462,7 @@ def register_connector(
         is not None
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, f"data source {name!r} already exists")
+    check_dataset_count(db, workspace_id)
 
     ds = DataSource(
         workspace_id=workspace_id,

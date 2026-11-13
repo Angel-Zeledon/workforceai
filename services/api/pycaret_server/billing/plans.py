@@ -1,0 +1,291 @@
+"""Plan resolution, usage counts and quota enforcement.
+
+With hosted billing off (no Stripe secrets — the self-hosted default) every
+workspace is on the unlimited ``self_hosted`` plan and every check here is a
+no-op. With billing on, a workspace's ``plan`` column (written only by the
+signed Stripe webhook) selects its limits from ``Settings.plan_limits``.
+
+A refused action raises :class:`PlanLimitExceeded`: HTTP 402 with a
+structured detail ``{code: "plan_limit", limit, current, max, plan, message}``
+so the web app can say "Limit reached — upgrade" and link to Usage & plan.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from pycaret_server.config import PlanLimits, get_settings
+from pycaret_server.db import DataSource, Trial, Workspace, WorkspaceMember
+
+SELF_HOSTED = "self_hosted"
+PAID_PLANS: tuple[str, ...] = ("pro", "team")
+HOSTED_PLANS: tuple[str, ...] = ("free", *PAID_PLANS)
+
+PLAN_LABELS = {
+    SELF_HOSTED: "Self-hosted",
+    "free": "Free",
+    "pro": "Pro",
+    "team": "Team",
+}
+
+LimitKey = Literal["dataset_size", "datasets", "storage", "concurrent_trials", "members", "gpu"]
+
+LIMIT_LABELS: dict[str, str] = {
+    "dataset_size": "Dataset size",
+    "datasets": "Datasets",
+    "storage": "Storage",
+    "concurrent_trials": "Concurrent trials",
+    "members": "Members",
+    "gpu": "GPU training",
+}
+
+# Trial states that occupy a concurrency slot.
+ACTIVE_TRIAL_STATES = ("queued", "running")
+
+
+class PlanLimitExceeded(HTTPException):
+    """402 with the structured ``plan_limit`` detail the web app renders."""
+
+    def __init__(
+        self, *, limit: LimitKey, current: int | None, max_: int | None, plan: str
+    ) -> None:
+        self.limit = limit
+        super().__init__(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "code": "plan_limit",
+                "limit": limit,
+                "current": current,
+                "max": max_,
+                "plan": plan,
+                "message": _message(limit, current, max_, plan),
+            },
+        )
+
+
+def _fmt_bytes(n: int) -> str:
+    size = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"  # pragma: no cover - loop always returns
+
+
+def _message(limit: str, current: int | None, max_: int | None, plan: str) -> str:
+    plan_label = PLAN_LABELS.get(plan, plan)
+    tail = "Upgrade on the Usage & plan page."
+    if limit == "gpu":
+        return f"Limit reached — GPU training is not included in the {plan_label} plan. {tail}"
+    if limit in ("dataset_size", "storage"):
+        cur = _fmt_bytes(current or 0)
+        cap = _fmt_bytes(max_ or 0)
+    else:
+        cur, cap = str(current), str(max_)
+    if limit == "dataset_size":
+        return (
+            f"Limit reached — this file is {cur}; the {plan_label} plan allows {cap} "
+            f"per dataset. {tail}"
+        )
+    label = LIMIT_LABELS.get(limit, limit)
+    return f"Limit reached — {label}: {cur} of {cap} on the {plan_label} plan. {tail}"
+
+
+# ---------------------------------------------------------------- plan lookup
+
+
+def effective_plan(ws: Workspace) -> str:
+    """The plan whose limits apply: ``self_hosted`` whenever billing is off."""
+    if not get_settings().billing_enabled:
+        return SELF_HOSTED
+    return ws.plan if ws.plan in HOSTED_PLANS else "free"
+
+
+def limits_for(plan: str) -> PlanLimits | None:
+    """Limits of ``plan``; ``None`` means unlimited (``self_hosted``)."""
+    if plan == SELF_HOSTED:
+        return None
+    return get_settings().plan_limits.get(plan)
+
+
+def _workspace_limits(db: Session, workspace_id: str) -> tuple[str, PlanLimits | None]:
+    if not get_settings().billing_enabled:
+        return SELF_HOSTED, None
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return SELF_HOSTED, None
+    plan = effective_plan(ws)
+    return plan, limits_for(plan)
+
+
+# ---------------------------------------------------------------- usage
+
+
+@dataclass(frozen=True)
+class Usage:
+    datasets: int
+    dataset_bytes: int
+    artifact_bytes: int
+    active_trials: int
+    members: int
+
+    @property
+    def storage_bytes(self) -> int:
+        return self.dataset_bytes + self.artifact_bytes
+
+
+def _dataset_count(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(DataSource)
+            .where(DataSource.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def _dataset_bytes(db: Session, workspace_id: str) -> int:
+    # ``size_bytes`` lives in the JSON config of uploaded sources; summing in
+    # Python keeps this portable across SQLite / Postgres / MySQL. Bundled
+    # samples are counted as datasets but not as storage.
+    total = 0
+    for cfg in db.scalars(
+        select(DataSource.config).where(DataSource.workspace_id == workspace_id)
+    ).all():
+        cfg = cfg or {}
+        if cfg.get("source") == "sample":
+            continue  # bundled with the server image, not stored per workspace
+        size = cfg.get("size_bytes")
+        if isinstance(size, int) and size > 0:
+            total += size
+    return total
+
+
+def _artifact_bytes(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(Trial.size_bytes), 0)).where(
+                Trial.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+
+
+def _active_trials(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Trial)
+            .where(
+                Trial.workspace_id == workspace_id,
+                Trial.status.in_(ACTIVE_TRIAL_STATES),
+            )
+        )
+        or 0
+    )
+
+
+def _member_count(db: Session, workspace_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(WorkspaceMember)
+            .where(WorkspaceMember.workspace_id == workspace_id)
+        )
+        or 0
+    )
+
+
+def workspace_usage(db: Session, workspace_id: str) -> Usage:
+    """Real counts for the Usage & plan page (no estimates)."""
+    return Usage(
+        datasets=_dataset_count(db, workspace_id),
+        dataset_bytes=_dataset_bytes(db, workspace_id),
+        artifact_bytes=_artifact_bytes(db, workspace_id),
+        active_trials=_active_trials(db, workspace_id),
+        members=_member_count(db, workspace_id),
+    )
+
+
+# ---------------------------------------------------------------- enforcement
+
+
+def check_dataset_count(db: Session, workspace_id: str) -> None:
+    """Refuse a new data source when the workspace is at its dataset cap."""
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None or limits.max_datasets is None:
+        return
+    current = _dataset_count(db, workspace_id)
+    if current + 1 > limits.max_datasets:
+        raise PlanLimitExceeded(
+            limit="datasets", current=current, max_=limits.max_datasets, plan=plan
+        )
+
+
+def check_dataset_upload(db: Session, workspace_id: str, size_bytes: int) -> None:
+    """Refuse an uploaded file over the per-dataset size, count or storage cap.
+
+    Runs after the file is staged locally (its size is only known then) and
+    before it reaches the object store, so a refusal leaves nothing behind.
+    """
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    if limits.max_dataset_bytes is not None and size_bytes > limits.max_dataset_bytes:
+        raise PlanLimitExceeded(
+            limit="dataset_size", current=size_bytes, max_=limits.max_dataset_bytes, plan=plan
+        )
+    check_dataset_count(db, workspace_id)
+    if limits.max_storage_bytes is not None:
+        used = _dataset_bytes(db, workspace_id) + _artifact_bytes(db, workspace_id)
+        if used + size_bytes > limits.max_storage_bytes:
+            raise PlanLimitExceeded(
+                limit="storage", current=used, max_=limits.max_storage_bytes, plan=plan
+            )
+
+
+def check_trial_dispatch(
+    db: Session, workspace_id: str, *, requested: int, use_gpu: bool = False
+) -> None:
+    """Refuse a dispatch that needs GPU off-plan or exceeds concurrent trials.
+
+    ``requested`` is the number of trials the dispatch would queue; the
+    workspace's queued + running trials plus these must fit the cap.
+    """
+    if requested <= 0:
+        return
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    if use_gpu and not limits.gpu:
+        raise PlanLimitExceeded(limit="gpu", current=requested, max_=0, plan=plan)
+    cap = limits.max_concurrent_trials
+    if cap is not None:
+        active = _active_trials(db, workspace_id)
+        if active + requested > cap:
+            raise PlanLimitExceeded(limit="concurrent_trials", current=active, max_=cap, plan=plan)
+
+
+def check_member_invite(db: Session, workspace_id: str, *, adding: int = 1) -> None:
+    """Refuse adding members beyond the plan's seat count.
+
+    Project invites (``adding=0``) only grant roles to existing workspace
+    members, so they are refused only while the workspace is already over
+    its cap (e.g. after a downgrade).
+    """
+    plan, limits = _workspace_limits(db, workspace_id)
+    if limits is None or limits.max_members is None:
+        return
+    current = _member_count(db, workspace_id)
+    over = current + adding > limits.max_members if adding else current > limits.max_members
+    if over:
+        raise PlanLimitExceeded(
+            limit="members", current=current, max_=limits.max_members, plan=plan
+        )

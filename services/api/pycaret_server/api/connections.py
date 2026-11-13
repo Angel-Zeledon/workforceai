@@ -424,8 +424,10 @@ def register_datasource_from_connection(
     config["connection_id"] = c.id  # back-link so we can rotate creds
     name = payload.name or f"{c.name}:{payload.table or 'query'}"
 
+    from pycaret_server.billing.plans import check_dataset_count
     from pycaret_server.db import DataSource
 
+    check_dataset_count(db, workspace_id)
     ds = DataSource(
         workspace_id=workspace_id,
         name=str(name),
