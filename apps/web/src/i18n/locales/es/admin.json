@@ -121,7 +121,7 @@
     "colStatus": "Estado",
     "colUser": "Usuario",
     "empty": "No hay registros de auditoría que coincidan.",
-    "payload": "Contenido (depurado)",
+    "payload": "Contenido (con datos sensibles ocultos)",
     "payloadNone": "(ninguno)"
   },
   "queueAdmin": {
@@ -162,7 +162,7 @@
     "finishedWithFailures": "Terminado: {{succeeded}} exitosas, {{failed}} fallidas.",
     "progress": "{{running}} en curso · {{queued}} en cola · {{completed}}/{{total}} listas",
     "eta": "Tiempo estimado",
-    "etaRemaining": "~{{duration}} restantes",
+    "etaRemaining": "Quedan ~{{duration}}",
     "percentComplete": "{{percent}} completado",
     "avgPerTrial": "promedio por prueba: <num>{{duration}}</num>",
     "trialsFailed_one": "{{count}} prueba falló",

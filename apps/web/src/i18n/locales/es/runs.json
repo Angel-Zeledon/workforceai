@@ -293,7 +293,7 @@
     "breadcrumb": "Ejecución · {{id}}",
     "bestTrialHint": "Gráficos y métricas de la mejor prueba de la ejecución",
     "bestTrial": "Abrir la mejor prueba →",
-    "forecastWorkbench": "Banco de pronósticos",
+    "forecastWorkbench": "Mesa de trabajo de pronósticos",
     "cancelling": "Cancelando…",
     "sectionsAria": "Secciones de la ejecución",
     "snapshotHint": "Copia fija de todos los parámetros que recibió el motor cuando se envió esta ejecución. Úsala para reproducir el resultado.",
@@ -362,7 +362,7 @@
     "horizonFoldsKind_other": "horizonte {{fh}} · {{count}} particiones {{strategy}}"
   },
   "forecastWorkbench": {
-    "title": "Banco de pronósticos",
+    "title": "Mesa de trabajo de pronósticos",
     "subtitle": "Diagnósticos del modelo de serie temporal.",
     "awaiting": "Esperando a que termine la ejecución…",
     "runCrumb": "Ejecución {{id}}…",
