@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { useUIPrefs } from '@/state/uiPrefs';
 import { TuneHistorySection } from './TrialDetail';
 
 interface Trace {
@@ -9,7 +10,7 @@ interface Trace {
 }
 interface FakePlotProps {
   data: Trace[];
-  layout: { xaxis?: { title?: { text?: string } } };
+  layout: { xaxis?: { title?: { text?: string }; gridcolor?: string }; font?: { color?: string } };
 }
 
 // Render the plotted series as text so the test sees exactly what is drawn.
@@ -17,6 +18,7 @@ vi.mock('react-plotly.js', () => ({
   default: ({ data, layout }: FakePlotProps) => (
     <div data-testid="plot">
       <span data-testid="x-title">{layout.xaxis?.title?.text}</span>
+      <span data-testid="colors">{`${layout.xaxis?.gridcolor} ${layout.font?.color}`}</span>
       {data
         .filter((t) => t.name)
         .map((t) => (
@@ -29,6 +31,21 @@ vi.mock('react-plotly.js', () => ({
 }));
 
 describe('TuneHistorySection', () => {
+  afterEach(() => useUIPrefs.setState({ theme: 'light' }));
+
+  it('uses dark-theme grid and text colours in dark mode', () => {
+    const params = {
+      _tuning: { method: 'optuna' },
+      _cv_history: { mean_test_score: [0.5], std_test_score: [0], params: [{}] },
+    };
+    const { unmount } = render(<TuneHistorySection params={params} />);
+    expect(screen.getByTestId('colors')).toHaveTextContent('#e4e4e7 #52525b');
+    unmount();
+    useUIPrefs.setState({ theme: 'dark' });
+    render(<TuneHistorySection params={params} />);
+    expect(screen.getByTestId('colors')).toHaveTextContent('#3f3f46 #a1a1aa');
+  });
+
   it('plots the stored Bayesian history and summarises the run', () => {
     render(
       <TuneHistorySection

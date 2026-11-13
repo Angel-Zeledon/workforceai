@@ -53,6 +53,7 @@ import { PipelineDiagram } from '@/components/PipelineDiagram';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { resolveTheme, useUIPrefs } from '@/state/uiPrefs';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -2213,6 +2214,10 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
   const summary = tuningSummary(info);
   const step = info?.method === 'optuna' ? 'Trial' : 'Iteration';
   const failed = history?.state?.filter((s) => s === 'fail').length ?? 0;
+  // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
+  const dark = resolveTheme(useUIPrefs((s) => s.theme)) === 'dark';
+  const gridColor = dark ? '#3f3f46' : '#e4e4e7';
+  const fontColor = dark ? '#a1a1aa' : '#52525b';
 
   // Compute running-best for the orange overlay — what the search
   // *would* have returned if it stopped at each iteration.
@@ -2296,17 +2301,17 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                 font: {
                   family: 'Inter, system-ui, sans-serif',
                   size: 11,
-                  color: '#52525b',
+                  color: fontColor,
                 },
                 xaxis: {
                   title: { text: step, standoff: 6 },
-                  gridcolor: '#e4e4e7',
-                  zerolinecolor: '#e4e4e7',
+                  gridcolor: gridColor,
+                  zerolinecolor: gridColor,
                 },
                 yaxis: {
                   title: { text: 'CV score', standoff: 6 },
-                  gridcolor: '#e4e4e7',
-                  zerolinecolor: '#e4e4e7',
+                  gridcolor: gridColor,
+                  zerolinecolor: gridColor,
                   tickformat: '.3f',
                 },
                 legend: {
