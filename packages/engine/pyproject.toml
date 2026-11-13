@@ -92,9 +92,17 @@ interpret = [
   "shap>=0.46",
 ]
 
+# Bayesian hyperparameter search (``tune_model(search_algorithm="optuna")``,
+# TPE sampler). optuna and its dependencies are pure Python or ship wheels for
+# every platform we support; the marker only restates the engine's Python floor
+# so `uv sync --all-extras` resolves the same set everywhere.
+tuning = [
+  "optuna>=4.0; python_version >= '3.11'",
+]
+
 # Everything a notebook / power user wants in one line.
 full = [
-  "pycaret[notebook,export,anomaly,timeseries,interpret]",
+  "pycaret[notebook,export,anomaly,timeseries,interpret,tuning]",
 ]
 
 # Developer tooling.
