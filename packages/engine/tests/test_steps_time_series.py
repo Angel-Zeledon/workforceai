@@ -125,3 +125,19 @@ def test_forecast_without_preprocessing_keeps_minimal_pipeline():
     exp = TimeSeriesExperiment(target="sales", fh=3, fold=2, session_id=0).fit(df)
     pipe = exp.create_model("naive").pipeline
     assert [name for name, _ in pipe.steps] == ["forecaster"]
+
+
+def test_anomaly_scores_go_through_the_pipeline_preprocessing():
+    """Plots must score rows the way the detector was trained (Task 29 review)."""
+    pytest.importorskip("pyod")
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from pycaret.plots.anomaly import _scores_and_labels
+    from pyod.models.iforest import IForest
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(1000, 50, 200), "b": rng.normal(0, 1, 200)})
+    pipe = Pipeline([("scale", StandardScaler()), ("model", IForest(random_state=0))]).fit(X)
+    scores, _labels = _scores_and_labels(pipe, X)
+    np.testing.assert_allclose(scores, pipe.steps[-1][1].decision_scores_, rtol=1e-6)
