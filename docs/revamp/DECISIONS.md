@@ -14,6 +14,7 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 - **Why:**
   - optuna is pure Python and its dependencies ship wheels or pure-Python sdists on every supported platform, so `uv sync --all-extras` resolves identically everywhere; the marker only restates the Python floor.
   - Ask-and-tell keeps the CV loop in sklearn and lets the trial budget and the timeout be enforced and reported exactly (the first trial always runs; the timeout is checked before each later one).
+  - Known limitation: the timeout is soft. It is checked only between trials, so a trial in progress (one full cross-validation of the sampled model) always finishes and can run past the limit; the timeout is not a hard wall-clock bound for the worker.
 
 ---
 
