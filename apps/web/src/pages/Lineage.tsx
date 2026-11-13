@@ -24,17 +24,21 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 
-const KIND_COLOR: Record<string, string> = {
-  data_source: '#3b82f6',
-  dataset: '#0ea5e9',
-  experiment: '#a855f7',
-  trial: '#ec4899',
-  run: '#f59e0b',
-  registered_model: '#10b981',
-  registered_model_version: '#059669',
-  deployment: '#ef4444',
-  analysis: '#6366f1',
+// Categorical node colours as Tailwind fill/stroke utilities (full class
+// strings so the JIT picks them up). The node fill is drawn at 10% opacity
+// so the mid-tone strokes read on both light and dark surfaces.
+const KIND_CLASS: Record<string, string> = {
+  data_source: 'fill-accent-500 stroke-accent-500',
+  dataset: 'fill-sky-500 stroke-sky-500',
+  experiment: 'fill-purple-500 stroke-purple-500',
+  trial: 'fill-pink-500 stroke-pink-500',
+  run: 'fill-warn-500 stroke-warn-500',
+  registered_model: 'fill-success-500 stroke-success-500',
+  registered_model_version: 'fill-success-600 stroke-success-600',
+  deployment: 'fill-danger-500 stroke-danger-500',
+  analysis: 'fill-indigo-500 stroke-indigo-500',
 };
+const KIND_CLASS_FALLBACK = 'fill-ink-500 stroke-ink-500';
 
 interface NodeKey {
   kind: string;
@@ -214,7 +218,7 @@ export function Lineage() {
                 refY="5"
                 orient="auto"
               >
-                <path d="M0,0 L10,5 L0,10 Z" fill="#94a3b8" />
+                <path d="M0,0 L10,5 L0,10 Z" className="fill-ink-400 dark:fill-ink-500" />
               </marker>
             </defs>
             {graph.data.edges.map((e) => {
@@ -228,7 +232,7 @@ export function Lineage() {
                     y1={s.y + 20}
                     x2={t.x}
                     y2={t.y + 20}
-                    stroke="#94a3b8"
+                    className="stroke-ink-400 dark:stroke-ink-500"
                     strokeWidth={1.5}
                     markerEnd="url(#arrow)"
                   />
@@ -236,7 +240,7 @@ export function Lineage() {
                     x={(s.x + 80 + t.x) / 2}
                     y={(s.y + t.y) / 2 + 15}
                     fontSize="10"
-                    fill="#64748b"
+                    className="fill-ink-500 dark:fill-ink-400"
                     textAnchor="middle"
                   >
                     {e.relation}
@@ -257,14 +261,19 @@ export function Lineage() {
                   width={170}
                   height={40}
                   rx={6}
-                  fill={KIND_COLOR[n.kind] ?? '#64748b'}
+                  className={KIND_CLASS[n.kind] ?? KIND_CLASS_FALLBACK}
                   fillOpacity={0.1}
-                  stroke={KIND_COLOR[n.kind] ?? '#64748b'}
                 />
-                <text x={10} y={16} fontSize="10" fill="#475569">
+                <text x={10} y={16} fontSize="10" className="fill-ink-600 dark:fill-ink-400">
                   {n.kind}
                 </text>
-                <text x={10} y={30} fontSize="12" fontWeight="600" fill="#0f172a">
+                <text
+                  x={10}
+                  y={30}
+                  fontSize="12"
+                  fontWeight="600"
+                  className="fill-ink-900 dark:fill-ink-50"
+                >
                   {n.id.slice(0, 8)}…
                 </text>
               </g>

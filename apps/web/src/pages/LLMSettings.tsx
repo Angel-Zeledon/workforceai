@@ -130,250 +130,249 @@ export function LLMSettings() {
         subtitle={t('llmSettings.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
-              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                {t('items.workspaces', { ns: 'nav' })}
-              </Link>
-              <span className="mx-1">/</span>
-              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-                {ws.data?.name ?? '…'}
-              </Link>
-              <span className="mx-1">/</span>
-              <span>{t('llmSettings.breadcrumb')}</span>
-            </nav>
+            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+              {t('items.workspaces', { ns: 'nav' })}
+            </Link>
+            <span className="mx-1">/</span>
+            <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
+              {ws.data?.name ?? '…'}
+            </Link>
+            <span className="mx-1">/</span>
+            <span>{t('llmSettings.breadcrumb')}</span>
+          </nav>
         }
       />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-      <div className="space-y-4">
-      {/* Status banner — always visible so user knows what state they're in. */}
-      {settings.isLoading ? (
-        <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
-          {t('llmSettings.loading')}
-        </div>
-      ) : stored ? (
-        <div className="rounded-md border border-emerald-300/70 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-3">
-          <CheckBadge />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
-              {t('llmSettings.keyOnFile')}
-            </p>
-            <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300/80">
-              <Trans
-                t={t}
-                i18nKey="llmSettings.storedSummary"
-                values={{
-                  provider: settings.data?.provider,
-                  model: settings.data?.model_name,
-                  when: settings.data?.created_at
-                    ? formatRelativeTime(settings.data.created_at)
-                    : t('llmSettings.unknownTime'),
-                }}
-                components={{ code: <code className="font-mono" /> }}
-              />
-              {!settings.data?.enabled && (
-                <>
-                  {' '}
-                  · <span className="font-medium text-amber-700 dark:text-amber-300">{t('llmSettings.disabled')}</span>
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              className="btn-secondary text-xs"
-              disabled={test.isPending}
-              onClick={() => test.mutate()}
-              title={t('llmSettings.testHint')}
-            >
-              {test.isPending ? t('llmSettings.testing') : t('llmSettings.testConnection')}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary text-xs"
-              onClick={() => setRotating((v) => !v)}
-              title={t('llmSettings.rotateHint')}
-            >
-              {rotating ? t('llmSettings.cancelRotation') : t('llmSettings.rotateKey')}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost text-xs text-danger-600 hover:text-danger-700"
-              disabled={clear.isPending}
-              onClick={() => {
-                if (
-                  window.confirm(t('llmSettings.clearConfirm'))
-                ) {
-                  clear.mutate();
-                }
-              }}
-              title={t('llmSettings.clearHint')}
-            >
-              {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-md border border-amber-300 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 flex items-start gap-3">
-          <WarnBadge />
-          <div className="flex-1">
-            <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-              {t('llmSettings.noKeyTitle')}
-            </p>
-            <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300/80">
-              {t('llmSettings.noKeyBody')}
-            </p>
-          </div>
-        </div>
-      )}
+        <div className="space-y-4">
+          {/* Status banner — always visible so user knows what state they're in. */}
+          {settings.isLoading ? (
+            <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950/40 px-3 py-2 text-sm text-ink-500">
+              {t('llmSettings.loading')}
+            </div>
+          ) : stored ? (
+            <div className="rounded-md border border-emerald-300/70 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-3">
+              <CheckBadge />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
+                  {t('llmSettings.keyOnFile')}
+                </p>
+                <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300/80">
+                  <Trans
+                    t={t}
+                    i18nKey="llmSettings.storedSummary"
+                    values={{
+                      provider: settings.data?.provider,
+                      model: settings.data?.model_name,
+                      when: settings.data?.created_at
+                        ? formatRelativeTime(settings.data.created_at)
+                        : t('llmSettings.unknownTime'),
+                    }}
+                    components={{ code: <code className="font-mono" /> }}
+                  />
+                  {!settings.data?.enabled && (
+                    <>
+                      {' '}
+                      · <span className="font-medium text-amber-700 dark:text-amber-300">{t('llmSettings.disabled')}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={test.isPending}
+                  onClick={() => test.mutate()}
+                  title={t('llmSettings.testHint')}
+                >
+                  {test.isPending ? t('llmSettings.testing') : t('llmSettings.testConnection')}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  onClick={() => setRotating((v) => !v)}
+                  title={t('llmSettings.rotateHint')}
+                >
+                  {rotating ? t('llmSettings.cancelRotation') : t('llmSettings.rotateKey')}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost text-xs text-danger-600 hover:text-danger-600 dark:text-danger-500 dark:hover:text-danger-500"
+                  disabled={clear.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(t('llmSettings.clearConfirm'))
+                    ) {
+                      clear.mutate();
+                    }
+                  }}
+                  title={t('llmSettings.clearHint')}
+                >
+                  {clear.isPending ? t('llmSettings.clearing') : t('llmSettings.clear')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-md border border-amber-300 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 flex items-start gap-3">
+              <WarnBadge />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                  {t('llmSettings.noKeyTitle')}
+                </p>
+                <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300/80">
+                  {t('llmSettings.noKeyBody')}
+                </p>
+              </div>
+            </div>
+          )}
 
-      {/* Test result, if any */}
-      {test.data && (
-        <div
-          className={`rounded-md border px-3 py-2 text-sm ${
-            test.data.ok
-              ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
-              : 'border-danger-300 bg-danger-50 dark:bg-danger-950/30 text-danger-700 dark:text-danger-300'
-          }`}
+          {/* Test result, if any */}
+          {test.data && (
+            <div
+              className={`rounded-md border px-3 py-2 text-sm ${
+                test.data.ok
+                  ? 'border-emerald-300 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+                  : 'border-danger-500/40 bg-danger-50 dark:bg-danger-500/15 text-danger-600 dark:text-danger-500'
+              }`}
+            >
+              {test.data.ok
+                ? `✓ ${t('llmSettings.testOk', {
+                    ms: formatInteger(test.data.latency_ms),
+                    provider: test.data.provider,
+                    model: test.data.model_name,
+                  })}`
+                : `✗ ${test.data.error ?? t('llmSettings.testFailed')}`}
+            </div>
+          )}
+          {test.error && (
+            <p className="error">{errorMessage(test.error)}</p>
+          )}
+          {clear.error && (
+            <p className="error">{t('llmSettings.clearFailed', { error: errorMessage(clear.error) })}</p>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSave) save.mutate();
+          }}
+          className="card space-y-5"
         >
-          {test.data.ok
-            ? `✓ ${t('llmSettings.testOk', {
-                ms: formatInteger(test.data.latency_ms),
-                provider: test.data.provider,
-                model: test.data.model_name,
-              })}`
-            : `✗ ${test.data.error ?? t('llmSettings.testFailed')}`}
-        </div>
-      )}
-      {test.error && (
-        <p className="error">{errorMessage(test.error)}</p>
-      )}
-      {clear.error && (
-        <p className="error">{t('llmSettings.clearFailed', { error: errorMessage(clear.error) })}</p>
-      )}
-
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSave) save.mutate();
-        }}
-        className="card space-y-5"
-      >
-        <div>
-          <label className="field" htmlFor="provider">
-            {t('llmSettings.providerLabel')} <span className="text-danger-500">*</span>
-          </label>
-          <select
-            id="provider"
-            className="input"
-            value={provider}
-            onChange={(e) => {
-              const next = e.target.value as LLMProviderName;
-              setProvider(next);
-              const def = PROVIDERS.find((p) => p.value === next)?.defaultModel;
-              if (def) setModelName(def);
-            }}
-          >
-            {PROVIDERS.map((p) => (
-              <option key={p.value} value={p.value} disabled={!p.supported}>
-                {p.supported ? t(p.label) : t('llmSettings.comingLater', { label: t(p.label) })}
-              </option>
-            ))}
-          </select>
-          <p className="hint mt-1">
-            <Trans
-              t={t}
-              i18nKey="llmSettings.providerHint"
-              components={{ code: <code className="font-mono" /> }}
-            />
-          </p>
-        </div>
-
-        <div>
-          <label className="field" htmlFor="model">
-            {t('llmSettings.modelLabel')} <span className="text-danger-500">*</span>
-          </label>
-          <input
-            id="model"
-            className="input"
-            value={modelName}
-            onChange={(e) => setModelName(e.target.value)}
-            placeholder={provider === 'anthropic' ? 'claude-sonnet-4-6' : 'gpt-4o-mini'}
-            required
-          />
-        </div>
-
-        {needsKeyInput ? (
           <div>
-            <label className="field" htmlFor="apikey">
-              {rotating ? t('llmSettings.newApiKeyLabel') : t('llmSettings.apiKeyLabel')}{' '}
-              <span className="text-danger-500">*</span>
+            <label className="field" htmlFor="provider">
+              {t('llmSettings.providerLabel')} <span className="text-danger-500">*</span>
             </label>
-            <input
-              id="apikey"
-              className="input font-mono"
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
-              autoComplete="off"
-              autoFocus={rotating}
-              required
-            />
+            <select
+              id="provider"
+              className="input"
+              value={provider}
+              onChange={(e) => {
+                const next = e.target.value as LLMProviderName;
+                setProvider(next);
+                const def = PROVIDERS.find((p) => p.value === next)?.defaultModel;
+                if (def) setModelName(def);
+              }}
+            >
+              {PROVIDERS.map((p) => (
+                <option key={p.value} value={p.value} disabled={!p.supported}>
+                  {p.supported ? t(p.label) : t('llmSettings.comingLater', { label: t(p.label) })}
+                </option>
+              ))}
+            </select>
             <p className="hint mt-1">
               <Trans
                 t={t}
-                i18nKey="llmSettings.apiKeyHint"
+                i18nKey="llmSettings.providerHint"
                 components={{ code: <code className="font-mono" /> }}
               />
             </p>
           </div>
-        ) : (
-          <div className="rounded-md border border-dashed border-ink-200 dark:border-ink-700 px-3 py-2 text-xs text-ink-500 flex items-center gap-2">
-            <LockIcon />
-            <span>
-              <Trans t={t} i18nKey="llmSettings.keyHidden" components={{ strong: <strong /> }} />
-            </span>
+
+          <div>
+            <label className="field" htmlFor="model">
+              {t('llmSettings.modelLabel')} <span className="text-danger-500">*</span>
+            </label>
+            <input
+              id="model"
+              className="input"
+              value={modelName}
+              onChange={(e) => setModelName(e.target.value)}
+              placeholder={provider === 'anthropic' ? 'claude-sonnet-4-6' : 'gpt-4o-mini'}
+              required
+            />
           </div>
-        )}
 
-        <div>
-          <label className="field" htmlFor="baseurl">
-            {t('llmSettings.baseUrlLabel')}
+          {needsKeyInput ? (
+            <div>
+              <label className="field" htmlFor="apikey">
+                {rotating ? t('llmSettings.newApiKeyLabel') : t('llmSettings.apiKeyLabel')}{' '}
+                <span className="text-danger-500">*</span>
+              </label>
+              <input
+                id="apikey"
+                className="input font-mono"
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+                autoComplete="off"
+                autoFocus={rotating}
+                required
+              />
+              <p className="hint mt-1">
+                <Trans
+                  t={t}
+                  i18nKey="llmSettings.apiKeyHint"
+                  components={{ code: <code className="font-mono" /> }}
+                />
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-md border border-dashed border-ink-200 dark:border-ink-700 px-3 py-2 text-xs text-ink-500 flex items-center gap-2">
+              <LockIcon />
+              <span>
+                <Trans t={t} i18nKey="llmSettings.keyHidden" components={{ strong: <strong /> }} />
+              </span>
+            </div>
+          )}
+
+          <div>
+            <label className="field" htmlFor="baseurl">
+              {t('llmSettings.baseUrlLabel')}
+            </label>
+            <input
+              id="baseurl"
+              className="input"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder={t('llmSettings.baseUrlPlaceholder')}
+            />
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-ink-200 bg-white text-accent-500 dark:border-ink-700 dark:bg-ink-900"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+            />
+            <span className="text-sm text-ink-900 dark:text-ink-50">{t('llmSettings.enabled')}</span>
           </label>
-          <input
-            id="baseurl"
-            className="input"
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder={t('llmSettings.baseUrlPlaceholder')}
-          />
-        </div>
 
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
-            className="h-4 w-4 rounded border-ink-200 bg-white text-accent-500"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />
-          <span className="text-sm text-ink-900 dark:text-ink-50">{t('llmSettings.enabled')}</span>
-        </label>
+          {save.error && <p className="error">{errorMessage(save.error)}</p>}
 
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
-
-        <div className="flex items-center justify-end gap-2">
-          <button type="submit" className="btn-primary" disabled={!canSave}>
-            {save.isPending
-              ? t('states.saving', { ns: 'common' })
-              : stored
-                ? t('llmSettings.saveChanges')
-                : t('actions.save', { ns: 'common' })}
-          </button>
-        </div>
-      </form>
+          <div className="flex items-center justify-end gap-2">
+            <button type="submit" className="btn-primary" disabled={!canSave}>
+              {save.isPending
+                ? t('states.saving', { ns: 'common' })
+                : stored
+                  ? t('llmSettings.saveChanges')
+                  : t('actions.save', { ns: 'common' })}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
