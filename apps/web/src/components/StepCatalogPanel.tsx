@@ -19,8 +19,10 @@
 
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, PackagePlus, Plus } from 'lucide-react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import type { StepCard } from '@/api/types';
-import { getCategoryMeta } from './stepCategoryStyle';
+import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
 
 export interface StepCatalogPanelProps {
@@ -32,10 +34,10 @@ export interface StepCatalogPanelProps {
 
 /** Why a step cannot be added on this server, or null when it can. Only
  *  names a pip command when the server says which extra is missing. */
-function missingExtraHint(card: StepCard): string | null {
+function missingExtraHint(card: StepCard, t: TFunction<'studio'>): string | null {
   if (card.available !== false) return null;
-  if (!card.requires_extra) return 'Unavailable on this server.';
-  return `Not installed on this server. Install it with: pip install 'pycaret[${card.requires_extra}]'`;
+  if (!card.requires_extra) return t('catalog.unavailableHint');
+  return t('catalog.notInstalledHint', { command: `pip install 'pycaret[${card.requires_extra}]'` });
 }
 
 export function StepCatalogPanel({
@@ -44,6 +46,7 @@ export function StepCatalogPanel({
   disabled,
   className = '',
 }: StepCatalogPanelProps) {
+  const { t } = useTranslation('studio');
   const [search, setSearch] = useState('');
   // Categories the user toggled away from their default open/closed state.
   const [toggled, setToggled] = useState<Set<string>>(new Set());
@@ -94,18 +97,18 @@ export function StepCatalogPanel({
         <input
           type="text"
           className="input text-sm"
-          placeholder="Search steps…"
+          placeholder={t('catalog.searchPlaceholder')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setToggled(new Set());
           }}
-          aria-label="Search steps"
+          aria-label={t('catalog.searchAria')}
         />
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto py-1">
         {grouped.length === 0 && (
-          <p className="text-xs text-ink-500 text-center py-6">No steps match.</p>
+          <p className="text-xs text-ink-500 text-center py-6">{t('catalog.noMatches')}</p>
         )}
         {grouped.map(([category, cards]) => {
           const meta = getCategoryMeta(category);
@@ -121,14 +124,14 @@ export function StepCatalogPanel({
                   className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] uppercase tracking-wider text-ink-500 font-semibold hover:bg-ink-50 dark:hover:bg-ink-800/60 sticky top-0 bg-white dark:bg-ink-900 z-10"
                 >
                   <Chevron size={12} aria-hidden />
-                  <span className="flex-1 text-left">{meta.label}</span>
+                  <span className="flex-1 text-left">{categoryLabel(meta, t)}</span>
                   <span className="font-normal text-ink-400">{cards.length}</span>
                 </button>
               </h3>
               {open && (
                 <ul className="px-1.5 pb-1">
                   {cards.map((card) => {
-                    const hint = missingExtraHint(card);
+                    const hint = missingExtraHint(card, t);
                     const blocked = Boolean(disabled) || hint !== null;
                     return (
                       <li
@@ -157,8 +160,8 @@ export function StepCatalogPanel({
                               <span className="inline-flex items-center gap-1 shrink-0 rounded-md bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                                 <PackagePlus size={10} aria-hidden />
                                 {card.requires_extra
-                                  ? `Needs ${card.requires_extra} extra`
-                                  : 'Unavailable'}
+                                  ? t('catalog.needsExtra', { extra: card.requires_extra })
+                                  : t('catalog.unavailable')}
                               </span>
                             )}
                           </span>
@@ -170,8 +173,8 @@ export function StepCatalogPanel({
                           type="button"
                           onClick={() => onAddStep(card)}
                           disabled={blocked}
-                          aria-label={`Add ${card.name}`}
-                          title={hint ?? `Add ${card.name}`}
+                          aria-label={t('catalog.addStep', { name: card.name })}
+                          title={hint ?? t('catalog.addStep', { name: card.name })}
                           className="h-6 w-6 shrink-0 rounded-md flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-accent-50 dark:hover:bg-accent-500/10 disabled:opacity-50"
                         >
                           <Plus size={14} aria-hidden />

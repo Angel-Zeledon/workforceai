@@ -12,8 +12,9 @@
  */
 
 import type { DragEvent, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
-import { getCategoryMeta } from './stepCategoryStyle';
+import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
 
 export interface PipelineStepBlockProps {
   step: PipelineSpecStep;
@@ -60,6 +61,7 @@ export function PipelineStepBlock({
   onDragEnd,
   isDropTarget,
 }: PipelineStepBlockProps) {
+  const { t } = useTranslation('studio');
   const meta = getCategoryMeta(card?.category ?? '');
   const name = card?.name ?? step.type;
   const description = card?.description ?? '';
@@ -106,22 +108,22 @@ export function PipelineStepBlock({
                 {name}
               </span>
               <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded shrink-0 ${meta.chip}`}>
-                {meta.label}
+                {categoryLabel(meta, t)}
               </span>
               {!step.enabled && (
                 <span className="text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-ink-500 shrink-0">
-                  disabled
+                  {t('block.disabledBadge')}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {(onMoveUp || onMoveDown) && (
                 <>
-                  <IconButton label="Move up" onClick={onMoveUp ?? (() => {})} disabled={!canMoveUp}>
+                  <IconButton label={t('block.moveUp')} onClick={onMoveUp ?? (() => {})} disabled={!canMoveUp}>
                     <MoveUpIcon />
                   </IconButton>
                   <IconButton
-                    label="Move down"
+                    label={t('block.moveDown')}
                     onClick={onMoveDown ?? (() => {})}
                     disabled={!canMoveDown}
                   >
@@ -129,16 +131,16 @@ export function PipelineStepBlock({
                   </IconButton>
                 </>
               )}
-              <IconButton label="Duplicate" onClick={onDuplicate}>
+              <IconButton label={t('block.duplicate')} onClick={onDuplicate}>
                 <DuplicateIcon />
               </IconButton>
               <IconButton
-                label={step.enabled ? 'Disable' : 'Enable'}
+                label={step.enabled ? t('block.disable') : t('block.enable')}
                 onClick={onToggleEnabled}
               >
                 {step.enabled ? <PauseIcon /> : <PlayIcon />}
               </IconButton>
-              <IconButton label="Delete" onClick={onDelete} danger>
+              <IconButton label={t('actions.delete', { ns: 'common' })} onClick={onDelete} danger>
                 <TrashIcon />
               </IconButton>
             </div>
@@ -148,7 +150,7 @@ export function PipelineStepBlock({
           )}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
             <span>
-              {paramCount} param{paramCount === 1 ? '' : 's'} configured
+              {t('block.paramsConfigured', { count: paramCount })}
             </span>
             {step.columns.length > 0 && (
               <>
@@ -162,7 +164,7 @@ export function PipelineStepBlock({
                       {c}
                     </span>
                   ))}
-                  {step.columns.length > 3 && <span>+{step.columns.length - 3} more</span>}
+                  {step.columns.length > 3 && <span>{t('block.moreColumns', { count: step.columns.length - 3 })}</span>}
                 </span>
               </>
             )}

@@ -23,6 +23,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   describeApi,
   experimentsApi,
@@ -73,6 +75,7 @@ export function PipelineStudio() {
     projectId: string;
     specId: string;
   }>();
+  const { t } = useTranslation('studio');
   const nav = useNavigate();
   const qc = useQueryClient();
 
@@ -302,9 +305,7 @@ export function PipelineStudio() {
     mutationFn: async () => {
       const { id } = await ensureSaved();
       if (!dataSourceId) {
-        throw new Error(
-          'Could not resolve the data source backing this pipeline’s dataset.',
-        );
+        throw new Error(t('editor.noDataSourceError'));
       }
       return pipelineSpecsApi.execute(id, { data_source_id: dataSourceId });
     },
@@ -330,9 +331,7 @@ export function PipelineStudio() {
   const trainAction = useMutation({
     mutationFn: async (selection: ModelSelection) => {
       if (!dataSourceId) {
-        throw new Error(
-          'Could not resolve the data source backing this pipeline’s dataset.',
-        );
+        throw new Error(t('editor.noDataSourceError'));
       }
       const updated = await pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
@@ -380,8 +379,8 @@ export function PipelineStudio() {
   }, [validation]);
 
   const modelSelectionSummary = useMemo(
-    () => summarizeModelSelection(modelSelection, models.data ?? []),
-    [modelSelection, models.data],
+    () => summarizeModelSelection(modelSelection, models.data ?? [], t),
+    [modelSelection, models.data, t],
   );
 
   const selectedStep = steps.find((s) => s.id === selectedBlockId);
@@ -406,8 +405,8 @@ export function PipelineStudio() {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // Only when focus is in the drawer or nowhere in particular (body);
       // another dialog / control owns Escape otherwise.
-      const t = e.target as Node | null;
-      if (t === document.body || t === document.documentElement || box?.contains(t)) {
+      const node = e.target as Node | null;
+      if (node === document.body || node === document.documentElement || box?.contains(node)) {
         setSelectedBlockId(null);
       }
     };
@@ -423,10 +422,10 @@ export function PipelineStudio() {
   }, [selectedStepId]);
 
   if (spec.isLoading) {
-    return <p className="text-sm text-ink-500">Loading pipeline…</p>;
+    return <p className="text-sm text-ink-500">{t('editor.loading')}</p>;
   }
   if (spec.error || !spec.data) {
-    return <p className="error">{errorMessage(spec.error) || 'Pipeline not found.'}</p>;
+    return <p className="error">{errorMessage(spec.error) || t('editor.notFound')}</p>;
   }
 
   return (
@@ -439,7 +438,7 @@ export function PipelineStudio() {
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
                 <select
-                  aria-label="Version"
+                  aria-label={t('editor.versionAria')}
                   className="input text-xs w-auto"
                   value={spec.data.id}
                   onChange={(e) => {
@@ -448,18 +447,18 @@ export function PipelineStudio() {
                 >
                   {versions.data.map((v) => (
                     <option key={v.id} value={v.id}>
-                      v{v.version}
+                      {t('list.version', { version: v.version })}
                     </option>
                   ))}
                 </select>
               ) : (
                 <span className="pill-accent text-[10px] uppercase tracking-wide">
-                  v{spec.data.version}
+                  {t('list.version', { version: spec.data.version })}
                 </span>
               )}
               {dirty && (
                 <span className="pill-neutral text-[10px] uppercase tracking-wide">
-                  unsaved changes
+                  {t('editor.unsaved')}
                 </span>
               )}
             </span>
@@ -472,7 +471,7 @@ export function PipelineStudio() {
             to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
           >
-            Pipeline Studio
+            {t('list.title')}
           </Link>
           <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
           <span className="text-ink-700 dark:text-ink-300">{spec.data.name}</span>
@@ -485,10 +484,10 @@ export function PipelineStudio() {
               type="button"
               className="btn-secondary"
               onClick={() => setCommentsOpen(true)}
-              title="Discuss this pipeline with your team"
+              title={t('editor.commentsHint')}
             >
               <MessageSquare className="h-4 w-4" aria-hidden />
-              Comments
+              {t('editor.comments')}
             </button>
             <button
               type="button"
@@ -496,7 +495,7 @@ export function PipelineStudio() {
               disabled={!dirty || save.isPending}
               onClick={() => save.mutate({ steps })}
             >
-              {save.isPending ? 'Saving…' : 'Save'}
+              {save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' })}
             </button>
             <button
               type="button"
@@ -504,16 +503,16 @@ export function PipelineStudio() {
               disabled={validateAction.isPending}
               onClick={() => validateAction.mutate()}
             >
-              {validateAction.isPending ? 'Validating…' : 'Validate'}
+              {validateAction.isPending ? t('editor.validating') : t('editor.validate')}
             </button>
             <button
               type="button"
               className="btn-primary"
               disabled={!canExecute || executeAction.isPending}
               onClick={() => executeAction.mutate()}
-              title={!canExecute ? 'Pick at least one algorithm first' : undefined}
+              title={!canExecute ? t('editor.pickAlgorithmFirst') : undefined}
             >
-              {executeAction.isPending ? 'Starting…' : 'Execute'}
+              {executeAction.isPending ? t('editor.starting') : t('editor.execute')}
             </button>
             </>
           }
@@ -529,8 +528,7 @@ export function PipelineStudio() {
         )}
         {!dataSourceId && (
           <p className="error">
-            No data source backs this pipeline’s dataset anymore — it may have been deleted.
-            Validate and Execute will not work until the dataset is reconnected.
+            {t('editor.noDataSource')}
           </p>
         )}
         {validation && (
@@ -542,8 +540,8 @@ export function PipelineStudio() {
             }`}
           >
             {validation.valid
-              ? `Valid — ${validation.remaining_columns.length} column${validation.remaining_columns.length === 1 ? '' : 's'} remain after this pipeline.`
-              : `${validation.errors.length} error${validation.errors.length === 1 ? '' : 's'} found — see the flagged block${validation.errors.length === 1 ? '' : 's'} below.`}
+              ? t('editor.valid', { count: validation.remaining_columns.length })
+              : t('editor.invalid', { count: validation.errors.length })}
           </p>
         )}
       </header>
@@ -625,21 +623,28 @@ export function PipelineStudio() {
             data-testid="forecast-steps-note"
             className="mb-3 rounded-lg border border-accent-200 bg-accent-50/60 px-3 py-2 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
           >
-            Time series: a step on <span className="font-mono">{target}</span> transforms the
-            series itself and is undone on the forecasts (scalers, power and log transforms
-            only). Steps on other columns prepare the exogenous inputs. The date column orders
-            the series and cannot be used by a step.
+            <Trans
+              t={t}
+              i18nKey="editor.forecastStepsNote"
+              values={{ target }}
+              components={{ mono: <span className="font-mono" /> }}
+            />
           </p>
         )}
         <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-          Pipeline <span className="font-normal text-ink-400">({steps.length} steps)</span>
+          <Trans
+            t={t}
+            i18nKey="editor.pipelineHeading"
+            count={steps.length}
+            components={{ muted: <span className="font-normal text-ink-400" /> }}
+          />
         </div>
         <PipelineStudioCanvas
           steps={steps}
           catalogById={catalogById}
           dataset={
             profile.data
-              ? { name: profile.data.name ?? 'Dataset', rows: profile.data.shape.rows, cols: profile.data.shape.cols }
+              ? { name: profile.data.name ?? t('canvas.datasetLabel'), rows: profile.data.shape.rows, cols: profile.data.shape.cols }
               : null
           }
           modelSelectionSummary={modelSelectionSummary}
@@ -664,7 +669,7 @@ export function PipelineStudio() {
           data-testid="step-config-container"
           tabIndex={-1}
           {...(selectedStep
-            ? { role: 'complementary', 'aria-label': 'Step configuration' }
+            ? { role: 'complementary', 'aria-label': t('editor.stepConfigAria') }
             : {})}
           className={
             selectedStep
@@ -685,7 +690,7 @@ export function PipelineStudio() {
             />
           ) : (
             <div className="hidden xl:block rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center text-xs text-ink-500">
-              Select a block on the canvas to configure it.
+              {t('editor.selectBlockHint')}
             </div>
           )}
         </div>
@@ -695,8 +700,8 @@ export function PipelineStudio() {
       <Dialog
         open={commentsOpen}
         onClose={() => setCommentsOpen(false)}
-        title="Comments"
-        description="One thread per pipeline, shared by all its versions."
+        title={t('editor.comments')}
+        description={t('editor.commentsBody')}
         size="md"
       >
         <CommentsPanel target="pipeline_spec" targetId={spec.data.id} projectId={projectId} />
@@ -705,12 +710,12 @@ export function PipelineStudio() {
       {/* ────────── Runs launched from this pipeline (any version) */}
       <details className="shrink-0">
         <summary className="cursor-pointer select-none h-section">
-          Runs{' '}
+          {t('editor.runsHeading')}{' '}
           <span className="text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
         </summary>
         {(runs.data?.length ?? 0) === 0 ? (
           <p className="mt-2 text-sm text-ink-500">
-            No runs yet — click Execute above to dispatch one.
+            {t('editor.noRuns')}
           </p>
         ) : (
           <ul className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
@@ -723,7 +728,9 @@ export function PipelineStudio() {
                   <span className="text-sm font-mono text-ink-700 dark:text-ink-300">
                     {r.id.slice(0, 8)}
                   </span>
-                  <span className="pill-neutral capitalize text-[10px]">{r.status}</span>
+                  <span className="pill-neutral capitalize text-[10px]">
+                    {t(`runStatus.status.${r.status}`)}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -737,17 +744,20 @@ export function PipelineStudio() {
 function summarizeModelSelection(
   sel: ModelSelection,
   models: { id: string; name: string }[],
+  t: TFunction<'studio'>,
 ): string {
   if (sel.models && sel.models.length > 0) {
     const n = sel.models.length;
-    return n === 1 ? (models.find((m) => m.id === sel.models![0]!.id)?.name ?? sel.models[0]!.id) : `Compare ${n} algorithms`;
+    return n === 1
+      ? (models.find((m) => m.id === sel.models![0]!.id)?.name ?? sel.models[0]!.id)
+      : t('editor.compareAlgorithms', { count: n });
   }
   if (sel.mode === 'compare') {
     const n = sel.include?.length ?? 0;
-    return n > 0 ? `Compare ${n} algorithm${n === 1 ? '' : 's'}` : 'Compare algorithms — none picked yet';
+    return n > 0 ? t('editor.compareAlgorithms', { count: n }) : t('editor.compareNone');
   }
   if (sel.model_id) {
     return models.find((m) => m.id === sel.model_id)?.name ?? sel.model_id;
   }
-  return 'Pick an algorithm';
+  return t('editor.pickAlgorithm');
 }

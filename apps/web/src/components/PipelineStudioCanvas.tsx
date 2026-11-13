@@ -14,6 +14,8 @@
  */
 
 import { useState, type DragEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatInteger } from '@/i18n/format';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { PipelineStepBlock } from './PipelineStepBlock';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
@@ -66,6 +68,7 @@ export function PipelineStudioCanvas({
   modelStatusSlot,
   disabled,
 }: PipelineStudioCanvasProps) {
+  const { t } = useTranslation('studio');
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   function acceptsDrag(e: DragEvent) {
@@ -108,7 +111,7 @@ export function PipelineStudioCanvas({
 
       {steps.length === 0 && (
         <DropZone
-          label="Drag a step here, or click + Add in the catalog"
+          label={t('canvas.emptyDropZone')}
           highlighted={dragOverIndex === 0}
           onDragOver={(e) => handleDragOver(e, 0)}
           onDragLeave={() => setDragOverIndex(null)}
@@ -147,7 +150,7 @@ export function PipelineStudioCanvas({
 
       {steps.length > 0 && (
         <DropZone
-          label="Drop here to append"
+          label={t('canvas.appendDropZone')}
           compact
           highlighted={dragOverIndex === steps.length}
           onDragOver={(e) => handleDragOver(e, steps.length)}
@@ -190,20 +193,21 @@ function Connector() {
 }
 
 function DatasetNode({ dataset }: { dataset: DatasetSummary | null }) {
+  const { t } = useTranslation('studio');
   return (
     <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-900 dark:bg-white text-white dark:text-ink-900 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] uppercase tracking-wider opacity-70">Dataset</p>
+          <p className="text-[10px] uppercase tracking-wider opacity-70">{t('canvas.datasetLabel')}</p>
           <p className="text-sm font-semibold truncate">
-            {dataset?.name ?? 'No dataset selected'}
+            {dataset?.name ?? t('canvas.noDataset')}
           </p>
         </div>
         {dataset && (dataset.rows != null || dataset.cols != null) && (
           <p className="text-xs opacity-80 tabular-nums shrink-0">
-            {dataset.rows != null && <>{dataset.rows.toLocaleString()} rows</>}
+            {dataset.rows != null && t('canvas.rows', { count: dataset.rows, formatted: formatInteger(dataset.rows) })}
             {dataset.rows != null && dataset.cols != null && ' · '}
-            {dataset.cols != null && <>{dataset.cols.toLocaleString()} cols</>}
+            {dataset.cols != null && t('canvas.cols', { count: dataset.cols, formatted: formatInteger(dataset.cols) })}
           </p>
         )}
       </div>
@@ -222,6 +226,7 @@ function ModelNode({
   onSelect: () => void;
   statusSlot?: ReactNode;
 }) {
+  const { t } = useTranslation('studio');
   return (
     // The status slot sits *outside* the button — it carries its own
     // links and must not become part of the selector's hit area (nor
@@ -237,7 +242,7 @@ function ModelNode({
             : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 hover:border-ink-300 dark:hover:border-ink-700'
         }`}
       >
-        <p className="text-[10px] uppercase tracking-wider text-ink-500">Model selection</p>
+        <p className="text-[10px] uppercase tracking-wider text-ink-500">{t('canvas.modelSelection')}</p>
         <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">{summary}</p>
       </button>
       {statusSlot}
@@ -246,10 +251,11 @@ function ModelNode({
 }
 
 function ResultNode() {
+  const { t } = useTranslation('studio');
   return (
     <div className="flex justify-center">
       <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ink-900 dark:bg-white text-white dark:text-ink-900 text-xs font-medium tracking-wide">
-        Result
+        {t('canvas.result')}
       </div>
     </div>
   );

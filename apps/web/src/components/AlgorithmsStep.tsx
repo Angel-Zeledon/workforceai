@@ -8,6 +8,7 @@
 
 import { Play } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
   ForecastSettings as ForecastSettingsValue,
   ModelCard,
@@ -60,6 +61,7 @@ export function AlgorithmsStep({
   dateColumns,
   dateCandidates,
 }: AlgorithmsStepProps) {
+  const { t } = useTranslation('experiments');
   const [entries, setEntries] = useState<ModelSelectionEntry[]>(() =>
     entriesFromSelection(modelSelection),
   );
@@ -105,7 +107,7 @@ export function AlgorithmsStep({
             />
           )}
           <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500" aria-live="polite">
-            {n} {n === 1 ? 'algorithm' : 'algorithms'} selected
+            {t('algorithms.step.selected', { count: n })}
           </p>
           {entries.map((entry) => (
             <AlgorithmCard
@@ -127,7 +129,7 @@ export function AlgorithmsStep({
           )}
           <div className="sticky bottom-0 flex justify-end gap-2 bg-canvas py-2 dark:bg-ink-950">
             <Button variant="secondary" onClick={onCancel} disabled={training}>
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </Button>
             <Button
               variant="primary"
@@ -139,7 +141,7 @@ export function AlgorithmsStep({
                 )
               }
             >
-              {training ? 'Starting...' : `Train ${n} ${n === 1 ? 'algorithm' : 'algorithms'}`}
+              {training ? t('algorithms.step.starting') : t('algorithms.step.train', { count: n })}
             </Button>
           </div>
         </div>

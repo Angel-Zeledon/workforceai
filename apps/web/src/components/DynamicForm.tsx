@@ -14,6 +14,7 @@
  */
 
 import { useId, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { SetupParam, SetupParamSchema } from '@/api/types';
 import type { ParamValues } from './DynamicForm.helpers';
 
@@ -57,6 +58,7 @@ export function ParamInput({
   disabled,
 }: ParamInputProps) {
   const id = useId();
+  const { t } = useTranslation('experiments');
 
   switch (param.kind) {
     case 'bool': {
@@ -123,7 +125,7 @@ export function ParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('dynamicForm.noneOption')}</option>}
           {(param.choices ?? []).map((c) => (
             <option key={c} value={c}>
               {c}
@@ -143,7 +145,7 @@ export function ParamInput({
             id={id}
             type="text"
             className="input"
-            placeholder="column name"
+            placeholder={t('dynamicForm.columnPlaceholder')}
             value={sel}
             onChange={(e) => onChange(e.target.value || null)}
             disabled={disabled}
@@ -160,7 +162,7 @@ export function ParamInput({
           disabled={disabled}
           required={param.required}
         >
-          {!param.required && <option value="">— none —</option>}
+          {!param.required && <option value="">{t('dynamicForm.noneOption')}</option>}
           {columns.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -202,6 +204,7 @@ export function DynamicForm({
   hide,
   disabled,
 }: DynamicFormProps) {
+  const { t } = useTranslation('experiments');
   const hidden = useMemo(() => new Set(hide ?? []), [hide]);
 
   // Group params, preserving schema.groups order. Params in unlisted groups
@@ -248,7 +251,7 @@ export function DynamicForm({
                     >
                       <span>{p.name}</span>
                       {p.required && (
-                        <span className="text-danger-500" aria-label="required">
+                        <span className="text-danger-500" aria-label={t('dynamicForm.requiredAria')}>
                           *
                         </span>
                       )}

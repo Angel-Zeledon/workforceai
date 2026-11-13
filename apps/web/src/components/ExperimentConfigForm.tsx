@@ -18,7 +18,9 @@
  * params we care about instead of the generic input-per-kind fallback.
  */
 
+import { useTranslation } from 'react-i18next';
 import type { SetupParam, SetupParamSchema } from '@/api/types';
+import { formatInteger, formatPercent } from '@/i18n/format';
 import type { ParamValues } from './DynamicForm.helpers';
 
 export interface ExperimentConfigFormProps {
@@ -62,6 +64,7 @@ export function ExperimentConfigForm({
   disabled,
   rowCount,
 }: ExperimentConfigFormProps) {
+  const { t } = useTranslation('experiments');
   const byName = new Map(schema.parameters.map((p) => [p.name, p]));
 
   function setOne(name: string, v: unknown) {
@@ -83,7 +86,7 @@ export function ExperimentConfigForm({
     <div className="space-y-6">
       {/* ── Train/test split ─────────────────────────────────────── */}
       <SubSection
-        title="Train / test split"
+        title={t('configForm.split.title')}
         hint={byName.get('train_size')?.description}
       >
         <TrainSizeSlider
@@ -96,37 +99,37 @@ export function ExperimentConfigForm({
 
       {/* ── Preprocessing cards ──────────────────────────────────── */}
       <SubSection
-        title="Preprocessing"
-        hint="Toggle the transformations applied to numeric features before training."
+        title={t('configForm.preprocessing.title')}
+        hint={t('configForm.preprocessing.hint')}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <PreprocCard
-            label="Normalize"
-            description="Z-score scale numeric features. Helps KNN, SVM, neural nets — anything distance-based."
+            label={t('configForm.preprocessing.normalize')}
+            description={t('configForm.preprocessing.normalizeBody')}
             checked={valueOr('normalize', false)}
             onToggle={(b) => setOne('normalize', b)}
             disabled={disabled}
             visual={<NormalizeVisual on={valueOr('normalize', false)} />}
           />
           <PreprocCard
-            label="Transformation"
-            description="Yeo-Johnson power transform — pushes skewed numerics toward a Gaussian."
+            label={t('configForm.preprocessing.transformation')}
+            description={t('configForm.preprocessing.transformationBody')}
             checked={valueOr('transformation', false)}
             onToggle={(b) => setOne('transformation', b)}
             disabled={disabled}
             visual={<TransformationVisual on={valueOr('transformation', false)} />}
           />
           <PreprocCard
-            label="Remove outliers"
-            description="Drop rows flagged by Isolation Forest before training. Off by default — outliers are sometimes signal."
+            label={t('configForm.preprocessing.removeOutliers')}
+            description={t('configForm.preprocessing.removeOutliersBody')}
             checked={valueOr('remove_outliers', false)}
             onToggle={(b) => setOne('remove_outliers', b)}
             disabled={disabled}
             visual={<OutlierVisual on={valueOr('remove_outliers', false)} />}
           />
           <PreprocCard
-            label="Feature selection"
-            description="Quick importance pass; drop low-signal features. Speeds up wide datasets."
+            label={t('configForm.preprocessing.featureSelection')}
+            description={t('configForm.preprocessing.featureSelectionBody')}
             checked={valueOr('feature_selection', false)}
             onToggle={(b) => setOne('feature_selection', b)}
             disabled={disabled}
@@ -137,11 +140,11 @@ export function ExperimentConfigForm({
 
       {/* ── CV / reproducibility / compute ──────────────────────── */}
       <SubSection
-        title="Cross-validation & runtime"
-        hint="How the engine validates each model and what to pin for reproducibility."
+        title={t('configForm.cv.title')}
+        hint={t('configForm.cv.hint')}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Field label="Folds" hint={byName.get('fold')?.description}>
+          <Field label={t('configForm.cv.folds')} hint={byName.get('fold')?.description}>
             <FoldStepper
               value={valueOr('fold', 10)}
               onChange={(n) => setOne('fold', n)}
@@ -151,11 +154,13 @@ export function ExperimentConfigForm({
             />
           </Field>
 
-          <Field label="Fold strategy" hint={byName.get('fold_strategy')?.description}>
+          <Field label={t('configForm.cv.foldStrategy')} hint={byName.get('fold_strategy')?.description}>
             <Segmented
               options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
                 value: c,
-                label: prettyFoldStrategy(c),
+                label: c in FOLD_STRATEGY_KEY
+                  ? t(FOLD_STRATEGY_KEY[c as keyof typeof FOLD_STRATEGY_KEY])
+                  : c,
               }))}
               value={valueOr('fold_strategy', 'stratifiedkfold')}
               onChange={(v) => setOne('fold_strategy', v)}
@@ -163,7 +168,7 @@ export function ExperimentConfigForm({
             />
           </Field>
 
-          <Field label="Random seed (optional)" hint={byName.get('session_id')?.description}>
+          <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
             <SeedInput
               value={(values.session_id as number | null | undefined) ?? null}
               onChange={(v) => setOne('session_id', v)}
@@ -171,13 +176,13 @@ export function ExperimentConfigForm({
             />
           </Field>
 
-          <Field label="Use GPU" hint={byName.get('use_gpu')?.description}>
+          <Field label={t('configForm.cv.useGpu')} hint={byName.get('use_gpu')?.description}>
             <ToggleRow
               checked={valueOr('use_gpu', false)}
               onChange={(b) => setOne('use_gpu', b)}
               disabled={disabled}
-              labelOn="GPU enabled"
-              labelOff="CPU only"
+              labelOn={t('configForm.cv.gpuOn')}
+              labelOff={t('configForm.cv.gpuOff')}
             />
           </Field>
         </div>
@@ -186,8 +191,8 @@ export function ExperimentConfigForm({
       {/* ── Future-proofing: any engine params we don't hand-render ── */}
       {others.length > 0 && (
         <SubSection
-          title="Other options"
-          hint="Schema-driven fallback — these came from the engine but don't have a dedicated widget yet."
+          title={t('configForm.others.title')}
+          hint={t('configForm.others.hint')}
         >
           <div className="space-y-2">
             {others.map((p) => (
@@ -263,6 +268,7 @@ function TrainSizeSlider({
   disabled?: boolean;
   rowCount?: number;
 }) {
+  const { t } = useTranslation('experiments');
   const trainRows = rowCount ? Math.round((rowCount * value) / 100) : null;
   const testRows = rowCount ? rowCount - (trainRows ?? 0) : null;
   const presets = [60, 70, 75, 80, 85];
@@ -281,10 +287,10 @@ function TrainSizeSlider({
         />
         <div className="absolute inset-0 flex items-center justify-between px-3 text-xs font-semibold text-white">
           <span style={{ opacity: value > 18 ? 1 : 0 }}>
-            Train {value}%
+            {t('configForm.split.train', { pct: formatPercent(value / 100, 0) })}
             {trainRows != null && (
               <span className="ml-1 opacity-80 font-normal">
-                · {trainRows.toLocaleString()} rows
+                {t('configForm.split.trainRows', { count: trainRows, rows: formatInteger(trainRows) })}
               </span>
             )}
           </span>
@@ -294,10 +300,10 @@ function TrainSizeSlider({
           >
             {testRows != null && (
               <span className="mr-1 opacity-70 font-normal">
-                {testRows.toLocaleString()} rows ·
+                {t('configForm.split.testRows', { count: testRows, rows: formatInteger(testRows) })}
               </span>
             )}
-            Test {100 - value}%
+            {t('configForm.split.test', { pct: formatPercent((100 - value) / 100, 0) })}
           </span>
         </div>
       </div>
@@ -599,18 +605,12 @@ function Segmented<T extends string>({
   );
 }
 
-function prettyFoldStrategy(s: string): string {
-  switch (s) {
-    case 'kfold':
-      return 'K-fold';
-    case 'stratifiedkfold':
-      return 'Stratified';
-    case 'groupkfold':
-      return 'Group';
-    default:
-      return s;
-  }
-}
+/** Friendly labels for the engine's fold strategies; unknown ones show as-is. */
+const FOLD_STRATEGY_KEY = {
+  kfold: 'configForm.cv.strategies.kfold',
+  stratifiedkfold: 'configForm.cv.strategies.stratifiedkfold',
+  groupkfold: 'configForm.cv.strategies.groupkfold',
+} as const;
 
 function SeedInput({
   value,
@@ -621,6 +621,7 @@ function SeedInput({
   onChange: (v: number | null) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation('experiments');
   return (
     <div className="flex items-center gap-2">
       <input
@@ -630,7 +631,7 @@ function SeedInput({
           const v = e.target.value.trim();
           onChange(v === '' ? null : Number(v));
         }}
-        placeholder="random"
+        placeholder={t('configForm.cv.seedPlaceholder')}
         disabled={disabled}
         className="input text-sm w-32"
       />
@@ -641,7 +642,7 @@ function SeedInput({
           disabled={disabled}
           className="text-xs text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
         >
-          clear
+          {t('configForm.cv.clear')}
         </button>
       )}
     </div>
