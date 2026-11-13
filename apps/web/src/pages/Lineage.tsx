@@ -15,12 +15,14 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { lineageApi } from '@/api/endpoints';
 import type { LineageEdge } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDateTime, formatInteger } from '@/i18n/format';
 
 const KIND_COLOR: Record<string, string> = {
   data_source: '#3b82f6',
@@ -123,6 +125,7 @@ function layoutGraph(edges: LineageEdge[]): {
 
 export function Lineage() {
   const { wsId = '' } = useParams<{ wsId: string }>();
+  const { t } = useTranslation('automation');
   const [focusNode, setFocusNode] = useState<NodeKey | null>(null);
   const [edgesPageRaw, setEdgesPage] = useState(0);
 
@@ -161,8 +164,12 @@ export function Lineage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Lineage"
-        subtitle={focusNode ? `Subgraph around ${focusNode.kind}:${focusNode.id.slice(0, 8)}… (depth 2)` : 'Every edge across this workspace. Click a node to focus.'}
+        title={t('lineage.title')}
+        subtitle={
+          focusNode
+            ? t('lineage.subtitleFocus', { node: `${focusNode.kind}:${focusNode.id.slice(0, 8)}` })
+            : t('lineage.subtitleAll')
+        }
         breadcrumb={<BackButton />}
       />
 
@@ -172,20 +179,19 @@ export function Lineage() {
           className="btn-secondary text-xs"
           onClick={() => setFocusNode(null)}
         >
-          ← clear focus
+          {t('lineage.clearFocus')}
         </button>
       )}
 
       {graph.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
 
       {graph.data && (graph.data.edges?.length ?? 0) === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">No edges yet</h3>
+          <h3 className="text-base font-semibold">{t('lineage.emptyTitle')}</h3>
           <p className="mt-1 text-sm text-ink-500">
-            Lineage edges are written as Trials are run, models promoted,
-            and deployments created.
+            {t('lineage.emptyBody')}
           </p>
         </div>
       )}
@@ -197,7 +203,7 @@ export function Lineage() {
             height={height}
             style={{ display: 'block' }}
             role="img"
-            aria-label="lineage graph"
+            aria-label={t('lineage.graphAria')}
           >
             <defs>
               <marker
@@ -269,15 +275,17 @@ export function Lineage() {
 
       {graph.data && (graph.data.edges?.length ?? 0) > 0 && (
         <section>
-          <h2 className="h-section mb-2">Edges ({graph.data.edges.length})</h2>
+          <h2 className="h-section mb-2">
+            {t('lineage.edgesTitle', { total: formatInteger(graph.data.edges.length) })}
+          </h2>
           <div className="card overflow-hidden p-0">
             <table className="w-full text-xs">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-3 py-1.5 text-left font-medium">Source</th>
-                  <th className="px-3 py-1.5 text-left font-medium">Relation</th>
-                  <th className="px-3 py-1.5 text-left font-medium">Target</th>
-                  <th className="px-3 py-1.5 text-left font-medium">When</th>
+                  <th className="px-3 py-1.5 text-left font-medium">{t('lineage.columns.source')}</th>
+                  <th className="px-3 py-1.5 text-left font-medium">{t('lineage.columns.relation')}</th>
+                  <th className="px-3 py-1.5 text-left font-medium">{t('lineage.columns.target')}</th>
+                  <th className="px-3 py-1.5 text-left font-medium">{t('lineage.columns.when')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -300,9 +308,7 @@ export function Lineage() {
                       </code>
                     </td>
                     <td className="px-3 py-1.5 text-ink-500">
-                      {e.created_at
-                        ? new Date(e.created_at).toLocaleString()
-                        : '—'}
+                      {formatDateTime(e.created_at)}
                     </td>
                   </tr>
                 ))}
