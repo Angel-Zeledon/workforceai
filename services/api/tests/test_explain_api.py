@@ -240,7 +240,11 @@ def test_trial_explain_denied_to_other_workspace_member(client: TestClient) -> N
     )
     assert r.status_code == 200, r.text
     outsider = {"Authorization": f"Bearer {r.json()['access_token']}"}
-    assert client.get(f"/api/v1/trials/{trial_id}/explain", headers=outsider).status_code == 403
+    # Project roles (T27): a caller with no access to the trial's project gets
+    # the same 404 as for a missing trial, so trial ids cannot be probed.
+    r = client.get(f"/api/v1/trials/{trial_id}/explain", headers=outsider)
+    assert r.status_code == 404
+    assert "status" not in r.json()
     assert client.get(f"/api/v1/trials/{trial_id}/explain").status_code in (401, 403)
 
 
