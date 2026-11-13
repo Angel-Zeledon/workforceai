@@ -302,8 +302,10 @@ export function AccountSettings() {
           <LanguageCard />
           <NotificationsCard />
           <Card header={t('apiKeys.header')}>
-            <Link to="/account/api-keys"
-              className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400">
+            <Link
+              to="/account/api-keys"
+              className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
+            >
               {t('apiKeys.manage')}
               <ChevronRight size={14} aria-hidden />
             </Link>

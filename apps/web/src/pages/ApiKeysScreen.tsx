@@ -74,12 +74,12 @@ export function ApiKeysScreen() {
         subtitle={t('apiKeys.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
-              <Link to="/" className="hover:text-ink-900">
-                {t('items.workspaces', { ns: 'nav' })}
-              </Link>
-              <span className="mx-1">/</span>
-              <span>{t('apiKeys.title')}</span>
-            </nav>
+            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
+              {t('items.workspaces', { ns: 'nav' })}
+            </Link>
+            <span className="mx-1">/</span>
+            <span>{t('apiKeys.title')}</span>
+          </nav>
         }
       />
 
@@ -88,13 +88,13 @@ export function ApiKeysScreen() {
           {/* ────────── one-time plaintext panel */}
           {justCreated && (
             <div className="card border-accent-500/50 space-y-3">
-              <h2 className="text-sm font-medium text-accent-600">
+              <h2 className="text-sm font-medium text-accent-600 dark:text-accent-400">
                 ✓ {t('apiKeys.createdTitle')}
               </h2>
               <p className="hint">
                 <Trans t={t} i18nKey="apiKeys.createdBody" components={{ strong: <strong /> }} />
               </p>
-              <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
+              <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto dark:bg-ink-950 dark:border-ink-800 dark:text-ink-50">
                 {justCreated.token}
               </pre>
               <div className="flex items-center justify-end gap-2">
@@ -115,7 +115,7 @@ export function ApiKeysScreen() {
 
           {/* ────────── create form */}
           <div className="card space-y-4">
-            <h2 className="text-sm font-medium text-ink-900">{t('apiKeys.newTitle')}</h2>
+            <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50">{t('apiKeys.newTitle')}</h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -166,7 +166,7 @@ export function ApiKeysScreen() {
         {/* ────────── existing keys */}
         <section>
           <header className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-sm font-medium text-ink-900">{t('apiKeys.yourKeys')}</h2>
+            <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50">{t('apiKeys.yourKeys')}</h2>
             <span className="hint">{t('apiKeys.total', { total: formatInteger(keys.data?.length ?? 0) })}</span>
           </header>
 
@@ -182,7 +182,7 @@ export function ApiKeysScreen() {
           {keys.data && keys.data.length > 0 && (
             <div className="card p-0 overflow-hidden">
               <table className="w-full text-sm">
-                <thead className="bg-white text-ink-500">
+                <thead className="bg-white text-ink-500 dark:bg-ink-900">
                   <tr>
                     <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
                     <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
@@ -194,8 +194,11 @@ export function ApiKeysScreen() {
                 </thead>
                 <tbody>
                   {paginate(keys.data, page).map((k) => (
-                    <tr key={k.id} className="border-t border-ink-200 hover:bg-ink-50">
-                      <td className="px-4 py-2 font-medium text-ink-900">{k.name}</td>
+                    <tr
+                      key={k.id}
+                      className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40"
+                    >
+                      <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">{k.name}</td>
                       <td className="px-4 py-2 font-mono text-xs text-ink-500">
                         {k.prefix}…
                       </td>
