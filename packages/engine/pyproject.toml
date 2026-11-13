@@ -139,6 +139,22 @@ deep = [
   "pycaret[deep-torch,deep-keras]",
 ]
 
+# Sentence-transformer text embeddings (the `sentence_embeddings` Pipeline
+# Studio step). Pulls in torch (~200 MB CPU wheel, multiple GB with CUDA on
+# Linux), so it is opt-in and deliberately NOT part of `full`. torch is listed
+# directly so the workspace's `[tool.uv.sources]` CPU-index pin applies to it
+# (uv sources only apply to direct dependencies). For a CPU-only torch with pip
+# on Linux:
+#     pip install 'pycaret[text]' --extra-index-url https://download.pytorch.org/whl/cpu
+#
+# PLATFORM MARKERS. Same as `deep-torch`: torch has no source distribution, so
+# both requirements carry the torch-wheel marker. Elsewhere the extra installs
+# nothing and the `sentence_embeddings` step reports unavailable.
+text = [
+  "sentence-transformers>=3.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.14') or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+  "torch>=2.2; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.14') or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+]
+
 # Everything a notebook / power user wants in one line.
 # NOTE: `deep` is deliberately NOT in `full`. `full` is meant to stay
 # installable on a laptop over hotel wifi; the deep-learning stack is opt-in.

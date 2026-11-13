@@ -35,6 +35,14 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+[tool.uv]
+# Keep the lock from moving pins the base install already had. The `text`
+# extra's newest huggingface-hub (>=2.4) requires click>=8.4.2, and uv resolves
+# one version across every extra, so without this cap the whole environment
+# would move click 8.3.3 -> 8.5.x for an opt-in extra. Lock-only: published
+# package metadata is unaffected. Drop the cap when click is bumped on purpose.
+constraint-dependencies = ["click<8.4"]
+
 # --- shared tooling defaults -------------------------------------------------
 #
 # Each workspace member can override these in its own pyproject; defaults apply

@@ -49,3 +49,16 @@ def test_openapi_includes_pipeline_spec_routes(client: TestClient):
     paths = schema["paths"]
     assert any("/pipeline-specs" in p for p in paths)
     assert any("/pipeline-steps/catalog" in p for p in paths)
+
+
+def test_catalog_shows_renamed_text_steps_and_extra_flags(client: TestClient):
+    cards = {s["id"]: s for s in client.get("/api/v1/pipeline-steps/catalog").json()}
+    assert "embeddings" not in cards
+    svd = cards["svd_text_features"]
+    assert svd["name"] == "SVD text features (LSA)"
+    assert svd["requires_extra"] is None
+    assert svd["available"] is True
+    emb = cards["sentence_embeddings"]
+    assert emb["name"] == "Sentence embeddings"
+    assert emb["requires_extra"] == "text"
+    assert isinstance(emb["available"], bool)

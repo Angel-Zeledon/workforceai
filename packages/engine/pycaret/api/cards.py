@@ -192,6 +192,11 @@ class StepCard:
     changes_columns : bool
         True if this step adds/removes/renames columns (vs. only
         changing values in place). Drives schema simulation.
+    requires_extra : str or None
+        Optional ``pycaret[<extra>]`` the step needs, or ``None``.
+    available : bool
+        False when ``requires_extra`` is set and not installed in the
+        environment that produced the card; such a step fails validation.
     """
 
     id: str
@@ -201,6 +206,8 @@ class StepCard:
     applicable_dtypes: list[str] = field(default_factory=lambda: ["any"])
     param_schema: list[ParameterCard] = field(default_factory=list)
     changes_columns: bool = False
+    requires_extra: str | None = None
+    available: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

@@ -402,3 +402,88 @@ def test_data_source_id_is_null_without_a_resolvable_dataset(client: TestClient)
     listed = client.get(f"/api/v1/projects/{project_id}/pipeline-specs", headers=headers)
     assert listed.status_code == 200, listed.text
     assert {s["data_source_id"] for s in listed.json()} == {None}
+
+
+# ------------------------------------------------- Task 33: text step rename
+
+
+def _create_text_spec(client: TestClient, headers: dict, project_id: str, step_type: str) -> dict:
+    r = client.post(
+        f"/api/v1/projects/{project_id}/pipeline-specs",
+        json={
+            "name": f"text-{step_type}",
+            "task": "classification",
+            "target_column": "y",
+            "steps": [
+                {
+                    "id": "s1",
+                    "type": step_type,
+                    "columns": ["review"],
+                    "params": {"n_components": 2},
+                    "enabled": True,
+                }
+            ],
+            "model_selection": {"mode": "single", "model_id": "lr"},
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_legacy_embeddings_step_is_stored_under_its_new_id(client: TestClient):
+    headers, project_id = _bootstrap_and_project(client)
+    body = _create_text_spec(client, headers, project_id, "embeddings")
+    assert body["steps"][0]["type"] == "svd_text_features"
+    assert body["steps"][0]["params"] == {"n_components": 2}
+
+    from pycaret_server.db import PipelineSpec
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        assert db.get(PipelineSpec, body["id"]).steps_json[0]["type"] == "svd_text_features"
+
+
+def test_spec_stored_with_legacy_embeddings_id_is_served_and_validated(client: TestClient):
+    """A row written before the rename keeps working without a data migration."""
+    headers, project_id = _bootstrap_and_project(client)
+    body = _create_text_spec(client, headers, project_id, "svd_text_features")
+
+    from pycaret_server.db import PipelineSpec
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        row = db.get(PipelineSpec, body["id"])
+        row.steps_json = [{**row.steps_json[0], "type": "embeddings"}]
+        db.commit()
+
+    r = client.get(f"/api/v1/pipeline-specs/{body['id']}", headers=headers)
+    assert r.status_code == 200
+    assert r.json()["steps"][0]["type"] == "svd_text_features"
+
+    r = client.post(
+        f"/api/v1/pipeline-specs/{body['id']}/validate",
+        json={"available_columns": {"review": "text", "y": "numeric"}},
+        headers=headers,
+    )
+    assert r.status_code == 200
+    assert r.json()["valid"] is True
+
+
+def test_validate_reports_missing_text_extra(client: TestClient, monkeypatch):
+    from pycaret.steps import _sentence_embeddings as se
+
+    monkeypatch.setattr(se, "sentence_transformers_installed", lambda: False)
+    headers, project_id = _bootstrap_and_project(client)
+    body = _create_text_spec(client, headers, project_id, "sentence_embeddings")
+
+    r = client.post(
+        f"/api/v1/pipeline-specs/{body['id']}/validate",
+        json={"available_columns": {"review": "text", "y": "numeric"}},
+        headers=headers,
+    )
+    assert r.status_code == 200
+    out = r.json()
+    assert out["valid"] is False
+    assert out["errors"][0]["step_id"] == "s1"
+    assert "pycaret[text]" in out["errors"][0]["message"]

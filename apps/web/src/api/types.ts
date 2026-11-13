@@ -1222,6 +1222,11 @@ export interface StepCard {
   applicable_dtypes: StepColumnDtype[];
   param_schema: StepParameterCard[];
   changes_columns: boolean;
+  /** Optional `pycaret[<extra>]` the step needs (e.g. `'text'`), or null. */
+  requires_extra?: string | null;
+  /** False when `requires_extra` is not installed on the server; such a
+   *  step fails validation. Absent on older servers: treat as available. */
+  available?: boolean;
 }
 
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a
