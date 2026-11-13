@@ -45,6 +45,7 @@ packages/engine/
 From the repo root:
 
 ```bash
-uv sync --all-packages --all-extras          # all workspace members + extras
+# all workspace members + extras, minus the heavy deep-learning / text ones
+uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
 uv run pytest packages/engine/tests/ -q      # 32 engine tests
 ```

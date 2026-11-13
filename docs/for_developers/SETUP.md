@@ -22,7 +22,10 @@ uv python install 3.13
 # all their extras, and the dev/test groups. `--all-packages` is not
 # optional: without it you get the engine only, and the backend suite
 # reports skips for every optional connector. See TESTING.md.
-uv sync --all-packages --all-extras
+# The deep-learning (deep, deep-torch, deep-keras) and text extras pull CPU
+# torch / TensorFlow / sentence-transformers (1-2 GB), so the dev install and
+# CI leave them out. Add `--extra deep-torch` etc. to work on those features.
+uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
 
 # Verify:
 uv run python -c "import pycaret; print(pycaret.__version__)"
