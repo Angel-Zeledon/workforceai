@@ -118,7 +118,7 @@ describe('<EventStream>', () => {
     // Counter updates to 2 events.
     expect(screen.getByText(/2 events/)).toBeInTheDocument();
     // Duration rendered in short form
-    expect(screen.getByText('3.5s')).toBeInTheDocument();
+    expect(screen.getByText('3.5 s')).toBeInTheDocument();
   });
 
   it('shows `closed` status after the terminal run.closed sentinel', () => {

@@ -8,14 +8,17 @@
  */
 
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatInteger } from '@/i18n/format';
 
 export interface FailureDebuggerCardProps {
   runId: string;
 }
 
 export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
+  const { t } = useTranslation('runs');
   const debug = useMutation({
     mutationFn: () => llmApi.debugRun({ run_id: runId }),
   });
@@ -26,18 +29,19 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
     <section className="card space-y-4 border-danger-500/30">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-sm font-medium text-ink-900">✨ AI diagnosis</h2>
-          <p className="hint mt-1">
-            Reads the error + event tail and suggests a minimal fix. Advisory
-            — check the reasoning before retrying.
-          </p>
+          <h2 className="text-sm font-medium text-ink-900">✨ {t('failureDebugger.title')}</h2>
+          <p className="hint mt-1">{t('failureDebugger.hint')}</p>
         </div>
         <button
           className="btn-secondary shrink-0"
           onClick={() => debug.mutate()}
           disabled={debug.isPending}
         >
-          {debug.isPending ? 'Diagnosing…' : advice ? 'Re-diagnose' : 'Diagnose'}
+          {debug.isPending
+            ? t('failureDebugger.submitting')
+            : advice
+              ? t('failureDebugger.resubmit')
+              : t('failureDebugger.submit')}
         </button>
       </header>
 
@@ -48,7 +52,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
           {advice.suggested_action && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Suggested fix
+                {t('failureDebugger.suggestedFix')}
               </h3>
               <p className="text-ink-900">{advice.suggested_action}</p>
             </div>
@@ -57,7 +61,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
           {advice.reasoning_summary && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Diagnosis
+                {t('failureDebugger.diagnosis')}
               </h3>
               <p className="text-sm text-ink-600 whitespace-pre-wrap">
                 {advice.reasoning_summary}
@@ -68,7 +72,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
           {advice.risk_flags.length > 0 && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Caveats
+                {t('failureDebugger.caveats')}
               </h3>
               <div className="flex flex-wrap gap-1">
                 {advice.risk_flags.map((r) => (
@@ -83,7 +87,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
           {Object.keys(advice.suggested_config_json).length > 0 && (
             <div>
               <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                Suggested config
+                {t('failureDebugger.suggestedConfig')}
               </h3>
               <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
                 {JSON.stringify(advice.suggested_config_json, null, 2)}
@@ -94,7 +98,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
           {debug.data && (
             <p className="hint">
               {debug.data.provider} · {debug.data.model_name} ·{' '}
-              {debug.data.latency_ms?.toFixed(0)}ms
+              {t('advisor.latency', { ms: formatInteger(debug.data.latency_ms) })}
             </p>
           )}
         </div>

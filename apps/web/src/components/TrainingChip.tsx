@@ -1,6 +1,7 @@
 /** Compact status chip for a training run hidden with "Run in background". */
 
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useRunProgress } from '@/hooks/useRunProgress';
 
 export function TrainingChip({
@@ -10,16 +11,17 @@ export function TrainingChip({
   runId: string;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation('runs');
   const p = useRunProgress(runId);
   const done = p.status === 'succeeded';
   const failed = p.status === 'failed' || p.status === 'cancelled';
   const label = done
-    ? 'Training finished'
+    ? t('trainingChip.finished')
     : failed
-      ? 'Training failed'
+      ? t('trainingChip.failed')
       : p.algoTotal > 0
-        ? `Training · ${p.algoIndex} of ${p.algoTotal}`
-        : 'Training';
+        ? t('trainingChip.progress', { index: p.algoIndex, total: p.algoTotal })
+        : t('trainingChip.training');
   return (
     <div
       data-testid="training-chip"
@@ -30,11 +32,11 @@ export function TrainingChip({
         to={done ? `/runs/${runId}/results` : `/runs/${runId}`}
         className="text-accent-600 hover:underline"
       >
-        View
+        {t('actions.view', { ns: 'common' })}
       </Link>
       {(done || failed) && (
         <button type="button" className="btn-ghost px-1 text-xs" onClick={onDismiss}>
-          Dismiss
+          {t('trainingChip.dismiss')}
         </button>
       )}
     </div>

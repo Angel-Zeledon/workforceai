@@ -13,8 +13,10 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/state/auth';
 import type { WsEvent } from '@/api/types';
+import { formatDate, formatDuration, formatInteger } from '@/i18n/format';
 
 export interface EventStreamProps {
   runId: string;
@@ -37,10 +39,15 @@ function fmtKind(kind: string): string {
 }
 
 function fmtTime(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString(undefined, {
+  return formatDate(ts * 1000, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
     hour12: false,
   });
 }
+
+type StreamError = { kind: 'malformed' } | { kind: 'auth'; code: number };
 
 /**
  * Stable dedup key for an event. The backend has no per-event UUID, so we
@@ -68,12 +75,13 @@ export function EventStream({
   max = 500,
   className,
 }: EventStreamProps) {
+  const { t } = useTranslation('runs');
   const accessToken = useAuthStore((s) => s.accessToken);
   const [events, setEvents] = useState<WsEvent[]>([]);
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>(
     'connecting',
   );
-  const [lastError, setLastError] = useState<string | null>(null);
+  const [lastError, setLastError] = useState<StreamError | null>(null);
 
   // Keep the event handlers in refs so the WS effect only re-runs when runId
   // or the token changes — not on every new event.
@@ -113,7 +121,7 @@ export function EventStream({
             retried = true;
           }
         } catch {
-          setLastError('malformed event');
+          setLastError({ kind: 'malformed' });
         }
       };
 
@@ -124,7 +132,7 @@ export function EventStream({
       ws.onclose = (e) => {
         setStatus('closed');
         if (AUTH_CLOSE_CODES.has(e.code)) {
-          setLastError(`auth failure (${e.code})`);
+          setLastError({ kind: 'auth', code: e.code });
           return;
         }
         // Unexpected close → retry once.
@@ -151,19 +159,18 @@ export function EventStream({
 
   const hasEvents = events.length > 0;
   const statusLabel = useMemo(() => {
-    if (status === 'open') return 'live';
-    if (status === 'connecting') return 'connecting…';
-    return status;
-  }, [status]);
+    if (status === 'open') return t('liveStatus.open');
+    if (status === 'connecting') return t('liveStatus.connecting');
+    if (status === 'closed') return t('liveStatus.closed');
+    return t('liveStatus.error');
+  }, [status, t]);
 
   return (
     <div className={className}>
       <header className="mb-3 flex items-end justify-between gap-3">
         <div>
-          <h3 className="h-section">Event log</h3>
-          <p className="text-xs text-ink-500 mt-0.5">
-            Every structured event the engine emitted during this run.
-          </p>
+          <h3 className="h-section">{t('eventStream.title')}</h3>
+          <p className="text-xs text-ink-500 mt-0.5">{t('eventStream.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs shrink-0">
           <span
@@ -180,18 +187,22 @@ export function EventStream({
             {statusLabel}
           </span>
           <span className="text-ink-500 tabular-nums">
-            {events.length} {events.length === 1 ? 'event' : 'events'}
+            {t('eventStream.events', { count: events.length, n: formatInteger(events.length) })}
           </span>
         </div>
       </header>
 
-      {lastError && <p className="text-sm text-danger-600 mb-2">{lastError}</p>}
+      {lastError && (
+        <p className="text-sm text-danger-600 mb-2">
+          {lastError.kind === 'auth'
+            ? t('eventStream.authError', { code: lastError.code })
+            : t('eventStream.malformed')}
+        </p>
+      )}
 
       {!hasEvents && showEmptyHint && (
         <p className="text-sm text-ink-500">
-          {status === 'closed'
-            ? 'No events were emitted by this run.'
-            : 'Waiting for events…'}
+          {status === 'closed' ? t('eventStream.empty') : t('eventStream.waiting')}
         </p>
       )}
 
@@ -212,9 +223,7 @@ export function EventStream({
               </div>
               {e.duration_ms != null && (
                 <span className="font-mono text-xs text-ink-400 tabular-nums">
-                  {e.duration_ms < 1000
-                    ? `${e.duration_ms.toFixed(0)}ms`
-                    : `${(e.duration_ms / 1000).toFixed(1)}s`}
+                  {formatDuration(e.duration_ms)}
                 </span>
               )}
             </li>

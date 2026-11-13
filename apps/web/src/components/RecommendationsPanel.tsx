@@ -22,6 +22,7 @@
 
 import { useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { Check, ChevronDown, ChevronRight, Columns3, Lightbulb, RefreshCw, X } from 'lucide-react';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -61,6 +62,7 @@ export function RecommendationsPanel({
   disabled,
   className = '',
 }: RecommendationsPanelProps) {
+  const { t } = useTranslation('runs');
   const bodyId = useId();
   const query = useQuery({
     queryKey: ['data-sources', dataSourceId, 'recommendations', targetColumn ?? null],
@@ -105,18 +107,20 @@ export function RecommendationsPanel({
           <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
         )}
         <Lightbulb className="h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" aria-hidden />
-        <span>Recommendations</span>
+        <span>{t('recommendations.title')}</span>
         {query.isSuccess && (
           <span className="font-normal text-ink-400">({visible.length})</span>
         )}
       </button>
-      <InfoTooltip label="About recommendations">
-        Rule-based suggestions computed from this dataset&rsquo;s profile. No model is trained
-        and nothing is sent to an LLM.
-      </InfoTooltip>
+      <InfoTooltip label={t('recommendations.infoAria')}>{t('recommendations.info')}</InfoTooltip>
       {heldOut && (
         <span className="pill-neutral hidden text-[10px] sm:inline-flex">
-          target <span className="ml-1 font-mono">{heldOut}</span> held out
+          <Trans
+            t={t}
+            i18nKey="recommendations.heldOut"
+            values={{ column: heldOut }}
+            components={{ c: <span className="ml-1 font-mono" /> }}
+          />
         </span>
       )}
     </>
@@ -127,32 +131,28 @@ export function RecommendationsPanel({
       <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
         <div className="max-h-64 overflow-y-auto pr-1">
           {!dataSourceId ? (
-            <p className="text-sm text-ink-500">
-              No data source backs this pipeline&rsquo;s dataset, so there is nothing to analyse.
-            </p>
+            <p className="text-sm text-ink-500">{t('recommendations.noSource')}</p>
           ) : query.isLoading ? (
-            <p className="text-sm text-ink-500">Analysing the dataset&hellip;</p>
+            <p className="text-sm text-ink-500">{t('recommendations.loading')}</p>
           ) : query.error ? (
             <div className="space-y-2">
               <p className="error">
-                Could not load recommendations: {errorMessage(query.error)}
+                {t('recommendations.loadError', { error: errorMessage(query.error) })}
               </p>
               <Button icon={RefreshCw} onClick={() => query.refetch()}>
-                Retry
+                {t('actions.retry', { ns: 'common' })}
               </Button>
             </div>
           ) : all.length === 0 ? (
-            <p className="text-sm text-ink-500">
-              No transformations recommended — the rules found no constant, ID-like,
-              highly-correlated, missing-value, high-cardinality or outlier-heavy columns in
-              this dataset. That is a clean bill of health, not a failure.
-            </p>
+            <p className="text-sm text-ink-500">{t('recommendations.none')}</p>
           ) : visible.length === 0 ? (
             <div className="space-y-2">
               <p className="text-sm text-ink-500">
-                All {all.length} recommendation{all.length === 1 ? '' : 's'} dismissed.
+                {t('recommendations.allDismissed', { count: all.length })}
               </p>
-              <Button onClick={() => setDismissedRules([])}>Show dismissed</Button>
+              <Button onClick={() => setDismissedRules([])}>
+                {t('recommendations.showDismissed')}
+              </Button>
             </div>
           ) : (
             <ul className="space-y-2.5">
@@ -193,6 +193,7 @@ function RecommendationItem({
   onEditColumns: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useTranslation('runs');
   const label = card?.name ?? rec.step.type;
   const meta = getCategoryMeta(card?.category ?? '');
 
@@ -220,7 +221,9 @@ function RecommendationItem({
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-[11px] italic text-ink-500">Applies to every column.</p>
+            <p className="mt-1 text-[11px] italic text-ink-500">
+              {t('recommendations.everyColumn')}
+            </p>
           )}
 
           {/* The engine's reasoning, verbatim. Do not clamp, truncate or rewrite. */}
@@ -235,7 +238,7 @@ function RecommendationItem({
             {applied ? (
               <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-500 dark:border-ink-700">
                 <Check className="h-4 w-4" aria-hidden />
-                Added
+                {t('recommendations.added')}
               </span>
             ) : (
               <>
@@ -245,18 +248,18 @@ function RecommendationItem({
               className="!px-2.5 !py-1 !text-xs"
               disabled={disabled}
               onClick={onAccept}
-              aria-label={`Accept ${label}`}
+              aria-label={t('recommendations.acceptAria', { step: label })}
             >
-              Accept
+              {t('recommendations.accept')}
             </Button>
             <Button
               icon={Columns3}
               className="!px-2.5 !py-1 !text-xs"
               disabled={disabled}
               onClick={onEditColumns}
-              aria-label={`Edit columns for ${label}`}
+              aria-label={t('recommendations.editColumnsAria', { step: label })}
             >
-              Edit columns
+              {t('recommendations.editColumns')}
             </Button>
               </>
             )}
@@ -266,9 +269,9 @@ function RecommendationItem({
               className="!px-2.5 !py-1 !text-xs"
               disabled={disabled}
               onClick={onDismiss}
-              aria-label={`Dismiss ${label}`}
+              aria-label={t('recommendations.dismissAria', { step: label })}
             >
-              Dismiss
+              {t('recommendations.dismiss')}
             </Button>
             <span className="ml-auto font-mono text-[10px] text-ink-400">{rec.rule}</span>
           </div>

@@ -25,8 +25,8 @@ const m = (id: string) => ({ id, name: id.toUpperCase() });
 describe('ensembles helpers', () => {
   it('blocks soft voting naming every member without probabilities', () => {
     expect(softVotingBlocker(opts(), [m('a')])).toBeNull();
-    expect(softVotingBlocker(opts(), [m('a'), m('b')])).toMatch(/B doesn't provide/);
-    expect(softVotingBlocker(opts(), [m('b'), m('c')])).toMatch(/B, C don't provide/);
+    expect(softVotingBlocker(opts(), [m('a'), m('b')])).toEqual(['B']);
+    expect(softVotingBlocker(opts(), [m('b'), m('c')])).toEqual(['B', 'C']);
   });
 
   it('defaults to soft only when every member allows it; regression averages', () => {
