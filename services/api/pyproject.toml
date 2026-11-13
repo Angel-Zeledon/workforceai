@@ -121,6 +121,13 @@ llm-anthropic = ["anthropic>=0.39"]
 llm-openai = ["openai>=1.54"]
 llm = ["pycaret-server[llm-anthropic,llm-openai]"]
 
+# Hosted billing (Stripe Checkout + Customer Portal + signed webhook). Only
+# needed when PYCARET_STRIPE_SECRET_KEY / PYCARET_STRIPE_WEBHOOK_SECRET are set;
+# self-hosted installs leave billing off and every workspace is unlimited.
+# Late-imported by pycaret_server/billing/stripe_gateway.py. Pure Python, so no
+# platform markers are needed. See DECISIONS.md · 2026-11-12 · Stripe billing.
+billing = ["stripe>=11"]
+
 # Dev tooling.
 dev = ["ruff>=0.6", "mypy>=1.11", "types-requests"]
 
