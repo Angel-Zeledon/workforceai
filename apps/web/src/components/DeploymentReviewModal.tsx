@@ -10,8 +10,10 @@
 
 import { useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Trans, useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { formatInteger } from '@/i18n/format';
 
 export interface DeploymentReviewModalProps {
   pipelineId: string;
@@ -35,6 +37,7 @@ export function DeploymentReviewModal({
   open,
   onClose,
 }: DeploymentReviewModalProps) {
+  const { t } = useTranslation('deploy');
   const review = useMutation({
     mutationFn: () => llmApi.reviewDeployment({ pipeline_id: pipelineId }),
   });
@@ -70,19 +73,23 @@ export function DeploymentReviewModal({
         <header className="flex items-start justify-between gap-4 mb-4">
           <div>
             <h2 className="text-sm font-medium text-ink-900">
-              ✨ Pre-deploy risk review
+              ✨ {t('review.title')}
             </h2>
             <p className="hint mt-1">
-              Reviewing <code className="font-mono text-ink-900">{pipelineName}</code>
+              <Trans
+                t={t}
+                i18nKey="review.reviewing"
+                components={{ code: <code className="font-mono text-ink-900">{pipelineName}</code> }}
+              />
             </p>
           </div>
-          <button onClick={onClose} className="btn-ghost text-xs" aria-label="Close">
+          <button onClick={onClose} className="btn-ghost text-xs" aria-label={t('actions.close', { ns: 'common' })}>
             ✕
           </button>
         </header>
 
         {review.isPending && (
-          <p className="hint">Analysing pipeline + training leaderboard…</p>
+          <p className="hint">{t('review.pending')}</p>
         )}
         {review.error && <p className="error">{errorMessage(review.error)}</p>}
 
@@ -91,7 +98,7 @@ export function DeploymentReviewModal({
             {advice.suggested_action && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Verdict
+                  {t('review.verdict')}
                 </h3>
                 <p className={`text-lg font-medium ${tone}`}>{advice.suggested_action}</p>
               </section>
@@ -100,7 +107,7 @@ export function DeploymentReviewModal({
             {advice.reasoning_summary && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Review
+                  {t('review.review')}
                 </h3>
                 <p className="text-sm text-ink-600 whitespace-pre-wrap">
                   {advice.reasoning_summary}
@@ -111,7 +118,7 @@ export function DeploymentReviewModal({
             {advice.risk_flags.length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Risks flagged
+                  {t('review.risks')}
                 </h3>
                 <div className="flex flex-wrap gap-1">
                   {advice.risk_flags.map((r) => (
@@ -126,7 +133,7 @@ export function DeploymentReviewModal({
             {Object.keys(advice.suggested_config_json).length > 0 && (
               <section>
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  Deployment hints
+                  {t('review.hints')}
                 </h3>
                 <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
                   {JSON.stringify(advice.suggested_config_json, null, 2)}
@@ -136,8 +143,11 @@ export function DeploymentReviewModal({
 
             {review.data && (
               <p className="hint pt-3 border-t border-ink-200">
-                {review.data.provider} · {review.data.model_name} ·{' '}
-                {review.data.latency_ms?.toFixed(0)}ms
+                {t('review.meta', {
+                  provider: review.data.provider,
+                  model: review.data.model_name,
+                  latency: formatInteger(review.data.latency_ms),
+                })}
               </p>
             )}
           </div>
@@ -145,7 +155,7 @@ export function DeploymentReviewModal({
 
         <footer className="mt-6 flex justify-end">
           <button onClick={onClose} className="btn-secondary">
-            Close
+            {t('actions.close', { ns: 'common' })}
           </button>
         </footer>
       </div>

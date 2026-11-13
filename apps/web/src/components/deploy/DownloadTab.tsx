@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, FileArchive, FileCode, Package, ShieldAlert } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '@/api/client';
 import { runsApi } from '@/api/endpoints';
 import type { TrialExportFormat } from '@/api/endpoints';
@@ -8,8 +9,9 @@ import { safeStem } from './deployExport.helpers';
 
 interface Format {
   format: TrialExportFormat;
+  /** File-format name; `bundle` is translated at render time. */
   label: string;
-  hint: string;
+  hint: 'download.formats.joblib' | 'download.formats.pickle' | 'download.formats.onnx' | 'download.formats.bundle';
   ext: string;
   icon: typeof Download;
 }
@@ -18,28 +20,28 @@ const FORMATS: Format[] = [
   {
     format: 'joblib',
     label: 'joblib',
-    hint: 'Python pipeline, recommended for scikit-learn.',
+    hint: 'download.formats.joblib',
     ext: 'joblib',
     icon: Package,
   },
   {
     format: 'pickle',
     label: 'pickle',
-    hint: 'Plain Python pickle of the fitted pipeline.',
+    hint: 'download.formats.pickle',
     ext: 'pkl',
     icon: Package,
   },
   {
     format: 'onnx',
     label: 'ONNX',
-    hint: 'Portable runtime format, when the model family supports it.',
+    hint: 'download.formats.onnx',
     ext: 'onnx',
     icon: FileCode,
   },
   {
     format: 'bundle',
     label: 'Full bundle (zip)',
-    hint: 'Pipeline, Python script, requirements, schema and README.',
+    hint: 'download.formats.bundle',
     ext: 'zip',
     icon: FileArchive,
   },
@@ -54,6 +56,8 @@ export function DownloadTab({
   trialId: string;
   modelId: string;
 }) {
+  const { t } = useTranslation('deploy');
+  const labelOf = (f: Format) => (f.format === 'bundle' ? t('download.formats.bundleLabel') : f.label);
   const [busy, setBusy] = useState<TrialExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Formats the server refused for a trial (e.g. ONNX not convertible), with its reason.
@@ -80,7 +84,7 @@ export function DownloadTab({
   return (
     <div className="space-y-3">
       <p className="text-[13px] text-ink-600 dark:text-ink-300">
-        Download the trained model as a file and use it anywhere.
+        {t('download.intro')}
       </p>
       <ul className="grid gap-2.5 sm:grid-cols-2">
         {FORMATS.map((f) => {
@@ -93,18 +97,18 @@ export function DownloadTab({
               <f.icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-500" aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">
-                  {f.label}
+                  {labelOf(f)}
                 </div>
-                <p className="text-[12px] text-ink-500">{reason ?? f.hint}</p>
+                <p className="text-[12px] text-ink-500">{reason ?? t(f.hint)}</p>
                 <Button
                   className="mt-2"
                   icon={Download}
                   disabled={!!reason || busy !== null}
                   title={reason}
                   onClick={() => void download(f)}
-                  aria-label={`Download ${f.label}`}
+                  aria-label={t('download.aria', { label: labelOf(f) })}
                 >
-                  {busy === f.format ? 'Preparing...' : 'Download'}
+                  {busy === f.format ? t('download.preparing') : t('actions.download', { ns: 'common' })}
                 </Button>
               </div>
             </li>
@@ -113,12 +117,12 @@ export function DownloadTab({
       </ul>
       {error && (
         <p role="alert" className="text-[12px] text-danger-600">
-          Download failed: {error}
+          {t('download.failed', { error })}
         </p>
       )}
       <p className="flex items-start gap-2 text-[12px] text-ink-500">
         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        Model files run code when loaded - only load files you trust.
+        {t('download.trustWarning')}
       </p>
     </div>
   );
