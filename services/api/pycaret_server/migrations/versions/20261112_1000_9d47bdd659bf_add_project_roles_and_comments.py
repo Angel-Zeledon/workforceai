@@ -1,7 +1,7 @@
 """Add project_members and comments.
 
 Revision ID: 9d47bdd659bf
-Revises: a4e7c2b9d150
+Revises: 7c3e9a5d2b84
 Create Date: 2026-11-12 10:00:00.000000+00:00
 
 Additive. Existing projects keep working through the default role
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 
 
 revision = "9d47bdd659bf"
-down_revision = "a4e7c2b9d150"
+down_revision = "7c3e9a5d2b84"
 branch_labels = None
 depends_on = None
 
