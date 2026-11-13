@@ -23,7 +23,10 @@ is ``PYCARET_TEXT_MODEL_CACHE`` if set, else
 (``revision_``) and every later ``transform`` (including after unpickling on
 another host) loads that commit, so a deployed artifact never drifts when
 the upstream repository changes. ``transform`` also checks the output width
-against the one seen at fit.
+against the one seen at fit. When the Hub cannot be asked (offline host,
+``HF_HUB_OFFLINE=1``, gated repo, no answer within
+:data:`HUB_LOOKUP_TIMEOUT_S` seconds), ``fit`` keeps the configured revision
+and emits a ``UserWarning`` saying the artifact is not pinned to a commit.
 
 A host that serves or retrains a pipeline using this step therefore needs
 either network access to the Hugging Face Hub on first use, or a
@@ -36,6 +39,17 @@ Loaded models are also kept in a per-process cache keyed by
 then transforming with it, or running several trials in one worker, loads
 the weights once. The model is never stored on the transformer itself:
 pickled pipelines stay small.
+
+Each fitted transformer also remembers the vectors of the texts it encoded
+(at most :data:`EMBEDDING_CACHE_MAX_TEXTS`, least recently used dropped
+first), so scoring the same rows twice -- ``predict`` then
+``predict_proba``, or a holdout scored again -- encodes them once. That
+cache belongs to one fitted instance: ``fit`` clears it and it is never
+pickled.
+
+The allowlist and the cache folder are read from the environment of each
+process: the API process (catalogue, validation) and every worker that runs
+or serves pipelines must see the same ``PYCARET_TEXT_MODEL_ALLOWLIST``.
 """
 
 from __future__ import annotations
@@ -43,6 +57,8 @@ from __future__ import annotations
 import importlib.util
 import os
 import threading
+import warnings
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +84,12 @@ CACHE_ENV_VAR = "PYCARET_TEXT_MODEL_CACHE"
 
 #: Environment variable that overrides the model allowlist.
 ALLOWLIST_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOWLIST"
+
+#: Seconds the Hub commit lookup at fit may take before pinning gives up.
+HUB_LOOKUP_TIMEOUT_S = 10.0
+
+#: Texts whose vectors one fitted transformer keeps for reuse.
+EMBEDDING_CACHE_MAX_TEXTS = 8192
 
 _ModelKey = tuple[str, str | None, str, str]
 
@@ -173,22 +195,49 @@ def load_sentence_model(
     return model
 
 
+def _hub_commit(model_name: str, revision: str | None) -> str | None:
+    from huggingface_hub import HfApi
+
+    api = HfApi()
+    try:
+        info = api.model_info(model_name, revision=revision, timeout=HUB_LOOKUP_TIMEOUT_S)
+    except TypeError:  # a huggingface_hub whose model_info has no ``timeout``
+        info = api.model_info(model_name, revision=revision)
+    return getattr(info, "sha", None)
+
+
 def resolve_revision(model_name: str, revision: str | None) -> str | None:
     """Best-effort commit sha that ``revision`` of a Hub model points to.
 
-    Returns ``revision`` unchanged for a local path, or when the Hub cannot be
-    reached (offline host, ``HF_HUB_OFFLINE=1``): then the configured
-    revision, possibly ``None``, is what gets pinned.
+    Returns ``revision`` unchanged for a local path. When the Hub cannot be
+    asked (offline host, ``HF_HUB_OFFLINE=1``, gated repo, no answer within
+    :data:`HUB_LOOKUP_TIMEOUT_S`), the configured revision, possibly
+    ``None``, is what gets pinned, and a ``UserWarning`` says so: a later
+    load on another host may then get a different commit.
     """
     if Path(model_name).expanduser().exists():
         return revision
+    reason = "the Hub returned no commit"
     try:
-        from huggingface_hub import HfApi
-
-        sha = HfApi().model_info(model_name, revision=revision).sha
-    except Exception:  # noqa: BLE001 - any failure falls back to the configured revision
-        return revision
-    return sha or revision
+        sha = _hub_commit(model_name, revision)
+    except Exception as e:  # noqa: BLE001 - any failure falls back to the configured revision
+        reason = f"{type(e).__name__}: {e}"[:200]
+        sha = None
+    if sha:
+        return sha
+    outcome = (
+        "the model is not pinned to a commit, so wherever this pipeline is loaded "
+        "it gets the current default branch"
+        if revision is None
+        else f"the configured revision {revision!r} is used as given, not resolved to a commit"
+    )
+    warnings.warn(
+        f"could not resolve the Hugging Face Hub commit of {model_name!r} ({reason}); "
+        f"{outcome}. Fit with Hub access, or set revision to a commit sha, to pin it.",
+        UserWarning,
+        stacklevel=3,
+    )
+    return revision
 
 
 def clear_model_cache() -> None:
@@ -241,6 +290,12 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
         Revision pinned at fit and used by every later ``transform``.
     n_features_out_ : int
         Embedding width seen at fit.
+
+    Notes
+    -----
+    Vectors of already-encoded texts are reused (see the module docstring);
+    the cache belongs to the fitted instance, is cleared by ``fit`` and is
+    never pickled.
     """
 
     def __init__(
@@ -262,6 +317,30 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
     def _load(self, revision: str | None) -> Any:
         return load_sentence_model(self.model_name, self.device, self.cache_folder, revision)
 
+    def _cache_signature(self) -> tuple[Any, ...]:
+        # Anything that changes a text's vector invalidates the cache, e.g.
+        # ``set_params(normalize=...)`` on an already fitted instance.
+        return (
+            self.model_name,
+            getattr(self, "revision_", None),
+            bool(self.normalize),
+            self.device,
+            self.n_features_out_,
+        )
+
+    def _reset_embedding_cache(self) -> None:
+        self._embedding_cache: OrderedDict[str, np.ndarray] = OrderedDict()
+        self._embedding_cache_lock = threading.Lock()
+        self._embedding_cache_sig = self._cache_signature()
+
+    def __getstate__(self) -> dict[str, Any]:
+        # A copy: on Python 3.11+ ``object.__getstate__`` returns ``__dict__``
+        # itself, and the live instance must keep its cache.
+        state = dict(super().__getstate__())
+        for name in ("_embedding_cache", "_embedding_cache_lock", "_embedding_cache_sig"):
+            state.pop(name, None)
+        return state
+
     def fit(self, X: Any, y: Any = None) -> SentenceEmbeddingTransformer:  # noqa: N803
         error = check_model_allowed(self.model_name)
         if error is not None:
@@ -275,6 +354,7 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
             width = int(self._encode(model, ["dimension probe"]).shape[1])
         self.revision_ = pinned
         self.n_features_out_ = int(width)
+        self._reset_embedding_cache()
         return self
 
     def transform(self, X: Any) -> np.ndarray:  # noqa: N803
@@ -282,15 +362,35 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
         texts = _as_texts(X)
         if not texts:
             return np.empty((0, self.n_features_out_), dtype=np.float64)
-        out = self._encode(self._load(getattr(self, "revision_", None)), texts)
-        if out.ndim != 2 or out.shape[1] != self.n_features_out_:
-            raise ValueError(
-                f"sentence embedding model {self.model_name!r} "
-                f"(revision {getattr(self, 'revision_', None)!r}) returned vectors of width "
-                f"{out.shape[-1] if out.ndim else 0}, but the pipeline was fitted with width "
-                f"{self.n_features_out_}; refit the pipeline"
-            )
-        return out
+        if (
+            getattr(self, "_embedding_cache", None) is None
+            or self._embedding_cache_sig != self._cache_signature()
+        ):
+            self._reset_embedding_cache()
+        cache = self._embedding_cache
+        distinct = list(dict.fromkeys(texts))
+        with self._embedding_cache_lock:
+            known = {t: cache[t] for t in distinct if t in cache}
+            for t in known:
+                cache.move_to_end(t)
+        todo = [t for t in distinct if t not in known]
+        if todo:
+            fresh = self._encode(self._load(getattr(self, "revision_", None)), todo)
+            if fresh.ndim != 2 or fresh.shape[1] != self.n_features_out_:
+                raise ValueError(
+                    f"sentence embedding model {self.model_name!r} "
+                    f"(revision {getattr(self, 'revision_', None)!r}) returned vectors of width "
+                    f"{fresh.shape[-1] if fresh.ndim else 0}, but the pipeline was fitted with "
+                    f"width {self.n_features_out_}; refit the pipeline"
+                )
+            new = dict(zip(todo, fresh, strict=True))
+            known.update(new)
+            with self._embedding_cache_lock:
+                for t in todo[-EMBEDDING_CACHE_MAX_TEXTS:]:
+                    cache[t] = new[t]
+                while len(cache) > EMBEDDING_CACHE_MAX_TEXTS:
+                    cache.popitem(last=False)
+        return np.stack([known[t] for t in texts])
 
     def _encode(self, model: Any, texts: list[str]) -> np.ndarray:
         emb = model.encode(

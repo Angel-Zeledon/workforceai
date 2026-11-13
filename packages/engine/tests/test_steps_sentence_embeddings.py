@@ -14,6 +14,7 @@ import os
 import pickle
 import sys
 import types
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -30,6 +31,8 @@ real_model = pytest.mark.skipif(
 )
 
 TEXTS = ["great product loved it", "terrible experience", "average quality", "great value"]
+
+_REAL_RESOLVE_REVISION = se.resolve_revision
 
 
 class _FakeModel:
@@ -56,7 +59,7 @@ class _FakeModel:
         return self.width
 
     def encode(self, texts, **kwargs):
-        self.encode_calls.append(kwargs)
+        self.encode_calls.append({**kwargs, "n": len(texts)})
         rows = [[len(t), t.count(" "), 1.0, 0.0][: self.width] for t in texts]
         return np.array(rows, dtype=np.float32)
 
@@ -322,24 +325,72 @@ def test_resolve_revision_uses_hub_commit_and_falls_back_offline(monkeypatch, tm
     calls = []
 
     class _Api:
-        def model_info(self, name, revision=None):
-            calls.append((name, revision))
+        def model_info(self, name, revision=None, timeout=None):
+            calls.append((name, revision, timeout))
             return types.SimpleNamespace(sha="abc123")
 
     hub.HfApi = _Api
     monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
     assert se.resolve_revision("org/model", None) == "abc123"
-    assert calls == [("org/model", None)]
+    # The lookup is bounded: a black-holed network cannot stall fit.
+    assert calls == [("org/model", None, se.HUB_LOOKUP_TIMEOUT_S)]
 
     class _Offline:
-        def model_info(self, name, revision=None):
+        def model_info(self, name, revision=None, timeout=None):
             raise OSError("offline")
 
     hub.HfApi = _Offline
-    assert se.resolve_revision("org/model", "main") == "main"
-    assert se.resolve_revision("org/model", None) is None
-    # A local path is never looked up on the Hub.
-    assert se.resolve_revision(str(tmp_path), None) is None
+    with pytest.warns(UserWarning, match="'main' is used as given"):
+        assert se.resolve_revision("org/model", "main") == "main"
+    with pytest.warns(UserWarning, match="OSError: offline.*not pinned to a commit"):
+        assert se.resolve_revision("org/model", None) is None
+    # A local path is never looked up on the Hub (and is not a failure).
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert se.resolve_revision(str(tmp_path), None) is None
+
+
+def test_resolve_revision_works_without_the_timeout_keyword(monkeypatch):
+    hub = types.ModuleType("huggingface_hub")
+
+    class _OldApi:
+        def model_info(self, name, revision=None):
+            return types.SimpleNamespace(sha="old123")
+
+    hub.HfApi = _OldApi
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert se.resolve_revision("org/model", None) == "old123"
+
+
+def test_resolve_revision_warns_when_the_hub_gives_no_commit(monkeypatch):
+    hub = types.ModuleType("huggingface_hub")
+
+    class _NoSha:
+        def model_info(self, name, revision=None, timeout=None):
+            return types.SimpleNamespace(sha=None)
+
+    hub.HfApi = _NoSha
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    with pytest.warns(UserWarning, match="returned no commit"):
+        assert se.resolve_revision("org/model", None) is None
+
+
+def test_fit_surfaces_an_unpinned_model_as_a_warning(fake_st, tmp_path, monkeypatch):
+    hub = types.ModuleType("huggingface_hub")
+
+    class _Offline:
+        def model_info(self, name, revision=None, timeout=None):
+            raise OSError("offline")
+
+    hub.HfApi = _Offline
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    monkeypatch.setattr(se, "resolve_revision", _REAL_RESOLVE_REVISION)
+    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path))
+    with pytest.warns(UserWarning, match="not pinned"):
+        tr.fit(TEXTS)
+    assert tr.revision_ is None
 
 
 def test_transform_rejects_a_width_change_since_fit(fake_st, tmp_path):
@@ -348,6 +399,64 @@ def test_transform_rejects_a_width_change_since_fit(fake_st, tmp_path):
     se.clear_model_cache()
     with pytest.raises(ValueError, match="width 4.*fitted with width 3"):
         tr.transform(TEXTS)
+
+
+# ---------------------------------------------------------------- embedding cache
+
+
+def _encoded_texts(model: _FakeModel) -> int:
+    return sum(c["n"] for c in model.encode_calls)
+
+
+def test_transform_reuses_vectors_of_texts_it_already_encoded(fake_st, tmp_path):
+    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path)).fit(TEXTS)
+    model = _FakeModel.instances[0]
+    first = tr.transform(TEXTS)
+    # predict then predict_proba on the same rows: encoded once.
+    second = tr.transform(pd.Series(TEXTS))
+    assert np.array_equal(first, second)
+    assert _encoded_texts(model) == len(TEXTS)
+    # Only the new text is encoded; duplicates in one batch are encoded once.
+    out = tr.transform(["brand new text", TEXTS[0], "brand new text"])
+    assert _encoded_texts(model) == len(TEXTS) + 1
+    assert np.array_equal(out[0], out[2]) and np.array_equal(out[1], first[0])
+    # The returned matrix is a copy: mutating it does not poison the cache.
+    out[:] = -1.0
+    assert np.array_equal(tr.transform(TEXTS), first)
+
+
+def test_embedding_cache_is_cleared_by_fit_and_by_param_changes(fake_st, tmp_path):
+    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path)).fit(TEXTS)
+    model = _FakeModel.instances[0]
+    tr.transform(TEXTS)
+    tr.fit(TEXTS)
+    tr.transform(TEXTS)
+    assert _encoded_texts(model) == 2 * len(TEXTS)
+    tr.set_params(normalize=False)
+    tr.transform(TEXTS)
+    assert _encoded_texts(model) == 3 * len(TEXTS)
+    assert model.encode_calls[-1]["normalize_embeddings"] is False
+
+
+def test_embedding_cache_is_bounded_and_not_pickled(fake_st, tmp_path, monkeypatch):
+    monkeypatch.setattr(se, "EMBEDDING_CACHE_MAX_TEXTS", 3)
+    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path)).fit(TEXTS)
+    out = tr.transform(TEXTS)
+    assert out.shape == (4, 3)
+    assert list(tr._embedding_cache) == TEXTS[1:]
+    restored = pickle.loads(pickle.dumps(tr))
+    assert not any(k.startswith("_embedding_cache") for k in vars(restored))
+    # The live instance keeps its cache after being pickled.
+    assert len(tr._embedding_cache) == 3
+    assert np.array_equal(restored.transform(TEXTS), out)
+
+
+def test_cloned_transformer_starts_without_a_cache(fake_st, tmp_path):
+    from sklearn.base import clone
+
+    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path)).fit(TEXTS)
+    tr.transform(TEXTS)
+    assert not hasattr(clone(tr), "_embedding_cache")
 
 
 # ---------------------------------------------------------------- robustness
