@@ -92,4 +92,68 @@ describe('<StepCatalogPanel>', () => {
     render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} disabled />);
     expect(screen.getByRole('button', { name: /add standard scaler/i })).toBeDisabled();
   });
+
+  it('lists a step whose server extra is missing but blocks adding it', async () => {
+    const onAddStep = vi.fn();
+    const text: StepCard[] = [
+      {
+        id: 'svd_text_features',
+        name: 'SVD text features (LSA)',
+        category: 'text',
+        description: 'TF-IDF + TruncatedSVD.',
+        applicable_dtypes: ['text'],
+        param_schema: [],
+        changes_columns: true,
+        requires_extra: null,
+        available: true,
+      },
+      {
+        id: 'sentence_embeddings',
+        name: 'Sentence embeddings',
+        category: 'text',
+        description: 'Pretrained sentence-transformer vectors.',
+        applicable_dtypes: ['text'],
+        param_schema: [],
+        changes_columns: true,
+        requires_extra: 'text',
+        available: false,
+      },
+    ];
+    render(<StepCatalogPanel catalog={text} onAddStep={onAddStep} />);
+    expect(screen.getByText('Needs text extra')).toBeInTheDocument();
+    const blocked = screen.getByRole('button', { name: 'Add Sentence embeddings' });
+    expect(blocked).toBeDisabled();
+    expect(blocked).toHaveAttribute('title', expect.stringContaining("pip install 'pycaret[text]'"));
+    expect(blocked.closest('li')).toHaveAttribute('draggable', 'false');
+    const ok = screen.getByRole('button', { name: 'Add SVD text features (LSA)' });
+    expect(ok).toBeEnabled();
+    await userEvent.click(ok);
+    expect(onAddStep).toHaveBeenCalledWith(text[0]);
+  });
+
+  it('never invents a pip command when the server names no extra', () => {
+    const card: StepCard = {
+      id: 'mystery',
+      name: 'Mystery step',
+      category: 'text',
+      description: 'Unavailable for some reason.',
+      applicable_dtypes: ['text'],
+      param_schema: [],
+      changes_columns: true,
+      requires_extra: null,
+      available: false,
+    };
+    render(<StepCatalogPanel catalog={[card]} onAddStep={vi.fn()} />);
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    const btn = screen.getByRole('button', { name: 'Add Mystery step' });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('title', 'Unavailable on this server.');
+    expect(btn.getAttribute('title')).not.toContain('pip install');
+  });
+
+  it('treats cards without the availability field as available', () => {
+    render(<StepCatalogPanel catalog={CATALOG} onAddStep={vi.fn()} />);
+    expect(screen.queryByText(/needs .* extra/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Standard scaler' })).toBeEnabled();
+  });
 });

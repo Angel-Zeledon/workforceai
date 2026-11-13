@@ -27,12 +27,19 @@ export interface TrialsCardProps {
    *  The parent typically uses this to open the event-log drawer so the
    *  user sees live progress immediately. */
   onActionSubmitted?: () => void;
+  /** False for project viewers: hides the Blend / Stack actions. */
+  canEdit?: boolean;
 }
 
 // Metrics where smaller is better. Used for sort + chart axis direction.
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
-export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCardProps) {
+export function TrialsCard({
+  runId,
+  workspaceId,
+  onActionSubmitted,
+  canEdit = true,
+}: TrialsCardProps) {
   const [view, setView] = useState<'table' | 'chart'>('table');
   // Set of trial ids selected via the row checkboxes — drives the
   // Blend / Stack bulk-action bar.
@@ -147,6 +154,8 @@ export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCard
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canEdit && (
+            <>
           <button
             type="button"
             className="btn-secondary text-sm"
@@ -169,6 +178,8 @@ export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCard
           >
             Stack models
           </button>
+            </>
+          )}
           <ViewToggle view={view} onChange={setView} />
         </div>
       </div>
@@ -177,7 +188,7 @@ export function TrialsCard({ runId, workspaceId, onActionSubmitted }: TrialsCard
           pre-checked. Header buttons above are the primary discoverable
           path; this just lets a user who already ticked rows skip the
           modal's source picker. */}
-      {selected.size > 0 && (
+      {canEdit && selected.size > 0 && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-accent-200 dark:border-accent-500/30 bg-accent-50/60 dark:bg-accent-500/5 px-3 py-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="font-medium text-ink-900 dark:text-ink-50">

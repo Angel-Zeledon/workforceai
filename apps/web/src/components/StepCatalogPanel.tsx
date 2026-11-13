@@ -11,10 +11,14 @@
  * Compact layout: category accordions (only the first open by default; a
  * search expands every matching category), one single-line row per step.
  * The list scrolls inside the panel under a sticky search header.
+ *
+ * A step whose optional server extra is missing (`available === false`)
+ * stays listed, so users can discover it, but cannot be added: the row
+ * shows a "Needs <extra> extra" badge and the install hint as its title.
  */
 
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, PackagePlus, Plus } from 'lucide-react';
 import type { StepCard } from '@/api/types';
 import { getCategoryMeta } from './stepCategoryStyle';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
@@ -24,6 +28,14 @@ export interface StepCatalogPanelProps {
   onAddStep: (card: StepCard) => void;
   disabled?: boolean;
   className?: string;
+}
+
+/** Why a step cannot be added on this server, or null when it can. Only
+ *  names a pip command when the server says which extra is missing. */
+function missingExtraHint(card: StepCard): string | null {
+  if (card.available !== false) return null;
+  if (!card.requires_extra) return 'Unavailable on this server.';
+  return `Not installed on this server. Install it with: pip install 'pycaret[${card.requires_extra}]'`;
 }
 
 export function StepCatalogPanel({
@@ -115,42 +127,58 @@ export function StepCatalogPanel({
               </h3>
               {open && (
                 <ul className="px-1.5 pb-1">
-                  {cards.map((card) => (
-                    <li
-                      key={card.id}
-                      draggable={!disabled}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData(STEP_DND_MIME, card.id);
-                        e.dataTransfer.effectAllowed = 'copy';
-                      }}
-                      title={card.description}
-                      className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ink-50 dark:hover:bg-ink-800/60 cursor-grab active:cursor-grabbing"
-                    >
-                      <span
-                        className={`h-6 w-6 rounded flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconFg}`}
+                  {cards.map((card) => {
+                    const hint = missingExtraHint(card);
+                    const blocked = Boolean(disabled) || hint !== null;
+                    return (
+                      <li
+                        key={card.id}
+                        draggable={!blocked}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(STEP_DND_MIME, card.id);
+                          e.dataTransfer.effectAllowed = 'copy';
+                        }}
+                        title={hint ? `${card.description} ${hint}` : card.description}
+                        className={`flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-ink-50 dark:hover:bg-ink-800/60 ${
+                          hint ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                        }`}
                       >
-                        {meta.icon}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium text-ink-900 dark:text-ink-50 truncate">
-                          {card.name}
+                        <span
+                          className={`h-6 w-6 rounded flex items-center justify-center shrink-0 ${meta.iconBg} ${meta.iconFg}`}
+                        >
+                          {meta.icon}
                         </span>
-                        <span className="block text-[11px] text-ink-500 truncate">
-                          {card.description}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span className="block text-[13px] font-medium text-ink-900 dark:text-ink-50 truncate">
+                              {card.name}
+                            </span>
+                            {hint && (
+                              <span className="inline-flex items-center gap-1 shrink-0 rounded-md bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                                <PackagePlus size={10} aria-hidden />
+                                {card.requires_extra
+                                  ? `Needs ${card.requires_extra} extra`
+                                  : 'Unavailable'}
+                              </span>
+                            )}
+                          </span>
+                          <span className="block text-[11px] text-ink-500 truncate">
+                            {card.description}
+                          </span>
                         </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onAddStep(card)}
-                        disabled={disabled}
-                        aria-label={`Add ${card.name}`}
-                        title={`Add ${card.name}`}
-                        className="h-6 w-6 shrink-0 rounded-md flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-accent-50 dark:hover:bg-accent-500/10 disabled:opacity-50"
-                      >
-                        <Plus size={14} aria-hidden />
-                      </button>
-                    </li>
-                  ))}
+                        <button
+                          type="button"
+                          onClick={() => onAddStep(card)}
+                          disabled={blocked}
+                          aria-label={`Add ${card.name}`}
+                          title={hint ?? `Add ${card.name}`}
+                          className="h-6 w-6 shrink-0 rounded-md flex items-center justify-center text-accent-600 dark:text-accent-400 hover:bg-accent-50 dark:hover:bg-accent-500/10 disabled:opacity-50"
+                        >
+                          <Plus size={14} aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>

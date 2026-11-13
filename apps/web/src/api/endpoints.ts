@@ -11,6 +11,7 @@ import type {
   ApiKeyRead,
   AuditLogFilters,
   AuditLogRead,
+  BatchJob,
   BootstrapRequest,
   DataSource,
   Deployment,
@@ -55,6 +56,13 @@ import type {
   PipelineTemplate,
   PlotEnvelope,
   Project,
+  ProjectAccess,
+  ProjectMember,
+  ProjectMembers,
+  ProjectRole,
+  CommentList,
+  CommentRead,
+  CommentTargetType,
   RecommendationResponse,
   Run,
   RunCreate,
@@ -162,6 +170,48 @@ export const projectsApi = {
     api
       .delete<void>(`/workspaces/${workspace_id}/projects/${project_id}`)
       .then((r) => r.data),
+};
+
+// ───────────────────────────── project roles
+
+export const projectMembersApi = {
+  access: (project_id: string) =>
+    api.get<ProjectAccess>(`/projects/${project_id}/access`).then((r) => r.data),
+  list: (project_id: string) =>
+    api.get<ProjectMembers>(`/projects/${project_id}/members`).then((r) => r.data),
+  grant: (project_id: string, body: { user_id: string; role: ProjectRole }) =>
+    api.post<ProjectMember>(`/projects/${project_id}/members`, body).then((r) => r.data),
+  change: (project_id: string, user_id: string, role: ProjectRole) =>
+    api
+      .patch<ProjectMember>(`/projects/${project_id}/members/${user_id}`, { role })
+      .then((r) => r.data),
+  remove: (project_id: string, user_id: string) =>
+    api.delete<void>(`/projects/${project_id}/members/${user_id}`).then((r) => r.data),
+};
+
+// ───────────────────────────── comments (experiments, pipeline specs, runs)
+
+const COMMENT_BASE: Record<CommentTargetType, string> = {
+  experiment: 'experiments',
+  pipeline_spec: 'pipeline-specs',
+  run: 'runs',
+};
+
+export const commentsApi = {
+  list: (target: CommentTargetType, target_id: string) =>
+    api
+      .get<CommentList>(`/${COMMENT_BASE[target]}/${target_id}/comments`, {
+        params: { limit: 200 },
+      })
+      .then((r) => r.data),
+  create: (target: CommentTargetType, target_id: string, body: string) =>
+    api
+      .post<CommentRead>(`/${COMMENT_BASE[target]}/${target_id}/comments`, { body })
+      .then((r) => r.data),
+  update: (comment_id: string, body: string) =>
+    api.patch<CommentRead>(`/comments/${comment_id}`, { body }).then((r) => r.data),
+  remove: (comment_id: string) =>
+    api.delete<void>(`/comments/${comment_id}`).then((r) => r.data),
 };
 
 // ───────────────────────────── experiments
@@ -1167,6 +1217,66 @@ export const deploymentsApi = {
       .post<Deployment>(`/deployments/${deployment_id}/rollback`, body)
       .then((r) => r.data),
 };
+
+// ───────────────────────────── batch predictions (file in, file out)
+
+export const batchPredictionsApi = {
+  /**
+   * Upload a CSV / Excel / Parquet file and queue a batch prediction.
+   * `onProgress` reports the browser's upload progress (0..1).
+   */
+  create: (
+    deployment_id: string,
+    file: File,
+    opts: { ignoreExtraColumns?: boolean } = {},
+    onProgress?: (fraction: number) => void,
+  ) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api
+      .post<BatchJob>(`/deployments/${encodeURIComponent(deployment_id)}/batch`, fd, {
+        params: opts.ignoreExtraColumns ? { ignore_extra_columns: true } : undefined,
+        // Large files can take longer than the default 30 s to upload.
+        timeout: 0,
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) onProgress(Math.min(1, e.loaded / e.total));
+        },
+      })
+      .then((r) => r.data);
+  },
+  get: (batch_id: string) =>
+    api.get<BatchJob>(`/batch-jobs/${encodeURIComponent(batch_id)}`).then((r) => r.data),
+  list: (deployment_id: string, limit = 10) =>
+    api
+      .get<BatchJob[]>(`/deployments/${encodeURIComponent(deployment_id)}/batch-jobs`, {
+        params: { limit },
+      })
+      .then((r) => r.data),
+  /** Save the result file (fetched with the bearer token, then handed to the browser). */
+  download: async (batch_id: string, filename: string): Promise<void> => {
+    try {
+      await downloadBlob(`/batch-jobs/${encodeURIComponent(batch_id)}/download`, filename);
+    } catch (err) {
+      throw await withJsonErrorBody(err);
+    }
+  },
+};
+
+/**
+ * A blob request's error body arrives as a Blob; parse it back to JSON so
+ * `errorMessage()` can show the server's `detail` instead of a bare status.
+ */
+async function withJsonErrorBody(err: unknown): Promise<unknown> {
+  const res = (err as { response?: { data?: unknown } } | null)?.response;
+  if (res && res.data instanceof Blob) {
+    try {
+      res.data = JSON.parse(await res.data.text());
+    } catch {
+      // Not JSON: leave it, errorMessage falls back to the status text.
+    }
+  }
+  return err;
+}
 
 // ───────────────────────────── schedules
 

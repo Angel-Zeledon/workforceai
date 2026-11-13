@@ -248,7 +248,7 @@ def render_trial_plot(
     """
     from pycaret_server.api.runs import _trial_access  # late import: avoid cycle
 
-    run, trial = _trial_access(run_id, trial_id, user, db)
+    run, trial = _trial_access(run_id, trial_id, user, db, "viewer")
     task = _resolve_run_task(run)
 
     if kind not in _PLOT_REGISTRY.get(task, {}):
@@ -312,7 +312,7 @@ def render_run_plot(
     """
     from pycaret_server.api.runs import _run_access  # late import to avoid cycle
 
-    run = _run_access(run_id, user, db)
+    run = _run_access(run_id, user, db, "viewer")
     task = _resolve_run_task(run)
 
     if kind not in _PLOT_REGISTRY.get(task, {}):
@@ -479,6 +479,13 @@ def render_eda_plot(
     frame. Per-plot params (``column`` / ``feature`` / ``target``) come
     from query string for stateless caching.
     """
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Dataset not found or unreadable.")
+    # Data sources are workspace-scoped: membership of that workspace suffices.
+    from pycaret_server.api.workspaces import _require_access
+
+    _require_access(user, db, ds.workspace_id)
     if kind not in _PLOT_REGISTRY["eda"]:
         raise HTTPException(status_code=400, detail=f"Unknown EDA plot kind {kind!r}.")
     df = _load_dataset_frame({"data_source_id": data_source_id}, db)

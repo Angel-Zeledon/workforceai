@@ -241,5 +241,8 @@ def remove_member(
             "cannot remove the last admin of this workspace",
         )
 
+    from pycaret_server.api.project_access import drop_project_roles
+
+    drop_project_roles(db, workspace_id, user_id)
     db.delete(m)
     db.commit()

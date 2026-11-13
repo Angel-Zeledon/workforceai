@@ -382,3 +382,39 @@ def test_describe_model_returns_hyperparameters(client: TestClient) -> None:
     assert card["family"] == "Trees & ensembles"
     names = {p["name"] for p in card["hyperparameters"]}
     assert {"n_estimators", "criterion"} <= names
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_describe_models_neural_networks_follow_the_deep_extra(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, installed: bool
+) -> None:
+    """The torch / keras MLPs are listed only when their extra is importable.
+
+    The availability probes are forced either way so the route is exercised
+    without installing a framework; the containers never import one at
+    catalogue time.
+    """
+    from pycaret.api import catalogue
+    from pycaret.deep import _availability
+
+    monkeypatch.setattr(_availability, "torch_available", lambda: installed)
+    monkeypatch.setattr(_availability, "keras_available", lambda: installed)
+    catalogue.model_containers.cache_clear()
+    try:
+        r = client.get("/api/v1/describe/models?task=regression")
+        assert r.status_code == 200
+        by_id = {c["id"]: c for c in r.json()}
+        detail = client.get("/api/v1/describe/models/torch_mlp?task=regression")
+    finally:
+        catalogue.model_containers.cache_clear()
+
+    assert by_id["mlp"]["family"] == "Neural networks"
+    if installed:
+        assert by_id["torch_mlp"]["family"] == "Neural networks"
+        assert by_id["keras_mlp"]["family"] == "Neural networks"
+        assert detail.status_code == 200
+        names = {p["name"] for p in detail.json()["hyperparameters"]}
+        assert {"hidden_layers", "learning_rate", "epochs", "dropout"} <= names
+    else:
+        assert "torch_mlp" not in by_id and "keras_mlp" not in by_id
+        assert detail.status_code == 404

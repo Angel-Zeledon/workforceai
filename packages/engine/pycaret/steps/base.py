@@ -15,6 +15,23 @@ from pycaret.api.cards import ParameterCard, StepCard
 
 STEP_REGISTRY: dict[str, type[TransformStep]] = {}
 
+#: Retired step ids that stored pipeline specs, run snapshots and exported
+#: code may still reference, mapped to the id that replaced them. Resolved by
+#: :func:`get_step` and :func:`canonical_step_type`; never listed in the
+#: catalogue. Entries are permanent: removing one breaks every saved spec that
+#: still uses the old id.
+STEP_ALIASES: dict[str, str] = {
+    # Studio v2 Task 33: "embeddings" computed TF-IDF + TruncatedSVD (latent
+    # semantic analysis), not a learned embedding. Renamed to say so.
+    "embeddings": "svd_text_features",
+}
+
+
+class MissingStepExtraError(ModuleNotFoundError):
+    """Raised when a step needs an optional ``pycaret[<extra>]`` that is not
+    installed. A ``ModuleNotFoundError`` so existing ``except ImportError``
+    handlers keep working."""
+
 
 class TransformStep(ABC):
     """Base class for one Pipeline Studio transform-step type.
@@ -32,6 +49,42 @@ class TransformStep(ABC):
     description: ClassVar[str] = ""
     applicable_dtypes: ClassVar[list[str]] = ["any"]
     changes_columns: ClassVar[bool] = False
+    #: Name of the optional ``pycaret[<extra>]`` this step needs, or ``None``.
+    requires_extra: ClassVar[str | None] = None
+
+    @classmethod
+    def is_available(cls) -> bool:
+        """Whether this step can be built in the current environment.
+
+        Steps with an optional dependency override this with a cheap check
+        (e.g. ``importlib.util.find_spec``) that does not import the
+        dependency itself.
+        """
+        return True
+
+    @classmethod
+    def missing_extra_message(cls) -> str:
+        """Human-readable explanation of why this step is unavailable."""
+        extra = cls.requires_extra or "?"
+        return (
+            f"step type {cls.id!r} needs the optional {extra!r} extra, which is not "
+            f"installed. Install it with: pip install 'pycaret[{extra}]'"
+        )
+
+    @classmethod
+    def validate_params(cls, params: dict[str, Any]) -> str | None:
+        """Return a message if ``params`` are invalid for this step, else ``None``.
+
+        Called by ``simulate_schema`` so the problem shows up at validation
+        time. The default accepts anything.
+        """
+        return None
+
+    @classmethod
+    def require_available(cls) -> None:
+        """Raise :class:`MissingStepExtraError` if this step is unavailable."""
+        if not cls.is_available():
+            raise MissingStepExtraError(cls.missing_extra_message())
 
     @classmethod
     @abstractmethod
@@ -57,6 +110,8 @@ class TransformStep(ABC):
             param_schema=cls.param_schema(),
             changes_columns=cls.changes_columns,
             time_series_scopes=time_series_scopes(cls.id, cls.category),
+            requires_extra=cls.requires_extra,
+            available=cls.is_available(),
         )
 
 
@@ -64,14 +119,39 @@ def register_step(step_cls: type[TransformStep]) -> type[TransformStep]:
     """Class decorator: registers ``step_cls`` under ``step_cls.id``."""
     if step_cls.id in STEP_REGISTRY:
         raise ValueError(f"step id {step_cls.id!r} already registered")
+    if step_cls.id in STEP_ALIASES:
+        raise ValueError(f"step id {step_cls.id!r} is reserved as an alias of a retired step")
     STEP_REGISTRY[step_cls.id] = step_cls
     return step_cls
 
 
+def canonical_step_type(step_type: str) -> str:
+    """Return the current id for ``step_type``, resolving retired aliases."""
+    return STEP_ALIASES.get(step_type, step_type)
+
+
+def canonicalize_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return ``steps`` with every retired ``type`` replaced by its current id.
+
+    Steps that need no change are returned as-is; renamed ones are shallow
+    copies, so the input list is never mutated.
+    """
+    out: list[dict[str, Any]] = []
+    for step in steps:
+        step_type = step.get("type") if isinstance(step, dict) else None
+        if isinstance(step_type, str) and step_type in STEP_ALIASES:
+            step = {**step, "type": STEP_ALIASES[step_type]}
+        out.append(step)
+    return out
+
+
 def get_step(step_id: str) -> type[TransformStep]:
-    """Look up a registered step class by id. Raises ``KeyError`` if unknown."""
+    """Look up a registered step class by id (retired aliases included).
+
+    Raises ``KeyError`` if unknown.
+    """
     try:
-        return STEP_REGISTRY[step_id]
+        return STEP_REGISTRY[canonical_step_type(step_id)]
     except KeyError:
         raise KeyError(
             f"unknown step type {step_id!r}; registered types: {sorted(STEP_REGISTRY)}"

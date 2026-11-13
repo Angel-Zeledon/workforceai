@@ -9,10 +9,11 @@ from pycaret.core.tasks import TaskType
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.comments import delete_comments_for_experiment
+from pycaret_server.api.project_access import require_experiment_role, require_project_role
 from pycaret_server.api.schemas import ExperimentCreate, ExperimentResponse, RunStats
-from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Experiment, Project, Run, get_db
+from pycaret_server.db import Experiment, Run, get_db
 
 router = APIRouter(prefix="/projects/{project_id}/experiments", tags=["experiments"])
 
@@ -65,10 +66,7 @@ def list_experiments(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[ExperimentResponse]:
-    p = db.get(Project, project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
+    require_project_role(db, user, project_id, "viewer")
     items = db.scalars(select(Experiment).where(Experiment.project_id == project_id)).all()
     if not items:
         return []
@@ -125,10 +123,7 @@ def create_experiment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ExperimentResponse:
-    p = db.get(Project, project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
+    require_project_role(db, user, project_id, "editor")
 
     # Validate task
     try:
@@ -174,11 +169,9 @@ def get_experiment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ExperimentResponse:
-    e = db.get(Experiment, experiment_id)
-    if e is None or e.project_id != project_id:
+    e, _p = require_experiment_role(db, user, experiment_id, "viewer")
+    if e.project_id != project_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
-    p = db.get(Project, project_id)
-    _require_access(user, db, p.workspace_id)
     return _serialize(e, _run_stats_for_experiment(db, experiment_id))
 
 
@@ -189,10 +182,9 @@ def delete_experiment(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    e = db.get(Experiment, experiment_id)
-    if e is None or e.project_id != project_id:
+    e, _p = require_experiment_role(db, user, experiment_id, "editor")
+    if e.project_id != project_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
-    p = db.get(Project, project_id)
-    _require_access(user, db, p.workspace_id)
+    delete_comments_for_experiment(db, e)
     db.delete(e)
     db.commit()

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import threading
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -47,7 +48,11 @@ from pycaret_server.runs.plans import (
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
+    DEFAULT_TUNING_TIMEOUT_S,
+    DEFAULT_TUNING_TRIALS,
     MAX_GRID_COMBINATIONS,
+    OPTUNA_MISSING,
+    optuna_available,
 )
 
 _log = logging.getLogger(__name__)
@@ -967,6 +972,15 @@ def execute_trial_job(job_id: str) -> None:
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
         try:
+            # Optuna was checked when the spec was saved, but this worker may run
+            # a different install: fail fast, before any training, with the same
+            # message as the 422.
+            if (
+                (payload.get("tuning") or {}).get("method") == "optuna"
+                and not payload.get("is_baseline")
+                and not optuna_available()
+            ):
+                raise RuntimeError(OPTUNA_MISSING)
             df, target = orchestrator._load_data(spec)  # noqa: SLF001
             effective_setup_params = dict(spec.setup_params)
             if spec.pipeline_spec_steps is not None:
@@ -995,7 +1009,9 @@ def execute_trial_job(job_id: str) -> None:
             tuning_skipped: str | None = None
             cv_history: dict[str, list] | None = None
             tuned_metrics: dict[str, Any] | None = None
-            if tuning.get("method") in ("random", "grid") and not payload.get("is_baseline"):
+            if tuning.get("method") in ("random", "grid", "optuna") and not payload.get(
+                "is_baseline"
+            ):
                 tune_kwargs: dict[str, Any] = {
                     "search_algorithm": tuning["method"],
                     "fold": int(tuning.get("folds") or DEFAULT_TUNING_FOLDS),
@@ -1007,6 +1023,12 @@ def execute_trial_job(job_id: str) -> None:
                 }
                 if tuning["method"] == "random":
                     tune_kwargs["n_iter"] = int(tuning.get("n_iter") or DEFAULT_TUNING_ITER)
+                elif tuning["method"] == "optuna":
+                    # The engine's ``n_iter`` is optuna's trial budget.
+                    tune_kwargs["n_iter"] = int(tuning.get("n_trials") or DEFAULT_TUNING_TRIALS)
+                    tune_kwargs["timeout"] = float(
+                        tuning.get("timeout") or DEFAULT_TUNING_TIMEOUT_S
+                    )
                 tune_result = exp.tune_model(model, **tune_kwargs)
                 if getattr(tune_result, "search", None) is None:
                     # The engine found nothing to search and just refit: do not
@@ -1021,6 +1043,15 @@ def execute_trial_job(job_id: str) -> None:
                         "fixed_params": tune_kwargs["fixed_params"],
                         "best_params": _jsonable_dict(tune_result.best_params),
                     }
+                    if tuning["method"] == "optuna":
+                        search = tune_result.search
+                        tuned_info["n_iter"] = None
+                        tuned_info["n_trials"] = tune_kwargs["n_iter"]
+                        tuned_info["timeout"] = tune_kwargs["timeout"]
+                        tuned_info["trials_run"] = len(getattr(search, "history", []) or [])
+                        tuned_info["stopped_by_timeout"] = bool(
+                            getattr(search, "stopped_by_timeout", False)
+                        )
                     cv_results = getattr(tune_result, "cv_results", None)
                     if cv_results is not None:
                         cv_history = _shrink_cv_history(cv_results)
@@ -1357,19 +1388,30 @@ def _shrink_cv_history(cv_results: Any) -> dict[str, list]:
     """
     if not hasattr(cv_results, "keys") and not isinstance(cv_results, dict):
         return {}
+
+    def _num(x: Any) -> float | None:
+        # NaN / inf (a failed candidate) are not JSON: store them as null.
+        return float(x) if isinstance(x, (int, float)) and math.isfinite(x) else None
+
     try:
         mean = list(cv_results.get("mean_test_score", []))[:200]
         std = list(cv_results.get("std_test_score", []))[:200]
         # params is a list of dicts in sklearn's contract.
         raw_params = list(cv_results.get("params", []))[:200]
         params = [_jsonable_dict(p) for p in raw_params]
+        # Bayesian (optuna) history also records each trial's outcome.
+        states = cv_results.get("state") if "state" in cv_results else None
+        state = [str(x) for x in list(states)[:200]] if states is not None else None
     except Exception:  # noqa: BLE001
         return {}
-    return {
-        "mean_test_score": [float(x) if isinstance(x, (int, float)) else None for x in mean],
-        "std_test_score": [float(x) if isinstance(x, (int, float)) else None for x in std],
+    out: dict[str, list] = {
+        "mean_test_score": [_num(x) for x in mean],
+        "std_test_score": [_num(x) for x in std],
         "params": params,
     }
+    if state is not None:
+        out["state"] = state
+    return out
 
 
 # ---------------------------------------------------------------- singleton

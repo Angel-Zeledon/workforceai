@@ -55,20 +55,36 @@ class BagOfWordsStep(TransformStep):
 
 
 @register_step
-class EmbeddingsStep(TransformStep):
-    id = "embeddings"
-    name = "Embeddings (lite)"
+class SvdTextFeaturesStep(TransformStep):
+    """TF-IDF followed by TruncatedSVD (latent semantic analysis).
+
+    Registered as ``"embeddings"`` before Studio v2 Task 33. It never was a
+    learned embedding, so it was renamed; ``"embeddings"`` stays a permanent
+    alias (``pycaret.steps.base.STEP_ALIASES``) for saved pipeline specs.
+    """
+
+    id = "svd_text_features"
+    name = "SVD text features (LSA)"
     category = "text"
     description = (
-        "Dense text embedding via TF-IDF + TruncatedSVD (a lightweight, "
-        "dependency-free approximation — not a transformer-based embedding)."
+        "Dense text features from TF-IDF compressed with TruncatedSVD (latent "
+        "semantic analysis). Fast and dependency-free; captures word "
+        "co-occurrence, not meaning. For semantic vectors use Sentence embeddings."
     )
     applicable_dtypes = ["text"]
     changes_columns = True
 
     @classmethod
     def param_schema(cls) -> list[ParameterCard]:
-        return [ParameterCard(name="n_components", kind=ParameterKind.INT, default=50, minimum=1)]
+        return [
+            ParameterCard(
+                name="n_components",
+                kind=ParameterKind.INT,
+                default=50,
+                minimum=1,
+                description="Number of SVD components (output columns) to keep.",
+            )
+        ]
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> SkPipeline:
@@ -78,4 +94,116 @@ class EmbeddingsStep(TransformStep):
                 ("tfidf", TfidfVectorizer(max_features=max(200, n_components * 4))),
                 ("svd", TruncatedSVD(n_components=n_components, random_state=0)),
             ]
+        )
+
+
+#: Backward-compatible import name for the class formerly registered as
+#: ``"embeddings"``.
+EmbeddingsStep = SvdTextFeaturesStep
+
+
+@register_step
+class SentenceEmbeddingsStep(TransformStep):
+    """Pretrained sentence-transformer embeddings, behind ``pycaret[text]``.
+
+    Always registered so saved specs keep resolving; when the extra is
+    missing the catalogue card says ``available=False``, validation fails
+    with an install hint, and ``build`` raises ``MissingStepExtraError``.
+    """
+
+    id = "sentence_embeddings"
+    name = "Sentence embeddings"
+    category = "text"
+    description = (
+        "Semantic vectors from a pretrained sentence-transformer model, run on "
+        "CPU. The model is downloaded once, cached, and pinned to the exact "
+        "revision used at fit. Servers that predict with it need Hub access or "
+        "a pre-filled PYCARET_TEXT_MODEL_CACHE (offline use). Requires the "
+        "optional 'text' extra: pip install 'pycaret[text]'."
+    )
+    applicable_dtypes = ["text"]
+    changes_columns = True
+    requires_extra = "text"
+
+    @classmethod
+    def is_available(cls) -> bool:
+        from pycaret.steps._sentence_embeddings import sentence_transformers_installed
+
+        return sentence_transformers_installed()
+
+    @classmethod
+    def param_schema(cls) -> list[ParameterCard]:
+        from pycaret.steps._sentence_embeddings import DEFAULT_MODEL, allowed_models
+
+        allowed = allowed_models()
+        model_help = (
+            "Pretrained model. The default is small (about 90 MB, 384 dimensions) "
+            "and runs well on CPU; the multilingual one handles 50+ languages."
+        )
+        if allowed is None:
+            model_card = ParameterCard(
+                name="model_name",
+                kind=ParameterKind.STRING,
+                default=DEFAULT_MODEL,
+                description="Hugging Face model id or local path. " + model_help,
+            )
+        else:
+            model_card = ParameterCard(
+                name="model_name",
+                kind=ParameterKind.ENUM,
+                default=DEFAULT_MODEL if DEFAULT_MODEL in allowed else allowed[0],
+                choices=list(allowed),
+                description=model_help,
+            )
+        return [
+            model_card,
+            ParameterCard(
+                name="revision",
+                kind=ParameterKind.STRING,
+                default=None,
+                description=(
+                    "Optional Hub branch, tag or commit. Empty uses the latest; "
+                    "either way the commit loaded at fit is pinned for predictions."
+                ),
+            ),
+            ParameterCard(
+                name="batch_size",
+                kind=ParameterKind.INT,
+                default=32,
+                minimum=1,
+                description="Texts encoded per batch; lower it if memory is tight.",
+            ),
+            ParameterCard(
+                name="normalize",
+                kind=ParameterKind.BOOL,
+                default=True,
+                description="Scale each vector to unit length (cosine-friendly).",
+            ),
+        ]
+
+    @classmethod
+    def validate_params(cls, params: dict[str, Any]) -> str | None:
+        from pycaret.steps._sentence_embeddings import DEFAULT_MODEL, check_model_allowed
+
+        revision = params.get("revision")
+        if revision is not None and not isinstance(revision, str):
+            return "parameter 'revision' must be a string"
+        return check_model_allowed(str(params.get("model_name") or DEFAULT_MODEL))
+
+    @classmethod
+    def build(cls, params: dict[str, Any]) -> Any:
+        cls.require_available()
+        error = cls.validate_params(params)
+        if error is not None:
+            raise ValueError(f"step type {cls.id!r}: {error}")
+        from pycaret.steps._sentence_embeddings import (
+            DEFAULT_MODEL,
+            SentenceEmbeddingTransformer,
+        )
+
+        return SentenceEmbeddingTransformer(
+            model_name=str(params.get("model_name") or DEFAULT_MODEL),
+            batch_size=int(params.get("batch_size", 32)),
+            normalize=bool(params.get("normalize", True)),
+            revision=params.get("revision") or None,
         )

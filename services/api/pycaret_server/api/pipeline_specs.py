@@ -27,6 +27,11 @@ from pycaret_server.api.model_selection import (
     run_plan_from_selection,
     validate_model_selection,
 )
+from pycaret_server.api.project_access import (
+    ProjectRole,
+    require_project_role,
+    require_spec_role,
+)
 from pycaret_server.api.runs import _serialise_run
 from pycaret_server.api.schemas import (
     PipelineSpecCloneRequest,
@@ -40,7 +45,6 @@ from pycaret_server.api.schemas import (
     RunCreate,
     RunResponse,
 )
-from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, Experiment, PipelineSpec, Project, get_db
 from pycaret_server.runs.dispatch import dispatch_run
@@ -89,12 +93,8 @@ def _serialize_many(db: Session, specs: Sequence[PipelineSpec]) -> list[Pipeline
     return [_serialize(s, by_dataset.get(s.dataset_id or "")) for s in specs]
 
 
-def _project_for(db: Session, project_id: str, user: CurrentUser) -> Project:
-    p = db.get(Project, project_id)
-    if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    _require_access(user, db, p.workspace_id)
-    return p
+def _project_for(db: Session, project_id: str, user: CurrentUser, min_role: ProjectRole) -> Project:
+    return require_project_role(db, user, project_id, min_role)
 
 
 def _dtype_kind(dtype: str) -> str | None:
@@ -274,16 +274,10 @@ def create_spec_family(
 
 
 def _live_spec(
-    db: Session, spec_id: str, user: CurrentUser
+    db: Session, spec_id: str, user: CurrentUser, min_role: ProjectRole
 ) -> tuple[PipelineSpec, Experiment, Project]:
-    """Load a non-deleted spec plus its experiment/project, checking access."""
-    spec = db.get(PipelineSpec, spec_id)
-    if spec is None or spec.deleted_at is not None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
-    exp = db.get(Experiment, spec.experiment_id)
-    proj = db.get(Project, exp.project_id)
-    _require_access(user, db, proj.workspace_id)
-    return spec, exp, proj
+    """Load a non-deleted spec plus its experiment/project, enforcing ``min_role``."""
+    return require_spec_role(db, user, spec_id, min_role)
 
 
 @router.post(
@@ -297,7 +291,12 @@ def create_pipeline_spec(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecResponse:
-    _project_for(db, project_id, user)
+    project = _project_for(db, project_id, user, "editor")
+    if payload.dataset_id is not None:
+        # A dangling id is tolerated (see tests), another workspace's dataset is not.
+        dataset = db.get(Dataset, payload.dataset_id)
+        if dataset is not None and dataset.workspace_id != project.workspace_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "dataset not found")
     try:
         task = TaskType(payload.task)
     except ValueError as e:
@@ -365,7 +364,7 @@ def list_pipeline_specs(
     db: Annotated[Session, Depends(get_db)],
     dataset_id: str | None = None,
 ) -> list[PipelineSpecResponse]:
-    _project_for(db, project_id, user)
+    _project_for(db, project_id, user, "viewer")
     # Latest version per family: fetch all for this project's experiments,
     # keep the max version seen per family_id.
     exp_ids = list(
@@ -396,12 +395,8 @@ def get_pipeline_spec(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecResponse:
-    spec = db.get(PipelineSpec, spec_id)
-    if spec is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
-    exp = db.get(Experiment, spec.experiment_id)
-    proj = db.get(Project, exp.project_id)
-    _require_access(user, db, proj.workspace_id)
+    # Soft-deleted versions stay readable by id (run history links to them).
+    spec, _exp, _proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
     return _serialize_one(db, spec)
 
 
@@ -422,8 +417,15 @@ def list_pipeline_spec_versions(
     if not rows:
         return []
     exp = db.get(Experiment, rows[0].experiment_id)
-    proj = db.get(Project, exp.project_id)
-    _require_access(user, db, proj.workspace_id)
+    if exp is None:
+        return []
+    try:
+        require_project_role(db, user, exp.project_id, "viewer")
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_404_NOT_FOUND:
+            # Same answer as an unknown family: no leak of its existence.
+            return []
+        raise
     return _serialize_many(db, list(rows))
 
 
@@ -439,7 +441,7 @@ def update_pipeline_spec(
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecResponse:
     """Editing never mutates — it inserts the next version in the family."""
-    current, exp, _proj = _live_spec(db, spec_id, user)
+    current, exp, _proj = _live_spec(db, spec_id, user, "editor")
 
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
@@ -480,12 +482,7 @@ def validate_pipeline_spec(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecValidateResponse:
-    spec = db.get(PipelineSpec, spec_id)
-    if spec is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
-    exp = db.get(Experiment, spec.experiment_id)
-    proj = db.get(Project, exp.project_id)
-    _require_access(user, db, proj.workspace_id)
+    spec, exp, _proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
 
     steps = list(spec.steps_json or [])
     columns = list(payload.available_columns.keys())
@@ -532,7 +529,7 @@ def execute_pipeline_spec(
     ``_build_experiment`` compile it into a ``custom_preprocessing``
     sklearn Pipeline at fit time.
     """
-    spec, experiment, _proj = _live_spec(db, spec_id, user)
+    spec, experiment, _proj = _live_spec(db, spec_id, user, "editor")
 
     model_selection = dict(spec.model_selection_json or {})
     validate_model_selection(experiment.task, model_selection)
@@ -602,7 +599,8 @@ def clone_pipeline_spec(
     and the target column are re-validated against that dataset (422 on a
     missing column). An explicit ``target_column`` is validated either way.
     """
-    spec, exp, proj = _live_spec(db, spec_id, user)
+    # Clone creates a new family in the same project: a write.
+    spec, exp, proj = _live_spec(db, spec_id, user, "editor")
     retargeted = payload.dataset_id is not None and payload.dataset_id != spec.dataset_id
     dataset_id = payload.dataset_id if retargeted else spec.dataset_id
     target = payload.target_column if payload.target_column is not None else exp.target
@@ -631,7 +629,7 @@ def delete_pipeline_spec(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     """Soft-delete the whole family. Runs keep their own snapshots."""
-    spec, _exp, _proj = _live_spec(db, spec_id, user)
+    spec, _exp, _proj = _live_spec(db, spec_id, user, "editor")
     now = datetime.now(UTC)
     for row in db.scalars(select(PipelineSpec).where(PipelineSpec.family_id == spec.family_id)):
         row.deleted_at = now

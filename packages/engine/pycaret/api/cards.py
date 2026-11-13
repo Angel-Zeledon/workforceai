@@ -196,6 +196,11 @@ class StepCard:
         Where the step may run in a forecasting pipeline: a subset of
         ``["exogenous", "target"]``; empty when it is not available for
         time series.
+    requires_extra : str or None
+        Optional ``pycaret[<extra>]`` the step needs, or ``None``.
+    available : bool
+        False when ``requires_extra`` is set and not installed in the
+        environment that produced the card; such a step fails validation.
     """
 
     id: str
@@ -206,6 +211,8 @@ class StepCard:
     param_schema: list[ParameterCard] = field(default_factory=list)
     changes_columns: bool = False
     time_series_scopes: list[str] = field(default_factory=list)
+    requires_extra: str | None = None
+    available: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)

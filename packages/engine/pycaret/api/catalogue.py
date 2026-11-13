@@ -117,6 +117,8 @@ _MODEL_TAGS: dict[tuple[TaskType, str], list[str]] = {
     (TaskType.CLASSIFICATION, "lightgbm"): ["boosted", "ensemble"],
     (TaskType.CLASSIFICATION, "catboost"): ["boosted", "ensemble"],
     (TaskType.CLASSIFICATION, "dummy"): ["baseline"],
+    (TaskType.CLASSIFICATION, "torch_mlp"): ["neural", "deep learning"],
+    (TaskType.CLASSIFICATION, "keras_mlp"): ["neural", "deep learning"],
     (TaskType.REGRESSION, "lr"): ["linear"],
     (TaskType.REGRESSION, "lasso"): ["linear", "regularized"],
     (TaskType.REGRESSION, "ridge"): ["linear", "regularized"],
@@ -143,6 +145,8 @@ _MODEL_TAGS: dict[tuple[TaskType, str], list[str]] = {
     (TaskType.REGRESSION, "lightgbm"): ["boosted", "ensemble"],
     (TaskType.REGRESSION, "catboost"): ["boosted", "ensemble"],
     (TaskType.REGRESSION, "dummy"): ["baseline"],
+    (TaskType.REGRESSION, "torch_mlp"): ["neural", "deep learning"],
+    (TaskType.REGRESSION, "keras_mlp"): ["neural", "deep learning"],
 }
 
 # Longer human names + blurbs for metrics. Containers carry terse ids ("AUC",
@@ -352,7 +356,8 @@ _FAMILY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Neighbors", ("sklearn.neighbors",)),
     ("Support vector machines", ("sklearn.svm",)),
     ("Naive Bayes", ("sklearn.naive_bayes",)),
-    ("Neural networks", ("sklearn.neural_network",)),
+    # ``pycaret.deep`` holds the optional torch / keras MLPs (``deep`` extras).
+    ("Neural networks", ("sklearn.neural_network", "pycaret.deep")),
     ("Clustering", ("sklearn.cluster", "kmodes")),
     ("Anomaly detection", ("pyod",)),
     ("Forecasting", ("sktime", "statsmodels", "prophet")),

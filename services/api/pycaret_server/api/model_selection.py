@@ -19,11 +19,19 @@ from pycaret.core.tasks import TaskType
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
+    DEFAULT_TUNING_TIMEOUT_S,
+    DEFAULT_TUNING_TRIALS,
     MAX_GRID_COMBINATIONS,
     MAX_TUNING_FOLDS,
     MAX_TUNING_ITER,
+    MAX_TUNING_TIMEOUT_S,
+    MAX_TUNING_TRIALS,
     MIN_TUNING_FOLDS,
     MIN_TUNING_ITER,
+    MIN_TUNING_TIMEOUT_S,
+    MIN_TUNING_TRIALS,
+    OPTUNA_MISSING,
+    optuna_available,
 )
 
 _MODES = ("auto", "manual")
@@ -37,7 +45,8 @@ DEFAULT_FOLD_STRATEGY = "expanding"
 MIN_FH, MAX_FH = 1, 500
 MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS = 2, 10
 FOLD_STRATEGIES = ("expanding", "sliding")
-_TUNING_METHODS = ("none", "random", "grid")
+_TUNING_METHODS = ("none", "random", "grid", "optuna")
+_TUNING_KEYS = {"method", "n_iter", "folds", "n_trials", "timeout"}
 _TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
 
 
@@ -85,8 +94,17 @@ def _int_in(value: Any, low: int, high: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
 
 
+def tuning_methods() -> list[str]:
+    """Search methods this server can run (``none`` is implied)."""
+    return ["random", "grid"] + (["optuna"] if optuna_available() else [])
+
+
 def normalise_tuning(tuning: Any) -> dict[str, Any]:
-    """Defaults-filled tuning dict: ``{method, n_iter, folds}`` (``n_iter`` for random)."""
+    """Defaults-filled tuning dict for the worker.
+
+    ``{method, folds}`` plus ``n_iter`` (random) or ``n_trials`` + ``timeout``
+    (optuna); keys that do not apply to the method are dropped.
+    """
     t = dict(tuning or {})
     method = t.get("method", "none")
     out: dict[str, Any] = {"method": method}
@@ -94,6 +112,9 @@ def normalise_tuning(tuning: Any) -> dict[str, Any]:
         out["folds"] = t.get("folds", DEFAULT_TUNING_FOLDS)
     if method == "random":
         out["n_iter"] = t.get("n_iter", DEFAULT_TUNING_ITER)
+    if method == "optuna":
+        out["n_trials"] = t.get("n_trials", DEFAULT_TUNING_TRIALS)
+        out["timeout"] = t.get("timeout", DEFAULT_TUNING_TIMEOUT_S)
     return out
 
 
@@ -105,7 +126,7 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
     method = tuning.get("method", "none")
     if method not in _TUNING_METHODS:
         raise _unprocessable(f"{where}: method must be one of {list(_TUNING_METHODS)}")
-    unknown = set(tuning) - {"method", "n_iter", "folds"}
+    unknown = set(tuning) - _TUNING_KEYS
     if unknown:
         raise _unprocessable(f"{where}: unknown keys {sorted(unknown)}")
     if "n_iter" in tuning and not _int_in(tuning["n_iter"], MIN_TUNING_ITER, MAX_TUNING_ITER):
@@ -116,8 +137,23 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
         raise _unprocessable(
             f"{where}: folds must be an integer from {MIN_TUNING_FOLDS} to {MAX_TUNING_FOLDS}"
         )
+    if "n_trials" in tuning and not _int_in(
+        tuning["n_trials"], MIN_TUNING_TRIALS, MAX_TUNING_TRIALS
+    ):
+        raise _unprocessable(
+            f"{where}: n_trials must be an integer from {MIN_TUNING_TRIALS} to {MAX_TUNING_TRIALS}"
+        )
+    if "timeout" in tuning and not _int_in(
+        tuning["timeout"], MIN_TUNING_TIMEOUT_S, MAX_TUNING_TIMEOUT_S
+    ):
+        raise _unprocessable(
+            f"{where}: timeout must be a whole number of seconds from "
+            f"{MIN_TUNING_TIMEOUT_S} to {MAX_TUNING_TIMEOUT_S}"
+        )
     if method == "none":
         return
+    if method == "optuna" and not optuna_available():
+        raise _unprocessable(f"{where}: {OPTUNA_MISSING}")
     if task_type not in _TUNING_TASKS:
         raise _unprocessable(f"{where}: tuning is only available for classification and regression")
     space = tuning_space(task_type, model_id, fixed)

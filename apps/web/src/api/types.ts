@@ -83,6 +83,66 @@ export interface Project {
   tags: string[];
   created_at: string;
   created_by: string;
+  /** The caller's effective role on this project. */
+  my_role?: ProjectRole | null;
+}
+
+// ───────────────────────────────────────────────────────────── project roles + comments
+
+export type ProjectRole = 'viewer' | 'editor' | 'owner';
+
+export interface ProjectAccess {
+  project_id: string;
+  workspace_id: string;
+  role: ProjectRole;
+  can_edit: boolean;
+  can_manage: boolean;
+  /** Role for members without an explicit grant; `none` = private projects. */
+  default_role: ProjectRole | 'none';
+}
+
+export interface ProjectMember {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+  /** Token that @-mentions this user in comments. */
+  handle: string;
+  workspace_role: string;
+  explicit_role: ProjectRole | null;
+  /** `null` = no access (only when the default role is `none`). */
+  role: ProjectRole | null;
+  source: 'workspace_admin' | 'explicit' | 'default';
+  is_active: boolean;
+  /** Role this member gets without an explicit grant (`null` = no access). */
+  default_role: ProjectRole | null;
+  /** Read-only workspace role (viewer, service account): project viewer at most. */
+  workspace_read_only: boolean;
+}
+
+export interface ProjectMembers {
+  default_role: ProjectRole | 'none';
+  items: ProjectMember[];
+}
+
+export type CommentTargetType = 'experiment' | 'pipeline_spec' | 'run';
+
+export interface CommentRead {
+  id: string;
+  project_id: string;
+  target_type: CommentTargetType;
+  target_id: string;
+  author: { id: string; display_name: string | null; email: string } | null;
+  body: string;
+  mentions: { user_id: string; display_name: string | null; handle: string }[];
+  created_at: string;
+  edited_at: string | null;
+  can_edit: boolean;
+  can_delete: boolean;
+}
+
+export interface CommentList {
+  items: CommentRead[];
+  total: number;
 }
 
 // ───────────────────────────────────────────────────────────── experiments + runs
@@ -581,6 +641,8 @@ export interface ModelCard {
   hyperparameters: ModelParameterCard[];
   tags: string[];
   family: string;
+  /** Search methods this server can run; only sent by `GET /describe/models/{id}`. */
+  tuning_methods?: Exclude<TuningMethod, 'none'>[];
 }
 
 /** Plain-English note on a hyperparameter; the shape depends on `kind`. */
@@ -713,6 +775,41 @@ export interface Deployment {
   error_count: number;
   created_at: string;
   created_by: string;
+}
+
+// ──────────────────────────────────────────────────────────── batch predictions
+
+export type BatchJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** Set by the server when the uploaded file does not match the model's columns. */
+export interface BatchJobErrorDetails {
+  missing_columns?: string[];
+  extra_columns?: string[];
+  expected_columns?: string[];
+}
+
+/** One file-based batch prediction (`/batch-jobs/{id}`). */
+export interface BatchJob {
+  id: string;
+  workspace_id: string;
+  deployment_id: string;
+  job_id: string | null;
+  status: BatchJobStatus;
+  input_format: 'csv' | 'excel' | 'parquet';
+  input_filename: string | null;
+  input_bytes: number | null;
+  output_filename: string | null;
+  n_rows: number | null;
+  options: { ignore_extra_columns?: boolean };
+  error: string | null;
+  error_details: BatchJobErrorDetails | null;
+  warnings: string[];
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  created_by: string | null;
+  /** Relative API path of the result file; set once the job succeeded. */
+  download_url: string | null;
 }
 
 // ──────────────────────────────────────────────────────────── WebSocket payload
@@ -1162,6 +1259,11 @@ export interface StepCard {
   applicable_dtypes: StepColumnDtype[];
   param_schema: StepParameterCard[];
   changes_columns: boolean;
+  /** Optional `pycaret[<extra>]` the step needs (e.g. `'text'`), or null. */
+  requires_extra?: string | null;
+  /** False when `requires_extra` is not installed on the server; such a
+   *  step fails validation. Absent on older servers: treat as available. */
+  available?: boolean;
   /** Where the step may run in a forecasting pipeline; empty = not for time series. */
   time_series_scopes?: TimeSeriesStepScope[];
 }
@@ -1190,13 +1292,16 @@ export interface PipelineSpecStep {
   enabled: boolean;
 }
 
-export type TuningMethod = 'none' | 'random' | 'grid';
+export type TuningMethod = 'none' | 'random' | 'grid' | 'optuna';
 
-/** Per-algorithm tuning, run after training. `n_iter` applies to random search only. */
+/** Per-algorithm tuning, run after training. `n_iter` applies to random search
+ *  only; `n_trials` (trial budget) and `timeout` (seconds) to `optuna` only. */
 export interface TuningConfig {
   method: TuningMethod;
   n_iter?: number;
   folds?: number;
+  n_trials?: number;
+  timeout?: number;
 }
 
 export interface ModelSelectionEntry {

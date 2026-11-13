@@ -1,4 +1,9 @@
-"""Project CRUD (nested under a workspace)."""
+"""Project CRUD (nested under a workspace).
+
+Listing shows only the projects the caller can read (see
+``pycaret_server.api.project_access``); the creator becomes the project's
+owner; deleting a project needs the owner role.
+"""
 
 from __future__ import annotations
 
@@ -8,15 +13,21 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import (
+    READ_ONLY_WORKSPACE_ROLES,
+    effective_role,
+    effective_roles,
+    require_project_role,
+)
 from pycaret_server.api.schemas import ProjectCreate, ProjectResponse
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import Project, Workspace, get_db
+from pycaret_server.db import Project, ProjectMember, Workspace, get_db
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects"])
 
 
-def _serialize(p: Project) -> ProjectResponse:
+def _serialize(p: Project, my_role: str | None = None) -> ProjectResponse:
     return ProjectResponse(
         id=p.id,
         workspace_id=p.workspace_id,
@@ -25,6 +36,7 @@ def _serialize(p: Project) -> ProjectResponse:
         tags=list(p.tags or []),
         created_at=p.created_at,
         created_by=p.created_by,
+        my_role=my_role,
     )
 
 
@@ -38,7 +50,8 @@ def list_projects(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
     _require_access(user, db, workspace_id)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace_id)).all()
-    return [_serialize(p) for p in projects]
+    roles = effective_roles(db, user, workspace_id, projects)
+    return [_serialize(p, roles[p.id]) for p in projects if roles[p.id] is not None]
 
 
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
@@ -50,7 +63,11 @@ def create_project(
 ) -> ProjectResponse:
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, workspace_id)
+    member = _require_access(user, db, workspace_id)
+    if member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
+        # The creator becomes the project's owner, so a read-only workspace
+        # role must not be able to mint projects for itself.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot create projects")
 
     if (
         db.scalar(
@@ -71,9 +88,11 @@ def create_project(
         created_by=user.id,
     )
     db.add(p)
+    db.flush()
+    db.add(ProjectMember(project_id=p.id, user_id=user.id, role="owner"))
     db.commit()
     db.refresh(p)
-    return _serialize(p)
+    return _serialize(p, effective_role(db, user, p))
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
@@ -83,11 +102,11 @@ def get_project(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> ProjectResponse:
-    _require_access(user, db, workspace_id)
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
-    return _serialize(p)
+    require_project_role(db, user, p, "viewer")
+    return _serialize(p, effective_role(db, user, p))
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -97,9 +116,9 @@ def delete_project(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+    require_project_role(db, user, p, "owner")
     db.delete(p)
     db.commit()

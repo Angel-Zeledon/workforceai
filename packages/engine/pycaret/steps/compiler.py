@@ -13,7 +13,7 @@ from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
-from pycaret.steps.base import get_step
+from pycaret.steps.base import canonical_step_type, get_step
 
 
 class StepValidationError(Exception):
@@ -28,7 +28,7 @@ class StepValidationError(Exception):
 
 
 def _opaque_name(step: dict[str, Any]) -> str:
-    return f"<{step['type']}:{step['id']}>"
+    return f"<{canonical_step_type(step['type'])}:{step['id']}>"
 
 
 def simulate_schema(
@@ -74,6 +74,15 @@ def simulate_schema(
         step_type = step["type"]
         columns = list(step.get("columns") or [])
         step_cls = get_step(step_type)
+
+        if not step_cls.is_available():
+            # An optional-extra step whose dependency is not installed: say
+            # so at validation time instead of failing later inside a run.
+            raise StepValidationError(step_id, step_cls.missing_extra_message())
+
+        param_error = step_cls.validate_params(dict(step.get("params") or {}))
+        if param_error is not None:
+            raise StepValidationError(step_id, param_error)
 
         missing = [c for c in columns if c not in schema]
         if missing:

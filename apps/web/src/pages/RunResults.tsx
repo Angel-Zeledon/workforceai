@@ -25,6 +25,7 @@ import type { EnsembleKind, TaskType } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -216,7 +217,9 @@ export function RunResults() {
     queryFn: () => runsApi.ensembleOptions(runId),
     enabled: !!run.data,
   });
-  const ens = ensembleOptions.data?.supported ? ensembleOptions.data : null;
+  // Project viewers get no ensemble picking (creating one is an editor action).
+  const { canEdit } = useProjectAccess(run.data?.project_id);
+  const ens = canEdit && ensembleOptions.data?.supported ? ensembleOptions.data : null;
   const eligibility = useMemo(
     () => new Map((ens?.trials ?? []).map((t) => [t.id, t])),
     [ens],

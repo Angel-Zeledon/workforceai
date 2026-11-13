@@ -28,6 +28,8 @@ import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog'
 import { useEffect, useState } from 'react';
 import type { Run, Pipeline } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { CommentsPanel } from '@/components/CommentsPanel';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
 
 const STATUS_PILL: Record<string, string> = {
@@ -68,10 +70,15 @@ export function RunDetail() {
   });
 
   const r = run.data;
+  // Viewers of the project see the run but not the actions that change it.
+  const { canEdit } = useProjectAccess(r?.project_id);
   const snapshot = (r?.snapshot ?? {}) as Record<string, unknown>;
   const snapshotEntries = Object.entries(snapshot);
   const [userTab, setTab] = useState<string | null>(null);
-  const tabs = runTabs(r?.status, !!r?.workspace_id, snapshotEntries.length);
+  const tabs = [
+    ...runTabs(r?.status, !!r?.workspace_id, snapshotEntries.length),
+    { value: 'comments', label: 'Comments' },
+  ];
   const tab = effectiveRunTab(userTab, tabs, r?.status);
 
   // Event log drawer state — auto-opens once when the run starts running
@@ -178,7 +185,7 @@ export function RunDetail() {
                   Forecast workbench
                 </Link>
               )}
-            {r && isPending(r) && (
+            {r && isPending(r) && canEdit && (
               <button
                 className="btn-danger"
                 onClick={() => cancel.mutate()}
@@ -228,6 +235,7 @@ export function RunDetail() {
         {r?.status === 'succeeded' && runId && (
           <TrialsCard
             runId={runId}
+            canEdit={canEdit}
             onActionSubmitted={() => setLogOpen(true)}
           />
         )}
@@ -279,6 +287,10 @@ export function RunDetail() {
         {/* ────────── Promoted pipelines (when any) — sits below the
             request snapshot since it's a downstream artifact, not part of
             the run's own state. */}
+        {tab === 'comments' && runId && (
+          <CommentsPanel target="run" targetId={runId} projectId={r?.project_id} />
+        )}
+
         {tab === 'promoted' && r?.status === 'succeeded' && r.workspace_id && (
           <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
         )}

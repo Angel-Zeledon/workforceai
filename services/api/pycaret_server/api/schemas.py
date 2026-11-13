@@ -161,6 +161,8 @@ class ProjectResponse(BaseModel):
     tags: list[str]
     created_at: datetime
     created_by: str
+    # The caller's effective project role (viewer | editor | owner).
+    my_role: str | None = None
 
 
 # ---------------------------------------------------------------- experiments
@@ -206,6 +208,17 @@ class ExperimentResponse(BaseModel):
 # ---------------------------------------------------------------- pipeline specs
 
 
+def _canonical_steps(steps: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Rewrite retired step ``type`` ids (e.g. ``"embeddings"``) to their
+    current id on the way in and out, so stored specs that predate a rename
+    keep working and clients only ever see catalogue ids."""
+    if steps is None:
+        return None
+    from pycaret.steps.base import canonicalize_steps
+
+    return canonicalize_steps(steps)
+
+
 class PipelineSpecCreate(BaseModel):
     name: str
     task: str
@@ -214,11 +227,15 @@ class PipelineSpecCreate(BaseModel):
     steps: list[dict[str, Any]] = Field(default_factory=list)
     model_selection: dict[str, Any] = Field(default_factory=dict)
 
+    canonical_step_types = field_validator("steps")(_canonical_steps)
+
 
 class PipelineSpecUpdate(BaseModel):
     name: str | None = None
     steps: list[dict[str, Any]] | None = None
     model_selection: dict[str, Any] | None = None
+
+    canonical_step_types = field_validator("steps")(_canonical_steps)
 
 
 class PipelineSpecResponse(BaseModel):
@@ -238,6 +255,8 @@ class PipelineSpecResponse(BaseModel):
     model_selection: dict[str, Any]
     created_at: datetime
     created_by: str
+
+    canonical_step_types = field_validator("steps")(_canonical_steps)
 
 
 class PipelineSpecCloneRequest(BaseModel):
@@ -260,6 +279,8 @@ class PipelineTemplateCreate(BaseModel):
     steps: list[dict[str, Any]] = Field(default_factory=list)
     model_selection: dict[str, Any] = Field(default_factory=dict)
 
+    canonical_step_types = field_validator("steps")(_canonical_steps)
+
 
 class PipelineTemplateFromSpec(BaseModel):
     name: str | None = Field(default=None, max_length=128)
@@ -276,6 +297,8 @@ class PipelineTemplateResponse(BaseModel):
     model_selection: dict[str, Any]
     created_at: datetime
     created_by: str
+
+    canonical_step_types = field_validator("steps")(_canonical_steps)
 
 
 class PipelineFromTemplateRequest(BaseModel):
