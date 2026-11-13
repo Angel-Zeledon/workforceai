@@ -8,7 +8,6 @@ typo fails at save time instead of inside a worker.
 
 from __future__ import annotations
 
-import importlib.util
 import math
 from typing import Any
 
@@ -31,6 +30,8 @@ from pycaret_server.tuning_limits import (
     MIN_TUNING_ITER,
     MIN_TUNING_TIMEOUT_S,
     MIN_TUNING_TRIALS,
+    OPTUNA_MISSING,
+    optuna_available,
 )
 
 _MODES = ("auto", "manual")
@@ -81,11 +82,6 @@ def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
 
 def _int_in(value: Any, low: int, high: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
-
-
-def optuna_available() -> bool:
-    """Whether this server can run Bayesian (optuna) tuning."""
-    return importlib.util.find_spec("optuna") is not None
 
 
 def tuning_methods() -> list[str]:
@@ -147,10 +143,7 @@ def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set
     if method == "none":
         return
     if method == "optuna" and not optuna_available():
-        raise _unprocessable(
-            f"{where}: Bayesian search needs optuna, which is not installed on this server "
-            "(install pycaret-server[tuning])"
-        )
+        raise _unprocessable(f"{where}: {OPTUNA_MISSING}")
     if task_type not in _TUNING_TASKS:
         raise _unprocessable(f"{where}: tuning is only available for classification and regression")
     space = tuning_space(task_type, model_id, fixed)

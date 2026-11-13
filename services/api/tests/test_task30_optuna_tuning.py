@@ -214,3 +214,41 @@ def test_optuna_run_persists_history_and_never_tunes_the_baseline(client):
         elif t.model_id == "lr":
             assert "_tuning" not in (t.params or {})
     assert any(t.is_baseline for t in trials)
+
+
+def test_optuna_missing_at_run_time_fails_only_that_trial_clearly(client, monkeypatch):
+    """Saved on a server with optuna, executed by a worker without it."""
+    from pycaret_server.api import model_selection
+    from pycaret_server.runs import orchestrator
+
+    monkeypatch.setattr(model_selection, "optuna_available", lambda: True)
+    headers, pid = _bootstrap_and_project(client)
+    selection = {
+        "models": [
+            {"id": "dt", "mode": "auto", "params": {}, "tuning": {"method": "optuna"}},
+            {"id": "lr", "mode": "auto", "params": {}},
+        ]
+    }
+    spec = _create(client, headers, pid, selection)
+    assert spec.status_code == 201, spec.text
+
+    monkeypatch.setattr(orchestrator, "optuna_available", lambda: False)
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec.json()['id']}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+
+    orchestrator.get_orchestrator().wait_for(run_id, timeout=180)
+    with sess_mod.session_factory() as db:
+        trials = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
+    by_model = {t.model_id: t for t in trials if not t.is_baseline}
+    assert by_model["dt"].status == "failed"
+    assert "pycaret-server[tuning]" in by_model["dt"].error
+    assert by_model["lr"].status == "succeeded", by_model["lr"].error
+    assert all(t.status == "succeeded" for t in trials if t.is_baseline)

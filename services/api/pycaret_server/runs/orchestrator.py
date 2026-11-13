@@ -51,6 +51,8 @@ from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_TIMEOUT_S,
     DEFAULT_TUNING_TRIALS,
     MAX_GRID_COMBINATIONS,
+    OPTUNA_MISSING,
+    optuna_available,
 )
 
 _log = logging.getLogger(__name__)
@@ -937,6 +939,15 @@ def execute_trial_job(job_id: str) -> None:
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
         try:
+            # Optuna was checked when the spec was saved, but this worker may run
+            # a different install: fail fast, before any training, with the same
+            # message as the 422.
+            if (
+                (payload.get("tuning") or {}).get("method") == "optuna"
+                and not payload.get("is_baseline")
+                and not optuna_available()
+            ):
+                raise RuntimeError(OPTUNA_MISSING)
             df, target = orchestrator._load_data(spec)  # noqa: SLF001
             effective_setup_params = dict(spec.setup_params)
             if spec.pipeline_spec_steps is not None:
