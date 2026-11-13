@@ -56,7 +56,7 @@ import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
-import { resolveTheme, useUIPrefs } from '@/state/uiPrefs';
+import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import {
   EMPTY_VALUE,
   formatBytes,
@@ -2262,9 +2262,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
   const step = optuna ? t('tuning.trial') : t('tuning.iteration');
   const failed = history?.state?.filter((s) => s === 'fail').length ?? 0;
   // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
-  const dark = resolveTheme(useUIPrefs((s) => s.theme)) === 'dark';
-  const gridColor = dark ? '#3f3f46' : '#e4e4e7';
-  const fontColor = dark ? '#a1a1aa' : '#52525b';
+  const plot = usePlotlyTheme();
 
   // Compute running-best for the orange overlay — what the search
   // *would* have returned if it stopped at each iteration.
@@ -2307,7 +2305,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                   x: [...xs, ...[...xs].reverse()],
                   y: [...stdHi, ...[...stdLo].reverse()],
                   fill: 'toself',
-                  fillcolor: 'rgba(56, 189, 248, 0.12)',
+                  fillcolor: PLOT_COLORS.primaryBand,
                   line: { color: 'transparent' },
                   hoverinfo: 'skip',
                   showlegend: false,
@@ -2319,9 +2317,9 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                   y: meanY,
                   mode: 'lines+markers',
                   name: t('tuning.cvScore'),
-                  line: { color: 'rgb(56, 189, 248)', width: 2 },
+                  line: { color: PLOT_COLORS.primary, width: 2 },
                   marker: {
-                    color: 'rgb(56, 189, 248)',
+                    color: PLOT_COLORS.primary,
                     size: 6,
                   },
                   hovertemplate: `${optuna ? t('tuning.hoverTrial') : t('tuning.hoverIteration')}<extra></extra>`,
@@ -2333,7 +2331,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                   mode: 'lines',
                   name: t('tuning.bestSoFar'),
                   line: {
-                    color: 'rgb(249, 115, 22)',
+                    color: PLOT_COLORS.reference,
                     width: 2,
                     dash: 'dash',
                   },
@@ -2346,19 +2344,19 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                 paper_bgcolor: 'rgba(0,0,0,0)',
                 plot_bgcolor: 'rgba(0,0,0,0)',
                 font: {
-                  family: 'Inter, system-ui, sans-serif',
+                  family: plot.fontFamily,
                   size: 11,
-                  color: fontColor,
+                  color: plot.fontColor,
                 },
                 xaxis: {
                   title: { text: step, standoff: 6 },
-                  gridcolor: gridColor,
-                  zerolinecolor: gridColor,
+                  gridcolor: plot.gridColor,
+                  zerolinecolor: plot.gridColor,
                 },
                 yaxis: {
                   title: { text: t('tuning.cvScore'), standoff: 6 },
-                  gridcolor: gridColor,
-                  zerolinecolor: gridColor,
+                  gridcolor: plot.gridColor,
+                  zerolinecolor: plot.gridColor,
                   tickformat: '.3f',
                 },
                 legend: {
@@ -2429,6 +2427,8 @@ function EnsembleContributionSection({
   kind: string;
 }) {
   const { t } = useTranslation('runs');
+  // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
+  const plot = usePlotlyTheme();
   const trialsList = useQuery({
     queryKey: ['runs', runId, 'trials'],
     queryFn: () => runsApi.trials(runId),
@@ -2499,8 +2499,8 @@ function EnsembleContributionSection({
               marker: {
                 color: rows.map((_, i) =>
                   i === rows.length - 1
-                    ? 'rgb(34, 197, 94)'
-                    : 'rgb(168, 85, 247)',
+                    ? PLOT_COLORS.highlight
+                    : PLOT_COLORS.base,
                 ),
               },
               text: rows.map((r) => formatFixed(r.value, 4)),
@@ -2515,14 +2515,14 @@ function EnsembleContributionSection({
             paper_bgcolor: 'rgba(0,0,0,0)',
             plot_bgcolor: 'rgba(0,0,0,0)',
             font: {
-              family: 'Inter, system-ui, sans-serif',
+              family: plot.fontFamily,
               size: 12,
-              color: '#52525b',
+              color: plot.fontColor,
             },
             xaxis: {
               title: { text: metricKey, standoff: 6 },
-              gridcolor: '#e4e4e7',
-              zerolinecolor: '#e4e4e7',
+              gridcolor: plot.gridColor,
+              zerolinecolor: plot.gridColor,
               tickformat: '.3f',
               automargin: true,
               range: (() => {

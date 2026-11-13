@@ -17,6 +17,7 @@ import Plot from 'react-plotly.js';
 import { describeApi, runsApi } from '@/api/endpoints';
 import type { TaskType, TrialKind } from '@/api/types';
 import { EMPTY_VALUE, formatFixed, formatInteger } from '@/i18n/format';
+import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import {
   BlendDialog,
   StackDialog,
@@ -637,6 +638,7 @@ function TrialsChart({
   nameOf: (id: string) => string;
 }) {
   const { t } = useTranslation('runs');
+  const plot = usePlotlyTheme();
   const [metric, setMetric] = useState(primaryMetric);
 
   const sorted = useMemo(() => {
@@ -692,9 +694,9 @@ function TrialsChart({
             cliponaxis: false,
             insidetextanchor: 'end',
             textfont: {
-              family: 'Inter, system-ui, sans-serif',
+              family: plot.fontFamily,
               size: 11,
-              color: '#27272a',
+              color: plot.strongColor,
             },
             hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
           },
@@ -707,13 +709,13 @@ function TrialsChart({
           paper_bgcolor: 'rgba(0,0,0,0)',
           plot_bgcolor: 'rgba(0,0,0,0)',
           font: {
-            family: 'Inter, system-ui, sans-serif',
+            family: plot.fontFamily,
             size: 12,
-            color: '#52525b',
+            color: plot.fontColor,
           },
           xaxis: {
-            gridcolor: '#e4e4e7',
-            zerolinecolor: '#e4e4e7',
+            gridcolor: plot.gridColor,
+            zerolinecolor: plot.gridColor,
             tickformat: '.3f',
             automargin: true,
             // Pad the right edge so the outside text labels don't run

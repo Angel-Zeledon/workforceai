@@ -13,6 +13,7 @@ import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
 import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
 import { DRIFT_STATUS_LABEL } from './driftStatus';
+import { CodeBox } from '@/components/ui/CodeBox';
 
 export interface DriftAnalysisModalProps {
   report: DriftReportRead;
@@ -180,9 +181,9 @@ export function DriftAnalysisModal({ report, open, onClose }: DriftAnalysisModal
                 <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
                   {t('analysis.hints')}
                 </h3>
-                <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
+                <CodeBox raw>
                   {JSON.stringify(advice.suggested_config_json, null, 2)}
-                </pre>
+                </CodeBox>
               </section>
             )}
 

@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { dataSourcesApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
+import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Card } from '@/components/ui/Card';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
@@ -749,6 +750,7 @@ function ColumnDetail({
 
 function ColumnHistogram({ column }: { column: DatasetColumn }) {
   const { t } = useTranslation('data');
+  const plot = usePlotlyTheme();
   const x = column.histogram.map((b) => (b.bin_start + b.bin_end) / 2);
   const y = column.histogram.map((b) => b.count);
   const widths = column.histogram.map((b) => Math.max(0, b.bin_end - b.bin_start));
@@ -770,9 +772,9 @@ function ColumnHistogram({ column }: { column: DatasetColumn }) {
         bargap: 0.04,
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { family: 'Inter, system-ui, sans-serif', size: 11, color: '#52525b' },
-        xaxis: { gridcolor: '#e4e4e7', zerolinecolor: '#e4e4e7' },
-        yaxis: { gridcolor: '#e4e4e7', zerolinecolor: '#e4e4e7' },
+        font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
+        xaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
+        yaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
       }}
       config={{ displayModeBar: false, responsive: true }}
       style={{ width: '100%' }}
@@ -785,6 +787,7 @@ function ColumnHistogram({ column }: { column: DatasetColumn }) {
 
 function CorrelationsTab({ profile }: { profile: DatasetProfile }) {
   const { t } = useTranslation('data');
+  const plot = usePlotlyTheme();
   if (!profile.correlations || profile.correlations.columns.length < 2) {
     return (
       <p className="text-sm text-ink-500">
@@ -823,7 +826,7 @@ function CorrelationsTab({ profile }: { profile: DatasetProfile }) {
             margin: { l: 120, r: 16, t: 12, b: 100 },
             paper_bgcolor: 'rgba(0,0,0,0)',
             plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: 'Inter, system-ui, sans-serif', size: 11, color: '#52525b' },
+            font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
             xaxis: { tickangle: -45 },
             yaxis: { autorange: 'reversed' },
           }}

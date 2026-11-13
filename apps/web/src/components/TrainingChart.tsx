@@ -20,6 +20,7 @@ import Plot from 'react-plotly.js';
 import { useTranslation } from 'react-i18next';
 import { formatFixed, formatInteger } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
+import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import type { WsEvent } from '@/api/types';
 
 const AUTH_CLOSE_CODES = new Set([4401, 4403]);
@@ -158,6 +159,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
     };
   }, [runId, accessToken]);
 
+  const plot = usePlotlyTheme();
   const figure = useMemo(() => {
     if (points.length === 0 || chosenMetric == null) return null;
     const lower = ERROR_METRICS.has(chosenMetric);
@@ -197,17 +199,22 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
           tickvals: xs,
           ticktext: points.map((p) => p.model_id),
           tickangle: -30,
+          gridcolor: plot.gridColor,
+          zerolinecolor: plot.gridColor,
         },
         yaxis: {
           title: { text: chosenMetric },
           autorange: (lower ? 'reversed' : true) as boolean | 'reversed',
+          gridcolor: plot.gridColor,
+          zerolinecolor: plot.gridColor,
         },
+        font: { family: plot.fontFamily, color: plot.fontColor },
         showlegend: false,
         plot_bgcolor: 'rgba(0,0,0,0)',
         paper_bgcolor: 'rgba(0,0,0,0)',
       },
     };
-  }, [points, chosenMetric, t]);
+  }, [points, chosenMetric, t, plot.gridColor, plot.fontColor, plot.fontFamily]);
 
   const statusLabel =
     status === 'open'
