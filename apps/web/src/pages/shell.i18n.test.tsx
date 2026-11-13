@@ -17,6 +17,7 @@ import { AccountSettings } from '@/pages/AccountSettings';
 import { AuthGate } from '@/components/AuthGate';
 import { CookieNotice } from '@/components/CookieNotice';
 import { Terms } from '@/legal/Terms';
+import { LegalPage } from '@/legal/LegalPage';
 import { useAuthStore } from '@/state/auth';
 import { i18n, setLanguage } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
@@ -114,6 +115,8 @@ describe('no raw literals', () => {
 
   it('setup', async () => {
     renderPseudo(<Setup />, { wrapper: at('/setup') });
+    await screen.findByText(pseudo('Welcome to PyCaret'));
+    expect(screen.getByText(pseudo('Create the admin account and your first workspace.'))).toBeInTheDocument();
     expectNoRawLiterals();
   });
 
@@ -124,6 +127,19 @@ describe('no raw literals', () => {
     expectNoRawLiterals();
   });
 
+  it('auth gate when the server is unreachable', async () => {
+    useAuthStore.setState({
+      accessToken: null,
+      refreshToken: 'r',
+      lastRefreshError: 'network',
+      refresh: () => Promise.resolve(),
+    } as never);
+    renderPseudo(<AuthGate>child</AuthGate>, { wrapper: at('/') });
+    await screen.findByText(pseudo("Can't reach the server."));
+    expect(screen.getByRole('button', { name: pseudo('Retry') })).toBeInTheDocument();
+    expectNoRawLiterals();
+  });
+
   it('account page, including the delete dialog', async () => {
     renderPseudo(<AccountSettings />, { wrapper: at('/account') });
     await screen.findByText(pseudo('Email is not set up on this server, so these preferences have no effect yet.'));
@@ -131,8 +147,22 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: [USER.email] });
   });
 
-  it('cookie notice and legal chrome (the legal body itself stays English)', () => {
+  it('cookie notice', () => {
     renderPseudo(<CookieNotice />, { wrapper: at('/login') });
+    expect(screen.getByText(pseudo('Got it'))).toBeInTheDocument();
+    expectNoRawLiterals();
+  });
+
+  it('legal page chrome and footer (the legal body itself stays English)', () => {
+    renderPseudo(
+      <LegalPage
+        title={pseudo('Terms')}
+        sections={[{ id: 's1', title: pseudo('Section'), body: <p>{pseudo('Body')}</p> }]}
+      />,
+      { wrapper: at('/legal/terms') },
+    );
+    expect(screen.getByRole('navigation', { name: pseudo('Contents') })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: pseudo('Legal') })).toBeInTheDocument();
     expectNoRawLiterals();
   });
 });
