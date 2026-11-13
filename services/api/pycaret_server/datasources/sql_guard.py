@@ -53,6 +53,17 @@ class QueryRejectedError(DatasourceDriverError):
     """The query text is not an acceptable read-only SELECT."""
 
 
+class InvalidNameError(QueryRejectedError):
+    """A table, schema, dataset, project, host or similar name in a source's
+    config failed a server-side check (or is missing).
+
+    The message is written by this server and names only what the user typed,
+    so it is safe to show. Subclassing :class:`QueryRejectedError` lets every
+    handler that passes those through (as a 422) show it, instead of the
+    generic "see the server log" text.
+    """
+
+
 class RowCapExceededError(DatasourceDriverError):
     """A snapshot read produced more rows than the configured cap."""
 

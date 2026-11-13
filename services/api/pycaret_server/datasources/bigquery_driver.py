@@ -69,6 +69,16 @@ def _job_config(**kwargs: Any) -> Any:
     return bigquery.QueryJobConfig(**kwargs)
 
 
+def _table_reference(project: str, dataset: str, table: str) -> Any:
+    """A ``TableReference`` built from parts (no string parsing of the path).
+
+    Factored out so tests can run without the package.
+    """
+    from google.cloud import bigquery
+
+    return bigquery.TableReference(bigquery.DatasetReference(project, dataset), table)
+
+
 def _run_user_select(client: Any, sql: str) -> Any:
     """Run one user-derived SELECT on BigQuery and return its DataFrame.
 
@@ -114,8 +124,9 @@ _TABLE_CATEGORIES = ("L", "M", "N", "Pc", "Pd", "Zs")
 def _checked_project(value: Any) -> str:
     name = str(value)
     if not _PROJECT_OK.fullmatch(name):
-        raise DatasourceDriverError(
-            "The BigQuery project id may only contain lowercase letters, digits and '-'."
+        raise sql_guard.InvalidNameError(
+            f"The BigQuery project id {name[:200]!r} is not valid: use lowercase letters, "
+            "digits and '-' (optionally behind a 'domain.com:' prefix)."
         )
     return name
 
@@ -123,41 +134,56 @@ def _checked_project(value: Any) -> str:
 def _checked_dataset(value: Any) -> str:
     name = str(value)
     if not _DATASET_OK.fullmatch(name):
-        raise DatasourceDriverError(
-            "The BigQuery dataset name may only contain letters, digits and '_'."
+        raise sql_guard.InvalidNameError(
+            f"The BigQuery dataset name {name[:200]!r} is not valid: use letters, digits and '_'."
         )
     return name
 
 
 def _checked_table(value: Any) -> str:
     name = str(value)
+    # Category check first: a lone surrogate (Cs) fails it before ``encode``
+    # could raise UnicodeEncodeError.
     ok = (
         name.strip() != ""
-        and len(name.encode("utf-8")) <= 1024
         and all(
             unicodedata.category(ch).startswith(_TABLE_CATEGORIES[:3])
             or unicodedata.category(ch) in _TABLE_CATEGORIES[3:]
             for ch in name
         )
+        and len(name.encode("utf-8")) <= 1024
     )
     if not ok:
-        raise DatasourceDriverError(
-            "The BigQuery table name may only contain letters, digits, '_', '-' and spaces."
+        raise sql_guard.InvalidNameError(
+            f"The BigQuery table name {name[:200]!r} is not valid: use letters, digits, "
+            "'_', '-' and spaces (at most 1024 bytes)."
         )
     return name
 
 
-def _table_ref(config: dict[str, Any]) -> str:
+def _table_parts(config: dict[str, Any]) -> tuple[str, str, str]:
+    """Checked ``(project, dataset, table)`` of a table-mode source.
+
+    The dataset falls back to ``schema``: sources registered from a connection
+    without a default dataset stored the picked ``dataset.table`` that way.
+    """
     project_id = config.get("project_id")
-    dataset = config.get("dataset")
+    dataset = config.get("dataset") or config.get("schema")
     table = config.get("table")
-    if not (project_id and dataset and table):
-        raise DatasourceDriverError(
-            "bigquery config needs 'project_id' + 'dataset' + 'table' (or 'query')"
+    if not project_id:
+        raise sql_guard.InvalidNameError("The BigQuery connection needs a project id.")
+    if not table:
+        raise sql_guard.InvalidNameError("Pick a BigQuery table or write a query.")
+    if not dataset:
+        raise sql_guard.InvalidNameError(
+            f"The BigQuery table {str(table)[:200]!r} needs a dataset: pick it as "
+            "dataset.table, or set a default dataset on the connection."
         )
-    project = _checked_project(project_id)
-    ds = _checked_dataset(dataset)
-    tbl = _checked_table(table)
+    return _checked_project(project_id), _checked_dataset(dataset), _checked_table(table)
+
+
+def _table_ref(config: dict[str, Any]) -> str:
+    project, ds, tbl = _table_parts(config)
     return f"`{project}.{ds}.{tbl}`"
 
 
@@ -211,9 +237,31 @@ class BigQueryDriver(DatasourceDriver):
             sample_rows_from_dataframe,
         )
 
+        # Names are checked before the client is built.
+        parts = None if config.get("query") else _table_parts(config)
         client = _client(config, secret_value)
-        # Table mode and query mode take the same guarded path: dry run must
-        # report one SELECT, and every job carries maximum_bytes_billed.
+        if parts is not None:
+            table = client.get_table(_table_reference(*parts), timeout=sql_guard.query_timeout_s())
+            if getattr(table, "table_type", None) == "TABLE":
+                # A stored table: read the sample with the free tabledata.list
+                # API and take the row count from its metadata. No SQL runs, so
+                # nothing is billed and a table larger than
+                # sql_bigquery_max_bytes_billed still previews.
+                rows = client.list_rows(
+                    table, max_results=int(sample_rows), timeout=sql_guard.query_timeout_s()
+                )
+                qdf = rows.to_dataframe(create_bqstorage_client=False)
+                num_rows = getattr(table, "num_rows", None)
+                num_bytes = getattr(table, "num_bytes", None)
+                return SchemaDescription(
+                    columns=columns_from_dataframe(qdf),
+                    row_count=int(num_rows) if num_rows is not None else None,
+                    byte_count=int(num_bytes) if num_bytes is not None else None,
+                    sample_rows=sample_rows_from_dataframe(qdf),
+                )
+            # Views and external tables cannot be listed: fall through to SQL.
+        # Query mode (and views): dry run must report one SELECT, and every job
+        # carries maximum_bytes_billed.
         query = _resolve_query(config)
         qdf = _run_user_select(
             client, sql_guard.limited_select("bigquery", query, int(sample_rows))

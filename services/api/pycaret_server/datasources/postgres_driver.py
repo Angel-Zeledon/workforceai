@@ -57,7 +57,9 @@ def _quote_ident(name: str) -> str:
     embedded double-quotes since our use-case never legitimately needs
     one."""
     if '"' in name or "\x00" in name:
-        raise DatasourceDriverError(f"invalid identifier {name!r}")
+        raise sql_guard.InvalidNameError(
+            f"The name {name!r} cannot be used: it contains a double quote or a NUL byte."
+        )
     return '"' + name + '"'
 
 

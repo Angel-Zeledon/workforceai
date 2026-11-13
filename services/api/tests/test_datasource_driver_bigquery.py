@@ -25,6 +25,7 @@ from pycaret_server.datasources.bigquery_driver import (
     _resolve_query,
     _table_ref,
 )
+from pycaret_server.datasources.sql_guard import InvalidNameError
 
 
 def test_table_ref_builds_fully_qualified_name():
@@ -72,13 +73,55 @@ class _FakeTable:
         self.table_id = table_id
 
 
+class _FakeTableMeta:
+    def __init__(self, ref: str, table_type: str, num_rows: int, num_bytes: int):
+        self.ref = ref
+        self.table_type = table_type
+        self.num_rows = num_rows
+        self.num_bytes = num_bytes
+
+
+class _FakeRowIterator:
+    def __init__(self, df: pd.DataFrame):
+        self._df = df
+
+    def to_dataframe(self, **kwargs):  # noqa: ARG002
+        return self._df
+
+
 class _FakeClient:
-    def __init__(self, *, query_responses: dict[str, pd.DataFrame], datasets=None, tables=None):
+    def __init__(
+        self,
+        *,
+        query_responses: dict[str, pd.DataFrame],
+        datasets=None,
+        tables=None,
+        table_type: str = "TABLE",
+        num_rows: int = 3,
+        num_bytes: int = 50 * 2**30,
+    ):
         self._query_responses = query_responses
         self._datasets = datasets or []
         self._tables = tables or {}
+        self._table_type = table_type
+        self._num_rows = num_rows
+        self._num_bytes = num_bytes
         self.queries: list[str] = []
         self.configs: list[dict] = []
+        self.got_tables: list[str] = []
+        self.listed_rows: list[tuple[str, int]] = []
+
+    def get_table(self, ref, timeout=None):  # noqa: ARG002
+        self.got_tables.append(ref)
+        return _FakeTableMeta(ref, self._table_type, self._num_rows, self._num_bytes)
+
+    def list_rows(self, table, max_results=None, timeout=None):  # noqa: ARG002
+        self.listed_rows.append((table.ref, max_results))
+        df = pd.DataFrame()
+        for key, frame in self._query_responses.items():
+            if key in table.ref:
+                df = frame
+        return _FakeRowIterator(df.head(max_results))
 
     def query(self, sql: str, job_config=None):
         self.configs.append(dict(job_config or {}))
@@ -108,6 +151,7 @@ def fake_client(monkeypatch):
     )
     monkeypatch.setattr(bigquery_driver, "_client", lambda config, secret: client)
     monkeypatch.setattr(bigquery_driver, "_job_config", lambda **kw: kw)
+    monkeypatch.setattr(bigquery_driver, "_table_reference", lambda p, d, t: f"{p}.{d}.{t}")
     return client
 
 
@@ -125,15 +169,72 @@ def test_read_full_runs_the_resolved_query(fake_client):
     assert all(c["maximum_bytes_billed"] > 0 for c in fake_client.configs)
 
 
-def test_table_mode_introspect_is_dry_run_checked_and_capped(fake_client):
-    BigQueryDriver().introspect(
+def test_table_mode_introspect_reads_rows_without_sql(fake_client):
+    """A stored table previews through tabledata.list + table metadata: no SQL
+    job runs, so a table above sql_bigquery_max_bytes_billed (50 GiB here)
+    still previews and nothing is billed."""
+    schema = BigQueryDriver().introspect(
         config={"project_id": "proj", "dataset": "ds1", "table": "orders"},
         secret_value=None,
         sample_rows=2,
     )
+    assert fake_client.configs == [] and fake_client.queries == []
+    assert fake_client.got_tables == ["proj.ds1.orders"]
+    assert fake_client.listed_rows == [("proj.ds1.orders", 2)]
+    assert schema.row_count == 3
+    assert schema.byte_count == 50 * 2**30
+    assert len(schema.sample_rows) == 2
+    assert {c["name"] for c in schema.columns} == {"id", "name"}
+
+
+def test_view_introspect_falls_back_to_the_guarded_query_path(monkeypatch):
+    """Views and external tables cannot be read with tabledata.list."""
+    df = pd.DataFrame({"id": [1, 2, 3]})
+    client = _FakeClient(
+        query_responses={"COUNT(*)": pd.DataFrame({"c": [3]}), "orders": df},
+        table_type="VIEW",
+    )
+    monkeypatch.setattr(bigquery_driver, "_client", lambda config, secret: client)
+    monkeypatch.setattr(bigquery_driver, "_job_config", lambda **kw: kw)
+    monkeypatch.setattr(bigquery_driver, "_table_reference", lambda p, d, t: f"{p}.{d}.{t}")
+    schema = BigQueryDriver().introspect(
+        config={"project_id": "proj", "dataset": "ds1", "table": "orders"},
+        secret_value=None,
+        sample_rows=2,
+    )
+    assert client.listed_rows == []
+    assert [c.get("dry_run", False) for c in client.configs] == [True, False, True, False]
+    assert all(c["maximum_bytes_billed"] > 0 for c in client.configs)
+    assert all("_pc_src" in q for q in client.queries)
+    assert schema.row_count == 3
+
+
+def test_query_mode_introspect_never_lists_rows(fake_client):
+    BigQueryDriver().introspect(
+        config={"project_id": "proj", "query": "SELECT * FROM `proj.ds1.orders`"},
+        secret_value=None,
+        sample_rows=2,
+    )
+    assert fake_client.got_tables == [] and fake_client.listed_rows == []
     assert [c.get("dry_run", False) for c in fake_client.configs] == [True, False, True, False]
-    assert all(c["maximum_bytes_billed"] > 0 for c in fake_client.configs)
-    assert all("_pc_src" in q for q in fake_client.queries)
+
+
+def test_table_mode_dataset_falls_back_to_schema(fake_client):
+    """Sources registered from a connection without a default dataset stored
+    the picked ``dataset.table`` as schema + table."""
+    BigQueryDriver().introspect(
+        config={"project_id": "proj", "schema": "ds1", "table": "orders"},
+        secret_value=None,
+    )
+    assert fake_client.got_tables == ["proj.ds1.orders"]
+
+
+def test_missing_dataset_is_a_clear_invalid_name_error(fake_client):
+    with pytest.raises(InvalidNameError, match="needs a dataset"):
+        BigQueryDriver().introspect(
+            config={"project_id": "proj", "table": "orders"}, secret_value=None
+        )
+    assert fake_client.got_tables == []
 
 
 def test_table_mode_rejects_a_non_select_dry_run(monkeypatch):
@@ -172,6 +273,10 @@ def test_table_mode_rejects_a_non_select_dry_run(monkeypatch):
         ("table", "t\nx"),
         ("table", "   "),
         ("table", "x" * 1025),
+        ("table", "t\uff40x"),  # fullwidth backtick
+        ("table", "t\u2028x"),  # line separator
+        ("table", "t\u200bx"),  # zero-width space
+        ("table", "t\ud800"),  # lone surrogate: rejected cleanly, no UnicodeEncodeError
         ("dataset", "d`; DROP TABLE `p.d.x"),
         ("dataset", "d.x"),
         ("dataset", "d-x"),
@@ -184,7 +289,8 @@ def test_table_mode_rejects_a_non_select_dry_run(monkeypatch):
 )
 def test_table_ref_rejects_identifiers_that_could_break_out(field, value):
     cfg = {"project_id": "proj", "dataset": "ds", "table": "orders", field: value}
-    with pytest.raises(DatasourceDriverError):
+    # InvalidNameError (a QueryRejectedError) so the API shows the message.
+    with pytest.raises(InvalidNameError):
         _table_ref(cfg)
 
 
@@ -219,7 +325,7 @@ def test_introspect_shapes_schema_description(fake_client):
     )
     assert schema.row_count == 3
     assert {c["name"] for c in schema.columns} == {"id", "name"}
-    assert len(schema.sample_rows) == 3  # fake client ignores LIMIT, returns full df
+    assert len(schema.sample_rows) == 2  # list_rows honours max_results
 
 
 def test_list_tables_scoped_to_one_dataset(fake_client):
@@ -284,3 +390,15 @@ def test_client_rejects_non_json_secret():
 
     with pytest.raises(DatasourceDriverError):
         bigquery_driver._client({"project_id": "proj"}, "not-json")
+
+
+def test_table_reference_is_built_from_parts():
+    """Real-package test: the reference is built from checked parts, so a
+    domain-scoped project or a table name with spaces is not re-parsed."""
+    pytest.importorskip("google.cloud.bigquery")
+    ref = bigquery_driver._table_reference("example.com:my-project", "ds", "Ventas Año")
+    assert (ref.project, ref.dataset_id, ref.table_id) == (
+        "example.com:my-project",
+        "ds",
+        "Ventas Año",
+    )
