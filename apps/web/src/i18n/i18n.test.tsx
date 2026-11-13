@@ -116,6 +116,8 @@ describe('format helpers', () => {
     expect(formatDuration(12_340)).toBe('12.3 s');
     expect(formatDuration(245_000)).toBe('4m 05s');
     expect(formatDuration(7_620_000)).toBe('2h 07m');
+    expect(formatDuration(119_600)).toBe('2m 00s');
+    expect(formatDuration(3_599_700)).toBe('1h 00m');
     await i18n.changeLanguage('es');
     // es-419 uses a decimal point, es-ES a comma: follow whatever Intl says for the active locale.
     const dec = new Intl.NumberFormat(intlLocale()).format(1.5).charAt(1);

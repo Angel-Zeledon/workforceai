@@ -169,8 +169,10 @@ export function formatDuration(ms: number | null | undefined): string {
   if (ms < 1000) return `${formatInteger(Math.round(ms))} ms`;
   const s = ms / 1000;
   if (s < 60) return `${formatFixed(s, 1)} s`;
-  const m = Math.floor(s / 60);
-  const rem = Math.round(s - m * 60);
-  if (m < 60) return `${m}m ${String(rem).padStart(2, '0')}s`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  // Round once, then split, so 119.6 s reads "2m 00s" and never "1m 60s".
+  const total = Math.round(s);
+  const m = Math.floor(total / 60);
+  if (m < 60) return `${m}m ${String(total % 60).padStart(2, '0')}s`;
+  const mins = Math.round(s / 60);
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
 }
