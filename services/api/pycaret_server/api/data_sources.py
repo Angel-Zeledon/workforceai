@@ -725,6 +725,10 @@ def _compute_dataset_profile(
             "cardinality_pct": (unique / non_null) if non_null else 0.0,
             "is_constant": unique <= 1,
             "is_id_like": unique == n_rows and n_rows > 0,
+            # Whole numbers only (an integer column read as float because of a
+            # missing value still counts): lets privacy-sensitive consumers
+            # treat an all-distinct one as an identifier, not a measurement.
+            "integer_valued": False,
             "stats": None,
             "histogram": [],
             "top_values": [],
@@ -733,6 +737,13 @@ def _compute_dataset_profile(
 
         clean = s.dropna()
         if kind == "numeric" and not clean.empty:
+            try:
+                col_info["integer_valued"] = bool(
+                    pd.api.types.is_integer_dtype(s)
+                    or (np.isfinite(clean).all() and (clean % 1 == 0).all())
+                )
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 q1 = float(clean.quantile(0.25))
                 q3 = float(clean.quantile(0.75))

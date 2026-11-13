@@ -10,7 +10,9 @@ values, histograms, quantiles or ``min`` / ``max``: an extreme is a single
 real cell value (one person's salary, a literal account number). The
 aggregates are withheld for constant and low-cardinality columns (their mean,
 std and skew solve back to the exact values), for columns with few non-null
-rows, and for ID-like integer columns.
+rows, and for ID-like integer columns -- including an integer column that a
+missing value turned into ``float64`` (whole numbers, all non-null values
+distinct; see ``_id_like``).
 
 Output contract: the standard ``LLMAdvice`` envelope whose
 ``suggested_config_json`` is ``{"steps": [...], "algorithms": [...]}``. The
@@ -128,7 +130,9 @@ def prompt_name_map(names: list[str]) -> dict[str, str]:
     names sharing a prefix stay distinct; a tag is extended until it collides
     with no real name and no other prompt name. The result is one-to-one,
     which ``sanitize_suggestion`` relies on to map the model's answer back.
-    ``names`` must be in profile order (the same list on both sides).
+    ``names`` must be in profile order. The suggest route computes the map
+    once and hands the same dict to ``build_prompt`` and ``make_postprocess``,
+    so the prompt side and the sanitizer side cannot drift apart.
     """
     real = set(names)
     used: set[str] = set()
@@ -151,14 +155,32 @@ def _is_float_dtype(dtype: str) -> bool:
     return dtype.lower().startswith("float")
 
 
+def _id_like(c: dict, rows: Any) -> bool:
+    """Whether a column looks like an identifier.
+
+    The profile's ``is_id_like`` (one distinct value per row), plus a
+    whole-number column whose non-null values are all distinct: pandas turns
+    an integer ID column with one missing value into ``float64`` and its
+    distinct count drops below the row count, so the profile flag misses it.
+    """
+    if c.get("is_id_like"):
+        return True
+    if not c.get("integer_valued") or not isinstance(rows, int):
+        return False
+    unique = c.get("unique")
+    non_null = rows - int(c.get("missing") or 0)
+    return isinstance(unique, int) and non_null > 0 and unique == non_null
+
+
 def _may_send_stats(c: dict, rows: Any) -> bool:
     """Whether a column's mean / std / skew can go out without revealing a cell.
 
     Not for: non-numeric columns; constant or low-cardinality columns (with
     k distinct values, mean / std / skew solve back to the values; with one
     they *are* the value); columns with few non-null rows (unknown row count
-    counts as few); ID-like integer columns (identifiers). An all-distinct
-    float column is a normal continuous feature and is allowed.
+    counts as few); ID-like integer columns (identifiers), including integers
+    stored as float because of a missing value. An all-distinct float column
+    with fractional values is a normal continuous feature and is allowed.
     """
     if c.get("kind") != "numeric" or c.get("is_constant"):
         return False
@@ -170,13 +192,22 @@ def _may_send_stats(c: dict, rows: Any) -> bool:
     non_null = rows - int(c.get("missing") or 0)
     if non_null < MIN_NON_NULL_FOR_STATS:
         return False
-    return not (c.get("is_id_like") and not _is_float_dtype(str(c.get("dtype"))))
+    if not _id_like(c, rows):
+        return True
+    # An identifier: withheld unless it is a genuinely fractional float.
+    return _is_float_dtype(str(c.get("dtype"))) and not c.get("integer_valued")
 
 
-def profile_columns(profile: dict) -> list[dict[str, Any]]:
+def profile_names(profile: dict) -> list[str]:
+    """Column names in profile order -- the list ``prompt_name_map`` takes."""
+    return [str(c.get("name")) for c in profile.get("columns") or []]
+
+
+def profile_columns(profile: dict, names: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Profile columns reduced to the fields the prompt may carry."""
     all_columns = profile.get("columns") or []
-    names = prompt_name_map([str(c.get("name")) for c in all_columns])
+    if names is None:
+        names = prompt_name_map(profile_names(profile))
     rows = (profile.get("shape") or {}).get("rows")
     out: list[dict[str, Any]] = []
     for c in all_columns[:MAX_COLUMNS_IN_PROMPT]:
@@ -188,7 +219,7 @@ def profile_columns(profile: dict) -> list[dict[str, Any]]:
             "unique": c.get("unique"),
             "cardinality_pct": round(float(c.get("cardinality_pct") or 0.0), 4),
             "is_constant": bool(c.get("is_constant")),
-            "is_id_like": bool(c.get("is_id_like")),
+            "is_id_like": _id_like(c, rows),
         }
         if _may_send_stats(c, rows):
             item["stats"] = {k: _stat(c.get("stats"), k) for k in NUMERIC_STATS_IN_PROMPT}
@@ -222,17 +253,28 @@ def _model_catalogue(task: TaskType) -> list[dict[str, str]]:
     return [{"id": m.id, "name": m.name} for m in model_cards(task)]
 
 
-def build_prompt(profile: dict, *, task: str, target: str | None) -> tuple[str, str]:
-    """Serialise the profile + catalogues into ``(system, user)`` prompts."""
+def build_prompt(
+    profile: dict,
+    *,
+    task: str,
+    target: str | None,
+    names: dict[str, str] | None = None,
+) -> tuple[str, str]:
+    """Serialise the profile + catalogues into ``(system, user)`` prompts.
+
+    ``names`` is the ``prompt_name_map`` of the profile's columns; pass the
+    same dict to ``make_postprocess``. Computed here when omitted.
+    """
     shape = profile.get("shape") or {}
     all_columns = profile.get("columns") or []
-    names = prompt_name_map([str(c.get("name")) for c in all_columns])
+    if names is None:
+        names = prompt_name_map(profile_names(profile))
     payload = {
         "task": task,
         "target": names.get(target, target[:MAX_COLUMN_NAME_CHARS]) if target else None,
         "rows": shape.get("rows"),
         "columns_total": len(all_columns),
-        "columns": profile_columns(profile),
+        "columns": profile_columns(profile, names),
         "available_steps": _step_catalogue(),
         "available_algorithms": _model_catalogue(TaskType(task)),
     }
@@ -312,11 +354,14 @@ def sanitize_suggestion(
     task: str,
     column_kinds: dict[str, str],
     target: str | None,
+    names: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Validate untrusted LLM output against the real catalogues.
 
     Returns ``({"steps": [...], "algorithms": [...]}, flags)``. Steps get fresh
-    ids and ``enabled=True``. Never raises on bad input.
+    ids and ``enabled=True``. Never raises on bad input. ``names`` is the
+    prompt-name map the prompt was built with (derived from ``column_kinds``
+    order when omitted).
     """
     flags: list[str] = []
 
@@ -332,7 +377,9 @@ def sanitize_suggestion(
     # (unique) prompt name. A string that maps to more than one column is
     # ambiguous and dropped rather than guessed.
     lookup: dict[str, set[str]] = {}
-    for real, shown in prompt_name_map(list(column_kinds)).items():
+    if names is None:
+        names = prompt_name_map(list(column_kinds))
+    for real, shown in names.items():
         lookup.setdefault(real, set()).add(real)
         lookup.setdefault(shown, set()).add(real)
 
@@ -477,13 +524,21 @@ def sanitize_suggestion(
 
 
 def make_postprocess(
-    *, task: str, column_kinds: dict[str, str], target: str | None
+    *,
+    task: str,
+    column_kinds: dict[str, str],
+    target: str | None,
+    names: dict[str, str] | None = None,
 ) -> Callable[[LLMAdvice], LLMAdvice]:
     """Return the router ``postprocess`` hook for one consultation."""
 
     def _post(advice: LLMAdvice) -> LLMAdvice:
         cfg, flags = sanitize_suggestion(
-            advice.suggested_config_json, task=task, column_kinds=column_kinds, target=target
+            advice.suggested_config_json,
+            task=task,
+            column_kinds=column_kinds,
+            target=target,
+            names=names,
         )
         llm_flags = [str(f)[:120] for f in advice.risk_flags[:MAX_FLAGS]]
         return LLMAdvice(
