@@ -4127,7 +4127,7 @@
         "description": "Escala cada vector a longitud unitaria (adecuado para coseno)."
       },
       "revision": {
-        "description": "Rama, tag o commit opcional del Hub. Si está vacío, usa la versión más reciente; en cualquier caso, el commit cargado al entrenar queda fijo para las predicciones."
+        "description": "Sha completo (40 caracteres) de un commit del Hub, opcional. Si está vacío, usa la versión más reciente; en cualquier caso, el commit cargado al entrenar queda fijo para las predicciones."
       }
     },
     "svd_text_features": {

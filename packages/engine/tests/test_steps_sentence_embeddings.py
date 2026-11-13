@@ -47,11 +47,13 @@ class _FakeModel:
         device: str = "cpu",
         cache_folder: str | None = None,
         revision: str | None = None,
+        **kwargs,
     ):
         self.model_name = model_name
         self.device = device
         self.cache_folder = cache_folder
         self.revision = revision
+        self.kwargs = kwargs
         self.encode_calls: list[dict] = []
         _FakeModel.instances.append(self)
 
@@ -312,12 +314,62 @@ def test_fit_pins_the_resolved_revision_and_transform_reuses_it(fake_st, tmp_pat
     assert _FakeModel.instances[-1].revision == "fakesha"
 
 
+_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
 def test_explicit_revision_is_passed_through(fake_st, tmp_path):
-    tr = get_step("sentence_embeddings").build({"revision": "v1.0"})
+    tr = get_step("sentence_embeddings").build({"revision": _SHA})
     tr.set_params(cache_folder=str(tmp_path))
     tr.fit(TEXTS)
-    assert tr.revision_ == "v1.0"
-    assert _FakeModel.instances[0].revision == "v1.0"
+    assert tr.revision_ == _SHA
+    assert _FakeModel.instances[0].revision == _SHA
+
+
+@pytest.mark.parametrize(
+    "revision",
+    ["refs/pr/1", "main", "v1.0", "0123456789abcdef", _SHA.upper(), _SHA + "0", " " + _SHA],
+)
+def test_validation_rejects_revisions_that_are_not_a_commit_sha(fake_st, revision):
+    """Branches, tags and ``refs/pr/*`` move or are written by third parties."""
+    steps = [
+        {
+            "id": "emb",
+            "type": "sentence_embeddings",
+            "columns": ["review"],
+            "params": {"revision": revision},
+        }
+    ]
+    with pytest.raises(StepValidationError, match="40-character commit sha"):
+        simulate_schema(steps, ["review"])
+    with pytest.raises(ValueError, match="40-character commit sha"):
+        get_step("sentence_embeddings").build({"revision": revision})
+
+
+@pytest.mark.parametrize("revision", [None, "", _SHA])
+def test_validation_accepts_an_empty_revision_or_a_commit_sha(fake_st, revision):
+    step = get_step("sentence_embeddings")
+    assert step.validate_params({"revision": revision}) is None
+
+
+def test_fit_rejects_a_revision_that_is_not_a_commit_sha(fake_st, tmp_path):
+    """The transformer itself refuses a moving ref, not only the step card."""
+    tr = se.SentenceEmbeddingTransformer(revision="refs/pr/7", cache_folder=str(tmp_path))
+    with pytest.raises(ValueError, match="40-character commit sha"):
+        tr.fit(TEXTS)
+    assert _FakeModel.instances == []
+
+
+def test_models_load_safetensors_weights_only(fake_st, tmp_path, monkeypatch):
+    monkeypatch.delenv(se.ALLOW_PICKLE_WEIGHTS_ENV_VAR, raising=False)
+    se.load_sentence_model(cache_folder=tmp_path)
+    assert _FakeModel.instances[0].kwargs["model_kwargs"] == {"use_safetensors": True}
+    assert _FakeModel.instances[0].kwargs.get("trust_remote_code", False) is False
+
+
+def test_operator_can_allow_pickle_weights(fake_st, tmp_path, monkeypatch):
+    monkeypatch.setenv(se.ALLOW_PICKLE_WEIGHTS_ENV_VAR, "1")
+    se.load_sentence_model(cache_folder=tmp_path)
+    assert "model_kwargs" not in _FakeModel.instances[0].kwargs
 
 
 def test_resolve_revision_uses_hub_commit_and_falls_back_offline(monkeypatch, tmp_path):

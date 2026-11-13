@@ -4127,7 +4127,7 @@
         "description": "Scale each vector to unit length (cosine-friendly)."
       },
       "revision": {
-        "description": "Optional Hub branch, tag or commit. Empty uses the latest; either way the commit loaded at fit is pinned for predictions."
+        "description": "Optional full 40-character Hub commit sha. Empty uses the latest; either way the commit loaded at fit is pinned for predictions."
       }
     },
     "svd_text_features": {

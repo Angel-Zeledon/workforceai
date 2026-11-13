@@ -13,6 +13,15 @@ default list is :data:`DEFAULT_ALLOWED_MODELS`. Operators override it with
 ``PYCARET_TEXT_MODEL_ALLOWLIST`` (comma-separated ids or local paths;
 ``*`` allows any model, e.g. for a single-user notebook).
 
+The allowlist names repositories, so ``revision`` is restricted too: it is
+either empty (the default branch, resolved to its commit at fit) or a full
+40-character commit sha. Branches, tags and ``refs/pr/*`` refs are refused:
+they can move, and pull-request refs are written by third parties.
+
+Weights are loaded from ``safetensors`` files only, so loading a model never
+unpickles anything. An operator who needs an older model that ships only
+pickle weights sets ``PYCARET_TEXT_MODEL_ALLOW_PICKLE_WEIGHTS=1``.
+
 Model download caching and offline deployments
 ----------------------------------------------
 Weights are downloaded once into a persistent folder and reused. The folder
@@ -56,6 +65,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import threading
 import warnings
 from collections import OrderedDict
@@ -84,6 +94,12 @@ CACHE_ENV_VAR = "PYCARET_TEXT_MODEL_CACHE"
 
 #: Environment variable that overrides the model allowlist.
 ALLOWLIST_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOWLIST"
+
+#: Environment variable that lets models load pickle (``.bin``) weights.
+ALLOW_PICKLE_WEIGHTS_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOW_PICKLE_WEIGHTS"
+
+#: A full Hub commit sha: the only explicit revision accepted.
+_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 #: Seconds the Hub commit lookup at fit may take before pinning gives up.
 HUB_LOOKUP_TIMEOUT_S = 10.0
@@ -126,6 +142,25 @@ def check_model_allowed(model_name: str) -> str | None:
         f"model {model_name!r} is not in the allowed text models {list(allowed)}; "
         f"an administrator can extend the list with {ALLOWLIST_ENV_VAR}"
     )
+
+
+def check_revision_allowed(revision: Any) -> str | None:
+    """Return an error message unless ``revision`` is empty or a commit sha."""
+    if revision is None or revision == "":
+        return None
+    if not isinstance(revision, str):
+        return "parameter 'revision' must be a string"
+    if _COMMIT_SHA.fullmatch(revision) is None:
+        return (
+            f"revision {revision[:80]!r} is not allowed: use a full 40-character commit sha "
+            "(lowercase hex) or leave it empty for the latest commit; branches, tags and "
+            "refs/pr/* refs are refused"
+        )
+    return None
+
+
+def _pickle_weights_allowed() -> bool:
+    return os.environ.get(ALLOW_PICKLE_WEIGHTS_ENV_VAR, "").strip().lower() in {"1", "true", "yes"}
 
 
 def default_cache_folder() -> Path:
@@ -175,7 +210,7 @@ def load_sentence_model(
     cache_folder : path-like, optional
         Download folder; defaults to :func:`default_cache_folder`.
     revision : str, optional
-        Hub branch, tag or commit; ``None`` is the default branch.
+        Hub commit (see :func:`check_revision_allowed`); ``None`` is the default branch.
     """
     folder = Path(cache_folder) if cache_folder is not None else default_cache_folder()
     key: _ModelKey = (model_name, revision or None, device, str(folder))
@@ -190,6 +225,8 @@ def load_sentence_model(
             kwargs: dict[str, Any] = {"device": device, "cache_folder": str(folder)}
             if revision:
                 kwargs["revision"] = revision
+            if not _pickle_weights_allowed():
+                kwargs["model_kwargs"] = {"use_safetensors": True}
             model = st.SentenceTransformer(model_name, **kwargs)
             _MODEL_CACHE[key] = model
     return model
@@ -277,8 +314,8 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
     normalize : bool
         L2-normalise every vector.
     revision : str, optional
-        Hub branch, tag or commit to load. ``None`` uses the default branch;
-        either way the commit actually loaded is pinned at fit.
+        Full 40-character commit sha to load. ``None`` uses the default
+        branch; either way the commit actually loaded is pinned at fit.
     device : str
         Torch device; ``"cpu"`` by default.
     cache_folder : str, optional
@@ -342,7 +379,7 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
         return state
 
     def fit(self, X: Any, y: Any = None) -> SentenceEmbeddingTransformer:  # noqa: N803
-        error = check_model_allowed(self.model_name)
+        error = check_model_allowed(self.model_name) or check_revision_allowed(self.revision)
         if error is not None:
             raise ValueError(error)
         _import_sentence_transformers()

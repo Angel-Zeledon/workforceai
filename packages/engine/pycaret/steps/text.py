@@ -162,7 +162,7 @@ class SentenceEmbeddingsStep(TransformStep):
                 kind=ParameterKind.STRING,
                 default=None,
                 description=(
-                    "Optional Hub branch, tag or commit. Empty uses the latest; "
+                    "Optional full 40-character Hub commit sha. Empty uses the latest; "
                     "either way the commit loaded at fit is pinned for predictions."
                 ),
             ),
@@ -183,11 +183,15 @@ class SentenceEmbeddingsStep(TransformStep):
 
     @classmethod
     def validate_params(cls, params: dict[str, Any]) -> str | None:
-        from pycaret.steps._sentence_embeddings import DEFAULT_MODEL, check_model_allowed
+        from pycaret.steps._sentence_embeddings import (
+            DEFAULT_MODEL,
+            check_model_allowed,
+            check_revision_allowed,
+        )
 
-        revision = params.get("revision")
-        if revision is not None and not isinstance(revision, str):
-            return "parameter 'revision' must be a string"
+        error = check_revision_allowed(params.get("revision"))
+        if error is not None:
+            return error
         return check_model_allowed(str(params.get("model_name") or DEFAULT_MODEL))
 
     @classmethod
