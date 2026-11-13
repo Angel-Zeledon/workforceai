@@ -86,7 +86,7 @@ describe('no raw literals', () => {
     act(() => openPalette());
     expect(screen.getByText(pseudo('Workspace dashboard'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['⌘K'] });
-    await userEvent.type(screen.getByRole('textbox'), 'zzzzqqq');
+    await userEvent.type(screen.getByRole('combobox'), 'zzzzqqq');
     expect(screen.getByText(pseudo('No matches.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['⌘K'] });
   });
@@ -162,6 +162,6 @@ describe('Spanish', () => {
     expect(await screen.findByText('Explicador de ejecuciones')).toBeInTheDocument();
     act(() => openPalette());
     expect(screen.getByText('Panel de deriva')).toBeInTheDocument();
-    expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', 'Ir a…  (prueba “deriva” o “comparar”)');
+    expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Ir a…  (prueba “deriva” o “comparar”)');
   });
 });

@@ -99,6 +99,11 @@
     "label": "More info"
   },
   "commandPalette": {
+    "label": "Command palette",
+    "inputAria": "Search pages and commands",
+    "resultsLabel": "Results",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results",
     "placeholder": "Jump to…  (try “drift” or “compare”)",
     "noMatches": "No matches.",
     "upDownSr": "up/down",
@@ -157,5 +162,6 @@
       "reviewDeployment": "Deployment reviewer",
       "analyzeDrift": "Drift analyst"
     }
-  }
+  },
+  "skipToContent": "Skip to content"
 }

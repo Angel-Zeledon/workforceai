@@ -99,6 +99,11 @@
     "label": "Más información"
   },
   "commandPalette": {
+    "label": "Paleta de comandos",
+    "inputAria": "Buscar páginas y comandos",
+    "resultsLabel": "Resultados",
+    "resultCount_one": "{{count}} resultado",
+    "resultCount_other": "{{count}} resultados",
     "placeholder": "Ir a…  (prueba “deriva” o “comparar”)",
     "noMatches": "Sin resultados.",
     "upDownSr": "arriba/abajo",
@@ -157,5 +162,6 @@
       "reviewDeployment": "Revisor de despliegues",
       "analyzeDrift": "Analista de deriva"
     }
-  }
+  },
+  "skipToContent": "Saltar al contenido"
 }
