@@ -102,3 +102,15 @@ def test_fixed_params_are_not_searched_and_grid_is_capped():
         )
     with pytest.raises(ValueError, match="search_algorithm"):
         exp.tune_model(created.pipeline, search_algorithm="bayes", verbose=False)
+
+
+def test_max_grid_size_default_has_one_source():
+    import inspect
+
+    from pycaret.core.supervised import DEFAULT_MAX_GRID_SIZE, SupervisedExperiment
+
+    for fn in (
+        SupervisedExperiment.tune_model,
+        SupervisedExperiment._tune_model_supervised_native,
+    ):
+        assert inspect.signature(fn).parameters["max_grid_size"].default == DEFAULT_MAX_GRID_SIZE

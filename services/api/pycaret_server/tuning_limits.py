@@ -1,14 +1,19 @@
 """Single home for the per-algorithm tuning limits and defaults.
 
-The web client mirrors these in ``apps/web/src/components/AlgorithmTuning.tsx``.
+The web client reads them from ``GET /describe/models/{id}``
+(``tuning_limits``, see :func:`tuning_limits`); it keeps no copy.
 """
 
 from __future__ import annotations
 
 import importlib.util
+from typing import Any
+
+from pycaret.core.supervised import DEFAULT_MAX_GRID_SIZE
 
 #: Grid search is refused above this many combinations (422, not a silent cap).
-MAX_GRID_COMBINATIONS = 500
+#: The engine's own default, so the two can never disagree.
+MAX_GRID_COMBINATIONS = DEFAULT_MAX_GRID_SIZE
 DEFAULT_TUNING_ITER = 10
 DEFAULT_TUNING_FOLDS = 5
 MIN_TUNING_ITER, MAX_TUNING_ITER = 1, 200
@@ -30,3 +35,26 @@ OPTUNA_MISSING = (
 def optuna_available() -> bool:
     """Whether this process can run Bayesian (optuna) tuning."""
     return importlib.util.find_spec("optuna") is not None
+
+
+def tuning_limits() -> dict[str, Any]:
+    """The limits and defaults the UI needs to render the tuning controls."""
+    return {
+        "max_grid_combinations": MAX_GRID_COMBINATIONS,
+        "n_iter": {"default": DEFAULT_TUNING_ITER, "min": MIN_TUNING_ITER, "max": MAX_TUNING_ITER},
+        "folds": {
+            "default": DEFAULT_TUNING_FOLDS,
+            "min": MIN_TUNING_FOLDS,
+            "max": MAX_TUNING_FOLDS,
+        },
+        "n_trials": {
+            "default": DEFAULT_TUNING_TRIALS,
+            "min": MIN_TUNING_TRIALS,
+            "max": MAX_TUNING_TRIALS,
+        },
+        "timeout_s": {
+            "default": DEFAULT_TUNING_TIMEOUT_S,
+            "min": MIN_TUNING_TIMEOUT_S,
+            "max": MAX_TUNING_TIMEOUT_S,
+        },
+    }

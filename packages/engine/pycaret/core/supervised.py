@@ -31,6 +31,11 @@ if TYPE_CHECKING:
 
     import pandas as pd
 
+#: Grid search refuses a space with more combinations than this unless the
+#: caller passes another ``max_grid_size``. The control plane reuses it as its
+#: own limit (``pycaret_server.tuning_limits.MAX_GRID_COMBINATIONS``).
+DEFAULT_MAX_GRID_SIZE = 500
+
 
 class _LogUniformInt:
     """Integer log-uniform sampler with the ``rvs`` interface sklearn expects."""
@@ -467,7 +472,7 @@ class SupervisedExperiment(Experiment):
         verbose: bool = False,
         search_algorithm: str = "random",
         fixed_params: Iterable[str] | None = None,
-        max_grid_size: int = 500,  # keep in sync with pycaret_server.tuning_limits
+        max_grid_size: int = DEFAULT_MAX_GRID_SIZE,
         timeout: float | None = None,
     ) -> TuneResult:
         """Hyperparameter search via ``RandomizedSearchCV`` or ``GridSearchCV``.
@@ -513,7 +518,7 @@ class SupervisedExperiment(Experiment):
         fixed_params : iterable of str, optional
             Parameter names held at the estimator's current value: they are
             removed from the search space.
-        max_grid_size : int, default=500
+        max_grid_size : int, default=DEFAULT_MAX_GRID_SIZE (500)
             Grid search refuses a space with more combinations than this.
         timeout : float, optional
             ``"optuna"`` only: stop starting new trials after this many
@@ -574,7 +579,7 @@ class SupervisedExperiment(Experiment):
         verbose: bool,
         search_algorithm: str = "random",
         fixed_params: frozenset[str] = frozenset(),
-        max_grid_size: int = 500,
+        max_grid_size: int = DEFAULT_MAX_GRID_SIZE,
         timeout: float | None = None,
     ) -> TuneResult:
         from copy import deepcopy

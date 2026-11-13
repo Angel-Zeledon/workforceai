@@ -1,20 +1,9 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ModelSelectionEntry, TuningConfig, TuningMethod } from '@/api/types';
+import type { ModelSelectionEntry, TuningConfig, TuningLimits, TuningMethod } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { formatInteger } from '@/i18n/format';
-
-/** Mirrors services/api/pycaret_server/tuning_limits.py. */
-export const DEFAULT_TUNING_ITER = 10;
-export const DEFAULT_TUNING_FOLDS = 5;
-export const TUNING_ITER_RANGE = { min: 1, max: 200 } as const;
-export const TUNING_FOLDS_RANGE = { min: 2, max: 10 } as const;
-export const MAX_GRID_COMBINATIONS = 500;
-export const DEFAULT_TUNING_TRIALS = 20;
-export const TUNING_TRIALS_RANGE = { min: 1, max: 200 } as const;
-export const DEFAULT_TUNING_TIMEOUT_S = 600;
-export const TUNING_TIMEOUT_RANGE = { min: 10, max: 3600 } as const;
 
 const inputCls =
   'w-16 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -27,6 +16,8 @@ export interface AlgorithmTuningProps {
   disabledReason: string | null;
   /** Whether the server can run Bayesian (optuna) search. */
   bayesianAvailable?: boolean;
+  /** Server limits and defaults (from the model card); controls stay disabled until known. */
+  limits?: TuningLimits;
 }
 
 function clampInt(text: string, low: number, high: number, fallback: number): number {
@@ -80,6 +71,7 @@ export function AlgorithmTuning({
   onChange,
   disabledReason,
   bayesianAvailable = false,
+  limits,
 }: AlgorithmTuningProps) {
   const { t } = useTranslation('experiments');
   const itersId = useId();
@@ -88,8 +80,10 @@ export function AlgorithmTuning({
   const timeoutId = useId();
   const tuning = entry.tuning;
   const disabled = disabledReason !== null;
+  // Until the model card (and its limits) has loaded, the row is shown but inert.
+  const inert = disabled || !limits;
   const method: TuningMethod = disabled ? 'none' : (tuning?.method ?? 'none');
-  const bayesianDisabled = disabled || !bayesianAvailable;
+  const bayesianDisabled = inert || !bayesianAvailable;
 
   const update = (next: TuningConfig) => {
     if (next.method === 'none') {
@@ -98,18 +92,20 @@ export function AlgorithmTuning({
       onChange({ ...entry, tuning: next });
     }
   };
-  const setMethod = (m: TuningMethod) =>
+  const setMethod = (m: TuningMethod) => {
+    if (!limits) return;
     update({
       method: m,
-      folds: tuning?.folds ?? DEFAULT_TUNING_FOLDS,
-      ...(m === 'random' ? { n_iter: tuning?.n_iter ?? DEFAULT_TUNING_ITER } : {}),
+      folds: tuning?.folds ?? limits.folds.default,
+      ...(m === 'random' ? { n_iter: tuning?.n_iter ?? limits.n_iter.default } : {}),
       ...(m === 'optuna'
         ? {
-            n_trials: tuning?.n_trials ?? DEFAULT_TUNING_TRIALS,
-            timeout: tuning?.timeout ?? DEFAULT_TUNING_TIMEOUT_S,
+            n_trials: tuning?.n_trials ?? limits.n_trials.default,
+            timeout: tuning?.timeout ?? limits.timeout_s.default,
           }
         : {}),
     });
+  };
 
   return (
     <div
@@ -118,9 +114,11 @@ export function AlgorithmTuning({
     >
       <span className="flex items-center gap-1.5 font-medium text-ink-700 dark:text-ink-200">
         {t('algorithms.tuning.label')}
-        <InfoTooltip label={t('algorithms.tuning.aboutAria', { name })}>
-          {t('algorithms.tuning.about', { max: formatInteger(MAX_GRID_COMBINATIONS) })}
-        </InfoTooltip>
+        {limits && (
+          <InfoTooltip label={t('algorithms.tuning.aboutAria', { name })}>
+            {t('algorithms.tuning.about', { max: formatInteger(limits.max_grid_combinations) })}
+          </InfoTooltip>
+        )}
       </span>
       <SegmentedControl
         aria-label={t('algorithms.tuning.methodAria', { name })}
@@ -128,9 +126,9 @@ export function AlgorithmTuning({
         value={method}
         onChange={setMethod}
         options={[
-          { value: 'none', label: t('algorithms.tuning.none'), disabled },
-          { value: 'random', label: t('algorithms.tuning.random'), disabled, title: disabledReason ?? undefined },
-          { value: 'grid', label: t('algorithms.tuning.grid'), disabled, title: disabledReason ?? undefined },
+          { value: 'none', label: t('algorithms.tuning.none'), disabled: inert },
+          { value: 'random', label: t('algorithms.tuning.random'), disabled: inert, title: disabledReason ?? undefined },
+          { value: 'grid', label: t('algorithms.tuning.grid'), disabled: inert, title: disabledReason ?? undefined },
           {
             value: 'optuna',
             label: t('algorithms.tuning.bayesian'),
@@ -140,65 +138,65 @@ export function AlgorithmTuning({
           },
         ]}
       />
-      {method === 'random' && (
+      {limits && method === 'random' && (
         <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500">
           {t('algorithms.tuning.iterations')}
           <IntBox
             id={itersId}
-            value={tuning?.n_iter ?? DEFAULT_TUNING_ITER}
-            low={TUNING_ITER_RANGE.min}
-            high={TUNING_ITER_RANGE.max}
+            value={tuning?.n_iter ?? limits.n_iter.default}
+            low={limits.n_iter.min}
+            high={limits.n_iter.max}
             onCommit={(n) => update({ ...tuning, method, n_iter: n })}
           />
         </label>
       )}
-      {method === 'optuna' && (
+      {limits && method === 'optuna' && (
         <span className="flex items-center gap-1.5 text-ink-500">
           <label htmlFor={trialsId}>{t('algorithms.tuning.trials')}</label>
           <IntBox
             id={trialsId}
-            value={tuning?.n_trials ?? DEFAULT_TUNING_TRIALS}
-            low={TUNING_TRIALS_RANGE.min}
-            high={TUNING_TRIALS_RANGE.max}
+            value={tuning?.n_trials ?? limits.n_trials.default}
+            low={limits.n_trials.min}
+            high={limits.n_trials.max}
             onCommit={(n) => update({ ...tuning, method, n_trials: n })}
           />
           <InfoTooltip label={t('algorithms.tuning.trialsAboutAria')}>
             {t('algorithms.tuning.trialsAbout', {
-              min: formatInteger(TUNING_TRIALS_RANGE.min),
-              max: formatInteger(TUNING_TRIALS_RANGE.max),
-              default: formatInteger(DEFAULT_TUNING_TRIALS),
+              min: formatInteger(limits.n_trials.min),
+              max: formatInteger(limits.n_trials.max),
+              default: formatInteger(limits.n_trials.default),
             })}
           </InfoTooltip>
         </span>
       )}
-      {method === 'optuna' && (
+      {limits && method === 'optuna' && (
         <span className="flex items-center gap-1.5 text-ink-500">
           <label htmlFor={timeoutId}>{t('algorithms.tuning.timeout')}</label>
           <IntBox
             id={timeoutId}
             wide
-            value={tuning?.timeout ?? DEFAULT_TUNING_TIMEOUT_S}
-            low={TUNING_TIMEOUT_RANGE.min}
-            high={TUNING_TIMEOUT_RANGE.max}
+            value={tuning?.timeout ?? limits.timeout_s.default}
+            low={limits.timeout_s.min}
+            high={limits.timeout_s.max}
             onCommit={(n) => update({ ...tuning, method, timeout: n })}
           />
           <InfoTooltip label={t('algorithms.tuning.timeoutAboutAria')}>
             {t('algorithms.tuning.timeoutAbout', {
-              min: formatInteger(TUNING_TIMEOUT_RANGE.min),
-              max: formatInteger(TUNING_TIMEOUT_RANGE.max),
-              default: formatInteger(DEFAULT_TUNING_TIMEOUT_S),
+              min: formatInteger(limits.timeout_s.min),
+              max: formatInteger(limits.timeout_s.max),
+              default: formatInteger(limits.timeout_s.default),
             })}
           </InfoTooltip>
         </span>
       )}
-      {method !== 'none' && (
+      {limits && method !== 'none' && (
         <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500">
           {t('algorithms.tuning.folds')}
           <IntBox
             id={foldsId}
-            value={tuning?.folds ?? DEFAULT_TUNING_FOLDS}
-            low={TUNING_FOLDS_RANGE.min}
-            high={TUNING_FOLDS_RANGE.max}
+            value={tuning?.folds ?? limits.folds.default}
+            low={limits.folds.min}
+            high={limits.folds.max}
             onCommit={(n) => update({ ...tuning, method, folds: n })}
           />
         </label>
