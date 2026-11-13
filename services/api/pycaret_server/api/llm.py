@@ -48,6 +48,7 @@ from pycaret_server.db import (
     Deployment,
     DriftReport,
     Event,
+    Experiment,
     LLMConsultation,
     LLMProviderSetting,
     Pipeline,
@@ -514,6 +515,20 @@ def debug_run(
     return _serialise_consultation(row)
 
 
+def _readable_origin_run(
+    db: Session, user: User, pipeline: Pipeline
+) -> tuple[Run | None, Experiment | None]:
+    """The pipeline's origin run and experiment, checked for project ``viewer``.
+
+    ``(None, None)`` when the pipeline has no origin run (or it was deleted):
+    the prompt then holds workspace-level data only.
+    """
+    if not pipeline.origin_run_id or db.get(Run, pipeline.origin_run_id) is None:
+        return None, None
+    run, exp, _proj = require_run_role(db, user, pipeline.origin_run_id, "viewer")
+    return run, exp
+
+
 @router.post(
     "/llm/review-deployment",
     response_model=LLMConsultationRead,
@@ -535,7 +550,10 @@ def review_deployment(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
     _require_access(user, db, pipeline.workspace_id)
 
-    origin_run = db.get(Run, pipeline.origin_run_id) if pipeline.origin_run_id else None
+    # The prompt carries the origin run's snapshot and leaderboard: the
+    # caller must be able to read that run's project, and the consultation
+    # is stamped with it so the project filters on the read routes apply.
+    origin_run, origin_exp = _readable_origin_run(db, user, pipeline)
     pipeline_payload = {
         "id": pipeline.id,
         "name": pipeline.name,
@@ -562,7 +580,9 @@ def review_deployment(
         system=system,
         user=user_prompt,
         output_schema=deployment_risk_review.OUTPUT_SCHEMA,
-        run_id=pipeline.origin_run_id,
+        project_id=origin_exp.project_id if origin_exp else None,
+        experiment_id=origin_exp.id if origin_exp else None,
+        run_id=origin_run.id if origin_run else None,
     )
     try:
         _advice, row = get_router().consult(db, ctx)
@@ -598,6 +618,9 @@ def analyze_drift(
     _require_access(user, db, dep.workspace_id)
 
     pipeline = db.get(Pipeline, dep.pipeline_id) if dep.pipeline_id else None
+    origin_run, origin_exp = (
+        _readable_origin_run(db, user, pipeline) if pipeline is not None else (None, None)
+    )
 
     report_payload = {
         "id": report.id,
@@ -652,6 +675,9 @@ def analyze_drift(
         system=system,
         user=user_prompt,
         output_schema=drift_analysis.OUTPUT_SCHEMA,
+        project_id=origin_exp.project_id if origin_exp else None,
+        experiment_id=origin_exp.id if origin_exp else None,
+        run_id=origin_run.id if origin_run else None,
     )
     try:
         _advice, row = get_router().consult(db, ctx)

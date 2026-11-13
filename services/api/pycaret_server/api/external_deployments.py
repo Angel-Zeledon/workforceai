@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.project_access import require_trial_role
+from pycaret_server.api.project_access import require_trial_role, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -162,11 +162,16 @@ def _serialise(
     return out
 
 
-def _get_for_user(db: Session, user: Any, ext_id: str) -> ExternalDeployment:
+def _get_for_user(
+    db: Session, user: Any, ext_id: str, *, write: bool = False
+) -> ExternalDeployment:
     ext = db.get(ExternalDeployment, ext_id)
     if ext is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "external deployment not found")
-    _require_access(user, db, ext.workspace_id)
+    if write:
+        require_workspace_writer(user, db, ext.workspace_id)
+    else:
+        _require_access(user, db, ext.workspace_id)
     return ext
 
 
@@ -202,7 +207,7 @@ def create_external_deployment(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Register an externally hosted model and issue its ingestion key (once)."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     if payload.platform not in PLATFORMS:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -281,7 +286,7 @@ def delete_external_deployment(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     """Delete the registration, its hidden deployment and every ingested log."""
-    ext = _get_for_user(db, user, external_id)
+    ext = _get_for_user(db, user, external_id, write=True)
     dep = db.get(Deployment, ext.deployment_id)
     db.delete(ext)
     if dep is not None:
@@ -297,7 +302,7 @@ def rotate_key(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Issue a new key; the previous one stops working immediately."""
-    ext = _get_for_user(db, user, external_id)
+    ext = _get_for_user(db, user, external_id, write=True)
     plaintext, prefix, key_hash = _mint_key()
     ext.key_hash = key_hash
     ext.key_prefix = prefix
@@ -314,7 +319,7 @@ def revoke_key(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     """Revoke the key. Ingestion returns 401 until a new key is rotated in."""
-    ext = _get_for_user(db, user, external_id)
+    ext = _get_for_user(db, user, external_id, write=True)
     ext.key_hash = None
     ext.key_revoked_at = datetime.now(UTC)
     db.commit()

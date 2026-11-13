@@ -29,11 +29,43 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import ApprovalWorkflow, get_db
+from pycaret_server.db import (
+    ApprovalWorkflow,
+    RegisteredModel,
+    RegisteredModelVersion,
+    Workspace,
+    get_db,
+)
 
 router = APIRouter(tags=["governance"])
+
+PROMOTE_ACTION = ("registered_model_version", "promote_to_production")
+
+
+def min_production_approvals(db: Session, workspace_id: str) -> int:
+    """Signatures a promotion to production needs at least in this workspace.
+
+    Read from ``Workspace.config["min_production_approvals"]`` (default 1),
+    so a requester cannot lower the bar by asking for fewer approvals.
+    """
+    ws = db.get(Workspace, workspace_id)
+    raw = (ws.config or {}).get("min_production_approvals") if ws is not None else None
+    try:
+        return max(1, int(raw or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def promotion_target(db: Session, workspace_id: str, version_id: str | None):
+    """The version a promotion targets, only when it lives in ``workspace_id``."""
+    v = db.get(RegisteredModelVersion, version_id) if version_id else None
+    m = db.get(RegisteredModel, v.registered_model_id) if v is not None else None
+    if v is None or m is None or m.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
+    return v, m
 
 
 def _serialise(w: ApprovalWorkflow) -> dict:
@@ -83,7 +115,7 @@ def open_approval(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{target_kind, target_id?, action, required_approvals?, request_payload?}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     target_kind = payload.get("target_kind")
     action = payload.get("action")
     if not target_kind or not action:
@@ -91,13 +123,17 @@ def open_approval(
             status.HTTP_400_BAD_REQUEST,
             "target_kind + action required",
         )
+    required = int(payload.get("required_approvals") or 1)
+    if (str(target_kind), str(action)) == PROMOTE_ACTION:
+        promotion_target(db, workspace_id, payload.get("target_id"))
+        required = max(required, min_production_approvals(db, workspace_id))
     w = ApprovalWorkflow(
         workspace_id=workspace_id,
         target_kind=str(target_kind),
         target_id=payload.get("target_id"),
         action=str(action),
         status="pending",
-        required_approvals=int(payload.get("required_approvals") or 1),
+        required_approvals=required,
         approvals=[],
         request_payload=payload.get("request_payload"),
         requested_by=user.id,
@@ -112,7 +148,8 @@ def _approval_access(approval_id: str, user, db: Session) -> ApprovalWorkflow:
     w = db.get(ApprovalWorkflow, approval_id)
     if w is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "approval not found")
-    _require_access(user, db, w.workspace_id)
+    # Signing, rejecting and executing are writes: read-only roles only list.
+    require_workspace_writer(user, db, w.workspace_id)
     return w
 
 
@@ -221,15 +258,10 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
     "raise on failure, return on success" — the wrapping endpoint
     converts exceptions to HTTP errors.
     """
-    from pycaret_server.db import RegisteredModel, RegisteredModelVersion
-
-    if w.target_kind == "registered_model_version" and w.action == "promote_to_production":
-        v = db.get(RegisteredModelVersion, w.target_id) if w.target_id else None
-        if v is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
-        m = db.get(RegisteredModel, v.registered_model_id)
-        if m is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "target model not found")
+    if (w.target_kind, w.action) == PROMOTE_ACTION:
+        # The target must belong to the approval's workspace, or a request
+        # opened elsewhere could promote another tenant's version.
+        v, m = promotion_target(db, w.workspace_id, w.target_id)
         # Archive any current production version, then flip.
         others = db.scalars(
             select(RegisteredModelVersion).where(

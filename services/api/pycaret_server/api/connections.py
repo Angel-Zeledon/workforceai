@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.data_sources import invalidate_profile_cache
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
@@ -249,7 +250,7 @@ def create_secret(
     The plaintext value is encrypted at rest via Fernet (same key as
     LLM provider settings); the response never echoes the plaintext.
     """
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     value = payload.get("value")
     if not name or not isinstance(name, str):
@@ -280,7 +281,7 @@ def delete_secret(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     s = db.get(Secret, secret_id)
     if s is None or s.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "secret not found")
@@ -334,7 +335,7 @@ def create_connection(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{name, kind, config, secret_id?}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
@@ -537,7 +538,7 @@ def delete_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")

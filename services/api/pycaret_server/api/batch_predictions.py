@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import batch_predictions as svc
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
@@ -111,7 +112,7 @@ async def create_batch_job(
     output untouched). Poll ``GET /batch-jobs/{id}``.
     """
     d = _get_deployment(db, deployment_ref)
-    _require_access(user, db, d.workspace_id)
+    require_workspace_writer(user, db, d.workspace_id)
     if d.status != "active":
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"

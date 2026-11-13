@@ -29,6 +29,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.governance import min_production_approvals
+from pycaret_server.api.project_access import (
+    is_workspace_admin,
+    require_workspace_writer,
+)
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
@@ -86,6 +91,25 @@ def _model_access(model_id: str, user, db: Session) -> RegisteredModel:
     return m
 
 
+def _model_write(model_id: str, user, db: Session) -> RegisteredModel:
+    """Like ``_model_access`` but refuses read-only workspace roles."""
+    m = db.get(RegisteredModel, model_id)
+    if m is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
+    require_workspace_writer(user, db, m.workspace_id)
+    return m
+
+
+def _require_direct_promoter(user, db: Session, workspace_id: str) -> None:
+    """Moving a version into production without an approval: admins only."""
+    if not is_workspace_admin(db, user, workspace_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "only a workspace admin can move a version to production directly; "
+            "request a promotion instead",
+        )
+
+
 # ─────────────────────────────────────────────── list / create / get
 
 
@@ -115,7 +139,7 @@ def create_model(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{name, description?, project_id?, tags?}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     if not name or not isinstance(name, str):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
@@ -168,7 +192,7 @@ def delete_model(
 ) -> None:
     """Delete a registered model. Refuses if any version is in
     ``production`` status — un-promote first."""
-    m = _model_access(model_id, user, db)
+    m = _model_write(model_id, user, db)
     has_prod = db.scalar(
         select(RegisteredModelVersion).where(
             RegisteredModelVersion.registered_model_id == model_id,
@@ -223,15 +247,19 @@ def set_version_status(
 ) -> dict:
     """Flip a version's status (``staging`` → ``production`` → ``archived``).
 
-    Body: ``{status, set_current?}``.
+    Body: ``{status, set_current?}``. A move to ``production`` (or
+    ``set_current``) bypasses the approval workflow, so it is reserved to
+    workspace admins; other members use ``request-promotion``.
     """
-    m = _model_access(model_id, user, db)
+    m = _model_write(model_id, user, db)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
     new_status = payload.get("status")
     if new_status not in ("staging", "production", "archived"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid status")
+    if new_status == "production" or payload.get("set_current"):
+        _require_direct_promoter(user, db, m.workspace_id)
     # Only one production version per model at a time — archive any
     # existing prod version when a new one moves in.
     if new_status == "production":
@@ -279,7 +307,7 @@ def request_promotion(
     """
     from pycaret_server.db import ApprovalWorkflow
 
-    m = _model_access(model_id, user, db)
+    m = _model_write(model_id, user, db)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
@@ -289,7 +317,11 @@ def request_promotion(
             "version is already in production — nothing to approve",
         )
 
-    required = int((payload or {}).get("required_approvals") or 1)
+    # The workspace sets the floor; the requester may only ask for more.
+    required = max(
+        int((payload or {}).get("required_approvals") or 1),
+        min_production_approvals(db, m.workspace_id),
+    )
     comment = (payload or {}).get("comment")
 
     # Auto-sign the requester as approval #1.
@@ -342,9 +374,11 @@ def rollback_to_version(
     """Flip the parent model's ``current_version_id`` back to this version.
 
     No retraining; no new bytes. The version becomes ``production`` and
-    any prior production version is moved to ``archived``.
+    any prior production version is moved to ``archived``. Like a direct
+    promotion it skips the approval workflow, so it needs a workspace admin.
     """
-    m = _model_access(model_id, user, db)
+    m = _model_write(model_id, user, db)
+    _require_direct_promoter(user, db, m.workspace_id)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")

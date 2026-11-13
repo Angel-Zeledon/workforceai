@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.project_access import require_project_role
+from pycaret_server.api.project_access import require_project_role, require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import GitRepository, Project, get_db
@@ -92,7 +92,7 @@ def create_repo(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{provider, url, project_id?, default_branch?, path_prefix?, secret_id?}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     provider = payload.get("provider")
     url = payload.get("url")
     if not provider or not url:
@@ -135,7 +135,7 @@ def patch_repo(
 ) -> dict:
     """Body: any subset of ``{enabled, auto_publish, default_branch,
     path_prefix, project_id, secret_id}``. Returns the updated repo."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
@@ -166,7 +166,7 @@ def delete_repo(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")

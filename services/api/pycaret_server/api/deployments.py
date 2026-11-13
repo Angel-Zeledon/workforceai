@@ -10,7 +10,8 @@ Three concerns in one router because they're tightly coupled:
    Pipeline. Auth mode, status, basic metrics all live on the row.
 
 3. **Serving** — ``POST /api/v1/deployments/{slug}/predict`` dispatches by
-   slug through `DeploymentRegistry`. Auth is workspace-scoped for v1.
+   slug through `DeploymentRegistry`. Who may call it depends on the
+   deployment's ``auth_mode`` (see ``_authorise_prediction``).
 
 Route surface (all under ``/api/v1``):
 
@@ -27,19 +28,26 @@ Route surface (all under ``/api/v1``):
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.project_access import require_run_role
+from pycaret_server.api.project_access import (
+    is_workspace_admin,
+    require_run_role,
+    require_workspace_writer,
+)
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings
 from pycaret_server.db import (
+    ApiKey,
     Artifact,
     Deployment,
     Pipeline,
@@ -52,6 +60,7 @@ from pycaret_server.db import (
     get_db,
 )
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
+from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
 
 # Cap on input/output rows persisted per PredictionLog row. Total prediction
@@ -62,6 +71,24 @@ _MAX_LOG_ROWS = 50
 router = APIRouter(tags=["deployments"])
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
+
+AUTH_MODES = ("workspace", "api-key", "public")
+
+
+def _validated_auth_mode(db: Session, user: User, workspace_id: str, payload: dict) -> str:
+    """The requested ``auth_mode``; ``public`` is a workspace-admin opt-in."""
+    auth_mode = payload.get("auth_mode", "workspace")
+    if auth_mode not in AUTH_MODES:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "auth_mode must be one of workspace | api-key | public",
+        )
+    if auth_mode == "public" and not is_workspace_admin(db, user, workspace_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "only a workspace admin can make a deployment public",
+        )
+    return auth_mode
 
 
 # ---------------------------------------------------------------- serialise
@@ -331,7 +358,7 @@ def delete_pipeline(
     p = db.get(Pipeline, pipeline_id)
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
-    _require_access(user, db, p.workspace_id)
+    require_workspace_writer(user, db, p.workspace_id)
     # RESTRICT on deployments.pipeline_id means the DB will refuse this delete
     # if any deployment still references it; surface that as a 409.
     if db.scalar(select(Deployment).where(Deployment.pipeline_id == pipeline_id)):
@@ -363,7 +390,7 @@ def create_deployment(
     p = db.get(Pipeline, pipeline_id)
     if p is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
-    _require_access(user, db, p.workspace_id)
+    require_workspace_writer(user, db, p.workspace_id)
 
     slug = payload.get("endpoint_slug")
     if not slug or not _SLUG_RE.match(slug):
@@ -371,12 +398,7 @@ def create_deployment(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
-    auth_mode = payload.get("auth_mode", "workspace")
-    if auth_mode not in ("workspace", "api-key", "public"):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "auth_mode must be one of workspace | api-key | public",
-        )
+    auth_mode = _validated_auth_mode(db, user, p.workspace_id, payload)
 
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
         raise HTTPException(status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use")
@@ -440,7 +462,7 @@ def create_deployment_from_version(
     m = db.get(RegisteredModel, model_id)
     if m is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
-    _require_access(user, db, m.workspace_id)
+    require_workspace_writer(user, db, m.workspace_id)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
@@ -450,12 +472,7 @@ def create_deployment_from_version(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
-    auth_mode = payload.get("auth_mode", "workspace")
-    if auth_mode not in ("workspace", "api-key", "public"):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "auth_mode must be one of workspace | api-key | public",
-        )
+    auth_mode = _validated_auth_mode(db, user, m.workspace_id, payload)
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
         raise HTTPException(status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use")
 
@@ -553,7 +570,7 @@ def delete_deployment(
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
     d = _get_internal_deployment(db, deployment_id)
-    _require_access(user, db, d.workspace_id)
+    require_workspace_writer(user, db, d.workspace_id)
     get_registry().evict(d.endpoint_slug)
     db.delete(d)
     db.commit()
@@ -578,7 +595,7 @@ def rollback_deployment(
     new artifact.
     """
     d = _get_internal_deployment(db, deployment_id)
-    _require_access(user, db, d.workspace_id)
+    require_workspace_writer(user, db, d.workspace_id)
 
     target_id = (payload or {}).get("pipeline_id")
     if not target_id:
@@ -619,12 +636,72 @@ def rollback_deployment(
 # --------------------------------------------------------- SERVE (by slug)
 
 
+def _is_member(db: Session, user: User, workspace_id: str) -> bool:
+    if user.is_superuser:
+        return True
+    try:
+        _require_access(user, db, workspace_id)
+    except HTTPException:
+        return False
+    return True
+
+
+def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) -> bool:
+    """True when the caller used an API key bound to another workspace.
+
+    A bearer JWT wins over a key in ``get_current_user``, so the key only
+    authenticated the request when no ``Authorization`` header was sent. A
+    key without a workspace binding is a personal key: its owner's
+    membership (checked separately) is what counts.
+    """
+    raw = request.headers.get("x-pycaret-key")
+    if not raw or request.headers.get("authorization"):
+        return False
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    key = db.scalar(select(ApiKey).where(ApiKey.token_hash == digest))
+    return key is not None and key.workspace_id is not None and key.workspace_id != workspace_id
+
+
+def _authorise_prediction(request: Request, db: Session, user: User, d: Deployment) -> bool:
+    """Gate a call to ``d`` by its ``auth_mode``; return whether to log it.
+
+    - ``workspace`` (and any unknown mode): members of the deployment's
+      workspace only.
+    - ``api-key``: the same, and an API key that authenticated the call
+      must be bound to this workspace (or be an unbound personal key).
+    - ``public``: any signed-in user (a workspace admin opted in). Calls
+      from outside the workspace are rate limited per client IP and are not
+      written to ``PredictionLog``, so strangers cannot read traffic back or
+      skew the owner's drift reference.
+
+    Returns ``True`` when the caller is a workspace member.
+    """
+    member = _is_member(db, user, d.workspace_id)
+    if d.auth_mode == "public":
+        if not member:
+            settings = get_settings()
+            enforce_limit(
+                request,
+                f"public-predict:{d.id}",
+                client_ip(request, settings),
+                settings.rate_limit_public_predict_ip,
+                settings.rate_limit_public_predict_window_seconds,
+            )
+        return member
+    if not member:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+    if _key_workspace_mismatch(request, db, d.workspace_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "this API key is bound to another workspace")
+    return True
+
+
 def _execute_prediction(
     *,
     d: Deployment,
     payload: dict,
     user: User,
     db: Session,
+    request: Request,
 ) -> dict:
     """Run inference against a specific Deployment row.
 
@@ -641,8 +718,7 @@ def _execute_prediction(
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
         )
-    if d.auth_mode == "workspace":
-        _require_access(user, db, d.workspace_id)
+    log_call = _authorise_prediction(request, db, user, d)
 
     rows = payload.get("rows")
     if not isinstance(rows, list) or not rows:
@@ -668,20 +744,21 @@ def _execute_prediction(
         preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
     except Exception as exc:  # noqa: BLE001
         d.error_count += 1
-        db.add(
-            PredictionLog(
-                deployment_id=d.id,
-                workspace_id=d.workspace_id,
-                request_id=request_id,
-                n_rows=len(rows),
-                latency_ms=None,
-                status="error",
-                error=f"{type(exc).__name__}: {exc}",
-                request_sample=rows[:_MAX_LOG_ROWS],
-                response_sample=None,
-                user_id=user.id,
+        if log_call:
+            db.add(
+                PredictionLog(
+                    deployment_id=d.id,
+                    workspace_id=d.workspace_id,
+                    request_id=request_id,
+                    n_rows=len(rows),
+                    latency_ms=None,
+                    status="error",
+                    error=f"{type(exc).__name__}: {exc}",
+                    request_sample=rows[:_MAX_LOG_ROWS],
+                    response_sample=None,
+                    user_id=user.id,
+                )
             )
-        )
         record_predict_metrics(
             db,
             deployment=d,
@@ -692,6 +769,9 @@ def _execute_prediction(
             is_error=True,
         )
         db.commit()
+        if not log_call:
+            # Never echo model internals to callers outside the workspace.
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "prediction failed") from exc
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"prediction failed: {exc}") from exc
 
     d.inference_count += len(rows)
@@ -700,20 +780,21 @@ def _execute_prediction(
     d.p50_latency_ms = p50
     d.p95_latency_ms = p95
 
-    db.add(
-        PredictionLog(
-            deployment_id=d.id,
-            workspace_id=d.workspace_id,
-            request_id=request_id,
-            n_rows=len(rows),
-            latency_ms=latency,
-            status="ok",
-            error=None,
-            request_sample=rows[:_MAX_LOG_ROWS],
-            response_sample=preds[:_MAX_LOG_ROWS],
-            user_id=user.id,
+    if log_call:
+        db.add(
+            PredictionLog(
+                deployment_id=d.id,
+                workspace_id=d.workspace_id,
+                request_id=request_id,
+                n_rows=len(rows),
+                latency_ms=latency,
+                status="ok",
+                error=None,
+                request_sample=rows[:_MAX_LOG_ROWS],
+                response_sample=preds[:_MAX_LOG_ROWS],
+                user_id=user.id,
+            )
         )
-    )
     record_predict_metrics(
         db,
         deployment=d,
@@ -738,6 +819,7 @@ def _execute_prediction(
 def predict(
     endpoint_slug: str,
     payload: dict,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
@@ -750,7 +832,7 @@ def predict(
     d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
     if d is None or d.status == "external":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
-    return _execute_prediction(d=d, payload=payload, user=user, db=db)
+    return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
 
 
 # ─── ALIAS-BASED INFERENCE (MLflow-style "Champion" routing) ────────────
@@ -761,6 +843,7 @@ def predict_via_alias(
     workspace_id: str,
     model_name: str,
     payload: dict,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
@@ -794,15 +877,31 @@ def predict_via_alias(
         production but no Deployment endpoint serves it yet (the user
         needs to click Deploy on the Model Registry page).
     """
-    # Note: do NOT use _require_access here on the model itself — the
-    # eventual auth check is per-deployment (workspace mode reuses the
-    # workspace membership check; api-key / public are V2).
+    # Callers outside the workspace may only reach a ``public`` deployment,
+    # and every miss looks the same to them so model names and version
+    # state of other tenants cannot be probed.
+    member = _is_member(db, user, workspace_id)
     m = db.scalar(
         select(RegisteredModel).where(
             RegisteredModel.workspace_id == workspace_id,
             RegisteredModel.name == model_name,
         )
     )
+    d = None
+    if m is not None and m.current_version_id:
+        # Most-recent active deployment of the production version (canary /
+        # multi-region: the latest-created wins, sufficient for V1).
+        d = db.scalar(
+            select(Deployment)
+            .where(
+                Deployment.registered_model_version_id == m.current_version_id,
+                Deployment.status == "active",
+            )
+            .order_by(Deployment.created_at.desc())
+            .limit(1)
+        )
+    if not member and (d is None or d.auth_mode != "public"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "model not found")
     if m is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -813,27 +912,14 @@ def predict_via_alias(
             status.HTTP_404_NOT_FOUND,
             f"model {model_name!r} has no production version — promote one first",
         )
-    # Resolve the most-recent active deployment for the production version.
-    # If multiple deployments serve the same version (canary / multi-region),
-    # this picks the latest-created — sufficient for V1. V2 can add an
-    # explicit "production-route" tag on the Deployment row.
-    d = db.scalar(
-        select(Deployment)
-        .where(
-            Deployment.registered_model_version_id == m.current_version_id,
-            Deployment.status == "active",
-        )
-        .order_by(Deployment.created_at.desc())
-        .limit(1)
-    )
     if d is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             f"model {model_name!r} is in production but no active deployment serves "
-            "version {m.current_version_id}. Deploy the production version on the "
+            f"version {m.current_version_id}. Deploy the production version on the "
             "Model Registry page to enable alias routing.",
         )
-    return _execute_prediction(d=d, payload=payload, user=user, db=db)
+    return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
 
 
 # --------------------------------------------------------- prediction logs
