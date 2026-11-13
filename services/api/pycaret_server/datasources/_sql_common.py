@@ -14,7 +14,7 @@ import re
 from typing import Any
 from urllib.parse import quote_plus
 
-from pycaret_server.datasources.base import DatasourceDriverError
+from pycaret_server.datasources.sql_guard import InvalidNameError
 
 
 def quote_userinfo(value: str | None) -> str | None:
@@ -51,18 +51,18 @@ def checked_host(value: Any) -> str:
         return host
     bare = host[1:-1] if host.startswith("[") and host.endswith("]") else host
     if ":" not in bare or "%" in bare:
-        raise DatasourceDriverError(_HOST_ERROR)
+        raise InvalidNameError(_HOST_ERROR)
     try:
         return str(ipaddress.IPv6Address(bare))
     except ValueError as exc:
-        raise DatasourceDriverError(_HOST_ERROR) from exc
+        raise InvalidNameError(_HOST_ERROR) from exc
 
 
 def checked_name(value: Any, what: str) -> str:
     """Strict check for Oracle service names / SIDs (TNS descriptor text)."""
     name = str(value)
     if not _NAME_OK.fullmatch(name):
-        raise DatasourceDriverError(f"The {what} may only contain letters, digits and _ . $ # -.")
+        raise InvalidNameError(f"The {what} may only contain letters, digits and _ . $ # -.")
     return name
 
 
@@ -77,9 +77,7 @@ def checked_database(value: Any) -> str:
     """
     name = str(value)
     if not name.strip() or any(ord(ch) < 32 or 127 <= ord(ch) < 160 for ch in name):
-        raise DatasourceDriverError(
-            "The database name must not be blank or contain control characters."
-        )
+        raise InvalidNameError("The database name must not be blank or contain control characters.")
     return name
 
 
@@ -87,16 +85,16 @@ def checked_port(value: Any) -> int:
     try:
         port = int(value)
     except (TypeError, ValueError) as exc:
-        raise DatasourceDriverError("The port must be a number.") from exc
+        raise InvalidNameError("The port must be a number.") from exc
     if not 0 < port < 65536:
-        raise DatasourceDriverError("The port must be between 1 and 65535.")
+        raise InvalidNameError("The port must be between 1 and 65535.")
     return port
 
 
 def checked_odbc_driver(value: Any) -> str:
     name = str(value)
     if not _ODBC_DRIVER_OK.fullmatch(name):
-        raise DatasourceDriverError("The ODBC driver name contains unsupported characters.")
+        raise InvalidNameError("The ODBC driver name contains unsupported characters.")
     return name
 
 

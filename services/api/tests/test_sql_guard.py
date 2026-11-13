@@ -1106,3 +1106,42 @@ def test_hostile_database_names_stay_inert() -> None:
 
     _, kw = _driver_args(mysql_driver._build_url({**base, "database": "x?charset=sjis"}, "pw"))
     assert kw["database"] == "x?charset=sjis" and "charset" not in kw
+
+
+@pytest.mark.parametrize(
+    ("module", "bad"),
+    [
+        ("postgres_driver", 'a"b'),
+        ("oracle_driver", 'a"b'),
+        ("snowflake_driver", "a\nb"),
+        ("mysql_driver", "a`b"),
+        ("mssql_driver", "a]b"),
+    ],
+)
+def test_invalid_identifiers_raise_a_message_the_api_may_show(module: str, bad: str) -> None:
+    """Name checks raise InvalidNameError (a QueryRejectedError), which the
+    routes pass through as a 422 instead of "see the server log"."""
+    import importlib
+
+    from pycaret_server.api.connections import safe_driver_error
+
+    mod = importlib.import_module(f"pycaret_server.datasources.{module}")
+    with pytest.raises(sql_guard.InvalidNameError) as info:
+        mod._quote_ident(bad)
+    assert isinstance(info.value, QueryRejectedError)
+    assert safe_driver_error(info.value, "preview") == str(info.value)
+    assert "cannot be used" in str(info.value)
+
+
+def test_connection_field_checks_raise_invalid_name_errors() -> None:
+    from pycaret_server.datasources import _sql_common
+
+    for call in (
+        lambda: _sql_common.checked_host("h?x=1"),
+        lambda: _sql_common.checked_database("\x00"),
+        lambda: _sql_common.checked_port("abc"),
+        lambda: _sql_common.checked_name("a(b", "service name"),
+        lambda: _sql_common.checked_odbc_driver("x;y"),
+    ):
+        with pytest.raises(sql_guard.InvalidNameError):
+            call()
