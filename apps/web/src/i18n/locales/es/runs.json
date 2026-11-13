@@ -327,7 +327,6 @@
     "finished": "Terminó {{date}}",
     "runLog": "Registro de la ejecución",
     "trainAgain": "Volver a entrenar",
-    "noDateNotice": "Sin columna de fecha: las filas se tratan como si ya estuvieran en orden temporal.",
     "trialsError": "No se pudieron cargar los modelos entrenados.",
     "bestModel": "Mejor modelo",
     "more": "Más",

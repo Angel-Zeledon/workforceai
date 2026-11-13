@@ -327,7 +327,6 @@
     "finished": "Finished {{date}}",
     "runLog": "Run log",
     "trainAgain": "Train again",
-    "noDateNotice": "No date column: rows are treated as already in time order.",
     "trialsError": "Could not load the trained models.",
     "bestModel": "Best model",
     "more": "More",

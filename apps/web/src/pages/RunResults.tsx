@@ -25,6 +25,7 @@ import {
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { EnsembleKind, TaskType } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
+import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
@@ -330,7 +331,7 @@ export function RunResults() {
           data-testid="no-date-notice"
           className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300"
         >
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t('runResults.noDateNotice')}
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {t(NO_DATE_NOTICE_KEY, { ns: 'experiments' })}
         </p>
       )}
       {trials.isError ? (
