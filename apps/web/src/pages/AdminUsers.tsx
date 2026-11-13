@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { adminApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
@@ -14,8 +15,10 @@ import { BackupRestoreCard } from '@/components/BackupRestoreCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { EMPTY_VALUE, formatDate, formatInteger } from '@/i18n/format';
 
 export function AdminUsers() {
+  const { t } = useTranslation('admin');
   const me = useAuthStore((s) => s.user);
   const [rawPage, setPage] = useState(0);
   const qc = useQueryClient();
@@ -36,29 +39,29 @@ export function AdminUsers() {
   if (!me?.is_superuser) {
     return (
       <div className="card">
-        <p className="error">Superuser access required.</p>
+        <p className="error">{t('adminUsers.forbidden')}</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Users" subtitle="Platform-level user management. Superuser-only." />
+      <PageHeader title={t('adminUsers.title')} subtitle={t('adminUsers.subtitle')} />
 
       {isPending ? (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : error ? (
-        <div className="card text-sm text-danger-600">Could not load users.</div>
+        <div className="card text-sm text-danger-600">{t('adminUsers.loadError')}</div>
       ) : (
         <div className="card overflow-hidden p-0">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
-                <th className="px-4 py-2 text-left font-medium">User</th>
-                <th className="px-4 py-2 text-right font-medium">Workspaces</th>
-                <th className="px-4 py-2 text-left font-medium">Joined</th>
-                <th className="px-4 py-2 text-center font-medium">Active</th>
-                <th className="px-4 py-2 text-center font-medium">Superuser</th>
+                <th className="px-4 py-2 text-left font-medium">{t('adminUsers.colUser')}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('adminUsers.colWorkspaces')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('adminUsers.colJoined')}</th>
+                <th className="px-4 py-2 text-center font-medium">{t('adminUsers.colActive')}</th>
+                <th className="px-4 py-2 text-center font-medium">{t('adminUsers.colSuperuser')}</th>
               </tr>
             </thead>
             <tbody>
@@ -73,18 +76,16 @@ export function AdminUsers() {
                       <div className="font-medium text-ink-900 dark:text-ink-50">
                         {u.display_name ?? u.email}
                         {isMe && (
-                          <span className="ml-2 text-xs text-ink-500">(you)</span>
+                          <span className="ml-2 text-xs text-ink-500">{t('adminUsers.you')}</span>
                         )}
                       </div>
                       <div className="text-xs text-ink-500 font-mono">{u.email}</div>
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
-                      {u.workspace_count}
+                      {formatInteger(u.workspace_count)}
                     </td>
                     <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                      {u.created_at
-                        ? new Date(u.created_at).toLocaleDateString()
-                        : '—'}
+                      {u.created_at ? formatDate(u.created_at, 'date') : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-center">
                       <input
@@ -97,7 +98,7 @@ export function AdminUsers() {
                             patch: { is_active: e.target.checked },
                           })
                         }
-                        title={isMe ? "You can't deactivate yourself" : 'Toggle active'}
+                        title={isMe ? t('adminUsers.cantDeactivateSelf') : t('adminUsers.toggleActive')}
                       />
                     </td>
                     <td className="px-4 py-2 text-center">

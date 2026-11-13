@@ -14,12 +14,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import { apiKeysApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { ApiKeyCreateResponse } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDate, formatInteger } from '@/i18n/format';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -31,6 +33,7 @@ function isActive(k: {
 }
 
 export function ApiKeysScreen() {
+  const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const keys = useQuery({
     queryKey: ['api-keys'],
@@ -67,15 +70,15 @@ export function ApiKeysScreen() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="API keys"
-        subtitle="Personal tokens for CI pipelines and scripts. Revoking a key keeps the audit trail."
+        title={t('apiKeys.title')}
+        subtitle={t('apiKeys.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
               <Link to="/" className="hover:text-ink-900">
-                Workspaces
+                {t('items.workspaces', { ns: 'nav' })}
               </Link>
               <span className="mx-1">/</span>
-              <span>API keys</span>
+              <span>{t('apiKeys.title')}</span>
             </nav>
         }
       />
@@ -86,11 +89,10 @@ export function ApiKeysScreen() {
           {justCreated && (
             <div className="card border-accent-500/50 space-y-3">
               <h2 className="text-sm font-medium text-accent-600">
-                ✓ API key created — copy it now
+                ✓ {t('apiKeys.createdTitle')}
               </h2>
               <p className="hint">
-                This plaintext will <strong>never</strong> be shown again. Store it in
-                your secret manager now.
+                <Trans t={t} i18nKey="apiKeys.createdBody" components={{ strong: <strong /> }} />
               </p>
               <pre className="bg-white border border-ink-200 rounded p-3 font-mono text-xs text-ink-900 overflow-x-auto">
                 {justCreated.token}
@@ -102,10 +104,10 @@ export function ApiKeysScreen() {
                     navigator.clipboard?.writeText(justCreated.token);
                   }}
                 >
-                  Copy
+                  {t('actions.copy', { ns: 'common' })}
                 </button>
                 <button className="btn-primary" onClick={() => setJustCreated(null)}>
-                  I've saved it
+                  {t('apiKeys.savedIt')}
                 </button>
               </div>
             </div>
@@ -113,7 +115,7 @@ export function ApiKeysScreen() {
 
           {/* ────────── create form */}
           <div className="card space-y-4">
-            <h2 className="text-sm font-medium text-ink-900">New API key</h2>
+            <h2 className="text-sm font-medium text-ink-900">{t('apiKeys.newTitle')}</h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -123,20 +125,20 @@ export function ApiKeysScreen() {
             >
               <div>
                 <label className="field" htmlFor="key-name">
-                  Name <span className="text-danger-500">*</span>
+                  {t('apiKeys.nameLabel')} <span className="text-danger-500">*</span>
                 </label>
                 <input
                   id="key-name"
                   className="input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="ci-bot, laptop-local, ..."
+                  placeholder={t('apiKeys.namePlaceholder')}
                   required
                 />
               </div>
               <div>
                 <label className="field" htmlFor="key-expiry">
-                  Expires in (days)
+                  {t('apiKeys.expiryLabel')}
                 </label>
                 <input
                   id="key-expiry"
@@ -146,7 +148,7 @@ export function ApiKeysScreen() {
                   className="input"
                   value={expiresInDays}
                   onChange={(e) => setExpiresInDays(e.target.value)}
-                  placeholder="leave blank for no expiry"
+                  placeholder={t('apiKeys.expiryPlaceholder')}
                 />
               </div>
               {create.error && <p className="error">{errorMessage(create.error)}</p>}
@@ -155,7 +157,7 @@ export function ApiKeysScreen() {
                 className="btn-primary"
                 disabled={create.isPending || !name.trim()}
               >
-                {create.isPending ? 'Creating…' : 'Create key'}
+                {create.isPending ? t('apiKeys.submitting') : t('apiKeys.submit')}
               </button>
             </form>
           </div>
@@ -164,16 +166,16 @@ export function ApiKeysScreen() {
         {/* ────────── existing keys */}
         <section>
           <header className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-sm font-medium text-ink-900">Your keys</h2>
-            <span className="hint">{keys.data?.length ?? 0} total</span>
+            <h2 className="text-sm font-medium text-ink-900">{t('apiKeys.yourKeys')}</h2>
+            <span className="hint">{t('apiKeys.total', { total: formatInteger(keys.data?.length ?? 0) })}</span>
           </header>
 
-          {keys.isLoading && <p className="hint">Loading…</p>}
+          {keys.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
           {keys.error && <p className="error">{errorMessage(keys.error)}</p>}
 
           {keys.data && keys.data.length === 0 && (
             <div className="card text-sm text-ink-500">
-              No API keys yet. Create one above.
+              {t('apiKeys.empty')}
             </div>
           )}
 
@@ -182,12 +184,12 @@ export function ApiKeysScreen() {
               <table className="w-full text-sm">
                 <thead className="bg-white text-ink-500">
                   <tr>
-                    <th className="px-4 py-2 text-left font-medium">Name</th>
-                    <th className="px-4 py-2 text-left font-medium">Prefix</th>
-                    <th className="px-4 py-2 text-left font-medium">Status</th>
-                    <th className="px-4 py-2 text-left font-medium">Expires</th>
-                    <th className="px-4 py-2 text-left font-medium">Created</th>
-                    <th className="px-4 py-2 text-right font-medium">Action</th>
+                    <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                    <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
+                    <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                    <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
+                    <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                    <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -204,15 +206,17 @@ export function ApiKeysScreen() {
                             : 'text-ink-500'
                         }`}
                       >
-                        {k.revoked_at ? 'revoked' : isActive(k) ? 'active' : 'expired'}
+                        {k.revoked_at
+                          ? t('apiKeys.statusRevoked')
+                          : isActive(k)
+                            ? t('apiKeys.statusActive')
+                            : t('apiKeys.statusExpired')}
                       </td>
                       <td className="px-4 py-2 text-xs text-ink-500">
-                        {k.expires_at
-                          ? new Date(k.expires_at).toLocaleDateString()
-                          : '—'}
+                        {formatDate(k.expires_at, 'date')}
                       </td>
                       <td className="px-4 py-2 text-xs text-ink-500">
-                        {new Date(k.created_at).toLocaleDateString()}
+                        {formatDate(k.created_at, 'date')}
                       </td>
                       <td className="px-4 py-2 text-right">
                         {!k.revoked_at && (
@@ -220,14 +224,14 @@ export function ApiKeysScreen() {
                             className="btn-ghost text-xs"
                             onClick={() => {
                               if (
-                                window.confirm(`Revoke key "${k.name}"? This cannot be undone.`)
+                                window.confirm(t('apiKeys.revokeConfirm', { name: k.name }))
                               ) {
                                 revoke.mutate(k.id);
                               }
                             }}
                             disabled={revoke.isPending}
                           >
-                            Revoke
+                            {t('apiKeys.revoke')}
                           </button>
                         )}
                       </td>
