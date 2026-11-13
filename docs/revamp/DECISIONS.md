@@ -4,6 +4,19 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
+
+- **Decision:** `packages/engine` adds `tuning = ["optuna>=4.0; python_version >= '3.11'"]` (also pulled by `full`) and `services/api` adds `tuning = ["pycaret[tuning]"]`. `tune_model(search_algorithm="optuna")` drives optuna's ask-and-tell API with a seeded `TPESampler` and scores each candidate with sklearn's `cross_validate`; the engine imports optuna lazily, and the server only offers / accepts the method when `importlib.util.find_spec("optuna")` finds it (422 naming the extra otherwise). The relock added only `optuna` 5.0.0 and `colorlog`; its other dependencies (alembic, sqlalchemy, numpy, packaging, pyyaml, tqdm) were already locked.
+- **Alternatives considered:**
+  - **`optuna-integration`'s `OptunaSearchCV`** (rejected: a second package for one class, and its search loop hides per-trial timing and the stop reason the Trial page shows).
+  - **A core dependency** (rejected: the engine's core list is kept minimal; random and grid search cover the default path).
+  - **scikit-optimize or hyperopt** (rejected: both were removed with the old `tuners` extra; KILL_LIST keeps optuna as the one Bayesian backend).
+- **Why:**
+  - optuna is pure Python and its dependencies ship wheels or pure-Python sdists on every supported platform, so `uv sync --all-extras` resolves identically everywhere; the marker only restates the Python floor.
+  - Ask-and-tell keeps the CV loop in sklearn and lets the trial budget and the timeout be enforced and reported exactly (the first trial always runs; the timeout is checked before each later one).
+
+---
+
 ## 2026-11-11 · Self-hosted Geist fonts and lucide-react icons
 
 - **Decision:** `apps/web` adds three dependencies: `@fontsource-variable/geist`, `@fontsource-variable/geist-mono` (self-hosted variable fonts, imported once in `src/main.tsx`) and `lucide-react` (icons). Tailwind `fontFamily.sans` / `mono` become Geist Variable / Geist Mono Variable, and the `accent` and `ink` colour scales are remapped to Tailwind `blue` and `zinc` so every existing page restyles without per-page edits.
