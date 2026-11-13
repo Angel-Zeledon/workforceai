@@ -144,8 +144,11 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
 
     # Poll the trials endpoint — even before the Run is done, Trial
     # rows should already exist (they're created at dispatch).
+    # Supervised compare runs also carry one baseline (dummy) reference
+    # trial since T20, created at dispatch alongside the user's models.
     trials_before = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
-    assert len(trials_before) == 3
+    assert len(trials_before) == 4
+    assert sum(t["is_baseline"] for t in trials_before) == 1
     # Status should be queued or running at this point.
     statuses_before = {t["status"] for t in trials_before}
     assert statuses_before.issubset({"queued", "running", "succeeded"})
@@ -153,7 +156,18 @@ def test_trial_belongs_to_run_via_run_id(client: TestClient) -> None:
     out = _wait_for_run(client, headers, run_id)
     assert out["status"] == "succeeded", out.get("error")
 
-    trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    all_trials = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    baselines = [t for t in all_trials if t["is_baseline"]]
+    assert len(baselines) == 1
+    baseline = baselines[0]
+    assert baseline["run_id"] == run_id
+    assert baseline["status"] == "succeeded"
+    assert baseline["model_id"] == "dummy"
+    # The baseline is a reference point: never ranked, never best.
+    assert baseline["rank"] is None
+    assert baseline["is_best"] is False
+
+    trials = [t for t in all_trials if not t["is_baseline"]]
     assert len(trials) == 3
     for t in trials:
         assert t["run_id"] == run_id
@@ -197,8 +211,11 @@ def test_compare_decomposes_into_multiple_jobs(client: TestClient) -> None:
     with get_session() as s:
         trial_jobs = s.scalars(select(Job).where(Job.run_id == run_id, Job.kind == "trial")).all()
         trials = s.scalars(select(Trial).where(Trial.run_id == run_id)).all()
-    assert len(trial_jobs) == 3
-    assert len(trials) == 3
+    # 3 user-selected models + the baseline reference trial (T20); the
+    # baseline is dispatched as its own trial Job like any other.
+    assert len(trial_jobs) == 4
+    assert len(trials) == 4
+    assert sum(t.is_baseline for t in trials) == 1
     assert {j.correlation_id for j in trial_jobs} == {t.id for t in trials}
 
 
@@ -222,7 +239,9 @@ def test_run_succeeds_when_all_trials_succeed(client: TestClient) -> None:
     assert out["status"] == "succeeded"
     # Leaderboard cached on the Run for legacy callers.
     assert out["leaderboard"]
-    assert len(out["leaderboard"]) == 2
+    # Two user models plus the baseline reference row (T20).
+    assert len(out["leaderboard"]) == 3
+    assert sum(bool(row.get("Baseline")) for row in out["leaderboard"]) == 1
 
 
 def test_experiment_scoped_trials_endpoint(client: TestClient) -> None:
@@ -245,7 +264,9 @@ def test_experiment_scoped_trials_endpoint(client: TestClient) -> None:
     r = client.get(f"/api/v1/experiments/{exp_id}/trials", headers=headers)
     assert r.status_code == 200, r.text
     items = r.json()["items"]
-    assert len(items) == 2
+    # Two user models plus the baseline reference trial (T20).
+    assert len(items) == 3
+    assert sum(t["is_baseline"] for t in items) == 1
     for t in items:
         assert t["run_id"] == run_id
         assert t["status"] == "succeeded"
