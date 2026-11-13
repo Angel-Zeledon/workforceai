@@ -771,7 +771,7 @@ function OverviewTab({
     <div className="space-y-6">
       {/* Follow-on visualizations — only render when the trial actually
           came from a tune/blend/stack action. */}
-      {kind === 'tuned' && <TuneHistorySection params={params} />}
+      {(kind === 'tuned' || params._tuning != null) && <TuneHistorySection params={params} />}
       {(kind === 'blended' || kind === 'stacked') && (
         <EnsembleContributionSection
           runId={runId}
@@ -2165,21 +2165,54 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
 // The orchestrator stashes the search history on a tuned trial's params
 // under `_cv_history` (mean_test_score + std_test_score + params per
 // iteration) and the best params dict under `_best_params`. Both are
-// optional — pre-session-27 tuned trials won't have them.
+// optional — pre-session-27 tuned trials won't have them. Trials tuned during
+// the run also carry `_tuning` (method, budget; for Bayesian search the trial
+// budget, timeout, trials run and whether the timeout stopped it).
 
 interface CvHistory {
   mean_test_score: (number | null)[];
   std_test_score: (number | null)[];
   params: Array<Record<string, unknown>>;
+  /** Bayesian (optuna) history only: "complete" or "fail" per trial. */
+  state?: string[];
 }
 
-function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
+interface TuningInfo {
+  method?: string;
+  n_trials?: number;
+  timeout?: number;
+  trials_run?: number;
+  stopped_by_timeout?: boolean;
+}
+
+const TUNING_METHOD_LABEL: Record<string, string> = {
+  random: 'Random search',
+  grid: 'Grid search',
+  optuna: 'Bayesian search (optuna)',
+};
+
+/** One-line summary of how the search ran, from the stored `_tuning` only. */
+function tuningSummary(info: TuningInfo | undefined): string | null {
+  if (!info?.method) return null;
+  const label = TUNING_METHOD_LABEL[info.method] ?? info.method;
+  if (info.method !== 'optuna' || typeof info.trials_run !== 'number') return label;
+  const budget = typeof info.n_trials === 'number' ? ` of ${info.n_trials}` : '';
+  const stop =
+    info.stopped_by_timeout && typeof info.timeout === 'number'
+      ? `, stopped by the ${info.timeout}s timeout`
+      : '';
+  return `${label}: ${info.trials_run}${budget} trials ran${stop}`;
+}
+
+export function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
   const history = params._cv_history as CvHistory | undefined;
   const bestParams = params._best_params as
     | Record<string, unknown>
     | undefined;
-
-  if (!history && !bestParams) return null;
+  const info = params._tuning as TuningInfo | undefined;
+  const summary = tuningSummary(info);
+  const step = info?.method === 'optuna' ? 'Trial' : 'Iteration';
+  const failed = history?.state?.filter((s) => s === 'fail').length ?? 0;
 
   // Compute running-best for the orange overlay — what the search
   // *would* have returned if it stopped at each iteration.
@@ -2205,8 +2238,14 @@ function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
 
   return (
     <section>
-      <h3 className="h-section mb-3">Tuning history</h3>
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4">
+      <h3 className="h-section mb-1">Tuning history</h3>
+      {summary && (
+        <p className="mb-3 text-xs text-ink-500">
+          {summary}
+          {failed > 0 && ` (${failed} failed and not plotted)`}
+        </p>
+      )}
+      <div className={`grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 ${summary ? '' : 'mt-2'}`}>
         <div className="card p-3">
           {xs.length > 0 ? (
             <Plot
@@ -2233,7 +2272,7 @@ function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
                     color: 'rgb(56, 189, 248)',
                     size: 6,
                   },
-                  hovertemplate: 'iter %{x}<br>score %{y:.4f}<extra></extra>',
+                  hovertemplate: `${step.toLowerCase()} %{x}<br>score %{y:.4f}<extra></extra>`,
                 },
                 // Running best — the orange "if we stopped here" line
                 {
@@ -2246,8 +2285,7 @@ function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
                     width: 2,
                     dash: 'dash',
                   },
-                  hovertemplate:
-                    'best by iter %{x}<br>%{y:.4f}<extra></extra>',
+                  hovertemplate: `best by ${step.toLowerCase()} %{x}<br>%{y:.4f}<extra></extra>`,
                 },
               ]}
               layout={{
@@ -2261,7 +2299,7 @@ function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
                   color: '#52525b',
                 },
                 xaxis: {
-                  title: { text: 'Iteration', standoff: 6 },
+                  title: { text: step, standoff: 6 },
                   gridcolor: '#e4e4e7',
                   zerolinecolor: '#e4e4e7',
                 },
@@ -2283,7 +2321,7 @@ function TuneHistorySection({ params }: { params: Record<string, unknown> }) {
             />
           ) : (
             <p className="text-sm text-ink-500 px-2 py-8 text-center">
-              No per-iteration CV history was stashed for this trial.
+              No optimisation history was recorded for this trial.
             </p>
           )}
         </div>
