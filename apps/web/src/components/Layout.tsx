@@ -22,6 +22,7 @@ import {
   Folder,
   Settings,
   Puzzle,
+  Gauge,
   GitBranch,
   House,
   Key,
@@ -385,6 +386,7 @@ function buildNavGroups(
   const workspace: Destination[] = ws
     ? [
         { to: `/workspaces/${ws}/members`, icon: Users, label: 'Members' },
+        { to: `/workspaces/${ws}/billing`, icon: Gauge, label: 'Usage & plan' },
         { to: `/workspaces/${ws}/connections`, icon: Plug, label: 'Connections' },
         { to: `/workspaces/${ws}/secrets`, icon: KeyRound, label: 'Secrets' },
         { to: `/workspaces/${ws}/llm`, icon: Sparkles, label: 'LLM settings' },

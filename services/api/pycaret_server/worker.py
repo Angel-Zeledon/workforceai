@@ -26,7 +26,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Job, Run, get_session
@@ -577,16 +577,38 @@ def _claim_and_run(job_id: str, *, worker_id: str, redis_url: str) -> None:
         session.close()
 
 
-def _finish_job(session, job: Job) -> None:
-    job.status = "succeeded"
-    job.finished_at = datetime.now(UTC)
-    job.locked_by = None
+def _settle_job(session, job: Job, values: dict) -> None:
+    """Write the job's outcome unless it was cancelled meanwhile.
+
+    A cancelled job keeps ``cancelled`` (and is never re-queued); its lock
+    is released either way.
+    """
+    session.execute(
+        update(Job)
+        .where(Job.id == job.id, Job.status != "cancelled")
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    session.execute(
+        update(Job)
+        .where(Job.id == job.id)
+        .values(locked_by=None)
+        .execution_options(synchronize_session=False)
+    )
     session.commit()
+
+
+def _finish_job(session, job: Job) -> None:
+    _settle_job(session, job, {"status": "succeeded", "finished_at": datetime.now(UTC)})
 
 
 def _fail_job(session, job: Job, error: str) -> None:
-    job.status = "failed" if job.attempts >= job.max_attempts else "queued"
-    job.error = error
-    job.finished_at = datetime.now(UTC)
-    job.locked_by = None
-    session.commit()
+    _settle_job(
+        session,
+        job,
+        {
+            "status": "failed" if job.attempts >= job.max_attempts else "queued",
+            "error": error,
+            "finished_at": datetime.now(UTC),
+        },
+    )

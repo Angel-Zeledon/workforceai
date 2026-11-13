@@ -50,6 +50,8 @@ AUDITED_METHODS = frozenset({"POST", "PATCH", "PUT", "DELETE"})
 # `sessions` table + login attempts, and heartbeats are just noise.
 SKIP_PATH_PREFIXES = (
     "/api/v1/auth/refresh",
+    # Stripe deliveries: signed customer data, recorded in billing_events.
+    "/api/v1/billing/stripe/webhook",
     "/healthz",
     "/openapi.json",
     "/docs",

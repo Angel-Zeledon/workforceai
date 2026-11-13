@@ -154,6 +154,9 @@ def _add_sample_data_source(
     Shared by ``from-sample`` and the one-click quickstart so the latter can
     commit the data source together with its project and pipeline.
     """
+    from pycaret_server.billing.plans import check_dataset_count
+
+    check_dataset_count(db, workspace_id)
     csv_path = (_datasets_dir() / f"{sample.name}.csv").resolve()
 
     # Reject collisions explicitly so the UI can render a clear message

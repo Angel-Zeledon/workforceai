@@ -44,6 +44,7 @@ from pycaret_server.db import (
     DataSource,
     Event,
     Experiment,
+    Job,
     Pipeline,
     Project,
     RegisteredModel,
@@ -159,9 +160,60 @@ def cancel_run(
     if r.status in ("succeeded", "failed", "cancelled"):
         return _serialise_run(r, db)
     get_orchestrator().cancel(run_id)
-    # Don't refresh — the worker may still be running. The status flip happens
-    # when the checkpoint trips; the client can poll or watch the WS for it.
+    # Trial-based runs: stop queued / running trials now so they release
+    # their plan concurrency slots; a worker skips a trial already cancelled.
+    if _cancel_active_trials(db, run_id):
+        from pycaret_server.runs.orchestrator import reconcile_run_status
+
+        reconcile_run_status(db, run_id)
+        db.refresh(r)
     return _serialise_run(r, db)
+
+
+@router.post("/runs/{run_id}/trials/{trial_id}/cancel")
+def cancel_trial(
+    run_id: str,
+    trial_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Cancel one queued / running trial, releasing its concurrency slot.
+
+    A queued trial is never started; a running in-process trial finishes its
+    current fit but its slot is freed immediately.
+    """
+    _, t = _trial_access(run_id, trial_id, user, db, "editor")
+    if _cancel_active_trials(db, run_id, trial_id=t.id):
+        from pycaret_server.runs.orchestrator import reconcile_run_status
+
+        reconcile_run_status(db, run_id)
+        db.refresh(t)
+    return _trial_response_dict(t)
+
+
+def _cancel_active_trials(db: Session, run_id: str, trial_id: str | None = None) -> int:
+    """Mark a run's queued / running trials (or one trial) and their Jobs cancelled."""
+    from datetime import UTC, datetime
+
+    q = select(Trial).where(Trial.run_id == run_id, Trial.status.in_(("queued", "running")))
+    if trial_id is not None:
+        q = q.where(Trial.id == trial_id)
+    trials = list(db.scalars(q).all())
+    now = datetime.now(UTC)
+    for t in trials:
+        t.status = "cancelled"
+        t.finished_at = now
+        t.error = t.error or "cancelled by user"
+    ids = [t.id for t in trials]
+    jobs = db.scalars(
+        select(Job).where(Job.run_id == run_id, Job.status.in_(("queued", "running")))
+    ).all()
+    for j in jobs:
+        if trial_id is None or j.correlation_id in ids:
+            j.status = "cancelled"
+            j.finished_at = now
+    db.commit()
+    return len(trials)
 
 
 @router.get(
@@ -1191,6 +1243,36 @@ def _build_action_spec_from_trial(
     )
 
 
+def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
+    """A tune / bag / boost action is one trial of work: apply the plan quota.
+
+    The result Trial row only exists once the action finishes, so admitted
+    actions hold their slot through a ``trial_action`` Job until then.
+    """
+    from pycaret_server.billing.plans import check_trial_dispatch, reserve_action_slot
+    from pycaret_server.config import get_settings
+
+    check_trial_dispatch(
+        db,
+        spec.workspace_id,
+        requested=1,
+        use_gpu=bool((spec.setup_params or {}).get("use_gpu")),
+    )
+    if get_settings().billing_enabled:
+        spec.slot_job_id = reserve_action_slot(db, run_id=spec.run_id)
+
+
+def _submit_action(spec: TrialActionSpec) -> None:
+    """Hand the action to the executor; release its slot if that fails."""
+    try:
+        get_orchestrator().submit_trial_action(spec)
+    except Exception:
+        from pycaret_server.runs.orchestrator import _set_slot_job
+
+        _set_slot_job(spec.slot_job_id, "failed")
+        raise
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/tune",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1219,7 +1301,8 @@ def tune_trial(
         )
     action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
-    get_orchestrator().submit_trial_action(spec)
+    _check_action_quota(db, spec)
+    _submit_action(spec)
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
 
@@ -1255,7 +1338,8 @@ def ensemble_trial(
     spec = _build_action_spec_from_trial(
         r, t, action="ensemble", action_params=action_params, db=db
     )
-    get_orchestrator().submit_trial_action(spec)
+    _check_action_quota(db, spec)
+    _submit_action(spec)
     return {
         "action": "ensemble",
         "run_id": run_id,

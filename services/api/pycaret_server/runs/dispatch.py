@@ -29,6 +29,7 @@ from pycaret.core.tasks import TaskType
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import RunCreate
+from pycaret_server.billing.plans import check_trial_dispatch
 from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Experiment, Job, PipelineSpec, Project, Run, Trial
 from pycaret_server.runs.decompose import model_ids_for_compare
@@ -151,6 +152,12 @@ def dispatch_run(
     if pipeline_spec is not None:
         snapshot["pipeline_spec_steps"] = list(pipeline_spec.steps_json or [])
 
+    # Plan quota (Task 28): refuse before any Run / Trial row exists.
+    project = db.get(Project, experiment.project_id)
+    if project is not None:
+        requested, use_gpu = _trial_demand(experiment, payload)
+        check_trial_dispatch(db, project.workspace_id, requested=requested, use_gpu=use_gpu)
+
     r = Run(
         experiment_id=experiment.id,
         status="queued",
@@ -240,6 +247,40 @@ def dispatch_run(
         _submit_legacy_setup(r, experiment, payload, data_source_path, snapshot)
 
     return r
+
+
+def _trial_demand(experiment: Experiment, payload: RunCreate) -> tuple[int, bool]:
+    """How many trials ``payload`` will queue, and whether they need a GPU.
+
+    Mirrors the decomposition and queue routing in ``_spawn_trials`` /
+    ``_spawn_search_trials`` so the plan check counts what will be queued.
+    """
+    plan_params = dict(payload.plan_params or {})
+    setup_params = experiment.setup_params or {}
+    explicit_queue = plan_params.get("queue") or setup_params.get("queue")
+    use_gpu = bool(setup_params.get("use_gpu") or plan_params.get("use_gpu"))
+    if payload.plan == "compare":
+        include = plan_params.get("include_models") or plan_params.get("include")
+        exclude = plan_params.get("exclude_models") or plan_params.get("exclude")
+        ids = model_ids_for_compare(experiment.task, include=include, exclude=exclude)
+        requested = len(ids) + (1 if ids and experiment.task in _BASELINE_PARAMS else 0)
+    elif payload.plan == "create":
+        requested = 1
+    elif payload.plan == "search":
+        variants = list(plan_params.get("variants") or [{}])
+        compare_params = dict(plan_params.get("compare_params") or {})
+        include = (
+            compare_params.get("include")
+            or plan_params.get("include_models")
+            or model_ids_for_compare(experiment.task)
+        )
+        requested = len(variants) * len(list(include))
+        use_gpu = use_gpu or any(bool((v or {}).get("use_gpu")) for v in variants)
+    else:
+        requested = 0
+    if explicit_queue:
+        use_gpu = explicit_queue == "gpu"
+    return requested, use_gpu
 
 
 def _spawn_trials(

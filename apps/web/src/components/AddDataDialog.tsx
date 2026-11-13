@@ -25,6 +25,8 @@ import {
   sizeError,
   uploadErrorMessage,
 } from './addData.helpers';
+import { PlanLimitNotice } from '@/components/PlanLimitNotice';
+import { planLimitFromError } from '@/api/planLimit';
 
 // --------------------------------------------------------------- file helpers
 
@@ -235,7 +237,12 @@ function UploadPanel({
           </p>
         </div>
       )}
-      {upload.error && <p className="error">{uploadErrorMessage(upload.error, format)}</p>}
+      {upload.error &&
+        (planLimitFromError(upload.error) ? (
+          <PlanLimitNotice error={upload.error} workspaceId={workspaceId} />
+        ) : (
+          <p className="error">{uploadErrorMessage(upload.error, format)}</p>
+        ))}
 
       <div className="flex items-center justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onCancel}>

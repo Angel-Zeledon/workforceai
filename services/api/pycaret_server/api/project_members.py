@@ -34,6 +34,7 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.api.workspaces import ADMIN_ROLES
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.plans import check_member_invite
 from pycaret_server.db import Project, ProjectMember, User, WorkspaceMember, get_db
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["project-members"])
@@ -200,6 +201,9 @@ def grant_project_role(
     _target_member(db, p, payload.user_id, payload.role)
     if _explicit(db, p.id, payload.user_id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "user already has a role on this project")
+    # Grants go to existing workspace members, so this only refuses while
+    # the workspace is over its seat cap (e.g. after a downgrade).
+    check_member_invite(db, p.workspace_id, adding=0)
     db.add(ProjectMember(project_id=p.id, user_id=payload.user_id, role=payload.role))
     try:
         db.commit()

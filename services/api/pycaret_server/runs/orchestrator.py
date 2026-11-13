@@ -30,7 +30,7 @@ from typing import Any
 
 import pandas as pd
 from pycaret.core.tasks import TaskType
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
@@ -98,6 +98,29 @@ class RunSpec:
     cancel_event: Any | None = None
 
 
+def _set_slot_job(job_id: str | None, status: str) -> None:
+    """Move an action's concurrency-slot Job to ``status``. Best-effort."""
+    if not job_id:
+        return
+    session = get_session()
+    try:
+        job = session.get(Job, job_id)
+        if job is None or job.status in ("succeeded", "failed", "cancelled"):
+            return
+        now = datetime.now(UTC)
+        job.status = status
+        if status == "running":
+            job.started_at = job.started_at or now
+        else:
+            job.finished_at = now
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        _log.exception("could not update action slot job %s", job_id)
+    finally:
+        session.close()
+
+
 @dataclass
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
@@ -133,6 +156,9 @@ class TrialActionSpec:
     source_trial_ids: list[str] | None = None
     # Label of the first source, used to suggest a model_id on the result.
     source_model_id: str | None = None
+    # Job row holding this action's plan concurrency slot (billing T28);
+    # marked running, then terminal, by ``_execute_action``.
+    slot_job_id: str | None = None
 
 
 # -------------------------------------------------------------- engine factory
@@ -436,7 +462,18 @@ class RunOrchestrator:
             event_broker.close_run(spec.run_id)
 
     def _execute_action(self, spec: TrialActionSpec) -> None:
+        """Run an action, keeping its concurrency-slot Job (if any) current."""
+        _set_slot_job(spec.slot_job_id, "running")
+        ok = False
+        try:
+            ok = self._run_action(spec)
+        finally:
+            _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
+
+    def _run_action(self, spec: TrialActionSpec) -> bool:
         """Run a follow-on tune / ensemble action.
+
+        Returns True on success; failures are reported as a run event.
 
         Walks the same path the main worker does for compare: rebuild the
         engine `Experiment` from the source run's setup, re-fit on the
@@ -545,6 +582,7 @@ class RunOrchestrator:
                 params=extra_params,
             )
             _fire_run_event(run_id, f"trial.{action}.succeeded")
+            return True
         except Exception as exc:  # noqa: BLE001
             # Stack to stderr so dev users actually see why the action failed
             # even if uvicorn's reloader is muting the logging tree.
@@ -573,6 +611,7 @@ class RunOrchestrator:
                     f"[orchestrator] also failed to emit error event: {inner}",
                     flush=True,
                 )
+            return False
 
     def _insert_followon_trial(
         self,
@@ -999,6 +1038,9 @@ def execute_trial_job(job_id: str) -> None:
         run = session.get(Run, run_id)
         if trial is None or run is None:
             return
+        if trial.status in ("cancelled", "failed", "succeeded"):
+            # Cancelled (or reaped) before a worker got to it.
+            return
 
         # Mark Trial running + bump Run to running on first Trial.
         now = datetime.now(UTC)
@@ -1115,31 +1157,45 @@ def execute_trial_job(job_id: str) -> None:
                 if cv_history:
                     trial_params["_cv_history"] = cv_history
             finished = datetime.now(UTC)
-            trial.metrics = metrics_dict
-            trial.stored_path = artifact["stored_path"]
-            trial.sha256 = artifact["sha256"]
-            trial.size_bytes = artifact["size_bytes"]
-            trial.params = trial_params
-            trial.status = "succeeded"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.succeeded")
-            explain_args = (
-                exp,
-                model,
-                spec.task,
-                _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
-            )
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "metrics": metrics_dict,
+                    "stored_path": artifact["stored_path"],
+                    "sha256": artifact["sha256"],
+                    "size_bytes": artifact["size_bytes"],
+                    "params": trial_params,
+                    "status": "succeeded",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.succeeded")
+                explain_args = (
+                    exp,
+                    model,
+                    spec.task,
+                    _configured_metric((run.snapshot or {}).get("plan_params"), spec.plan_params),
+                )
+            else:
+                # Cancelled during the fit: not a result, so drop the artifact.
+                _discard_artifact(artifact["stored_path"])
         except Exception as exc:  # noqa: BLE001
             _log.exception("trial job %s failed", job_id)
+            session.rollback()
             finished = datetime.now(UTC)
-            trial.status = "failed"
-            trial.error = f"{type(exc).__name__}: {exc}"
-            trial.finished_at = finished
-            trial.duration_ms = _duration_ms(trial.started_at, finished)
-            session.commit()
-            _fire_run_event(run_id, "trial.failed")
+            if _finish_trial_if_active(
+                session,
+                trial_id,
+                {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "finished_at": finished,
+                    "duration_ms": _duration_ms(trial.started_at, finished),
+                },
+            ):
+                _fire_run_event(run_id, "trial.failed")
 
         # Last Trial standing? Flip the Run.
         reconcile_run_status(session, run_id)
@@ -1156,6 +1212,42 @@ def execute_trial_job(job_id: str) -> None:
                 _log.exception("could not persist explainability for trial %s", trial_id)
     finally:
         session.close()
+
+
+TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> bool:
+    """Write a trial's terminal state unless it already has one.
+
+    A trial cancelled while its fit was running must stay ``cancelled``; the
+    conditional UPDATE makes that race-free. Commits either way and returns
+    True only when this call wrote the row (the caller then runs side
+    effects such as events and explainability).
+    """
+    result = session.execute(
+        update(Trial)
+        .where(Trial.id == trial_id, Trial.status.notin_(TERMINAL_TRIAL_STATES))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    trial = session.get(Trial, trial_id)
+    if trial is not None:
+        session.refresh(trial)
+    return bool(result.rowcount)
+
+
+def _discard_artifact(uri: str | None) -> None:
+    """Best-effort delete of an artifact whose trial was cancelled mid-fit."""
+    if not uri:
+        return
+    try:
+        from pycaret_server.storage import get_object_store
+
+        get_object_store().delete(uri)
+    except Exception:  # noqa: BLE001
+        _log.warning("could not delete artifact of cancelled trial: %s", uri)
 
 
 def reconcile_run_status(session, run_id: str) -> None:

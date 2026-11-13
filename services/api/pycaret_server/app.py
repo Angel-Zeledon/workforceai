@@ -25,6 +25,7 @@ from pycaret_server.api import (
     auth,
     backup,
     batch_predictions,
+    billing,
     comments,
     connections,
     data_sources,
@@ -226,6 +227,8 @@ def create_app() -> FastAPI:
         use_case_templates.router,
         # Studio v2 — Blend / Stack ensembles from the results screen.
         ensembles.router,
+        # Studio v2 Task 28 — plans, usage and optional Stripe billing.
+        billing.router,
     ):
         app.include_router(router, prefix="/api/v1")
 
