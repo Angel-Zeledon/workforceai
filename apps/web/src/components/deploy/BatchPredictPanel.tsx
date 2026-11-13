@@ -109,7 +109,7 @@ export function BatchPredictPanel({
   // Polls back off on failure and stop after MAX_POLL_FAILURES (or at once on a 4xx);
   // the user gets an error with a Retry button instead of an endless request loop.
   const jobPoll = usePollFailures();
-  const job = useQuery({
+  const job = useQuery<BatchJob>({
     queryKey: ['batch-job', jobId],
     queryFn: jobPoll.track(() => batchPredictionsApi.get(jobId!)),
     enabled: !!jobId,
@@ -121,7 +121,7 @@ export function BatchPredictPanel({
   });
 
   const listPoll = usePollFailures();
-  const recent = useQuery({
+  const recent = useQuery<BatchJob[]>({
     queryKey: listKey,
     queryFn: listPoll.track(() => batchPredictionsApi.list(deploymentId, 10)),
     enabled: !!deploymentId,
