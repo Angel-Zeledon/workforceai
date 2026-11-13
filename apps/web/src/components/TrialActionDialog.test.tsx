@@ -36,6 +36,11 @@ describe('RunDetail blend / stack dialogs use the ensembles API', () => {
     vi.clearAllMocks();
     vi.mocked(runsApi.createEnsemble).mockResolvedValue({ id: 'new' } as never);
     vi.mocked(runsApi.ensembleOptions).mockResolvedValue({
+      task: 'classification',
+      blend_methods: [
+        { id: 'soft', label: 'Soft voting', description: '' },
+        { id: 'hard', label: 'Hard voting', description: '' },
+      ],
       meta_learners: [
         { id: 'lr', name: 'Logistic Regression' },
         { id: 'rf', name: 'Random Forest' },
@@ -45,6 +50,7 @@ describe('RunDetail blend / stack dialogs use the ensembles API', () => {
 
   it('blend: auto lets the server choose; hard is sent as-is', async () => {
     wrap(<BlendDialog {...common} />);
+    await screen.findByRole('button', { name: /^hard$/i });
     await userEvent.click(screen.getByRole('button', { name: /start blending/i }));
     expect(runsApi.createEnsemble).toHaveBeenCalledWith('r1', {
       kind: 'blend',
@@ -56,6 +62,24 @@ describe('RunDetail blend / stack dialogs use the ensembles API', () => {
       kind: 'blend',
       trial_ids: ['t1', 't2'],
       method: 'hard',
+    });
+  });
+
+  it('blend on regression: no hard/soft choice, averaging copy, method left to the server', async () => {
+    vi.mocked(runsApi.ensembleOptions).mockResolvedValue({
+      task: 'regression',
+      blend_methods: [{ id: 'average', label: 'Average', description: '' }],
+      meta_learners: [],
+    } as never);
+    wrap(<BlendDialog {...common} />);
+    expect(await screen.findByText(/averages the predictions/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^hard$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^soft$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/majority class/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /start blending/i }));
+    expect(runsApi.createEnsemble).toHaveBeenCalledWith('r1', {
+      kind: 'blend',
+      trial_ids: ['t1', 't2'],
     });
   });
 

@@ -212,6 +212,7 @@
     "best": "Mejor",
     "blendTitle": "Combinar modelos",
     "blendDescription": "Ensamble por votación entre los modelos base seleccionados. La votación dura elige la clase mayoritaria; la suave promedia las probabilidades predichas (el clasificador debe admitir predict_proba).",
+    "blendDescriptionAverage": "Promedia las predicciones de los modelos base seleccionados en un solo modelo. Se entrena como un modelo nuevo en esta ejecución.",
     "votingMethod": "Método de votación",
     "voting": {
       "auto": "Automático",
@@ -261,6 +262,8 @@
     "baselineNotSource": "Modelo de referencia (línea base): no se puede combinar ni apilar",
     "noPipelineSource": "Sin pipeline guardado: no se puede usar para combinar o apilar",
     "selectHint": "Seleccionar para combinar / apilar",
+    "ensembleUnsupported": "Combinar y apilar no están disponibles para esta ejecución.",
+    "notEligibleSource": "No se puede usar como fuente para combinar / apilar",
     "baselineHint": "Modelo de referencia ficticio, nunca entra al ranking",
     "baseline": "Línea base",
     "best": "Mejor",
