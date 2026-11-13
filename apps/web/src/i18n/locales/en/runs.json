@@ -212,6 +212,7 @@
     "best": "Best",
     "blendTitle": "Blend models",
     "blendDescription": "Voting ensemble across selected base models. Hard votes pick the majority class; soft averages predicted probabilities (classifier must support predict_proba).",
+    "blendDescriptionAverage": "Averages the predictions of the selected base models into one model. It trains as a new model in this run.",
     "votingMethod": "Voting method",
     "voting": {
       "auto": "Auto",
@@ -261,6 +262,8 @@
     "baselineNotSource": "Baseline reference model — not a blend/stack source",
     "noPipelineSource": "No stored pipeline — cannot use as a blend/stack source",
     "selectHint": "Select for blend / stack",
+    "ensembleUnsupported": "Blend and stack are not available for this run.",
+    "notEligibleSource": "Cannot be used as a blend/stack source",
     "baselineHint": "Dummy reference model, never ranked",
     "baseline": "Baseline",
     "best": "Best",

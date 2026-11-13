@@ -143,9 +143,22 @@ export function PipelineStudio() {
   const [executedRunId, setExecutedRunId] = useState<string | null>(null);
   const [trainingRunId, setTrainingRunId] = useState<string | null>(null);
   const [backgroundRunId, setBackgroundRunId] = useState<string | null>(null);
+  /** Pipeline family the run state above belongs to. Saving or training
+   *  moves to a new version of the same family (keep the run state); opening
+   *  a different pipeline in the same mounted page must drop it. */
+  const runStateFamilyId = useRef<string | null>(null);
 
   useEffect(() => {
     if (spec.data && loadedForSpecId !== spec.data.id) {
+      if (
+        runStateFamilyId.current !== null &&
+        runStateFamilyId.current !== spec.data.family_id
+      ) {
+        setExecutedRunId(null);
+        setTrainingRunId(null);
+        setBackgroundRunId(null);
+      }
+      runStateFamilyId.current = spec.data.family_id;
       setSteps(spec.data.steps);
       setModelSelection(normalizeModelSelection(spec.data.model_selection));
       setSelectedBlockId(null);

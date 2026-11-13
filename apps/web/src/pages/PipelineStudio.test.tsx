@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudio } from './PipelineStudio';
 import type { PipelineSpecRead } from '@/api/types';
@@ -60,13 +61,14 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
-function wrap() {
+function wrap(extra?: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
       <MemoryRouter
         initialEntries={['/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-1']}
       >
+        {extra}
         <Routes>
           <Route
             path="/workspaces/:wsId/projects/:projectId/pipeline-studio/:specId"
@@ -380,6 +382,41 @@ describe('<PipelineStudio>', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/runs/run-1/results', expect.anything());
     // The training loading screen takes over the panel.
     expect(await screen.findByTestId('training-overlay')).toBeInTheDocument();
+  });
+
+  it('keeps the background chip across versions of the pipeline but drops it for another pipeline', async () => {
+    const specs: Record<string, PipelineSpecRead> = {
+      'spec-1': BASE_SPEC,
+      'spec-2': { ...BASE_SPEC, id: 'spec-2', version: 2 },
+      'spec-9': { ...BASE_SPEC, id: 'spec-9', family_id: 'fam-9', name: 'Other pipeline' },
+    };
+    getSpecMock.mockImplementation((id: string) => Promise.resolve(specs[id]));
+    updateSpecMock.mockResolvedValue(specs['spec-2']);
+    executeSpecMock.mockResolvedValue({ id: 'run-1', status: 'queued' });
+    const user = userEvent.setup();
+    const base = '/workspaces/ws-1/projects/proj-1/pipeline-studio';
+    render(
+      wrap(
+        <>
+          <Link to={`${base}/spec-2`}>same family</Link>
+          <Link to={`${base}/spec-9`}>other pipeline</Link>
+        </>,
+      ),
+    );
+
+    await user.click(await screen.findByText('Pick an algorithm'));
+    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
+    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await user.click(await screen.findByRole('button', { name: 'Run in background' }));
+    expect(await screen.findByTestId('training-chip')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'same family' }));
+    await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-2'));
+    expect(screen.getByTestId('training-chip')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'other pipeline' }));
+    await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-9'));
+    await waitFor(() => expect(screen.queryByTestId('training-chip')).not.toBeInTheDocument());
   });
 
   it('shows every trial’s live status on the model-selection block once a run is in flight', async () => {

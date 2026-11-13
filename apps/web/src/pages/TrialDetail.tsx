@@ -54,6 +54,7 @@ import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
 import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
 import { resolveTheme, useUIPrefs } from '@/state/uiPrefs';
 import {
@@ -185,6 +186,10 @@ export function TrialDetail() {
     queryFn: () => runsApi.get(runId),
     enabled: !!runId,
   });
+
+  // Project viewers cannot tune, ensemble or promote: hide those actions
+  // (the API refuses them with 403 regardless).
+  const { canEdit } = useProjectAccess(run.data?.project_id);
 
   const task = (run.data?.snapshot as { task?: TaskType } | null)?.task ??
     (trial.data?.task as TaskType | undefined);
@@ -387,6 +392,8 @@ export function TrialDetail() {
             >
               {t('trialDetail.compare')}
             </button>
+            {canEdit && (
+              <>
             <button
               type="button"
               className="btn-secondary"
@@ -405,6 +412,8 @@ export function TrialDetail() {
             >
               {t('trialDetail.ensemble')}
             </button>
+              </>
+            )}
             <button
               type="button"
               className="btn-secondary"
@@ -416,7 +425,7 @@ export function TrialDetail() {
             >
               {download.isPending ? t('trialDetail.downloading') : t('trialDetail.download')}
             </button>
-            {td.fitted_pipeline_id ? (
+            {!canEdit ? null : td.fitted_pipeline_id ? (
               <>
                 <button
                   type="button"

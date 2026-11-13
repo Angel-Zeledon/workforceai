@@ -65,6 +65,17 @@ export function TrialsCard({
   });
 
   const task = (run.data?.snapshot as { task?: TaskType } | null)?.task;
+  // What the server will accept for Blend / Stack on this run: whether the
+  // run supports ensembles at all, and which trials are eligible members.
+  const ensembleOptions = useQuery({
+    queryKey: ['runs', runId, 'ensemble-options'],
+    queryFn: () => runsApi.ensembleOptions(runId),
+    enabled: canEdit && run.data?.status === 'succeeded',
+  });
+  const ensembleBlockedReason =
+    ensembleOptions.data && !ensembleOptions.data.supported
+      ? (ensembleOptions.data.reason ?? t('trialsCard.ensembleUnsupported'))
+      : null;
   const models = useQuery({
     queryKey: ['describe', 'models', task],
     queryFn: () => describeApi.models(task!),
@@ -95,10 +106,18 @@ export function TrialsCard({
   // that returns early on the first render and not the second is the
   // classic black-screen footgun).
   const items = useMemo(() => trials.data?.items ?? [], [trials.data?.items]);
+  // Server-side eligibility (baseline, nested ensembles, missing artifacts…)
+  // once the options are known; until then the local rules below apply.
+  const ineligible = useMemo(() => {
+    const m = new Map<string, string | null>();
+    for (const o of ensembleOptions.data?.trials ?? []) if (!o.eligible) m.set(o.id, o.reason);
+    return m;
+  }, [ensembleOptions.data]);
   const selectableItems = useMemo(
     // The baseline (dummy) reference trial is never an ensemble member.
-    () => items.filter((t) => t.has_artifact !== false && !t.is_baseline),
-    [items],
+    () =>
+      items.filter((t) => t.has_artifact !== false && !t.is_baseline && !ineligible.has(t.id)),
+    [items, ineligible],
   );
   const selectedIds = useMemo(
     () => Array.from(selected).filter((id) => items.some((t) => t.id === id)),
@@ -160,6 +179,9 @@ export function TrialsCard({
               components={{ m: <span className="font-mono" /> }}
             />
           </p>
+          {canEdit && ensembleBlockedReason && (
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{ensembleBlockedReason}</p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {canEdit && (
@@ -168,10 +190,12 @@ export function TrialsCard({
             type="button"
             className="btn-secondary text-sm"
             disabled={
-              selectableItems.length < 2 || run.data?.status !== 'succeeded'
+              selectableItems.length < 2 ||
+              run.data?.status !== 'succeeded' ||
+              !!ensembleBlockedReason
             }
             onClick={() => setBlendOpen(true)}
-            title={t('trialsCard.blendHint')}
+            title={ensembleBlockedReason ?? t('trialsCard.blendHint')}
           >
             {t('trialsCard.blendModels')}
           </button>
@@ -179,10 +203,12 @@ export function TrialsCard({
             type="button"
             className="btn-secondary text-sm"
             disabled={
-              selectableItems.length < 2 || run.data?.status !== 'succeeded'
+              selectableItems.length < 2 ||
+              run.data?.status !== 'succeeded' ||
+              !!ensembleBlockedReason
             }
             onClick={() => setStackOpen(true)}
-            title={t('trialsCard.stackHint')}
+            title={ensembleBlockedReason ?? t('trialsCard.stackHint')}
           >
             {t('trialsCard.stackModels')}
           </button>
@@ -214,7 +240,9 @@ export function TrialsCard({
             <button
               type="button"
               className="btn-secondary text-xs"
-              disabled={!canBlendStack || run.data?.status !== 'succeeded'}
+              disabled={
+                !canBlendStack || run.data?.status !== 'succeeded' || !!ensembleBlockedReason
+              }
               onClick={() => setBlendOpen(true)}
               title={t('trialsCard.blendSelectedHint')}
             >
@@ -223,7 +251,9 @@ export function TrialsCard({
             <button
               type="button"
               className="btn-primary text-xs"
-              disabled={!canBlendStack || run.data?.status !== 'succeeded'}
+              disabled={
+                !canBlendStack || run.data?.status !== 'succeeded' || !!ensembleBlockedReason
+              }
               onClick={() => setStackOpen(true)}
               title={t('trialsCard.stackHint')}
             >
@@ -244,6 +274,7 @@ export function TrialsCard({
           selected={selected}
           onToggle={toggleSelected}
           selectableItems={selectableItems}
+          ineligible={ineligible}
         />
       ) : (
         <TrialsChart
@@ -360,6 +391,7 @@ function TrialsTable({
   selected,
   onToggle,
   selectableItems,
+  ineligible,
 }: {
   items: TrialItem[];
   metricKeys: string[];
@@ -370,6 +402,8 @@ function TrialsTable({
   selected: Set<string>;
   onToggle: (id: string) => void;
   selectableItems: TrialItem[];
+  /** Trial id -> server reason for trials the ensembles API refuses. */
+  ineligible: Map<string, string | null>;
 }) {
   const { t } = useTranslation('runs');
   const navigate = useNavigate();
@@ -475,13 +509,19 @@ function TrialsTable({
                       className="cursor-pointer accent-accent-500"
                       checked={selected.has(trial.id)}
                       onChange={() => onToggle(trial.id)}
-                      disabled={trial.has_artifact === false || !!trial.is_baseline}
+                      disabled={
+                        trial.has_artifact === false ||
+                        !!trial.is_baseline ||
+                        ineligible.has(trial.id)
+                      }
                       title={
                         trial.is_baseline
                           ? t('trialsCard.baselineNotSource')
                           : trial.has_artifact === false
                             ? t('trialsCard.noPipelineSource')
-                            : t('trialsCard.selectHint')
+                            : ineligible.has(trial.id)
+                              ? (ineligible.get(trial.id) ?? t('trialsCard.notEligibleSource'))
+                              : t('trialsCard.selectHint')
                       }
                     />
                   </td>

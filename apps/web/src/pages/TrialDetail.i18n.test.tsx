@@ -3,7 +3,7 @@
  * the promote and compare dialogs, and the tuned / blended sections.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   models: vi.fn(),
   pipeline: vi.fn(),
   registry: vi.fn(),
+  access: vi.fn(),
 }));
 
 vi.mock('@/api/endpoints', () => ({
@@ -43,6 +44,7 @@ vi.mock('@/api/endpoints', () => ({
   workspacesApi: { get: vi.fn().mockResolvedValue({ name: 'Acme' }) },
   projectsApi: { get: vi.fn().mockResolvedValue({ name: 'Flowers' }) },
   pipelinesApi: { get: api.pipeline },
+  projectMembersApi: { access: api.access },
   plotsApi: { registry: api.registry },
 }));
 vi.mock('react-plotly.js', () => ({ default: () => null }));
@@ -140,6 +142,7 @@ beforeEach(() => {
     snapshot: { task: 'classification' },
   });
   api.models.mockResolvedValue([{ id: 'rf', name: 'Random Forest' }]);
+  api.access.mockResolvedValue({ role: 'editor', can_edit: true, can_manage: false });
   api.trials.mockResolvedValue({
     run_id: 'r1',
     items: [
@@ -231,6 +234,19 @@ describe('no raw literals: trial detail', () => {
     await userEvent.click(screen.getByRole('button', { name: pseudo('Compare') }));
     await screen.findByText(pseudo('Compare with another trial'));
     expectNoRawLiterals(document.body, { allow: DATA });
+  });
+
+  it('hides tune, ensemble and promote from project viewers', async () => {
+    api.access.mockResolvedValue({ role: 'viewer', can_edit: false, can_manage: false });
+    renderAt({ ...TRIAL, fitted_pipeline_id: null });
+    await screen.findByText(pseudo('This trial'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: pseudo('Promote') })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: pseudo('Tune') })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: pseudo('Ensemble') })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: pseudo('Compare') })).toBeInTheDocument();
+    expect(api.access).toHaveBeenCalledWith('p');
   });
 
   it('a tuned trial shows its tuning history', async () => {

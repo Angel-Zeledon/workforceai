@@ -1,12 +1,15 @@
 /**
- * Trial-action dialogs: Tune / Ensemble / Blend / Stack.
+ * Run-detail action dialogs: Tune / Ensemble (single-trial actions) and
+ * Blend / Stack (multi-trial ensembles).
  *
  * One file, four dialogs — they share the same plumbing (open/close,
  * mutation, success toast, query invalidation), and only the body
  * (which engine knobs to expose) varies.
  *
  * On submit:
- *   - POST to the matching endpoint
+ *   - Tune / Ensemble POST a trial action; Blend / Stack POST to the
+ *     ensembles API (`POST /runs/{id}/ensembles`) and read their choices
+ *     (blend methods, meta-learners) from `GET /runs/{id}/ensembles/options`.
  *   - Backend returns 202 immediately; worker emits events into the run
  *     event stream and writes a new Trial row when finished.
  *   - We invalidate the trials list query so the UI catches up via the
@@ -371,8 +374,36 @@ export function BlendDialog({
   const { t } = useTranslation('runs');
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
-  const [method, setMethod] = useState<'auto' | 'hard' | 'soft'>('auto');
+  const [method, setMethod] = useState<string>('auto');
   const sourceIds = useMemo(() => Array.from(selected), [selected]);
+
+  // Blend methods the server accepts for this run's task (classification:
+  // hard / soft voting; regression: average only).
+  const options = useQuery({
+    queryKey: ['runs', runId, 'ensemble-options'],
+    queryFn: () => runsApi.ensembleOptions(runId),
+    enabled: open,
+  });
+  const task = options.data?.task;
+  const serverMethods = options.data?.blend_methods ?? [];
+  // `auto` omits the method and lets the server choose. A single server
+  // method (regression) leaves nothing to choose, so no control is shown.
+  const methodChoices =
+    serverMethods.length > 1
+      ? [
+          { id: 'auto', label: t('trialActions.voting.auto') },
+          ...serverMethods.map((m) => ({
+            id: m.id,
+            label:
+              m.id === 'hard'
+                ? t('trialActions.voting.hard')
+                : m.id === 'soft'
+                  ? t('trialActions.voting.soft')
+                  : m.label,
+          })),
+        ]
+      : [];
+  const sentMethod = methodChoices.some((m) => m.id === method) ? method : 'auto';
 
   const mut = useMutation({
     mutationFn: () =>
@@ -380,7 +411,7 @@ export function BlendDialog({
         kind: 'blend',
         trial_ids: sourceIds,
         // `auto`: the server picks soft when every model has probabilities.
-        ...(method === 'auto' ? {} : { method }),
+        ...(sentMethod === 'auto' ? {} : { method: sentMethod }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
@@ -397,7 +428,13 @@ export function BlendDialog({
       open={open}
       onClose={onClose}
       title={t('trialActions.blendTitle')}
-      description={t('trialActions.blendDescription')}
+      description={
+        task === 'classification'
+          ? t('trialActions.blendDescription')
+          : task
+            ? t('trialActions.blendDescriptionAverage')
+            : undefined
+      }
       size="lg"
     >
       <form
@@ -414,28 +451,31 @@ export function BlendDialog({
           primaryMetric={primaryMetric}
           nameOf={nameOf}
         />
-        <div>
-          <label className="block text-xs text-ink-500 mb-1">
-            {t('trialActions.votingMethod')}
-          </label>
-          <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
-            {(['auto', 'hard', 'soft'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMethod(m)}
-                className={`flex-1 px-3 py-1.5 rounded text-xs font-medium capitalize transition-colors ${
-                  method === m
-                    ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900'
-                    : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
-                }`}
-              >
-                {t(`trialActions.voting.${m}`)}
-              </button>
-            ))}
+        {methodChoices.length > 0 && (
+          <div>
+            <label className="block text-xs text-ink-500 mb-1">
+              {t('trialActions.votingMethod')}
+            </label>
+            <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
+              {methodChoices.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={sentMethod === m.id}
+                  onClick={() => setMethod(m.id)}
+                  className={`flex-1 px-3 py-1.5 rounded text-xs font-medium capitalize transition-colors ${
+                    sentMethod === m.id
+                      ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900'
+                      : 'text-ink-600 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.votingHint')}</p>
           </div>
-          <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.votingHint')}</p>
-        </div>
+        )}
         {mut.error && (
           <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
         )}
