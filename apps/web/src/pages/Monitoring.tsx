@@ -1,37 +1,62 @@
 /**
- * /workspaces/:wsId/monitoring — Phase 10 alert rules + metrics.
+ * /workspaces/:wsId/monitoring — alert rules + deployment metrics.
  *
- * Rules CRUD on the left, per-deployment metric time-series on the
- * right. The metric panel auto-refreshes every 10s and the rule list
- * shows which rules have fired in their last evaluation window.
+ * Rules on the left (enable / disable / delete, which ones fired), a
+ * per-deployment metric time-series on the right. The metric panel
+ * refreshes every 10 s; the rule list every 15 s.
  */
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Bell, BellRing, ChartLine, Plus, Trash2 } from 'lucide-react';
+import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { deploymentsApi, monitoringApi } from '@/api/endpoints';
-import type {
-  AlertComparator,
-  AlertDestination,
-  AlertRule,
-} from '@/api/types';
+import type { AlertComparator, AlertDestination, AlertRule } from '@/api/types';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { Switch } from '@/components/ui/Switch';
 import { clampPage, paginate } from '@/components/ui/paginate';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
+const COMPARATOR_LABEL: Record<AlertComparator, string> = {
+  gt: 'above',
+  gte: 'at or above',
+  lt: 'below',
+  lte: 'at or below',
+  eq: 'equal to',
+};
 const DESTINATIONS: AlertDestination[] = ['slack', 'email', 'webhook'];
+const DESTINATION_LABEL: Record<AlertDestination, string> = {
+  slack: 'Slack',
+  email: 'Email',
+  webhook: 'Webhook',
+};
+
+const METRICS: Array<{ value: string; label: string }> = [
+  { value: 'p95_latency_ms', label: 'p95 latency' },
+  { value: 'p50_latency_ms', label: 'p50 latency' },
+  { value: 'requests_per_minute', label: 'Requests / min' },
+  { value: 'error_rate', label: 'Error rate' },
+  { value: 'drift_score', label: 'Drift score' },
+];
+
+function formatWindow(seconds: number): string {
+  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
+  if (seconds % 60 === 0) return `${seconds / 60} min`;
+  return `${seconds} s`;
+}
 
 export function Monitoring() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedDeployment, setSelectedDeployment] = useState<string | null>(
-    null,
-  );
+  const [selectedDeployment, setSelectedDeployment] = useState<string | null>(null);
 
   const deployments = useQuery({
     queryKey: ['deployments', wsId],
@@ -46,91 +71,116 @@ export function Monitoring() {
     refetchInterval: 15_000,
   });
 
+  const refreshRules = () => void qc.invalidateQueries({ queryKey: ['alert-rules', wsId] });
+  const toggle = useMutation({
+    mutationFn: (r: AlertRule) => monitoringApi.patchRule(r.id, { enabled: !r.enabled }),
+    onSettled: refreshRules,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => monitoringApi.deleteRule(id),
+    onSettled: refreshRules,
+  });
+
   const [pageRaw, setPage] = useState(0);
   const page = clampPage(pageRaw, rules.data?.length ?? 0);
+  const deploymentSlug = (id: string | null) =>
+    id ? ((deployments.data ?? []).find((d) => d.id === id)?.endpoint_slug ?? id.slice(0, 8)) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Monitoring"
-        subtitle="Alert rules and deployment metric time-series."
+        subtitle="Get notified when a deployment gets slow, fails or drifts, and watch its metrics."
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
             New rule
-          </button>
+          </Button>
         }
         breadcrumb={<BackButton />}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section>
-          <h2 className="h-section mb-3">
-            Alert rules ({rules.data?.length ?? 0})
-          </h2>
-          {rules.isLoading && (
-            <div className="card text-sm text-ink-500">Loading…</div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card
+          header={
+            <>
+              <Bell className="h-4 w-4 text-ink-500" aria-hidden />
+              <span>Alert rules</span>
+              {rules.data && (
+                <span className="pill-neutral ml-auto tabular-nums">{rules.data.length}</span>
+              )}
+            </>
+          }
+        >
+          {rules.isLoading && <p className="text-[13px] text-ink-500">Loading...</p>}
+          {rules.error && <p className="error">{errorMessage(rules.error)}</p>}
+          {(toggle.error || remove.error) && (
+            <p className="error" role="alert">
+              {errorMessage(toggle.error ?? remove.error)}
+            </p>
           )}
           {rules.data && rules.data.length === 0 && (
-            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center">
-              <p className="text-sm text-ink-500">
-                No rules configured. Hit "New rule" to wire up a Slack /
-                email / webhook destination for a metric breach.
-              </p>
-            </div>
+            <p className="py-4 text-center text-[13px] text-ink-500">
+              No rules yet. Use New rule to send a Slack, email or webhook message when a metric
+              crosses a limit.
+            </p>
           )}
           {rules.data && rules.data.length > 0 && (
-            <ul className="space-y-2">
-              {paginate(rules.data, page).map((r) => (
-                <RuleRow
-                  key={r.id}
-                  rule={r}
-                  onToggle={() => {
-                    monitoringApi
-                      .patchRule(r.id, { enabled: !r.enabled })
-                      .finally(() =>
-                        qc.invalidateQueries({
-                          queryKey: ['alert-rules', wsId],
-                        }),
-                      );
-                  }}
-                  onDelete={() => {
-                    monitoringApi.deleteRule(r.id).finally(() =>
-                      qc.invalidateQueries({
-                        queryKey: ['alert-rules', wsId],
-                      }),
-                    );
-                  }}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-[#f1f1f3] dark:divide-ink-800" aria-label="Alert rules">
+                {paginate(rules.data, page).map((r) => (
+                  <RuleRow
+                    key={r.id}
+                    rule={r}
+                    deploymentSlug={deploymentSlug(r.deployment_id)}
+                    busy={toggle.isPending || remove.isPending}
+                    onToggle={() => toggle.mutate(r)}
+                    onDelete={() => {
+                      if (window.confirm(`Delete alert rule "${r.name}"?`)) remove.mutate(r.id);
+                    }}
+                  />
+                ))}
+              </ul>
+              <Pagination
+                page={page}
+                total={rules.data.length}
+                onPage={setPage}
+                className="mt-2"
+              />
+            </>
           )}
-          <Pagination page={page} total={rules.data?.length ?? 0} onPage={setPage} />
-        </section>
+        </Card>
 
-        <section>
-          <h2 className="h-section mb-3">Deployment metrics</h2>
-          <select
-            className="input w-full"
-            value={selectedDeployment ?? ''}
-            onChange={(e) => setSelectedDeployment(e.target.value || null)}
-          >
-            <option value="">— pick a deployment —</option>
-            {(deployments.data ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.endpoint_slug}
-              </option>
-            ))}
-          </select>
+        <Card
+          header={
+            <>
+              <ChartLine className="h-4 w-4 text-ink-500" aria-hidden />
+              <span>Deployment metrics</span>
+            </>
+          }
+        >
+          <label className="block">
+            <span className="sr-only">Deployment</span>
+            <select
+              className="input w-full"
+              value={selectedDeployment ?? ''}
+              onChange={(e) => setSelectedDeployment(e.target.value || null)}
+            >
+              <option value="">Pick a deployment</option>
+              {(deployments.data ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.endpoint_slug}
+                </option>
+              ))}
+            </select>
+          </label>
           {selectedDeployment ? (
             <MetricChart deploymentId={selectedDeployment} />
           ) : (
-            <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center mt-4">
-              <p className="text-sm text-ink-500">
-                Pick a deployment to render its metric time-series.
-              </p>
-            </div>
+            <p className="py-6 text-center text-[13px] text-ink-500">
+              Pick a deployment to see its metrics over the last hour.
+            </p>
           )}
-        </section>
+        </Card>
       </div>
 
       <NewRuleDialog
@@ -140,7 +190,7 @@ export function Monitoring() {
         deployments={deployments.data ?? []}
         onSaved={() => {
           setCreateOpen(false);
-          qc.invalidateQueries({ queryKey: ['alert-rules', wsId] });
+          refreshRules();
         }}
       />
     </div>
@@ -149,51 +199,73 @@ export function Monitoring() {
 
 function RuleRow({
   rule,
+  deploymentSlug,
+  busy,
   onToggle,
   onDelete,
 }: {
   rule: AlertRule;
+  deploymentSlug: string | null;
+  busy: boolean;
   onToggle: () => void;
   onDelete: () => void;
 }) {
   return (
-    <li
-      className={`card flex items-start gap-3 ${
-        rule.enabled ? '' : 'opacity-60'
-      }`}
-    >
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium">{rule.name}</span>
+    <li className="flex items-start gap-3 py-2.5">
+      <div className={`min-w-0 flex-1 ${rule.enabled ? '' : 'opacity-60'}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-[13px] font-medium text-ink-900 dark:text-ink-50">
+            {rule.name}
+          </span>
           {rule.last_status === 'fired' && (
-            <span className="pill bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-              fired
+            <span className="pill-danger gap-1">
+              <BellRing className="h-3 w-3" aria-hidden />
+              Fired
             </span>
           )}
-          {!rule.enabled && <span className="pill-neutral">disabled</span>}
+          {!rule.enabled && <span className="pill-neutral">Off</span>}
         </div>
-        <p className="text-xs text-ink-500 mt-1">
-          <code>{rule.metric}</code> {rule.comparator}{' '}
-          <strong>{rule.threshold}</strong> over {rule.window_seconds}s →{' '}
-          {rule.destination_kind}
+        <p className="mt-0.5 text-[12px] text-ink-500">
+          <code className="font-mono text-ink-700 dark:text-ink-300">{rule.metric}</code>{' '}
+          {COMPARATOR_LABEL[rule.comparator] ?? rule.comparator}{' '}
+          <span className="font-medium text-ink-700 dark:text-ink-300">{rule.threshold}</span> over{' '}
+          {formatWindow(rule.window_seconds)}, notify by{' '}
+          {DESTINATION_LABEL[rule.destination_kind] ?? rule.destination_kind}
+          {deploymentSlug ? (
+            <>
+              {' '}
+              on <span className="font-mono">{deploymentSlug}</span>
+            </>
+          ) : (
+            ' on all deployments'
+          )}
         </p>
         {rule.last_fired_at && (
-          <p className="text-xs text-ink-500 mt-1">
-            last fired {new Date(rule.last_fired_at).toLocaleString()}
+          <p className="mt-0.5 text-[12px] text-ink-500">
+            Last fired {new Date(rule.last_fired_at).toLocaleString()}
+          </p>
+        )}
+        {rule.last_error && (
+          <p className="mt-0.5 break-words text-[12px] text-danger-600 dark:text-danger-500">
+            {rule.last_error}
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-1 shrink-0">
-        <button type="button" className="btn-secondary text-xs" onClick={onToggle}>
-          {rule.enabled ? 'Disable' : 'Enable'}
-        </button>
-        <button
-          type="button"
-          className="text-xs text-danger-600 hover:underline"
+      <div className="flex shrink-0 items-center gap-1">
+        <Switch
+          checked={rule.enabled}
+          onChange={onToggle}
+          disabled={busy}
+          aria-label={`${rule.enabled ? 'Disable' : 'Enable'} ${rule.name}`}
+        />
+        <Button
+          variant="ghost"
+          icon={Trash2}
+          aria-label={`Delete ${rule.name}`}
           onClick={onDelete}
-        >
-          Delete
-        </button>
+          disabled={busy}
+          className="!px-2 !py-1 hover:!text-danger-600 dark:hover:!text-danger-500"
+        />
       </div>
     </li>
   );
@@ -212,6 +284,7 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
     refetchInterval: 10_000,
   });
 
+  const label = METRICS.find((m) => m.value === metric)?.label ?? metric;
   const figure = useMemo(() => {
     const points = series.data?.points ?? [];
     if (points.length === 0) return null;
@@ -222,55 +295,52 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
           mode: 'lines+markers' as const,
           x: points.map((p) => p.ts),
           y: points.map((p) => p.value),
-          line: { color: '#3b82f6' },
-          name: metric,
+          line: { color: '#2563eb', width: 2 },
+          marker: { size: 4 },
+          name: label,
         },
       ],
       layout: {
-        margin: { l: 50, r: 20, t: 20, b: 50 },
-        yaxis: { title: metric },
-        xaxis: { title: 'time' },
+        margin: { l: 48, r: 12, t: 12, b: 36 },
+        height: 260,
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: '#71717a', size: 11 },
+        yaxis: { title: { text: label }, gridcolor: 'rgba(113,113,122,0.2)' },
+        xaxis: { gridcolor: 'rgba(113,113,122,0.2)' },
       },
     };
-  }, [series.data, metric]);
+  }, [series.data, label]);
 
   return (
-    <div className="space-y-3 mt-4">
-      <div className="flex gap-2 flex-wrap">
-        {[
-          'p95_latency_ms',
-          'p50_latency_ms',
-          'requests_per_minute',
-          'error_rate',
-          'drift_score',
-        ].map((m) => (
+    <div className="mt-3 space-y-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Metric">
+        {METRICS.map((m) => (
           <button
-            key={m}
+            key={m.value}
             type="button"
-            onClick={() => setMetric(m)}
-            className={`pill ${
-              metric === m
-                ? 'bg-accent-500 text-white'
-                : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300'
+            aria-pressed={metric === m.value}
+            onClick={() => setMetric(m.value)}
+            className={`rounded-[7px] px-2.5 py-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
+              metric === m.value
+                ? 'bg-accent-600 text-white'
+                : 'bg-ink-100 text-ink-700 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700'
             }`}
           >
-            {m}
+            {m.label}
           </button>
         ))}
       </div>
-      {series.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
-      )}
-      {figure ? (
-        <div className="card p-2">
-          <PlotlyFigure figure={figure} />
-        </div>
+      {series.isLoading ? (
+        <p className="text-[13px] text-ink-500">Loading...</p>
+      ) : series.error ? (
+        <p className="error">{errorMessage(series.error)}</p>
+      ) : figure ? (
+        <PlotlyFigure figure={figure} hideToolbar />
       ) : (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center">
-          <p className="text-sm text-ink-500">
-            No data points for <code>{metric}</code> in the last hour.
-          </p>
-        </div>
+        <p className="py-6 text-center text-[13px] text-ink-500">
+          No {label.toLowerCase()} data in the last hour.
+        </p>
       )}
     </div>
   );
@@ -295,14 +365,14 @@ function NewRuleDialog({
   const [threshold, setThreshold] = useState('500');
   const [windowSec, setWindowSec] = useState('300');
   const [deploymentId, setDeploymentId] = useState('');
-  const [destinationKind, setDestinationKind] =
-    useState<AlertDestination>('slack');
+  const [destinationKind, setDestinationKind] = useState<AlertDestination>('slack');
   const [destinationConfig, setDestinationConfig] = useState(
-    '{"webhook_url":"https://hooks.slack.com/services/…"}',
+    '{"webhook_url":"https://hooks.slack.com/services/..."}',
   );
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (config: Record<string, unknown>) =>
       monitoringApi.createRule(wsId, {
         name,
         metric,
@@ -311,10 +381,22 @@ function NewRuleDialog({
         window_seconds: Number(windowSec),
         deployment_id: deploymentId || null,
         destination_kind: destinationKind,
-        destination_config: JSON.parse(destinationConfig || '{}'),
+        destination_config: config,
       }),
     onSuccess: onSaved,
   });
+
+  const submit = () => {
+    let config: Record<string, unknown>;
+    try {
+      config = JSON.parse(destinationConfig || '{}') as Record<string, unknown>;
+    } catch {
+      setConfigError('Destination config is not valid JSON.');
+      return;
+    }
+    setConfigError(null);
+    save.mutate(config);
+  };
 
   return (
     <Dialog open={open} onClose={onClose} title="New alert rule" size="md">
@@ -325,30 +407,37 @@ function NewRuleDialog({
             className="input w-full"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="p95 latency over 500ms"
+            placeholder="p95 latency over 500 ms"
           />
         </label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="field">
             <span className="muted small">Metric</span>
+            {/* Free text (the server accepts any metric key); the list suggests the common ones. */}
             <input
-              className="input w-full"
+              className="input w-full font-mono text-[12.5px]"
               value={metric}
               onChange={(e) => setMetric(e.target.value)}
+              list="alert-metric-options"
             />
+            <datalist id="alert-metric-options">
+              {METRICS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </datalist>
           </label>
           <label className="field">
-            <span className="muted small">Comparator</span>
+            <span className="muted small">When it is</span>
             <select
               className="input w-full"
               value={comparator}
-              onChange={(e) =>
-                setComparator(e.target.value as AlertComparator)
-              }
+              onChange={(e) => setComparator(e.target.value as AlertComparator)}
             >
               {COMPARATORS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {COMPARATOR_LABEL[c]}
                 </option>
               ))}
             </select>
@@ -363,9 +452,9 @@ function NewRuleDialog({
             />
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="field">
-            <span className="muted small">Window (sec)</span>
+            <span className="muted small">Window (seconds)</span>
             <input
               className="input w-full"
               value={windowSec}
@@ -380,7 +469,7 @@ function NewRuleDialog({
               value={deploymentId}
               onChange={(e) => setDeploymentId(e.target.value)}
             >
-              <option value="">all deployments</option>
+              <option value="">All deployments</option>
               {deployments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.endpoint_slug}
@@ -394,13 +483,11 @@ function NewRuleDialog({
           <select
             className="input w-full"
             value={destinationKind}
-            onChange={(e) =>
-              setDestinationKind(e.target.value as AlertDestination)
-            }
+            onChange={(e) => setDestinationKind(e.target.value as AlertDestination)}
           >
             {DESTINATIONS.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {DESTINATION_LABEL[d]}
               </option>
             ))}
           </select>
@@ -414,18 +501,20 @@ function NewRuleDialog({
             onChange={(e) => setDestinationConfig(e.target.value)}
           />
         </label>
+        {(configError || save.error) && (
+          <p className="error" role="alert">
+            {configError ?? errorMessage(save.error)}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
             disabled={!name.trim() || save.isPending}
-            onClick={() => save.mutate()}
+            onClick={submit}
           >
-            {save.isPending ? 'Saving…' : 'Save'}
-          </button>
+            {save.isPending ? 'Saving...' : 'Save'}
+          </Button>
         </div>
       </div>
     </Dialog>

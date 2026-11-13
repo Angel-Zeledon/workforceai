@@ -75,6 +75,11 @@ vi.mock('@/components/DriftReportsCard', () => ({ DriftReportsCard: () => <div>d
 vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({
   DriftAlertsPanel: () => <div>drift-alerts-panel</div>,
 }));
+vi.mock('@/components/deploy/BatchPredictPanel', () => ({
+  BatchPredictPanel: ({ active }: { active: boolean }) => (
+    <div>batch-predict-panel {active ? 'active' : 'inactive'}</div>
+  ),
+}));
 vi.mock('@/components/monitoring/RetrainingPanel', () => ({
   RetrainingPanel: () => <div>retraining-panel</div>,
 }));
@@ -99,10 +104,14 @@ function renderAt(el: ReactElement, path: string, route: string) {
 }
 
 describe('tabbed pages render each tab', () => {
-  it('DeploymentDetail: Test, Versions, Predictions, Drift, Retraining (tester stays mounted)', async () => {
+  it('DeploymentDetail: Test, Batch predict, Versions, Predictions, Drift, Retraining (tester stays mounted)', async () => {
     const user = userEvent.setup();
     renderAt(<DeploymentDetail />, '/deployments/d1', '/deployments/:deploymentId');
     expect(await screen.findByText('predict-tester')).toBeVisible();
+    // Not mounted until first opened, then kept mounted so a running job keeps polling.
+    expect(screen.queryByText(/batch-predict-panel/)).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Batch predict' }));
+    expect(screen.getByText('batch-predict-panel active')).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Versions' }));
     expect(screen.getByText('versions-card')).toBeInTheDocument();
     // Hidden, not unmounted: its form state survives tab switches.
@@ -114,6 +123,7 @@ describe('tabbed pages render each tab', () => {
     expect(screen.getByText('drift-alerts-panel')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Retraining' }));
     expect(screen.getByText('retraining-panel')).toBeInTheDocument();
+    expect(screen.getByText('batch-predict-panel active')).not.toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Test' }));
     expect(screen.getByText('predict-tester')).toBeVisible();
   });
