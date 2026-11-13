@@ -532,7 +532,7 @@ class Experiment(BaseEstimator):
         import pandas as _pd
         from sklearn.compose import ColumnTransformer
         from sklearn.impute import SimpleImputer
-        from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
+        from sklearn.model_selection import train_test_split
         from sklearn.pipeline import Pipeline as SkPipeline
         from sklearn.preprocessing import LabelEncoder, OrdinalEncoder
 
@@ -754,11 +754,9 @@ class Experiment(BaseEstimator):
             # the same column drop to new data.
             preprocess_pipeline.steps.append(("feature_selection", feature_selector))
 
-        # Fold generator.
-        if is_clf:
-            fold_generator = StratifiedKFold(n_splits=self.fold, shuffle=True, random_state=seed)
-        else:
-            fold_generator = KFold(n_splits=self.fold, shuffle=True, random_state=seed)
+        # Fold generator. Shared with per-call `fold=<int>` overrides so both
+        # build the same splitter.
+        fold_generator = self._build_supervised_fold_generator(self.fold)
 
         # Model registry via thin proxy — skips legacy.
         proxy = _ModelRegistryContext(
@@ -1308,6 +1306,69 @@ class Experiment(BaseEstimator):
             fh=fh,
         )
 
+    def _build_supervised_fold_generator(self, n_splits: int) -> BaseCrossValidator:
+        """Shuffled k-fold seeded with ``session_id``: stratified for classification.
+
+        Setup and per-call ``fold=<int>`` overrides both build their splitter
+        here, so an override differs from the setup splitter only in its fold
+        count.
+        """
+        from sklearn.model_selection import KFold, StratifiedKFold
+
+        seed = self.session_id if self.session_id is not None else 0
+        if self.task == TaskType.CLASSIFICATION:
+            return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        return KFold(n_splits=n_splits, shuffle=True, random_state=seed)
+
+    def _resolve_cv(self, fold: Any | None) -> Any:
+        """Turn a verb's ``fold`` argument into the CV splitter it should use.
+
+        Every CV-running verb resolves ``fold`` here, so an int means the same
+        thing everywhere: the experiment's own fold strategy with that many
+        folds.
+
+        Parameters
+        ----------
+        fold : int, cross-validator or None
+            ``None`` reuses the splitter built at setup. An int (at least 2)
+            builds a splitter the way setup does, only with that many folds:
+            stratified k-fold for classification, k-fold for regression, the
+            sktime window splitter for time series. An object with ``.split``
+            is used as-is.
+
+        Returns
+        -------
+        Any
+            A splitter exposing ``.split``.
+
+        Raises
+        ------
+        ConfigurationError
+            If ``fold`` is an int below 2, a bool, or neither an int nor a
+            splitter.
+        """
+        if fold is None:
+            return self._fit_state["fold_generator"]
+        if hasattr(fold, "split"):
+            return fold
+        if isinstance(fold, bool) or not isinstance(fold, int):
+            raise ConfigurationError(
+                f"fold must be an int, a cross-validator with .split, or None; got {fold!r}."
+            )
+        if fold < 2:
+            raise ConfigurationError(f"fold must be at least 2, got {fold}.")
+        if self.task == TaskType.TIME_SERIES:
+            # A custom splitter passed as `fold_strategy` carries its own fold
+            # count, so an int override falls back to the default strategy.
+            strategy = self.fold_strategy if isinstance(self.fold_strategy, str) else "expanding"
+            return self._build_ts_fold_generator(
+                y_train=self._fit_state["y_train"],
+                fh=self._fit_state["fh"],
+                fold=fold,
+                fold_strategy=strategy,
+            )
+        return self._build_supervised_fold_generator(fold)
+
     # ------------------------------------------------------- task-agnostic verbs
 
     def _require_fitted(self) -> None:
@@ -1420,7 +1481,7 @@ class Experiment(BaseEstimator):
         # ---- CV (optional) + collect the metrics DataFrame
         metrics_df = None
         if cross_validation:
-            cv = fold if fold is not None else self._fit_state["fold_generator"]
+            cv = self._resolve_cv(fold)
             metrics_df = self._cross_validate_supervised(
                 model=model, X=X_train, y=y_train, cv=cv, round_=round
             )

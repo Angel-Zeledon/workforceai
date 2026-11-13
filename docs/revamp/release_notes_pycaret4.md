@@ -65,6 +65,7 @@ Branch `feat/studio-v2`.
 ### Fixed
 
 - `FIXED` — **Leaderboard and trial metrics are now the cross-validation mean; they were fold 1.** `execute_trial_job` (`services/api/pycaret_server/runs/orchestrator.py`) stored the first row of the engine's fold table as a trial's metrics, and ensemble trials (`runs/ensembles.py`) mirrored it. Both now go through `_cv_mean_metrics`, which reads the table's `Mean` row (the only row when a table has none; nothing for clustering / anomaly models, which have no table). Tuned trials already used the mean and are unchanged. Trials stored before this fix keep their old fold-1 metrics: there is no data migration, so re-run a compare to get comparable numbers.
+- `FIXED` — **`fold=<int>` on a verb no longer crashes.** `create_model(..., fold=3)` passed the raw int through as the CV splitter and raised `AttributeError: 'int' object has no attribute 'split'`; `compare_models`, `ensemble_model`, `blend_models`, `stack_models` and `calibrate_model` crashed the same way through `create_model`, and `tune_model` silently returned no per-fold metrics. Every CV-running verb (time series included) now resolves `fold` through `Experiment._resolve_cv` (`pycaret/core/experiment.py`): an int builds the splitter setup builds, with that many folds (shuffled `StratifiedKFold` for classification, `KFold` for regression, both seeded with `session_id`; the sktime window splitter for time series); an int below 2 raises `ConfigurationError`. Tests: `packages/engine/tests/test_fold_int_override.py`. (F2)
 
 ### Removed
 
