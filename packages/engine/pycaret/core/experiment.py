@@ -1032,11 +1032,9 @@ class Experiment(BaseEstimator):
         import numpy as np
         import pandas as pd
         from sktime.forecasting.base import ForecastingHorizon
-        from sktime.forecasting.compose import ForecastingPipeline, TransformedTargetForecaster
         from sktime.forecasting.model_selection import (
             temporal_train_test_split,
         )
-        from sktime.forecasting.naive import NaiveForecaster
 
         seed = self.session_id if self.session_id is not None else 0
 
@@ -1145,16 +1143,7 @@ class Experiment(BaseEstimator):
 
         # ---- minimal ForecastingPipeline (placeholder model swapped out
         # by drained verbs via _add_model_to_pipeline)
-        preprocess_pipeline = ForecastingPipeline(
-            steps=[
-                (
-                    "forecaster",
-                    TransformedTargetForecaster(
-                        steps=[("model", NaiveForecaster())],
-                    ),
-                )
-            ]
-        )
+        preprocess_pipeline = self._build_ts_preprocess_pipeline(exogenous_present=X is not None)
 
         self._fit_state = {
             # User-facing accessors.
@@ -1200,6 +1189,44 @@ class Experiment(BaseEstimator):
                 f"n_models={len(model_registry)})"
             ),
         )
+
+    def _build_ts_preprocess_pipeline(self, *, exogenous_present: bool) -> Any:
+        """The forecasting pipeline every TS verb swaps its model into.
+
+        Optional user transformers (``exogenous_preprocessing`` /
+        ``target_preprocessing`` on ``TimeSeriesExperiment``) become sktime
+        ``TabularToSeriesAdaptor`` steps: the exogenous one runs on ``X``
+        with column names (pandas in / out), the target one inside the
+        ``TransformedTargetForecaster`` so forecasts are inverse-transformed.
+        """
+        from sklearn.base import clone
+        from sktime.forecasting.compose import ForecastingPipeline, TransformedTargetForecaster
+        from sktime.forecasting.naive import NaiveForecaster
+        from sktime.transformations.series.adapt import TabularToSeriesAdaptor
+
+        exogenous = getattr(self, "exogenous_preprocessing", None)
+        target = getattr(self, "target_preprocessing", None)
+        if exogenous is not None and not exogenous_present:
+            raise ConfigurationError(
+                "exogenous_preprocessing was given but the data has no exogenous "
+                "columns besides the target."
+            )
+        if target is not None and not hasattr(target, "inverse_transform"):
+            raise ConfigurationError(
+                "target_preprocessing must implement inverse_transform so forecasts "
+                "can be returned on the original scale."
+            )
+        target_steps: list[tuple[str, Any]] = []
+        if target is not None:
+            target_steps.append(("target", TabularToSeriesAdaptor(clone(target))))
+        target_steps.append(("model", NaiveForecaster()))
+        steps: list[tuple[str, Any]] = []
+        if exogenous is not None:
+            steps.append(
+                ("exogenous", TabularToSeriesAdaptor(clone(exogenous), input_type="pandas"))
+            )
+        steps.append(("forecaster", TransformedTargetForecaster(steps=target_steps)))
+        return ForecastingPipeline(steps=steps)
 
     @staticmethod
     def _auto_detect_seasonality(y: Any) -> tuple[bool, int, list]:
