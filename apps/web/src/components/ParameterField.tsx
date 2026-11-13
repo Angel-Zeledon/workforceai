@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ModelParameterCard, ParameterEffect } from '@/api/types';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { useHyperparamLocalizer } from '@/i18n/hyperparams';
 import { Select } from '@/components/ui/Select';
 import { Slider } from '@/components/ui/Slider';
 import { Switch } from '@/components/ui/Switch';
@@ -18,6 +19,9 @@ export interface ParameterFieldProps {
   /** `{ set: false }` clears the override (back to the default). */
   onChange: (next: { set: true; value: unknown } | { set: false }) => void;
   error?: string | null;
+  /** Key of this parameter in the `hyperparams` catalogue (`modelParamKey`);
+   *  without it the help always shows the server's English. */
+  helpKey?: string | null;
 }
 
 const inputCls =
@@ -43,8 +47,9 @@ function hintSuffix(p: ModelParameterCard, t: TFunction<'experiments'>): string 
   return parts.length ? parts.join(' · ') : null;
 }
 
-export function ParameterField({ param, value, hasValue, onChange, error }: ParameterFieldProps) {
+export function ParameterField({ param, value, hasValue, onChange, error, helpKey }: ParameterFieldProps) {
   const { t } = useTranslation('experiments');
+  const localize = useHyperparamLocalizer();
   const current = hasValue ? value : param.default;
   const commit = (v: unknown) =>
     sameValue(v, param.default) ? onChange({ set: false }) : onChange({ set: true, value: v });
@@ -129,7 +134,7 @@ export function ParameterField({ param, value, hasValue, onChange, error }: Para
           {param.name}
         </span>
         <InfoTooltip label={t('parameterField.aboutAria', { name: param.name })}>
-          <ParameterHelp param={param} />
+          <ParameterHelp param={localize(param, helpKey)} />
         </InfoTooltip>
       </span>
       <div className="flex items-center gap-2">
@@ -233,8 +238,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Tooltip body: what it is, the allowed/suggested range, and what moving it does.
- *  The descriptions come verbatim from the engine (`describe_model`); only
- *  the framing around them is translated. */
+ *  The descriptions come from the engine (`describe_model`) in English; the
+ *  caller swaps in the `hyperparams` catalogue text for other languages. */
 function ParameterHelp({ param }: { param: ModelParameterCard }) {
   const { t } = useTranslation('experiments');
   const what = param.long_description || param.description;

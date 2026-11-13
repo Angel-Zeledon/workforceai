@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
+import { stepParamKey, useHyperparamLocalizer } from '@/i18n/hyperparams';
 import { StepParamInput } from './StepParamInput';
 
 export interface StepConfigPanelProps {
@@ -38,6 +39,7 @@ export function StepConfigPanel({
   disabled,
 }: StepConfigPanelProps) {
   const { t } = useTranslation('studio');
+  const localize = useHyperparamLocalizer();
   const columnNames = useMemo(() => datasetColumns.map((c) => c.name), [datasetColumns]);
 
   const matchesDtype = useMemo(() => {
@@ -189,7 +191,9 @@ export function StepConfigPanel({
                       disabled={disabled}
                     />
                     {p.description && (
-                      <p className="mt-1 text-[11px] text-ink-500">{p.description}</p>
+                      <p className="mt-1 text-[11px] text-ink-500">
+                        {localize(p, stepParamKey(step.type, p.name)).description}
+                      </p>
                     )}
                   </div>
                 ))}
