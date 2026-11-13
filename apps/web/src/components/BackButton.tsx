@@ -7,6 +7,7 @@
  */
 
 import { ChevronLeft } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, type To } from 'react-router-dom';
 
 export interface BackButtonProps {
@@ -17,7 +18,9 @@ export interface BackButtonProps {
   className?: string;
 }
 
-export function BackButton({ to, label = 'Back', className }: BackButtonProps) {
+export function BackButton({ to, label: labelProp, className }: BackButtonProps) {
+  const { t } = useTranslation();
+  const label = labelProp ?? t('actions.back');
   const navigate = useNavigate();
   const onClick = () => {
     // window.history.length > 1 isn't perfectly reliable across SPAs,
