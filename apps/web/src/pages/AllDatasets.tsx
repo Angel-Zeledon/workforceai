@@ -16,12 +16,14 @@
 
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { workspacesApi } from '@/api/endpoints';
 import { DataSourcesSection } from '@/components/DataSourcesSection';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 export function AllDatasets() {
   const { wsId = '' } = useParams<{ wsId: string }>();
+  const { t } = useTranslation('data');
 
   const ws = useQuery({
     queryKey: ['workspaces', wsId],
@@ -32,12 +34,12 @@ export function AllDatasets() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Datasets"
-        subtitle="Uploaded files and registered remote sources. Experiments in any project can reference these."
+        title={t('allDatasets.title')}
+        subtitle={t('allDatasets.subtitle')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                Workspaces
+                {t('allDatasets.breadcrumbWorkspaces')}
               </Link>
               <span className="mx-1">/</span>
               <Link
@@ -47,7 +49,7 @@ export function AllDatasets() {
                 {ws.data?.name ?? '…'}
               </Link>
               <span className="mx-1">/</span>
-              <span>Datasets</span>
+              <span>{t('allDatasets.title')}</span>
             </nav>
         }
       />

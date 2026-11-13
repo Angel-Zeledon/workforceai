@@ -13,9 +13,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { Dialog } from './Dialog';
 import type { DatasetColumn, DatasetColumnKind } from '@/api/endpoints';
+import { formatInteger, formatPercent } from '@/i18n/format';
 
 const KIND_CHIP: Record<DatasetColumnKind, string> = {
   numeric: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
@@ -43,6 +45,7 @@ export function ColumnPickerModal({
   selected,
   onSelect,
 }: ColumnPickerModalProps) {
+  const { t } = useTranslation('data');
   const profile = useQuery({
     queryKey: ['datasets', dataSourceId, 'profile'],
     queryFn: () => dataSourcesApi.profile(dataSourceId, 12),
@@ -72,11 +75,11 @@ export function ColumnPickerModal({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Pick the target column"
+      title={t('columnPicker.title')}
       description={
         dataSourceName
-          ? `Scanning ${dataSourceName} — pick the column the model should learn to predict.`
-          : 'Pick the column the model should learn to predict.'
+          ? t('columnPicker.descriptionNamed', { name: dataSourceName })
+          : t('columnPicker.description')
       }
       size="xl"
       footer={
@@ -84,13 +87,13 @@ export function ColumnPickerModal({
           <p className="text-xs text-ink-500">
             {pick ? (
               <>
-                Selected:{' '}
-                <span className="font-mono text-ink-900 dark:text-ink-50">
+                {t('columnPicker.selected')}{' '}
+                <span className="font-mono text-ink-900 dark:text-ink-50" data-i18n-ignore>
                   {pick}
                 </span>
               </>
             ) : (
-              'No column picked yet'
+              t('columnPicker.noneSelected')
             )}
           </p>
           <div className="flex items-center gap-2">
@@ -100,7 +103,7 @@ export function ColumnPickerModal({
               onClick={onClose}
               data-dialog-close
             >
-              Cancel
+              {t('actions.cancel', { ns: 'common' })}
             </button>
             <button
               type="button"
@@ -108,18 +111,18 @@ export function ColumnPickerModal({
               disabled={!pick}
               onClick={() => onSelect(pick)}
             >
-              Use this column
+              {t('columnPicker.confirm')}
             </button>
           </div>
         </div>
       }
     >
       {profile.isPending && (
-        <p className="text-sm text-ink-500">Profiling dataset…</p>
+        <p className="text-sm text-ink-500">{t('columnPicker.loading')}</p>
       )}
       {profile.error && (
         <p className="text-sm text-danger-600">
-          Could not load dataset profile.
+          {t('columnPicker.loadError')}
         </p>
       )}
       {profile.data && (
@@ -128,14 +131,14 @@ export function ColumnPickerModal({
           <aside className="border border-ink-200 dark:border-ink-800 rounded-md flex flex-col overflow-hidden">
             <input
               className="input rounded-none border-0 border-b border-ink-200 dark:border-ink-800 text-sm"
-              placeholder="Search columns…"
+              placeholder={t('columnPicker.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <ul className="overflow-y-auto flex-1 divide-y divide-ink-200 dark:divide-ink-800">
               {filteredCols.length === 0 ? (
                 <li className="px-3 py-6 text-center text-xs text-ink-500">
-                  No columns match.
+                  {t('columnPicker.noMatch')}
                 </li>
               ) : (
                 filteredCols.map((c) => (
@@ -150,20 +153,23 @@ export function ColumnPickerModal({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-mono text-ink-900 dark:text-ink-50 truncate">
+                        <span
+                          className="text-sm font-mono text-ink-900 dark:text-ink-50 truncate"
+                          data-i18n-ignore
+                        >
                           {c.name}
                         </span>
                         <span
                           className={`pill text-[10px] capitalize ${KIND_CHIP[c.kind]}`}
                         >
-                          {c.kind}
+                          {t(`kinds.${c.kind}`)}
                         </span>
                       </div>
                       <div className="text-[11px] text-ink-500 mt-0.5">
-                        {c.unique.toLocaleString()} unique
+                        {t('columnPicker.unique', { n: formatInteger(c.unique) })}
                         {c.missing > 0 && (
                           <span className="ml-1.5 text-amber-600 dark:text-amber-500">
-                            · {Math.round(c.missing_pct * 100)}% missing
+                            · {t('columnPicker.missingPct', { pct: formatPercent(c.missing_pct, 0) })}
                           </span>
                         )}
                       </div>
@@ -178,12 +184,13 @@ export function ColumnPickerModal({
           <main className="border border-ink-200 dark:border-ink-800 rounded-md overflow-hidden flex flex-col">
             <div className="px-3 py-2 border-b border-ink-200 dark:border-ink-800 text-xs text-ink-500 flex items-center justify-between">
               <span>
-                Sample rows — the picked column is highlighted so you can
-                eyeball value ranges.
+                {t('columnPicker.sampleHint')}
               </span>
-              <span className="tabular-nums">{sampleRows.length} shown</span>
+              <span className="tabular-nums">
+                {t('columnPicker.shown', { n: formatInteger(sampleRows.length) })}
+              </span>
             </div>
-            <div className="overflow-auto flex-1">
+            <div className="overflow-auto flex-1" data-i18n-ignore>
               <table className="w-full text-xs">
                 <thead className="bg-white dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                   <tr>
@@ -258,33 +265,37 @@ export function ColumnPickerModal({
 }
 
 function PickedColumnSummary({ col }: { col: DatasetColumn }) {
+  const { t } = useTranslation('data');
   return (
     <div className="border-t border-ink-200 dark:border-ink-800 px-3 py-2.5 bg-ink-50/50 dark:bg-ink-950/40 text-xs">
       <div className="flex items-center gap-2 flex-wrap">
         <span className={`pill text-[10px] capitalize ${KIND_CHIP[col.kind]}`}>
-          {col.kind}
+          {t(`kinds.${col.kind}`)}
         </span>
-        <span className="font-mono text-ink-700 dark:text-ink-300">
+        <span className="font-mono text-ink-700 dark:text-ink-300" data-i18n-ignore>
           {col.name}
         </span>
         <span className="text-ink-500">
-          · {col.unique.toLocaleString()} unique
+          · {t('columnPicker.unique', { n: formatInteger(col.unique) })}
         </span>
         {col.missing > 0 && (
           <span className="text-amber-600">
-            · {col.missing.toLocaleString()} missing
+            · {t('columnPicker.missing', { n: formatInteger(col.missing) })}
           </span>
         )}
       </div>
       {col.kind === 'numeric' && col.stats && (
         <div className="mt-1 text-ink-500 font-mono">
-          min {String(col.stats.min)} · median {String(col.stats.median)} · max{' '}
-          {String(col.stats.max)}
+          {t('columnPicker.stats', {
+            min: String(col.stats.min),
+            median: String(col.stats.median),
+            max: String(col.stats.max),
+          })}
         </div>
       )}
       {(col.kind === 'categorical' || col.kind === 'boolean') &&
         col.top_values.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
+          <div className="mt-1 flex flex-wrap gap-1" data-i18n-ignore>
             {col.top_values.slice(0, 5).map((v) => (
               <span
                 key={v.value}
@@ -292,7 +303,7 @@ function PickedColumnSummary({ col }: { col: DatasetColumn }) {
               >
                 {v.value}
                 <span className="ml-1 text-ink-400 tabular-nums">
-                  {Math.round(v.pct * 100)}%
+                  {formatPercent(v.pct, 0)}
                 </span>
               </span>
             ))}
