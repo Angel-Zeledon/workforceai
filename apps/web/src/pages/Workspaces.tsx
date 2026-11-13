@@ -8,14 +8,17 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatDate } from '@/i18n/format';
 
 export function Workspaces() {
+  const { t } = useTranslation('workspaces');
   const list = useQuery({ queryKey: ['workspaces'], queryFn: workspacesApi.list });
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -28,14 +31,14 @@ export function Workspaces() {
     <div className="space-y-8">
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
-        title="Workspaces"
-        subtitle="A workspace groups projects, datasets, pipelines and deployments for a team or environment."
+        title={t('list.title')}
+        subtitle={t('list.subtitle')}
         actions={
           <>
             {count > 0 && (
               <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary shrink-0">
                 <PlusIcon />
-                New workspace
+                {t('list.newButton')}
               </button>
             )}
           </>
@@ -43,7 +46,7 @@ export function Workspaces() {
       />
 
       {list.isLoading && (
-        <div className="card text-sm text-ink-500">Loading…</div>
+        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       )}
       {list.error && (
         <div className="card text-sm text-danger-600">
@@ -54,10 +57,10 @@ export function Workspaces() {
       {list.data && count === 0 && (
         <EmptyState
           icon={<HomeIcon />}
-          title="No workspaces yet"
-          description="Create your first workspace to start organizing projects, datasets, and ML experiments."
+          title={t('list.emptyTitle')}
+          description={t('list.emptyBody')}
           cta={{
-            label: 'Create your first workspace',
+            label: t('list.emptyCta'),
             onClick: () => setCreateOpen(true),
           }}
         />
@@ -85,11 +88,11 @@ export function Workspaces() {
                       </p>
                     ) : (
                       <p className="mt-1 text-xs text-ink-400 italic">
-                        No description
+                        {t('list.noDescription')}
                       </p>
                     )}
                     <p className="mt-auto pt-2 text-xs text-ink-400">
-                      Created {new Date(w.created_at).toLocaleDateString()}
+                      {t('list.created', { date: formatDate(w.created_at, 'date') })}
                     </p>
                   </div>
                 </div>
@@ -149,6 +152,7 @@ function NewWorkspaceDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -173,8 +177,8 @@ function NewWorkspaceDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New workspace"
-      description="A workspace groups projects, datasets, pipelines, and deployments — usually one per team or environment."
+      title={t('create.title')}
+      description={t('create.description')}
     >
       <form
         onSubmit={(e) => {
@@ -185,21 +189,21 @@ function NewWorkspaceDialog({
       >
         <div>
           <label className="field" htmlFor="ws-name">
-            Name <span className="text-ink-400 font-normal">*</span>
+            {t('fields.name', { ns: 'common' })} <span className="text-ink-400 font-normal">*</span>
           </label>
           <input
             id="ws-name"
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. production"
+            placeholder={t('create.namePlaceholder')}
             autoFocus
             required
           />
         </div>
         <div>
           <label className="field" htmlFor="ws-desc">
-            Description
+            {t('fields.description', { ns: 'common' })}
           </label>
           <textarea
             id="ws-desc"
@@ -207,20 +211,20 @@ function NewWorkspaceDialog({
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="What's this workspace for?"
+            placeholder={t('create.descriptionPlaceholder')}
           />
         </div>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-ghost">
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </button>
           <button
             type="submit"
             className="btn-primary"
             disabled={create.isPending || !name.trim()}
           >
-            {create.isPending ? 'Creating…' : 'Create workspace'}
+            {create.isPending ? t('create.submitting') : t('create.submit')}
           </button>
         </div>
       </form>

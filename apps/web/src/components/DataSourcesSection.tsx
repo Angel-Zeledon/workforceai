@@ -8,19 +8,21 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BarChart3, Database, History, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { AddDataDialog } from './AddDataDialog';
-import { kindLabel } from './connectionForm.helpers';
+import { useKindLabel } from './connectionForm.helpers';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
 import { DatasetExploreModal } from './DatasetExploreModal';
 import { SampleDatasetsBrowserModal } from './SampleDatasetsBrowserModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { formatBytes, formatInteger } from '@/i18n/format';
 
 export interface DataSourcesSectionProps {
   workspaceId: string;
@@ -29,15 +31,10 @@ export interface DataSourcesSectionProps {
 const ROW_ACTION =
   'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink-600 transition-colors hover:bg-ink-100 disabled:opacity-50 dark:text-ink-300 dark:hover:bg-ink-800';
 
-function fmtBytes(n: number | null | undefined): string {
-  if (n == null) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} kB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   const qc = useQueryClient();
+  const { t } = useTranslation('data');
+  const kindLabel = useKindLabel();
 
   const list = useQuery({
     queryKey: ['data-sources', workspaceId],
@@ -69,22 +66,22 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
     <section>
       <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="h-section">Data sources</h2>
+          <h2 className="h-section">{t('sources.title')}</h2>
           <p className="mt-0.5 text-sm text-ink-500">
-            Files and database tables available to experiments in this workspace.
+            {t('sources.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
             icon={Sparkles}
             onClick={() => setSampleBrowserOpen(true)}
-            title="Browse bundled sample datasets"
+            title={t('sources.browseSamplesHint')}
           >
-            Browse samples
+            {t('sources.browseSamples')}
           </Button>
           {csvs.length > 0 && (
             <Button variant="primary" icon={Plus} onClick={() => setAddOpen(true)}>
-              Add data
+              {t('sources.addData')}
             </Button>
           )}
         </div>
@@ -92,7 +89,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
 
       {list.isLoading && (
         <Card>
-          <p className="text-sm text-ink-500">Loading data sources...</p>
+          <p className="text-sm text-ink-500">{t('sources.loading')}</p>
         </Card>
       )}
       {list.error && (
@@ -104,9 +101,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       {list.data && csvs.length === 0 && (
         <EmptyState
           icon={Database}
-          title="No data sources yet"
-          description="Upload a CSV, Excel or Parquet file, or connect a database. Experiments can then reference it from the data-source picker."
-          action={{ label: 'Add data', onClick: () => setAddOpen(true) }}
+          title={t('sources.emptyTitle')}
+          description={t('sources.emptyBody')}
+          action={{ label: t('sources.addData'), onClick: () => setAddOpen(true) }}
         />
       )}
 
@@ -128,7 +125,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                   type="button"
                   className="min-w-0 flex items-center gap-3 text-left flex-1 rounded-lg -mx-2 px-2 py-1 hover:bg-ink-50 dark:hover:bg-ink-800 transition-colors"
                   onClick={() => setExploring({ id: d.id, name: d.name })}
-                  title="Open interactive EDA modal"
+                  title={t('sources.exploreModalHint')}
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-400">
                     <Database className="h-4 w-4" aria-hidden />
@@ -139,11 +136,17 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                     </p>
                     <p className="text-xs text-ink-500 mt-0.5">
                       {cfg.rows != null && (
-                        <>{cfg.rows.toLocaleString()} rows · </>
+                        <>{t('sources.rows', { count: cfg.rows, n: formatInteger(cfg.rows) })} · </>
                       )}
-                      {cfg.size_bytes != null ? fmtBytes(cfg.size_bytes) : kindLabel(d.kind)}
+                      {cfg.size_bytes != null ? formatBytes(cfg.size_bytes) : kindLabel(d.kind)}
                       {cfg.columns?.length != null && (
-                        <> · {cfg.columns.length} columns</>
+                        <>
+                          {' · '}
+                          {t('sources.columns', {
+                            count: cfg.columns.length,
+                            n: formatInteger(cfg.columns.length),
+                          })}
+                        </>
                       )}
                     </p>
                   </div>
@@ -152,35 +155,35 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}/profile`}
                     className={ROW_ACTION}
-                    title="Open EDA dashboard"
+                    title={t('sources.exploreHint')}
                   >
                     <BarChart3 className="h-3.5 w-3.5" aria-hidden />
-                    Explore
+                    {t('sources.explore')}
                   </Link>
                   <Link
                     to={`/workspaces/${workspaceId}/datasets/${d.id}`}
                     className={ROW_ACTION}
-                    title="Dataset versions and schema"
+                    title={t('sources.versionsHint')}
                   >
                     <History className="h-3.5 w-3.5" aria-hidden />
-                    Versions
+                    {t('sources.versions')}
                   </Link>
                   <button
                     type="button"
                     className={ROW_ACTION}
                     onClick={() => setAnalyzing({ id: d.id, name: d.name })}
-                    title="Analyze with AI"
+                    title={t('sources.analyzeHint')}
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                    AI
+                    {t('sources.analyze')}
                   </button>
                   <button
                     type="button"
                     className={`${ROW_ACTION} hover:!text-red-600`}
                     onClick={() => setDeleting({ id: d.id, name: d.name })}
                     disabled={remove.isPending}
-                    title="Delete"
-                    aria-label={`Delete ${d.name}`}
+                    title={t('actions.delete', { ns: 'common' })}
+                    aria-label={t('sources.deleteAria', { name: d.name })}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -202,18 +205,14 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
       <Dialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete data source"
-        description={
-          deleting
-            ? `Delete "${deleting.name}"? Uploaded files are removed from disk; database tables are not touched.`
-            : undefined
-        }
+        title={t('sources.deleteTitle')}
+        description={deleting ? t('sources.deleteBody', { name: deleting.name }) : undefined}
         size="sm"
       >
         {remove.error && <p className="error mb-3">{errorMessage(remove.error)}</p>}
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={() => setDeleting(null)}>
-            Cancel
+            {t('actions.cancel', { ns: 'common' })}
           </Button>
           <Button
             variant="primary"
@@ -224,7 +223,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
               }
             }}
           >
-            {remove.isPending ? 'Deleting...' : 'Delete'}
+            {remove.isPending ? t('sources.deleting') : t('actions.delete', { ns: 'common' })}
           </Button>
         </div>
       </Dialog>
