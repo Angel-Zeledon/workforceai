@@ -138,7 +138,7 @@
     "checkingProvider": "Verificando el proveedor…",
     "provider": "Proveedor",
     "keyEncrypted": "Clave cifrada en reposo.",
-    "noKey": "No hay clave de API: las asesorías están desactivadas.",
+    "noKey": "No hay clave de API: los avisos del asesor están desactivados.",
     "recent": "Consultas recientes",
     "recentEmpty": "Todavía no hay asesorías. Prueba el consultor de conjuntos de datos al subir un CSV, o el diseñador de experimentos en <newExperiment>un experimento nuevo</newExperiment>.",
     "latencyMs": "{{ms}} ms",
