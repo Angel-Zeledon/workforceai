@@ -40,11 +40,13 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -1820,6 +1822,18 @@ class DriftAlert(UUIDMixin, TimestampMixin, Base):
     """
 
     __tablename__ = "drift_alerts"
+    # At most one live (open or acknowledged) alert per deployment: the alert
+    # aggregates every breached feature, so the deployment is the scope. Two
+    # concurrent checks that both try to open one cannot both succeed.
+    __table_args__ = (
+        Index(
+            "uq_drift_alerts_one_live_per_deployment",
+            "deployment_id",
+            unique=True,
+            sqlite_where=text("status IN ('open', 'acknowledged')"),
+            postgresql_where=text("status IN ('open', 'acknowledged')"),
+        ),
+    )
 
     workspace_id: Mapped[str] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
