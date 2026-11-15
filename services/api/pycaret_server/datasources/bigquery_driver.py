@@ -33,6 +33,7 @@ from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
+    ProbedConnection,
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
@@ -194,18 +195,12 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_table_ref(config)}"
 
 
-class BigQueryDriver(DatasourceDriver):
+class BigQueryDriver(ProbedConnection, DatasourceDriver):
     kind = "bigquery"
 
-    def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> tuple[bool, str | None]:
-        try:
-            client = _client(config, secret_value)
-            list(client.query("SELECT 1").result())
-            return True, None
-        except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
+        client = _client(config, secret_value)
+        list(client.query("SELECT 1").result())
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         client = _client(config, secret_value)
