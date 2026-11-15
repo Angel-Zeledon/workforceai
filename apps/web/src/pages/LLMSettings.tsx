@@ -349,6 +349,13 @@ export function LLMSettings() {
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder={t('llmSettings.baseUrlPlaceholder')}
             />
+            <p className="hint mt-1">
+              <Trans
+                t={t}
+                i18nKey="llmSettings.baseUrlHint"
+                components={{ strong: <strong />, code: <code className="font-mono" /> }}
+              />
+            </p>
           </div>
 
           <label className="flex items-center gap-2 cursor-pointer">

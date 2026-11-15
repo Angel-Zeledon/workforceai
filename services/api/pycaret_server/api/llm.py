@@ -86,6 +86,7 @@ from pycaret_server.llm.schemas import (
     SuggestPipelineRequest,
     TestConnectionResponse,
 )
+from pycaret_server.security.egress import EgressBlockedError, check_llm_base_url
 
 router = APIRouter(tags=["llm"])
 
@@ -150,6 +151,13 @@ def get_settings(
     return _serialise_setting(row) if row else None
 
 
+def _same_endpoint(old: str | None, new: str | None) -> bool:
+    """Whether two base URLs name the same endpoint (trailing ``/`` ignored)."""
+    a = (old or "").strip().rstrip("/")
+    b = (new or "").strip().rstrip("/")
+    return a == b
+
+
 @router.put(
     "/workspaces/{workspace_id}/llm/settings",
     response_model=LLMProviderSettingRead,
@@ -175,6 +183,11 @@ def upsert_settings(
             status.HTTP_400_BAD_REQUEST,
             f"provider must be one of {list(PROVIDERS)}",
         )
+    base_url = (payload.base_url or "").strip() or None
+    try:
+        check_llm_base_url(base_url)
+    except EgressBlockedError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
     # Disable any other enabled rows in this workspace.
     for other in db.scalars(
@@ -192,12 +205,27 @@ def upsert_settings(
             LLMProviderSetting.provider == payload.provider,
         )
     )
+    # LL-1: the stored key is only ever sent to the endpoint it was entered
+    # for. Pointing an existing row at another base URL needs the key again,
+    # otherwise an admin-class role who cannot read the key could redirect it
+    # to a host they control. Checked before any row is touched.
+    if (
+        row is not None
+        and payload.api_key is None
+        and row.api_key_encrypted
+        and not _same_endpoint(row.base_url, base_url)
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Changing the base URL requires entering the API key again.",
+        )
+
     if row is None:
         row = LLMProviderSetting(
             workspace_id=workspace_id,
             provider=payload.provider,
             api_key_encrypted=_encrypt_secret(payload.api_key) if payload.api_key else None,
-            base_url=payload.base_url,
+            base_url=base_url,
             model_name=payload.model_name,
             enabled=payload.enabled,
             config=dict(payload.config) if payload.config else None,
@@ -208,7 +236,7 @@ def upsert_settings(
         # Preserve existing key if caller passed no new one (PUT-merge).
         if payload.api_key is not None:
             row.api_key_encrypted = _encrypt_secret(payload.api_key)
-        row.base_url = payload.base_url
+        row.base_url = base_url
         row.model_name = payload.model_name
         row.enabled = payload.enabled
         row.config = dict(payload.config) if payload.config else None

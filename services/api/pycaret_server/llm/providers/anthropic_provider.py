@@ -36,7 +36,18 @@ class AnthropicLLMProvider:
             raise RuntimeError(
                 "anthropic SDK not installed. `pip install pycaret-server[llm-anthropic]`."
             ) from exc
-        kwargs: dict[str, Any] = {"api_key": self._api_key}
+        import httpx
+
+        from pycaret_server.security.egress import guarded_http_client
+
+        # Egress-guarded transport: a custom ``base_url`` cannot reach private,
+        # loopback or metadata addresses, even through DNS rebinding (LL-2).
+        kwargs: dict[str, Any] = {
+            "api_key": self._api_key,
+            "http_client": guarded_http_client(
+                timeout=httpx.Timeout(600.0, connect=10.0), follow_redirects=True
+            ),
+        }
         if self._base_url:
             kwargs["base_url"] = self._base_url
         return Anthropic(**kwargs)
@@ -51,6 +62,20 @@ class AnthropicLLMProvider:
         temperature: float = 0.2,
     ) -> dict:
         client = self._client()
+        try:
+            return self._complete(client, system, user, output_schema, max_tokens, temperature)
+        finally:
+            client.close()
+
+    def _complete(
+        self,
+        client: Any,
+        system: str,
+        user: str,
+        output_schema: dict,
+        max_tokens: int,
+        temperature: float,
+    ) -> dict:
         # Declare an inline tool that wraps the output schema. Claude will
         # emit a `tool_use` content block with the structured JSON input.
         tool = {

@@ -58,7 +58,14 @@ class LLMAdvice(BaseModel):
 class LLMProviderSettingWrite(BaseModel):
     provider: str = Field(description="One of: " + " | ".join(PROVIDERS))
     api_key: str | None = Field(default=None, description="Plaintext API key; stored as-is for v1.")
-    base_url: str | None = None
+    base_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description=(
+            "https endpoint (http only for operator-enabled internal hosts). Changing it "
+            "on a row that has a key requires sending api_key again."
+        ),
+    )
     model_name: str
     enabled: bool = True
     config: dict | None = None
