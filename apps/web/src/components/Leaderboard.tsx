@@ -64,7 +64,7 @@ export function Leaderboard({ rows, className }: LeaderboardProps) {
 
   if (!rows || rows.length === 0) {
     return (
-      <p className={`text-sm text-ink-500 ${className ?? ''}`}>
+      <p className={`text-sm text-ink-500 dark:text-ink-400 ${className ?? ''}`}>
         {t('leaderboard.empty')}
       </p>
     );
@@ -82,7 +82,7 @@ export function Leaderboard({ rows, className }: LeaderboardProps) {
     <div className={`card overflow-hidden p-0 ${className ?? ''}`}>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-white text-ink-500 dark:bg-ink-900">
+          <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900">
             <tr>
               {columns.map((c) => (
                 <th

@@ -136,11 +136,11 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
     <section>
       <div className="card relative overflow-hidden">
         {/* Subtle animated stripe behind the content */}
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent-500 to-transparent animate-pulse" />
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-accent-500 to-transparent animate-pulse motion-reduce:animate-none" />
 
         <div className="flex items-start gap-4">
           <span className="relative shrink-0 mt-1">
-            <span className="block h-2.5 w-2.5 rounded-full bg-accent-500 animate-ping absolute inset-0" />
+            <span className="block h-2.5 w-2.5 rounded-full bg-accent-500 animate-ping motion-reduce:animate-none absolute inset-0" />
             <span className="block h-2.5 w-2.5 rounded-full bg-accent-500" />
           </span>
           <div className="flex-1 min-w-0">
@@ -148,13 +148,13 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
               {stage}
             </p>
             {lastEvent?.message && lastEvent.message !== stage && (
-              <p className="mt-1 text-xs text-ink-500 truncate">
+              <p className="mt-1 text-xs text-ink-500 dark:text-ink-400 truncate">
                 {lastEvent.message}
               </p>
             )}
           </div>
           <div className="text-right shrink-0">
-            <p className="text-[11px] uppercase tracking-wider text-ink-500 font-medium">
+            <p className="text-[11px] uppercase tracking-wider text-ink-500 dark:text-ink-400 font-medium">
               {t('runningCard.elapsed')}
             </p>
             <p className="text-sm font-mono tabular-nums text-ink-700 dark:text-ink-300">
@@ -166,7 +166,7 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
         {/* Progress + ETA — shown once compare has started. */}
         {progress && total > 0 && (
           <div className="mt-5">
-            <div className="flex items-baseline justify-between text-xs text-ink-500 mb-1.5">
+            <div className="flex items-baseline justify-between text-xs text-ink-500 dark:text-ink-400 mb-1.5">
               <span>
                 <Trans
                   t={t}
@@ -179,7 +179,7 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
                   }}
                 />
                 {progress.failedCount > 0 && (
-                  <span className="ml-2 text-danger-600">
+                  <span className="ml-2 text-danger-700 dark:text-danger-400">
                     {t('runningCard.failed', {
                       count: progress.failedCount,
                       n: formatInteger(progress.failedCount),
@@ -210,14 +210,14 @@ export function RunRunningCard({ runId, status, startedAt }: RunRunningCardProps
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
-                className="h-4 rounded bg-ink-100 dark:bg-ink-800 animate-pulse"
+                className="h-4 rounded bg-ink-100 dark:bg-ink-800 animate-pulse motion-reduce:animate-none"
                 style={{ animationDelay: `${i * 100}ms`, opacity: 1 - i * 0.15 }}
               />
             ))}
           </div>
         )}
 
-        <p className="mt-4 text-xs text-ink-500">
+        <p className="mt-4 text-xs text-ink-500 dark:text-ink-400">
           {t('runningCard.footer')}
         </p>
       </div>

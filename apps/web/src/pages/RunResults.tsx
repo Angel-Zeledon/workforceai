@@ -73,7 +73,7 @@ function StatusCell({ status }: { status: ResultTrial['status'] }) {
         {status === 'running' ? t('trialStatus.running') : t('trialStatus.queued')}
       </span>
     );
-  return <span className="text-ink-500">{t('trialStatus.cancelled')}</span>;
+  return <span className="text-ink-500 dark:text-ink-400">{t('trialStatus.cancelled')}</span>;
 }
 
 /** Row checkbox for Blend / Stack; the wrapper's title says why it's disabled. */
@@ -269,7 +269,7 @@ export function RunResults() {
     });
 
   if (run.isLoading || trials.isLoading) {
-    return <p className="p-6 text-sm text-ink-500">{t('runResults.loading')}</p>;
+    return <p className="p-6 text-sm text-ink-500 dark:text-ink-400">{t('runResults.loading')}</p>;
   }
   if (run.isError || !run.data) {
     return (
@@ -294,7 +294,7 @@ export function RunResults() {
   const ariaSort = (k: SortKey) =>
     sort?.key === k ? (sort.desc ? ('descending' as const) : ('ascending' as const)) : undefined;
 
-  const th = 'px-3.5 py-2 text-left text-[12px] font-medium whitespace-nowrap text-ink-500 select-none';
+  const th = 'px-3.5 py-2 text-left text-[12px] font-medium whitespace-nowrap text-ink-500 dark:text-ink-400 select-none';
 
   return (
     <div className="space-y-4">
@@ -360,7 +360,7 @@ export function RunResults() {
                   .slice(0, MAX_BEST_METRICS)
                   .map(([k, v]) => (
                     <div key={k}>
-                      <dt className="text-[11px] text-ink-500">{k}</dt>
+                      <dt className="text-[11px] text-ink-500 dark:text-ink-400">{k}</dt>
                       <dd className="font-mono text-[15px] tabular-nums text-ink-900 dark:text-ink-50">
                         {formatMetric(v)}
                       </dd>
@@ -368,8 +368,8 @@ export function RunResults() {
                   ))}
                 {Object.keys(best.metrics).length > MAX_BEST_METRICS && (
                   <div>
-                    <dt className="text-[11px] text-ink-500">{t('runResults.more')}</dt>
-                    <dd className="text-[13px] text-ink-500">
+                    <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.more')}</dt>
+                    <dd className="text-[13px] text-ink-500 dark:text-ink-400">
                       {t('runResults.moreCount', {
                         count: Object.keys(best.metrics).length - MAX_BEST_METRICS,
                       })}
@@ -377,13 +377,13 @@ export function RunResults() {
                   </div>
                 )}
                 <div>
-                  <dt className="text-[11px] text-ink-500">{t('runResults.trainingTime')}</dt>
+                  <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.trainingTime')}</dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatDuration(best.duration_ms)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-ink-500">{t('runResults.modelSize')}</dt>
+                  <dt className="text-[11px] text-ink-500 dark:text-ink-400">{t('runResults.modelSize')}</dt>
                   <dd className="font-mono text-[15px] tabular-nums">
                     {formatBytes(best.size_bytes)}
                   </dd>
@@ -409,7 +409,7 @@ export function RunResults() {
         </Card>
       ) : (
         <Card>
-          <p className="text-sm text-ink-500">
+          <p className="text-sm text-ink-500 dark:text-ink-400">
             {r.status === 'running' || r.status === 'queued'
               ? t('runResults.inProgress')
               : t('runResults.noneSucceeded')}
@@ -429,11 +429,11 @@ export function RunResults() {
         {resultsTab === 'models' ? (
           <div className="space-y-3">
         {ens && ens.trials.filter((t) => t.eligible).length >= ens.min_members ? (
-          <p className="text-[12.5px] text-ink-500">
+          <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
             {t('runResults.pickHint', { min: ens.min_members, max: ens.max_members })}
           </p>
         ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
-          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500">
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
             <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {ensembleOptions.data.reason}
           </p>
         ) : null}
@@ -441,7 +441,7 @@ export function RunResults() {
           header={
             <>
               <span>{t('runResults.allModels')}</span>
-              <span className="text-[12px] font-normal text-ink-500">
+              <span className="text-[12px] font-normal text-ink-500 dark:text-ink-400">
                 {failedCount
                   ? t('runResults.trainedFailed', { count: items.length, failed: failedCount })
                   : t('runResults.trained', { count: items.length })}
@@ -486,7 +486,7 @@ export function RunResults() {
                   <tr>
                     <td
                       colSpan={metricKeys.length + 5}
-                      className="px-3.5 py-6 text-center text-sm text-ink-500"
+                      className="px-3.5 py-6 text-center text-sm text-ink-500 dark:text-ink-400"
                     >
                       {t('runResults.noModels')}
                     </td>
@@ -517,7 +517,7 @@ export function RunResults() {
                               aria-label={open ? t('runResults.hideError') : t('runResults.showError')}
                               aria-expanded={open}
                               onClick={() => toggleExpanded(trial.id)}
-                              className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
+                              className="text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
                             >
                               {open ? (
                                 <ChevronDown className="h-4 w-4" />
