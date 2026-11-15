@@ -202,20 +202,18 @@ class SnowflakeDriver(ProbedConnection, DatasourceDriver):
         try:
             cur = conn.cursor()
             try:
-                if config.get("query"):
-                    query = _resolve_query(config)
-                    cap = sql_guard.max_rows()
-                    try:
-                        for stmt in sql_guard.session_guard_statements("snowflake"):
-                            cur.execute(stmt)
-                        _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
-                        df = cur.fetch_pandas_all()
-                    finally:
-                        _rollback(conn)
-                    sql_guard.check_row_cap(len(df), cap)
-                    return df
-                cur.execute(_resolve_query(config))
-                return cur.fetch_pandas_all()
+                # Table mode too: session guards and the row cap (DC-8).
+                query = _resolve_query(config)
+                cap = sql_guard.max_rows()
+                try:
+                    for stmt in sql_guard.session_guard_statements("snowflake"):
+                        cur.execute(stmt)
+                    _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
+                    df = cur.fetch_pandas_all()
+                finally:
+                    _rollback(conn)
+                sql_guard.check_row_cap(len(df), cap)
+                return df
             finally:
                 cur.close()
         finally:

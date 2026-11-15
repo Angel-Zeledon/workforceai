@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.config import PlanLimits, get_settings
 from pycaret_server.db import (
+    Dataset,
     DataSource,
     Experiment,
     Job,
@@ -182,6 +183,18 @@ def _dataset_bytes(db: Session, workspace_id: str) -> int:
         size = cfg.get("size_bytes")
         if isinstance(size, int) and size > 0:
             total += size
+    # Materialised connector snapshots are stored per workspace as well, so
+    # they count too (DC-8); a Dataset row without a snapshot is metadata.
+    total += int(
+        db.scalar(
+            select(func.coalesce(func.sum(Dataset.byte_count), 0)).where(
+                Dataset.workspace_id == workspace_id,
+                Dataset.snapshot_uri.is_not(None),
+                Dataset.byte_count > 0,
+            )
+        )
+        or 0
+    )
     return total
 
 

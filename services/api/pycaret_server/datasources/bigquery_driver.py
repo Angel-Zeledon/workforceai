@@ -276,12 +276,10 @@ class BigQueryDriver(ProbedConnection, DatasourceDriver):
         secret_value: str | None,
     ) -> Any:
         client = _client(config, secret_value)
-        if config.get("query"):
-            cap = sql_guard.max_rows()
-            wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
-            df = _run_user_select(client, wrapped)
-            sql_guard.check_row_cap(len(df), cap)
-            return df
-        # Table mode: same dry-run SELECT check and bytes cap (no row cap, as
-        # for the other drivers' table reads).
-        return _run_user_select(client, _resolve_query(config))
+        # Query and table mode alike: dry-run SELECT check, bytes-billed cap
+        # and the ``sql_query_max_rows`` row cap (DC-8).
+        cap = sql_guard.max_rows()
+        wrapped = sql_guard.limited_select("bigquery", _resolve_query(config), cap + 1)
+        df = _run_user_select(client, wrapped)
+        sql_guard.check_row_cap(len(df), cap)
+        return df

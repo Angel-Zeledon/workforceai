@@ -163,8 +163,14 @@ def test_read_full_runs_the_resolved_query(fake_client):
     )
     assert list(df.columns) == ["id", "name"]
     assert len(df) == 3
-    assert fake_client.queries == ["SELECT * FROM `proj.ds1.orders`"]
-    # Table mode takes the guarded path: dry run first, bytes cap on both jobs.
+    # Table mode takes the guarded path: row cap (audit DC-8), dry run first,
+    # bytes cap on both jobs.
+    from pycaret_server.datasources import sql_guard
+
+    cap = sql_guard.max_rows()
+    assert fake_client.queries == [
+        sql_guard.limited_select("bigquery", "SELECT * FROM `proj.ds1.orders`", cap + 1)
+    ]
     assert [c.get("dry_run", False) for c in fake_client.configs] == [True, False]
     assert all(c["maximum_bytes_billed"] > 0 for c in fake_client.configs)
 

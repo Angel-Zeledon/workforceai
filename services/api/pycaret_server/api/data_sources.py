@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import logging
 import tempfile
 import threading
 import uuid
@@ -47,15 +48,21 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
+from pycaret_server.datasources.redaction import redact_config
 from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
     delete_upload,
     read_upload_bytes,
+    strip_server_only_keys,
+    upload_is_shared,
     upload_key,
     upload_stamp,
+    upload_uri,
 )
 from pycaret_server.db import DataSource, Workspace, get_db
 
 router = APIRouter(tags=["data-sources"])
+_log = logging.getLogger(__name__)
 
 # Hard guardrails. Tests deliberately push small files; production ops can bump
 # these via config later. We keep the value in Python so schema changes don't
@@ -64,7 +71,7 @@ router = APIRouter(tags=["data-sources"])
 # same knob.
 _MAX_UPLOAD_BYTES = 64 * 1024 * 1024  # 64 MB
 # Kinds created through ``/upload`` routes, never via the JSON register route.
-_UPLOAD_KINDS = {"csv_upload", "excel_upload", "parquet_upload"}
+_UPLOAD_KINDS = set(UPLOAD_KINDS)
 
 
 def _registrable_kinds() -> set[str]:
@@ -106,7 +113,8 @@ def _serialise(ds: DataSource) -> dict:
         "name": ds.name,
         "kind": ds.kind,
         "description": ds.description,
-        "config": dict(ds.config or {}),
+        # Static auth headers / inline credentials are masked (audit DC-6).
+        "config": redact_config(ds.config),
         "created_at": ds.created_at,
         "created_by": ds.created_by,
     }
@@ -469,7 +477,12 @@ def register_connector(
         name=str(name),
         kind=str(kind),
         description=payload.get("description"),
-        config=dict(payload.get("config") or {}),
+        # Location keys, ``connection_id`` and the sample flag are server-only:
+        # a caller-chosen ``path`` was read as an upload (DC-1) and a
+        # caller-chosen ``connection_id`` borrowed that connection's secret (DC-2).
+        config=strip_server_only_keys(
+            payload.get("config") if isinstance(payload.get("config"), dict) else None
+        ),
         created_by=user.id,
     )
     db.add(ds)
@@ -581,7 +594,12 @@ def dataset_profile(
 
             df = pd.read_csv(io.BytesIO(read_upload_bytes(cfg)))
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
+            # The detail can carry paths or bucket names (DC-7): log it only.
+            _log.warning("profile of data source %s could not read CSV: %s", data_source_id, exc)
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "could not read the uploaded CSV; check the file or upload it again",
+            ) from exc
 
         payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
         with _PROFILE_CACHE_LOCK:
@@ -591,7 +609,7 @@ def dataset_profile(
     # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
-    from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
+    from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
     from pycaret_server.datasources import get_driver
     from pycaret_server.datasources.base import DatasourceDriverError
     from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
@@ -608,11 +626,9 @@ def dataset_profile(
             status.HTTP_400_BAD_REQUEST,
             f"no driver registered for data source kind {ds.kind!r}",
         ) from exc
+    read_config, secret_value = resolve_datasource_read(db, ds)
     try:
-        df = driver.read_full(
-            config=dict(cfg),
-            secret_value=resolve_datasource_secret(db, ds),
-        )
+        df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except DatasourceDriverError as exc:
@@ -974,7 +990,11 @@ def delete_data_source(
     # sample-derived row (it points at the shared, bundled CSV) from taking
     # the whole deployment's copy of the dataset with it. The row below goes
     # either way: removing a sample from your workspace must always work.
-    if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
+    # An object another row still names is kept: two rows can only share an
+    # upload when one was forged before the location checks (DC-5).
+    if ds.kind in _UPLOAD_KINDS and not upload_is_shared(
+        db, upload_uri(ds.config), exclude_data_source_ids=[ds.id]
+    ):
         delete_upload(ds.config)
 
     invalidate_profile_cache(data_source_id)

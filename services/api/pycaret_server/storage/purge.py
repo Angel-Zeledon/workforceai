@@ -16,7 +16,14 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.datasources.uploads import local_file, owned_by_this_deployment, upload_uri
+from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
+    local_file,
+    owned_by_this_deployment,
+    upload_is_shared,
+    upload_object_name,
+    upload_uri,
+)
 from pycaret_server.db import (
     Artifact,
     BatchPrediction,
@@ -39,7 +46,8 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
     """Return every stored-object URI owned by the given workspaces.
 
     Bundled sample data (``DataSource.config["source"] == "sample"`` and
-    the snapshots derived from it) is never returned.
+    the snapshots derived from it) is never returned, and neither is any
+    DataSource location that is not this workspace's own upload.
     """
     ids = list(workspace_ids)
     if not ids:
@@ -51,8 +59,16 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
         if (ds.config or {}).get("source") == "sample":
             sample_ds.add(ds.id)
             continue
-        if (u := upload_uri(ds.config)) is not None:
-            uris.add(u)
+        # Only upload kinds own a stored file, and only a server-minted
+        # ``data-sources/<uuid>.<ext>`` object that no row outside the purged
+        # workspaces names: a forged config could otherwise make a workspace
+        # delete take another tenant's upload or any bucket key (DC-5).
+        if ds.kind not in UPLOAD_KINDS:
+            continue
+        u = upload_uri(ds.config)
+        if upload_object_name(u) is None or upload_is_shared(db, u, exclude_workspace_ids=ids):
+            continue
+        uris.add(u)  # type: ignore[arg-type]
 
     for d in db.scalars(select(Dataset).where(Dataset.workspace_id.in_(ids))):
         if d.data_source_id in sample_ds:

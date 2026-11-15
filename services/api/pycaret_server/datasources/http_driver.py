@@ -101,6 +101,10 @@ def _extract_records(data: Any, path: str | None) -> list[Any]:
 
 
 DEFAULT_MAX_PAGES = 100
+# Bytes one read may pull, summed over every page of a walk (audit DC-8).
+# Same figure as the upload cap: the parsed frame lives in server memory
+# either way. A server setting only; a config cannot raise it.
+MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 MAX_REDIRECTS = 5
 DEFAULT_MAX_TOTAL_SECONDS = 300.0
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -118,6 +122,57 @@ def _origin(url: str) -> tuple[str, str, int | None]:
 
 
 _PAGINATION_MODES = ("next_url", "next_page_token", "cursor", "link_header")
+
+
+def _send_capped(
+    client: Any,
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    params: dict[str, Any] | None,
+    max_bytes: int,
+) -> Any:
+    """Send one request and read at most ``max_bytes`` of (decoded) body.
+
+    The body is streamed so an oversized or endless response is cut off
+    instead of being buffered whole; a declared ``Content-Length`` over the
+    cap is refused before any body is read.
+    """
+    import httpx
+
+    request = client.build_request(method, url, headers=headers, params=params)
+    response = client.send(request, stream=True)
+    try:
+        declared = response.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > max_bytes:
+            raise DatasourceDriverError(_too_large(max_bytes))
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            body.extend(chunk)
+            if len(body) > max_bytes:
+                raise DatasourceDriverError(_too_large(max_bytes))
+    finally:
+        response.close()
+    # Rebuild a fully read response; the body is already decoded, so the
+    # encoding / length headers of the wire body no longer apply.
+    headers_out = [
+        (k, v)
+        for k, v in response.headers.multi_items()
+        if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+    ]
+    return httpx.Response(
+        status_code=response.status_code,
+        headers=headers_out,
+        content=bytes(body),
+        request=request,
+    )
+
+
+def _too_large(_remaining: int) -> str:
+    # Name the whole-read limit, not the budget left for this page.
+    limit = MAX_RESPONSE_BYTES
+    size = f"{limit // (1024 * 1024)} MB" if limit >= 1024 * 1024 else f"{limit} bytes"
+    return f"the HTTP response is too large: it exceeds the server limit of {size}"
 
 
 def _body_value(data: Any, path: str | None) -> Any:
@@ -148,13 +203,15 @@ class HttpApiDriver(DatasourceDriver):
         url: str,
         params: dict[str, Any] | None,
         origin: tuple[str, str, int | None],
+        max_bytes: int | None = None,
     ) -> Any:
         """Send one request, following redirects only within ``origin``."""
+        cap = MAX_RESPONSE_BYTES if max_bytes is None else max_bytes
         method = str(config.get("method") or "GET").upper()
         headers = _build_headers(config, secret_value)
         cur_url, cur_params = url, params or None
         for _hop in range(MAX_REDIRECTS + 1):
-            resp = client.request(method, cur_url, headers=headers, params=cur_params)
+            resp = _send_capped(client, method, cur_url, headers, cur_params, cap)
             if resp.status_code not in (301, 302, 303, 307, 308):
                 resp.raise_for_status()
                 return resp
@@ -225,6 +282,7 @@ class HttpApiDriver(DatasourceDriver):
     ) -> list[Any]:
 
         bodies: list[Any] = []
+        total_bytes = 0
         seen: set[str] = set()
         cur_url = url
         params: dict[str, Any] = dict(base_params)
@@ -234,7 +292,16 @@ class HttpApiDriver(DatasourceDriver):
                     f"HTTP pagination exceeded max_total_seconds={budget:g} after "
                     f"{len(bodies)} page(s)"
                 )
-            resp = self._request(client, config, secret_value, cur_url, params, origin)
+            resp = self._request(
+                client,
+                config,
+                secret_value,
+                cur_url,
+                params,
+                origin,
+                max_bytes=MAX_RESPONSE_BYTES - total_bytes,
+            )
+            total_bytes += len(resp.content)
             body = resp.json()
             bodies.append(body)
 

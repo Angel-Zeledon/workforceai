@@ -203,20 +203,16 @@ class PostgresDriver(ProbedConnection, DatasourceDriver):
         config: dict[str, Any],
         secret_value: str | None,
     ) -> Any:
-        import pandas as pd
-
-        if config.get("query"):
-            cols, rows, _ = sql_guard.run_guarded_query(
-                self._url(config, secret_value),
-                self._dialect(),
-                _resolve_query(config),
-                limit=None,
-                with_count=False,
-            )
-            return sql_guard.frame_from_rows(cols, rows)
-        eng = make_engine(self._url(config, secret_value))
-        with eng.connect() as conn:
-            return pd.read_sql(_resolve_query(config), conn)
+        # Table mode too: the generated ``SELECT *`` runs in the read-only,
+        # time-bounded session and is capped at ``sql_query_max_rows`` (DC-8).
+        cols, rows, _ = sql_guard.run_guarded_query(
+            self._url(config, secret_value),
+            self._dialect(),
+            _resolve_query(config),
+            limit=None,
+            with_count=False,
+        )
+        return sql_guard.frame_from_rows(cols, rows)
 
 
 def _jsonable(v: Any) -> Any:
