@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -25,6 +26,7 @@ export function RegisteredModels() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -57,9 +59,11 @@ export function RegisteredModels() {
         title={t('registeredModels.title')}
         subtitle={t('registeredModels.subtitle')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setNewOpen(true)}>
-            {t('registeredModels.newModel')}
-          </button>
+          canWrite ? (
+            <button type="button" className="btn-primary" onClick={() => setNewOpen(true)}>
+              {t('registeredModels.newModel')}
+            </button>
+          ) : undefined
         }
       />
 
@@ -71,7 +75,11 @@ export function RegisteredModels() {
           icon={Boxes}
           title={t('registeredModels.emptyTitle')}
           description={t('registeredModels.emptyBody')}
-          action={{ label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }}
+          action={
+            canWrite
+              ? { label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }
+              : undefined
+          }
         />
       )}
       {list.data && list.data.length > 0 && (

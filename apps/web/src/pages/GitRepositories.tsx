@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'github', label: 'GitHub' },
@@ -30,6 +31,8 @@ export function GitRepositories() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
+  // Linking, editing and unlinking repositories are refused for read-only roles.
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [createOpen, setCreateOpen] = useState(false);
   const [lastPublish, setLastPublish] = useState<PublishResult | null>(null);
 
@@ -67,9 +70,11 @@ export function GitRepositories() {
         title={t('gitRepositories.title')}
         subtitle={t('gitRepositories.subtitle')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            {t('gitRepositories.linkButton')}
-          </button>
+          canWrite ? (
+            <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+              {t('gitRepositories.linkButton')}
+            </button>
+          ) : undefined
         }
         breadcrumb={<BackButton />}
       />
@@ -130,6 +135,7 @@ export function GitRepositories() {
               }
               publishing={publish.isPending && publish.variables === r.id}
               patching={patch.isPending && patch.variables?.id === r.id}
+              canWrite={canWrite}
             />
           ))}
         </ul>
@@ -156,6 +162,7 @@ function RepoRow({
   onToggleAutoPublish,
   publishing,
   patching,
+  canWrite,
 }: {
   repo: GitRepository;
   onPublish: () => void;
@@ -163,6 +170,7 @@ function RepoRow({
   onToggleAutoPublish: (value: boolean) => void;
   publishing: boolean;
   patching: boolean;
+  canWrite: boolean;
 }) {
   const { t } = useTranslation('automation');
   return (
@@ -213,7 +221,7 @@ function RepoRow({
           <input
             type="checkbox"
             checked={repo.auto_publish}
-            disabled={patching || !repo.project_id || !repo.enabled}
+            disabled={patching || !repo.project_id || !repo.enabled || !canWrite}
             onChange={(e) => onToggleAutoPublish(e.target.checked)}
           />
           {t('gitRepositories.autoPublishLabel')}
@@ -222,6 +230,7 @@ function RepoRow({
           )}
         </label>
       </div>
+      {canWrite && (
       <div className="flex flex-col gap-1 shrink-0">
         <button
           type="button"
@@ -246,6 +255,7 @@ function RepoRow({
           {t('gitRepositories.unlink')}
         </button>
       </div>
+      )}
     </li>
   );
 }

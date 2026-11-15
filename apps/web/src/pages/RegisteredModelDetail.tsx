@@ -6,6 +6,10 @@
  * digest, promote-to-production button, rollback button. The
  * production version is highlighted; only one production version
  * exists at a time (the API enforces it).
+ *
+ * Read-only workspace roles see no actions. Rollback puts a version in
+ * production without an approval, so only workspace admins see it; everyone
+ * else requests a promotion.
  */
 
 import { useState } from 'react';
@@ -24,6 +28,7 @@ import type {
 import { PageHeader } from '@/components/ui/PageHeader';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -49,6 +54,7 @@ export function RegisteredModelDetail() {
   }>();
   const { t } = useTranslation('models');
   const qc = useQueryClient();
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
 
   const model = useQuery({
     queryKey: ['registered-models', 'detail', modelId],
@@ -256,6 +262,8 @@ export function RegisteredModelDetail() {
                 }
                 onRollback={() => rollback.mutate(v.id)}
                 onDeploy={() => setDeployingVersion(v)}
+                canWrite={canWrite}
+                canRollback={isAdmin}
                 disabled={
                   setStatus.isPending ||
                   rollback.isPending ||
@@ -292,6 +300,8 @@ function VersionRow({
   onArchive,
   onRollback,
   onDeploy,
+  canWrite,
+  canRollback,
   disabled,
 }: {
   version: RegisteredModelVersion;
@@ -301,6 +311,8 @@ function VersionRow({
   onArchive: () => void;
   onRollback: () => void;
   onDeploy: () => void;
+  canWrite: boolean;
+  canRollback: boolean;
   disabled: boolean;
 }) {
   const { t } = useTranslation('models');
@@ -378,6 +390,7 @@ function VersionRow({
           </div>
         )}
       </div>
+      {canWrite && (
       <div className="shrink-0 flex flex-col gap-1">
         <button
           type="button"
@@ -399,7 +412,7 @@ function VersionRow({
             {t('modelDetail.requestPromote')}
           </button>
         )}
-        {version.status === 'archived' && (
+        {version.status === 'archived' && canRollback && (
           <button
             type="button"
             className="btn-secondary text-xs"
@@ -420,6 +433,7 @@ function VersionRow({
           </button>
         )}
       </div>
+      )}
     </li>
   );
 }

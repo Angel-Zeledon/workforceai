@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { governanceApi } from '@/api/endpoints';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { BackButton } from '@/components/BackButton';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -41,6 +42,8 @@ export function Approvals() {
   const [filter, setFilter] = useState<ApprovalStatus | ''>('pending');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
+  // Signing, rejecting and executing are writes: read-only roles only browse.
+  const { canWrite } = useWorkspaceAccess(wsId);
 
   const list = useQuery({
     queryKey: ['approvals', wsId, filter || 'all'],
@@ -142,6 +145,7 @@ export function Approvals() {
               onReject={() => reject.mutate(selected.id)}
               onExecute={() => exec.mutate(selected.id)}
               isPending={approve.isPending || reject.isPending || exec.isPending}
+              canWrite={canWrite}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
@@ -204,6 +208,7 @@ function ApprovalDetail({
   onReject,
   onExecute,
   isPending,
+  canWrite,
 }: {
   approval: ApprovalWorkflow;
   comment: string;
@@ -212,6 +217,7 @@ function ApprovalDetail({
   onReject: () => void;
   onExecute: () => void;
   isPending: boolean;
+  canWrite: boolean;
 }) {
   const { t } = useTranslation('automation');
   const sigs = approval.approvals ?? [];
@@ -254,7 +260,7 @@ function ApprovalDetail({
         </details>
       )}
 
-      {approval.status === 'pending' && (
+      {approval.status === 'pending' && canWrite && (
         <div className="space-y-2">
           <textarea
             value={comment}
@@ -283,7 +289,7 @@ function ApprovalDetail({
           </div>
         </div>
       )}
-      {approval.status === 'approved' && (
+      {approval.status === 'approved' && canWrite && (
         <button
           type="button"
           onClick={onExecute}

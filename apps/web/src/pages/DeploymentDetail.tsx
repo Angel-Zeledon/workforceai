@@ -36,6 +36,7 @@ import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 type DepTab = 'test' | 'batch' | 'versions' | 'predictions' | 'drift' | 'retraining';
 
@@ -58,6 +59,8 @@ export function DeploymentDetail() {
     enabled: !!deploymentId,
     refetchInterval: 3000, // keep metrics counters live
   });
+  // Read-only workspace roles cannot delete, roll back or batch-predict.
+  const { canWrite } = useWorkspaceAccess(deployment.data?.workspace_id);
   const pipeline = useQuery({
     queryKey: ['pipelines', deployment.data?.pipeline_id],
     queryFn: () => pipelinesApi.get(deployment.data!.pipeline_id!),
@@ -138,6 +141,7 @@ export function DeploymentDetail() {
           </>
         }
         actions={
+          canWrite && (
           <Button
             icon={Trash2}
             className="text-danger-600 hover:!bg-danger-50 dark:text-danger-500 dark:hover:!bg-danger-500/10"
@@ -152,6 +156,7 @@ export function DeploymentDetail() {
           >
             {remove.isPending ? t('detail.deleting') : t('actions.delete', { ns: 'common' })}
           </Button>
+          )
         }
       />
       {deployment.error && <p className="error">{errorMessage(deployment.error)}</p>}
@@ -206,11 +211,16 @@ export function DeploymentDetail() {
                     deploymentId={d.id}
                     active={d.status === 'active'}
                     pipelineId={d.pipeline_id}
+                    canWrite={canWrite}
                   />
                 </div>
               )}
               {depTab === 'versions' && (
-                <DeploymentVersionsCard deploymentId={d.id} currentPipelineId={d.pipeline_id} />
+                <DeploymentVersionsCard
+                  deploymentId={d.id}
+                  currentPipelineId={d.pipeline_id}
+                  canWrite={canWrite}
+                />
               )}
               {depTab === 'predictions' && <PredictionLogsCard deploymentId={d.id} />}
               {depTab === 'drift' && (

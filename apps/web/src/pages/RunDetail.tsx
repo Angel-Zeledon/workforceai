@@ -26,6 +26,7 @@ import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { effectiveRunTab, runTabs } from './runDetail.helpers';
 import { TrainingChart } from '@/components/TrainingChart';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { useEffect, useState } from 'react';
 import type { Run, Pipeline } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -333,6 +334,7 @@ function PromotedPipelinesSection({
   );
 
   const [deployTarget, setDeployTarget] = useState<Pipeline | null>(null);
+  const { canWrite } = useWorkspaceAccess(workspaceId);
 
   if (list.isPending) return null;
   if (fromThisRun.length === 0) {
@@ -399,13 +401,15 @@ function PromotedPipelinesSection({
               <Link to={registryHref(p)} className="btn-ghost text-xs">
                 {t('runDetail.openInRegistry')}
               </Link>
-              <button
-                type="button"
-                className="btn-primary text-sm"
-                onClick={() => setDeployTarget(p)}
-              >
-                {t('runDetail.deploy')}
-              </button>
+              {canWrite && (
+                <button
+                  type="button"
+                  className="btn-primary text-sm"
+                  onClick={() => setDeployTarget(p)}
+                >
+                  {t('runDetail.deploy')}
+                </button>
+              )}
             </div>
           </li>
         ))}
@@ -416,6 +420,7 @@ function PromotedPipelinesSection({
           onClose={() => setDeployTarget(null)}
           pipelineId={deployTarget.id}
           pipelineName={deployTarget.name}
+          workspaceId={deployTarget.workspace_id}
         />
       )}
     </section>

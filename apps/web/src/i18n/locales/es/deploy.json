@@ -71,7 +71,7 @@
     "authLabel": "Modo de autenticación",
     "authWorkspace": "Espacio de trabajo (token de miembro)",
     "authApiKey": "Clave de API",
-    "authPublic": "Público (sin autenticación)",
+    "authPublic": "Público (cualquier usuario con sesión)",
     "submit": "Desplegar",
     "submitting": "Desplegando…"
   },
