@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE, scrub_error_text, scrub_events
 from pycaret_server.llm.schemas import LLMAdvice
 from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
 
@@ -103,12 +103,12 @@ def build_prompt(
     user_payload = {
         "status": status,
         "duration_ms": duration_ms,
-        "error": error,
+        "error": scrub_error_text(error) if error else None,
         "snapshot": run_snapshot or {},
         "leaderboard": ranked,
         "best_model": best_leaderboard_row(ranked),
         "baseline": baseline,
-        "events_tail": _truncate_events(events, 50),
+        "events_tail": scrub_events(_truncate_events(events, 50)),
     }
     user = json.dumps(user_payload, indent=2, default=str)
     return SYSTEM, user

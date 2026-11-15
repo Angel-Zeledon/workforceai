@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE, scrub_error_text, scrub_events
 from pycaret_server.llm.schemas import LLMAdvice
 
 SYSTEM = (
@@ -94,9 +94,9 @@ def build_prompt(
     """Return (system, user) prompt — user dict emphasises the error + event tail."""
     user = json.dumps(
         {
-            "error": error or "(no error message captured)",
+            "error": scrub_error_text(error) if error else "(no error message captured)",
             "snapshot": run_snapshot or {},
-            "events_tail": _truncate_events(events, 40),
+            "events_tail": scrub_events(_truncate_events(events, 40)),
         },
         indent=2,
         default=str,

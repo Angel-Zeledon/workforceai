@@ -9,6 +9,9 @@ prompts too. Three defences, all cheap:
 * **Quoting and caps.** Input goes out as JSON (so quotes and newlines are
   escaped) and dataset names go through ``clean_text``: control, format and
   bidi characters are removed and the length is capped.
+* **Value scrubbing.** ``scrub_error_text`` / ``scrub_events`` replace quoted
+  literals, e-mails and long numbers in run errors and events before the
+  failure debugger and the run explainer send them (audit LL-4).
 * **Plain-text output.** ``plain_text`` strips links from the model's free
   text, so an injected name cannot turn the advice into a phishing link.
   The web UI already renders that text as text (no Markdown), this removes
@@ -19,6 +22,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Any
 
 from pycaret_server.llm.schemas import LLMAdvice
 
@@ -38,12 +42,27 @@ UNTRUSTED_INPUT_RULE = (
 
 # [text](url) and ![alt](url): keep the words, drop the target.
 _MD_LINK = re.compile(r"!?\[([^\]\n]{0,500})\]\([^)\n]*\)")
-# <https://...> autolinks, bare scheme URLs, www. hosts, script schemes.
-_AUTOLINK = re.compile(r"<(?:[a-z][a-z0-9+.-]*:|www\.)[^>\s]*>", re.IGNORECASE)
-_URL = re.compile(
-    r"\b(?:(?:https?|ftp|file|data|javascript|vbscript):|www\.)[^\s<>()\"']*",
-    re.IGNORECASE,
+# Only real links: a scheme followed by ``://``, a ``www.`` host, a script
+# scheme glued to its payload (``javascript:alert(1)``) or a ``data:`` URI with
+# a media type. Prose such as "Training data: 5 columns" or "Precisión: 0.9"
+# (a space after the colon) is left alone.
+_LINK_START = (
+    r"(?:[a-z][a-z0-9+.-]*://|www\.|(?:javascript|vbscript):(?=\S)|data:[a-z]+/[a-z0-9.+-]+)"
 )
+_AUTOLINK = re.compile(rf"<{_LINK_START}[^>\s]*>", re.IGNORECASE)
+_URL = re.compile(rf"\b{_LINK_START}[^\s<>\"']*", re.IGNORECASE)
+
+# Error / event text (audit LL-4): exception messages quote the offending cell
+# ("could not convert string to float: 'John Smith'"). Quoted literals,
+# e-mail addresses and long digit runs (account, phone, card numbers) are
+# replaced; the rest stays, so the debugger still sees the exception type and
+# the step that failed.
+VALUE_PLACEHOLDER = "<value>"
+MAX_ERROR_CHARS = 2000
+MAX_EVENT_STRING_CHARS = 500
+_QUOTED = re.compile(r"""'[^'\n]{0,500}'|"[^"\n]{0,500}"|`[^`\n]{0,500}`""")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_LONG_NUMBER = re.compile(r"(?<![\w.])\d{6,}(?:[.,]\d+)?(?![\w.])")
 
 
 def clean_text(value: object, cap: int = MAX_NAME_CHARS) -> str:
@@ -61,6 +80,30 @@ def clean_text(value: object, cap: int = MAX_NAME_CHARS) -> str:
     )
     out = " ".join(out.split()) if out != text else out
     return out[:cap]
+
+
+def scrub_error_text(text: object, cap: int = MAX_ERROR_CHARS) -> str:
+    """Return error / log text with quoted literals and identifiers replaced."""
+    out = str(text)
+    out = _QUOTED.sub(lambda m: m.group(0)[0] + VALUE_PLACEHOLDER + m.group(0)[0], out)
+    out = _EMAIL.sub(VALUE_PLACEHOLDER, out)
+    out = _LONG_NUMBER.sub(VALUE_PLACEHOLDER, out)
+    return out if len(out) <= cap else out[:cap] + "...(truncated)"
+
+
+def scrub_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Apply ``scrub_error_text`` to every string inside run events."""
+
+    def walk(v: Any) -> Any:
+        if isinstance(v, str):
+            return scrub_error_text(v, MAX_EVENT_STRING_CHARS)
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+
+    return [walk(e) for e in events]
 
 
 def plain_text(text: str) -> tuple[str, bool]:

@@ -422,3 +422,95 @@ def test_analyze_dataset_prompt_audit_has_no_cell_values(client: TestClient) -> 
     )
     assert r.status_code == 200, r.text
     assert "@secret.example" not in r.json()["prompt"]
+
+
+def _seed_run_pipeline_drift(client: TestClient, tokens: dict, ws: str) -> dict:
+    """A failed run, a pipeline from it, a deployment and a drift report.
+
+    Rows are inserted directly: the gate under test runs before any of their
+    content is read, so no real training is needed.
+    """
+    from datetime import UTC, datetime, timedelta
+
+    from pycaret_server.db import Deployment, DriftReport, Pipeline, Run, get_session
+
+    h = _auth(tokens)
+    project = client.post(f"/api/v1/workspaces/{ws}/projects", json={"name": "P"}, headers=h)
+    assert project.status_code == 201, project.text
+    exp = client.post(
+        f"/api/v1/projects/{project.json()['id']}/experiments",
+        json={"name": "e", "task": "classification", "target": "target"},
+        headers=h,
+    )
+    assert exp.status_code == 201, exp.text
+    me = client.get("/api/v1/auth/me", headers=h).json()["id"]
+    s = get_session()
+    try:
+        run = Run(experiment_id=exp.json()["id"], status="failed", error="boom", created_by=me)
+        s.add(run)
+        s.flush()
+        pipeline = Pipeline(
+            workspace_id=ws,
+            name="p",
+            model_id="lr",
+            sha256="a" * 64,
+            stored_path="/tmp/x.pkl",
+            tags=[],
+            origin_run_id=run.id,
+            created_by=me,
+        )
+        s.add(pipeline)
+        s.flush()
+        dep = Deployment(
+            workspace_id=ws,
+            pipeline_id=pipeline.id,
+            endpoint_slug="p-v1",
+            status="active",
+            auth_mode="workspace",
+            created_by=me,
+        )
+        s.add(dep)
+        s.flush()
+        end = datetime.now(UTC)
+        report = DriftReport(
+            deployment_id=dep.id,
+            window_start=end - timedelta(days=7),
+            window_end=end,
+            drift_score=0.3,
+            drift_status="moderate",
+            feature_drift_json={},
+            created_by=me,
+        )
+        s.add(report)
+        s.commit()
+        return {"run": run.id, "pipeline": pipeline.id, "report": report.id}
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("role", ["viewer", "service_account"])
+def test_read_only_roles_cannot_trigger_run_and_deployment_consultations(
+    client: TestClient, role: str
+) -> None:
+    """LL-3: explain-run, debug-run, review-deployment and analyze-drift."""
+    tokens, ws, _ds = _configured_ws_with_csv(client)
+    ids = _seed_run_pipeline_drift(client, tokens, ws)
+    ro = _member_headers(ws, role, f"{role}@example.com")
+    calls = [
+        ("/api/v1/llm/explain-run", {"run_id": ids["run"]}),
+        ("/api/v1/llm/debug-run", {"run_id": ids["run"]}),
+        ("/api/v1/llm/review-deployment", {"pipeline_id": ids["pipeline"]}),
+        ("/api/v1/llm/analyze-drift", {"drift_report_id": ids["report"]}),
+    ]
+    for url, body in calls:
+        r = client.post(url, headers=ro, json=body)
+        assert r.status_code == 403, (url, r.text)
+        assert "cannot run LLM consultations" in r.json()["detail"], url
+    assert (
+        client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=_auth(tokens)).json() == []
+    )
+    # Control: the same calls succeed for a writer, so the 403 is the role gate.
+    writer = _member_headers(ws, "data_scientist", "writer@example.com")
+    for url, body in calls:
+        r = client.post(url, headers=writer, json=body)
+        assert r.status_code == 200, (url, r.text)

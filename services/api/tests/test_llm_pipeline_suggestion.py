@@ -784,7 +784,7 @@ def _user_headers(ws: str, role: str | None, email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.parametrize("role", ["viewer", None])
+@pytest.mark.parametrize("role", ["viewer", "service_account", None])
 def test_viewer_gets_403_and_non_member_404(client: TestClient, role: str | None) -> None:
     # Project roles (Task 27): a read-only member is refused (403); someone
     # outside the workspace cannot even see the spec (404, no id probing).

@@ -141,3 +141,96 @@ def test_plain_text_advice_hook_for_older_consultations() -> None:
     assert "evil.example" not in out.reasoning_summary
     assert out.suggested_config_json == {"target": "y"}
     assert out.risk_flags == ["small_sample", "links_removed"]
+
+
+# ------------------------------------------------------------ fix round 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Training data: 5 columns are numeric.",
+        "See file: churn.csv before tuning.",
+        "Precisión: 0.9 en validación; datos: 150 filas.",
+        "Métrica principal: AUC. Nota:usar fold=5.",
+        "ftp: none, ratio 3:1, time 12:30, data:5 rows",
+        "Use javascript: no, this is just a word.",
+    ],
+)
+def test_plain_text_leaves_ordinary_colon_text_alone(text: str) -> None:
+    assert prompt_safety.plain_text(text) == (text, False)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://evil.example/a",
+        "HTTP://EVIL.EXAMPLE",
+        "ftp://evil.example/f",
+        "file:///etc/passwd",
+        "www.evil.example/x",
+        "javascript:alert(1)",
+        "data:text/html;base64,PHNjcmlwdD4=",
+    ],
+)
+def test_plain_text_still_removes_real_links(link: str) -> None:
+    text, changed = prompt_safety.plain_text(f"Open {link} now.")
+    assert changed
+    assert text == f"Open {prompt_safety.LINK_REMOVED} now."
+
+
+def test_scrub_error_text_removes_quoted_cell_values() -> None:
+    out = prompt_safety.scrub_error_text(
+        "ValueError: could not convert string to float: 'John Smith' "
+        'in row for "jane@corp.example"; account 12345678901 failed. '
+        "Found unknown categories ['Madrid', 'Ñuñoa'] in column 2; fold 3 of 5, auc 0.912345"
+    )
+    for leaked in ("John Smith", "jane@corp.example", "12345678901", "Madrid", "Ñuñoa"):
+        assert leaked not in out
+    # The diagnosis survives: exception type, wording and small numbers.
+    assert out.startswith("ValueError: could not convert string to float: '<value>'")
+    assert "column 2" in out and "fold 3 of 5" in out and "0.912345" in out
+
+
+def test_scrub_error_text_caps_length() -> None:
+    out = prompt_safety.scrub_error_text("x" * 5000)
+    assert len(out) <= prompt_safety.MAX_ERROR_CHARS + len("...(truncated)")
+
+
+def _leaky_run() -> tuple[str, list[dict]]:
+    error = "ValueError: could not convert string to float: 'John Smith'"
+    events = [
+        {"kind": "run.started", "message": "started", "payload": {"fold": 5}},
+        {
+            "kind": "step.failed",
+            "message": "bad value 'alice@corp.example' in column email",
+            "payload": {"error": "invalid literal for int() with base 10: 'Bob'", "rows": [1, 2]},
+        },
+    ]
+    return error, events
+
+
+def test_failure_debugger_prompt_has_no_cell_values() -> None:
+    error, events = _leaky_run()
+    _s, user = failure_debugging.build_prompt(run_snapshot={}, error=error, events=events)
+    for leaked in ("John Smith", "alice@corp.example", "'Bob'"):
+        assert leaked not in user
+    payload = json.loads(user)
+    assert payload["error"].startswith("ValueError: could not convert string to float")
+    assert payload["events_tail"][0]["payload"] == {"fold": 5}
+    assert payload["events_tail"][1]["payload"]["rows"] == [1, 2]
+
+
+def test_run_explainer_prompt_has_no_cell_values() -> None:
+    error, events = _leaky_run()
+    _s, user = run_explanation.build_prompt(
+        run_snapshot={},
+        status="failed",
+        duration_ms=10.0,
+        leaderboard=None,
+        events=events,
+        error=error,
+    )
+    for leaked in ("John Smith", "alice@corp.example", "'Bob'"):
+        assert leaked not in user
+    assert json.loads(user)["error"].startswith("ValueError")
