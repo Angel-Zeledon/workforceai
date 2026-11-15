@@ -31,6 +31,7 @@ from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
+    ProbedConnection,
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
@@ -97,26 +98,19 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(table)}"
 
 
-class SnowflakeDriver(DatasourceDriver):
+class SnowflakeDriver(ProbedConnection, DatasourceDriver):
     kind = "snowflake"
 
-    def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> tuple[bool, str | None]:
-        conn = None
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
+        conn = _connect(config, secret_value)
         try:
-            conn = _connect(config, secret_value)
             cur = conn.cursor()
             try:
                 cur.execute("SELECT 1")
             finally:
                 cur.close()
-            return True, None
-        except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
         finally:
-            if conn is not None:
-                conn.close()
+            conn.close()
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         database = config.get("database")
