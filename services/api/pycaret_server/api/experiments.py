@@ -185,6 +185,10 @@ def delete_experiment(
     e, _p = require_experiment_role(db, user, experiment_id, "editor")
     if e.project_id != project_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
+    from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
+
+    trial_ids = trial_ids_for(db, experiment_ids=[e.id])
     delete_comments_for_experiment(db, e)
     db.delete(e)
     db.commit()
+    purge_trial_plot_caches(trial_ids)

@@ -41,12 +41,21 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
+from pycaret_server.config import get_settings
+from pycaret_server.datasources.tabular_limits import (
+    DecompressedTooLarge,
+    check_decompressed,
+    parquet_info,
+    sniff_excel_suffix,
+    zip_uncompressed_size,
+)
 from pycaret_server.datasources.uploads import (
     delete_upload,
     read_upload_bytes,
@@ -155,6 +164,34 @@ def _staging_dir() -> Iterator[Path]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _csv_summary(path: Path) -> tuple[list[str], int]:
+    """Column names and data-row count of a staged CSV."""
+    sample = pd.read_csv(path, nrows=5)
+    with path.open(encoding="utf-8") as fh:
+        rows = sum(1 for _ in fh) - 1
+    return [str(c) for c in sample.columns], max(0, rows)
+
+
+def _excel_summary(path: Path, sheet_name: str | None, cap: int) -> tuple[list[str], list[str]]:
+    """Sheet names and the chosen sheet's columns of a staged workbook.
+
+    The zip directory is checked against ``cap`` first, so a workbook that
+    would expand past it is refused before openpyxl inflates anything.
+    """
+    check_decompressed(zip_uncompressed_size(path), cap)
+    with pd.ExcelFile(path) as xls:
+        sheet_names = [str(s) for s in xls.sheet_names]
+        sample = pd.read_excel(xls, sheet_name=sheet_name if sheet_name else 0, nrows=5)
+    return sheet_names, [str(c) for c in sample.columns]
+
+
+def _parquet_summary(path: Path, cap: int) -> tuple[list[str], int]:
+    """Columns and row count of a staged Parquet file, from its footer only."""
+    info = parquet_info(path)
+    check_decompressed(info.uncompressed_bytes, cap)
+    return info.columns, info.rows
+
+
 def _store_upload(key: str, staged: Path) -> str:
     """Stream the staged file into the object store; return its URI.
 
@@ -249,10 +286,9 @@ async def upload_csv(
         check_dataset_upload(db, workspace_id, total)
 
         # Sample the file with pandas so the UI has column metadata immediately.
+        # Parsing is blocking work: run it off the event loop.
         try:
-            sample = pd.read_csv(target, nrows=5)
-            columns = [str(c) for c in sample.columns]
-            rows_est = sum(1 for _ in open(target, encoding="utf-8")) - 1
+            columns, rows_est = await run_in_threadpool(_csv_summary, target)
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
 
@@ -311,19 +347,28 @@ async def upload_excel(
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
-    suffix = Path(file.filename or "").suffix.lower() or ".xlsx"
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
-        target = staging / f"{file_id}{suffix}"
-        sha256_hex, total = await _stream_upload_to_disk(file, target)
+        received = staging / f"{file_id}.upload"
+        sha256_hex, total = await _stream_upload_to_disk(file, received)
         check_dataset_upload(db, workspace_id, total)
 
+        # The stored extension comes from the content (zip -> .xlsx, OLE2 ->
+        # .xls), never from the client's file name.
+        with received.open("rb") as fh:
+            suffix = sniff_excel_suffix(fh.read(8))
+        if suffix is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "could not parse Excel file: it is not an .xlsx or .xls workbook",
+            )
+        target = received.rename(staging / f"{file_id}{suffix}")
+
+        cap = get_settings().upload_max_decompressed_bytes
         try:
-            with pd.ExcelFile(target) as xls:
-                sheet_names = [str(s) for s in xls.sheet_names]
-                chosen = sheet_name if sheet_name else 0
-                sample = pd.read_excel(xls, sheet_name=chosen, nrows=5)
-            columns = [str(c) for c in sample.columns]
+            sheet_names, columns = await run_in_threadpool(_excel_summary, target, sheet_name, cap)
+        except DecompressedTooLarge as exc:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
@@ -384,10 +429,13 @@ async def upload_parquet(
         sha256_hex, total = await _stream_upload_to_disk(file, target)
         check_dataset_upload(db, workspace_id, total)
 
+        # Only the footer is read (columns, row count, sizes): no page is
+        # decompressed here, and the parse runs off the event loop.
+        cap = get_settings().upload_max_decompressed_bytes
         try:
-            sample = pd.read_parquet(target)
-            columns = [str(c) for c in sample.columns]
-            rows_est = len(sample)
+            columns, rows_est = await run_in_threadpool(_parquet_summary, target, cap)
+        except DecompressedTooLarge as exc:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
