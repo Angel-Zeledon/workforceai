@@ -307,7 +307,7 @@ describe('no raw literals', () => {
     const allow = [/^\{[\s\S]*\}$/, DATE, /^[A-Z][a-z]{2} \d{1,2}, \d{4} → [A-Z][a-z]{2} \d{1,2}, \d{4}$/];
     expectNoRawLiterals(document.body, { allow });
 
-    await user.click(screen.getByRole('button', { name: `✨ ${pseudo('Analyze')}` }));
+    await user.click(screen.getByRole('button', { name: pseudo('Analyze') }));
     expect(await screen.findByText(/INVESTIGATE/)).toBeInTheDocument();
     expectNoRawLiterals(document.body, {
       allow: [...allow, 'amount', 'b', 'c', 'psi', 'insufficient_data', 'INVESTIGATE: amount shifted', 'Amount moved.', 'concentrated_drift'],

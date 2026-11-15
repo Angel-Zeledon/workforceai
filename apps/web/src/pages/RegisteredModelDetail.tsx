@@ -24,14 +24,15 @@ import type {
 import { PageHeader } from '@/components/ui/PageHeader';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
+import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
-const STATUS_PILL: Record<RegisteredModelVersionStatus, string> = {
-  staging: 'pill-accent',
-  production: 'pill-success',
-  archived: 'pill-neutral',
+const STATUS_TONE: Record<RegisteredModelVersionStatus, ChipTone> = {
+  staging: 'accent',
+  production: 'success',
+  archived: 'neutral',
 };
 
 const STATUS_KEY = {
@@ -329,11 +330,11 @@ function VersionRow({
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={STATUS_PILL[version.status]}>
+          <StatusChip tone={STATUS_TONE[version.status] ?? 'neutral'}>
             {STATUS_KEY[version.status] ? t(STATUS_KEY[version.status]) : version.status}
-          </span>
+          </StatusChip>
           {isCurrent && (
-            <span className="pill-success">{t('modelDetail.current')}</span>
+            <StatusChip tone="success">{t('modelDetail.current')}</StatusChip>
           )}
           <code className="text-xs text-ink-500">
             {version.id.slice(0, 8)}…
@@ -465,7 +466,7 @@ function DeployDialog({
       <div className="space-y-4">
         <div>
           <label className="field" htmlFor="dep-slug">
-            {t('deployDialog.slugLabel')} <span className="text-danger-500">*</span>
+            {t('deployDialog.slugLabel')} <span className="text-danger-700 dark:text-danger-400" aria-hidden>*</span>
           </label>
           <input
             id="dep-slug"

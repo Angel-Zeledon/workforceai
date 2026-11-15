@@ -76,61 +76,63 @@ export function RegisteredModels() {
       )}
       {list.data && list.data.length > 0 && (
         <div className="card overflow-hidden p-0">
-          <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-left font-medium">
-                  {t('fields.description', { ns: 'common' })}
-                </th>
-                <th className="px-4 py-2 text-left font-medium">
-                  {t('registeredModels.currentVersion')}
-                </th>
-                <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {paginate(list.data, page).map((m) => (
-                <tr
-                  key={m.id}
-                  className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                >
-                  <td className="px-4 py-2 font-medium">
-                    <Link
-                      to={`/workspaces/${wsId}/models/${m.id}`}
-                      className="hover:underline"
-                    >
-                      {m.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                    {m.description ?? <span className="text-ink-400">—</span>}
-                  </td>
-                  <td className="px-4 py-2">
-                    {m.current_version_id ? (
-                      <code className="text-xs">
-                        {m.current_version_id.slice(0, 8)}…
-                      </code>
-                    ) : (
-                      <span className="text-ink-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-xs text-ink-500">
-                    {m.created_at ? formatDate(m.created_at, 'date') : EMPTY_VALUE}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <Link
-                      to={`/workspaces/${wsId}/models/${m.id}`}
-                      className="text-accent-700 hover:text-accent-800 dark:text-accent-300"
-                    >
-                      {t('registeredModels.open')}
-                    </Link>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                  <th className="px-4 py-2 text-left font-medium">
+                    {t('fields.description', { ns: 'common' })}
+                  </th>
+                  <th className="px-4 py-2 text-left font-medium">
+                    {t('registeredModels.currentVersion')}
+                  </th>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                  <th className="px-4 py-2 text-right" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {paginate(list.data, page).map((m) => (
+                  <tr
+                    key={m.id}
+                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                  >
+                    <td className="px-4 py-2 font-medium">
+                      <Link
+                        to={`/workspaces/${wsId}/models/${m.id}`}
+                        className="hover:underline"
+                      >
+                        {m.name}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                      {m.description ?? <span className="text-ink-500 dark:text-ink-400">—</span>}
+                    </td>
+                    <td className="px-4 py-2">
+                      {m.current_version_id ? (
+                        <code className="text-xs">
+                          {m.current_version_id.slice(0, 8)}…
+                        </code>
+                      ) : (
+                        <span className="text-ink-500 dark:text-ink-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-ink-500">
+                      {m.created_at ? formatDate(m.created_at, 'date') : EMPTY_VALUE}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <Link
+                        to={`/workspaces/${wsId}/models/${m.id}`}
+                        className="text-accent-700 hover:text-accent-800 dark:text-accent-300"
+                      >
+                        {t('registeredModels.open')}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination
             page={page}
             total={list.data.length}

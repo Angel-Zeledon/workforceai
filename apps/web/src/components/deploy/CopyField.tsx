@@ -89,7 +89,7 @@ export function CopyField({
       </div>
       <p
         aria-live="polite"
-        className={state === 'failed' ? 'mt-1 text-[12px] text-danger-600' : 'sr-only'}
+        className={state === 'failed' ? 'mt-1 text-[12px] text-danger-700 dark:text-danger-400' : 'sr-only'}
       >
         {state === 'failed'
           ? t('copyField.failed')
