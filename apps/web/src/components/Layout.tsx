@@ -6,7 +6,16 @@ import {
   runsApi,
   workspacesApi,
 } from '@/api/endpoints';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -143,9 +152,21 @@ export function Layout() {
   const collapsed = useSidebarCollapsed();
   const setSidebar = useUIPrefs((s) => s.setSidebar);
   const [closedGroups, toggleGroup] = useClosedGroups();
+  const mainRef = useRef<HTMLElement>(null);
+  useFocusPageHeadingOnNavigate(location.pathname, mainRef);
 
   return (
     <div className="min-h-screen flex bg-canvas dark:bg-ink-950">
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink-900 focus:shadow-soft-3 dark:focus:bg-ink-900 dark:focus:text-ink-50"
+      >
+        {t('skipToContent', { ns: 'common' })}
+      </a>
       {/* ─── Sidebar ─────────────────────────────────────────────── */}
       {/* h-screen sticky top-0 keeps the sidebar exactly viewport-high so the
           bottom-pinned user menu never scrolls away with long pages. */}
@@ -300,7 +321,12 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+        <main
+          id="main-content"
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 focus:outline-none"
+        >
           <div className="mx-auto w-full max-w-[1280px]">
             <Outlet />
           </div>
@@ -474,11 +500,47 @@ function useSidebarCollapsed(): boolean {
   return pref ?? !wide;
 }
 
+// ─── Route-change focus ───────────────────────────────────────────
+
+/**
+ * After an in-app navigation (not the first render), move focus to the new
+ * page's `h1` so keyboard and screen-reader users land on the content instead
+ * of staying on the link they activated. Falls back to `<main>` while the page
+ * is still loading. Skipped when something inside `<main>` already has focus
+ * (a page that autofocuses a field) or a dialog is open.
+ */
+function useFocusPageHeadingOnNavigate(pathname: string, mainRef: RefObject<HTMLElement | null>) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const main = mainRef.current;
+      if (!main) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && main.contains(active)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const h1 = main.querySelector<HTMLElement>('h1');
+      if (h1) {
+        if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1');
+        h1.focus({ preventScroll: true });
+      } else {
+        main.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, mainRef]);
+}
+
 // ─── Workspace switcher ───────────────────────────────────────────
 
 function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
   const nav = useNavigate();
   const { t } = useTranslation('nav');
 
@@ -495,11 +557,15 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
-    setTimeout(() => document.addEventListener('click', onDoc), 0);
+    const timer = setTimeout(() => document.addEventListener('click', onDoc), 0);
     document.addEventListener('keydown', onKey);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('click', onDoc);
       document.removeEventListener('keydown', onKey);
     };
@@ -511,7 +577,11 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
   return (
     <div ref={ref} className="relative">
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-2 rounded-lg border border-[#ececef] dark:border-ink-800
                    bg-white dark:bg-ink-900 px-3 py-1.5 text-sm font-medium
@@ -530,8 +600,8 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-72 z-50 rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shadow-soft-3 py-1.5 text-sm">
-          <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+        <div id={menuId} className="absolute right-0 top-full mt-1.5 w-72 z-50 rounded-xl border border-[#ececef] dark:border-ink-800 bg-white dark:bg-ink-900 shadow-soft-3 py-1.5 text-sm">
+          <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
             {t('workspaceSwitcher.heading')}
           </div>
           <ul className="max-h-72 overflow-y-auto">
@@ -547,6 +617,7 @@ function WorkspaceSwitcher({ activeWsId }: { activeWsId: string | undefined }) {
                 <li key={w.id}>
                   <button
                     type="button"
+                    aria-current={isActive ? 'true' : undefined}
                     onClick={() => {
                       setOpen(false);
                       nav(`/workspaces/${w.id}`);
@@ -656,13 +727,13 @@ function UserMenu({
 
       <div className="px-3 py-2 border-b border-ink-100 dark:border-ink-800 space-y-2">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1.5">
             {t('theme.label', { ns: 'common' })}
           </div>
           <ThemePicker />
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400 mb-1.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1.5">
             {t('language.label', { ns: 'common' })}
           </div>
           <LanguagePicker />
@@ -764,7 +835,7 @@ function SidebarGroup({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className={`w-full flex items-center justify-between rounded-md px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400 hover:text-ink-600 dark:hover:text-ink-200 ${FOCUS_RING}`}
+        className={`w-full flex items-center justify-between rounded-md px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400 hover:text-ink-600 dark:hover:text-ink-200 ${FOCUS_RING}`}
       >
         <span>{group.title}</span>
         <Chevron size={12} aria-hidden />
@@ -918,7 +989,7 @@ function MobileDrawer({
         <nav aria-label={t('mobileLabel')} className="flex-1 overflow-y-auto p-2">
           {groups.map((g) => (
             <div key={g.id}>
-              <div className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+              <div className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
                 {g.title}
               </div>
               <div className="space-y-0.5">

@@ -219,7 +219,12 @@
       "membersUnlimited": "Miembros ilimitados",
       "gpu": "Entrenamiento con GPU",
       "cpuOnly": "Solo entrenamiento con CPU"
-    }
+    },
+    "nearLimit": "Cerca del lÃ­mite",
+    "atLimit": "LÃ­mite alcanzado",
+    "meterValue": "{{current}} de {{max}}",
+    "meterValueNear": "{{current}} de {{max}}, cerca del lÃ­mite",
+    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado"
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"

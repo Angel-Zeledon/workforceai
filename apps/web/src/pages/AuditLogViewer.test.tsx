@@ -71,6 +71,38 @@ describe('<AuditLogViewer>', () => {
     expect(await screen.findByText(/REDACTED/)).toBeInTheDocument();
   });
 
+  it('expands a row from the keyboard through a disclosure button', async () => {
+    listAdminMock.mockResolvedValue([
+      {
+        id: 'a-2',
+        workspace_id: 'ws-1',
+        user_id: 'u-admin',
+        action: 'secrets.delete',
+        method: 'DELETE',
+        path: '/api/v1/secrets/s1',
+        target_type: 'secret',
+        target_id: 's1',
+        status_code: 204,
+        payload: { reason: '***REDACTED***' },
+        ip_address: '127.0.0.1',
+        user_agent: 'vitest',
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const user = userEvent.setup();
+    render(wrap(<AuditLogViewer />));
+    const toggle = await screen.findByRole('button', { name: /Details for secrets\.delete/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(details).toHaveTextContent(/REDACTED/);
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/REDACTED/)).not.toBeInTheDocument();
+  });
+
   it('renders the forbidden message for a non-superuser and skips the API call', () => {
     useAuthStore.setState({
       accessToken: 'tok',

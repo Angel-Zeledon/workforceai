@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,8 +10,14 @@ import { useTranslation } from 'react-i18next';
  *
  * Conventions:
  *   - Centered, max-w-lg by default; pass `size="md"` / `"lg"` to widen
- *   - Backdrop click + Escape close
- *   - Trap focus within the dialog while open (basic — first focusable on open)
+ *   - Backdrop click + Escape close. With stacked dialogs only the topmost
+ *     one reacts to Escape and owns the Tab trap.
+ *   - Focus moves into the dialog on open (`initialFocusRef`, then the first
+ *     `[autofocus]` / `[data-autofocus]` element, then the first form control
+ *     or button, then the panel itself), Tab / Shift+Tab cycle inside it, and
+ *     focus returns to the element that was focused before it opened.
+ *   - The panel is the `role="dialog"` element, named by the title and
+ *     described by `description` (ids from `useId`, so nesting is safe).
  *   - Portal'd to <body> so the layout's overflow rules don't clip it
  *   - Panel is hard-capped to the viewport (max-h: calc(100vh - 3rem)) and
  *     is a flex column, so the body can `flex-1 overflow-hidden` for
@@ -20,8 +26,8 @@ import { useTranslation } from 'react-i18next';
 export interface DialogProps {
   open: boolean;
   onClose: () => void;
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
   /**
    * Optional footer (typically buttons). If omitted, the dialog has no
@@ -35,6 +41,8 @@ export interface DialogProps {
    * that "create X" forms want.
    */
   noBodyPadding?: boolean;
+  /** Element to focus when the dialog opens (overrides the default pick). */
+  initialFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
@@ -46,6 +54,41 @@ const sizeClass = {
   full: 'max-w-7xl',
 };
 
+const FOCUSABLE = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'iframe',
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+const INITIAL = [
+  'input:not([disabled]):not([type="hidden"])',
+  'textarea:not([disabled])',
+  'select:not([disabled])',
+  'button:not([disabled]):not([data-dialog-close])',
+].join(',');
+
+function isVisible(el: HTMLElement): boolean {
+  if (el.hidden || el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+/** Tabbable descendants of `root`, in DOM order. */
+function tabbables(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => el.tabIndex >= 0 && isVisible(el),
+  );
+}
+
+/** Open dialogs, innermost last. Only the last one handles Escape / Tab. */
+const dialogStack: symbol[] = [];
+
 export function Dialog({
   open,
   onClose,
@@ -54,42 +97,97 @@ export function Dialog({
   size = 'md',
   footer,
   noBodyPadding = false,
+  initialFocusRef,
   children,
 }: DialogProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  // Latest onClose / initialFocusRef without re-running the open effect on
+  // every parent render (inline `onClose={() => ...}` changes identity, and
+  // re-running would steal focus back to the first field while typing).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const initialFocusRefRef = useRef(initialFocusRef);
+  initialFocusRefRef.current = initialFocusRef;
 
-  // Escape closes; body scroll lock while open.
   useEffect(() => {
     if (!open) return;
+    const token = Symbol('dialog');
+    dialogStack.push(token);
+    const isTop = () => dialogStack[dialogStack.length - 1] === token;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const panel = ref.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      const target =
+        initialFocusRefRef.current?.current ??
+        panel.querySelector<HTMLElement>('[autofocus],[data-autofocus]') ??
+        Array.from(panel.querySelectorAll<HTMLElement>(INITIAL)).find(isVisible) ??
+        panel;
+      target.focus();
+    }
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (!isTop() || !panel) return;
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = tabbables(panel);
+      if (items.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && panel.contains(active);
+      if (e.shiftKey) {
+        if (!inside || active === first || active === panel) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    // Focus that escapes the panel (a click on the page behind the overlay
+    // is impossible, but programmatic focus or a portal can) is pulled back.
+    const onFocusIn = (e: FocusEvent) => {
+      if (!isTop() || !panel) return;
+      const target = e.target;
+      if (target instanceof Node && !panel.contains(target) && !isInOtherDialog(target)) {
+        panel.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    // Focus the first focusable child of the dialog body.
-    setTimeout(() => {
-      const focusable = ref.current?.querySelector<HTMLElement>(
-        'input, textarea, select, button:not([data-dialog-close])',
-      );
-      focusable?.focus();
-    }, 50);
+    document.addEventListener('focusin', onFocusIn);
+
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      document.removeEventListener('focusin', onFocusIn);
+      const i = dialogStack.indexOf(token);
+      if (i >= 0) dialogStack.splice(i, 1);
+      document.body.style.overflow = prevOverflow;
+      if (opener && opener.isConnected) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-ink-950/30 backdrop-blur-sm"
@@ -100,17 +198,25 @@ export function Dialog({
       {/* Panel — hard-bounded to viewport, flex column so body can fill+scroll */}
       <div
         ref={ref}
-        className={`relative w-full ${sizeClass[size]} rounded-xl bg-white dark:bg-ink-900 shadow-soft-3 border border-ink-200 flex flex-col`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        data-dialog-panel
+        className={`relative w-full ${sizeClass[size]} rounded-xl bg-white dark:bg-ink-900 shadow-soft-3 border border-ink-200 dark:border-ink-800 flex flex-col focus:outline-none`}
         style={{ maxHeight: 'calc(100vh - 3rem)' }}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3 border-b border-ink-100 dark:border-ink-800 shrink-0">
           <div className="min-w-0 flex-1">
-            <h2 id="dialog-title" className="text-base font-semibold text-ink-900 dark:text-ink-50">
+            <h2 id={titleId} className="text-base font-semibold text-ink-900 dark:text-ink-50">
               {title}
             </h2>
             {description && (
-              <p className="mt-1 text-sm text-ink-500">{description}</p>
+              <p id={descriptionId} className="mt-1 text-sm text-ink-500 dark:text-ink-400">
+                {description}
+              </p>
             )}
           </div>
           <button
@@ -118,7 +224,7 @@ export function Dialog({
             data-dialog-close
             onClick={onClose}
             aria-label={t('dialog.close')}
-            className="text-ink-400 dark:text-ink-500 hover:text-ink-700 dark:text-ink-300 transition-colors -mt-1 -mr-1 p-1 rounded-md hover:bg-ink-100 dark:bg-ink-800"
+            className="text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors -mt-1 -mr-1 p-1 rounded-md"
           >
             <X size={18} aria-hidden />
           </button>
@@ -147,4 +253,13 @@ export function Dialog({
     </div>,
     document.body,
   );
+}
+
+/**
+ * Popovers that portal to <body> (InfoTooltip, menus) or another dialog's
+ * panel are allowed to take focus without being pulled back.
+ */
+function isInOtherDialog(node: Node): boolean {
+  const el = node instanceof HTMLElement ? node : node.parentElement;
+  return !!el?.closest('[data-dialog-panel],[role="dialog"],[role="tooltip"],[role="menu"],[role="listbox"]');
 }

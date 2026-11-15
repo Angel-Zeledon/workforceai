@@ -68,12 +68,19 @@ function UsageMeter({ item }: { item: UsageItem }) {
   const limited = item.max !== null;
   const ratio = limited ? (item.max === 0 ? 1 : item.current / (item.max as number)) : 0;
   const pct = Math.min(100, Math.round(ratio * 100));
+  // Colour is not the only near-limit cue: a text badge and aria-valuetext.
+  const level = !limited ? 'ok' : ratio >= 1 ? 'at' : ratio >= 0.8 ? 'near' : 'ok';
+  const valueParams = limited
+    ? { current: formatValue(item.current, item.unit), max: formatValue(item.max as number, item.unit) }
+    : null;
   return (
     <div className="rounded-xl border border-[#ececef] bg-white p-3.5 dark:border-ink-800 dark:bg-ink-900">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink-800 dark:text-ink-100">
           <Icon className="h-4 w-4 shrink-0 text-ink-500" aria-hidden />
           <span className="truncate">{label}</span>
+          {level === 'near' && <span className="pill-warn shrink-0">{t('usagePlan.nearLimit')}</span>}
+          {level === 'at' && <span className="pill-danger shrink-0">{t('usagePlan.atLimit')}</span>}
         </div>
         <div className="shrink-0 text-sm tabular-nums text-ink-600 dark:text-ink-300">
           <span className="font-semibold text-ink-900 dark:text-ink-50">
@@ -96,6 +103,15 @@ function UsageMeter({ item }: { item: UsageItem }) {
           aria-valuemin={0}
           aria-valuemax={item.max as number}
           aria-valuenow={item.current}
+          aria-valuetext={
+            valueParams
+              ? level === 'at'
+                ? t('usagePlan.meterValueAt', valueParams)
+                : level === 'near'
+                  ? t('usagePlan.meterValueNear', valueParams)
+                  : t('usagePlan.meterValue', valueParams)
+              : undefined
+          }
           className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800"
         >
           <div className={`h-full rounded-full ${meterTone(ratio)}`} style={{ width: `${pct}%` }} />
@@ -255,7 +271,7 @@ export function UsagePlan() {
 
       {billing.isLoading ? <p className="text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</p> : null}
       {billing.error ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
           {errorMessage(billing.error)}
         </p>
       ) : null}
@@ -311,7 +327,7 @@ export function UsagePlan() {
               ) : null}
             </div>
             {portal.error ? (
-              <p role="alert" className="mt-3 text-sm text-red-600">
+              <p role="alert" className="mt-3 text-sm text-danger-700 dark:text-danger-400">
                 {errorMessage(portal.error)}
               </p>
             ) : null}
@@ -351,7 +367,7 @@ export function UsagePlan() {
                 ))}
               </div>
               {upgrade.error ? (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
                   {errorMessage(upgrade.error)}
                 </p>
               ) : null}

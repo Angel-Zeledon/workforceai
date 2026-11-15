@@ -72,7 +72,7 @@ export function Login() {
         <p className="mt-2 text-sm muted">
           {t('login.welcome')}{' '}
           {status.data?.is_bootstrapped === false && (
-            <Link to="/setup" className="text-accent-600 hover:underline">
+            <Link to="/setup" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
               {t('login.runSetup')}
             </Link>
           )}
@@ -113,7 +113,7 @@ export function Login() {
             required
           />
         </div>
-        {login.error && <p className="error">{errorMessage(login.error)}</p>}
+        {login.error && <p role="alert" className="error">{errorMessage(login.error)}</p>}
         <button
           type="submit"
           className="btn-accent w-full"
@@ -126,14 +126,14 @@ export function Login() {
         {config.data?.allow_public_signup && (
           <p>
             {t('login.noAccount')}{' '}
-            <Link to="/signup" className="text-accent-600 hover:underline">
+            <Link to="/signup" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
               {t('login.createOne')}
             </Link>
           </p>
         )}
         {config.data?.email_enabled ? (
           <p>
-            <Link to="/forgot-password" className="text-accent-600 hover:underline">
+            <Link to="/forgot-password" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
               {t('login.forgotLink')}
             </Link>
           </p>

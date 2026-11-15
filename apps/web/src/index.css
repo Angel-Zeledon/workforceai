@@ -72,6 +72,12 @@ body,
   border-radius: 6px;
 }
 
+/* Page headings receive focus programmatically after a route change (see
+ * Layout); they are not interactive, so no ring. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 @layer components {
   /* ─── Buttons — three tiers ──────────────────────────────────── */
   .btn {
@@ -111,19 +117,19 @@ body,
   }
   .input {
     @apply block w-full rounded-md bg-white border border-ink-200
-           px-3 py-2 text-sm text-ink-900 placeholder-ink-400
+           px-3 py-2 text-sm text-ink-900 placeholder-ink-500
            shadow-soft-1
            focus:outline-none focus:border-accent-500 focus:ring-1
            focus:ring-accent-500
            disabled:bg-ink-50 disabled:text-ink-500 disabled:cursor-not-allowed
            dark:bg-ink-900 dark:border-ink-800 dark:text-ink-50
-           dark:placeholder-ink-500 dark:shadow-none
-           dark:disabled:bg-ink-950 dark:disabled:text-ink-500;
+           dark:placeholder-ink-400 dark:shadow-none
+           dark:disabled:bg-ink-950 dark:disabled:text-ink-400;
   }
   .input-bare {
     @apply block w-full bg-transparent border-0 outline-none ring-0
-           text-sm text-ink-900 placeholder-ink-400
-           dark:text-ink-50 dark:placeholder-ink-500;
+           text-sm text-ink-900 placeholder-ink-500
+           dark:text-ink-50 dark:placeholder-ink-400;
   }
 
   /* ─── Surfaces ───────────────────────────────────────────────── */
@@ -145,14 +151,17 @@ body,
     @apply text-base font-semibold text-ink-900
            dark:text-ink-50;
   }
+  /* Muted text: ink-500 is the lightest text that passes 4.5:1 on white /
+   * canvas; on the dark surfaces (ink-900 / ink-950 / ink-800) it fails, so
+   * dark mode uses ink-400. */
   .hint {
-    @apply text-xs text-ink-500 dark:text-ink-500;
+    @apply text-xs text-ink-500 dark:text-ink-400;
   }
   .muted {
-    @apply text-ink-500 dark:text-ink-500;
+    @apply text-ink-500 dark:text-ink-400;
   }
   .error {
-    @apply text-xs text-danger-600 mt-1 dark:text-danger-500;
+    @apply text-xs text-danger-700 mt-1 dark:text-danger-400;
   }
   .kbd {
     @apply inline-flex items-center rounded border border-ink-200 bg-white
@@ -166,9 +175,10 @@ body,
            text-xs font-medium;
   }
   .pill-neutral { @apply pill bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200; }
-  .pill-success { @apply pill bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500; }
-  .pill-danger  { @apply pill bg-danger-50 text-danger-600 dark:bg-danger-500/15 dark:text-danger-500; }
-  .pill-warn    { @apply pill bg-warn-50 text-warn-600 dark:bg-warn-500/15 dark:text-warn-500; }
+  /* Light pills use the -700 shade: -600 on -50 is 3.1-4.4:1. */
+  .pill-success { @apply pill bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400; }
+  .pill-danger  { @apply pill bg-danger-50 text-danger-700 dark:bg-danger-500/15 dark:text-danger-400; }
+  .pill-warn    { @apply pill bg-warn-50 text-warn-700 dark:bg-warn-500/15 dark:text-warn-400; }
   .pill-accent  { @apply pill bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400; }
 
   /* ─── Sidebar nav-link ───────────────────────────────────────── */
@@ -220,5 +230,44 @@ body,
   .dark .scrollbar-hover-only:hover::-webkit-scrollbar-thumb,
   .dark .scrollbar-hover-only:focus-within::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+/* ─── Contrast safety nets (a11y audit E3/E4) ─────────────────────────
+ * ink-500 is fine text on light surfaces (4.5:1+) but fails on every dark
+ * surface (3.1-4.1:1). Hundreds of `text-ink-500` usages have no `dark:`
+ * variant, so in dark mode they read as ink-400 (6.9:1 on ink-900).
+ * `:where()` keeps the specificity of a single class, so an explicit
+ * `dark:text-*` (two classes) and `hover:` / `group-hover:` variants still
+ * win. Placeholders are always text, so light-mode ink-400 placeholders
+ * (2.56:1) become ink-500. Token values are unchanged. */
+:where(html.dark) .text-ink-500 {
+  color: rgb(161 161 170 / var(--tw-text-opacity, 1)); /* ink-400 */
+}
+:where(html:not(.dark)) .placeholder-ink-400::placeholder,
+:where(html:not(.dark)) .placeholder\:text-ink-400::placeholder {
+  color: rgb(113 113 122 / var(--tw-placeholder-opacity, 1)); /* ink-500 */
+}
+
+/* Reduced motion (a11y audit E13): for users who ask for it, stop the
+ * looping pings / pulses, shimmer, drawer slide-ins and transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-ping,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+  /* Busy spinners keep turning (they carry state), just slower. */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
   }
 }

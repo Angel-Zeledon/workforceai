@@ -75,13 +75,14 @@ export function Schedules() {
         {list.isPending ? (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         ) : list.error ? (
-          <div className="card text-sm text-danger-600">{errorMessage(list.error)}</div>
+          <div className="card text-sm text-danger-700 dark:text-danger-400">{errorMessage(list.error)}</div>
         ) : !list.data || list.data.items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center text-sm text-ink-500">
             {t('schedules.empty')}
           </div>
         ) : (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900">
                 <tr>
@@ -127,7 +128,7 @@ export function Schedules() {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-ink-400">{t('schedules.never')}</span>
+                        <span className="text-ink-500 dark:text-ink-400">{t('schedules.never')}</span>
                       )}
                     </td>
                     <td className="px-4 py-2 text-center">
@@ -150,7 +151,7 @@ export function Schedules() {
                       </button>
                       <span className="text-ink-300 mx-1">·</span>
                       <button
-                        className="text-danger-600 hover:underline"
+                        className="text-danger-700 dark:text-danger-400 hover:underline"
                         onClick={() => {
                           if (confirm(t('schedules.deleteConfirm', { id: s.id }))) {
                             remove.mutate(s.id);
@@ -165,6 +166,7 @@ export function Schedules() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         <Pagination

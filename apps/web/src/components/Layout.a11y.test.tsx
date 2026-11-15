@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Layout } from './Layout';
+import { useAuthStore } from '@/state/auth';
+import { useUIPrefs } from '@/state/uiPrefs';
+
+vi.mock('@/api/endpoints', async (orig) => {
+  const actual = await orig<typeof import('@/api/endpoints')>();
+  return {
+    ...actual,
+    workspacesApi: { ...actual.workspacesApi, list: vi.fn().mockResolvedValue([]) },
+    authApi: { ...actual.authApi, me: vi.fn().mockResolvedValue(null) },
+    runsApi: { ...actual.runsApi, get: vi.fn().mockResolvedValue(null) },
+    deploymentsApi: { ...actual.deploymentsApi, get: vi.fn().mockResolvedValue(null) },
+    llmApi: {
+      ...actual.llmApi,
+      getSettings: vi.fn().mockResolvedValue(null),
+      listConsultations: vi.fn().mockResolvedValue([]),
+    },
+  };
+});
+
+function Page() {
+  return <h1>Heading for {useLocation().pathname}</h1>;
+}
+
+function setup(path: string) {
+  localStorage.clear();
+  useUIPrefs.setState({ sidebarCollapsed: false });
+  useAuthStore.setState({
+    accessToken: null,
+    refreshToken: null,
+    user: { id: 'u1', email: 'a@b.co', display_name: 'Ann', is_superuser: false } as never,
+  });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  qc.setQueryData(
+    ['workspaces'],
+    [
+      { id: 'w1', name: 'Alpha' },
+      { id: 'w2', name: 'Beta' },
+    ],
+  );
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="*" element={<Page />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('<Layout> accessibility', () => {
+  it('has a skip link as the first focus stop that moves focus to <main>', async () => {
+    const user = userEvent.setup();
+    setup('/workspaces/w1');
+    await user.tab();
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute('href', '#main-content');
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content');
+  });
+
+  it('moves focus to the new page heading after navigating', async () => {
+    const user = userEvent.setup();
+    setup('/workspaces/w1');
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    await user.click(nav.getByRole('link', { name: 'Datasets' }));
+    const heading = await screen.findByRole('heading', { level: 1, name: /datasets/ });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('workspace switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {
+    const user = userEvent.setup();
+    setup('/workspaces/w1');
+    const trigger = screen.getByRole('button', { name: /Alpha/ });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'true');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
+    expect(menu).not.toBeNull();
+    const items = within(menu!);
+    expect(items.getByRole('button', { name: /Alpha/ })).toHaveAttribute('aria-current', 'true');
+    expect(items.getByRole('button', { name: /Beta/ })).not.toHaveAttribute('aria-current');
+    items.getByRole('button', { name: /Beta/ }).focus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+});

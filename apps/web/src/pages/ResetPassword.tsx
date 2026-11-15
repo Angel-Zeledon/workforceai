@@ -43,7 +43,7 @@ export function ResetPassword() {
           <h1 className="h-page">{t('reset.missingTitle')}</h1>
           <p className="mt-2 text-sm muted">
             {t('reset.missingBody')}{' '}
-            <Link to="/forgot-password" className="text-accent-600 hover:underline">
+            <Link to="/forgot-password" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
               {t('reset.requestNew')}
             </Link>
           </p>
@@ -88,6 +88,8 @@ export function ResetPassword() {
             id="new-password"
             type="password"
             autoComplete="new-password"
+            aria-describedby={problem ? 'reset-problem' : undefined}
+            aria-invalid={problem ? true : undefined}
             className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -102,15 +104,17 @@ export function ResetPassword() {
             id="confirm-password"
             type="password"
             autoComplete="new-password"
+            aria-describedby={problem ? 'reset-problem' : undefined}
+            aria-invalid={problem ? true : undefined}
             className="input"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
           />
         </div>
-        {problem && <p className="error">{problem}</p>}
+        {problem && <p id="reset-problem" role="alert" className="error">{problem}</p>}
         {reset.error && (
-          <p className="error">
+          <p role="alert" className="error">
             {errorMessage(reset.error)}{' '}
             <Link to="/forgot-password" className="underline">
               {t('reset.requestNew')}

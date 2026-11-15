@@ -75,7 +75,8 @@
     "lastAdminRemove": "No puedes quitar al último administrador",
     "active": "activo",
     "deactivated": "desactivado",
-    "remove": "Quitar"
+    "remove": "Quitar",
+    "roleAria": "Cambiar el rol de {{member}}"
   },
   "adminUsers": {
     "forbidden": "Se requiere acceso de superusuario.",
@@ -122,7 +123,8 @@
     "colUser": "Usuario",
     "empty": "No hay registros de auditoría que coincidan.",
     "payload": "Contenido (con datos sensibles ocultos)",
-    "payloadNone": "(ninguno)"
+    "payloadNone": "(ninguno)",
+    "detailsAria": "Detalles de {{action}} del {{when}}"
   },
   "queueAdmin": {
     "title": "Colas y workers",

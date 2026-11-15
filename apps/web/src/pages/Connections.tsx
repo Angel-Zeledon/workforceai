@@ -184,7 +184,7 @@ function ConnectionRow({
             .join(' · ') || t('connections.noConfig')}
         </p>
         {connection.last_test_error && (
-          <p className="text-xs text-danger-600 mt-1">
+          <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">
             {testErrorText(t, connection)}
           </p>
         )}
@@ -218,7 +218,7 @@ function ConnectionRow({
         </button>
         <button
           type="button"
-          className="text-xs text-danger-600 hover:underline"
+          className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
           onClick={onDelete}
         >
           {t('actions.delete', { ns: 'common' })}
@@ -280,7 +280,7 @@ function BrowseTablesDialog({
           <div className="text-sm text-ink-500">{t('connections.browse.listing')}</div>
         )}
         {tables.error && (
-          <div className="text-sm text-danger-600">
+          <div className="text-sm text-danger-700 dark:text-danger-400">
             {errorMessage(tables.error)}
           </div>
         )}
@@ -488,7 +488,7 @@ function NewConnectionDialog({
           onNewPasswordChange={setNewPassword}
         />
         {save.error && (
-          <p className="text-xs text-danger-600">{errorMessage(save.error)}</p>
+          <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>

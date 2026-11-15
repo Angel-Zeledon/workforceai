@@ -219,7 +219,12 @@
       "membersUnlimited": "Unlimited members",
       "gpu": "GPU training",
       "cpuOnly": "CPU training only"
-    }
+    },
+    "nearLimit": "Near limit",
+    "atLimit": "At limit",
+    "meterValue": "{{current}} of {{max}}",
+    "meterValueNear": "{{current}} of {{max}}, near limit",
+    "meterValueAt": "{{current}} of {{max}}, at limit"
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"

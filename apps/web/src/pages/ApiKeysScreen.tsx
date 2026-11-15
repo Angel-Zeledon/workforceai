@@ -11,6 +11,7 @@
  * shown again.
  */
 
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -89,8 +90,9 @@ export function ApiKeysScreen() {
           {/* ────────── one-time plaintext panel */}
           {justCreated && (
             <div className="card border-accent-500/50 space-y-3">
-              <h2 className="text-sm font-medium text-accent-600 dark:text-accent-400">
-                ✓ {t('apiKeys.createdTitle')}
+              <h2 className="flex items-center gap-1.5 text-sm font-medium text-accent-700 dark:text-accent-400">
+                <Check size={14} aria-hidden />
+                {t('apiKeys.createdTitle')}
               </h2>
               <p className="hint">
                 <Trans t={t} i18nKey="apiKeys.createdBody" components={{ strong: <strong /> }} />
@@ -124,7 +126,7 @@ export function ApiKeysScreen() {
             >
               <div>
                 <label className="field" htmlFor="key-name">
-                  {t('apiKeys.nameLabel')} <span className="text-danger-500">*</span>
+                  {t('apiKeys.nameLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
                 </label>
                 <input
                   id="key-name"
@@ -180,6 +182,7 @@ export function ApiKeysScreen() {
 
           {keys.data && keys.data.length > 0 && (
             <div className="card p-0 overflow-hidden">
+              <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-white text-ink-500 dark:bg-ink-900">
                   <tr>
@@ -204,7 +207,7 @@ export function ApiKeysScreen() {
                       <td
                         className={`px-4 py-2 ${
                           isActive(k)
-                            ? 'text-success-500'
+                            ? 'text-success-700 dark:text-success-400'
                             : 'text-ink-500'
                         }`}
                       >
@@ -241,6 +244,7 @@ export function ApiKeysScreen() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
           <Pagination page={page} total={keys.data?.length ?? 0} onPage={setPage} className="mt-3" />

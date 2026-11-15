@@ -51,9 +51,10 @@ export function AdminUsers() {
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : error ? (
-        <div className="card text-sm text-danger-600">{t('adminUsers.loadError')}</div>
+        <div className="card text-sm text-danger-700 dark:text-danger-400">{t('adminUsers.loadError')}</div>
       ) : (
         <div className="card overflow-hidden p-0">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
@@ -119,6 +120,7 @@ export function AdminUsers() {
               })}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={page}
             total={data?.items.length ?? 0}
@@ -131,7 +133,7 @@ export function AdminUsers() {
       <BackupRestoreCard />
 
       {patch.error && (
-        <p className="text-sm text-danger-600">{errorMessage(patch.error)}</p>
+        <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(patch.error)}</p>
       )}
     </div>
   );
