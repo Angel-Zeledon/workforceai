@@ -25,6 +25,7 @@ Studio v2 is the November 2026 update of the PyCaret Control Plane web app (`app
 - **Time series.** Forecasting pipelines can transform the target series (the transforms are undone on the forecasts) or the exogenous columns. You can set the horizon and folds, and forecasters are ranked by MASE.
 - **Anomaly detection.** Anomaly runs show the trained detector's score distribution.
 - **Neural networks (opt-in).** PyTorch and Keras multi-layer perceptrons for classification and regression. Install `pycaret[deep-torch]`, `pycaret[deep-keras]` or `pycaret[deep]`. They appear under "Neural networks" only when the extra is installed.
+- **Gradient boosting (opt-in).** XGBoost, LightGBM and CatBoost for classification and regression. Install `pycaret[boosting]` (also part of `pycaret[full]`). They appear in the Algorithms step only when the extra is installed.
 - **Text embeddings (opt-in).** The `sentence_embeddings` step turns free text into sentence-transformer features on CPU. Install `pycaret[text]`. The old "Embeddings (lite)" step is now called "SVD text features (LSA)", and saved pipelines that use it keep working.
 
 ## Understand and ship models
