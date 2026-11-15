@@ -65,14 +65,56 @@ def output_suffix(fmt: str) -> str:
 
 
 def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
+    """Parse a batch input file within the configured size bounds.
+
+    Compressed formats are checked against ``upload_max_decompressed_bytes``
+    before decoding (zip directory for Excel, footer for Parquet); rows and
+    columns are capped by ``batch_max_rows`` / ``batch_max_columns`` so a
+    small upload cannot exhaust the worker's memory.
+    """
+    from pycaret_server.datasources.tabular_limits import (
+        DecompressedTooLarge,
+        check_decompressed,
+        parquet_info,
+        zip_uncompressed_size,
+    )
+
+    settings = get_settings()
+    max_rows, max_cols = settings.batch_max_rows, settings.batch_max_columns
     try:
         if fmt == "csv":
-            return pd.read_csv(io.BytesIO(blob))
-        if fmt == "excel":
-            return pd.read_excel(io.BytesIO(blob))
-        return pd.read_parquet(io.BytesIO(blob))
+            n_cols = len(pd.read_csv(io.BytesIO(blob), nrows=0).columns)
+            _check_shape(None, n_cols, max_rows, max_cols)
+            df = pd.read_csv(io.BytesIO(blob), nrows=max_rows + 1)
+        elif fmt == "excel":
+            check_decompressed(zip_uncompressed_size(blob), settings.upload_max_decompressed_bytes)
+            df = pd.read_excel(io.BytesIO(blob), nrows=max_rows + 1)
+        else:
+            info = parquet_info(blob)
+            check_decompressed(info.uncompressed_bytes, settings.upload_max_decompressed_bytes)
+            _check_shape(info.rows, len(info.columns), max_rows, max_cols)
+            df = pd.read_parquet(io.BytesIO(blob))
+    except BatchError:
+        raise
+    except DecompressedTooLarge as exc:
+        raise BatchError(f"the uploaded {fmt} file is too large: {exc}") from exc
     except Exception as exc:  # noqa: BLE001
         raise BatchError(f"could not parse the uploaded {fmt} file: {exc}") from exc
+    _check_shape(len(df), df.shape[1], max_rows, max_cols)
+    return df
+
+
+def _check_shape(rows: int | None, cols: int, max_rows: int, max_cols: int) -> None:
+    if cols > max_cols:
+        raise BatchError(
+            f"the uploaded file has {cols:,} columns, more than the {max_cols:,} allowed "
+            "(PYCARET_BATCH_MAX_COLUMNS)"
+        )
+    if rows is not None and rows > max_rows:
+        raise BatchError(
+            f"the uploaded file has more than {max_rows:,} rows "
+            "(PYCARET_BATCH_MAX_ROWS); split it into smaller files"
+        )
 
 
 def write_frame(df: pd.DataFrame, fmt: str) -> bytes:

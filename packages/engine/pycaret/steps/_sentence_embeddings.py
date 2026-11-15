@@ -10,8 +10,24 @@ Allowed models
 ``model_name`` must be in an allowlist, so a pipeline author cannot make a
 shared server download arbitrary (possibly multi-GB) repositories. The
 default list is :data:`DEFAULT_ALLOWED_MODELS`. Operators override it with
-``PYCARET_TEXT_MODEL_ALLOWLIST`` (comma-separated ids or local paths;
-``*`` allows any model, e.g. for a single-user notebook).
+``PYCARET_TEXT_MODEL_ALLOWLIST`` (comma-separated ids or local paths, each
+optionally pinned as ``id@<40-hex commit sha>``; ``*`` allows any model,
+e.g. for a single-user notebook).
+
+The allowlist names repositories, so ``revision`` is restricted too: it is
+either empty or a full 40-character commit sha. Empty means the commit the
+allowlist pins for that model (:data:`DEFAULT_PINNED_REVISIONS` for the
+built-in models, ``id@sha`` for operator entries): deterministic, and never
+resolved to a branch, so nothing is looked up on the Hub at fit. A Hub
+model with no pin needs an explicit sha. Branches, tags and ``refs/pr/*``
+refs are refused: they can move, and pull-request refs are written by
+third parties. A sha is accepted as given; the Hub serves any commit
+reachable in the repository, so an operator who wants to forbid other
+commits pins the model and leaves ``revision`` empty in reviewed specs.
+
+Weights are loaded from ``safetensors`` files only, so loading a model never
+unpickles anything. An operator who needs an older model that ships only
+pickle weights sets ``PYCARET_TEXT_MODEL_ALLOW_PICKLE_WEIGHTS=1``.
 
 Model download caching and offline deployments
 ----------------------------------------------
@@ -19,14 +35,11 @@ Weights are downloaded once into a persistent folder and reused. The folder
 is ``PYCARET_TEXT_MODEL_CACHE`` if set, else
 ``~/.cache/pycaret/sentence-transformers``.
 
-``fit`` pins the model: it records the exact Hub commit it loaded
-(``revision_``) and every later ``transform`` (including after unpickling on
-another host) loads that commit, so a deployed artifact never drifts when
-the upstream repository changes. ``transform`` also checks the output width
-against the one seen at fit. When the Hub cannot be asked (offline host,
-``HF_HUB_OFFLINE=1``, gated repo, no answer within
-:data:`HUB_LOOKUP_TIMEOUT_S` seconds), ``fit`` keeps the configured revision
-and emits a ``UserWarning`` saying the artifact is not pinned to a commit.
+``fit`` records the commit it loaded (``revision_``) and every later
+``transform`` (including after unpickling on another host) loads that
+commit, so a deployed artifact never drifts when the upstream repository
+changes. ``transform`` also checks the output width against the one seen at
+fit.
 
 A host that serves or retrains a pipeline using this step therefore needs
 either network access to the Hugging Face Hub on first use, or a
@@ -56,8 +69,8 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import threading
-import warnings
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -72,6 +85,15 @@ from pycaret.steps.base import MissingStepExtraError
 #: Small general-purpose English model: ~90 MB, 384 dimensions, fast on CPU.
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
+#: Commit each built-in model loads when ``revision`` is empty. Both ship
+#: ``model.safetensors`` at these commits. Bump them deliberately.
+DEFAULT_PINNED_REVISIONS: dict[str, str] = {
+    DEFAULT_MODEL: "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": (
+        "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+    ),
+}
+
 #: Models allowed when ``PYCARET_TEXT_MODEL_ALLOWLIST`` is not set: the
 #: English default plus a small multilingual model (~470 MB, 384 dimensions).
 DEFAULT_ALLOWED_MODELS: tuple[str, ...] = (
@@ -85,8 +107,11 @@ CACHE_ENV_VAR = "PYCARET_TEXT_MODEL_CACHE"
 #: Environment variable that overrides the model allowlist.
 ALLOWLIST_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOWLIST"
 
-#: Seconds the Hub commit lookup at fit may take before pinning gives up.
-HUB_LOOKUP_TIMEOUT_S = 10.0
+#: Environment variable that lets models load pickle (``.bin``) weights.
+ALLOW_PICKLE_WEIGHTS_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOW_PICKLE_WEIGHTS"
+
+#: A full Hub commit sha: the only explicit revision accepted.
+_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 #: Texts whose vectors one fitted transformer keeps for reuse.
 EMBEDDING_CACHE_MAX_TEXTS = 8192
@@ -106,15 +131,50 @@ def sentence_transformers_installed() -> bool:
         return False
 
 
-def allowed_models() -> tuple[str, ...] | None:
-    """The model allowlist, or ``None`` when any model is allowed (``*``)."""
+def _allowlist() -> dict[str, str | None] | None:
+    """``{model: pinned sha or None}`` from the environment; ``None`` for ``*``."""
     raw = os.environ.get(ALLOWLIST_ENV_VAR)
     if raw is None or not raw.strip():
-        return DEFAULT_ALLOWED_MODELS
-    items = tuple(m.strip() for m in raw.split(",") if m.strip())
-    if "*" in items:
+        return dict(DEFAULT_PINNED_REVISIONS)
+    out: dict[str, str | None] = {}
+    for item in (m.strip() for m in raw.split(",")):
+        if not item:
+            continue
+        if item == "*":
+            return None
+        name, _, pin = item.rpartition("@") if "@" in item else (item, "", "")
+        name, pin = name.strip(), pin.strip().lower()
+        if pin and _COMMIT_SHA.fullmatch(pin) is None:
+            # A malformed pin is ignored rather than trusted.
+            pin = ""
+        out[name] = pin or DEFAULT_PINNED_REVISIONS.get(name)
+    return out
+
+
+def allowed_models() -> tuple[str, ...] | None:
+    """The model allowlist, or ``None`` when any model is allowed (``*``)."""
+    entries = _allowlist()
+    return None if entries is None else tuple(entries)
+
+
+def pinned_revision(model_name: str) -> str | None:
+    """Commit the allowlist pins for ``model_name``, if any."""
+    entries = _allowlist()
+    if entries is None:
         return None
-    return items
+    return entries.get(model_name)
+
+
+def _is_local_path(model_name: str) -> bool:
+    return Path(model_name).expanduser().exists()
+
+
+def effective_revision(model_name: str, revision: str | None) -> str | None:
+    """The commit ``fit`` loads: ``revision`` if set, else the allowlist pin.
+
+    ``None`` only for a local path, where a revision means nothing.
+    """
+    return revision or pinned_revision(model_name)
 
 
 def check_model_allowed(model_name: str) -> str | None:
@@ -126,6 +186,37 @@ def check_model_allowed(model_name: str) -> str | None:
         f"model {model_name!r} is not in the allowed text models {list(allowed)}; "
         f"an administrator can extend the list with {ALLOWLIST_ENV_VAR}"
     )
+
+
+def check_revision_allowed(revision: Any, model_name: str = DEFAULT_MODEL) -> str | None:
+    """Return an error message unless ``revision`` resolves to a fixed commit.
+
+    Empty is allowed when the allowlist pins ``model_name`` (or it is a
+    local path); otherwise only a full 40-character commit sha.
+    """
+    if revision is None or revision == "":
+        if pinned_revision(model_name) is not None or _is_local_path(model_name):
+            return None
+        return (
+            f"model {model_name!r} has no pinned revision in the allowlist, so an empty "
+            "revision is not allowed: set revision to a full 40-character commit sha from "
+            f"the model's Hub history, or pin it in {ALLOWLIST_ENV_VAR} as "
+            f"'{model_name}@<commit sha>'"
+        )
+    if not isinstance(revision, str):
+        return "parameter 'revision' must be a string"
+    if _COMMIT_SHA.fullmatch(revision) is None:
+        return (
+            f"revision {revision[:80]!r} is not allowed: it looks like a branch or tag name, "
+            "and those can move (refs/pr/* refs are written by third parties). Pick a full "
+            "40-character commit sha (lowercase hex) from the model's Hub history, or leave "
+            "it empty to use the revision pinned for this model"
+        )
+    return None
+
+
+def _pickle_weights_allowed() -> bool:
+    return os.environ.get(ALLOW_PICKLE_WEIGHTS_ENV_VAR, "").strip().lower() in {"1", "true", "yes"}
 
 
 def default_cache_folder() -> Path:
@@ -175,7 +266,7 @@ def load_sentence_model(
     cache_folder : path-like, optional
         Download folder; defaults to :func:`default_cache_folder`.
     revision : str, optional
-        Hub branch, tag or commit; ``None`` is the default branch.
+        Hub commit (see :func:`check_revision_allowed`); ``None`` is the default branch.
     """
     folder = Path(cache_folder) if cache_folder is not None else default_cache_folder()
     key: _ModelKey = (model_name, revision or None, device, str(folder))
@@ -190,54 +281,11 @@ def load_sentence_model(
             kwargs: dict[str, Any] = {"device": device, "cache_folder": str(folder)}
             if revision:
                 kwargs["revision"] = revision
+            if not _pickle_weights_allowed():
+                kwargs["model_kwargs"] = {"use_safetensors": True}
             model = st.SentenceTransformer(model_name, **kwargs)
             _MODEL_CACHE[key] = model
     return model
-
-
-def _hub_commit(model_name: str, revision: str | None) -> str | None:
-    from huggingface_hub import HfApi
-
-    api = HfApi()
-    try:
-        info = api.model_info(model_name, revision=revision, timeout=HUB_LOOKUP_TIMEOUT_S)
-    except TypeError:  # a huggingface_hub whose model_info has no ``timeout``
-        info = api.model_info(model_name, revision=revision)
-    return getattr(info, "sha", None)
-
-
-def resolve_revision(model_name: str, revision: str | None) -> str | None:
-    """Best-effort commit sha that ``revision`` of a Hub model points to.
-
-    Returns ``revision`` unchanged for a local path. When the Hub cannot be
-    asked (offline host, ``HF_HUB_OFFLINE=1``, gated repo, no answer within
-    :data:`HUB_LOOKUP_TIMEOUT_S`), the configured revision, possibly
-    ``None``, is what gets pinned, and a ``UserWarning`` says so: a later
-    load on another host may then get a different commit.
-    """
-    if Path(model_name).expanduser().exists():
-        return revision
-    reason = "the Hub returned no commit"
-    try:
-        sha = _hub_commit(model_name, revision)
-    except Exception as e:  # noqa: BLE001 - any failure falls back to the configured revision
-        reason = f"{type(e).__name__}: {e}"[:200]
-        sha = None
-    if sha:
-        return sha
-    outcome = (
-        "the model is not pinned to a commit, so wherever this pipeline is loaded "
-        "it gets the current default branch"
-        if revision is None
-        else f"the configured revision {revision!r} is used as given, not resolved to a commit"
-    )
-    warnings.warn(
-        f"could not resolve the Hugging Face Hub commit of {model_name!r} ({reason}); "
-        f"{outcome}. Fit with Hub access, or set revision to a commit sha, to pin it.",
-        UserWarning,
-        stacklevel=3,
-    )
-    return revision
 
 
 def clear_model_cache() -> None:
@@ -277,8 +325,8 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
     normalize : bool
         L2-normalise every vector.
     revision : str, optional
-        Hub branch, tag or commit to load. ``None`` uses the default branch;
-        either way the commit actually loaded is pinned at fit.
+        Full 40-character commit sha to load. ``None`` uses the commit the
+        allowlist pins for ``model_name``; either way it is recorded at fit.
     device : str
         Torch device; ``"cpu"`` by default.
     cache_folder : str, optional
@@ -342,11 +390,13 @@ class SentenceEmbeddingTransformer(TransformerMixin, BaseEstimator):
         return state
 
     def fit(self, X: Any, y: Any = None) -> SentenceEmbeddingTransformer:  # noqa: N803
-        error = check_model_allowed(self.model_name)
+        error = check_model_allowed(self.model_name) or check_revision_allowed(
+            self.revision, self.model_name
+        )
         if error is not None:
             raise ValueError(error)
         _import_sentence_transformers()
-        pinned = resolve_revision(self.model_name, self.revision or None)
+        pinned = effective_revision(self.model_name, self.revision or None)
         model = self._load(pinned)
         dim_fn = getattr(model, "get_sentence_embedding_dimension", None)
         width = dim_fn() if callable(dim_fn) else None

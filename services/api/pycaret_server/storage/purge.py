@@ -38,6 +38,11 @@ from pycaret_server.db import (
     Run,
     Trial,
 )
+from pycaret_server.storage.plot_cache import (
+    PLOT_CACHE_URI_PREFIX,
+    purge_trial_plot_caches,
+    trial_ids_for,
+)
 
 log = logging.getLogger("pycaret_server.storage.purge")
 
@@ -47,7 +52,9 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
 
     Bundled sample data (``DataSource.config["source"] == "sample"`` and
     the snapshots derived from it) is never returned, and neither is any
-    DataSource location that is not this workspace's own upload.
+    DataSource location that is not this workspace's own upload. The trials'
+    plot caches are returned as ``plot-cache:<trial_id>`` pseudo-URIs, which
+    :func:`purge_objects` deletes as directories.
     """
     ids = list(workspace_ids)
     if not ids:
@@ -106,6 +113,12 @@ def collect_workspace_objects(db: Session, workspace_ids: Iterable[str]) -> list
             .where(Project.workspace_id.in_(ids))
         ).all()
     )
+    # Derived plot caches (row-level anomaly scores) go with their trials.
+    project_ids = db.scalars(select(Project.id).where(Project.workspace_id.in_(ids))).all()
+    uris.update(
+        PLOT_CACHE_URI_PREFIX + tid
+        for tid in trial_ids_for(db, project_ids=project_ids, workspace_ids=ids)
+    )
     return sorted(u for u in uris if u)
 
 
@@ -116,6 +129,9 @@ def purge_objects(uris: Iterable[str]) -> int:
     removed = 0
     for uri in uris:
         try:
+            if uri.startswith(PLOT_CACHE_URI_PREFIX):
+                removed += purge_trial_plot_caches([uri[len(PLOT_CACHE_URI_PREFIX) :]])
+                continue
             if uri.startswith(("s3://", "gs://")):
                 get_object_store().delete(uri)
                 removed += 1

@@ -137,6 +137,16 @@ class Settings(BaseSettings):
     # Anomaly score plots score at most this many rows (a fixed-seed sample
     # beyond it); results are cached per trial under artifact_dir/plot-cache.
     anomaly_plot_max_rows: int = Field(default=20_000, ge=100)
+    # Total size of that plot cache; the least recently written entries are
+    # evicted past it. Entries are also deleted with their trial.
+    plot_cache_max_bytes: int = Field(default=512 * 1024**2, ge=0)
+    # Upper bound on the uncompressed size of an admin restore archive
+    # (``POST /admin/restore``), checked before anything is wiped.
+    restore_max_bytes: int = Field(default=50 * 1024**3, ge=1)
+    # ``database.json`` is parsed in memory, so it has its own, smaller cap;
+    # the member count bounds the headers held while the archive is scanned.
+    restore_max_database_bytes: int = Field(default=1024**3, ge=1)
+    restore_max_members: int = Field(default=100_000, ge=1)
 
     # --- CORS ---
     # Vite dev server lives on :3020 (offset to keep clear of resumly's
@@ -221,6 +231,14 @@ class Settings(BaseSettings):
     # Upper bound on an uploaded CSV / Excel / Parquet file for
     # ``POST /deployments/{id}/batch`` (checked while streaming to disk).
     batch_max_upload_bytes: int = 64 * 1024 * 1024
+    # Rows and columns a batch input file may hold.
+    batch_max_rows: int = Field(default=1_000_000, ge=1)
+    batch_max_columns: int = Field(default=5_000, ge=1)
+    # Decompressed-size bound for compressed tabular files (Excel workbooks
+    # are zip archives; Parquet pages are compressed): data-source uploads
+    # and batch inputs are refused before parsing when they would expand
+    # past it, so a small upload cannot exhaust memory.
+    upload_max_decompressed_bytes: int = Field(default=1024**3, ge=1)
 
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as
