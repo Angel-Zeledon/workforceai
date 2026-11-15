@@ -132,6 +132,7 @@ export function ColumnPickerModal({
             <input
               className="input rounded-none border-0 border-b border-ink-200 dark:border-ink-800 text-sm"
               placeholder={t('columnPicker.searchPlaceholder')}
+              aria-label={t('columnPicker.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -223,7 +224,7 @@ export function ColumnPickerModal({
                       key={i}
                       className="border-t border-ink-200 dark:border-ink-800"
                     >
-                      <td className="px-2 py-1.5 text-ink-400 tabular-nums">
+                      <td className="px-2 py-1.5 text-ink-500 dark:text-ink-400 tabular-nums">
                         {i + 1}
                       </td>
                       {sampleCols.map((c) => {
@@ -239,7 +240,7 @@ export function ColumnPickerModal({
                             }`}
                           >
                             {v == null ? (
-                              <span className="text-ink-400 italic">null</span>
+                              <span className="text-ink-500 dark:text-ink-400 italic">null</span>
                             ) : (
                               String(v)
                             )}
@@ -302,7 +303,7 @@ function PickedColumnSummary({ col }: { col: DatasetColumn }) {
                 className="inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 font-mono text-[10px] text-ink-700 dark:text-ink-300"
               >
                 {v.value}
-                <span className="ml-1 text-ink-400 tabular-nums">
+                <span className="ml-1 text-ink-500 dark:text-ink-400 tabular-nums">
                   {formatPercent(v.pct, 0)}
                 </span>
               </span>

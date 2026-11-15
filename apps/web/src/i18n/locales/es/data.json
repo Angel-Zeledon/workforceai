@@ -297,7 +297,8 @@
       "leakTitle": "Categórica de alta cardinalidad, cercana al número de filas: posible fuga.",
       "sparse": "dispersa",
       "sparseTitle": "{{pct}} faltantes."
-    }
+    },
+    "heatmapAria": "Mapa de calor de correlación con {{n}} columnas. Los pares más correlacionados aparecen arriba."
   },
   "profile": {
     "title": "Perfil de datos",
@@ -393,6 +394,9 @@
     "issues_one": "{{n}} problema",
     "issues_other": "{{n}} problemas",
     "moreIssues": "+ {{n}} más",
-    "noSample": "No hay filas de muestra disponibles."
+    "noSample": "No hay filas de muestra disponibles.",
+    "histogramAria_one": "Histograma de {{column}}: {{count}} intervalo de {{min}} a {{max}}; el intervalo más alto tiene {{peak}} filas.",
+    "histogramAria_other": "Histograma de {{column}}: {{count}} intervalos de {{min}} a {{max}}; el intervalo más alto tiene {{peak}} filas.",
+    "correlationAria": "Mapa de calor de correlación de Pearson con {{n}} columnas. Los pares más fuertes aparecen debajo del gráfico."
   }
 }

@@ -36,6 +36,15 @@ describe('<ExperimentDesignerModal>', () => {
     expect(listMock).not.toHaveBeenCalled();
   });
 
+  it('is a named dialog that closes on Escape', async () => {
+    listMock.mockResolvedValue([]);
+    const onClose = vi.fn();
+    render(wrap(<ExperimentDesignerModal workspaceId="ws-1" open onClose={onClose} />));
+    expect(screen.getByRole('dialog', { name: /experiment designer/i })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('loads CSV options and keeps submit disabled until dataset + goal are filled', async () => {
     listMock.mockResolvedValue([
       {

@@ -123,7 +123,7 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
 
   if (tiles.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 bg-white dark:bg-ink-900 px-4 py-3 text-sm text-ink-500">
+      <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 bg-white dark:bg-ink-900 px-4 py-3 text-sm text-ink-500 dark:text-ink-400">
         {t('modelCard.kpiEmpty')}
       </div>
     );
@@ -136,7 +136,7 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
     >
       {tiles.map((tile) => (
         <div key={tile.label} className="bg-white dark:bg-ink-900 px-4 py-3">
-          <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
+          <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
             {tile.label}
           </div>
           <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
@@ -200,7 +200,7 @@ function PromoteDialog({
       >
         <div>
           <label className="field" htmlFor="promote-name">
-            {t('modelCard.pipelineName')} <span className="text-ink-400 font-normal">*</span>
+            {t('modelCard.pipelineName')} <span className="text-ink-500 dark:text-ink-400 font-normal">*</span>
           </label>
           <input
             id="promote-name"
@@ -264,7 +264,7 @@ function NoPipelineEmptyState({
       <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
         {t('modelCard.notPromotedTitle')}
       </h3>
-      <p className="mt-2 text-sm text-ink-500 max-w-xl mx-auto">{t('modelCard.notPromotedBody')}</p>
+      <p className="mt-2 text-sm text-ink-500 dark:text-ink-400 max-w-xl mx-auto">{t('modelCard.notPromotedBody')}</p>
       <div className="mt-6 flex items-center justify-center gap-2">
         <button type="button" onClick={onPromote} className="btn-primary">
           {t('modelCard.promoteTitle')}
@@ -384,7 +384,7 @@ export function ModelCard() {
         breadcrumb={
           <>
           <BackButton />
-          <nav className="text-xs text-ink-500">
+          <nav className="text-xs text-ink-500 dark:text-ink-400">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
                 {t('items.workspaces', { ns: 'nav' })}
               </Link>
@@ -427,7 +427,7 @@ export function ModelCard() {
                 className={`px-3.5 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
                   tab === key
                     ? 'border-ink-900 dark:border-ink-50 text-ink-900 dark:text-ink-50'
-                    : 'border-transparent text-ink-500 hover:text-ink-900 dark:hover:text-ink-50'
+                    : 'border-transparent text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50'
                 }`}
               >
                 {label}
@@ -443,7 +443,7 @@ export function ModelCard() {
           </div>
         </>
       ) : (
-        <div className="card text-sm text-ink-500">
+        <div className="card text-sm text-ink-500 dark:text-ink-400">
           {!taskKey
             ? t('modelCard.loadingRun')
             : t('modelCard.noPlots', { task: taskKey })}

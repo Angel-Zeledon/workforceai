@@ -60,13 +60,13 @@ function eventKey(e: WsEvent): string {
 }
 
 function kindTone(kind: string): string {
-  if (kind === TERMINAL_SENTINEL) return 'text-ink-500';
+  if (kind === TERMINAL_SENTINEL) return 'text-ink-500 dark:text-ink-400';
   if (kind === 'error' || kind.endsWith('.failed')) return 'text-danger-500';
   if (kind === 'warning') return 'text-warn-500';
   if (kind.endsWith('.started')) return 'text-accent-600';
   if (kind.endsWith('.finished') || kind.endsWith('.created') || kind.endsWith('.fitted'))
     return 'text-success-500';
-  return 'text-ink-900';
+  return 'text-ink-900 dark:text-ink-50';
 }
 
 export function EventStream({
@@ -170,7 +170,7 @@ export function EventStream({
       <header className="mb-3 flex items-end justify-between gap-3">
         <div>
           <h3 className="h-section">{t('eventStream.title')}</h3>
-          <p className="text-xs text-ink-500 mt-0.5">{t('eventStream.subtitle')}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{t('eventStream.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs shrink-0">
           <span
@@ -186,14 +186,14 @@ export function EventStream({
           >
             {statusLabel}
           </span>
-          <span className="text-ink-500 tabular-nums">
+          <span className="text-ink-500 dark:text-ink-400 tabular-nums">
             {t('eventStream.events', { count: events.length, n: formatInteger(events.length) })}
           </span>
         </div>
       </header>
 
       {lastError && (
-        <p className="text-sm text-danger-600 mb-2">
+        <p className="text-sm text-danger-700 dark:text-danger-400 mb-2">
           {lastError.kind === 'auth'
             ? t('eventStream.authError', { code: lastError.code })
             : t('eventStream.malformed')}
@@ -201,7 +201,7 @@ export function EventStream({
       )}
 
       {!hasEvents && showEmptyHint && (
-        <p className="text-sm text-ink-500">
+        <p className="text-sm text-ink-500 dark:text-ink-400">
           {status === 'closed' ? t('eventStream.empty') : t('eventStream.waiting')}
         </p>
       )}
@@ -210,7 +210,7 @@ export function EventStream({
         <ol className="card p-0 divide-y divide-ink-200 text-sm max-h-[32rem] overflow-auto">
           {events.map((e, i) => (
             <li key={i} className="grid grid-cols-[auto_1fr_auto] gap-3 px-4 py-2">
-              <span className="font-mono text-xs text-ink-400 tabular-nums">
+              <span className="font-mono text-xs text-ink-500 dark:text-ink-400 tabular-nums">
                 {fmtTime(e.timestamp)}
               </span>
               <div className="min-w-0">
@@ -222,7 +222,7 @@ export function EventStream({
                 )}
               </div>
               {e.duration_ms != null && (
-                <span className="font-mono text-xs text-ink-400 tabular-nums">
+                <span className="font-mono text-xs text-ink-500 dark:text-ink-400 tabular-nums">
                   {formatDuration(e.duration_ms)}
                 </span>
               )}

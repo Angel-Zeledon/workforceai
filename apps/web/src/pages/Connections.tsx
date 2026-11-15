@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
@@ -127,6 +128,24 @@ export function Connections() {
   );
 }
 
+const TEST_ERROR_CODES = new Set([
+  'auth_failed',
+  'host_unreachable',
+  'timeout',
+  'database_not_found',
+  'permission_denied',
+  'unknown',
+]);
+
+/** A classified test failure in the reader's language; other server text as sent. */
+function testErrorText(t: TFunction<'settings'>, connection: Connection): string {
+  const code = connection.last_test_error_code;
+  if (code && TEST_ERROR_CODES.has(code)) {
+    return t(`connections.testError.${code}` as 'connections.testError.unknown');
+  }
+  return connection.last_test_error ?? '';
+}
+
 function ConnectionRow({
   connection,
   maturity,
@@ -166,7 +185,7 @@ function ConnectionRow({
         </p>
         {connection.last_test_error && (
           <p className="text-xs text-danger-600 mt-1">
-            {connection.last_test_error}
+            {testErrorText(t, connection)}
           </p>
         )}
         {connection.last_tested_at && (

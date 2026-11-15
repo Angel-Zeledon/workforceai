@@ -8,7 +8,7 @@
  */
 
 import { X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
@@ -39,6 +39,7 @@ export function StepConfigPanel({
   disabled,
 }: StepConfigPanelProps) {
   const { t } = useTranslation('studio');
+  const fieldIdBase = useId();
   const localize = useHyperparamLocalizer();
   const columnNames = useMemo(() => datasetColumns.map((c) => c.name), [datasetColumns]);
 
@@ -72,14 +73,14 @@ export function StepConfigPanel({
             {card?.name ?? step.type}
           </p>
           {card?.description && (
-            <p className="text-xs text-ink-500 mt-0.5">{card.description}</p>
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{card.description}</p>
           )}
         </div>
         <button
           type="button"
           aria-label={t('actions.close', { ns: 'common' })}
           onClick={onClose}
-          className="h-6 w-6 rounded flex items-center justify-center text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 shrink-0"
+          className="h-6 w-6 rounded flex items-center justify-center text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800 shrink-0"
         >
           <X size={14} aria-hidden />
         </button>
@@ -110,7 +111,7 @@ export function StepConfigPanel({
             </button>
           </div>
           {columnNames.length === 0 ? (
-            <p className="text-xs text-ink-500 italic">{t('config.noColumns')}</p>
+            <p className="text-xs text-ink-500 dark:text-ink-400 italic">{t('config.noColumns')}</p>
           ) : (
             <ul className="space-y-1 max-h-48 overflow-y-auto">
               {datasetColumns.map((col) => {
@@ -138,8 +139,8 @@ export function StepConfigPanel({
                       <span
                         className={`px-1 py-0.5 rounded text-[10px] ${
                           mismatch
-                            ? 'bg-warn-50 text-warn-600 dark:bg-warn-500/15 dark:text-warn-500'
-                            : 'bg-ink-100 dark:bg-ink-800 text-ink-500'
+                            ? 'bg-warn-50 text-warn-700 dark:bg-warn-500/15 dark:text-warn-500'
+                            : 'bg-ink-100 dark:bg-ink-800 text-ink-600 dark:text-ink-300'
                         }`}
                         title={
                           mismatch
@@ -167,13 +168,16 @@ export function StepConfigPanel({
             {grouped.map(([group, params]) => (
               <fieldset key={group} className="space-y-3">
                 {group && (
-                  <legend className="text-[11px] uppercase tracking-wider text-ink-500 font-semibold">
+                  <legend className="text-[11px] uppercase tracking-wider text-ink-500 dark:text-ink-400 font-semibold">
                     {group}
                   </legend>
                 )}
                 {params.map((p) => (
                   <div key={p.name}>
-                    <label className="flex items-baseline gap-1.5 text-xs font-medium text-ink-700 dark:text-ink-300 mb-1">
+                    <label
+                      htmlFor={p.kind === 'columns' ? undefined : `${fieldIdBase}-${p.name}`}
+                      className="flex items-baseline gap-1.5 text-xs font-medium text-ink-700 dark:text-ink-300 mb-1"
+                    >
                       <span>{p.name}</span>
                       {p.required && (
                         <span className="text-danger-500" aria-label={t('config.requiredAria')}>
@@ -182,6 +186,7 @@ export function StepConfigPanel({
                       )}
                     </label>
                     <StepParamInput
+                      id={`${fieldIdBase}-${p.name}`}
                       param={p}
                       value={step.params[p.name] ?? p.default ?? null}
                       onChange={(v) => setParam(p.name, v)}
@@ -191,7 +196,7 @@ export function StepConfigPanel({
                       disabled={disabled}
                     />
                     {p.description && (
-                      <p className="mt-1 text-[11px] text-ink-500">
+                      <p className="mt-1 text-[11px] text-ink-500 dark:text-ink-400">
                         {localize(p, stepParamKey(step.type, p.name)).description}
                       </p>
                     )}

@@ -15,6 +15,14 @@
     "browseTables": "Browse tables",
     "browseHint": "Browse tables and register as a DataSource",
     "testFirstHint": "Test the connection first",
+    "testError": {
+      "auth_failed": "Authentication failed. Check the user name and the password or key.",
+      "host_unreachable": "Could not reach the database server. Check the host and port, and that this server is allowed to connect to it.",
+      "timeout": "The connection timed out. Check the host and port, and any firewall between this server and the database.",
+      "database_not_found": "The database was not found. Check the database name.",
+      "permission_denied": "Signed in, but this user is not allowed to use the database.",
+      "unknown": "Could not connect. See the server log for details."
+    },
     "browse": {
       "title": "Browse tables · {{name}}",
       "listing": "Listing tables…",

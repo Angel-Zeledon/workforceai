@@ -97,7 +97,7 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
 
   return (
     <div className="card space-y-4">
-      <h2 className="text-sm font-medium text-ink-900">{t('tester.title')}</h2>
+      <h2 className="text-sm font-medium text-ink-900 dark:text-ink-100">{t('tester.title')}</h2>
 
       <div>
         <label className="field" htmlFor="rows">
@@ -112,7 +112,7 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
           spellCheck={false}
         />
         {parseError && (
-          <p className="hint text-danger-500 mt-1">{t('tester.jsonError', { message: parseError })}</p>
+          <p className="hint text-danger-700 dark:text-danger-400 mt-1">{t('tester.jsonError', { message: parseError })}</p>
         )}
         <p className="hint mt-1">
           {schema.data?.columns?.length
@@ -139,7 +139,7 @@ export function PredictTester({ endpointSlug, pipelineId }: PredictTesterProps) 
       {predict.data && (
         <section className="space-y-3">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-ink-900">{t('tester.response')}</span>
+            <span className="font-medium text-ink-900 dark:text-ink-100">{t('tester.response')}</span>
             <span className="font-mono text-xs text-ink-500 tabular-nums">
               <Trans
                 t={t}
@@ -186,87 +186,89 @@ function PredictionResults({
 
   return (
     <div className="card p-0 overflow-hidden">
-      <table className="w-full text-sm">
-        <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
-          <tr>
-            <th className="px-3 py-2 text-left font-medium w-12">#</th>
-            <th className="px-3 py-2 text-left font-medium">{t('tester.colPrediction')}</th>
-            {classes &&
-              classes.map((c) => (
-                <th
-                  key={c}
-                  className="px-3 py-2 text-right font-medium tabular-nums"
-                  title={t('tester.probaTitle', { label: c })}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium w-12">#</th>
+              <th className="px-3 py-2 text-left font-medium">{t('tester.colPrediction')}</th>
+              {classes &&
+                classes.map((c) => (
+                  <th
+                    key={c}
+                    className="px-3 py-2 text-right font-medium tabular-nums"
+                    title={t('tester.probaTitle', { label: c })}
+                  >
+                    {t('tester.probaHeader', { label: c })}
+                  </th>
+                ))}
+            </tr>
+          </thead>
+          <tbody>
+            {predictions.map((p) => {
+              const proba = p.probabilities;
+              const top =
+                proba && classes
+                  ? classes.reduce(
+                      (acc, c) => (proba[c] > acc.v ? { c, v: proba[c] } : acc),
+                      { c: classes[0], v: proba[classes[0]] ?? 0 },
+                    )
+                  : null;
+              return (
+                <tr
+                  key={p.index}
+                  className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                 >
-                  {t('tester.probaHeader', { label: c })}
-                </th>
-              ))}
-          </tr>
-        </thead>
-        <tbody>
-          {predictions.map((p) => {
-            const proba = p.probabilities;
-            const top =
-              proba && classes
-                ? classes.reduce(
-                    (acc, c) => (proba[c] > acc.v ? { c, v: proba[c] } : acc),
-                    { c: classes[0], v: proba[classes[0]] ?? 0 },
-                  )
-                : null;
-            return (
-              <tr
-                key={p.index}
-                className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-              >
-                <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink-500">
-                  {p.index}
-                </td>
-                <td className="px-3 py-2 font-mono text-sm text-ink-900 dark:text-ink-50">
-                  {typeof p.prediction === 'object'
-                    ? JSON.stringify(p.prediction)
-                    : String(p.prediction)}
-                </td>
-                {classes &&
-                  classes.map((c) => {
-                    const v = proba?.[c];
-                    const isTop = top && top.c === c;
-                    return (
-                      <td
-                        key={c}
-                        className="px-3 py-2 text-right font-mono tabular-nums"
-                      >
-                        {typeof v === 'number' ? (
-                          <span className="inline-flex items-center gap-2 justify-end">
-                            <span
-                              className="h-1 w-12 rounded-full bg-ink-100 dark:bg-ink-800 overflow-hidden"
-                              aria-hidden
-                            >
+                  <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink-500">
+                    {p.index}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-sm text-ink-900 dark:text-ink-50">
+                    {typeof p.prediction === 'object'
+                      ? JSON.stringify(p.prediction)
+                      : String(p.prediction)}
+                  </td>
+                  {classes &&
+                    classes.map((c) => {
+                      const v = proba?.[c];
+                      const isTop = top && top.c === c;
+                      return (
+                        <td
+                          key={c}
+                          className="px-3 py-2 text-right font-mono tabular-nums"
+                        >
+                          {typeof v === 'number' ? (
+                            <span className="inline-flex items-center gap-2 justify-end">
                               <span
-                                className={`block h-full ${isTop ? 'bg-success-500' : 'bg-accent-500'}`}
-                                style={{ width: `${Math.max(2, v * 100)}%` }}
-                              />
+                                className="h-1 w-12 rounded-full bg-ink-100 dark:bg-ink-800 overflow-hidden"
+                                aria-hidden
+                              >
+                                <span
+                                  className={`block h-full ${isTop ? 'bg-success-500' : 'bg-accent-500'}`}
+                                  style={{ width: `${Math.max(2, v * 100)}%` }}
+                                />
+                              </span>
+                              <span
+                                className={
+                                  isTop
+                                    ? 'text-success-700 dark:text-success-400 font-semibold'
+                                    : 'text-ink-700 dark:text-ink-300'
+                                }
+                              >
+                                {formatFixed(v, 3)}
+                              </span>
                             </span>
-                            <span
-                              className={
-                                isTop
-                                  ? 'text-success-700 dark:text-success-400 font-semibold'
-                                  : 'text-ink-700 dark:text-ink-300'
-                              }
-                            >
-                              {formatFixed(v, 3)}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-ink-400">—</span>
-                        )}
-                      </td>
-                    );
-                  })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                          ) : (
+                            <span className="text-ink-500 dark:text-ink-400">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

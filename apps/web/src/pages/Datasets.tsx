@@ -167,7 +167,7 @@ export function Datasets() {
 function EmptyBox({ title, description }: { title: string; description: string }) {
   return (
     <div className="rounded-xl border border-dashed border-ink-300 bg-white p-6 text-center dark:border-ink-700 dark:bg-ink-900">
-      <Camera className="mx-auto mb-2 h-5 w-5 text-ink-400" aria-hidden />
+      <Camera className="mx-auto mb-2 h-5 w-5 text-ink-500 dark:text-ink-400" aria-hidden />
       <p className="text-sm font-medium text-ink-900 dark:text-ink-50">{title}</p>
       <p className="mt-0.5 text-xs text-ink-500">{description}</p>
     </div>

@@ -46,6 +46,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { Dialog } from './Dialog';
 import { errorMessage } from '@/api/client';
@@ -262,7 +263,7 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
                           title={v == null ? 'null' : String(v)}
                         >
                           {v == null ? (
-                            <span className="text-ink-400 italic">null</span>
+                            <span className="text-ink-500 dark:text-ink-400 italic">null</span>
                           ) : (
                             String(v)
                           )}
@@ -281,7 +282,7 @@ function ExploreBody({ profile }: { profile: DatasetProfile }) {
           <div className="px-4 pt-2 shrink-0 flex items-center gap-1 border-b border-ink-100 dark:border-ink-800">
             <TabButton active={tab === 'columns'} onClick={() => setTab('columns')}>
               {t('explore.tabColumns')}
-              <span className="ml-1 text-[10px] text-ink-400">({formatInteger(profile.columns.length)})</span>
+              <span className="ml-1 text-[10px] text-ink-500 dark:text-ink-400">({formatInteger(profile.columns.length)})</span>
             </TabButton>
             <TabButton active={tab === 'overview'} onClick={() => setTab('overview')}>
               {t('explore.tabOverview')}
@@ -344,6 +345,7 @@ function TabButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
+      aria-pressed={active}
       className={`px-3 py-2 text-xs font-medium transition-colors -mb-px border-b-2 ${
         disabled
           ? 'text-ink-300 dark:text-ink-700 cursor-not-allowed border-transparent'
@@ -388,6 +390,7 @@ function ColumnsTab({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('explore.filterPlaceholder')}
+          aria-label={t('explore.filterPlaceholder')}
           className="input text-xs"
         />
 
@@ -554,24 +557,40 @@ function OverviewTab({
                     ? 'border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
                     : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-300';
               return (
-                <li
-                  key={i}
-                  className={`text-xs rounded-md border px-3 py-2 ${tone} ${
-                    w.column ? 'cursor-pointer hover:opacity-90' : ''
-                  }`}
-                  onClick={() => w.column && onJump(w.column)}
-                >
-                  <div className="flex items-center justify-between mb-0.5">
-                    <span className="font-semibold uppercase tracking-wider text-[10px]">
-                      {warningKindLabel(w.kind, t)}
-                    </span>
-                    {w.column && (
-                      <code className="text-[10px] font-mono opacity-80" data-i18n-ignore>
-                        {w.column}
-                      </code>
-                    )}
-                  </div>
-                  <p data-i18n-ignore>{w.message}</p>
+                <li key={i}>
+                  {w.column ? (
+                    <button
+                      type="button"
+                      onClick={() => w.column && onJump(w.column)}
+                      className={`block w-full text-left text-xs rounded-md border px-3 py-2 ${tone} hover:opacity-90`}
+                    >
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">
+                        {warningKindLabel(w.kind, t)}
+                      </span>
+                      {w.column && (
+                        <code className="text-[10px] font-mono opacity-80" data-i18n-ignore>
+                          {w.column}
+                        </code>
+                      )}
+                    </div>
+                    <p data-i18n-ignore>{w.message}</p>
+                    </button>
+                  ) : (
+                    <div className={`text-xs rounded-md border px-3 py-2 ${tone}`}>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">
+                        {warningKindLabel(w.kind, t)}
+                      </span>
+                      {w.column && (
+                        <code className="text-[10px] font-mono opacity-80" data-i18n-ignore>
+                          {w.column}
+                        </code>
+                      )}
+                    </div>
+                    <p data-i18n-ignore>{w.message}</p>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -636,7 +655,7 @@ function CorrelationsTab({
                   >
                     {p.a}
                   </button>
-                  <span className="text-ink-400">×</span>
+                  <X size={12} className="shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
                   <button
                     type="button"
                     onClick={() => onJump(p.b)}
@@ -672,7 +691,13 @@ function CorrelationsTab({
           className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-2 inline-block max-w-full overflow-auto"
           data-i18n-ignore
         >
-          <svg width={heatmapSize} height={heatmapSize} className="block">
+          <svg
+            width={heatmapSize}
+            height={heatmapSize}
+            className="block"
+            role="img"
+            aria-label={t('explore.heatmapAria', { n: formatInteger(N) })}
+          >
             {corr.matrix.map((row, i) =>
               row.map((v, j) => (
                 <rect
@@ -998,7 +1023,7 @@ function TopValues({ rows }: { rows: DatasetColumn['top_values'] }) {
               {r.value ? (
                 <span data-i18n-ignore>{r.value}</span>
               ) : (
-                <em className="text-ink-400">{t('explore.emptyValue')}</em>
+                <em className="text-ink-500 dark:text-ink-400">{t('explore.emptyValue')}</em>
               )}
             </span>
             <span className="text-ink-500 tabular-nums">
@@ -1094,7 +1119,7 @@ function MissingBar({ pct, wide }: { pct: number; wide?: boolean }) {
   const display = Math.max(0, Math.min(100, pct * 100));
   if (display === 0) {
     return (
-      <span className={`text-[10px] text-ink-400 ${wide ? 'w-12' : 'w-10'} text-right shrink-0`}>
+      <span className={`text-[10px] text-ink-500 dark:text-ink-400 ${wide ? 'w-12' : 'w-10'} text-right shrink-0`}>
         {formatPercent(0, 0)}
       </span>
     );

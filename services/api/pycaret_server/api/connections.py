@@ -27,6 +27,15 @@ from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import catalogue, get_driver, list_kinds
+from pycaret_server.datasources.connect_errors import (
+    UNKNOWN,
+    ConnectFailure,
+    classify_connect_error,
+    classify_text,
+    code_for_message,
+    scrubbed_detail,
+)
+from pycaret_server.datasources.connect_errors import failure as connect_failure
 from pycaret_server.datasources.sql_guard import (
     MAX_QUERY_CHARS,
     QueryRejectedError,
@@ -311,6 +320,9 @@ def _serialise_connection(c: Connection) -> dict:
         "last_tested_at": c.last_tested_at.isoformat() if c.last_tested_at else None,
         "last_test_status": c.last_test_status,
         "last_test_error": c.last_test_error,
+        # Code of a classified failure (see ``test_connection``), so the web
+        # app can show it in the reader's language; None for other text.
+        "last_test_error_code": code_for_message(c.last_test_error),
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "created_by": c.created_by,
     }
@@ -517,22 +529,62 @@ def test_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Run the driver's ``test_connection`` and stamp the result on the row.
+    """Run the driver's connection test and stamp the result on the row.
 
-    The stored / returned error is sanitised; the driver detail is logged.
+    A failure is reported as a stable ``error_code`` (``auth_failed``,
+    ``host_unreachable``, ``timeout``, ``database_not_found``,
+    ``permission_denied``, ``invalid_config`` or ``unknown``) plus a message
+    written by this server; the driver's own text, which can hold hosts,
+    users and DSN fragments, only goes to the log (secret masked).
     """
     _require_sql_role(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
     driver = get_driver(c.kind)
-    ok, err = driver.test_connection(config=c.config or {}, secret_value=_resolve_secret(db, c))
-    safe_err = None if ok else _safe_error(err or "unknown error", "connect")
+    config = c.config or {}
+    secret = _resolve_secret(db, c)
+    failure = _run_connection_test(driver, config, secret)
+    ok = failure is None
     c.last_tested_at = datetime.now(UTC)
     c.last_test_status = "ok" if ok else "error"
-    c.last_test_error = safe_err
+    c.last_test_error = None if failure is None else failure.message
     db.commit()
-    return {"ok": ok, "error": safe_err}
+    return {
+        "ok": ok,
+        "error": None if failure is None else failure.message,
+        "error_code": None if failure is None else failure.code,
+    }
+
+
+def _run_connection_test(
+    driver: Any, config: dict[str, Any], secret: str | None
+) -> ConnectFailure | None:
+    """``None`` on success, else the classified, client-safe failure."""
+    user_values = [v for v in config.values() if isinstance(v, str | int)]
+    if secret:
+        user_values.append(secret)
+    check = getattr(driver, "check_connection", None)
+    if callable(check):
+        try:
+            check(config=config, secret_value=secret)
+        except Exception as exc:  # noqa: BLE001
+            result = classify_connect_error(exc, user_values)
+            _log.warning(
+                "connection test failed (%s): %s", result.code, scrubbed_detail(exc, [secret])
+            )
+            return result
+        return None
+    # File / HTTP drivers report text only.
+    ok, err = driver.test_connection(config=config, secret_value=secret)
+    if ok:
+        return None
+    raw = scrubbed_detail(err or "unknown error", [secret])
+    code = classify_text(raw, user_values)
+    if code != UNKNOWN:
+        _log.warning("connection test failed (%s): %s", code, raw)
+        return connect_failure(code)
+    return ConnectFailure(UNKNOWN, _safe_error(raw, "connect"))
 
 
 @router.delete(

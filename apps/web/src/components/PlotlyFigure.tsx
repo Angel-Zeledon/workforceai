@@ -9,6 +9,13 @@
  * - Responsive sizing — fills the parent's width and uses the figure's
  *   native height (or a fallback).
  *
+ * - Text alternative (WCAG 1.1.1): the chart is a named `role="figure"`
+ *   with a screen-reader summary computed from the traces, plus a
+ *   "View as table" toggle (see ChartTextAlternative).
+ * - Theme-aware: in dark mode the API figure's paper, fonts, title and
+ *   grid are re-coloured with `usePlotlyTheme` (Plotly ignores Tailwind's
+ *   `dark` class, and API figures ship light-theme colours).
+ *
  * Plot data shape comes from the API's PlotEnvelope (figure.data +
  * figure.layout). Pass `loading` / `error` from a TanStack Query
  * useQuery call.
@@ -19,6 +26,10 @@ import Plot from 'react-plotly.js';
 import { useTranslation } from 'react-i18next';
 
 import type { PlotlyFigure as PlotlyFigureData } from '../api/types';
+import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { ChartTextAlternative } from './ChartTextAlternative';
+import { titleText } from './chartSummary';
+import { themeFigureLayout } from './plotlyLayout';
 
 export interface PlotlyFigureProps {
   /** The Plotly figure JSON returned by the API. */
@@ -39,7 +50,20 @@ export interface PlotlyFigureProps {
   className?: string;
   /** Hide the toolbar / mode-bar. */
   hideToolbar?: boolean;
+  /**
+   * Accessible name when there is no visible `title` and the figure has no
+   * layout title of its own.
+   */
+  ariaLabel?: string;
+  /** Screen-reader summary; computed from the figure data when omitted. */
+  summary?: string;
+  /**
+   * Offer the "View as table" toggle (default true). Turn it off when the
+   * page already shows the same numbers in a table next to the chart.
+   */
+  showDataTable?: boolean;
 }
+
 
 const skeletonStyle: React.CSSProperties = {
   background:
@@ -59,8 +83,13 @@ export function PlotlyFigure({
   height,
   className,
   hideToolbar = false,
+  ariaLabel,
+  summary,
+  showDataTable = true,
 }: PlotlyFigureProps) {
   const { t } = useTranslation('runs');
+  // Plotly does not read Tailwind's `dark` class: pick zinc tones per theme.
+  const plot = usePlotlyTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>(640);
 
@@ -83,8 +112,8 @@ export function PlotlyFigure({
       layoutCopy.title = { text: title };
     }
     layoutCopy.autosize = true;
-    return layoutCopy;
-  }, [figure, title]);
+    return themeFigureLayout(layoutCopy, plot);
+  }, [figure, title, plot]);
 
   const config: Partial<Plotly.Config> = useMemo(
     () => ({
@@ -112,12 +141,12 @@ export function PlotlyFigure({
       {(title || caption) && (
         <div style={{ marginBottom: 8 }}>
           {title && (
-            <div style={{ fontWeight: 600, fontSize: 14, color: '#0F172A' }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: plot.strongColor }}>
               {title}
             </div>
           )}
           {caption && (
-            <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>{caption}</div>
+            <div style={{ fontSize: 12, color: plot.fontColor, marginTop: 2 }}>{caption}</div>
           )}
         </div>
       )}
@@ -133,6 +162,7 @@ export function PlotlyFigure({
       {!loading && error && (
         <div
           role="alert"
+          className="text-danger-700 dark:text-danger-300"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -142,7 +172,6 @@ export function PlotlyFigure({
             border: '1px solid rgba(239, 68, 68, 0.25)',
             background: 'rgba(239, 68, 68, 0.08)',
             borderRadius: 12,
-            color: '#7f1d1d',
             fontSize: 13,
           }}
         >
@@ -159,24 +188,32 @@ export function PlotlyFigure({
       )}
 
       {!loading && !error && figure && layout && (
-        <Plot
-          data={figure.data as Plotly.Data[]}
-          layout={{ ...layout, width, height: inferredHeight } as Partial<Plotly.Layout>}
-          config={config}
-          useResizeHandler
-          style={{ width: '100%', height: inferredHeight }}
-        />
+        <ChartTextAlternative
+          data={figure.data}
+          layout={layout}
+          title={title || titleText(layout.title) || ariaLabel}
+          summary={summary}
+          showTable={showDataTable}
+        >
+          <Plot
+            data={figure.data as Plotly.Data[]}
+            layout={{ ...layout, width, height: inferredHeight } as Partial<Plotly.Layout>}
+            config={config}
+            useResizeHandler
+            style={{ width: '100%', height: inferredHeight }}
+          />
+        </ChartTextAlternative>
       )}
 
       {!loading && !error && !figure && (
         <div
+          className="text-ink-500 dark:text-ink-400"
           style={{
             width: '100%',
             height: inferredHeight,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#94A3B8',
             fontSize: 13,
             border: '1px dashed rgba(148, 163, 184, 0.4)',
             borderRadius: 12,

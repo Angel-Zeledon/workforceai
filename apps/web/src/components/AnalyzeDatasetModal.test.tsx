@@ -85,6 +85,25 @@ describe('<AnalyzeDatasetModal>', () => {
     expect(screen.getByText(/anthropic · claude-sonnet-4-5 · 123ms/i)).toBeInTheDocument();
   });
 
+  it('is a named dialog that closes on Escape', async () => {
+    analyzeMock.mockResolvedValue(FAKE);
+    const onClose = vi.fn();
+    render(
+      wrap(
+        <AnalyzeDatasetModal
+          workspaceId="ws-1"
+          dataSourceId="d-1"
+          dataSourceName="iris.csv"
+          open
+          onClose={onClose}
+        />,
+      ),
+    );
+    expect(screen.getByRole('dialog', { name: 'AI dataset consultant' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('calls onClose when Close button is clicked', async () => {
     analyzeMock.mockResolvedValue(FAKE);
     const onClose = vi.fn();

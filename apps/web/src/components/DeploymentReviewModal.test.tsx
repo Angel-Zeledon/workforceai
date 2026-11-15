@@ -73,7 +73,7 @@ describe('<DeploymentReviewModal>', () => {
     const verdict = await screen.findByText(/APPROVE WITH CAVEATS/);
     expect(verdict).toBeInTheDocument();
     // Verdict text is tone-coded with the warn color.
-    expect(verdict).toHaveClass('text-warn-500');
+    expect(verdict).toHaveClass('text-warn-700');
     expect(screen.getByText(/only 150 rows/i)).toBeInTheDocument();
     expect(screen.getByText('small_training_sample')).toBeInTheDocument();
   });

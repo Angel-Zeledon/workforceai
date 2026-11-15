@@ -9,6 +9,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Sparkles } from 'lucide-react';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
@@ -30,7 +31,10 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
     <section className="card space-y-4 border-danger-500/30">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-sm font-medium text-ink-900">✨ {t('failureDebugger.title')}</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-medium text-ink-900 dark:text-ink-50">
+            <Sparkles className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
+            {t('failureDebugger.title')}
+          </h2>
           <p className="hint mt-1">{t('failureDebugger.hint')}</p>
         </div>
         <button
@@ -52,16 +56,16 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
         <div className="space-y-4 border-t border-ink-200 pt-4">
           {advice.suggested_action && (
             <div>
-              <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('failureDebugger.suggestedFix')}
               </h3>
-              <p className="text-ink-900">{advice.suggested_action}</p>
+              <p className="text-ink-900 dark:text-ink-50">{advice.suggested_action}</p>
             </div>
           )}
 
           {advice.reasoning_summary && (
             <div>
-              <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('failureDebugger.diagnosis')}
               </h3>
               <p className="text-sm text-ink-600 whitespace-pre-wrap">
@@ -72,7 +76,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
 
           {advice.risk_flags.length > 0 && (
             <div>
-              <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('failureDebugger.caveats')}
               </h3>
               <div className="flex flex-wrap gap-1">
@@ -87,7 +91,7 @@ export function FailureDebuggerCard({ runId }: FailureDebuggerCardProps) {
 
           {Object.keys(advice.suggested_config_json).length > 0 && (
             <div>
-              <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
                 {t('failureDebugger.suggestedConfig')}
               </h3>
               <CodeBox raw>

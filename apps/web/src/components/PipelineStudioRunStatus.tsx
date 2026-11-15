@@ -68,7 +68,7 @@ export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps)
     <div className="space-y-2" data-testid="pipeline-run-status">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[10px] uppercase tracking-wider text-ink-500">
+          <span className="text-[10px] uppercase tracking-wider text-ink-500 dark:text-ink-400">
             {t('runStatus.execution')}
           </span>
           {pending && (
@@ -82,7 +82,7 @@ export function PipelineStudioRunStatus({ runId }: PipelineStudioRunStatusProps)
           >
             {r ? t(`runStatus.status.${r.status}`) : t('runStatus.status.loading')}
           </span>
-          <span className="font-mono text-[11px] text-ink-500 truncate">
+          <span className="font-mono text-[11px] text-ink-500 dark:text-ink-400 truncate">
             {runId.slice(0, 8)}
           </span>
         </div>

@@ -116,7 +116,7 @@ export function DownloadTab({
         })}
       </ul>
       {error && (
-        <p role="alert" className="text-[12px] text-danger-600">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-400">
           {t('download.failed', { error })}
         </p>
       )}

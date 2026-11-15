@@ -79,19 +79,19 @@ export function Workspaces() {
                     <HomeIcon />
                   </span>
                   <div className="min-w-0 flex-1 flex flex-col">
-                    <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
+                    <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate group-hover:text-accent-700 dark:group-hover:text-accent-400 transition-colors">
                       {w.name}
-                    </h3>
+                    </h2>
                     {w.description ? (
                       <p className="mt-1 text-xs text-ink-500 line-clamp-2">
                         {w.description}
                       </p>
                     ) : (
-                      <p className="mt-1 text-xs text-ink-400 italic">
+                      <p className="mt-1 text-xs text-ink-500 dark:text-ink-400 italic">
                         {t('list.noDescription')}
                       </p>
                     )}
-                    <p className="mt-auto pt-2 text-xs text-ink-400">
+                    <p className="mt-auto pt-2 text-xs text-ink-500 dark:text-ink-400">
                       {t('list.created', { date: formatDate(w.created_at, 'date') })}
                     </p>
                   </div>
@@ -129,9 +129,9 @@ function EmptyState({
       <div className="mx-auto h-12 w-12 rounded-xl bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center mb-4">
         {icon}
       </div>
-      <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+      <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
         {title}
-      </h3>
+      </h2>
       <p className="mt-2 text-sm text-ink-500 max-w-md mx-auto">
         {description}
       </p>
@@ -189,7 +189,7 @@ function NewWorkspaceDialog({
       >
         <div>
           <label className="field" htmlFor="ws-name">
-            {t('fields.name', { ns: 'common' })} <span className="text-ink-400 font-normal">*</span>
+            {t('fields.name', { ns: 'common' })} <span className="text-ink-500 dark:text-ink-400 font-normal" aria-hidden>*</span>
           </label>
           <input
             id="ws-name"

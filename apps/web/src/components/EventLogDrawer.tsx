@@ -217,6 +217,9 @@ function fmtDuration(ms: number | null | undefined): string {
  *   - Our own onclose retry can also reconnect, triggering a fresh replay.
  *   - Both backends + clients may race during a reconnect window.
  */
+const FOCUSABLE =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 function eventKey(e: WsEvent): string {
   return `${e.kind}|${e.timestamp}|${e.message ?? ''}|${e.duration_ms ?? ''}`;
 }
@@ -231,11 +234,41 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
   const [filter, setFilter] = useState<'all' | 'success' | 'failed'>('all');
   const tailRef = useRef<HTMLDivElement>(null);
 
-  // Body-scroll lock + Escape to close.
+  const panelRef = useRef<HTMLElement>(null);
+  // Read through a ref so a new onClose identity does not re-run the focus
+  // effect (which would bounce focus back to the opener mid-session).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Body-scroll lock, Escape to close, focus moves in on open, Tab is
+  // trapped inside the panel, and focus returns to the opener on close.
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
+      ).filter((el) => !el.hasAttribute('disabled'));
+    focusables()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const f = focusables();
+      if (f.length === 0) return;
+      const firstEl = f[0]!;
+      const lastEl = f[f.length - 1]!;
+      const active = document.activeElement;
+      const inside = !!active && !!panelRef.current?.contains(active);
+      if (e.shiftKey && (active === firstEl || !inside)) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && (active === lastEl || !inside)) {
+        e.preventDefault();
+        firstEl.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
@@ -243,8 +276,9 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      if (opener && document.contains(opener)) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // WebSocket: only kept open while the drawer is.
   useEffect(() => {
@@ -334,7 +368,9 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
         onClick={onClose}
         aria-hidden
       />
-      <aside className="absolute top-0 right-0 h-full w-full sm:w-[480px] bg-white dark:bg-ink-950 border-l border-ink-200 dark:border-ink-800 shadow-2xl flex flex-col animate-[slideIn_180ms_ease-out]">
+      <aside
+        ref={panelRef}
+        className="absolute top-0 right-0 h-full w-full sm:w-[480px] bg-white dark:bg-ink-950 border-l border-ink-200 dark:border-ink-800 shadow-2xl flex flex-col animate-[slideIn_180ms_ease-out] motion-reduce:animate-none">
         <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-ink-200 dark:border-ink-800">
           <div>
             <h2
@@ -343,12 +379,12 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
             >
               {t('eventStream.title')}
             </h2>
-            <p className="text-xs text-ink-500 mt-0.5">{t('eventLog.subtitle')}</p>
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{t('eventLog.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 -mt-1 -mr-1 p-1 rounded hover:bg-ink-100 dark:hover:bg-ink-900"
+            className="text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 -mt-1 -mr-1 p-1 rounded hover:bg-ink-100 dark:hover:bg-ink-900"
             aria-label={t('eventLog.closeAria')}
           >
             <svg
@@ -396,7 +432,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
             >
               {t(`liveStatus.${status}`)}
             </span>
-            <span className="text-ink-500 tabular-nums">
+            <span className="text-ink-500 dark:text-ink-400 tabular-nums">
               {t('eventStream.events', {
                 count: filtered.length,
                 n: formatInteger(filtered.length),
@@ -410,7 +446,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
           aria-live="polite"
         >
           {filtered.length === 0 && (
-            <li className="text-sm text-ink-500 px-2 py-12 text-center">
+            <li className="text-sm text-ink-500 dark:text-ink-400 px-2 py-12 text-center">
               {status === 'connecting' ? t('eventLog.connecting') : t('eventLog.empty')}
             </li>
           )}
@@ -435,11 +471,11 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
                     <span className="text-xs font-semibold text-ink-900 dark:text-ink-50">
                       {meta.label ? t(`eventLog.kind.${meta.label}`) : meta.raw}
                     </span>
-                    <span className="font-mono text-[10px] text-ink-400">
+                    <span className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
                       {fmtTime(e.timestamp)}
                     </span>
                     {e.duration_ms != null && (
-                      <span className="font-mono text-[10px] text-ink-400">
+                      <span className="font-mono text-[10px] text-ink-500 dark:text-ink-400">
                         {fmtDuration(e.duration_ms)}
                       </span>
                     )}

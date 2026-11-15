@@ -15,6 +15,14 @@
     "browseTables": "Explorar tablas",
     "browseHint": "Explora las tablas y regístralas como fuente de datos",
     "testFirstHint": "Prueba la conexión primero",
+    "testError": {
+      "auth_failed": "Falló la autenticación. Revisa el nombre de usuario y la contraseña o clave.",
+      "host_unreachable": "No se pudo llegar al servidor de base de datos. Revisa el host y el puerto, y que este servidor tenga permitido conectarse a él.",
+      "timeout": "Se agotó el tiempo de conexión. Revisa el host y el puerto, y cualquier firewall entre este servidor y la base de datos.",
+      "database_not_found": "No se encontró la base de datos. Revisa el nombre de la base de datos.",
+      "permission_denied": "La sesión se inició, pero este usuario no tiene permiso para usar la base de datos.",
+      "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles."
+    },
     "browse": {
       "title": "Explorar tablas · {{name}}",
       "listing": "Listando tablas…",
