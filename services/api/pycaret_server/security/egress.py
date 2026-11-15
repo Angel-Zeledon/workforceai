@@ -13,9 +13,11 @@ goes through this module:
   re-runs that check inside ``connect_tcp`` and then dials the exact IP
   it validated, so DNS rebinding between the check and the connect cannot
   swap the address. TLS still verifies against the original host name.
+  Environment proxies are not used.
 - :func:`guard_sql_engine` checks the host on every DBAPI connect
-  (SQLAlchemy ``do_connect``) and, for Postgres/Redshift, pins the
-  validated IP through libpq's ``hostaddr``.
+  (SQLAlchemy ``do_connect``) and pins the validated IP for Postgres,
+  Redshift, MySQL, SQL Server and Oracle.
+- :func:`snowflake_host` limits Snowflake to ``*.snowflakecomputing.com``.
 
 Address classes:
 
@@ -38,6 +40,7 @@ address they carry.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -376,32 +379,109 @@ def guarded_transport(**kwargs: Any) -> Any:
 def guarded_http_client(**kwargs: Any) -> Any:
     """An ``httpx.Client`` for user-chosen destinations.
 
-    Direct connections are checked at connect time (pinned IP). A request
-    that ``httpx`` routes through an environment proxy is checked by name
-    before it is sent, since the proxy, not this process, dials the target.
+    Every connection is checked at connect time and dials the validated IP.
+    Environment proxies (``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``ALL_PROXY``) are
+    **not** used: ``httpx`` ignores them once a transport is passed, and a
+    proxy would dial the target itself, out of this guard's reach. Outbound
+    connector and LLM traffic therefore needs direct internet access.
     """
     import httpx
 
-    transport = guarded_transport()
-    client = httpx.Client(transport=transport, **kwargs)
+    return httpx.Client(transport=guarded_transport(), **kwargs)
 
-    def _precheck(request: Any) -> None:
-        route = getattr(client, "_transport_for_url", None)
-        if route is not None and route(request.url) is transport:
-            return
-        check_host(request.url.host, request.url.port)
 
-    client.event_hooks["request"].append(_precheck)
-    return client
+# ------------------------------------------------------------ Snowflake
+
+_SNOWFLAKE_ACCOUNT = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
+_SNOWFLAKE_SUFFIX = ".snowflakecomputing.com"
+
+
+def snowflake_host(account: Any, policy: EgressPolicy | None = None) -> str:
+    """The checked ``<account>.snowflakecomputing.com`` host for a Snowflake account.
+
+    The account identifier (``orgname-acct``, ``xy12345.us-east-1`` ...) may
+    only hold letters, digits, ``_``, ``-`` and dots, so the host always ends
+    in ``.snowflakecomputing.com``. PrivateLink accounts (a ``privatelink``
+    label) resolve to private addresses and need
+    ``PYCARET_ALLOW_PRIVATE_EGRESS``. The host is then resolved and checked
+    like any other; the Snowflake connector resolves it again (not pinned).
+    """
+    policy = policy or current_policy()
+    acct = str(account or "").strip().lower()
+    if acct.endswith(_SNOWFLAKE_SUFFIX):
+        acct = acct[: -len(_SNOWFLAKE_SUFFIX)]
+    if not _SNOWFLAKE_ACCOUNT.fullmatch(acct) or len(acct) > 255:
+        raise EgressBlockedError(
+            "The Snowflake account may only contain letters, digits, '_', '-' and '.' "
+            "(for example orgname-account or xy12345.us-east-1)."
+        )
+    if "privatelink" in acct.split(".") and not policy.allow_private:
+        raise EgressBlockedError(
+            "Snowflake PrivateLink accounts resolve to private addresses. On a self-hosted "
+            "install, set PYCARET_ALLOW_PRIVATE_EGRESS=true."
+        )
+    host = acct + _SNOWFLAKE_SUFFIX
+    check_host(host, 443, policy)
+    return host
 
 
 # --------------------------------------------------------------- SQL
 
 
-def guard_sql_engine(engine: Any) -> Any:
-    """Check the engine's host on every DBAPI connect; pin it for Postgres.
+_ODBC_SERVER = re.compile(r"(?i)(^|;)server=([^;]*)")
 
-    Non-``Engine`` objects (test doubles) and SQLite pass through untouched.
+
+def _pin_mssql(cargs: list[Any], host: str, port: int | None, ip: str) -> None:
+    """Point the pyodbc connection string's ``Server=`` at the validated IP.
+
+    SQLAlchemy builds ``DRIVER={...};Server=<host>,<port>;...;PWD=...``.
+    Only the first ``Server=`` segment is rewritten (``DRIVER`` is checked
+    and holds no ``;``, so a ``Server=`` inside a braced password comes
+    later and is never touched), and it must hold exactly the host that was
+    checked, or the connect fails closed. ``HostNameInCertificate`` keeps
+    TLS certificate validation on the original name (ODBC Driver 18+).
+    """
+    if not cargs or not isinstance(cargs[0], str):
+        raise EgressBlockedError("Could not pin the SQL Server address; refusing to connect.")
+    conn_str = cargs[0]
+    m = _ODBC_SERVER.search(conn_str)
+    expected = {host, f"{host},{port}"} if port else {host}
+    if m is None or m.group(2) not in expected:
+        raise EgressBlockedError("Could not pin the SQL Server address; refusing to connect.")
+    target = f"[{ip}]" if ":" in ip else ip
+    server = f"{target},{port}" if port else target
+    pinned = conn_str[: m.start(2)] + server + conn_str[m.end(2) :]
+    if _literal_ip(host) is None and "hostnameincertificate=" not in conn_str.lower():
+        pinned = f"{pinned};HostNameInCertificate={host}"
+    cargs[0] = pinned
+
+
+def _pin_oracle(cparams: dict[str, Any], host: str, ip: str) -> None:
+    """Swap the ``(HOST=...)`` of the TNS descriptor for the validated IP."""
+    dsn = cparams.get("dsn")
+    marker = f"(HOST={host})"
+    if not isinstance(dsn, str) or dsn.count(marker) != 1:
+        raise EgressBlockedError("Could not pin the Oracle address; refusing to connect.")
+    cparams["dsn"] = dsn.replace(marker, f"(HOST={ip})")
+
+
+def guard_sql_engine(engine: Any) -> Any:
+    """Check the engine's host on every DBAPI connect and dial the checked IP.
+
+    Pinning (so DNS rebinding cannot swap the address after the check):
+
+    - Postgres / Redshift: libpq ``hostaddr`` (``host`` stays for TLS and
+      ``.pgpass``).
+    - MySQL (pymysql): ``host`` is replaced by the IP. The MySQL driver here
+      configures no TLS, so there is no certificate name to keep.
+    - SQL Server (pyodbc): ``Server=`` is rewritten to the IP and
+      ``HostNameInCertificate`` names the original host, so ``Encrypt=yes``
+      still validates the certificate (ODBC Driver 18 and later).
+    - Oracle (oracledb): ``(HOST=...)`` in the TNS descriptor becomes the
+      IP (plain TCP; the Oracle driver here does not configure TCPS).
+
+    Other dialects are checked but not pinned. Non-``Engine`` objects (test
+    doubles) and SQLite pass through untouched.
     """
     try:
         from sqlalchemy import event
@@ -417,11 +497,18 @@ def guard_sql_engine(engine: Any) -> Any:
     host = url.host or "localhost"
     port = url.port
 
-    def _check(_dialect: Any, _rec: Any, _cargs: Any, cparams: dict[str, Any]) -> None:
+    def _check(_dialect: Any, _rec: Any, cargs: list[Any], cparams: dict[str, Any]) -> None:
         ips = check_host(host, port)
+        # Prefer IPv4: every driver accepts it in its plain host slot.
+        ip = next((a for a in ips if ":" not in a), ips[0])
         if backend == "postgresql":
-            # libpq dials ``hostaddr`` and keeps ``host`` for TLS and .pgpass.
-            cparams["hostaddr"] = ips[0]
+            cparams["hostaddr"] = ip
+        elif backend == "mysql":
+            cparams["host"] = ip
+        elif backend == "mssql":
+            _pin_mssql(cargs, host, port, ip)
+        elif backend == "oracle":
+            _pin_oracle(cparams, host, ip)
 
     event.listen(engine, "do_connect", _check)
     return engine

@@ -435,3 +435,48 @@ def test_llm_router_errors_are_generic() -> None:
     assert "hunter2" not in msg
     msg = safe_provider_error(EgressBlockedError("The server is not allowed to connect."))
     assert "not allowed" in msg
+
+
+# ------------------------------------------------- fix round 1
+
+
+def test_snowflake_connect_passes_the_checked_host(monkeypatch, settings_env) -> None:
+    connector = pytest.importorskip("snowflake.connector")
+    from pycaret_server.datasources import snowflake_driver
+
+    settings_env()
+    fake_dns(monkeypatch, {"myorg-acct.snowflakecomputing.com": ["93.184.216.34"]})
+    seen: dict = {}
+    monkeypatch.setattr(connector, "connect", lambda **kw: seen.update(kw) or "conn")
+    snowflake_driver._connect({"account": "myorg-acct", "user": "u"}, "pw")
+    assert seen["host"] == "myorg-acct.snowflakecomputing.com"
+    seen.clear()
+    with pytest.raises(EgressBlockedError):
+        snowflake_driver._connect({"account": "evil.example/x", "user": "u"}, "pw")
+    assert seen == {}
+
+
+@pytest.mark.parametrize("which", ["anthropic", "openai"])
+def test_llm_providers_do_not_follow_redirects(which: str, monkeypatch, settings_env) -> None:
+    settings_env()
+    captured: dict = {}
+
+    class _SDK:
+        def __init__(self, **kw: Any) -> None:
+            captured.update(kw)
+
+    if which == "anthropic":
+        import anthropic
+
+        from pycaret_server.llm.providers.anthropic_provider import AnthropicLLMProvider
+
+        monkeypatch.setattr(anthropic, "Anthropic", _SDK)
+        AnthropicLLMProvider(api_key="k")._client()
+    else:
+        import openai
+
+        from pycaret_server.llm.providers.openai_provider import OpenAILLMProvider
+
+        monkeypatch.setattr(openai, "OpenAI", _SDK)
+        OpenAILLMProvider(api_key="k")._client()
+    assert captured["http_client"].follow_redirects is False

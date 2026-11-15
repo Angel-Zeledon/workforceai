@@ -317,3 +317,138 @@ def test_sql_engine_guard_ignores_sqlite_and_fakes() -> None:
     with eng.connect():
         pass
     assert egress.guard_sql_engine("fake") == "fake"
+
+
+# ------------------------------------------- fix round 1: pins, proxy, Snowflake
+
+
+def _captured_connect_args(url: str, monkeypatch, table: dict[str, list[str]]) -> tuple:
+    """Build a guarded engine, run its connect hooks, return the DBAPI args."""
+    from sqlalchemy import create_engine, event
+
+    fake_dns(monkeypatch, table)
+    eng = egress.guard_sql_engine(create_engine(url))
+    seen: dict = {}
+
+    class _Stop(Exception):
+        pass
+
+    @event.listens_for(eng, "do_connect")
+    def _after(_d, _r, cargs, cparams):
+        seen["cargs"] = list(cargs)
+        seen["cparams"] = dict(cparams)
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        eng.connect()
+    return seen["cargs"], seen["cparams"]
+
+
+def test_mysql_connect_is_pinned_to_the_validated_ip(monkeypatch, settings_env) -> None:
+    settings_env()
+    _, cparams = _captured_connect_args(
+        "mysql+pymysql://u:p@db.example.com:3306/d", monkeypatch, {"db.example.com": [PUBLIC]}
+    )
+    assert cparams["host"] == PUBLIC
+
+
+def test_mssql_connect_is_pinned_and_keeps_certificate_name(monkeypatch, settings_env) -> None:
+    from pycaret_server.datasources.mssql_driver import _build_url
+
+    settings_env()
+    url = _build_url({"host": "sql.example.com", "port": 1433, "database": "d"}, "p;Server=x")
+    cargs, _ = _captured_connect_args(
+        url.render_as_string(hide_password=False), monkeypatch, {"sql.example.com": [PUBLIC]}
+    )
+    conn = cargs[0]
+    assert f"Server={PUBLIC},1433;" in conn
+    assert conn.endswith(";HostNameInCertificate=sql.example.com")
+    assert "Server=sql.example.com" not in conn
+    assert "Encrypt=yes" in conn and "TrustServerCertificate=no" in conn
+
+
+def test_oracle_connect_is_pinned_in_the_descriptor(monkeypatch, settings_env) -> None:
+    from pycaret_server.datasources.oracle_driver import _build_url
+
+    settings_env()
+    url = _build_url(
+        {"host": "ora.example.com", "port": 1521, "service_name": "ORCL", "user": "u"}, "p"
+    )
+    _, cparams = _captured_connect_args(
+        url.render_as_string(hide_password=False), monkeypatch, {"ora.example.com": [PUBLIC]}
+    )
+    assert f"(HOST={PUBLIC})" in cparams["dsn"] and "ora.example.com" not in cparams["dsn"]
+
+
+def test_rebinding_sql_host_is_refused_on_the_next_connect(monkeypatch, settings_env) -> None:
+    """Each connect re-resolves: a name that turns private is refused."""
+    from sqlalchemy import create_engine, event
+
+    settings_env()
+    answers = iter([[PUBLIC], ["10.0.0.3"]])
+
+    def _gai(host, port, *a, **kw):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port)) for ip in next(answers)]
+
+    monkeypatch.setattr(egress, "_getaddrinfo", _gai)
+    eng = egress.guard_sql_engine(create_engine("mysql+pymysql://u:p@flip.example.com/d"))
+    pinned: list[str] = []
+
+    class _Stop(Exception):
+        pass
+
+    @event.listens_for(eng, "do_connect")
+    def _after(_d, _r, _a, cparams):
+        pinned.append(cparams["host"])
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        eng.connect()
+    with pytest.raises(EgressBlockedError):
+        eng.connect()
+    assert pinned == [PUBLIC]
+
+
+def test_guarded_client_ignores_environment_proxies(monkeypatch, settings_env) -> None:
+    """A proxy would dial the target out of the guard's reach, so none is used."""
+    settings_env()
+    monkeypatch.setenv("HTTP_PROXY", "http://proxy.example:3128")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:3128")
+    fake_dns(monkeypatch, {"api.example.com": [PUBLIC]})
+    dialled = _record_connects(monkeypatch)
+    with egress.guarded_http_client() as client, pytest.raises(httpx.ConnectError):
+        client.get("https://api.example.com/x")
+    assert dialled == [(PUBLIC, 443)]
+
+
+def test_snowflake_host_is_always_snowflakecomputing(monkeypatch) -> None:
+    fake_dns(
+        monkeypatch,
+        {
+            "xy12345.us-east-1.snowflakecomputing.com": [PUBLIC],
+            "myorg-acct.snowflakecomputing.com": [PUBLIC],
+        },
+    )
+    policy = EgressPolicy()
+    assert (
+        egress.snowflake_host("XY12345.us-east-1", policy)
+        == "xy12345.us-east-1.snowflakecomputing.com"
+    )
+    assert egress.snowflake_host("myorg-acct", policy) == "myorg-acct.snowflakecomputing.com"
+    for bad in ("evil.com/x", "a@b", "acct:443", "acct#", "", "a..b", "acct?x=1", " "):
+        with pytest.raises(EgressBlockedError):
+            egress.snowflake_host(bad, policy)
+
+
+def test_snowflake_privatelink_needs_the_private_switch(monkeypatch) -> None:
+    host = "xy12345.us-east-1.privatelink.snowflakecomputing.com"
+    fake_dns(monkeypatch, {host: ["10.4.0.8"]})
+    with pytest.raises(EgressBlockedError, match="PrivateLink"):
+        egress.snowflake_host("xy12345.us-east-1.privatelink", EgressPolicy())
+    assert egress.snowflake_host("xy12345.us-east-1.privatelink", EgressPolicy(True)) == host
+
+
+def test_snowflake_public_account_resolving_private_is_refused(monkeypatch) -> None:
+    fake_dns(monkeypatch, {"acct.snowflakecomputing.com": ["127.0.0.1"]})
+    with pytest.raises(EgressBlockedError):
+        egress.snowflake_host("acct", EgressPolicy())

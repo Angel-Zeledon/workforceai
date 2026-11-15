@@ -42,10 +42,11 @@ class AnthropicLLMProvider:
 
         # Egress-guarded transport: a custom ``base_url`` cannot reach private,
         # loopback or metadata addresses, even through DNS rebinding (LL-2).
+        # No redirects: httpx would carry the key header to another host.
         kwargs: dict[str, Any] = {
             "api_key": self._api_key,
             "http_client": guarded_http_client(
-                timeout=httpx.Timeout(600.0, connect=10.0), follow_redirects=True
+                timeout=httpx.Timeout(600.0, connect=10.0), follow_redirects=False
             ),
         }
         if self._base_url:

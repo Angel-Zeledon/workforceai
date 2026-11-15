@@ -43,8 +43,13 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
     user = config.get("user")
     if not (account and user):
         raise DatasourceDriverError("snowflake config needs 'account' + 'user'")
+    from pycaret_server.security.egress import snowflake_host
+
+    # Egress: the connector only ever dials <account>.snowflakecomputing.com,
+    # checked here and passed explicitly so no other host can be derived.
     kwargs: dict[str, Any] = {
         "account": account,
+        "host": snowflake_host(account),
         "user": user,
         "password": secret_value,
     }
