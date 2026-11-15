@@ -238,3 +238,97 @@ def test_backup_round_trip_restores_rows_and_artifacts(client):
     assert not (_artifact_dir() / "later.txt").exists()
     assert _workspace_names() == ["Default"]
     assert sorted(p.name for p in _artifact_dir().iterdir()) == ["runs"]
+
+
+# ------------------------------------------------------------ fix round 1
+
+
+def _set(monkeypatch, **env: str) -> None:
+    from pycaret_server.config import get_settings
+
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    get_settings.cache_clear()
+
+
+def test_restore_caps_the_database_member_before_reading_it(client, monkeypatch):
+    headers = _admin(client)
+    keep = _seed_state()
+    _set(monkeypatch, PYCARET_RESTORE_MAX_DATABASE_BYTES="100")
+    from pycaret_server.api import backup as backup_mod
+
+    def _never(*_a, **_kw):
+        raise AssertionError("database.json was read despite its size")
+
+    monkeypatch.setattr(backup_mod, "_read_dump", _never)
+    big = json.dumps({"workspaces": [], "pad": "x" * 500}).encode()
+    r = _restore(client, headers, _tar([_file("database.json", big)]))
+    assert r.status_code == 413, r.text
+    assert "database.json" in r.json()["detail"]
+    _assert_untouched(keep)
+
+
+def test_restore_caps_the_member_count_while_scanning(client, monkeypatch):
+    headers = _admin(client)
+    keep = _seed_state()
+    _set(monkeypatch, PYCARET_RESTORE_MAX_MEMBERS="5")
+    members = [_file("database.json", _db_json(workspaces=[]))]
+    members += [_file(f"artifacts/f{i}.txt", b"x") for i in range(20)]
+    seen: list[str] = []
+    real_next = tarfile.TarFile.next
+
+    def _spy(self):
+        m = real_next(self)
+        if m is not None:
+            seen.append(m.name)
+        return m
+
+    monkeypatch.setattr(tarfile.TarFile, "next", _spy)
+    r = _restore(client, headers, _tar(members))
+    assert r.status_code == 413, r.text
+    assert "members" in r.json()["detail"]
+    # Stopped just past the cap, not after scanning everything (tarfile.open
+    # pre-reads the first header, so it can appear twice).
+    assert len(set(seen)) <= 6
+    _assert_untouched(keep)
+
+
+def test_failed_rollback_is_reported_honestly(client, monkeypatch):
+    headers = _admin(client)
+    _seed_state()
+    backup = client.get("/api/v1/admin/backup", headers=headers)
+    from pycaret_server.api import backup as backup_mod
+
+    def _boom(db, dump):
+        raise RuntimeError("insert failed")
+
+    monkeypatch.setattr(backup_mod, "_load_database", _boom)
+    monkeypatch.setattr(backup_mod._ArtifactSwap, "undo", lambda self: ["runs"])
+    r = _restore(client, headers, backup.content)
+    assert r.status_code == 500, r.text
+    detail = r.json()["detail"]
+    assert "left unchanged" not in detail
+    assert "rollback" in detail and "incomplete" in detail
+
+
+def test_restore_sweeps_stale_transient_dirs_but_keeps_recent_ones(client):
+    import os
+    import time
+
+    headers = _admin(client)
+    root = _artifact_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    old_prev = root / ".previous-old"
+    old_stage = root / ".restore-old"
+    fresh = root / ".previous-fresh"
+    for d in (old_prev, old_stage, fresh):
+        (d / "runs").mkdir(parents=True)
+        (d / "runs" / "f").write_bytes(b"x")
+    past = time.time() - 25 * 3600
+    for d in (old_prev, old_stage):
+        os.utime(d, (past, past))
+    backup = client.get("/api/v1/admin/backup", headers=headers)
+    r = _restore(client, headers, backup.content)
+    assert r.status_code == 200, r.text
+    assert not old_prev.exists() and not old_stage.exists()
+    assert fresh.exists()

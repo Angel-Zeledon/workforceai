@@ -15,6 +15,18 @@ Two endpoints:
 
 The format is intentionally simple JSON-per-table + flat files — operators
 can hand-edit a backup before restoring.
+
+Restore bounds: ``restore_max_bytes`` (all members), ``restore_max_members``
+(checked while the archive is scanned) and ``restore_max_database_bytes``
+(``database.json`` is refused before it is read).
+
+Transient directories: a restore stages the new files in
+``artifact_dir/.restore-<id>/`` and moves the current ones aside into
+``artifact_dir/.previous-<id>/`` until the commit. A crash in that window,
+or a rollback that fails part way (the error then says so), can leave them
+behind; ``.previous-*`` then holds the pre-restore artifacts for manual
+recovery. Every restore first deletes such directories older than 24 hours
+(:data:`TRANSIENT_MAX_AGE_S`).
 """
 
 from __future__ import annotations
@@ -25,6 +37,7 @@ import json
 import logging
 import shutil
 import tarfile
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -65,6 +78,9 @@ _STAGING_PREFIX = ".restore-"
 _PREVIOUS_PREFIX = ".previous-"
 _DB_MEMBER = "database.json"
 _ARTIFACTS = "artifacts"
+
+#: Age after which a leftover ``.restore-*`` / ``.previous-*`` dir is swept.
+TRANSIENT_MAX_AGE_S = 24 * 3600
 
 
 @router.get("/admin/backup")
@@ -137,6 +153,7 @@ def restore_backup(
 
     settings = get_settings()
     artifact_dir = Path(settings.artifact_dir)
+    _sweep_stale_transient_dirs(artifact_dir)
     token = uuid.uuid4().hex
     staging = artifact_dir / f"{_STAGING_PREFIX}{token}"
     previous = artifact_dir / f"{_PREVIOUS_PREFIX}{token}"
@@ -149,7 +166,12 @@ def restore_backup(
         ) from exc
     try:
         with tf:
-            plan = _validate_archive(tf, settings.restore_max_bytes)
+            plan = _validate_archive(
+                tf,
+                settings.restore_max_bytes,
+                max_members=settings.restore_max_members,
+                max_database_bytes=settings.restore_max_database_bytes,
+            )
             dump = _read_dump(tf, plan.database)
             _validate_dump(dump)
             _check_free_space(artifact_dir, plan.artifact_bytes)
@@ -171,7 +193,21 @@ def restore_backup(
         db.commit()
     except Exception as exc:
         db.rollback()
-        swap.undo()
+        stuck = swap.undo()
+        if stuck:
+            _log.exception(
+                "restore failed and the artifact rollback was incomplete: %s; the "
+                "pre-restore files are in %s",
+                stuck,
+                previous,
+            )
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "restore failed and the artifact rollback was incomplete: the database "
+                f"was rolled back, but {len(stuck)} artifact item(s) could not be put "
+                f"back. The pre-restore files are kept in {previous.name} inside the "
+                "artifact directory (deleted after 24 hours); see the server log.",
+            ) from exc
         _log.exception("restore failed; database and artifacts were left unchanged")
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -282,13 +318,34 @@ def _member_parts(name: str) -> list[str]:
     return parts
 
 
-def _validate_archive(tf: tarfile.TarFile, max_bytes: int) -> _Plan:
-    """Check every member before anything is touched; return what to restore."""
+def _too_large(detail: str) -> HTTPException:
+    return HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail)
+
+
+def _validate_archive(
+    tf: tarfile.TarFile,
+    max_bytes: int,
+    *,
+    max_members: int = 100_000,
+    max_database_bytes: int = 1024**3,
+) -> _Plan:
+    """Check every member before anything is touched; return what to restore.
+
+    Members are scanned one header at a time, so the member-count cap stops
+    the scan instead of first loading every header into memory.
+    """
     database: tarfile.TarInfo | None = None
     artifacts: list[tuple[tarfile.TarInfo, PurePosixPath]] = []
     seen: set[str] = set()
     total = 0
-    for member in tf.getmembers():
+    count = 0
+    while (member := tf.next()) is not None:
+        count += 1
+        if count > max_members:
+            raise _too_large(
+                f"backup archive has more than {max_members:,} members "
+                "(PYCARET_RESTORE_MAX_MEMBERS)"
+            )
         parts = _member_parts(member.name)
         if member.isdir():
             if parts[0] != _ARTIFACTS:
@@ -306,12 +363,16 @@ def _validate_archive(tf: tarfile.TarFile, max_bytes: int) -> _Plan:
             raise _bad(f"bad size for {member.name[:120]!r}")
         total += member.size
         if total > max_bytes:
-            raise HTTPException(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            raise _too_large(
                 f"backup archive expands past the {max_bytes:,}-byte restore limit "
-                "(PYCARET_RESTORE_MAX_BYTES)",
+                "(PYCARET_RESTORE_MAX_BYTES)"
             )
         if parts == [_DB_MEMBER]:
+            if member.size > max_database_bytes:
+                raise _too_large(
+                    f"database.json is {member.size:,} bytes, more than the "
+                    f"{max_database_bytes:,}-byte limit (PYCARET_RESTORE_MAX_DATABASE_BYTES)"
+                )
             database = member
         elif parts[0] == _ARTIFACTS and len(parts) > 1:
             artifacts.append((member, PurePosixPath(*parts[1:])))
@@ -423,7 +484,9 @@ class _ArtifactSwap:
             self.moved_in.append(child.name)
         self.staging.rmdir()
 
-    def undo(self) -> None:
+    def undo(self) -> list[str]:
+        """Reverse the moves; return the names that could not be restored."""
+        stuck: list[str] = []
         for name in self.moved_in:
             p = self.root / name
             try:
@@ -433,6 +496,7 @@ class _ArtifactSwap:
                     p.unlink()
             except OSError:
                 _log.error("restore rollback: could not remove %s", p, exc_info=True)
+                stuck.append(name)
         for name in self.moved_out:
             try:
                 (self.previous / name).rename(self.root / name)
@@ -443,9 +507,32 @@ class _ArtifactSwap:
                     self.previous,
                     exc_info=True,
                 )
+                stuck.append(name)
         shutil.rmtree(self.staging, ignore_errors=True)
-        with contextlib.suppress(OSError):
-            self.previous.rmdir()
+        if not stuck:
+            with contextlib.suppress(OSError):
+                self.previous.rmdir()
+        return stuck
 
     def discard_previous(self) -> None:
         shutil.rmtree(self.previous, ignore_errors=True)
+
+
+def _sweep_stale_transient_dirs(artifact_dir: Path, max_age_s: float = TRANSIENT_MAX_AGE_S) -> None:
+    """Delete ``.restore-*`` / ``.previous-*`` dirs older than ``max_age_s``.
+
+    They are left only by a crashed restore or a failed rollback; recent ones
+    are kept so an operator can still recover files by hand. Best-effort.
+    """
+    if not artifact_dir.is_dir():
+        return
+    cutoff = time.time() - max_age_s
+    for child in artifact_dir.iterdir():
+        if not child.name.startswith((_STAGING_PREFIX, _PREVIOUS_PREFIX)):
+            continue
+        try:
+            if child.is_dir() and child.stat().st_mtime < cutoff:
+                shutil.rmtree(child)
+                _log.warning("removed stale restore directory %s", child)
+        except OSError:
+            _log.warning("could not remove stale restore directory %s", child, exc_info=True)

@@ -143,6 +143,10 @@ class Settings(BaseSettings):
     # Upper bound on the uncompressed size of an admin restore archive
     # (``POST /admin/restore``), checked before anything is wiped.
     restore_max_bytes: int = Field(default=50 * 1024**3, ge=1)
+    # ``database.json`` is parsed in memory, so it has its own, smaller cap;
+    # the member count bounds the headers held while the archive is scanned.
+    restore_max_database_bytes: int = Field(default=1024**3, ge=1)
+    restore_max_members: int = Field(default=100_000, ge=1)
 
     # --- CORS ---
     # Vite dev server lives on :3020 (offset to keep clear of resumly's
