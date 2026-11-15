@@ -209,6 +209,16 @@ class Settings(BaseSettings):
     rate_limit_login_ip: int = Field(10, ge=0)
     rate_limit_login_email: int = Field(5, ge=0)
     rate_limit_login_window_seconds: int = Field(60, ge=1)
+    # ``rate_limit_login_email`` counts attempts per (email, client IP), so a
+    # third party cannot lock a chosen account out from their own address
+    # (AU-7). This looser cap counts *failed* logins per email across all
+    # IPs, to slow distributed guessing; 0 disables it.
+    rate_limit_login_email_global: int = Field(100, ge=0)
+    rate_limit_login_email_global_window_seconds: int = Field(900, ge=1)
+    # A rotated refresh token presented again after this many seconds is
+    # treated as stolen: every session of the user is revoked (AU-8). The
+    # grace absorbs two tabs refreshing the same token at once.
+    refresh_reuse_grace_seconds: int = Field(30, ge=0)
     rate_limit_signup_ip: int = Field(5, ge=0)
     rate_limit_signup_window_seconds: int = Field(3600, ge=1)
     # Honour X-Forwarded-For only behind a trusted reverse proxy. The client IP

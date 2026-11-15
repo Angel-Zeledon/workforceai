@@ -9,6 +9,12 @@ Two authentication shapes are accepted by every protected route:
 2. **API key** — programmatic fallback for CI pipelines + scripts. A personal
    key (see ``api_keys.py``) passed in the ``X-PyCaret-Key`` header. We look
    up the SHA-256 hash, reject revoked / expired rows, bump ``last_used_at``.
+   Scopes are enforced here (AU-4): a key whose ``scopes`` lack ``write``
+   may only make safe (GET / HEAD / OPTIONS) requests. Workspace-bound keys
+   are not supported yet and fail closed.
+
+Access tokens issued before ``User.tokens_valid_after`` are rejected (AU-3):
+password change / reset and refresh-token reuse move that cut-off.
 
 Both routes resolve to the same `User` model. Route signatures don't care
 which credential the caller used; everything after this file is credential-
@@ -32,6 +38,30 @@ from pycaret_server.db import ApiKey, User, get_db
 
 _bearer = HTTPBearer(auto_error=False)
 
+#: The API key scope vocabulary. ``write`` implies ``read``.
+API_KEY_SCOPES = frozenset({"read", "write"})
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def token_is_current(user: User, payload: TokenPayload) -> bool:
+    """False when the access token predates the user's token cut-off.
+
+    ``iat`` has whole-second precision and the cut-off is stored truncated
+    to the second, so a token minted in the same second as the cut-off
+    (e.g. the refresh right after a password change) is still accepted.
+    """
+    cutoff = user.tokens_valid_after
+    if cutoff is None:
+        return True
+    if cutoff.tzinfo is None:
+        cutoff = cutoff.replace(tzinfo=UTC)
+    return payload.iat >= int(cutoff.timestamp())
+
+
+def token_cutoff_now() -> datetime:
+    """The value to store in ``User.tokens_valid_after`` to cut off every token now."""
+    return datetime.now(UTC).replace(microsecond=0)
+
 
 def _auth_error(detail: str) -> HTTPException:
     return HTTPException(
@@ -41,11 +71,12 @@ def _auth_error(detail: str) -> HTTPException:
     )
 
 
-def _resolve_api_key(db: Session, header_value: str) -> User:
-    """Validate an ``X-PyCaret-Key`` and return the associated user.
+def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
+    """Validate an ``X-PyCaret-Key`` and return the associated user and key.
 
-    Checks (in order): key exists, not revoked, not expired, user exists
-    and is active. Updates ``last_used_at`` on success.
+    Checks (in order): key exists, not revoked, not expired, not
+    workspace-bound, user exists and is active. Updates ``last_used_at``
+    on success.
     """
     token_hash = hashlib.sha256(header_value.encode("utf-8")).hexdigest()
     key = db.scalar(select(ApiKey).where(ApiKey.token_hash == token_hash))
@@ -61,6 +92,10 @@ def _resolve_api_key(db: Session, header_value: str) -> User:
             expires = expires.replace(tzinfo=UTC)
         if expires <= datetime.now(UTC):
             raise _auth_error("API key expired")
+    if key.workspace_id is not None:
+        # The binding was stored but never enforced, so such a key carried
+        # the user's full rights. Fail closed until binding is enforced.
+        raise _auth_error("workspace-bound API keys are not supported; create a new key")
 
     user = db.get(User, key.user_id) if key.user_id else None
     if user is None or not user.is_active:
@@ -73,7 +108,24 @@ def _resolve_api_key(db: Session, header_value: str) -> User:
         db.commit()
     except Exception:
         db.rollback()
-    return user
+    return user, key
+
+
+def _enforce_key_scopes(key: ApiKey, method: str) -> None:
+    """403 unless the key may make a ``method`` request.
+
+    No scopes means full rights (keys minted before scopes existed). Any
+    other list without ``write`` -- including unknown legacy values -- is
+    read-only.
+    """
+    scopes = set(key.scopes or [])
+    if not scopes or "write" in scopes:
+        return
+    if method.upper() not in _SAFE_METHODS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="this API key is read-only (scope 'write' required)",
+        )
 
 
 def get_current_user(
@@ -108,12 +160,15 @@ def get_current_user(
         user = db.get(User, payload.sub)
         if user is None or not user.is_active:
             raise _auth_error("user not found or inactive")
+        if not token_is_current(user, payload):
+            raise _auth_error("access token revoked")
         request.state.audit_user = user
         return user
 
     # 2) Fall back to the API key header.
     if x_pycaret_key:
-        user = _resolve_api_key(db, x_pycaret_key)
+        user, key = _resolve_api_key(db, x_pycaret_key)
+        _enforce_key_scopes(key, request.method)
         request.state.audit_user = user
         return user
 

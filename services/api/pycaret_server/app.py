@@ -11,6 +11,7 @@ Or via the CLI:
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
@@ -277,9 +278,19 @@ def create_app() -> FastAPI:
         try:
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
-        except Exception as exc:  # noqa: BLE001 — any driver error means not ready
+        except Exception:  # noqa: BLE001 — any driver error means not ready
+            # Driver errors can carry hosts, users and DSN fragments, and this
+            # probe is unauthenticated: log the detail, return a fixed string
+            # (AU-9).
+            logging.getLogger("pycaret_server.readyz").warning(
+                "readiness: database unreachable", exc_info=True
+            )
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-            return {"ok": False, "database": "unavailable", "detail": str(exc)[:200]}
+            return {
+                "ok": False,
+                "database": "unavailable",
+                "detail": "database unreachable; see server logs",
+            }
         return {"ok": True, "database": "ok"}
 
     # Account email (Task 25) is the email channel of the drift / retrain
