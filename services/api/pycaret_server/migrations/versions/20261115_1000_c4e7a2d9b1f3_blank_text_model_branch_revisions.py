@@ -1,7 +1,7 @@
 """Blank default-branch revisions on sentence_embeddings steps.
 
 Revision ID: c4e7a2d9b1f3
-Revises: 492abec9d229
+Revises: a4c1d7e9b352
 Create Date: 2026-11-15 10:00:00.000000+00:00
 
 Data only. Security fix FL-1 accepts a ``sentence_embeddings`` ``revision``
@@ -26,7 +26,7 @@ import sqlalchemy as sa
 
 
 revision = "c4e7a2d9b1f3"
-down_revision = "492abec9d229"
+down_revision = "a4c1d7e9b352"
 branch_labels = None
 depends_on = None
 

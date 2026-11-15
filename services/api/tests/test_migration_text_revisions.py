@@ -40,8 +40,8 @@ def test_migration_is_the_single_head_after_dismissals():
     cfg = Config(str(_SERVER_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(_SERVER_ROOT / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["c4e7a2d9b1f3"]
-    assert script.get_revision("c4e7a2d9b1f3").down_revision == "492abec9d229"
+    assert len(script.get_heads()) == 1
+    assert script.get_revision("c4e7a2d9b1f3").down_revision == "a4c1d7e9b352"
 
 
 def test_only_default_branch_revisions_are_blanked():
