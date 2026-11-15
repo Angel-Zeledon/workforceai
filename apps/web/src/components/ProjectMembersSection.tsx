@@ -165,7 +165,7 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
                     <span className="inline-flex items-center gap-1 text-[13px] text-ink-700 dark:text-ink-200">
                       <ShieldCheck className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden />
                       {t('members.roles.owner')}
-                      <span className="text-xs text-ink-400">{t('members.workspaceAdminNote')}</span>
+                      <span className="text-xs text-ink-500 dark:text-ink-400">{t('members.workspaceAdminNote')}</span>
                     </span>
                   ) : canManage ? (
                     <Select
@@ -190,7 +190,7 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
                     <span className="text-[13px] text-ink-700 dark:text-ink-200">
                       {m.role ? t(`members.roles.${m.role}`) : t('members.noAccess')}
                       {m.source === 'default' && (
-                        <span className="ml-1 text-xs text-ink-400">{t('members.defaultNote')}</span>
+                        <span className="ml-1 text-xs text-ink-500 dark:text-ink-400">{t('members.defaultNote')}</span>
                       )}
                     </span>
                   )}

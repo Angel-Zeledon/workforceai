@@ -79,7 +79,7 @@ export function Notebooks() {
       {list.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('notebooks.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('notebooks.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">
             {t('notebooks.emptyBody')}
           </p>
@@ -94,6 +94,7 @@ export function Notebooks() {
       )}
       {list.data && list.data.length > 0 && (
         <div className="card overflow-hidden p-0">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
@@ -116,6 +117,7 @@ export function Notebooks() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
