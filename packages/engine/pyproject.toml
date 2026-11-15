@@ -170,6 +170,11 @@ tuning = [
 # CatBoost 1.2 (the container's own floor is 0.23.2, 1.2 is the first with
 # Python 3.12 wheels).
 #
+# CPU-ONLY XGBOOST. On Linux, PyPI's `xgboost` wheel depends on `nvidia-nccl-cu*`
+# (hundreds of MB). `xgboost-cpu` is the same `xgboost` module without it, so it
+# is used wherever it has a wheel (Linux, Windows); macOS wheels of `xgboost`
+# have no CUDA dependency. GPU users: `pip install xgboost` instead.
+#
 # PLATFORM MARKERS. Wheels exist for Linux x86_64/aarch64, Windows x64 and macOS
 # (Intel and Apple Silicon), for every Python the engine supports. XGBoost also
 # ships a Windows ARM64 wheel; LightGBM and CatBoost do not, and their source
@@ -177,7 +182,8 @@ tuning = [
 # extra installs nothing and the models report unavailable, so `--all-extras`
 # never fails because of it.
 boosting = [
-  "xgboost>=2.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin' or (sys_platform == 'win32' and platform_machine == 'ARM64')",
+  "xgboost-cpu>=2.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'win32' and (platform_machine == 'AMD64' or platform_machine == 'ARM64')",
+  "xgboost>=2.0; sys_platform == 'darwin'",
   "lightgbm>=4.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
   "catboost>=1.2; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
 ]

@@ -6,12 +6,12 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ## 2026-11-13 · Optional `boosting` extra: XGBoost, LightGBM, CatBoost
 
-- **Decision:** `packages/engine/pyproject.toml` adds the `boosting` extra (`xgboost>=2.0`, `lightgbm>=4.0`, `catboost>=1.2`) and includes it in `full`. It is part of the `--all-extras` syncs in CI and in the dev environment. Platform markers limit it to platforms with wheels (Linux x86_64/aarch64, Windows x64, macOS; XGBoost also Windows ARM64), so `uv sync --all-extras` cannot fail on a platform without wheels. The lock adds `xgboost`, `lightgbm`, `catboost` and their dependencies (`graphviz`, `nvidia-nccl-cu12/cu13`) and moves nothing else. (Owner decision.)
+- **Decision:** `packages/engine/pyproject.toml` adds the `boosting` extra (`xgboost>=2.0`, `lightgbm>=4.0`, `catboost>=1.2`) and includes it in `full`. It is part of the `--all-extras` syncs in CI and in the dev environment. Platform markers limit it to platforms with wheels (Linux x86_64/aarch64, Windows x64, macOS; XGBoost also Windows ARM64), so `uv sync --all-extras` cannot fail on a platform without wheels. XGBoost is installed CPU-only, like torch in `deep-torch`: the extra requires `xgboost-cpu` (same `xgboost` module, no `nvidia-nccl-cu*`) on Linux and Windows, and plain `xgboost` only on macOS, where `xgboost-cpu` has no wheel. The lock adds `xgboost-cpu`, `xgboost`, `lightgbm`, `catboost` and `graphviz` and moves nothing else. (Owner decision.)
 - **Why:** no install option included these libraries, so the engine's boosting containers never activated. `test_list_models_classification_is_populated` and `test_api_introspection_surface` failed, and the models were missing from the Studio catalogue.
 - **Alternatives considered:**
   - Core dependencies (rejected: large wheels, and the engine keeps heavy libraries optional).
   - Leave the extra out of `--all-extras` in CI (rejected: the tests above need it).
-- **Cost:** `xgboost` pulls `nvidia-nccl-cu12` on Linux x86_64 (a few hundred MB). Without the extra the models stay absent from the catalogue and nothing in `import pycaret` changes.
+- **Cost:** CPU-only XGBoost avoids the `nvidia-nccl-cu*` download (hundreds of MB) that the `xgboost` wheel pulls on Linux; GPU users install `xgboost` themselves. Without the extra the models stay absent from the catalogue and nothing in `import pycaret` changes.
 
 ---
 
