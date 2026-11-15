@@ -227,6 +227,26 @@ class Settings(BaseSettings):
     # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
     sql_bigquery_max_bytes_billed: int = 10 * 1024**3
 
+    # --- Outbound connections to user-chosen destinations (egress guard) ---
+    # Connectors (HTTP, SQL hosts) and the LLM base URL may only reach public
+    # addresses. Set true on a self-hosted install whose databases or LLM
+    # (e.g. Ollama) live on a private network or on this machine: private
+    # (RFC 1918, CGNAT, ULA) and loopback addresses are then allowed.
+    # Link-local and cloud-metadata addresses stay blocked either way.
+    allow_private_egress: bool = False
+    # Comma-separated hosts (``db.internal``), host suffixes
+    # (``*.corp.example``) and IPs / CIDRs (``10.1.2.0/24``) that are always
+    # allowed, whatever the address class.
+    egress_allowed_hosts: str = ""
+    # Verbs the HTTP connector may send (comma-separated). GET only by default.
+    http_connector_methods: str = "GET"
+    # BigQuery connections without a linked service-account key would run
+    # as this server's own Google identity (Application Default Credentials).
+    # Off by default; when on, ``bigquery_adc_projects`` (comma-separated,
+    # empty = any) limits the projects such connections may name.
+    bigquery_allow_adc: bool = False
+    bigquery_adc_projects: str = ""
+
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for
     # ``POST /deployments/{id}/batch`` (checked while streaming to disk).

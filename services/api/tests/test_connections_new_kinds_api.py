@@ -95,7 +95,22 @@ def test_datasource_kinds_lists_every_new_connector(client: TestClient) -> None:
     }
 
 
-def test_mysql_connection_lifecycle_needs_no_new_routes(client: TestClient) -> None:
+@pytest.fixture
+def _private_egress(monkeypatch):
+    """Open the egress guard's self-hosted switch (cleared again afterwards)."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_mysql_connection_lifecycle_needs_no_new_routes(
+    client: TestClient, _private_egress: None
+) -> None:
+    # The refused-port probe below dials loopback, so the private-egress
+    # switch is on: the driver, not the guard, reports the failure.
     tokens = _bootstrap(client)
     headers = _auth(tokens)
     ws_id = _workspace_id(client, headers)
