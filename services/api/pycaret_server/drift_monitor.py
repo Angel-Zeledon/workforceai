@@ -77,6 +77,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.drift import bucket_status
@@ -538,8 +539,36 @@ def evaluate_drift_report(db: Session, report: DriftReport) -> DriftAlert | None
         first_seen_at=now,
         last_seen_at=now,
     )
-    db.add(alert)
-    db.flush()
+    # Opening is idempotent: a partial unique index allows one live alert per
+    # deployment. Two checks racing past the lookup above both reach this
+    # insert; only the winner notifies, the loser folds into the winner's row.
+    try:
+        with db.begin_nested():
+            db.add(alert)
+            db.flush()
+    except IntegrityError:
+        db.expire_all()
+        existing = db.scalars(
+            select(DriftAlert)
+            .where(
+                DriftAlert.deployment_id == dep.id,
+                DriftAlert.status.in_(OPEN_ALERT_STATUSES),
+            )
+            .order_by(DriftAlert.created_at.desc())
+            .limit(1)
+        ).first()
+        if existing is None:  # the winner resolved in between: let the next check reopen
+            db.commit()
+            return None
+        existing.occurrences = (existing.occurrences or 1) + 1
+        existing.clean_streak = 0
+        existing.last_seen_at = now
+        existing.drift_report_id = report.id
+        existing.breached_features = breached
+        existing.max_psi = max_psi
+        existing.psi_threshold = cfg.psi_threshold
+        db.commit()
+        return existing
     from pycaret_server.notifications import notify_drift_alert
 
     notify_drift_alert(db, alert, report)
