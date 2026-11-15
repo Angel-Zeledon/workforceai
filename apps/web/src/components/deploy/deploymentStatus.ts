@@ -3,11 +3,13 @@
 import type { TFunction } from 'i18next';
 import type { Deployment } from '@/api/types';
 import { formatFixed } from '@/i18n/format';
+import type { ChipTone } from './StatusChip';
 
-export const DEPLOYMENT_STATUS_PILL: Record<Deployment['status'], string> = {
-  active: 'pill-success',
-  paused: 'pill-warn',
-  archived: 'pill-neutral',
+/** Chip tone per status; render with `<StatusChip>` (label + icon, not colour alone). */
+export const DEPLOYMENT_STATUS_TONE: Record<Deployment['status'], ChipTone> = {
+  active: 'success',
+  paused: 'warn',
+  archived: 'neutral',
 };
 
 /** Catalogue keys (ns `deploy`) for each status; translate at render time. */
@@ -24,8 +26,8 @@ export const AUTH_MODE_LABEL = {
   public: 'auth.public',
 } as const satisfies Record<Deployment['auth_mode'], string>;
 
-export function statusPill(status: string): string {
-  return DEPLOYMENT_STATUS_PILL[status as Deployment['status']] ?? 'pill-neutral';
+export function statusTone(status: string): ChipTone {
+  return DEPLOYMENT_STATUS_TONE[status as Deployment['status']] ?? 'neutral';
 }
 
 export function statusLabel(t: TFunction<'deploy'>, status: string): string {

@@ -114,6 +114,9 @@ describe('BatchPredictPanel', () => {
     expect(getMock).toHaveBeenCalledWith('b-1');
     await user.click(screen.getByRole('button', { name: /download result/i }));
     expect(downloadMock).toHaveBeenCalledWith('b-1', 'customers_predictions.csv');
+    // Step state is announced in text, not only by the check mark (WCAG 1.3.1).
+    const steps = screen.getByRole('list', { name: /progress/i });
+    expect(within(steps).getAllByText('(completed)')).toHaveLength(3);
   });
 
   it('names missing and extra columns and can rerun ignoring the extras', async () => {
@@ -138,6 +141,9 @@ describe('BatchPredictPanel', () => {
     expect(within(alert).getByText('id')).toBeInTheDocument();
     // Missing columns cannot be fixed by ignoring extras, so no shortcut is offered.
     expect(screen.queryByRole('button', { name: /ignoring extra columns/i })).toBeNull();
+    const steps = screen.getByRole('list', { name: /progress/i });
+    expect(within(steps).getByText('(failed)')).toBeInTheDocument();
+    expect(within(steps).getAllByText('(completed)')).toHaveLength(1);
   });
 
   it('offers a one-click rerun when only extra columns are the problem', async () => {

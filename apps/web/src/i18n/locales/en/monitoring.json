@@ -78,7 +78,9 @@
     "destinationLabel": "Destination",
     "destinationConfigLabel": "Destination config (JSON)",
     "configInvalid": "Destination config is not valid JSON.",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "chartSummary_one": "{{metric}} over the last hour: {{count}} point, value {{last}}.",
+    "chartSummary_other": "{{metric}} over the last hour: {{count}} points, from {{min}} to {{max}}, latest {{last}}."
   },
   "dashboard": {
     "title": "Drift monitoring",
@@ -161,7 +163,8 @@
       "mild": "mild",
       "moderate": "moderate",
       "severe": "severe"
-    }
+    },
+    "windowRangeAria": "{{from}} to {{to}}"
   },
   "alerts": {
     "loadingSettings": "Loading drift settings...",

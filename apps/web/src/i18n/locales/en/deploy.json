@@ -133,7 +133,8 @@
     "ok": "ok",
     "error": "error",
     "latency": "{{value}}ms",
-    "footer": "Showing latest {{n}}. Auto-refreshes every 5 s."
+    "footer": "Showing latest {{n}}. Auto-refreshes every 5 s.",
+    "statusFilterAria": "Filter by status"
   },
   "batchPredict": {
     "title": "Batch predict",
@@ -210,7 +211,9 @@
       "predictFailed": "The model could not predict on this file. Often a column holds the wrong kind of value (for example text where a number is expected).",
       "modelGone": "The model behind this deployment is no longer available.",
       "generic": "The batch prediction failed."
-    }
+    },
+    "stepDone": "(completed)",
+    "stepFailed": "(failed)"
   },
   "copyField": {
     "copyAria": "Copy {{label}}",
