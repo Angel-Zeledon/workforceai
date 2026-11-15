@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.connections import check_secret_binding
 from pycaret_server.api.project_access import require_project_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
@@ -91,8 +92,12 @@ def create_repo(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Body: ``{provider, url, project_id?, default_branch?, path_prefix?, secret_id?}``."""
-    _require_access(user, db, workspace_id)
+    """Body: ``{provider, url, project_id?, default_branch?, path_prefix?, secret_id?}``.
+
+    ``secret_id`` (the push PAT) must be a secret of this workspace that the
+    caller may bind (audit DC-2), since it is sent to the chosen repo URL.
+    """
+    membership = _require_access(user, db, workspace_id)
     provider = payload.get("provider")
     url = payload.get("url")
     if not provider or not url:
@@ -105,6 +110,7 @@ def create_repo(
     project_id = payload.get("project_id")
     if project_id:
         _check_bindable_project(db, user, workspace_id, project_id)
+    secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
     r = GitRepository(
         workspace_id=workspace_id,
         project_id=project_id,
@@ -112,7 +118,7 @@ def create_repo(
         url=str(url),
         default_branch=str(payload.get("default_branch") or "main"),
         path_prefix=payload.get("path_prefix"),
-        secret_id=payload.get("secret_id"),
+        secret_id=secret_id,
         enabled=bool(payload.get("enabled", True)),
         auto_publish=bool(payload.get("auto_publish", False)),
         created_by=user.id,
@@ -135,13 +141,15 @@ def patch_repo(
 ) -> dict:
     """Body: any subset of ``{enabled, auto_publish, default_branch,
     path_prefix, project_id, secret_id}``. Returns the updated repo."""
-    _require_access(user, db, workspace_id)
+    membership = _require_access(user, db, workspace_id)
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
-    for field in ("default_branch", "path_prefix", "secret_id"):
+    for field in ("default_branch", "path_prefix"):
         if field in payload:
             setattr(r, field, payload[field])
+    if "secret_id" in payload:
+        r.secret_id = check_secret_binding(db, user, workspace_id, payload["secret_id"], membership)
     if "enabled" in payload:
         r.enabled = bool(payload["enabled"])
     if "auto_publish" in payload:

@@ -23,24 +23,62 @@ second*:
   disk; going to the object store first would break the one upload-kind
   path that currently works there.
 
-Deletion is asymmetric to reading, and deliberately so: this module will
-read a file from anywhere it can find one, but :func:`delete_upload` only
-unlinks files under the artifact root. See
-:func:`owned_by_this_deployment`.
+Only server-issued locations are honoured (security audit DC-1). A
+DataSource ``config`` is JSON that older routes stored exactly as the
+caller sent it, so a location in it is never trusted on its own:
+:func:`check_upload_location` accepts a direct child of
+``artifact_dir/data-sources/`` (bare path or ``file://`` URI), an
+``s3://<bucket>/data-sources/<name>`` key, or a CSV in the bundled
+samples directory, and nothing else. ``/etc/passwd``, a run's
+``pipeline.pkl`` or another bucket prefix are refused before any byte is
+read, and the error never names the location (DC-7).
+
+Deletion is narrower still (DC-5): :func:`delete_upload` only removes
+``data-sources/<uuid>.<ext>`` objects and never a sample, and the routes
+also skip an object another DataSource row still names
+(:func:`upload_is_shared`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import logging
+import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import unquote, urlparse
+
+_log = logging.getLogger(__name__)
 
 # Key namespace for uploaded files, mirroring ``runs/<id>/pipeline.pkl``
 # and ``notebooks/<id>.ipynb`` — one flat prefix per artifact family, so
 # a bucket listing stays readable and a lifecycle rule can target uploads
 # without touching run output.
 UPLOAD_KEY_PREFIX = "data-sources"
+
+# DataSource kinds whose ``config`` names a stored file. Only these are ever
+# read or deleted through this module.
+UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload"})
+
+# Config keys only the server may write. A caller-supplied config (connector
+# registration, connections) has them stripped: the location keys are what
+# the upload readers follow, ``connection_id`` decides which secret a source
+# receives, and ``source`` marks bundled samples.
+SERVER_ONLY_CONFIG_KEYS = frozenset({"path", "stored_path", "uri", "connection_id", "source"})
+
+# An upload's object name: ``<uuid4>.<ext>`` (the upload routes mint both).
+_UPLOAD_NAME = re.compile(
+    r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\.[A-Za-z0-9]{1,16}"
+)
+# A key directly under the prefix: no further ``/`` and no backslash.
+_UPLOAD_KEY = re.compile(UPLOAD_KEY_PREFIX + r"/[^/\\]+")
+
+_GENERIC_READ_ERROR = "could not read the uploaded file; upload it again"
+
+
+def strip_server_only_keys(config: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Copy of a caller-supplied ``config`` without the server-only keys."""
+    return {k: v for k, v in dict(config or {}).items() if k not in SERVER_ONLY_CONFIG_KEYS}
 
 
 def upload_key(file_id: str, suffix: str) -> str:
@@ -64,7 +102,8 @@ def upload_uri(config: Mapping[str, Any] | None) -> str | None:
     Three spellings exist in the wild (``path`` from the upload routes,
     ``stored_path`` from Phase-2 rows, ``uri`` from hand-written configs);
     the drivers already accepted all three, so this keeps doing that
-    rather than migrating rows.
+    rather than migrating rows. The value is *not* validated here — see
+    :func:`check_upload_location`.
     """
     if not config:
         return None
@@ -80,6 +119,9 @@ def local_file(uri: str | None) -> Path | None:
     for a *missing* local file matters as much as for an ``s3://`` URI:
     a stale bare path from an old DB row should be retried against the
     bucket rather than reported as gone.
+
+    This only translates a URI into a path; whether the path may be read
+    as an upload is :func:`check_upload_location`'s decision.
     """
     if not uri or uri.startswith("s3://"):
         return None
@@ -99,20 +141,119 @@ def local_file(uri: str | None) -> Path | None:
         return None
 
 
+def _samples_root() -> Path | None:
+    """Resolved bundled-samples directory, or ``None`` when there is none."""
+    try:
+        from pycaret_server.api.sample_data import _datasets_dir
+
+        return _datasets_dir().resolve()
+    except Exception:  # noqa: BLE001 — no samples shipped / env misconfigured
+        return None
+
+
+def _is_within(p: Path, root: Path | None) -> bool:
+    if root is None:
+        return False
+    try:
+        p.relative_to(root)
+    except ValueError:
+        return False
+    return True
+
+
+def _as_path(uri: str) -> Path | None:
+    """The resolved filesystem path a ``file://`` URI or absolute path names."""
+    if uri.startswith("file://"):
+        raw = unquote(urlparse(uri).path)
+        if raw.startswith("/") and len(raw) > 3 and raw[2] == ":":
+            raw = raw[1:]
+    else:
+        raw = uri
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        return None
+    try:
+        return candidate.resolve()
+    except (OSError, RuntimeError):
+        return None
+
+
+def _s3_upload_key(uri: str) -> str | None:
+    """The key of an ``s3://bucket/data-sources/<name>`` URI, else ``None``."""
+    key = urlparse(uri).path.lstrip("/")
+    if not _UPLOAD_KEY.fullmatch(key) or key.endswith(("/..", "/.")):
+        return None
+    return key
+
+
+def check_upload_location(uri: str | None) -> str | None:
+    """Classify ``uri`` as ``"local"``, ``"sample"`` or ``"store"``; else ``None``.
+
+    ``None`` means the server did not issue this location and it must not
+    be read. ``"local"`` is a direct child of ``artifact_dir/data-sources``
+    (after resolving ``..`` and symlinks), ``"sample"`` a CSV inside the
+    bundled samples tree, ``"store"`` an ``s3://`` key under
+    ``data-sources/`` (the store itself refuses a foreign bucket).
+    """
+    if not uri:
+        return None
+    if uri.startswith("s3://"):
+        return "store" if _s3_upload_key(uri) else None
+    if "://" in uri and not uri.startswith("file://"):
+        return None
+    p = _as_path(uri)
+    if p is None:
+        return None
+    root = _artifact_root()
+    if root is not None and p.parent == root / UPLOAD_KEY_PREFIX:
+        return "local"
+    if p.suffix.lower() == ".csv" and _is_within(p, _samples_root()):
+        return "sample"
+    return None
+
+
+def upload_object_name(uri: str | None) -> str | None:
+    """``<uuid>.<ext>`` when ``uri`` names a deletable upload, else ``None``.
+
+    Samples and anything whose name was not minted by the upload routes are
+    never deletable, whatever row points at them.
+    """
+    kind = check_upload_location(uri)
+    if uri is None or kind not in ("local", "store"):
+        return None
+    if kind == "store":
+        name = uri.rsplit("/", 1)[-1]
+    else:
+        path = _as_path(uri)
+        name = path.name if path is not None else ""
+    return name if _UPLOAD_NAME.fullmatch(name) else None
+
+
+def _checked_uri(config: Mapping[str, Any] | None) -> str:
+    from pycaret_server.datasources.base import DatasourceDriverError
+
+    uri = upload_uri(config)
+    if not uri:
+        raise DatasourceDriverError("upload config missing 'path' / 'stored_path' / 'uri'")
+    if check_upload_location(uri) is None:
+        _log.warning("refused to read an upload outside the upload locations: %r", uri)
+        raise DatasourceDriverError(_GENERIC_READ_ERROR)
+    return uri
+
+
 def read_upload_bytes(config: Mapping[str, Any] | None) -> bytes:
     """Return the full bytes of an uploaded file.
 
     Raises
     ------
     DatasourceDriverError
-        If the config carries no location, or neither the local
-        filesystem nor the object store can produce the bytes.
+        If the config carries no location, the location is not a
+        server-issued one, or neither the local filesystem nor the object
+        store can produce the bytes. The message never names the location.
     """
     from pycaret_server.datasources.base import DatasourceDriverError
 
-    uri = upload_uri(config)
-    if not uri:
-        raise DatasourceDriverError("upload config missing 'path' / 'stored_path' / 'uri'")
+    uri = _checked_uri(config)
     p = local_file(uri)
     if p is not None:
         return p.read_bytes()
@@ -122,20 +263,19 @@ def read_upload_bytes(config: Mapping[str, Any] | None) -> bytes:
     try:
         return get_object_store().get_bytes(uri)
     except Exception as exc:  # noqa: BLE001 — ObjectStoreError + driver-specific errors
-        raise DatasourceDriverError(f"could not read upload at {uri!r}: {exc}") from exc
+        _log.warning("could not read upload at %r: %s", uri, exc)
+        raise DatasourceDriverError(_GENERIC_READ_ERROR) from exc
 
 
 def open_upload(config: Mapping[str, Any] | None) -> BinaryIO:
     """Open an uploaded file for streaming reads.
 
-    Same resolution as :func:`read_upload_bytes`; used where a reader can
-    consume a file object instead of materialising the whole blob.
+    Same resolution and checks as :func:`read_upload_bytes`; used where a
+    reader can consume a file object instead of materialising the blob.
     """
     from pycaret_server.datasources.base import DatasourceDriverError
 
-    uri = upload_uri(config)
-    if not uri:
-        raise DatasourceDriverError("upload config missing 'path' / 'stored_path' / 'uri'")
+    uri = _checked_uri(config)
     p = local_file(uri)
     if p is not None:
         return p.open("rb")
@@ -145,7 +285,8 @@ def open_upload(config: Mapping[str, Any] | None) -> BinaryIO:
     try:
         return get_object_store().open(uri)
     except Exception as exc:  # noqa: BLE001
-        raise DatasourceDriverError(f"could not read upload at {uri!r}: {exc}") from exc
+        _log.warning("could not open upload at %r: %s", uri, exc)
+        raise DatasourceDriverError(_GENERIC_READ_ERROR) from exc
 
 
 def upload_stamp(config: Mapping[str, Any] | None) -> tuple[int, int] | None:
@@ -154,10 +295,11 @@ def upload_stamp(config: Mapping[str, Any] | None) -> tuple[int, int] | None:
     Feeds the profile cache. Object stores have no cheap mtime, so remote
     objects report ``mtime_ns=0`` and rely on size alone — a weaker
     invalidation, but uploaded files are immutable once written and the
-    ``/refresh`` endpoint clears the entry explicitly.
+    ``/refresh`` endpoint clears the entry explicitly. A location the
+    server did not issue reports ``None`` ("gone").
     """
     uri = upload_uri(config)
-    if not uri:
+    if not uri or check_upload_location(uri) is None:
         return None
     p = local_file(uri)
     if p is not None:
@@ -222,20 +364,22 @@ def delete_upload(config: Mapping[str, Any] | None) -> None:
     unreachable — the row is the source of truth and an orphaned object
     is recoverable, an undeletable DataSource is not.
 
-    Files outside the artifact root are left alone entirely. The bundled
-    sample CSVs under ``<image>/datasets`` are registered as DataSource
-    rows pointing at read-only, shared-by-every-user files: unlinking one
-    because a single user tidied up their workspace destroys the sample
-    for the whole deployment, including everybody who signs up later. The
-    caller still deletes the row — only the file survives.
+    Only ``data-sources/<uuid>.<ext>`` objects are removed
+    (:func:`upload_object_name`). The bundled sample CSVs are registered as
+    DataSource rows pointing at read-only, shared-by-every-user files, and
+    a forged row could name a run's pickle: neither is ever touched. The
+    caller still deletes the row — only the file survives. Callers that can
+    see the DB also check :func:`upload_is_shared` first.
     """
     uri = upload_uri(config)
-    if not uri:
+    if uri is None or upload_object_name(uri) is None:
         return
     p = local_file(uri)
     if p is not None:
         if owned_by_this_deployment(p):
             p.unlink(missing_ok=True)
+        return
+    if not uri.startswith("s3://"):
         return
 
     from pycaret_server.storage import get_object_store
@@ -244,3 +388,39 @@ def delete_upload(config: Mapping[str, Any] | None) -> None:
         get_object_store().delete(uri)
     except Exception:  # noqa: BLE001
         pass
+
+
+def upload_is_shared(
+    db: Any,
+    uri: str | None,
+    *,
+    exclude_data_source_ids: Iterable[str] = (),
+    exclude_workspace_ids: Iterable[str] = (),
+) -> bool:
+    """Does another upload-kind DataSource row name the same object?
+
+    An upload belongs to the one row its upload route created. A second row
+    naming the same ``<uuid>.<ext>`` can only be a forgery from before the
+    location checks (DC-5), and deleting through it would destroy the
+    owner's file, so the object is kept whenever any other row names it.
+    """
+    name = upload_object_name(uri)
+    if name is None:
+        return False
+    from sqlalchemy import select
+
+    from pycaret_server.db import DataSource
+
+    skip_ids = set(exclude_data_source_ids)
+    skip_ws = set(exclude_workspace_ids)
+    rows = db.execute(
+        select(DataSource.id, DataSource.workspace_id, DataSource.config).where(
+            DataSource.kind.in_(UPLOAD_KINDS)
+        )
+    )
+    for ds_id, ws_id, cfg in rows:
+        if ds_id in skip_ids or ws_id in skip_ws:
+            continue
+        if upload_object_name(upload_uri(cfg)) == name:
+            return True
+    return False

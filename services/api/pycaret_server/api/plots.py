@@ -208,7 +208,11 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
     data_source_id = snap.get("data_source_id")
     if data_source_id:
         ds = db.get(DataSource, data_source_id)
-        if ds is not None:
+        # Only upload kinds carry a file: reading ``config.path`` of any other
+        # kind let a connector config name a server file (audit DC-1).
+        from pycaret_server.datasources.uploads import UPLOAD_KINDS
+
+        if ds is not None and ds.kind in UPLOAD_KINDS:
             from pycaret_server.datasources.uploads import read_upload_bytes, upload_uri
 
             cfg = ds.config or {}

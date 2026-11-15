@@ -14,7 +14,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from pycaret_server.datasources import snowflake_driver
+from pycaret_server.datasources import snowflake_driver, sql_guard
 from pycaret_server.datasources.base import DatasourceDriverError
 from pycaret_server.datasources.snowflake_driver import (
     SnowflakeDriver,
@@ -52,7 +52,7 @@ class _FakeCursor:
         self._fetchall_result: list = []
         self._fetchone_result: tuple | None = None
 
-    def execute(self, sql: str):
+    def execute(self, sql: str, **_kw):
         self._conn.executed.append(sql)
         self._last_sql = sql
         if sql.strip().upper().startswith("SHOW TABLES"):
@@ -109,7 +109,13 @@ def test_read_full_executes_resolved_query(fake_conn):
     driver = SnowflakeDriver()
     df = driver.read_full(config={"table": "orders", "schema": "public"}, secret_value="pw")
     assert list(df.columns) == ["id", "name"]
-    assert fake_conn.executed == ['SELECT * FROM "public"."orders"']
+    # Table mode runs under the session guards and the row cap (audit DC-8).
+    guards = list(sql_guard.session_guard_statements("snowflake"))
+    cap = sql_guard.max_rows()
+    assert fake_conn.executed == [
+        *guards,
+        sql_guard.limited_select("snowflake", 'SELECT * FROM "public"."orders"', cap + 1),
+    ]
     assert fake_conn.closed
 
 

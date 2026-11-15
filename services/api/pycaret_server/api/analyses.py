@@ -98,14 +98,12 @@ def _resolve_df(
     else:
         _require_access(user, db, ds.workspace_id)
     driver = get_driver(ds.kind)
-    from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
+    from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
     from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
 
+    config, secret_value = resolve_datasource_read(db, ds)
     try:
-        return driver.read_full(
-            config=dict(ds.config or {}),
-            secret_value=resolve_datasource_secret(db, ds),
-        )
+        return driver.read_full(config=config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001

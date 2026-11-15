@@ -272,13 +272,11 @@ def _handle_batch_predict(job: Job, session) -> None:
 
     # Read the input data. Resolve secrets via the back-linked
     # Connection (if any) so credentialed sources work in the worker.
-    from pycaret_server.api.connections import resolve_datasource_secret
+    from pycaret_server.api.connections import resolve_datasource_read
 
     driver = get_driver(ds.kind)
-    df = driver.read_full(
-        config=dict(ds.config or {}),
-        secret_value=resolve_datasource_secret(session, ds),
-    )
+    read_config, secret_value = resolve_datasource_read(session, ds)
+    df = driver.read_full(config=read_config, secret_value=secret_value)
     if df is None or getattr(df, "empty", False):
         raise ValueError("input data source returned no rows")
 
@@ -356,14 +354,11 @@ def _handle_dataset_refresh(job: Job, session) -> None:
     ds = session.get(DataSource, ds_id)
     if ds is None:
         raise ValueError(f"data source {ds_id} not found")
-    from pycaret_server.api.connections import resolve_datasource_secret
+    from pycaret_server.api.connections import resolve_datasource_read
 
     driver = get_driver(ds.kind)
-    schema = driver.introspect(
-        config=dict(ds.config or {}),
-        secret_value=resolve_datasource_secret(session, ds),
-        sample_rows=20,
-    )
+    read_config, secret_value = resolve_datasource_read(session, ds)
+    schema = driver.introspect(config=read_config, secret_value=secret_value, sample_rows=20)
     prior = session.scalar(
         select(Dataset)
         .where(Dataset.data_source_id == ds_id)
