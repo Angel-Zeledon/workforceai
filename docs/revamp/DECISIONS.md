@@ -4,6 +4,17 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-13 · Optional `boosting` extra: XGBoost, LightGBM, CatBoost
+
+- **Decision:** `packages/engine/pyproject.toml` adds the `boosting` extra (`xgboost>=2.0`, `lightgbm>=4.0`, `catboost>=1.2`) and includes it in `full`. It is part of the `--all-extras` syncs in CI and in the dev environment. Platform markers limit it to platforms with wheels (Linux x86_64/aarch64, Windows x64, macOS; XGBoost also Windows ARM64), so `uv sync --all-extras` cannot fail on a platform without wheels. XGBoost is installed CPU-only, like torch in `deep-torch`: the extra requires `xgboost-cpu` (same `xgboost` module, no `nvidia-nccl-cu*`) on Linux and Windows, and plain `xgboost` only on macOS, where `xgboost-cpu` has no wheel. The lock adds `xgboost-cpu`, `xgboost`, `lightgbm`, `catboost` and `graphviz` and moves nothing else. (Owner decision.)
+- **Why:** no install option included these libraries, so the engine's boosting containers never activated. `test_list_models_classification_is_populated` and `test_api_introspection_surface` failed, and the models were missing from the Studio catalogue.
+- **Alternatives considered:**
+  - Core dependencies (rejected: large wheels, and the engine keeps heavy libraries optional).
+  - Leave the extra out of `--all-extras` in CI (rejected: the tests above need it).
+- **Cost:** CPU-only XGBoost avoids the `nvidia-nccl-cu*` download (hundreds of MB) that the `xgboost` wheel pulls on Linux; GPU users install `xgboost` themselves. Without the extra the models stay absent from the catalogue and nothing in `import pycaret` changes.
+
+---
+
 ## 2026-11-13 (recorded; decided 2026-11-11, commit `7686eaf8`) · Self-hosted Geist fonts on the public site (`apps/site`)
 
 - **Decision:** `apps/site` adds `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` (`^5.3.0`, locked at 5.3.0). Both are OFL-licensed font files distributed through npm, imported in `app/layout.tsx`. The Google Fonts links for Inter and JetBrains Mono are removed, and Tailwind's `fontFamily` becomes Geist Variable / Geist Mono Variable. `apps/web` already uses the same packages (ADR 2026-11-11 · Self-hosted Geist fonts and lucide-react icons), so the site and the app share one font source. (Studio v2, Task 10.)

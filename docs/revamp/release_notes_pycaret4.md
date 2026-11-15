@@ -52,6 +52,10 @@ Branch `feat/studio-v2`. Built across 2026-11-11 to 2026-11-13 as Tasks 1–44, 
 
 ### Added
 
+#### Packaging
+
+- `ADDED` — **Optional `boosting` extra (XGBoost, LightGBM, CatBoost).** `pycaret[boosting]` installs the three libraries so the engine's existing containers activate and the models appear in the catalogue and the Studio Algorithms step. Part of `full` and of the CI `--all-extras` syncs; platform markers keep it installable everywhere. See DECISIONS.md.
+
 #### Pipeline Studio
 
 - `ADDED` — **Engine model catalogue with every hyperparameter, derived from the registries (T1).** `pycaret/api/catalogue.py` builds `ModelCard`/`ParameterCard` objects from `get_all_model_containers()` for all five tasks (classification, regression, clustering, anomaly, time series) instead of hand-written literals; `pycaret/api/describe.py` now delegates to it. `describe_model` returns the full hyperparameter list (kind, default, min/max, choices, description, group); `list_models` leaves it empty for payload size.
