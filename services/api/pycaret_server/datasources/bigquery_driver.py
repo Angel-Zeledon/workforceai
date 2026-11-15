@@ -10,10 +10,12 @@ query → DataFrame path via ``QueryJob.to_dataframe()``.
 Auth: ``secret_value`` carries the **entire service-account JSON key**
 as one string (the ``Secret`` row's ``value_encrypted`` holds it
 Fernet-encrypted, same as every other secret in this platform — the raw
-key is never written to ``config``). If no Secret is linked, falls back
-to Application Default Credentials, which is the right behaviour when
-the server itself is already running on GCP infrastructure with a
-workload identity.
+key is never written to ``config``). The key's ``token_uri`` and
+``universe_domain`` must point at Google. Without a linked Secret the
+connection is refused, unless the operator enables Application Default
+Credentials (``PYCARET_BIGQUERY_ALLOW_ADC``, optionally limited to
+``PYCARET_BIGQUERY_ADC_PROJECTS``): ADC is the server's own identity, so
+it must never be reachable by any member by default.
 
 ``_client()`` is factored out as its own function (rather than inlined
 in each method) specifically so tests can monkeypatch it directly with a
@@ -38,13 +40,58 @@ from pycaret_server.datasources.base import (
 from pycaret_server.datasources.sql_guard import resolve_user_query
 
 
-def _client(config: dict[str, Any], secret_value: str | None) -> Any:
-    from google.cloud import bigquery
+class BigQueryCredentialError(DatasourceDriverError):
+    """The BigQuery credentials are refused; the message is client-safe."""
 
+
+# Google's OAuth token endpoint. Keys from before 2019 carry the older
+# addresses; they point at the same service and are rewritten to this one.
+_GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
+_LEGACY_GOOGLE_TOKEN_URIS = frozenset(
+    {
+        _GOOGLE_TOKEN_URI,
+        "https://accounts.google.com/o/oauth2/token",
+        "https://www.googleapis.com/oauth2/v4/token",
+    }
+)
+
+
+def _checked_key_info(info: Any) -> dict[str, Any]:
+    """The service-account key with every endpoint google-auth dials pinned to Google.
+
+    ``token_uri`` is where the signed JWT is posted, and ``universe_domain``
+    picks the API host (``bigquery.<universe>``). Both come from the
+    uploaded key, so a crafted key would make the server call any address,
+    including internal ones (SSRF, DC-3).
+    """
+    if not isinstance(info, dict):
+        raise BigQueryCredentialError(
+            "The BigQuery secret must be a service-account key (a JSON object)."
+        )
+    token_uri = str(info.get("token_uri") or "").strip()
+    if token_uri not in _LEGACY_GOOGLE_TOKEN_URIS:
+        raise BigQueryCredentialError(
+            f"The service-account key's token_uri must be {_GOOGLE_TOKEN_URI}."
+        )
+    universe = info.get("universe_domain")
+    if universe not in (None, "", "googleapis.com"):
+        raise BigQueryCredentialError(
+            "The service-account key's universe_domain must be googleapis.com."
+        )
+    return {**info, "token_uri": _GOOGLE_TOKEN_URI}
+
+
+def _adc_projects() -> tuple[bool, set[str]]:
+    from pycaret_server.config import get_settings
+
+    s = get_settings()
+    projects = {p.strip() for p in (s.bigquery_adc_projects or "").split(",") if p.strip()}
+    return bool(s.bigquery_allow_adc), projects
+
+
+def _client(config: dict[str, Any], secret_value: str | None) -> Any:
     project_id = config.get("project_id")
     if secret_value:
-        from google.oauth2 import service_account
-
         try:
             info = json.loads(secret_value)
         except json.JSONDecodeError as exc:
@@ -52,13 +99,33 @@ def _client(config: dict[str, Any], secret_value: str | None) -> Any:
                 "bigquery secret is not valid JSON — expected the full "
                 "service-account key file contents"
             ) from exc
+        info = _checked_key_info(info)
+        from google.cloud import bigquery
+        from google.oauth2 import service_account
+
         credentials = service_account.Credentials.from_service_account_info(info)
         return bigquery.Client(
             project=project_id or info.get("project_id"), credentials=credentials
         )
-    # No linked secret — fall back to Application Default Credentials
-    # (useful when pycaret-server itself runs on GCP with a workload
-    # identity already granted BigQuery access).
+    # No linked secret. Application Default Credentials would be this
+    # server's own Google identity: any member could read (and bill) what
+    # that identity can reach (DC-4). Only an operator can turn it on, and
+    # optionally limit it to named projects.
+    allow, projects = _adc_projects()
+    if not allow:
+        raise BigQueryCredentialError(
+            "BigQuery connections need a service-account key: link a secret holding the "
+            "key file. (The operator can allow the server's own Google credentials with "
+            "PYCARET_BIGQUERY_ALLOW_ADC.)"
+        )
+    if not project_id or (projects and str(project_id) not in projects):
+        raise BigQueryCredentialError(
+            "This BigQuery project cannot use the server's own Google credentials. "
+            "Link a service-account key, or ask the operator to add the project to "
+            "PYCARET_BIGQUERY_ADC_PROJECTS."
+        )
+    from google.cloud import bigquery
+
     return bigquery.Client(project=project_id)
 
 

@@ -375,7 +375,14 @@ def test_client_uses_service_account_json_from_secret(monkeypatch):
     )
     monkeypatch.setattr(bigquery, "Client", _FakeBigQueryClient)
 
-    key_json = json.dumps({"project_id": "from-key", "client_email": "x@y.iam"})
+    # A real key always carries token_uri; it must be Google's (DC-3).
+    key_json = json.dumps(
+        {
+            "project_id": "from-key",
+            "client_email": "x@y.iam",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }
+    )
     bigquery_driver._client({"project_id": "proj"}, key_json)
 
     assert captured["info"]["client_email"] == "x@y.iam"

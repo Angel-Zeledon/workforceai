@@ -1,7 +1,8 @@
 """Generic HTTP(S) JSON API datasource driver.
 
 Backs ``Connection.kind == "http"`` (modeled since Phase 4, unimplemented
-until now). Configurable GET (or any method) against a JSON API; the
+until now). GET (or another verb the operator allows through
+``PYCARET_HTTP_CONNECTOR_METHODS``) against a JSON API; the
 response body is parsed into a DataFrame via a "records path" — a
 minimal dot-separated JSONPath — that finds the array of record objects
 inside an arbitrary response envelope (e.g. ``{"data": {"items": [...]}}``
@@ -54,14 +55,65 @@ from pycaret_server.datasources.base import (
     SchemaDescription,
 )
 
+# Headers a connector may not set: hop-by-hop / framing headers (request
+# smuggling, proxy credentials) and the ones cloud metadata services require
+# as proof that a request is not forged (SSRF, DC-3).
+_FORBIDDEN_HEADERS = frozenset(
+    {
+        "host",
+        "connection",
+        "keep-alive",
+        "transfer-encoding",
+        "te",
+        "trailer",
+        "upgrade",
+        "content-length",
+        "expect",
+        "proxy-authorization",
+        "proxy-authenticate",
+        "proxy-connection",
+        "metadata",
+        "metadata-flavor",
+        "x-google-metadata-request",
+        "x-aws-ec2-metadata-token",
+        "x-aws-ec2-metadata-token-ttl-seconds",
+        "x-identity-header",
+    }
+)
+
+
+def _checked_header_name(name: Any) -> str:
+    text = str(name).strip()
+    if text.lower() in _FORBIDDEN_HEADERS or text.lower().startswith("proxy-"):
+        raise DatasourceDriverError(f"The HTTP header {text[:100]!r} cannot be set on a connector.")
+    return text
+
 
 def _build_headers(config: dict[str, Any], secret_value: str | None) -> dict[str, str]:
-    headers = dict(config.get("headers") or {})
+    headers = {_checked_header_name(k): v for k, v in dict(config.get("headers") or {}).items()}
     if secret_value:
-        header_name = str(config.get("auth_header") or "Authorization")
+        header_name = _checked_header_name(config.get("auth_header") or "Authorization")
         scheme = config.get("auth_scheme")
         headers[header_name] = f"{scheme} {secret_value}" if scheme else secret_value
     return headers
+
+
+def _allowed_methods() -> set[str]:
+    from pycaret_server.config import get_settings
+
+    raw = get_settings().http_connector_methods or "GET"
+    return {m.strip().upper() for m in raw.split(",") if m.strip()} or {"GET"}
+
+
+def _checked_method(config: dict[str, Any]) -> str:
+    method = str(config.get("method") or "GET").strip().upper()
+    allowed = _allowed_methods()
+    if method not in allowed:
+        raise DatasourceDriverError(
+            f"The HTTP method {method[:20]!r} is not allowed for connectors (allowed: "
+            f"{', '.join(sorted(allowed))}; the operator sets PYCARET_HTTP_CONNECTOR_METHODS)."
+        )
+    return method
 
 
 def _extract_records(data: Any, path: str | None) -> list[Any]:
@@ -136,9 +188,11 @@ class HttpApiDriver(DatasourceDriver):
     kind = "http"
 
     def _client(self, config: dict[str, Any]) -> Any:
-        import httpx
+        # Egress-guarded: every connect re-resolves the host, refuses private /
+        # metadata addresses and dials the validated IP (DC-3).
+        from pycaret_server.security.egress import guarded_http_client
 
-        return httpx.Client(timeout=config.get("timeout", 30), follow_redirects=False)
+        return guarded_http_client(timeout=config.get("timeout", 30), follow_redirects=False)
 
     def _request(
         self,
@@ -150,10 +204,15 @@ class HttpApiDriver(DatasourceDriver):
         origin: tuple[str, str, int | None],
     ) -> Any:
         """Send one request, following redirects only within ``origin``."""
-        method = str(config.get("method") or "GET").upper()
+        from pycaret_server.security.egress import check_url
+
+        method = _checked_method(config)
         headers = _build_headers(config, secret_value)
         cur_url, cur_params = url, params or None
         for _hop in range(MAX_REDIRECTS + 1):
+            # Scheme and literal-address check on every hop; the transport
+            # re-checks the resolved address when it connects.
+            check_url(cur_url, resolve_host=False)
             resp = client.request(method, cur_url, headers=headers, params=cur_params)
             if resp.status_code not in (301, 302, 303, 307, 308):
                 resp.raise_for_status()

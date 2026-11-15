@@ -127,6 +127,9 @@ _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_SERVER_WRITTEN = re.compile(r"^(?:EgressBlockedError|BigQueryCredentialError): (.+)$", re.S)
+
+
 def safe_driver_error(exc: BaseException | str, action: str) -> str:
     """Client-safe message for a driver failure; the detail is logged.
 
@@ -138,6 +141,11 @@ def safe_driver_error(exc: BaseException | str, action: str) -> str:
         return str(exc)
     raw = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
     _log.warning("connection %s failed: %s", action, raw)
+    # Egress-policy and BigQuery-credential refusals are written by this
+    # server and tell the operator which setting to change.
+    safe = _SERVER_WRITTEN.match(raw)
+    if safe:
+        return safe.group(1)
     for pattern, message in _ERROR_PATTERNS:
         if pattern.search(raw):
             return message
