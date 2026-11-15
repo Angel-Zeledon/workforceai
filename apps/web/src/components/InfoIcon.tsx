@@ -46,13 +46,16 @@ export function InfoIcon({
   const [open, setOpen] = useState(false);
 
   return (
+    // Hover is tracked on the wrapper so the pointer can move onto the tooltip
+    // without it disappearing (WCAG 1.4.13); a tap opens it on touch.
     <span
       className={['relative inline-flex items-center', className ?? ''].join(' ')}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
     >
       <button
         type="button"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onClick={() => setOpen(true)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
@@ -60,7 +63,7 @@ export function InfoIcon({
         }}
         aria-label={label}
         aria-describedby={open ? id : undefined}
-        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[10px] leading-none text-ink-500 hover:text-ink-700 dark:hover:text-ink-300 border border-ink-300 dark:border-ink-700 hover:border-ink-500 dark:hover:border-ink-500 transition-colors cursor-help bg-transparent"
+        className="relative inline-flex before:absolute before:-inset-[5px] before:content-[''] h-3.5 w-3.5 items-center justify-center rounded-full text-[10px] leading-none text-ink-500 dark:text-ink-400 hover:text-ink-700 dark:hover:text-ink-300 border border-ink-500 dark:border-ink-400 hover:border-ink-700 dark:hover:border-ink-300 transition-colors cursor-help bg-transparent"
       >
         {/* Decorative glyph, not copy. */}
         <span aria-hidden data-i18n-ignore>
@@ -71,7 +74,7 @@ export function InfoIcon({
         <span
           id={id}
           role="tooltip"
-          className={`absolute left-1/2 -translate-x-1/2 z-50 ${SIDE_STYLE[side]} pointer-events-none`}
+          className={`absolute left-1/2 -translate-x-1/2 z-50 ${SIDE_STYLE[side]}`}
         >
           <span className="block w-max max-w-[280px] rounded-md bg-ink-900 dark:bg-white text-white dark:text-ink-900 text-xs leading-snug px-2.5 py-1.5 shadow-lg whitespace-normal">
             {children}
