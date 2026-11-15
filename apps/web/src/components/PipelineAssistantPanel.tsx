@@ -78,7 +78,7 @@ const MARK: Record<
     iconCls: 'text-danger-600 dark:text-danger-500',
     rowCls: 'bg-danger-50 dark:bg-danger-500/10',
   },
-  kept: { icon: Equal, label: 'assistant.diffKept', iconCls: 'text-ink-400', rowCls: '' },
+  kept: { icon: Equal, label: 'assistant.diffKept', iconCls: 'text-ink-500 dark:text-ink-400', rowCls: '' },
 };
 
 export function PipelineAssistantPanel({
@@ -154,9 +154,9 @@ export function PipelineAssistantPanel({
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
       >
         {open ? (
-          <ChevronDown className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+          <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
         ) : (
-          <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
         )}
         <Sparkles className="h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" aria-hidden />
         <span>{t('assistant.title')}</span>
@@ -181,7 +181,7 @@ export function PipelineAssistantPanel({
     <Card header={header} className={className}>
       <div data-testid="pipeline-assistant" id={bodyId} hidden={!open} className="space-y-3">
         {suggest.isPending ? (
-          <p className="text-sm text-ink-500">
+          <p className="text-sm text-ink-500 dark:text-ink-400">
             {t('assistant.asking', { model: s.model_name })}
           </p>
         ) : suggest.error ? (
@@ -192,7 +192,7 @@ export function PipelineAssistantPanel({
             </Button>
           </div>
         ) : !consultation ? (
-          <p className="text-sm text-ink-500">
+          <p className="text-sm text-ink-500 dark:text-ink-400">
             {t('assistant.intro')}
           </p>
         ) : consultation.error ? (
@@ -226,14 +226,14 @@ export function PipelineAssistantPanel({
             )}
 
             {empty ? (
-              <p className="text-sm text-ink-500">
+              <p className="text-sm text-ink-500 dark:text-ink-400">
                 {t('assistant.noUsable')}
               </p>
             ) : (
               <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
                 <DiffSection title={t('assistant.steps')}>
                   {stepRows.length === 0 ? (
-                    <p className="text-[11px] italic text-ink-500">{t('assistant.noSteps')}</p>
+                    <p className="text-[11px] italic text-ink-500 dark:text-ink-400">{t('assistant.noSteps')}</p>
                   ) : (
                     stepRows.map((r, i) => (
                       <DiffLine key={`${r.kind}-${r.item.id}-${i}`} kind={r.kind}>
@@ -241,12 +241,12 @@ export function PipelineAssistantPanel({
                           {catalogById.get(r.item.type)?.name ?? r.item.type}
                         </span>
                         {r.item.columns.length > 0 && (
-                          <span className="ml-1.5 font-mono text-[10px] text-ink-500">
+                          <span className="ml-1.5 font-mono text-[10px] text-ink-500 dark:text-ink-400">
                             {r.item.columns.join(', ')}
                           </span>
                         )}
                         {Object.keys(r.item.params).length > 0 && (
-                          <span className="ml-1.5 font-mono text-[10px] text-ink-400">
+                          <span className="ml-1.5 font-mono text-[10px] text-ink-500 dark:text-ink-400">
                             {Object.entries(r.item.params)
                               .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
                               .join(' ')}
@@ -258,7 +258,7 @@ export function PipelineAssistantPanel({
                 </DiffSection>
                 <DiffSection title={t('assistant.algorithms')}>
                   {suggestion.algorithms.length === 0 ? (
-                    <p className="text-[11px] italic text-ink-500">
+                    <p className="text-[11px] italic text-ink-500 dark:text-ink-400">
                       {t('assistant.noAlgorithms')}
                     </p>
                   ) : (
@@ -267,7 +267,7 @@ export function PipelineAssistantPanel({
                         <span className="font-medium">
                           {models.find((m) => m.id === r.item)?.name ?? r.item}
                         </span>
-                        <span className="ml-1.5 font-mono text-[10px] text-ink-400">{r.item}</span>
+                        <span className="ml-1.5 font-mono text-[10px] text-ink-500 dark:text-ink-400">{r.item}</span>
                       </DiffLine>
                     ))
                   )}
@@ -276,7 +276,7 @@ export function PipelineAssistantPanel({
             )}
 
             {decision ? (
-              <p role="status" className="text-xs text-ink-500">
+              <p role="status" className="text-xs text-ink-500 dark:text-ink-400">
                 {decision === 'accepted'
                   ? t('assistant.applied')
                   : t('assistant.rejected')}
@@ -303,9 +303,9 @@ export function PipelineAssistantPanel({
                     {t('assistant.reject')}
                   </Button>
                   {!changed && (
-                    <span className="text-[11px] text-ink-500">{t('assistant.matchesCurrent')}</span>
+                    <span className="text-[11px] text-ink-500 dark:text-ink-400">{t('assistant.matchesCurrent')}</span>
                   )}
-                  <span className="ml-auto font-mono text-[10px] text-ink-400">
+                  <span className="ml-auto font-mono text-[10px] text-ink-500 dark:text-ink-400">
                     {consultation.model_name}
                   </span>
                 </div>
@@ -321,7 +321,7 @@ export function PipelineAssistantPanel({
 function DiffSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
         {title}
       </p>
       <ul className="space-y-0.5">{children}</ul>

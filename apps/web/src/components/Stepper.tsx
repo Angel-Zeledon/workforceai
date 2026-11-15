@@ -40,13 +40,14 @@ export function Stepper({ current, resultsHref }: StepperProps) {
               {done ? <Check className="h-[11px] w-[11px]" strokeWidth={3} aria-hidden /> : i + 1}
             </span>
             {t(s.label)}
+            {done && <span className="sr-only"> {t('stepper.completed')}</span>}
           </>
         );
         const textCls = on
           ? 'font-medium text-ink-900 dark:text-ink-50'
           : done
             ? 'text-ink-600 dark:text-ink-300'
-            : 'text-ink-400';
+            : 'text-ink-500 dark:text-ink-400';
         return (
           <li key={s.id} className="flex items-center gap-1.5">
             {i > 0 && <span aria-hidden className="h-px w-7 bg-ink-200 dark:bg-ink-700" />}

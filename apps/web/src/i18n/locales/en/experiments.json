@@ -122,7 +122,8 @@
     "data": "Data",
     "transforms": "Transforms",
     "algorithms": "Algorithms",
-    "results": "Results"
+    "results": "Results",
+    "completed": "(completed)"
   },
   "trialsCard": {
     "title": "Trials",
@@ -335,7 +336,9 @@
       "trainRows_one": "· {{rows}} row",
       "trainRows_other": "· {{rows}} rows",
       "testRows_one": "{{rows}} row ·",
-      "testRows_other": "{{rows}} rows ·"
+      "testRows_other": "{{rows}} rows ·",
+      "sliderAria": "Training share",
+      "sliderValue": "Train {{train}}, test {{test}}"
     },
     "preprocessing": {
       "title": "Preprocessing",
@@ -353,6 +356,8 @@
       "title": "Cross-validation & runtime",
       "hint": "How the engine validates each model and what to pin for reproducibility.",
       "folds": "Folds",
+      "foldsDecreaseAria": "Fewer folds",
+      "foldsIncreaseAria": "More folds",
       "foldStrategy": "Fold strategy",
       "seed": "Random seed (optional)",
       "seedPlaceholder": "random",

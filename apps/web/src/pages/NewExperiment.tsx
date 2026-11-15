@@ -16,7 +16,7 @@
  * experimentsApi.create AND runsApi.submit, then routes to /runs/:id.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -137,6 +137,7 @@ function isKnownTask(task: string | null | undefined): task is TaskType {
 // ─── Main page ────────────────────────────────────────────────────
 
 export function NewExperiment() {
+  const templateSelectId = useId();
   const { wsId = '', projectId = '' } = useParams<{
     wsId: string;
     projectId: string;
@@ -293,7 +294,7 @@ export function NewExperiment() {
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <header className="space-y-2">
         <BackButton />
-        <nav className="text-xs text-ink-500">
+        <nav className="text-xs text-ink-500 dark:text-ink-400">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
             {t('items.workspaces', { ns: 'nav' })}
           </Link>
@@ -317,7 +318,7 @@ export function NewExperiment() {
         <div className="flex items-start justify-between gap-6">
           <div>
             <h1 className="h-page">{t('newExperiment.title')}</h1>
-            <p className="mt-2 text-sm text-ink-500 max-w-2xl">
+            <p className="mt-2 text-sm text-ink-500 dark:text-ink-400 max-w-2xl">
               {t('newExperiment.subtitle')}
             </p>
           </div>
@@ -337,10 +338,14 @@ export function NewExperiment() {
       {templates.data && templates.data.items.length > 0 && (
         <section className="card">
           <div className="flex items-center gap-3">
-            <span className="text-xs uppercase tracking-wider text-ink-500">
+            <label
+              htmlFor={templateSelectId}
+              className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400"
+            >
               {t('newExperiment.templateLabel')}
-            </span>
+            </label>
             <select
+              id={templateSelectId}
               className="input flex-1 max-w-md"
               defaultValue=""
               onChange={(e) => {
@@ -438,18 +443,18 @@ export function NewExperiment() {
         description={t('newExperiment.data.description')}
       >
         {dataSources.isLoading && (
-          <div className="text-sm text-ink-500">{t('newExperiment.data.loading')}</div>
+          <div className="text-sm text-ink-500 dark:text-ink-400">{t('newExperiment.data.loading')}</div>
         )}
 
         {csvs.length === 0 && !dataSources.isLoading && (
           <div className="rounded-xl bg-ink-50 dark:bg-ink-950 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-10 text-center">
-            <div className="mx-auto h-10 w-10 rounded-lg bg-white dark:bg-ink-900 text-ink-500 flex items-center justify-center mb-3 border border-ink-200 dark:border-ink-800">
+            <div className="mx-auto h-10 w-10 rounded-lg bg-white dark:bg-ink-900 text-ink-500 dark:text-ink-400 flex items-center justify-center mb-3 border border-ink-200 dark:border-ink-800">
               <DataIcon />
             </div>
             <p className="text-sm font-medium text-ink-900 dark:text-ink-50">
               {t('newExperiment.data.emptyTitle')}
             </p>
-            <p className="text-xs text-ink-500 mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-1 max-w-sm mx-auto">
               {t('newExperiment.data.emptyBody')}
             </p>
             <Link
@@ -545,7 +550,7 @@ export function NewExperiment() {
         description={t('newExperiment.config.description')}
       >
         {schema.isLoading && (
-          <p className="text-sm text-ink-500">{t('newExperiment.config.loading')}</p>
+          <p className="text-sm text-ink-500 dark:text-ink-400">{t('newExperiment.config.loading')}</p>
         )}
         {schema.error && <p className="error">{errorMessage(schema.error)}</p>}
         {schema.data && (
@@ -669,11 +674,11 @@ function Section({
           <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
             {title}
           </h2>
-          <p className="text-sm text-ink-500 mt-0.5">{description}</p>
+          <p className="text-sm text-ink-500 dark:text-ink-400 mt-0.5">{description}</p>
         </div>
         {collapsible && (
           <span
-            className={`text-ink-500 mt-1 transition-transform ${open ? 'rotate-90' : ''}`}
+            className={`text-ink-500 dark:text-ink-400 mt-1 transition-transform ${open ? 'rotate-90' : ''}`}
           >
             <ChevronRightIcon />
           </span>
@@ -727,7 +732,7 @@ function TaskPill({
           <div className="text-sm font-semibold text-ink-900 dark:text-ink-50">
             {t(`newExperiment.tasks.${task.value}.label`)}
           </div>
-          <div className="text-xs text-ink-500 mt-0.5">
+          <div className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">
             {t(`newExperiment.tasks.${task.value}.description`)}
           </div>
         </div>
@@ -784,7 +789,7 @@ function DataSourceCard({
           <div className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
             {ds.name}
           </div>
-          <div className="text-xs text-ink-500 mt-0.5 tabular-nums">
+          <div className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 tabular-nums">
             {cfg.rows != null && (
               <>{t('newExperiment.data.rows', { count: cfg.rows, rows: formatInteger(cfg.rows) })} · </>
             )}
@@ -799,7 +804,7 @@ function DataSourceCard({
               to={`/workspaces/${wsId}/datasets/${ds.id}/profile`}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
-              className="text-[11px] text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 px-1.5 py-0.5 rounded hover:bg-ink-100 dark:hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+              className="text-[11px] text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 px-1.5 py-0.5 rounded hover:bg-ink-100 dark:hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
               title={t('newExperiment.data.exploreTitle')}
             >
               {t('newExperiment.data.explore')}

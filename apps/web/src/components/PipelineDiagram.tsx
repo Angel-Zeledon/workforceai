@@ -123,9 +123,9 @@ const CATEGORY_STYLE: Record<
   },
   passthrough: {
     ring: 'border-dashed border-ink-300 dark:border-ink-700',
-    chip: 'bg-ink-50 text-ink-500 dark:bg-ink-900 dark:text-ink-500',
+    chip: 'bg-ink-50 text-ink-500 dark:bg-ink-900 dark:text-ink-400',
     iconBg: 'bg-ink-100 dark:bg-ink-800',
-    iconFg: 'text-ink-500',
+    iconFg: 'text-ink-500 dark:text-ink-400',
     label: 'diagram.category.passthrough',
   },
   other: {
@@ -271,7 +271,7 @@ export function PipelineDiagram({ tree }: { tree: PipelineNode | null }) {
   const { t } = useTranslation('studio');
   if (!tree) {
     return (
-      <div className="card text-sm text-ink-500">
+      <div className="card text-sm text-ink-500 dark:text-ink-400">
         {t('diagram.unavailable')}
       </div>
     );
@@ -548,7 +548,7 @@ function BranchHeader({
   const hidden = columns.length - visible.length;
   return (
     <div className="rounded-md bg-ink-50 dark:bg-ink-950/40 px-3 py-2 border border-ink-200 dark:border-ink-800">
-      <div className="text-[11px] uppercase tracking-wide text-ink-500 font-medium">
+      <div className="text-[11px] uppercase tracking-wide text-ink-500 dark:text-ink-400 font-medium">
         {name}
       </div>
       <div className="mt-1 flex flex-wrap gap-1">
@@ -609,7 +609,7 @@ function FeatureUnionSplit({
       >
         {node.branches.map((b, idx) => (
           <div key={`${idx}-${b.name}`} className="space-y-2">
-            <div className="rounded-md bg-ink-50 dark:bg-ink-950/40 px-3 py-2 border border-ink-200 dark:border-ink-800 text-[11px] uppercase tracking-wide text-ink-500 font-medium">
+            <div className="rounded-md bg-ink-50 dark:bg-ink-950/40 px-3 py-2 border border-ink-200 dark:border-ink-800 text-[11px] uppercase tracking-wide text-ink-500 dark:text-ink-400 font-medium">
               {b.name}
             </div>
             <NodeRenderer node={b.transformer} depth={depth + 1} />
@@ -657,7 +657,7 @@ function LeafCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-[11px] text-ink-500 uppercase tracking-wide">
+            <span className="font-mono text-[11px] text-ink-500 dark:text-ink-400 uppercase tracking-wide">
               {node.name}
             </span>
             <span className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
@@ -668,13 +668,13 @@ function LeafCard({
             </span>
           </div>
           {node.module && (
-            <div className="text-[11px] text-ink-400 font-mono truncate">
+            <div className="text-[11px] text-ink-500 dark:text-ink-400 font-mono truncate">
               {shortModule(node.module)}
             </div>
           )}
         </div>
         {!isPassthrough && paramEntries.length > 0 && (
-          <div className="text-xs text-ink-500 flex-shrink-0 flex items-center gap-2">
+          <div className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0 flex items-center gap-2">
             <span>
               {t('diagram.params', { count: paramEntries.length })}
             </span>
@@ -724,7 +724,7 @@ function CompositeFrame({
     <div className="rounded-lg border border-dashed border-ink-300 dark:border-ink-700 bg-ink-50/50 dark:bg-ink-950/20 p-3">
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-ink-500">
+          <span className="text-[10px] uppercase tracking-wider font-semibold text-ink-500 dark:text-ink-400">
             {label}
           </span>
           <span className="font-mono text-xs text-ink-700 dark:text-ink-300">
@@ -732,7 +732,7 @@ function CompositeFrame({
           </span>
         </div>
         {sublabel && (
-          <span className="text-[11px] text-ink-500 font-mono">{sublabel}</span>
+          <span className="text-[11px] text-ink-500 dark:text-ink-400 font-mono">{sublabel}</span>
         )}
       </div>
       {children}
