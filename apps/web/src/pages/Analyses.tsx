@@ -18,6 +18,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ChevronRight } from 'lucide-react';
 import {
   analysesApi,
   dataSourcesApi,
@@ -169,6 +170,7 @@ function AnalysisList({
         )}
         {list.data && list.data.length > 0 && (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -185,7 +187,18 @@ function AnalysisList({
                     className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40 cursor-pointer"
                     onClick={() => onOpen(a.id)}
                   >
-                    <td className="px-4 py-2 font-medium">{a.name}</td>
+                    <td className="px-4 py-2 font-medium">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpen(a.id);
+                        }}
+                        className="text-left text-ink-900 dark:text-ink-100 hover:underline focus-visible:underline"
+                      >
+                        {a.name}
+                      </button>
+                    </td>
                     <td className="px-4 py-2">
                       <span className="pill-neutral">{t(`analyses.kinds.${a.kind}`, { defaultValue: a.kind })}</span>
                     </td>
@@ -195,12 +208,13 @@ function AnalysisList({
                         : EMPTY_VALUE}
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <span className="text-ink-400">→</span>
+                      <ChevronRight size={16} className="inline text-ink-500 dark:text-ink-400" aria-hidden />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} className="mt-3" />
@@ -545,7 +559,7 @@ function AnalysisResultPane({
           </button>
           <h2 className="h-section mt-1">
             {analysis.data?.name ?? '…'}{' '}
-            <span className="text-ink-400 font-normal">
+            <span className="text-ink-500 dark:text-ink-400 font-normal">
               · {t(`analyses.kinds.${analysis.data?.kind ?? 'ttest'}`)}
             </span>
           </h2>
@@ -576,6 +590,7 @@ function AnalysisResultPane({
         </h3>
         {results.data && results.data.length > 0 && (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -615,6 +630,7 @@ function AnalysisResultPane({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

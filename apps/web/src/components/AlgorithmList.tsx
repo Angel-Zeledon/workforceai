@@ -42,7 +42,7 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
           title: tab.value !== task ? t('algorithms.list.otherTaskTitle', { task: taskName }) : undefined,
         }))}
       />
-      <label className="mb-1.5 flex items-center gap-2 rounded-[9px] border border-ink-200 px-2.5 py-[7px] text-[13px] text-ink-400 focus-within:border-accent-500 dark:border-ink-700">
+      <label className="mb-1.5 flex items-center gap-2 rounded-[9px] border border-ink-200 px-2.5 py-[7px] text-[13px] text-ink-500 dark:text-ink-400 focus-within:border-accent-500 dark:border-ink-700">
         <Search className="h-4 w-4 shrink-0" aria-hidden />
         <input
           type="search"
@@ -54,11 +54,11 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
         />
       </label>
       {groups.length === 0 && (
-        <p className="px-1 py-3 text-[13px] text-ink-500">{t('algorithms.list.noMatch')}</p>
+        <p className="px-1 py-3 text-[13px] text-ink-500 dark:text-ink-400">{t('algorithms.list.noMatch')}</p>
       )}
       {groups.map((g) => (
         <section key={g.family} aria-label={familyLabel(g.family)}>
-          <h3 className="mb-1 ml-1 mt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-400">
+          <h3 className="mb-1 ml-1 mt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-500 dark:text-ink-400">
             {familyLabel(g.family)}
           </h3>
           {g.models.map((m) => {

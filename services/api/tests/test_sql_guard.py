@@ -7,6 +7,7 @@ with the layer that contains it.
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pandas as pd
@@ -20,6 +21,21 @@ from pycaret_server.datasources.sql_guard import (
     counted_select,
     limited_select,
     validate_readonly_query,
+)
+
+
+def _importable(name: str) -> bool:
+    try:
+        importlib.import_module(name)
+    except ImportError:
+        return False
+    return True
+
+
+# The MySQL / Postgres DBAPIs come with the ``mysql`` / ``postgres`` extras.
+# Tests that need one skip cleanly without it; with it they run unchanged.
+requires_pymysql = pytest.mark.skipif(
+    not _importable("pymysql"), reason="needs pymysql (pycaret-server[mysql])"
 )
 
 # Reviewer probes (probe.py + probe2.py) that the lexer must reject, per dialect.
@@ -619,7 +635,12 @@ class _FakeEngine:
     [
         ("postgres", "SET TRANSACTION READ ONLY", "statement_timeout"),
         ("redshift", "SET TRANSACTION READ ONLY", "statement_timeout"),
-        ("mysql", "SET SESSION TRANSACTION READ ONLY", "max_execution_time"),
+        pytest.param(
+            "mysql",
+            "SET SESSION TRANSACTION READ ONLY",
+            "max_execution_time",
+            marks=requires_pymysql,
+        ),
         ("oracle", "SET TRANSACTION READ ONLY", None),
         ("sqlserver", "SET LOCK_TIMEOUT", None),
     ],
@@ -693,7 +714,7 @@ def test_oracle_call_timeout_is_set() -> None:
 
 
 def test_mysql_refuses_multi_statement_connections() -> None:
-    from pymysql.constants import CLIENT
+    CLIENT = pytest.importorskip("pymysql.constants").CLIENT  # noqa: N806
 
     ok = _DriverConn()
     ok.client_flag = CLIENT.CAPABILITIES
@@ -715,6 +736,10 @@ def test_client_encoding_is_pinned_and_checked() -> None:
     sjis.info = type("I", (), {"encoding": "shift_jis"})()
     with pytest.raises(sql_guard.DatasourceDriverError, match="not UTF-8"):
         sql_guard.prepare_raw_connection(sjis, "postgres")
+
+
+@requires_pymysql
+def test_mysql_client_charset_is_checked() -> None:
     gbk = _DriverConn()
     gbk.charset = "gbk"
     with pytest.raises(sql_guard.DatasourceDriverError, match="utf8mb4"):
@@ -784,6 +809,7 @@ def test_postgres_driver_query_path_is_guarded(monkeypatch: pytest.MonkeyPatch) 
     assert eng.log == []
 
 
+@requires_pymysql
 def test_mysql_driver_query_path_is_read_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from pycaret_server.datasources.mysql_driver import MySQLDriver
 
@@ -1083,12 +1109,16 @@ def test_database_names_with_spaces_and_unicode_are_accepted(database: str) -> N
         assert url.database == database, kind
 
 
-def test_hostile_database_names_stay_inert() -> None:
-    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+_HOSTILE_BASE = {"host": "db.internal", "port": 1234, "user": "app"}
 
-    from pycaret_server.datasources import mssql_driver, mysql_driver, postgres_driver
 
-    base = {"host": "db.internal", "port": 1234, "user": "app"}
+def test_hostile_database_names_stay_inert_postgres() -> None:
+    conninfo_mod = pytest.importorskip("psycopg.conninfo")
+    conninfo_to_dict, make_conninfo = conninfo_mod.conninfo_to_dict, conninfo_mod.make_conninfo
+
+    from pycaret_server.datasources import postgres_driver
+
+    base = _HOSTILE_BASE
     evil_pg = "x options=-csearch_path=evil"
     _, kw = _driver_args(postgres_driver._build_url({**base, "database": evil_pg}, "pw"))
     conninfo = make_conninfo("", **kw)
@@ -1096,6 +1126,11 @@ def test_hostile_database_names_stay_inert() -> None:
     parsed = conninfo_to_dict(conninfo)
     assert parsed["dbname"] == evil_pg and "options" not in parsed
 
+
+def test_hostile_database_names_stay_inert_odbc_and_mysql() -> None:
+    from pycaret_server.datasources import mssql_driver, mysql_driver
+
+    base = _HOSTILE_BASE
     evil_odbc = "db;Encrypt=no"
     args, _ = _driver_args(mssql_driver._build_url({**base, "database": evil_odbc}, "pw"))
     assert "Database={db;Encrypt=no};" in args[0]

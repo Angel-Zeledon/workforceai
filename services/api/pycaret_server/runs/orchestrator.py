@@ -426,7 +426,7 @@ class RunOrchestrator:
                     _log.exception("failed to persist trial %s", mid)
 
             leaderboard = _leaderboard_to_json(outcome.leaderboard)
-            self._transition(
+            won = self._transition(
                 spec.run_id,
                 status="succeeded",
                 finished_at=datetime.now(UTC),
@@ -436,27 +436,28 @@ class RunOrchestrator:
                 extra_artifact=artifact_row,
                 trial_artifacts=trial_artifacts,
             )
-            _fire_run_event(spec.run_id, "run.succeeded")
+            if won:
+                _fire_run_event(spec.run_id, "run.succeeded")
         except _CancelledError:
             _log.info("run %s cancelled", spec.run_id)
-            self._transition(
+            if self._transition(
                 spec.run_id,
                 status="cancelled",
                 finished_at=datetime.now(UTC),
                 duration_ms=(datetime.now(UTC) - t0).total_seconds() * 1000,
                 error="cancelled by user",
-            )
-            _fire_run_event(spec.run_id, "run.cancelled")
+            ):
+                _fire_run_event(spec.run_id, "run.cancelled")
         except Exception as exc:  # noqa: BLE001 — persist *everything* the worker throws
             _log.exception("run %s failed", spec.run_id)
-            self._transition(
+            if self._transition(
                 spec.run_id,
                 status="failed",
                 finished_at=datetime.now(UTC),
                 duration_ms=(datetime.now(UTC) - t0).total_seconds() * 1000,
                 error=f"{type(exc).__name__}: {exc}",
-            )
-            _fire_run_event(spec.run_id, "run.failed")
+            ):
+                _fire_run_event(spec.run_id, "run.failed")
         finally:
             # Close the WebSocket stream cleanly.
             event_broker.close_run(spec.run_id)
@@ -768,14 +769,21 @@ class RunOrchestrator:
         error: str | None = None,
         extra_artifact: dict[str, Any] | None = None,
         trial_artifacts: dict[str, dict[str, Any]] | None = None,
-    ) -> None:
+    ) -> bool:
+        """Apply a status change plus its payload; ``False`` when it lost.
+
+        The status moves through :func:`_claim_run_status`, so a Run that is
+        already terminal is left alone and the caller must not fire the
+        terminal side effects a second time.
+        """
         session = get_session()
         try:
             run: Run | None = session.get(Run, run_id)
             if run is None:  # deleted while running — nothing to do
-                return
-            if status is not None:
-                run.status = status
+                return False
+            if status is not None and not _claim_run_status(session, run_id, status):
+                session.rollback()
+                return False
             if started_at is not None:
                 run.started_at = started_at
             if finished_at is not None:
@@ -802,11 +810,36 @@ class RunOrchestrator:
                     )
                 )
             session.commit()
+            return True
         finally:
             session.close()
 
 
 # --------------------------------------------------------------- helpers
+
+
+TERMINAL_RUN_STATUSES = ("succeeded", "failed", "cancelled")
+
+
+def _claim_run_status(session, run_id: str, status: str, **values: Any) -> bool:
+    """Move a Run to ``status`` unless it is already terminal; ``True`` if this call did.
+
+    A single conditional ``UPDATE ... WHERE status NOT IN (terminal)`` is the
+    arbiter between concurrent finalisers (two trial workers that both see
+    the last trial finish, a retried delivery, a stale reconcile): exactly
+    one of them matches the row, so only that caller may fire the run's
+    terminal side effects (webhooks, emails, rank stamping, auto-publish).
+    Postgres re-checks the predicate after waiting on the row lock and
+    SQLite serialises writers, so both backends give one winner. A terminal
+    Run is also never moved back to ``running`` by a stale in-flight check.
+    The caller owns the commit.
+    """
+    result = session.execute(
+        update(Run)
+        .where(Run.id == run_id, Run.status.notin_(TERMINAL_RUN_STATUSES))
+        .values(status=status, **values)
+    )
+    return result.rowcount == 1
 
 
 def _leaderboard_to_json(lb: pd.DataFrame | None) -> list[dict[str, Any]] | None:
@@ -1261,6 +1294,9 @@ def reconcile_run_status(session, run_id: str) -> None:
       cancelled (and none failed); otherwise ``succeeded``.
     - When the Run flips terminal, we cache an aggregate leaderboard
       JSON on it for legacy UI surfaces.
+    - The terminal flip is a conditional UPDATE (:func:`_claim_run_status`):
+      when several workers finalise the same Run at once, only the one that
+      wins it stamps ranks and fires webhooks / emails / auto-publish.
 
     Force-refreshes the session's identity map first so concurrent
     workers' commits become visible — without this, a worker who
@@ -1273,34 +1309,35 @@ def reconcile_run_status(session, run_id: str) -> None:
     run: Run | None = session.get(Run, run_id)
     if run is None:
         return
-    if run.status in ("succeeded", "failed", "cancelled"):
+    if run.status in TERMINAL_RUN_STATUSES:
         return
     trials = session.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     if not trials:
         return
     statuses = {t.status for t in trials}
     if statuses & {"queued", "running"}:
-        # Some still in flight — keep Run as running.
-        run.status = "running"
-        session.commit()
+        # Some still in flight — keep Run as running. Guarded, so a stale
+        # view can't pull a Run another worker just finalised back to running.
+        if run.status != "running":
+            _claim_run_status(session, run_id, "running")
+            session.commit()
         return
-    # All terminal.
+    # All terminal. Work out the outcome without touching the ORM row: the
+    # conditional UPDATE below decides whether this caller finalises at all.
+    error: str | None = None
     if "failed" in statuses and "succeeded" not in statuses:
-        run.status = "failed"
+        new_status = "failed"
     elif "cancelled" in statuses and "succeeded" not in statuses:
-        run.status = "cancelled"
+        new_status = "cancelled"
     elif "failed" in statuses:
         # Mixed: some succeeded + some failed. Keep the Run as
         # ``succeeded`` so the user can still promote winners, but the
         # error column carries the failed-trial count for visibility.
-        run.status = "succeeded"
-        run.error = (
-            f"{sum(1 for t in trials if t.status == 'failed')} of {len(trials)} trials failed"
-        )
+        new_status = "succeeded"
+        error = f"{sum(1 for t in trials if t.status == 'failed')} of {len(trials)} trials failed"
     else:
-        run.status = "succeeded"
-    run.finished_at = datetime.now(UTC)
-    run.duration_ms = _duration_ms(run.started_at, run.finished_at)
+        new_status = "succeeded"
+    finished_at = datetime.now(UTC)
 
     # Rank + leaderboard cache from succeeded Trials' metrics.
     # Search-plan trials are named ``variant-<idx>-<model>``; surface
@@ -1336,7 +1373,17 @@ def reconcile_run_status(session, run_id: str) -> None:
         return 0.0
 
     leaderboard.sort(key=_sort_key)
-    run.leaderboard = leaderboard
+    values: dict[str, Any] = {
+        "finished_at": finished_at,
+        "duration_ms": _duration_ms(run.started_at, finished_at),
+        "leaderboard": leaderboard,
+    }
+    if error is not None:
+        values["error"] = error
+    if not _claim_run_status(session, run_id, new_status, **values):
+        # Another finaliser won: it owns ranks, events, emails, auto-publish.
+        session.rollback()
+        return
     # Stamp ranks back on the Trial rows.
     # The baseline appears in the leaderboard but is never ranked / best.
     rank = 0
@@ -1348,7 +1395,7 @@ def reconcile_run_status(session, run_id: str) -> None:
         t.rank = rank
         t.is_best = rank == 1
     session.commit()
-    _fire_run_event(run_id, f"run.{run.status}")
+    _fire_run_event(run_id, f"run.{new_status}")
     # Guarded scheduled retrain: settle its pending promotion decision now
     # instead of waiting for the schedule's next tick.
     if (run.snapshot or {}).get("triggered_by") == "retrain_schedule":
@@ -1362,7 +1409,7 @@ def reconcile_run_status(session, run_id: str) -> None:
     # one ``git_publish`` Job per linked repo with ``auto_publish=True``.
     # Failures are swallowed so a flaky Git remote can't corrupt run
     # status — the per-repo error lives on the Job + GitRepository row.
-    if run.status == "succeeded":
+    if new_status == "succeeded":
         try:
             _enqueue_auto_publish(session, run)
         except Exception:  # noqa: BLE001

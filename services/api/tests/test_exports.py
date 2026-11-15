@@ -438,6 +438,10 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
 
     import nbformat
 
+    # ``NoSuchKernel`` lives in jupyter_client (an nbclient dependency), not
+    # in ``nbclient.exceptions``.
+    from jupyter_client.kernelspec import NoSuchKernel
+
     tokens = _bootstrap(client)
     headers = _headers(tokens)
     run_id, trial_id = _create_fitted_trial(client, headers)
@@ -459,12 +463,15 @@ def test_export_notebook_executes(client: TestClient, tmp_path) -> None:
     try:
         executed = nbclient.NotebookClient(
             nb,
-            timeout=300,
+            timeout=scaled_s(300),
+            # Kernel boot (default 60 s) is the first thing to time out on a
+            # loaded machine; stretch it with PYCARET_TEST_TIMEOUT_FACTOR too.
+            startup_timeout=scaled_s(60),
             kernel_name="python3",
             resources={"metadata": {"path": str(workdir)}},
             allow_errors=True,  # inspect the error ourselves for a useful message
         ).execute()
-    except nbclient.exceptions.NoSuchKernel:  # pragma: no cover - env dependent
+    except NoSuchKernel:  # pragma: no cover - env dependent
         pytest.skip("no `python3` Jupyter kernel is registered in this environment")
 
     errors = [

@@ -106,7 +106,7 @@ export function AlgorithmsStep({
               disabled={training}
             />
           )}
-          <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500" aria-live="polite">
+          <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500 dark:text-ink-400" aria-live="polite">
             {t('algorithms.step.selected', { count: n })}
           </p>
           {entries.map((entry) => (

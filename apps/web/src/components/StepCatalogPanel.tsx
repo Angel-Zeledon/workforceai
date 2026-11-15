@@ -108,7 +108,7 @@ export function StepCatalogPanel({
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto py-1">
         {grouped.length === 0 && (
-          <p className="text-xs text-ink-500 text-center py-6">{t('catalog.noMatches')}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400 text-center py-6">{t('catalog.noMatches')}</p>
         )}
         {grouped.map(([category, cards]) => {
           const meta = getCategoryMeta(category);
@@ -121,11 +121,11 @@ export function StepCatalogPanel({
                   type="button"
                   aria-expanded={open}
                   onClick={() => toggle(category)}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] uppercase tracking-wider text-ink-500 font-semibold hover:bg-ink-50 dark:hover:bg-ink-800/60 sticky top-0 bg-white dark:bg-ink-900 z-10"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] uppercase tracking-wider text-ink-500 dark:text-ink-400 font-semibold hover:bg-ink-50 dark:hover:bg-ink-800/60 sticky top-0 bg-white dark:bg-ink-900 z-10"
                 >
                   <Chevron size={12} aria-hidden />
                   <span className="flex-1 text-left">{categoryLabel(meta, t)}</span>
-                  <span className="font-normal text-ink-400">{cards.length}</span>
+                  <span className="font-normal text-ink-500 dark:text-ink-400">{cards.length}</span>
                 </button>
               </h3>
               {open && (
@@ -165,7 +165,7 @@ export function StepCatalogPanel({
                               </span>
                             )}
                           </span>
-                          <span className="block text-[11px] text-ink-500 truncate">
+                          <span className="block text-[11px] text-ink-500 dark:text-ink-400 truncate">
                             {card.description}
                           </span>
                         </span>

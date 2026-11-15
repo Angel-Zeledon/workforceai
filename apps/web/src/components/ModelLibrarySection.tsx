@@ -95,48 +95,50 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
         </div>
       ) : (
         <div className="card overflow-hidden p-0">
-          <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500 dark:bg-ink-900">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.modelId')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-center font-medium">{t('modelLibrary.enabled')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.customParams')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((row: ModelLibraryRow) => (
-                <tr
-                  key={row.id}
-                  className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                >
-                  <td className="px-4 py-2 font-mono text-ink-900 dark:text-ink-50">
-                    {row.model_id}
-                  </td>
-                  <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                    {row.name}
-                  </td>
-                  <td className="px-4 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={row.enabled}
-                      disabled={patch.isPending}
-                      onChange={(e) =>
-                        patch.mutate({ id: row.id, enabled: e.target.checked })
-                      }
-                    />
-                  </td>
-                  <td className="px-4 py-2 text-xs font-mono text-ink-500">
-                    {row.custom_params ? (
-                      JSON.stringify(row.custom_params)
-                    ) : (
-                      <span className="text-ink-400">{t('modelLibrary.defaults')}</span>
-                    )}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-white text-ink-500 dark:bg-ink-900">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.modelId')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                  <th className="px-4 py-2 text-center font-medium">{t('modelLibrary.enabled')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('modelLibrary.customParams')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.items.map((row: ModelLibraryRow) => (
+                  <tr
+                    key={row.id}
+                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                  >
+                    <td className="px-4 py-2 font-mono text-ink-900 dark:text-ink-50">
+                      {row.model_id}
+                    </td>
+                    <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                      {row.name}
+                    </td>
+                    <td className="px-4 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={row.enabled}
+                        disabled={patch.isPending}
+                        onChange={(e) =>
+                          patch.mutate({ id: row.id, enabled: e.target.checked })
+                        }
+                      />
+                    </td>
+                    <td className="px-4 py-2 text-xs font-mono text-ink-500">
+                      {row.custom_params ? (
+                        JSON.stringify(row.custom_params)
+                      ) : (
+                        <span className="text-ink-500 dark:text-ink-400">{t('modelLibrary.defaults')}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>

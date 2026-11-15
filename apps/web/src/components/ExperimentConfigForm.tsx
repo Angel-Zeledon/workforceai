@@ -18,6 +18,7 @@
  * params we care about instead of the generic input-per-kind fallback.
  */
 
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SetupParam, SetupParamSchema } from '@/api/types';
 import { formatInteger, formatPercent } from '@/i18n/format';
@@ -145,45 +146,55 @@ export function ExperimentConfigForm({
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Field label={t('configForm.cv.folds')} hint={byName.get('fold')?.description}>
-            <FoldStepper
-              value={valueOr('fold', 10)}
-              onChange={(n) => setOne('fold', n)}
-              min={byName.get('fold')?.minimum ?? 2}
-              max={Math.min(byName.get('fold')?.maximum ?? 20, 20)}
-              disabled={disabled}
-            />
+            {() => (
+              <FoldStepper
+                value={valueOr('fold', 10)}
+                onChange={(n) => setOne('fold', n)}
+                min={byName.get('fold')?.minimum ?? 2}
+                max={Math.min(byName.get('fold')?.maximum ?? 20, 20)}
+                disabled={disabled}
+              />
+            )}
           </Field>
 
           <Field label={t('configForm.cv.foldStrategy')} hint={byName.get('fold_strategy')?.description}>
-            <Segmented
-              options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
-                value: c,
-                label: c in FOLD_STRATEGY_KEY
-                  ? t(FOLD_STRATEGY_KEY[c as keyof typeof FOLD_STRATEGY_KEY])
-                  : c,
-              }))}
-              value={valueOr('fold_strategy', 'stratifiedkfold')}
-              onChange={(v) => setOne('fold_strategy', v)}
-              disabled={disabled}
-            />
+            {() => (
+              <Segmented
+                options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
+                  value: c,
+                  label: c in FOLD_STRATEGY_KEY
+                    ? t(FOLD_STRATEGY_KEY[c as keyof typeof FOLD_STRATEGY_KEY])
+                    : c,
+                }))}
+                value={valueOr('fold_strategy', 'stratifiedkfold')}
+                onChange={(v) => setOne('fold_strategy', v)}
+                disabled={disabled}
+              />
+            )}
           </Field>
 
           <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
-            <SeedInput
-              value={(values.session_id as number | null | undefined) ?? null}
-              onChange={(v) => setOne('session_id', v)}
-              disabled={disabled}
-            />
+            {(labelId) => (
+              <SeedInput
+                labelId={labelId}
+                value={(values.session_id as number | null | undefined) ?? null}
+                onChange={(v) => setOne('session_id', v)}
+                disabled={disabled}
+              />
+            )}
           </Field>
 
           <Field label={t('configForm.cv.useGpu')} hint={byName.get('use_gpu')?.description}>
-            <ToggleRow
-              checked={valueOr('use_gpu', false)}
-              onChange={(b) => setOne('use_gpu', b)}
-              disabled={disabled}
-              labelOn={t('configForm.cv.gpuOn')}
-              labelOff={t('configForm.cv.gpuOff')}
-            />
+            {(labelId) => (
+              <ToggleRow
+                labelId={labelId}
+                checked={valueOr('use_gpu', false)}
+                onChange={(b) => setOne('use_gpu', b)}
+                disabled={disabled}
+                labelOn={t('configForm.cv.gpuOn')}
+                labelOff={t('configForm.cv.gpuOff')}
+              />
+            )}
           </Field>
         </div>
       </SubSection>
@@ -228,7 +239,7 @@ function SubSection({
         <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
           {title}
         </h3>
-        {hint && <p className="text-xs text-ink-500 mt-0.5">{hint}</p>}
+        {hint && <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{hint}</p>}
       </header>
       {children}
     </section>
@@ -242,15 +253,19 @@ function Field({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  /** Receives the label's id so the control(s) can point `aria-labelledby` at it. */
+  children: (labelId: string) => React.ReactNode;
 }) {
+  const labelId = useId();
   return (
     <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3">
-      <label className="text-xs font-medium text-ink-700 dark:text-ink-300">
+      <span id={labelId} className="text-xs font-medium text-ink-700 dark:text-ink-300">
         {label}
-      </label>
-      <div className="mt-2">{children}</div>
-      {hint && <p className="text-[11px] text-ink-500 mt-2">{hint}</p>}
+      </span>
+      <div role="group" aria-labelledby={labelId} className="mt-2">
+        {children(labelId)}
+      </div>
+      {hint && <p className="text-[11px] text-ink-500 dark:text-ink-400 mt-2">{hint}</p>}
     </div>
   );
 }
@@ -317,6 +332,11 @@ function TrainSizeSlider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         disabled={disabled}
+        aria-label={t('configForm.split.sliderAria')}
+        aria-valuetext={t('configForm.split.sliderValue', {
+          train: formatPercent(value / 100, 0),
+          test: formatPercent((100 - value) / 100, 0),
+        })}
         className="w-full accent-accent-500"
       />
 
@@ -328,6 +348,7 @@ function TrainSizeSlider({
             type="button"
             onClick={() => onChange(p)}
             disabled={disabled}
+            aria-pressed={value === p}
             className={`text-xs px-2.5 py-1 rounded-full transition-colors ${
               value === p
                 ? 'bg-ink-900 dark:bg-ink-50 text-white dark:text-ink-900'
@@ -364,6 +385,7 @@ function PreprocCard({
       type="button"
       onClick={() => !disabled && onToggle(!checked)}
       disabled={disabled}
+      aria-pressed={checked}
       className={`text-left rounded-lg border p-3 transition-all ${
         checked
           ? 'border-accent-500 bg-accent-500/5 dark:bg-accent-500/10 shadow-soft-1'
@@ -374,33 +396,52 @@ function PreprocCard({
         <span className="text-sm font-semibold text-ink-900 dark:text-ink-50">
           {label}
         </span>
-        <Switch checked={checked} onChange={() => {}} disabled={disabled} />
+        <SwitchVisual checked={checked} disabled={disabled} />
       </div>
       <div className="h-16 rounded bg-ink-50 dark:bg-ink-950/40 px-2 py-1 flex items-center justify-center">
         {visual}
       </div>
-      <p className="text-[11px] text-ink-500 mt-2 leading-snug">{description}</p>
+      <p className="text-[11px] text-ink-500 dark:text-ink-400 mt-2 leading-snug">{description}</p>
     </button>
   );
 }
 
+/** Focusable on/off switch. Needs a name via `aria-label` or `aria-labelledby`. */
 function Switch({
   checked,
   onChange,
   disabled,
+  ...aria
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
 }) {
   return (
-    <span
+    <button
+      type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
+      {...aria}
       onClick={(e) => {
         e.stopPropagation();
         if (!disabled) onChange(!checked);
       }}
+      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+    >
+      <SwitchVisual checked={checked} disabled={disabled} />
+    </button>
+  );
+}
+
+/** The switch track and thumb only; decorative (the parent control carries the state). */
+function SwitchVisual({ checked, disabled }: { checked: boolean; disabled?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
       className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 cursor-pointer ${
         checked ? 'bg-accent-500' : 'bg-ink-300 dark:bg-ink-700'
       } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -546,6 +587,7 @@ function FoldStepper({
   max: number;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation('experiments');
   const dec = () => onChange(Math.max(min, value - 1));
   const inc = () => onChange(Math.min(max, value + 1));
   return (
@@ -554,17 +596,19 @@ function FoldStepper({
         type="button"
         onClick={dec}
         disabled={disabled || value <= min}
+        aria-label={t('configForm.cv.foldsDecreaseAria')}
         className="px-3 py-1.5 text-sm hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30"
       >
         −
       </button>
-      <span className="px-3 py-1.5 text-sm font-semibold tabular-nums min-w-[2.5rem] text-center border-x border-ink-200 dark:border-ink-800">
+      <span aria-live="polite" className="px-3 py-1.5 text-sm font-semibold tabular-nums min-w-[2.5rem] text-center border-x border-ink-200 dark:border-ink-800">
         {value}
       </span>
       <button
         type="button"
         onClick={inc}
         disabled={disabled || value >= max}
+        aria-label={t('configForm.cv.foldsIncreaseAria')}
         className="px-3 py-1.5 text-sm hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30"
       >
         +
@@ -592,6 +636,7 @@ function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           disabled={disabled}
+          aria-pressed={value === o.value}
           className={`text-xs px-2.5 py-1 rounded transition-colors ${
             value === o.value
               ? 'bg-white dark:bg-ink-900 text-ink-900 dark:text-ink-50 shadow-soft-1'
@@ -613,10 +658,12 @@ const FOLD_STRATEGY_KEY = {
 } as const;
 
 function SeedInput({
+  labelId,
   value,
   onChange,
   disabled,
 }: {
+  labelId: string;
   value: number | null;
   onChange: (v: number | null) => void;
   disabled?: boolean;
@@ -632,6 +679,7 @@ function SeedInput({
           onChange(v === '' ? null : Number(v));
         }}
         placeholder={t('configForm.cv.seedPlaceholder')}
+        aria-labelledby={labelId}
         disabled={disabled}
         className="input text-sm w-32"
       />
@@ -640,7 +688,7 @@ function SeedInput({
           type="button"
           onClick={() => onChange(null)}
           disabled={disabled}
-          className="text-xs text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
+          className="text-xs text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
         >
           {t('configForm.cv.clear')}
         </button>
@@ -650,12 +698,14 @@ function SeedInput({
 }
 
 function ToggleRow({
+  labelId,
   checked,
   onChange,
   disabled,
   labelOn,
   labelOff,
 }: {
+  labelId: string;
   checked: boolean;
   onChange: (b: boolean) => void;
   disabled?: boolean;
@@ -664,8 +714,8 @@ function ToggleRow({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <Switch checked={checked} onChange={onChange} disabled={disabled} />
-      <span className="text-xs text-ink-700 dark:text-ink-300">
+      <Switch checked={checked} onChange={onChange} disabled={disabled} aria-labelledby={labelId} />
+      <span className="text-xs text-ink-700 dark:text-ink-300" aria-hidden="true">
         {checked ? labelOn : labelOff}
       </span>
     </div>
@@ -695,13 +745,14 @@ function GenericFallback({
             {param.name}
           </p>
           {param.description && (
-            <p className="text-[11px] text-ink-500 truncate">{param.description}</p>
+            <p className="text-[11px] text-ink-500 dark:text-ink-400 truncate">{param.description}</p>
           )}
         </div>
         <Switch
           checked={Boolean(value)}
           onChange={(b) => onChange(b)}
           disabled={disabled}
+          aria-label={param.name}
         />
       </div>
     );
@@ -713,13 +764,14 @@ function GenericFallback({
           {param.name}
         </p>
         {param.description && (
-          <p className="text-[11px] text-ink-500 truncate">{param.description}</p>
+          <p className="text-[11px] text-ink-500 dark:text-ink-400 truncate">{param.description}</p>
         )}
       </div>
       <input
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
+        aria-label={param.name}
         className="input text-xs w-32"
       />
     </div>

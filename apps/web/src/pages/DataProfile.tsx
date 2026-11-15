@@ -266,7 +266,7 @@ function KpiStrip({ profile }: { profile: DatasetProfile }) {
           <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
             {tile.value}
           </div>
-          {tile.hint && <div className="mt-0.5 text-[10px] text-ink-400">{tile.hint}</div>}
+          {tile.hint && <div className="mt-0.5 text-[10px] text-ink-500 dark:text-ink-400">{tile.hint}</div>}
         </div>
       ))}
     </div>
@@ -310,9 +310,9 @@ function OverviewTab({
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <section className="lg:col-span-2 space-y-4">
         <div className="card">
-          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
+          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
             {t('profile.columnTypes')}
-          </h3>
+          </h2>
           <div className="space-y-2.5">
             {typeRows.map((r) => (
               <div key={r.kind} className="flex items-center gap-3">
@@ -337,9 +337,9 @@ function OverviewTab({
         {topMissing.length > 0 && (
           <div className="card">
             <div className="flex items-baseline justify-between mb-3">
-              <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+              <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
                 {t('profile.topMissing')}
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={onSeeColumns}
@@ -754,32 +754,44 @@ function ColumnHistogram({ column }: { column: DatasetColumn }) {
   const x = column.histogram.map((b) => (b.bin_start + b.bin_end) / 2);
   const y = column.histogram.map((b) => b.count);
   const widths = column.histogram.map((b) => Math.max(0, b.bin_end - b.bin_start));
+  const bins = column.histogram;
+  // Text alternative for the chart (WCAG 1.1.1); the parent only renders
+  // this when the histogram has at least one bin.
+  const ariaLabel = t('profile.histogramAria', {
+    count: bins.length,
+    column: column.name,
+    min: fmtNum(bins[0]?.bin_start ?? NaN),
+    max: fmtNum(bins[bins.length - 1]?.bin_end ?? NaN),
+    peak: formatInteger(Math.max(0, ...y)),
+  });
   return (
-    <Plot
-      data={[
-        {
-          type: 'bar',
-          x,
-          y,
-          width: widths,
-          marker: { color: 'rgb(56, 189, 248)' },
-          hovertemplate: `${t('profile.histogramHoverRows')}<br>[%{x}]<extra></extra>`,
-        },
-      ]}
-      layout={{
-        height: 240,
-        margin: { l: 36, r: 12, t: 8, b: 32 },
-        bargap: 0.04,
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
-        xaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
-        yaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
-      }}
-      config={{ displayModeBar: false, responsive: true }}
-      style={{ width: '100%' }}
-      useResizeHandler
-    />
+    <div role="img" aria-label={ariaLabel}>
+      <Plot
+        data={[
+          {
+            type: 'bar',
+            x,
+            y,
+            width: widths,
+            marker: { color: 'rgb(56, 189, 248)' },
+            hovertemplate: `${t('profile.histogramHoverRows')}<br>[%{x}]<extra></extra>`,
+          },
+        ]}
+        layout={{
+          height: 240,
+          margin: { l: 36, r: 12, t: 8, b: 32 },
+          bargap: 0.04,
+          paper_bgcolor: 'rgba(0,0,0,0)',
+          plot_bgcolor: 'rgba(0,0,0,0)',
+          font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
+          xaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
+          yaxis: { gridcolor: plot.gridColor, zerolinecolor: plot.gridColor },
+        }}
+        config={{ displayModeBar: false, responsive: true }}
+        style={{ width: '100%' }}
+        useResizeHandler
+      />
+    </div>
   );
 }
 
@@ -800,40 +812,42 @@ function CorrelationsTab({ profile }: { profile: DatasetProfile }) {
   return (
     <div className="space-y-4">
       <div className="card">
-        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
+        <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
           {t('profile.pearson')}
-        </h3>
-        <Plot
-          data={[
-            {
-              type: 'heatmap',
-              x: columns,
-              y: columns,
-              z: matrix,
-              colorscale: [
-                [0, 'rgb(220, 38, 38)'],
-                [0.5, 'rgb(245, 245, 245)'],
-                [1, 'rgb(37, 99, 235)'],
-              ],
-              zmin: -1,
-              zmax: 1,
-              hoverongaps: false,
-              hovertemplate: '%{y} × %{x}<br>r = %{z:.3f}<extra></extra>',
-            },
-          ]}
-          layout={{
-            height: Math.max(360, columns.length * 26 + 80),
-            margin: { l: 120, r: 16, t: 12, b: 100 },
-            paper_bgcolor: 'rgba(0,0,0,0)',
-            plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
-            xaxis: { tickangle: -45 },
-            yaxis: { autorange: 'reversed' },
-          }}
-          config={{ displayModeBar: false, responsive: true }}
-          style={{ width: '100%' }}
-          useResizeHandler
-        />
+        </h2>
+        <div role="img" aria-label={t('profile.correlationAria', { n: formatInteger(columns.length) })}>
+          <Plot
+            data={[
+              {
+                type: 'heatmap',
+                x: columns,
+                y: columns,
+                z: matrix,
+                colorscale: [
+                  [0, 'rgb(220, 38, 38)'],
+                  [0.5, 'rgb(245, 245, 245)'],
+                  [1, 'rgb(37, 99, 235)'],
+                ],
+                zmin: -1,
+                zmax: 1,
+                hoverongaps: false,
+                hovertemplate: '%{y} × %{x}<br>r = %{z:.3f}<extra></extra>',
+              },
+            ]}
+            layout={{
+              height: Math.max(360, columns.length * 26 + 80),
+              margin: { l: 120, r: 16, t: 12, b: 100 },
+              paper_bgcolor: 'rgba(0,0,0,0)',
+              plot_bgcolor: 'rgba(0,0,0,0)',
+              font: { family: plot.fontFamily, size: 11, color: plot.fontColor },
+              xaxis: { tickangle: -45 },
+              yaxis: { autorange: 'reversed' },
+            }}
+            config={{ displayModeBar: false, responsive: true }}
+            style={{ width: '100%' }}
+            useResizeHandler
+          />
+        </div>
       </div>
       <TopCorrelations correlations={profile.correlations} max={20} />
     </div>
@@ -869,9 +883,9 @@ function TopCorrelations({
   return (
     <div className="card overflow-hidden p-0">
       <div className="px-4 py-3 border-b border-ink-200 dark:border-ink-800">
-        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+        <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
           {t('profile.strongest')}
-        </h3>
+        </h2>
       </div>
       <table className="w-full text-sm">
         <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
@@ -947,9 +961,9 @@ function MissingTab({ profile }: { profile: DatasetProfile }) {
         </div>
       ) : (
         <div className="card">
-          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
+          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-3">
             {t('profile.missing.rateTitle')}
-          </h3>
+          </h2>
           <div className="space-y-2.5">
             {withMissing.map((c) => (
               <div key={c.name} className="flex items-center gap-3">
@@ -996,9 +1010,9 @@ function QualityTab({ profile }: { profile: DatasetProfile }) {
     <div className="space-y-6">
       <DataQualityPanel profile={profile} />
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
+        <h2 className="mb-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
           {t('profile.allWarnings')}
-        </h3>
+        </h2>
         <WarningsCard warnings={profile.warnings} compact={false} />
       </div>
     </div>
@@ -1061,7 +1075,7 @@ function WarningsCard({
                   <span className="text-sm text-ink-900 dark:text-ink-50 flex-1" data-i18n-ignore>
                     {w.message}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wide text-ink-400 flex-shrink-0">
+                  <span className="text-[10px] uppercase tracking-wide text-ink-500 dark:text-ink-400 flex-shrink-0">
                     {warningKindLabel(w.kind, t)}
                   </span>
                 </li>
@@ -1130,7 +1144,7 @@ function SampleTab({ profile }: { profile: DatasetProfile }) {
                     className="px-3 py-2 font-mono text-xs text-ink-900 dark:text-ink-50 whitespace-nowrap"
                   >
                     {v == null ? (
-                      <span className="text-ink-400 italic">null</span>
+                      <span className="text-ink-500 dark:text-ink-400 italic">null</span>
                     ) : (
                       String(v)
                     )}

@@ -36,6 +36,7 @@ from pycaret_server.datasources._sql_common import (
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
+    ProbedConnection,
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
@@ -113,21 +114,15 @@ def _owner(config: dict[str, Any]) -> str:
     return str(user).upper()
 
 
-class OracleDriver(DatasourceDriver):
+class OracleDriver(ProbedConnection, DatasourceDriver):
     kind = "oracle"
 
-    def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> tuple[bool, str | None]:
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
         from sqlalchemy import text
 
-        try:
-            eng = make_engine(_build_url(config, secret_value))
-            with eng.connect() as conn:
-                conn.execute(text("SELECT 1 FROM dual"))
-            return True, None
-        except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
+        eng = make_engine(_build_url(config, secret_value))
+        with eng.connect() as conn:
+            conn.execute(text("SELECT 1 FROM dual"))
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         from sqlalchemy import text

@@ -72,3 +72,27 @@ class DatasourceDriver(Protocol):
         anything that won't fit in memory, the future ``read_stream``
         method (post-v1) is the right answer.
         """
+
+
+class ProbedConnection:
+    """Mixin for drivers whose connection test is a probe that raises.
+
+    The driver implements :meth:`check_connection`; this supplies the
+    protocol's ``(ok, error_text)`` :meth:`test_connection` from it. The
+    connections API calls ``check_connection`` directly when a driver has
+    one, so it can classify the exception itself (exception class, SQLSTATE,
+    driver error number) instead of parsing the text.
+    """
+
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
+        """Open a connection and run a trivial query; raise on any failure."""
+        raise NotImplementedError
+
+    def test_connection(
+        self, *, config: dict[str, Any], secret_value: str | None
+    ) -> tuple[bool, str | None]:
+        try:
+            self.check_connection(config=config, secret_value=secret_value)
+            return True, None
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{type(exc).__name__}: {exc}"

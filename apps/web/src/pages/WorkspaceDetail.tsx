@@ -166,7 +166,7 @@ export function WorkspaceDetail() {
                               {p.description}
                             </p>
                           ) : (
-                            <p className="mt-1 text-xs text-ink-400 italic">
+                            <p className="mt-1 text-xs text-ink-500 dark:text-ink-400 italic">
                               {t('list.noDescription')}
                             </p>
                           )}
@@ -182,7 +182,7 @@ export function WorkspaceDetail() {
                                   </span>
                                 ))}
                                 {p.tags.length > 3 && (
-                                  <span className="text-ink-400">+{p.tags.length - 3}</span>
+                                  <span className="text-ink-500 dark:text-ink-400">+{p.tags.length - 3}</span>
                                 )}
                               </span>
                             )}
@@ -230,7 +230,7 @@ function Stat({
       <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
         {value}
       </div>
-      {hint && <div className="text-xs text-ink-400 dark:text-ink-500 mt-0.5">{hint}</div>}
+      {hint && <div className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{hint}</div>}
     </>
   );
   if (to) {
@@ -342,7 +342,7 @@ function NewProjectDialog({
       >
         <div>
           <label className="field" htmlFor="p-name">
-            {t('fields.name', { ns: 'common' })} <span className="text-ink-400 dark:text-ink-500 font-normal">*</span>
+            {t('fields.name', { ns: 'common' })} <span className="text-ink-500 dark:text-ink-400 font-normal" aria-hidden>*</span>
           </label>
           <input
             id="p-name"

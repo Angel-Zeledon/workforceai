@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Check, X } from 'lucide-react';
 import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
@@ -169,9 +170,9 @@ export function ProjectDetail() {
               <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
                 <BeakerIcon />
               </div>
-              <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+              <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
                 {t('project.emptyTitle')}
-              </h3>
+              </h2>
               <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
                 {readOnly ? t('project.emptyBodyReadOnly') : t('project.emptyBody')}
               </p>
@@ -216,7 +217,7 @@ export function ProjectDetail() {
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <RunStatsChip stats={e.run_stats} />
-                      <span className="text-xs text-ink-400 tabular-nums">
+                      <span className="text-xs text-ink-500 dark:text-ink-400 tabular-nums">
                         {formatDate(e.created_at, 'date')}
                       </span>
                     </div>
@@ -318,10 +319,18 @@ function RunStatsChip({ stats }: { stats: RunStats | undefined }) {
       className={`${toneClass} text-[10px] uppercase tracking-wide inline-flex items-center gap-1.5 tabular-nums`}
       title={tooltip}
     >
-      {stats.succeeded > 0 && <span>✓ {stats.succeeded}</span>}
+      {stats.succeeded > 0 && (
+        <span className="inline-flex items-center gap-0.5">
+          <Check className="h-3 w-3" aria-hidden />
+          <span aria-hidden>{stats.succeeded}</span>
+          <span className="sr-only">{t('project.runStats.succeeded', { count: stats.succeeded })}</span>
+        </span>
+      )}
       {stats.failed > 0 && (
-        <span className={stats.succeeded > 0 ? 'opacity-90' : ''}>
-          ✗ {stats.failed}
+        <span className={`inline-flex items-center gap-0.5 ${stats.succeeded > 0 ? 'opacity-90' : ''}`}>
+          <X className="h-3 w-3" aria-hidden />
+          <span aria-hidden>{stats.failed}</span>
+          <span className="sr-only">{t('project.runStats.failed', { count: stats.failed })}</span>
         </span>
       )}
       {stats.succeeded === 0 && stats.failed === 0 && stats.cancelled > 0 && (

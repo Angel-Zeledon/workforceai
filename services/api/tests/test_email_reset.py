@@ -530,3 +530,67 @@ def test_drift_alert_respects_preferences(client, outbox):
     assert len(outbox) == 1
     assert outbox[0]["Subject"] == "Drift alert: churn-api"
     assert "age: PSI 0.31 (threshold 0.2)" in outbox[0].get_body(("plain",)).get_content()
+
+
+def test_send_async_works_after_shutdown_in_the_same_process(monkeypatch):
+    """A second app lifespan in one process still sends mail (T25 parked item).
+
+    ``shutdown()`` used to stop the module-level pool for good, so every later
+    ``send_async`` logged "could not queue" and dropped the message.
+    """
+    from pycaret_server import mailer
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_SMTP_HOST", "smtp.test")
+    get_settings.cache_clear()
+    delivered: list[str] = []
+    done = threading.Event()
+
+    def fake_deliver(msg: EmailMessage) -> None:
+        delivered.append(msg["To"])
+        done.set()
+
+    monkeypatch.setattr(mailer, "deliver", fake_deliver)
+    try:
+        mailer.send_async("first@example.com", "s", "t", "<p>t</p>")
+        assert done.wait(5)
+        mailer.shutdown()  # first lifespan ends
+        mailer.shutdown()  # idempotent
+
+        done.clear()
+        mailer.send_async("second@example.com", "s", "t", "<p>t</p>")
+        assert done.wait(5), "mail sent after shutdown() was dropped"
+        assert delivered == ["first@example.com", "second@example.com"]
+    finally:
+        mailer.shutdown()
+        get_settings.cache_clear()
+
+
+def test_send_async_replaces_a_pool_shut_down_under_it(monkeypatch, caplog):
+    """A pool shut down between lookup and submit is replaced, not silently lost."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from pycaret_server import mailer
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_SMTP_HOST", "smtp.test")
+    get_settings.cache_clear()
+    done = threading.Event()
+    monkeypatch.setattr(mailer, "deliver", lambda msg: done.set())
+    dead = ThreadPoolExecutor(max_workers=1)
+    dead.shutdown()
+    real_get = mailer._get_executor
+    calls = iter([dead])
+    monkeypatch.setattr(mailer, "_get_executor", lambda: next(calls, None) or real_get())
+    try:
+        mailer.send_async("a@example.com", "s", "t", "<p>t</p>")
+        assert done.wait(5)
+    finally:
+        mailer.shutdown()
+        get_settings.cache_clear()
+
+    # When no pool can take the job, the drop is logged as an error.
+    monkeypatch.setattr(mailer, "_get_executor", lambda: dead)
+    with caplog.at_level("ERROR", logger="pycaret_server.mailer"):
+        mailer.send_async("a@example.com", "Subject here", "t", "<p>t</p>")
+    assert any("could not queue email" in r.getMessage() for r in caplog.records)

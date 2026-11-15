@@ -17,11 +17,13 @@ import {
   ShieldAlert,
   ShieldCheck,
   TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react';
 
 import { errorMessage } from '@/api/client';
 import { deploymentsApi, driftApi } from '@/api/endpoints';
 import type { DriftKind, DriftReportRead } from '@/api/types';
+import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { DriftAlertList } from '@/components/monitoring/DriftAlertsPanel';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -65,10 +67,16 @@ function summarise(r: DriftReportRead): {
   return { drifted: psi.filter((p) => p > 0.1).length, total: psi.length, avgPsi, notMonitored };
 }
 
-const SEVERITY_PILL: Record<Severity, string> = {
-  low: 'pill-success',
-  medium: 'pill-warn',
-  high: 'pill-danger',
+const SEVERITY_TONE: Record<Severity, ChipTone> = {
+  low: 'success',
+  medium: 'warn',
+  high: 'danger',
+};
+/** Same icons as the severity tiles, so the badge never relies on colour alone. */
+const SEVERITY_ICON: Record<Severity, LucideIcon> = {
+  low: ShieldCheck,
+  medium: TriangleAlert,
+  high: ShieldAlert,
 };
 const SEVERITY_LABEL = {
   low: 'dashboard.severity.low',
@@ -78,7 +86,11 @@ const SEVERITY_LABEL = {
 
 function SeverityBadge({ s }: { s: Severity }) {
   const { t } = useTranslation('monitoring');
-  return <span className={`${SEVERITY_PILL[s]} shrink-0`}>{t(SEVERITY_LABEL[s])}</span>;
+  return (
+    <StatusChip tone={SEVERITY_TONE[s]} icon={SEVERITY_ICON[s]} className="shrink-0">
+      {t(SEVERITY_LABEL[s])}
+    </StatusChip>
+  );
 }
 
 export function DriftDashboard() {
@@ -131,9 +143,9 @@ export function DriftDashboard() {
 
   const tiles = [
     { label: t('dashboard.tiles.reports'), value: counts.total, icon: FileBarChart, tone: 'text-ink-900 dark:text-ink-50' },
-    { label: t('dashboard.tiles.high'), value: counts.high, icon: ShieldAlert, tone: 'text-danger-600 dark:text-danger-500' },
-    { label: t('dashboard.tiles.medium'), value: counts.medium, icon: TriangleAlert, tone: 'text-warn-600 dark:text-warn-500' },
-    { label: t('dashboard.tiles.low'), value: counts.low, icon: ShieldCheck, tone: 'text-success-600 dark:text-success-500' },
+    { label: t('dashboard.tiles.high'), value: counts.high, icon: ShieldAlert, tone: 'text-danger-700 dark:text-danger-400' },
+    { label: t('dashboard.tiles.medium'), value: counts.medium, icon: TriangleAlert, tone: 'text-warn-700 dark:text-warn-400' },
+    { label: t('dashboard.tiles.low'), value: counts.low, icon: ShieldCheck, tone: 'text-success-700 dark:text-success-400' },
   ];
 
   return (
@@ -163,7 +175,7 @@ export function DriftDashboard() {
             key={tile.label}
             className="rounded-xl border border-[#ececef] bg-white px-3 py-2.5 dark:border-ink-800 dark:bg-ink-900"
           >
-            <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500">
+            <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500 dark:text-ink-400">
               <tile.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {tile.label}
             </dt>
