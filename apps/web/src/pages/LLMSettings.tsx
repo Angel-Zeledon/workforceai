@@ -198,7 +198,7 @@ export function LLMSettings() {
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost text-xs text-danger-600 hover:text-danger-600 dark:text-danger-500 dark:hover:text-danger-500"
+                  className="btn-ghost text-xs text-danger-700 hover:text-danger-700 dark:text-danger-400 dark:hover:text-danger-400"
                   disabled={clear.isPending}
                   onClick={() => {
                     if (
@@ -233,7 +233,7 @@ export function LLMSettings() {
               className={`rounded-md border px-3 py-2 text-sm ${
                 test.data.ok
                   ? 'border-emerald-300 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
-                  : 'border-danger-500/40 bg-danger-50 dark:bg-danger-500/15 text-danger-600 dark:text-danger-500'
+                  : 'border-danger-500/40 bg-danger-50 dark:bg-danger-500/15 text-danger-700 dark:text-danger-400'
               }`}
             >
               {test.data.ok
@@ -262,7 +262,7 @@ export function LLMSettings() {
         >
           <div>
             <label className="field" htmlFor="provider">
-              {t('llmSettings.providerLabel')} <span className="text-danger-500">*</span>
+              {t('llmSettings.providerLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
             </label>
             <select
               id="provider"
@@ -292,7 +292,7 @@ export function LLMSettings() {
 
           <div>
             <label className="field" htmlFor="model">
-              {t('llmSettings.modelLabel')} <span className="text-danger-500">*</span>
+              {t('llmSettings.modelLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
             </label>
             <input
               id="model"
@@ -308,7 +308,7 @@ export function LLMSettings() {
             <div>
               <label className="field" htmlFor="apikey">
                 {rotating ? t('llmSettings.newApiKeyLabel') : t('llmSettings.apiKeyLabel')}{' '}
-                <span className="text-danger-500">*</span>
+                <span className="text-danger-700 dark:text-danger-400">*</span>
               </label>
               <input
                 id="apikey"
