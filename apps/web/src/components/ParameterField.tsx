@@ -145,13 +145,13 @@ export function ParameterField({ param, value, hasValue, onChange, error, helpKe
             aria-label={t('parameterField.resetAria', { name: param.name })}
             title={t('parameterField.resetTitle')}
             onClick={clear}
-            className="shrink-0 rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-800 dark:hover:bg-ink-800 dark:hover:text-ink-100"
+            className="shrink-0 rounded p-[5px] text-ink-500 dark:text-ink-400 hover:bg-ink-100 hover:text-ink-800 dark:hover:bg-ink-800 dark:hover:text-ink-100"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           </button>
         )}
       </div>
-      {description && <p className="text-xs text-ink-400 sm:col-start-2">{description}</p>}
+      {description && <p className="text-xs text-ink-500 dark:text-ink-400 sm:col-start-2">{description}</p>}
       {error && (
         <p
           role="alert"

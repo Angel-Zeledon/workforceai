@@ -11,7 +11,7 @@
  * intentionally does not fabricate it.
  */
 
-import type { DragEvent, ReactNode } from 'react';
+import { useId, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
@@ -34,10 +34,10 @@ export interface PipelineStepBlockProps {
   canMoveUp?: boolean;
   canMoveDown?: boolean;
   draggable?: boolean;
-  onDragStart?: (e: DragEvent<HTMLDivElement>) => void;
-  onDragOver?: (e: DragEvent<HTMLDivElement>) => void;
-  onDrop?: (e: DragEvent<HTMLDivElement>) => void;
-  onDragEnd?: (e: DragEvent<HTMLDivElement>) => void;
+  onDragStart?: (e: DragEvent<HTMLElement>) => void;
+  onDragOver?: (e: DragEvent<HTMLElement>) => void;
+  onDrop?: (e: DragEvent<HTMLElement>) => void;
+  onDragEnd?: (e: DragEvent<HTMLElement>) => void;
   isDropTarget?: boolean;
 }
 
@@ -66,20 +66,18 @@ export function PipelineStepBlock({
   const name = card?.name ?? step.type;
   const description = card?.description ?? '';
   const paramCount = Object.keys(step.params).length;
+  const uid = useId();
+  const nameId = `${uid}-name`;
+  const paramsId = `${uid}-params`;
+  const descId = description ? `${uid}-desc ${paramsId}` : paramsId;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      aria-label={name}
+    // The card itself is not interactive for assistive tech: selection lives
+    // on the name button below and the actions are sibling buttons, so no
+    // control is nested inside another. The card click is a mouse shortcut.
+    <article
+      aria-labelledby={nameId}
       onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -104,14 +102,24 @@ export function PipelineStepBlock({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-2 min-w-0">
-              <span className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
+              <button
+                type="button"
+                id={nameId}
+                aria-pressed={selected}
+                aria-describedby={descId}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect();
+                }}
+                className="min-w-0 truncate rounded text-left text-sm font-semibold text-ink-900 dark:text-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+              >
                 {name}
-              </span>
+              </button>
               <span className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded shrink-0 ${meta.chip}`}>
                 {categoryLabel(meta, t)}
               </span>
               {!step.enabled && (
-                <span className="text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-ink-500 shrink-0">
+                <span className="text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded bg-ink-100 dark:bg-ink-800 text-ink-600 dark:text-ink-300 shrink-0">
                   {t('block.disabledBadge')}
                 </span>
               )}
@@ -146,10 +154,10 @@ export function PipelineStepBlock({
             </div>
           </div>
           {description && (
-            <p className="text-[11px] text-ink-500 mt-0.5 line-clamp-2">{description}</p>
+            <p id={`${uid}-desc`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-0.5 line-clamp-2">{description}</p>
           )}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500">
-            <span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-500 dark:text-ink-400">
+            <span id={paramsId}>
               {t('block.paramsConfigured', { count: paramCount })}
             </span>
             {step.columns.length > 0 && (
@@ -176,7 +184,7 @@ export function PipelineStepBlock({
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -207,8 +215,8 @@ function IconButton({
         disabled
           ? 'text-ink-300 dark:text-ink-700 cursor-not-allowed'
           : danger
-            ? 'text-ink-400 hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10'
-            : 'text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800'
+            ? 'text-ink-500 dark:text-ink-400 hover:text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-500/10'
+            : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800'
       }`}
     >
       {children}

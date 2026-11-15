@@ -122,7 +122,8 @@
     "data": "Datos",
     "transforms": "Transformaciones",
     "algorithms": "Algoritmos",
-    "results": "Resultados"
+    "results": "Resultados",
+    "completed": "(completado)"
   },
   "trialsCard": {
     "title": "Pruebas",
@@ -335,7 +336,9 @@
       "trainRows_one": "· {{rows}} fila",
       "trainRows_other": "· {{rows}} filas",
       "testRows_one": "{{rows}} fila ·",
-      "testRows_other": "{{rows}} filas ·"
+      "testRows_other": "{{rows}} filas ·",
+      "sliderAria": "Proporción de entrenamiento",
+      "sliderValue": "Entrenamiento {{train}}, prueba {{test}}"
     },
     "preprocessing": {
       "title": "Preprocesamiento",
@@ -353,6 +356,8 @@
       "title": "Validación cruzada y ejecución",
       "hint": "Cómo valida el motor cada modelo y qué fijar para que sea reproducible.",
       "folds": "Particiones (folds)",
+      "foldsDecreaseAria": "Menos particiones",
+      "foldsIncreaseAria": "Más particiones",
       "foldStrategy": "Estrategia de partición",
       "seed": "Semilla aleatoria (opcional)",
       "seedPlaceholder": "aleatoria",

@@ -435,7 +435,7 @@ export function PipelineStudio() {
   }, [selectedStepId]);
 
   if (spec.isLoading) {
-    return <p className="text-sm text-ink-500">{t('editor.loading')}</p>;
+    return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
   }
   if (spec.error || !spec.data) {
     return <p className="error">{errorMessage(spec.error) || t('editor.notFound')}</p>;
@@ -479,7 +479,7 @@ export function PipelineStudio() {
           breadcrumb={
             <>
               <BackButton />
-              <nav className="text-xs text-ink-500">
+              <nav className="text-xs text-ink-500 dark:text-ink-400">
           <Link
             to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
             className="hover:text-ink-900 dark:hover:text-ink-50"
@@ -645,12 +645,12 @@ export function PipelineStudio() {
             />
           </p>
         )}
-        <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+        <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
           <Trans
             t={t}
             i18nKey="editor.pipelineHeading"
             count={steps.length}
-            components={{ muted: <span className="font-normal text-ink-400" /> }}
+            components={{ muted: <span className="font-normal text-ink-500 dark:text-ink-400" /> }}
           />
         </div>
         <PipelineStudioCanvas
@@ -703,7 +703,7 @@ export function PipelineStudio() {
               onClose={() => setSelectedBlockId(null)}
             />
           ) : (
-            <div className="hidden xl:block rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center text-xs text-ink-500">
+            <div className="hidden xl:block rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center text-xs text-ink-500 dark:text-ink-400">
               {t('editor.selectBlockHint')}
             </div>
           )}
@@ -725,10 +725,10 @@ export function PipelineStudio() {
       <details className="shrink-0">
         <summary className="cursor-pointer select-none h-section">
           {t('editor.runsHeading')}{' '}
-          <span className="text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
+          <span className="text-ink-500 dark:text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
         </summary>
         {(runs.data?.length ?? 0) === 0 ? (
-          <p className="mt-2 text-sm text-ink-500">
+          <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">
             {t('editor.noRuns')}
           </p>
         ) : (

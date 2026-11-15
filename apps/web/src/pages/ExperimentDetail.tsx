@@ -276,7 +276,7 @@ export function ExperimentDetail() {
         breadcrumb={
           <>
             <BackButton />
-            <nav className="text-xs text-ink-500">
+            <nav className="text-xs text-ink-500 dark:text-ink-400">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             {t('items.workspaces', { ns: 'nav' })}
           </Link>
@@ -319,7 +319,7 @@ export function ExperimentDetail() {
           <h2 className="sr-only">{t('experimentDetail.tabs.runs')}</h2>
 
           {runs.isLoading && (
-            <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+            <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>
           )}
           {runs.error && (
             <div className="card text-sm text-danger-600">
@@ -332,7 +332,7 @@ export function ExperimentDetail() {
               <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
                 {t('experimentDetail.runsEmptyTitle')}
               </h3>
-              <p className="mt-1.5 text-sm text-ink-500">
+              <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
                 {t('experimentDetail.runsEmptyBody')}
               </p>
             </div>
@@ -340,61 +340,63 @@ export function ExperimentDetail() {
 
             {runs.data && runs.data.length > 0 && (
               <div className="card overflow-hidden p-0 mb-3">
-                <table className="w-full text-sm">
-                  <thead className="bg-white text-ink-500 dark:bg-ink-900">
-                    <tr>
-                      <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.plan')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.dataset')}</th>
-                      <th className="px-4 py-2 text-right font-medium">{t('experimentDetail.columns.duration')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginate(runs.data, runsPage).map((r) => {
-                      const snapshot = (r.snapshot ?? {}) as {
-                        plan?: string;
-                        sklearn_dataset?: string;
-                        data_source_id?: string;
-                      };
-                      const planText = snapshot.plan ?? EMPTY_VALUE;
-                      const dsText = snapshot.sklearn_dataset
-                        ? snapshot.sklearn_dataset
-                        : snapshot.data_source_id
-                          ? sourceLabelMap[snapshot.data_source_id] ??
-                            `${snapshot.data_source_id.slice(0, 8)}…`
-                          : EMPTY_VALUE;
-                      return (
-                        <tr
-                          key={r.id}
-                          className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                        >
-                          <td className="px-4 py-2">
-                            <Link to={`/runs/${r.id}`}>
-                              <span
-                                className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}
-                              >
-                                {r.status in STATUS_KEY ? t(STATUS_KEY[r.status]) : r.status}
-                              </span>
-                            </Link>
-                          </td>
-                          <td className="px-4 py-2">
-                            <span className="pill-neutral">{planText}</span>
-                          </td>
-                          <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                            {dsText}
-                          </td>
-                          <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
-                            {r.duration_ms ? formatDuration(r.duration_ms) : EMPTY_VALUE}
-                          </td>
-                          <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                            {formatDateTime(r.created_at)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900">
+                      <tr>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.plan')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('experimentDetail.columns.dataset')}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t('experimentDetail.columns.duration')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginate(runs.data, runsPage).map((r) => {
+                        const snapshot = (r.snapshot ?? {}) as {
+                          plan?: string;
+                          sklearn_dataset?: string;
+                          data_source_id?: string;
+                        };
+                        const planText = snapshot.plan ?? EMPTY_VALUE;
+                        const dsText = snapshot.sklearn_dataset
+                          ? snapshot.sklearn_dataset
+                          : snapshot.data_source_id
+                            ? sourceLabelMap[snapshot.data_source_id] ??
+                              `${snapshot.data_source_id.slice(0, 8)}…`
+                            : EMPTY_VALUE;
+                        return (
+                          <tr
+                            key={r.id}
+                            className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                          >
+                            <td className="px-4 py-2">
+                              <Link to={`/runs/${r.id}`}>
+                                <span
+                                  className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}
+                                >
+                                  {r.status in STATUS_KEY ? t(STATUS_KEY[r.status]) : r.status}
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="px-4 py-2">
+                              <span className="pill-neutral">{planText}</span>
+                            </td>
+                            <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                              {dsText}
+                            </td>
+                            <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
+                              {r.duration_ms ? formatDuration(r.duration_ms) : EMPTY_VALUE}
+                            </td>
+                            <td className="px-4 py-2 text-xs text-ink-500 dark:text-ink-400 whitespace-nowrap">
+                              {formatDateTime(r.created_at)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           {runs.data && (
@@ -407,7 +409,7 @@ export function ExperimentDetail() {
         <section>
           <h2 className="sr-only">{t('experimentDetail.tabs.setup')}</h2>
           {setupEntries.length === 0 ? (
-            <p className="text-sm text-ink-500">
+            <p className="text-sm text-ink-500 dark:text-ink-400">
               {t('experimentDetail.setupEmpty')}
             </p>
           ) : (
@@ -417,7 +419,7 @@ export function ExperimentDetail() {
                   key={k}
                   className="flex items-baseline justify-between gap-3 text-sm"
                 >
-                  <dt className="text-ink-500 font-mono text-xs">{k}</dt>
+                  <dt className="text-ink-500 dark:text-ink-400 font-mono text-xs">{k}</dt>
                   <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs truncate">
                     {typeof v === 'object' ? JSON.stringify(v) : String(v)}
                   </dd>
@@ -522,7 +524,7 @@ export function ExperimentDetail() {
               )}
             </select>
             {noCsvs ? (
-              <p className="text-xs text-ink-500 mt-1.5">
+              <p className="text-xs text-ink-500 dark:text-ink-400 mt-1.5">
                 {t('experimentDetail.newRun.noCsvs')}{' '}
                 <Link
                   to={`/workspaces/${wsId}/projects/${projectId}`}
@@ -533,7 +535,7 @@ export function ExperimentDetail() {
                 </Link>
               </p>
             ) : (
-              <p className="text-xs text-ink-500 mt-1.5">
+              <p className="text-xs text-ink-500 dark:text-ink-400 mt-1.5">
                 {t('experimentDetail.newRun.defaultsHint')}
               </p>
             )}

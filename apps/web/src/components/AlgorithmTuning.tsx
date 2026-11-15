@@ -122,7 +122,9 @@ export function AlgorithmTuning({
       </span>
       <SegmentedControl
         aria-label={t('algorithms.tuning.methodAria', { name })}
-        className="!p-0.5 !text-xs font-medium"
+        // Two columns below `sm` so the four (long, in Spanish) labels wrap
+        // instead of overflowing a 375px card; one row from `sm` up.
+        className="!p-0.5 !text-xs font-medium grid w-full grid-cols-2 sm:flex sm:w-auto"
         value={method}
         onChange={setMethod}
         options={[
@@ -139,7 +141,7 @@ export function AlgorithmTuning({
         ]}
       />
       {limits && method === 'random' && (
-        <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500">
+        <label htmlFor={itersId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           {t('algorithms.tuning.iterations')}
           <IntBox
             id={itersId}
@@ -151,7 +153,7 @@ export function AlgorithmTuning({
         </label>
       )}
       {limits && method === 'optuna' && (
-        <span className="flex items-center gap-1.5 text-ink-500">
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           <label htmlFor={trialsId}>{t('algorithms.tuning.trials')}</label>
           <IntBox
             id={trialsId}
@@ -170,7 +172,7 @@ export function AlgorithmTuning({
         </span>
       )}
       {limits && method === 'optuna' && (
-        <span className="flex items-center gap-1.5 text-ink-500">
+        <span className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           <label htmlFor={timeoutId}>{t('algorithms.tuning.timeout')}</label>
           <IntBox
             id={timeoutId}
@@ -190,7 +192,7 @@ export function AlgorithmTuning({
         </span>
       )}
       {limits && method !== 'none' && (
-        <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500">
+        <label htmlFor={foldsId} className="flex items-center gap-1.5 text-ink-500 dark:text-ink-400">
           {t('algorithms.tuning.folds')}
           <IntBox
             id={foldsId}
@@ -201,7 +203,12 @@ export function AlgorithmTuning({
           />
         </label>
       )}
-      {disabled && <span className="text-ink-400">{disabledReason}</span>}
+      {disabled && <span className="text-ink-500 dark:text-ink-400">{disabledReason}</span>}
+      {/* Disabled options never expose their `title` to keyboard or touch users, so
+          the reason Bayesian search is unavailable is also shown as text. */}
+      {!inert && !bayesianAvailable && (
+        <span className="text-xs text-ink-500 dark:text-ink-400">{t('algorithms.tuning.bayesianUnavailable')}</span>
+      )}
     </div>
   );
 }
