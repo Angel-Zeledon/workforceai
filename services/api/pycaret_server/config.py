@@ -259,6 +259,10 @@ class Settings(BaseSettings):
     rate_limit_reset_ip: int = Field(5, ge=0)
     rate_limit_reset_email: int = Field(3, ge=0)
     rate_limit_reset_window_seconds: int = Field(3600, ge=1)
+    # Paid LLM calls (consultations + test-connection), per user across all
+    # /llm routes (audit LL-3). 0 disables.
+    rate_limit_llm_user: int = Field(30, ge=0)
+    rate_limit_llm_window_seconds: int = Field(300, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing

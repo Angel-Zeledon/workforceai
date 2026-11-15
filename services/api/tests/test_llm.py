@@ -276,3 +276,149 @@ def test_analyze_dataset_rejects_non_csv_source(client: TestClient) -> None:
         json={"data_source_id": s3["id"], "workspace_id": ws},
     )
     assert r.status_code == 400
+
+
+# ------------------------------------------------- security: LL-3 / LL-4 / LL-5
+
+
+def _member_headers(ws: str, role: str, email: str) -> dict:
+    """A non-superuser member of ``ws`` holding ``role``."""
+    from pycaret_server.auth import create_access_token, hash_password
+    from pycaret_server.db import User, WorkspaceMember
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        u = User(
+            email=email,
+            display_name=email,
+            password_hash=hash_password("supersecret"),
+            is_active=True,
+            is_superuser=False,
+        )
+        db.add(u)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=ws, user_id=u.id, role=role))
+        db.commit()
+        uid = u.id
+    token = create_access_token(user_id=uid, email=email, is_superuser=False)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _configured_ws_with_csv(client: TestClient) -> tuple[dict, str, str]:
+    tokens = _bootstrap(client)
+    ws = client.get("/api/v1/workspaces", headers=_auth(tokens)).json()[0]["id"]
+    client.put(
+        f"/api/v1/workspaces/{ws}/llm/settings",
+        json={"provider": "anthropic", "model_name": "c", "api_key": "k"},
+        headers=_auth(tokens),
+    )
+    return tokens, ws, _upload_iris_csv(client, tokens, ws)
+
+
+@pytest.mark.parametrize("role", ["viewer", "service_account"])
+def test_read_only_roles_cannot_trigger_paid_llm_calls(client: TestClient, role: str) -> None:
+    """LL-3: a read-only workspace role must not spend the workspace's LLM budget."""
+    tokens, ws, ds_id = _configured_ws_with_csv(client)
+    ro = _member_headers(ws, role, f"{role}@example.com")
+
+    r = client.post(f"/api/v1/workspaces/{ws}/llm/test-connection", headers=ro)
+    assert r.status_code == 403, r.text
+    r = client.post(
+        "/api/v1/llm/analyze-dataset",
+        headers=ro,
+        json={"data_source_id": ds_id, "workspace_id": ws},
+    )
+    assert r.status_code == 403, r.text
+    r = client.post(
+        "/api/v1/llm/design-experiment",
+        headers=ro,
+        json={"data_source_id": ds_id, "workspace_id": ws, "goal": "predict species"},
+    )
+    assert r.status_code == 403, r.text
+    # Nothing was sent, so nothing was audited.
+    hist = client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=_auth(tokens))
+    assert hist.json() == []
+    # Reading the history stays open to them.
+    assert client.get(f"/api/v1/workspaces/{ws}/llm/consultations", headers=ro).status_code == 200
+
+
+def test_writer_roles_can_still_consult(client: TestClient) -> None:
+    _tokens, ws, ds_id = _configured_ws_with_csv(client)
+    member = _member_headers(ws, "data_scientist", "ds@example.com")
+    r = client.post(
+        "/api/v1/llm/analyze-dataset",
+        headers=member,
+        json={"data_source_id": ds_id, "workspace_id": ws},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_llm_calls_are_rate_limited_per_user(client: TestClient, monkeypatch) -> None:
+    """LL-3: a per-user limit on paid LLM calls bounds runaway spend."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_RATE_LIMIT_LLM_USER", "2")
+    get_settings.cache_clear()
+    tokens, ws, ds_id = _configured_ws_with_csv(client)
+    body = {"data_source_id": ds_id, "workspace_id": ws}
+    for _ in range(2):
+        r = client.post("/api/v1/llm/analyze-dataset", headers=_auth(tokens), json=body)
+        assert r.status_code == 200, r.text
+    r = client.post("/api/v1/llm/analyze-dataset", headers=_auth(tokens), json=body)
+    assert r.status_code == 429
+    assert r.headers.get("Retry-After")
+    # The limit is shared across LLM routes, test-connection included.
+    r = client.post(f"/api/v1/workspaces/{ws}/llm/test-connection", headers=_auth(tokens))
+    assert r.status_code == 429
+    # Another user has their own budget.
+    other = _member_headers(ws, "data_scientist", "ds2@example.com")
+    r = client.post("/api/v1/llm/analyze-dataset", headers=other, json=body)
+    assert r.status_code == 200, r.text
+
+
+def _pii_csv() -> bytes:
+    rows = ["email,salary,city,label"]
+    for i in range(30):
+        rows.append(f"person{i}@secret.example,{50000 + i * 1371},Town{i % 7},{i % 2}")
+    return ("\n".join(rows) + "\n").encode()
+
+
+def test_dataset_and_experiment_prompts_carry_no_cell_values() -> None:
+    """LL-4: the older consultations follow T34's privacy contract (no sample values)."""
+    from pycaret_server.llm.consultations import dataset_analysis, experiment_design
+
+    csv = _pii_csv()
+    _s, user_a = dataset_analysis.build_prompt(csv, "classification")
+    _s, user_b = experiment_design.build_prompt(csv, "predict label")
+    for prompt in (user_a, user_b):
+        assert "sample_values" not in prompt
+        assert "@secret.example" not in prompt
+        assert "Town" not in prompt
+        assert "50000" not in prompt and "51371" not in prompt
+        # Column names, types and cardinality still go out.
+        assert '"email"' in prompt and '"salary"' in prompt
+        assert "n_unique_in_sample" in prompt
+
+
+def test_analyze_dataset_prompt_audit_has_no_cell_values(client: TestClient) -> None:
+    tokens = _bootstrap(client)
+    ws = client.get("/api/v1/workspaces", headers=_auth(tokens)).json()[0]["id"]
+    client.put(
+        f"/api/v1/workspaces/{ws}/llm/settings",
+        json={"provider": "anthropic", "model_name": "c", "api_key": "k"},
+        headers=_auth(tokens),
+    )
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/data-sources/upload",
+        headers=_auth(tokens),
+        data={"name": "people"},
+        files={"file": ("people.csv", io.BytesIO(_pii_csv()), "text/csv")},
+    )
+    assert r.status_code == 201, r.text
+    r = client.post(
+        "/api/v1/llm/analyze-dataset",
+        headers=_auth(tokens),
+        json={"data_source_id": r.json()["id"], "workspace_id": ws},
+    )
+    assert r.status_code == 200, r.text
+    assert "@secret.example" not in r.json()["prompt"]

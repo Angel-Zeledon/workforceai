@@ -14,6 +14,11 @@ rows, and for ID-like integer columns -- including an integer column that a
 missing value turned into ``float64`` (whole numbers, all non-null values
 distinct; see ``_id_like``).
 
+Prompt injection (audit LL-5): column names are untrusted. The system prompt
+says so (``prompt_safety.UNTRUSTED_INPUT_RULE``), names go out JSON-quoted,
+capped and stripped of control / bidi characters, and the model's free text
+comes back with links removed.
+
 Output contract: the standard ``LLMAdvice`` envelope whose
 ``suggested_config_json`` is ``{"steps": [...], "algorithms": [...]}``. The
 model output is treated as untrusted: ``sanitize_suggestion`` re-validates it
@@ -36,6 +41,7 @@ from pycaret.core.tasks import TaskType
 from pycaret.steps.compiler import StepValidationError, simulate_schema
 
 from pycaret_server.api.model_selection import _check_value, validate_model_selection
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE, clean_text, plain_text
 from pycaret_server.llm.schemas import LLMAdvice
 
 MAX_COLUMNS_IN_PROMPT = 200
@@ -71,7 +77,7 @@ SYSTEM = (
     "  - risk_flags: short snake_case names (e.g. 'target_leakage_suspected', "
     "'class_imbalance', 'small_sample').\n"
     "You only advise; the user decides whether to apply anything.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",
@@ -125,9 +131,11 @@ def _stat(stats: dict | None, key: str) -> Any:
 def prompt_name_map(names: list[str]) -> dict[str, str]:
     """Real column name -> the unique name it carries in the prompt.
 
-    Short names are sent as-is. A name longer than ``MAX_COLUMN_NAME_CHARS``
-    is cut and tagged with its position (``<prefix>...#<index>``), so two long
-    names sharing a prefix stay distinct; a tag is extended until it collides
+    Short, clean names are sent as-is. A name longer than
+    ``MAX_COLUMN_NAME_CHARS``, or one holding control / format / bidi
+    characters (``prompt_safety.clean_text``), is cleaned, cut and tagged with
+    its position (``<prefix>...#<index>``), so two long names sharing a prefix
+    stay distinct; a tag is extended until it collides
     with no real name and no other prompt name. The result is one-to-one,
     which ``sanitize_suggestion`` relies on to map the model's answer back.
     ``names`` must be in profile order. The suggest route computes the map
@@ -140,10 +148,13 @@ def prompt_name_map(names: list[str]) -> dict[str, str]:
     for i, name in enumerate(names):
         if name in out:
             continue
-        if len(name) <= MAX_COLUMN_NAME_CHARS:
+        clean = clean_text(name, len(name))
+        if clean == name and len(name) <= MAX_COLUMN_NAME_CHARS:
             shown = name
         else:
-            shown = f"{name[: MAX_COLUMN_NAME_CHARS - 10]}...#{i}"
+            # Too long, or carrying control / bidi characters (LL-5): sent
+            # cleaned, cut and tagged so it stays unique.
+            shown = f"{clean[: MAX_COLUMN_NAME_CHARS - 10]}...#{i}"
             while shown in real or shown in used:
                 shown += f"#{i}"
         used.add(shown)
@@ -271,7 +282,7 @@ def build_prompt(
         names = prompt_name_map(profile_names(profile))
     payload = {
         "task": task,
-        "target": names.get(target, target[:MAX_COLUMN_NAME_CHARS]) if target else None,
+        "target": names.get(target, clean_text(target, MAX_COLUMN_NAME_CHARS)) if target else None,
         "rows": shape.get("rows"),
         "columns_total": len(all_columns),
         "columns": profile_columns(profile, names),
@@ -541,10 +552,16 @@ def make_postprocess(
             names=names,
         )
         llm_flags = [str(f)[:120] for f in advice.risk_flags[:MAX_FLAGS]]
+        # Free text comes back as plain text: a crafted column name can steer
+        # the prose but cannot plant a link in it (LL-5).
+        action, a_changed = plain_text(advice.suggested_action[:500])
+        summary, s_changed = plain_text(advice.reasoning_summary[:4000])
+        if a_changed or s_changed:
+            flags.append("links_removed")
         return LLMAdvice(
             suggested_config_json=cfg,
-            suggested_action=advice.suggested_action[:500],
-            reasoning_summary=advice.reasoning_summary[:4000],
+            suggested_action=action,
+            reasoning_summary=summary,
             risk_flags=[*llm_flags, *flags],
         )
 

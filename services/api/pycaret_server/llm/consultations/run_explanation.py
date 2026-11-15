@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
 from pycaret_server.llm.schemas import LLMAdvice
 from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
 
@@ -37,7 +38,7 @@ SYSTEM = (
     "Keep reasoning_summary to 3-6 sentences. In suggested_config_json, shape "
     "hints like {'next_actions': ['tune_top_model', 'add_interaction_features', "
     "'stratified_cv', ...]}.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",

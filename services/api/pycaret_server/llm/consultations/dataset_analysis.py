@@ -1,9 +1,13 @@
 """Dataset consultant — reads a CSV's profile and suggests a task + target +
 preprocessing strategy + risk flags.
 
-The prompt includes the column sample + row count; the LLM doesn't get the
-raw file (too large, and it's not needed — column types + cardinality +
-cardinality-of-target are what matters for task inference).
+Privacy contract (audit LL-4, same rule as the T34 pipeline assistant): the
+prompt carries column names, dtypes, cardinality and null fraction of a
+200-row sample, plus the row count. It never carries rows or cell values
+(no sample values, top values, min / max): column types + cardinality are
+what task inference needs, and cell values are personal data that must not
+reach a third-party provider. Column names are untrusted input; they go out
+cleaned and capped (``prompt_safety``), at most ``MAX_COLUMNS`` of them.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import json
 
 import pandas as pd
 
+from pycaret_server.llm.prompt_safety import MAX_COLUMNS, UNTRUSTED_INPUT_RULE, clean_text
 from pycaret_server.llm.schemas import LLMAdvice
 
 
@@ -41,7 +46,7 @@ SYSTEM = (
     "- Return ONLY structured JSON matching the tool / output schema — no prose outside it.\n"
     "- Be conservative: recommend the simplest preprocessing that makes sense; "
     "the user will override if needed.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 # JSON-schema mirror of `LLMAdvice`. Every provider is called with this.
 # `additionalProperties` stays false so the model can't invent top-level fields.
@@ -81,47 +86,44 @@ OUTPUT_SCHEMA: dict = {
 }
 
 
+def csv_column_profile(csv_bytes: bytes) -> dict:
+    """Aggregate, value-free profile of a CSV for the LLM prompts.
+
+    Shared by the dataset consultant and the experiment designer. Reads the
+    header + a 200-row sample for types and cardinality only.
+    """
+    head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
+    columns = []
+    for c in list(head.columns)[:MAX_COLUMNS]:
+        series = head[c]
+        columns.append(
+            {
+                "name": clean_text(c),
+                "dtype": str(series.dtype),
+                "n_unique_in_sample": int(series.nunique(dropna=True)),
+                "null_fraction_in_sample": round(float(series.isna().mean()), 4),
+            }
+        )
+    return {
+        "total_rows": _count_data_rows(csv_bytes),
+        "sample_rows_inspected": len(head),
+        "columns_total": len(head.columns),
+        "columns": columns,
+    }
+
+
 def build_prompt(csv_bytes: bytes, task_type_hint: str | None = None) -> tuple[str, str]:
     """Return (system_prompt, user_prompt) for the LLM.
 
     Takes the CSV *bytes* rather than a path: the caller resolves the
     DataSource through the object store, so this works identically whether
-    the upload lives on local disk or in a MinIO bucket.
-
-    Reads the CSV header + a 200-row sample to compute type hints + cardinality.
-    Everything the LLM sees is captured in the `prompt` column of the
-    `llm_consultations` row for auditability.
+    the upload lives on local disk or in a MinIO bucket. Everything the LLM
+    sees is captured in the `prompt` column of the `llm_consultations` row
+    for auditability.
     """
-    # Tiny sample — enough to compute types + cardinality without shipping PII-heavy data.
-    head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
-    total_rows = _count_data_rows(csv_bytes)
-
-    columns_profile = []
-    for c in head.columns:
-        series = head[c]
-        nunique = int(series.nunique(dropna=True))
-        sample_values = series.dropna().head(3).astype(str).tolist()
-        columns_profile.append(
-            {
-                "name": str(c),
-                "dtype": str(series.dtype),
-                "n_unique_in_sample": nunique,
-                "null_fraction_in_sample": round(float(series.isna().mean()), 4),
-                "sample_values": sample_values,
-            }
-        )
-
-    user = json.dumps(
-        {
-            "total_rows": total_rows,
-            "sample_rows_inspected": len(head),
-            "columns": columns_profile,
-            "task_type_hint": task_type_hint,
-        },
-        indent=2,
-        default=str,
-    )
-    return SYSTEM, user
+    payload = csv_column_profile(csv_bytes)
+    payload["task_type_hint"] = clean_text(task_type_hint, 40) if task_type_hint else None
+    return SYSTEM, json.dumps(payload, indent=2, default=str)
 
 
 def parse_response(raw: dict) -> LLMAdvice:

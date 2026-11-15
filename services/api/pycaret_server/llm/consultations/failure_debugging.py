@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
 from pycaret_server.llm.schemas import LLMAdvice
 
 SYSTEM = (
@@ -34,7 +35,7 @@ SYSTEM = (
     'or `{"next_action": "fix_target", "target": "y"}`). Never invent '
     "columns. Never claim certainty you don't have; flag uncertainty in "
     "risk_flags.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",
