@@ -2,8 +2,9 @@
 RunConfig-shaped proposal.
 
 Input contract:
-  - CSV-upload DataSource (we read its column profile — same helper shape as
-    dataset_analysis so the prompt stays consistent across consultations).
+  - CSV-upload DataSource (we read its column profile with
+    ``dataset_analysis.csv_column_profile``: names, dtypes, cardinality and
+    null fraction only, never cell values; audit LL-4).
   - A free-text "goal" from the user ("predict churn", "build a
     high-recall model for fraud screening", "baseline regression on prices").
 
@@ -15,12 +16,10 @@ in the UI for v1; the user reads + copies into the New Experiment wizard.
 
 from __future__ import annotations
 
-import io
 import json
 
-import pandas as pd
-
-from pycaret_server.llm.consultations.dataset_analysis import _count_data_rows
+from pycaret_server.llm.consultations.dataset_analysis import csv_column_profile
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
 from pycaret_server.llm.schemas import LLMAdvice
 
 SYSTEM = (
@@ -43,7 +42,7 @@ SYSTEM = (
     "preprocessing that the profile doesn't need. Flag risks explicitly in "
     "risk_flags (e.g. 'target_leakage_suspected', 'class_imbalance', "
     "'small_sample', 'high_cardinality_categorical'). Never invent columns.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",
@@ -82,33 +81,8 @@ def build_prompt(csv_bytes: bytes, goal: str) -> tuple[str, str]:
     Takes bytes rather than a path so the caller can resolve the DataSource
     through the object store — an upload on a MinIO deploy has no local path.
     """
-    head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
-    total_rows = _count_data_rows(csv_bytes)
-
-    columns = []
-    for c in head.columns:
-        s = head[c]
-        columns.append(
-            {
-                "name": str(c),
-                "dtype": str(s.dtype),
-                "n_unique_in_sample": int(s.nunique(dropna=True)),
-                "null_fraction_in_sample": round(float(s.isna().mean()), 4),
-                "sample_values": s.dropna().head(3).astype(str).tolist(),
-            }
-        )
-
-    user = json.dumps(
-        {
-            "user_goal": goal.strip(),
-            "total_rows": total_rows,
-            "sample_rows_inspected": len(head),
-            "columns": columns,
-        },
-        indent=2,
-        default=str,
-    )
-    return SYSTEM, user
+    payload = {"user_goal": goal.strip(), **csv_column_profile(csv_bytes)}
+    return SYSTEM, json.dumps(payload, indent=2, default=str)
 
 
 def parse_response(raw: dict) -> LLMAdvice:

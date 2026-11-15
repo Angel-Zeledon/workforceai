@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
 from pycaret_server.llm.schemas import LLMAdvice
 from pycaret_server.runs.leaderboard import best_leaderboard_row, split_baseline
 
@@ -42,7 +43,7 @@ SYSTEM = (
     "'DO NOT DEPLOY') followed by the reasoning. suggested_config_json "
     "can hint at deployment-time config (e.g. `{'monitor': ['feature_drift'], "
     "'auth_mode': 'workspace'}`). Be direct; overestimate risks.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",
