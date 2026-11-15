@@ -345,8 +345,10 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: ['iris.csv'] });
     await userEvent.click(screen.getByRole('button', { name: pseudo('Cancel') }));
 
-    // Result pane with a saved run.
-    await userEvent.click(await screen.findByText('height-test'));
+    // Result pane with a saved run, opened from the keyboard-reachable name button.
+    const openButton = await screen.findByRole('button', { name: 'height-test' });
+    openButton.focus();
+    await userEvent.keyboard('{Enter}');
     await screen.findByText('Server-written interpretation.');
     expect(screen.getByText(pseudo('History (1)'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['height-test', /height-test ·/, 'Server-written interpretation.', DATE, /[\d.,]+E-?\d+/] });

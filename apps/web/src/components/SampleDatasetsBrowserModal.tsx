@@ -189,6 +189,7 @@ function Grid({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('samples.searchPlaceholder')}
+          aria-label={t('samples.searchPlaceholder')}
           className="input text-sm"
         />
         <div className="flex flex-wrap items-center gap-1.5">
