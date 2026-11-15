@@ -116,8 +116,8 @@ class SentenceEmbeddingsStep(TransformStep):
     category = "text"
     description = (
         "Semantic vectors from a pretrained sentence-transformer model, run on "
-        "CPU. The model is downloaded once, cached, and pinned to the exact "
-        "revision used at fit. Servers that predict with it need Hub access or "
+        "CPU. The model is downloaded once, cached, and pinned to an exact "
+        "commit. Servers that predict with it need Hub access or "
         "a pre-filled PYCARET_TEXT_MODEL_CACHE (offline use). Requires the "
         "optional 'text' extra: pip install 'pycaret[text]'."
     )
@@ -162,8 +162,8 @@ class SentenceEmbeddingsStep(TransformStep):
                 kind=ParameterKind.STRING,
                 default=None,
                 description=(
-                    "Optional full 40-character Hub commit sha. Empty uses the latest; "
-                    "either way the commit loaded at fit is pinned for predictions."
+                    "Optional full 40-character Hub commit sha. Empty uses the commit "
+                    "pinned for this model; either way that commit is used for predictions."
                 ),
             ),
             ParameterCard(
@@ -189,10 +189,10 @@ class SentenceEmbeddingsStep(TransformStep):
             check_revision_allowed,
         )
 
-        error = check_revision_allowed(params.get("revision"))
-        if error is not None:
-            return error
-        return check_model_allowed(str(params.get("model_name") or DEFAULT_MODEL))
+        model_name = str(params.get("model_name") or DEFAULT_MODEL)
+        return check_model_allowed(model_name) or check_revision_allowed(
+            params.get("revision"), model_name
+        )
 
     @classmethod
     def build(cls, params: dict[str, Any]) -> Any:
