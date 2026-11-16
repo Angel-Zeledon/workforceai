@@ -35,6 +35,9 @@ from test_security_upload_workspace import (
 client = _client_fixture
 
 _SECRETS = ("salary", "ssn", "111-22-3333")
+# The model behind these deployments does not exist: an exact message shows
+# the input was refused before the model was ever reached.
+_INPUT_REFUSED = "the uploaded file could not be read; upload it again"
 
 
 @pytest.fixture(autouse=True)
@@ -230,6 +233,7 @@ def test_legacy_setup_run_naming_a_foreign_upload_fails(client: TestClient) -> N
     run = _get(Run, run_id)
     assert run.status == "failed"
     _assert_clean(run.error, path)
+    assert "could not be read" in run.error
 
 
 # --------------------------------------------------------------- trial jobs
@@ -352,7 +356,8 @@ def test_ensemble_job_with_a_member_of_another_run_is_refused(client: TestClient
 
     t = _get(Trial, ens)
     assert t.status == "failed"
-    assert "nowhere" not in (t.error or "")
+    assert "not part of this run" in (t.error or "")
+    assert "nowhere" not in t.error
 
 
 # ---------------------------------------------------------- follow-on action
@@ -397,6 +402,7 @@ def test_followon_action_naming_a_foreign_upload_fails(client: TestClient) -> No
         events = db.scalars(select(Event).where(Event.run_id == run_id)).all()
         for ev in events:
             _assert_clean(str(ev.message) + str(ev.payload), path)
+        assert any("could not be read" in (ev.message or "") for ev in events)
 
 
 # -------------------------------------------------------- batch predictions
@@ -468,6 +474,7 @@ def test_batch_row_pointing_outside_its_own_input_is_refused(client: TestClient)
     bid = _batch_row(ws_a, dep_a, path)
     status, error = execute_batch(bid)
     assert status == "failed"
+    assert error == _INPUT_REFUSED
     _assert_clean(error, path)
     b = _get(BatchPrediction, bid)
     assert b.output_uri is None
@@ -478,14 +485,14 @@ def test_batch_row_pointing_outside_its_own_input_is_refused(client: TestClient)
     other_uri = get_object_store().put_bytes(f"batch-predictions/{other}/input.csv", _VICTIM_CSV)
     bid = _batch_row(ws_a, dep_a, other_uri)
     status, error = execute_batch(bid)
-    assert status == "failed" and "salary" not in (error or "")
+    assert status == "failed" and error == _INPUT_REFUSED
 
     # A row of workspace B on A's deployment.
     mine = str(uuid.uuid4())
     uri = get_object_store().put_bytes(f"batch-predictions/{mine}/input.csv", _VICTIM_CSV)
     bid = _batch_row(ws_b, dep_a, uri, batch_id=mine)
-    status, _error = execute_batch(bid)
-    assert status == "failed"
+    status, error = execute_batch(bid)
+    assert status == "failed" and error == _INPUT_REFUSED
     assert _get(BatchPrediction, bid).output_uri is None
 
 
