@@ -213,7 +213,7 @@
     "notOnDisk": "not on disk",
     "add": "Add to workspace",
     "adding": "Adding…",
-    "added": "✓ Added to workspace"
+    "added": "Added to workspace"
   },
   "kindsShort": {
     "numeric": "num",
@@ -248,9 +248,9 @@
     "typeDistribution": "Type distribution",
     "missingTop": "Top {{n}} columns by missing %",
     "missingTopNone": "Top none columns by missing %",
-    "noMissing": "✓ No missing values anywhere.",
+    "noMissing": "No missing values anywhere.",
     "warningsTitle": "Heuristic warnings ({{n}})",
-    "noWarnings": "✓ Nothing flagged.",
+    "noWarnings": "Nothing flagged.",
     "topCorrelations": "Top {{n}} strongest correlations",
     "heatmap": "Heatmap ({{n}} × {{n}})",
     "heuristics": "Heuristics",

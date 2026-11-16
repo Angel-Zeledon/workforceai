@@ -7,9 +7,10 @@
  * §2.4) by `applicable_dtypes`.
  */
 
-import { X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { stepParamKey, useHyperparamLocalizer } from '@/i18n/hyperparams';
@@ -39,6 +40,8 @@ export function StepConfigPanel({
   disabled,
 }: StepConfigPanelProps) {
   const { t } = useTranslation('studio');
+  const { stepCard } = useCatalogLocalizer();
+  const localizedCard = card ? stepCard(card) : undefined;
   const fieldIdBase = useId();
   const localize = useHyperparamLocalizer();
   const columnNames = useMemo(() => datasetColumns.map((c) => c.name), [datasetColumns]);
@@ -70,10 +73,10 @@ export function StepConfigPanel({
       <header className="shrink-0 px-4 py-3 border-b border-ink-200 dark:border-ink-800 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink-900 dark:text-ink-50 truncate">
-            {card?.name ?? step.type}
+            {localizedCard?.name ?? step.type}
           </p>
-          {card?.description && (
-            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{card.description}</p>
+          {localizedCard?.description && (
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{localizedCard.description}</p>
           )}
         </div>
         <button
@@ -149,7 +152,7 @@ export function StepConfigPanel({
                         }
                       >
                         {col.kind}
-                        {mismatch ? ' ⚠' : ''}
+                        {mismatch && <TriangleAlert className="ml-1 inline h-3 w-3" aria-hidden />}
                       </span>
                     </label>
                   </li>

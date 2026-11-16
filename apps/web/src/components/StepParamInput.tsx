@@ -9,6 +9,7 @@
  * nothing hardcoded about parameter names — is identical on purpose.
  */
 
+import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StepParameterCard } from '@/api/types';
@@ -321,7 +322,7 @@ function ListParamEditor({
                 onClick={() => onChange(value.filter((_, idx) => idx !== i))}
                 className="text-ink-500 dark:text-ink-400 hover:text-danger-500"
               >
-                ×
+                <X className="h-3 w-3" aria-hidden />
               </button>
             </span>
           ))}

@@ -52,7 +52,7 @@ export function Tabs<T extends string>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className="flex gap-1 overflow-x-auto border-b border-[#ececef] dark:border-ink-800"
+        className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#ececef] dark:border-ink-800"
       >
         {tabs.map((t, i) => {
           const selected = t.value === value;

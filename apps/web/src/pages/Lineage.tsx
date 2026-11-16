@@ -12,6 +12,7 @@
  * footprint small.
  */
 
+import { ArrowLeft } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -183,6 +184,7 @@ export function Lineage() {
           className="btn-secondary text-xs"
           onClick={() => setFocusNode(null)}
         >
+          <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           {t('lineage.clearFocus')}
         </button>
       )}

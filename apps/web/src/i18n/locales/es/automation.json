@@ -139,7 +139,7 @@
     "title": "Linaje",
     "subtitleAll": "Todas las relaciones de este espacio de trabajo. Haz clic en un nodo para enfocarlo.",
     "subtitleFocus": "Subgrafo alrededor de {{node}}… (profundidad 2)",
-    "clearFocus": "← quitar enfoque",
+    "clearFocus": "quitar enfoque",
     "emptyTitle": "Aún no hay relaciones",
     "emptyBody": "Las relaciones de linaje se registran al ejecutar pruebas, promover modelos y crear despliegues.",
     "graphAria": "grafo de linaje",

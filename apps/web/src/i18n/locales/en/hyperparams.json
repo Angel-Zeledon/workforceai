@@ -1,4 +1,15 @@
 {
+  "families": {
+    "Anomaly detection": "Anomaly detection",
+    "Clustering": "Clustering",
+    "Forecasting": "Forecasting",
+    "Linear models": "Linear models",
+    "Naive Bayes": "Naive Bayes",
+    "Neighbors": "Neighbors",
+    "Neural networks": "Neural networks",
+    "Support vector machines": "Support vector machines",
+    "Trees & ensembles": "Trees & ensembles"
+  },
   "models": {
     "anomaly": {
       "abod": {
@@ -4070,6 +4081,128 @@
           }
         }
       }
+    }
+  },
+  "stepCards": {
+    "bag_of_words": {
+      "description": "Raw term-count vectorization.",
+      "name": "Bag of Words"
+    },
+    "binary_encoding": {
+      "description": "Ordinal-codes then represents each code in binary — fewer columns than One-Hot for high cardinality.",
+      "name": "Binary Encoding"
+    },
+    "change_dtype": {
+      "description": "Casts the selected columns to a target dtype.",
+      "name": "Change data type"
+    },
+    "correlation_removal": {
+      "description": "Drops one column from each pair whose absolute correlation exceeds a threshold.",
+      "name": "Correlation Removal"
+    },
+    "cyclical_encoding": {
+      "description": "Encodes a periodic integer column (e.g. month, hour) as sin/cos pairs.",
+      "name": "Cyclical Variables"
+    },
+    "date_extraction": {
+      "description": "Derives year/month/day/dayofweek/hour/quarter columns from a datetime column.",
+      "name": "Date Extraction"
+    },
+    "drop_columns": {
+      "description": "Removes the selected columns entirely.",
+      "name": "Drop columns"
+    },
+    "feature_selection": {
+      "description": "Keeps features whose importance (from an ExtraTrees model) is above the median.",
+      "name": "Feature Selection"
+    },
+    "frequency_encoding": {
+      "description": "Replaces each category with its relative frequency in training data.",
+      "name": "Frequency Encoding"
+    },
+    "imputation": {
+      "description": "Fills missing values using the selected strategy.",
+      "name": "Imputation"
+    },
+    "label_encoding": {
+      "description": "Integer-codes each column independently. Computationally identical to Ordinal Encoding; kept as a separate catalog entry because users commonly reach for it by that name for feature (not target) columns.",
+      "name": "Label Encoding"
+    },
+    "log_transform": {
+      "description": "log1p transform — requires values > -1.",
+      "name": "Log Transform"
+    },
+    "low_variance_removal": {
+      "description": "Drops numeric columns whose variance is at or below a threshold.",
+      "name": "Low-Variance Removal"
+    },
+    "maxabs_scaler": {
+      "description": "Scales by the maximum absolute value.",
+      "name": "MaxAbs Scaler"
+    },
+    "minmax_scaler": {
+      "description": "Scales to a [0, 1] range.",
+      "name": "Min-Max Scaler"
+    },
+    "normalizer": {
+      "description": "Scales each row to unit norm.",
+      "name": "Normalizer"
+    },
+    "one_hot_encoding": {
+      "description": "One column per category; recommended for low cardinality.",
+      "name": "One-Hot Encoding"
+    },
+    "ordinal_encoding": {
+      "description": "Integer-codes categories in the order they're first seen.",
+      "name": "Ordinal Encoding"
+    },
+    "outlier_treatment": {
+      "description": "Clips values outside the 1.5*IQR fence.",
+      "name": "Outlier Treatment"
+    },
+    "pca": {
+      "description": "Projects numeric columns onto principal components.",
+      "name": "PCA"
+    },
+    "power_transformer": {
+      "description": "Box-Cox (positive-only) or Yeo-Johnson (handles negatives).",
+      "name": "Power Transformer"
+    },
+    "quantile_transformer": {
+      "description": "Maps values to a uniform (or normal) distribution.",
+      "name": "Quantile Transformer"
+    },
+    "rename_columns": {
+      "description": "Renames the selected columns per an old->new mapping.",
+      "name": "Rename columns"
+    },
+    "robust_scaler": {
+      "description": "Scales using median/IQR — robust to outliers.",
+      "name": "Robust Scaler"
+    },
+    "sentence_embeddings": {
+      "description": "Semantic vectors from a pretrained sentence-transformer model, run on CPU. The model is downloaded once, cached, and pinned to an exact commit. Servers that predict with it need Hub access or a pre-filled PYCARET_TEXT_MODEL_CACHE (offline use). Requires the optional 'text' extra: pip install 'pycaret[text]'.",
+      "name": "Sentence embeddings"
+    },
+    "standard_scaler": {
+      "description": "Zero mean, unit variance.",
+      "name": "Standard Scaler"
+    },
+    "svd_text_features": {
+      "description": "Dense text features from TF-IDF compressed with TruncatedSVD (latent semantic analysis). Fast and dependency-free; captures word co-occurrence, not meaning. For semantic vectors use Sentence embeddings.",
+      "name": "SVD text features (LSA)"
+    },
+    "target_encoding": {
+      "description": "Replaces each category with a smoothed mean of the target.",
+      "name": "Target Encoding"
+    },
+    "tfidf": {
+      "description": "Term-frequency / inverse-document-frequency vectorization.",
+      "name": "TF-IDF"
+    },
+    "winsorization": {
+      "description": "Clips values below/above the given lower/upper quantile.",
+      "name": "Winsorization"
     }
   },
   "steps": {
