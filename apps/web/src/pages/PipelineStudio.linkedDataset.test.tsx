@@ -34,6 +34,7 @@ const WS_ID = '56703fbe-08f9-4bb5-a293-a04eba4309e8';
 const requested: string[] = [];
 
 function respond(url: string): unknown {
+  if (url === '/setup/status') return { is_bootstrapped: true, user_count: 1, workspace_count: 1 };
   if (url === '/auth/me') return me;
   if (url === '/workspaces') return [{ id: WS_ID, name: 'Studio demo' }];
   if (url === `/pipeline-specs/${spec.id}`) return spec;
