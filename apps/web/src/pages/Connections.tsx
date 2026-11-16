@@ -31,6 +31,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 export function Connections() {
   const { t } = useTranslation('settings');
@@ -38,6 +39,7 @@ export function Connections() {
   const maturityOf = useMaturity();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [browseConn, setBrowseConn] = useState<Connection | null>(null);
 
   const list = useQuery({
@@ -65,9 +67,11 @@ export function Connections() {
         title={t('connections.title')}
         subtitle={t('connections.subtitle')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            {t('connections.newButton')}
-          </button>
+          canWrite ? (
+            <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+              {t('connections.newButton')}
+            </button>
+          ) : undefined
         }
         breadcrumb={<BackButton />}
       />
@@ -90,11 +94,15 @@ export function Connections() {
               maturity={maturityOf(c.kind)}
               onTest={() => testConn.mutate(c.id)}
               onBrowse={() => setBrowseConn(c)}
-              onDelete={() => {
-                if (confirm(t('connections.deleteConfirm', { name: c.name }))) {
-                  remove.mutate(c.id);
-                }
-              }}
+              onDelete={
+                canWrite
+                  ? () => {
+                      if (confirm(t('connections.deleteConfirm', { name: c.name }))) {
+                        remove.mutate(c.id);
+                      }
+                    }
+                  : undefined
+              }
               testing={testConn.isPending && testConn.variables === c.id}
             />
           ))}
@@ -158,7 +166,8 @@ function ConnectionRow({
   maturity?: string;
   onTest: () => void;
   onBrowse: () => void;
-  onDelete: () => void;
+  /** Absent for read-only workspace roles. */
+  onDelete?: () => void;
   testing: boolean;
 }) {
   const { t } = useTranslation('settings');
@@ -216,13 +225,15 @@ function ConnectionRow({
         >
           {t('connections.browseTables')}
         </button>
-        <button
-          type="button"
-          className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
-          onClick={onDelete}
-        >
-          {t('actions.delete', { ns: 'common' })}
-        </button>
+        {onDelete && (
+          <button
+            type="button"
+            className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
+            onClick={onDelete}
+          >
+            {t('actions.delete', { ns: 'common' })}
+          </button>
+        )}
       </div>
     </li>
   );

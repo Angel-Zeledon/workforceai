@@ -33,7 +33,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.workspaces import ADMIN_ROLES
+from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     Experiment,
@@ -54,6 +54,21 @@ _RANK = {"viewer": 1, "editor": 2, "owner": 3}
 # grant or not (same read-only set as ``connections.SQL_RUN_ROLES`` and
 # ``use_case_templates._WRITE_ROLES`` exclude).
 READ_ONLY_WORKSPACE_ROLES = frozenset({"viewer", "service_account"})
+
+
+def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> WorkspaceMember | None:
+    """Workspace membership that may write workspace-scoped resources.
+
+    Same 403 as ``_require_access`` for non-members, plus 403 for the
+    read-only workspace roles: deployments, registry entries, data sources,
+    secrets, alert rules, templates and the like are workspace-scoped, so the
+    project-role cap above cannot protect them. Returns the membership row
+    (``None`` for a superuser), like ``_require_access``.
+    """
+    m = _require_access(user, db, workspace_id)
+    if m is not None and m.role in READ_ONLY_WORKSPACE_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role is read-only")
+    return m
 
 
 def role_at_least(role: str | None, min_role: str) -> bool:
@@ -343,6 +358,7 @@ __all__ = [
     "require_run_role",
     "require_spec_role",
     "require_trial_role",
+    "require_workspace_writer",
     "role_at_least",
     "visible_project_ids",
 ]

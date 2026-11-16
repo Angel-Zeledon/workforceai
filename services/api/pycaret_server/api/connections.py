@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.data_sources import invalidate_profile_cache
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
@@ -341,7 +342,7 @@ def create_secret(
     The plaintext value is encrypted at rest via Fernet (same key as
     LLM provider settings); the response never echoes the plaintext.
     """
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     value = payload.get("value")
     if not name or not isinstance(name, str):
@@ -372,7 +373,7 @@ def delete_secret(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     s = db.get(Secret, secret_id)
     if s is None or s.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "secret not found")
@@ -435,7 +436,7 @@ def create_connection(
     audit DC-1) and server-only config keys are dropped. ``secret_id`` must
     be a secret of this workspace that the caller may bind (DC-2).
     """
-    membership = _require_access(user, db, workspace_id)
+    membership = require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
@@ -661,7 +662,7 @@ def delete_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
@@ -747,7 +748,8 @@ def refresh_dataset(
     if ds.kind in SQL_SOURCE_KINDS:
         # Refreshing re-runs the source's SQL against the customer database.
         _require_sql_role(user, db, ds.workspace_id)
-    membership = _require_access(user, db, ds.workspace_id)
+    # Writes a new Dataset row: read-only roles are refused (AZ-1).
+    membership = require_workspace_writer(user, db, ds.workspace_id)
     # A refresh means "the source may have changed": drop the cached profile.
     invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)

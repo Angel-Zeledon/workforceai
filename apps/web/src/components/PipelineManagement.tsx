@@ -19,6 +19,7 @@ import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { PipelineSpecRead, PipelineTemplate } from '@/api/types';
 
 /** Latest Dataset snapshot id for a data source, refreshing if none. */
@@ -481,6 +482,8 @@ export function TemplatesGallery({
   });
   const [using, setUsing] = useState<PipelineTemplate | null>(null);
   const [deleting, setDeleting] = useState<PipelineTemplate | null>(null);
+  // Deleting a workspace template is refused for read-only workspace roles.
+  const { canWrite } = useWorkspaceAccess(wsId);
 
   if (!templates.data) return null;
   return (
@@ -509,13 +512,15 @@ export function TemplatesGallery({
                     })}
                   </p>
                 </div>
-                <Button
-                  variant="ghost"
-                  icon={Trash2}
-                  aria-label={t('management.deleteTemplateAria', { name: tpl.name })}
-                  title={t('management.deleteTemplateTitle')}
-                  onClick={() => setDeleting(tpl)}
-                />
+                {canWrite && (
+                  <Button
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label={t('management.deleteTemplateAria', { name: tpl.name })}
+                    title={t('management.deleteTemplateTitle')}
+                    onClick={() => setDeleting(tpl)}
+                  />
+                )}
               </div>
               <Button variant="primary" className="mt-3 w-full" onClick={() => setUsing(tpl)}>
                 {t('management.useTemplate')}

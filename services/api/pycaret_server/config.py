@@ -203,6 +203,10 @@ class Settings(BaseSettings):
 
     # --- feature flags (platform phase progression) ---
     enable_deployments: bool = True  # in-house serving
+    # Calls to a ``public`` deployment from outside its workspace, per client
+    # IP and deployment (security fix AZ-2). 0 disables the limit.
+    rate_limit_public_predict_ip: int = Field(60, ge=0)
+    rate_limit_public_predict_window_seconds: int = Field(60, ge=1)
     enable_websocket: bool = True  # event-stream fan-out
 
     # --- Phase 1: executor backend ---

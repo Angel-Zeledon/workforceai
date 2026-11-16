@@ -35,7 +35,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.project_access import READ_ONLY_WORKSPACE_ROLES, visible_project_ids
+from pycaret_server.api.project_access import (
+    READ_ONLY_WORKSPACE_ROLES,
+    require_workspace_writer,
+    visible_project_ids,
+)
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
@@ -237,7 +241,7 @@ def register_sample_as_data_source(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
 
     catalog = {s.name: s for s in _read_catalog()}
     sample = catalog.get(payload.sample_name)

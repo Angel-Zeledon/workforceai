@@ -46,6 +46,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
@@ -283,7 +284,7 @@ async def upload_csv(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
@@ -351,7 +352,7 @@ async def upload_excel(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
@@ -427,7 +428,7 @@ async def upload_parquet(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
@@ -497,7 +498,7 @@ def register_connector(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    require_workspace_writer(user, db, ws.id)
 
     name = payload.get("name")
     kind = payload.get("kind")
@@ -1030,7 +1031,7 @@ def delete_data_source(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    require_workspace_writer(user, db, ds.workspace_id)
 
     # Clean up the uploaded object if any — every upload kind stashes its
     # object-store URI under ``config['path']``. ``delete_upload`` declines

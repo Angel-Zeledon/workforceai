@@ -8,26 +8,42 @@ Endpoints:
 
 - ``GET  /admin/queues``           queue depth + recent throughput
 - ``GET  /admin/workers``          active worker heartbeats
+- ``GET  /admin/system``           API-process capability probe
+
+Installation-wide data (every tenant's jobs, the Redis endpoint, GPU
+inventory), so all three are superuser only (security fix AZ-3).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pycaret_server.auth import CurrentUser
+from pycaret_server.auth import require_admin
 from pycaret_server.db import Job, get_db
 
-router = APIRouter(tags=["admin-queues"], prefix="/admin")
+router = APIRouter(tags=["admin-queues"], prefix="/admin", dependencies=[Depends(require_admin)])
+
+
+def _mask_url(url: str) -> str:
+    """``url`` with any userinfo (password) replaced by ``***``."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "***"
+    if "@" not in parts.netloc:
+        return url
+    host = parts.netloc.rsplit("@", 1)[1]
+    return urlunsplit(parts._replace(netloc=f"***@{host}"))
 
 
 @router.get("/queues")
 def list_queues(
-    user: CurrentUser,  # noqa: ARG001 — auth gate, ignored otherwise
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Per-queue counts across statuses + recent throughput.
@@ -69,7 +85,6 @@ def list_queues(
 
 @router.get("/workers")
 def list_workers(
-    user: CurrentUser,  # noqa: ARG001 — auth gate
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Workers currently holding a Job lock.
@@ -98,9 +113,7 @@ def list_workers(
 
 
 @router.get("/system")
-def system_info(
-    user: CurrentUser,  # noqa: ARG001 — auth gate
-) -> dict:
+def system_info() -> dict:
     """Process-local capability probe.
 
     Surfaces what the *API process* can see — GPU devices, Redis
@@ -122,11 +135,12 @@ def system_info(
 
             redis_ok = bool(is_healthy(settings.redis_url))
         except Exception as exc:  # noqa: BLE001
-            redis_error = str(exc)
+            # The exception text can carry the URL (and its password).
+            redis_error = type(exc).__name__
     return {
         "runs_backend": settings.runs_backend,
         "redis": {
-            "url": settings.redis_url if settings.runs_backend == "redis" else None,
+            "url": _mask_url(settings.redis_url) if settings.runs_backend == "redis" else None,
             "healthy": redis_ok,
             "error": redis_error,
         },

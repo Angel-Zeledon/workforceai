@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from './Dialog';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
@@ -22,13 +23,17 @@ export function DeployFromPipelineDialog({
   onClose,
   pipelineId,
   pipelineName,
+  workspaceId,
 }: {
   open: boolean;
   onClose: () => void;
   pipelineId: string;
   pipelineName?: string | null;
+  /** The pipeline's workspace: only its admins may pick the public mode. */
+  workspaceId?: string | null;
 }) {
   const { t } = useTranslation('deploy');
+  const { isAdmin } = useWorkspaceAccess(workspaceId);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const fieldId = useId();
@@ -133,7 +138,7 @@ export function DeployFromPipelineDialog({
           >
             <option value="workspace">{t('fromPipeline.authWorkspace')}</option>
             <option value="api-key">{t('fromPipeline.authApiKey')}</option>
-            <option value="public">{t('fromPipeline.authPublic')}</option>
+            {isAdmin && <option value="public">{t('fromPipeline.authPublic')}</option>}
           </select>
         </div>
         {deploy.error && (

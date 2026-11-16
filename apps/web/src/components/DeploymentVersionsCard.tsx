@@ -18,11 +18,14 @@ import { StatusChip } from '@/components/deploy/StatusChip';
 export interface DeploymentVersionsCardProps {
   deploymentId: string;
   currentPipelineId: string | null;
+  /** False for read-only workspace roles: the rollback buttons are hidden. */
+  canWrite?: boolean;
 }
 
 export function DeploymentVersionsCard({
   deploymentId,
   currentPipelineId,
+  canWrite = true,
 }: DeploymentVersionsCardProps) {
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
@@ -102,7 +105,7 @@ export function DeploymentVersionsCard({
                     <td className="px-4 py-2 text-right">
                       {isCurrent ? (
                         <StatusChip tone="success">{t('versions.active')}</StatusChip>
-                      ) : (
+                      ) : !canWrite ? null : (
                         <button
                           className="text-xs text-accent-600 hover:underline"
                           disabled={rollback.isPending}

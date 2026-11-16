@@ -14,6 +14,7 @@ import { errorMessage } from '@/api/client';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { AddDataDialog } from './AddDataDialog';
 import { useKindLabel } from './connectionForm.helpers';
 import { AnalyzeDatasetModal } from './AnalyzeDatasetModal';
@@ -35,6 +36,8 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
   const qc = useQueryClient();
   const { t } = useTranslation('data');
   const kindLabel = useKindLabel();
+  // Adding, registering samples and deleting are writes; read-only roles browse.
+  const { canWrite } = useWorkspaceAccess(workspaceId);
 
   const list = useQuery({
     queryKey: ['data-sources', workspaceId],
@@ -72,14 +75,16 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            icon={Sparkles}
-            onClick={() => setSampleBrowserOpen(true)}
-            title={t('sources.browseSamplesHint')}
-          >
-            {t('sources.browseSamples')}
-          </Button>
-          {csvs.length > 0 && (
+          {canWrite && (
+            <Button
+              icon={Sparkles}
+              onClick={() => setSampleBrowserOpen(true)}
+              title={t('sources.browseSamplesHint')}
+            >
+              {t('sources.browseSamples')}
+            </Button>
+          )}
+          {canWrite && csvs.length > 0 && (
             <Button variant="primary" icon={Plus} onClick={() => setAddOpen(true)}>
               {t('sources.addData')}
             </Button>
@@ -103,7 +108,9 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           icon={Database}
           title={t('sources.emptyTitle')}
           description={t('sources.emptyBody')}
-          action={{ label: t('sources.addData'), onClick: () => setAddOpen(true) }}
+          action={
+            canWrite ? { label: t('sources.addData'), onClick: () => setAddOpen(true) } : undefined
+          }
         />
       )}
 
@@ -177,16 +184,18 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
                     {t('sources.analyze')}
                   </button>
-                  <button
-                    type="button"
-                    className={`${ROW_ACTION} hover:!text-red-600`}
-                    onClick={() => setDeleting({ id: d.id, name: d.name })}
-                    disabled={remove.isPending}
-                    title={t('actions.delete', { ns: 'common' })}
-                    aria-label={t('sources.deleteAria', { name: d.name })}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                  </button>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      className={`${ROW_ACTION} hover:!text-red-600`}
+                      onClick={() => setDeleting({ id: d.id, name: d.name })}
+                      disabled={remove.isPending}
+                      title={t('actions.delete', { ns: 'common' })}
+                      aria-label={t('sources.deleteAria', { name: d.name })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  )}
                 </div>
               </li>
             );

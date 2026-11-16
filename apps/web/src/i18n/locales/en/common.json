@@ -235,5 +235,8 @@
       "notFound": "Page not found",
       "error": "Error"
     }
+  },
+  "access": {
+    "readOnlyWorkspace": "Your workspace role is read-only, so you can view this but not change it."
   }
 }

@@ -20,7 +20,7 @@
     "promotionApproved": "Promotion approved",
     "promotionPending": "Promotion pending approval",
     "signaturesReady": "{{signatures}} of {{required}} signatures · ready to execute.",
-    "signaturesWaiting": "{{signatures}} of {{required}} signatures · awaiting more approvers in the inbox.",
+    "signaturesWaiting": "{{signatures}} of {{required}} signatures · waiting for a workspace admin to approve it in the inbox.",
     "execute": "Execute promotion",
     "executing": "Executing…",
     "openInbox": "Open approvals inbox",
@@ -44,7 +44,7 @@
     "deploy": "Deploy",
     "deployTitle": "Create a new serving endpoint pointing at this version",
     "requestPromote": "Request promote",
-    "requestPromoteTitle": "Opens an approval workflow. Single-signer setups land immediately at 'approved'; multi-signer workflows wait for inbox sign-off.",
+    "requestPromoteTitle": "Opens an approval request. A workspace admin other than you must approve it in the inbox before it can be executed.",
     "rollback": "Roll back to this",
     "archive": "Archive"
   },

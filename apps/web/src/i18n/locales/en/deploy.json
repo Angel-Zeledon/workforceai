@@ -71,7 +71,7 @@
     "authLabel": "Auth mode",
     "authWorkspace": "Workspace (member token)",
     "authApiKey": "API key",
-    "authPublic": "Public (no auth)",
+    "authPublic": "Public (any signed-in user)",
     "submit": "Deploy",
     "submitting": "Deploying…"
   },
