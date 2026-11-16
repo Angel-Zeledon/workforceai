@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import Plot from 'react-plotly.js';
+import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { Star } from 'lucide-react';
 import { describeApi, runsApi } from '@/api/endpoints';
 import type { TaskType, TrialKind } from '@/api/types';

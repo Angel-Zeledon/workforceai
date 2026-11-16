@@ -174,6 +174,7 @@
     "crash": {
       "title": "Algo ha salido mal",
       "body": "Un error inesperado ha detenido esta página. Recargarla suele solucionarlo.",
+      "chunkBody": "Probablemente se publicó una nueva versión de la aplicación. Recarga la página para obtenerla.",
       "reload": "Recargar página",
       "home": "Ir al inicio",
       "details": "Detalles técnicos"

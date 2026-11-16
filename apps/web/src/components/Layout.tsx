@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { FullPageLoader } from '@/components/FullPageState';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/state/auth';
 import { signOut } from '@/state/session';
@@ -324,7 +326,10 @@ export function Layout() {
           className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 focus:outline-none"
         >
           <div className="mx-auto w-full max-w-[1280px]">
-            <Outlet />
+            {/* Lazy pages load here, so the shell stays put while a chunk arrives. */}
+            <Suspense fallback={<FullPageLoader />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
