@@ -125,6 +125,7 @@ Branch `feat/studio-v2`. Built across 2026-11-11 to 2026-11-13 as Tasks 1–44, 
 #### Web foundation and site
 
 - `ADDED` — **UI primitives (T3, T40).** `apps/web/src/components/ui/` gains Button, SegmentedControl, Switch, Checkbox, Slider, Select and Card (T3), and PageHeader, Tabs and Pagination (T40), with Vitest coverage.
+- `ADDED`, `FIXED` — **The web app behaves like an app (APPUX).** Route gates: a not-bootstrapped server sends every route to `/setup`. Signed-out users go to `/login` and come back to the full URL, including the query and hash. Signed-in users skip `/login`, `/signup`, `/setup` and `/forgot-password`. A full-page loader shows while the session restores, so no protected page or API call runs before auth is known. An expired session shows a translated notice, and network or 5xx refresh failures never sign the user out. Sign-out now actually revokes the refresh token: the client used to post an empty body and the server answered 422. Sign-out also clears the query cache and per-user localStorage, and signs out other tabs through `storage` events. A failed sign-in no longer triggers a token refresh. The app adds a translated 404 page, an app-level error boundary, per-page `document.title` ("Runs · mlflow.es Studio"), scroll-to-top on navigation, a `<noscript>` message, a new favicon and app metadata. `src/config.ts` holds `APP_NAME` (`VITE_APP_NAME`) and `SITE_URL` (`VITE_SITE_URL`, default `https://mlflow.es`).
 
 ### Changed
 

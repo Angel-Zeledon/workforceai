@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/state/auth';
+import { signOut } from '@/state/session';
+import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 import {
   authApi,
   deploymentsApi,
@@ -35,6 +37,7 @@ import {
   Puzzle,
   Gauge,
   GitBranch,
+  Globe,
   House,
   Key,
   KeyRound,
@@ -76,9 +79,7 @@ const FOCUS_RING =
  * legal links live in the user menu at the bottom of the sidebar.
  */
 export function Layout() {
-  const nav = useNavigate();
   const location = useLocation();
-  const clear = useAuthStore((s) => s.clear);
   const setUser = useAuthStore((s) => s.setUser);
   const user = useAuthStore((s) => s.user);
 
@@ -130,14 +131,9 @@ export function Layout() {
     if (me.data) setUser(me.data);
   }, [me.data, setUser]);
 
-  const logout = async () => {
-    try {
-      await authApi.logout();
-    } finally {
-      clear();
-      nav('/login', { replace: true });
-    }
-  };
+  // Revokes the session, wipes cached data and per-user storage, and signs
+  // out other tabs; the route gate then lands this tab on /login.
+  const logout = () => void signOut();
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -189,7 +185,7 @@ export function Layout() {
           />
           {!collapsed && (
             <span className="text-[15px] font-semibold text-ink-900 dark:text-ink-50 truncate">
-              PyCaret Studio
+              {APP_NAME}
             </span>
           )}
         </Link>
@@ -295,7 +291,7 @@ export function Layout() {
               className="block h-6 w-6 rounded-[7px]"
               style={{ background: 'linear-gradient(135deg, #2563eb, #06b6d4)' }}
             />
-            PyCaret
+            {APP_NAME}
           </div>
           <div className="hidden md:block" />
 
@@ -760,6 +756,16 @@ function UserMenu({
         {t('userMenu.signOut')}
       </button>
 
+      <a
+        href={SITE_URL}
+        onClick={() => onClose(false)}
+        className="w-full flex items-center gap-2 px-3 py-2 text-ink-700 dark:text-ink-300
+                   hover:bg-ink-50 dark:hover:bg-ink-800"
+      >
+        <Globe size={14} aria-hidden />
+        {t('app.visitSite', { ns: 'common', site: SITE_HOST })}
+      </a>
+
       <div className="border-t border-ink-100 dark:border-ink-800 px-3 py-2 flex items-center gap-3 text-xs text-ink-500">
         {LEGAL_LINKS.map((l) => (
           <Link
@@ -976,7 +982,7 @@ function MobileDrawer({
         className="absolute inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col bg-white dark:bg-ink-900 border-r border-[#ececef] dark:border-ink-800 shadow-soft-3"
       >
         <div className="flex h-14 items-center justify-between px-4 border-b border-[#ececef] dark:border-ink-800 shrink-0">
-          <span className="font-semibold text-ink-900 dark:text-ink-50">PyCaret Studio</span>
+          <span className="font-semibold text-ink-900 dark:text-ink-50">{APP_NAME}</span>
           <button
             type="button"
             onClick={onClose}

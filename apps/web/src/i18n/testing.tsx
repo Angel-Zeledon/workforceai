@@ -19,6 +19,7 @@ import { render, type RenderOptions, type RenderResult } from '@testing-library/
 import { createInstance, type i18n as I18n } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { NAMESPACES, en } from '@/i18n/resources';
+import { APP_NAME } from '@/config';
 
 export const PSEUDO_OPEN = '⟦';
 export const PSEUDO_CLOSE = '⟧';
@@ -29,7 +30,7 @@ export function pseudo(english: string): string {
 }
 
 /** Brand / product names that are never translated. */
-export const UNTRANSLATABLE = ['PyCaret Studio', 'PyCaret'];
+export const UNTRANSLATABLE = [APP_NAME, 'PyCaret Studio', 'PyCaret'];
 
 function pseudoize(node: unknown): unknown {
   if (typeof node === 'string') return pseudo(node);

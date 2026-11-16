@@ -119,7 +119,9 @@ export const authApi = {
     api.post<TokenPair>('/auth/signup', body).then((r) => r.data),
   refresh: (refresh_token: string) =>
     api.post<TokenPair>('/auth/refresh', { refresh_token }).then((r) => r.data),
-  logout: () => api.post<void>('/auth/logout').then((r) => r.data),
+  /** Revoke a refresh token server-side (the access token expires on its own). */
+  logout: (refresh_token: string) =>
+    api.post<void>('/auth/logout', { refresh_token }, { timeout: 5_000 }).then((r) => r.data),
   me: () => api.get<User>('/auth/me').then((r) => r.data),
   updateProfile: (body: { display_name: string | null }) =>
     api.patch<User>('/auth/me', body).then((r) => r.data),

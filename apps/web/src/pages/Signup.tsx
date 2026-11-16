@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { AuthShell } from '@/pages/Login';
+import { returnPath } from '@/state/sessionRouting';
+import { FullPageLoader } from '@/components/FullPageState';
 import { Checkbox } from '@/components/ui/Checkbox';
 
 const MIN_PASSWORD = 10;
@@ -14,6 +16,7 @@ const MAX_PASSWORD_BYTES = 72;
 
 export function Signup() {
   const nav = useNavigate();
+  const loc = useLocation();
   const setTokens = useAuthStore((s) => s.setTokens);
   const { t } = useTranslation('auth');
   const config = useQuery({
@@ -50,9 +53,12 @@ export function Signup() {
       }),
     onSuccess: (pair) => {
       setTokens(pair);
-      nav('/', { replace: true });
+      nav(returnPath(loc.state) ?? '/', { replace: true });
     },
   });
+
+  // Don't flash the form at someone the server won't let sign up.
+  if (config.isPending) return <FullPageLoader />;
 
   if (config.data && !config.data.allow_public_signup) {
     return (

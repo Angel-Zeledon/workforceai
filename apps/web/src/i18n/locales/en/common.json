@@ -78,8 +78,11 @@
     "dismiss": "Got it"
   },
   "notFound": {
-    "title": "Not found",
-    "body": "That page doesn't exist."
+    "code": "Error 404",
+    "title": "Page not found",
+    "body": "The page you are looking for doesn't exist or has moved.",
+    "home": "Go to home",
+    "back": "Go back"
   },
   "dialog": {
     "close": "Close dialog"
@@ -163,5 +166,74 @@
       "analyzeDrift": "Drift analyst"
     }
   },
-  "skipToContent": "Skip to content"
+  "skipToContent": "Skip to content",
+  "app": {
+    "loadingAria": "Loading the app",
+    "unreachableTitle": "Can't reach the server",
+    "unreachableBody": "Check your connection, then try again.",
+    "crash": {
+      "title": "Something went wrong",
+      "body": "An unexpected error stopped this page. Reloading usually fixes it.",
+      "reload": "Reload page",
+      "home": "Go to home",
+      "details": "Technical details"
+    },
+    "visitSite": "Visit {{site}}",
+    "pageTitles": {
+      "workspaces": "Workspaces",
+      "workspace": "Workspace",
+      "project": "Project",
+      "newExperiment": "New experiment",
+      "pipelines": "Pipeline Studio",
+      "pipelineEditor": "Pipeline editor",
+      "experiment": "Experiment",
+      "run": "Run",
+      "runResults": "Run results",
+      "trial": "Trial",
+      "compareTrials": "Compare trials",
+      "modelCard": "Model card",
+      "forecast": "Forecast workbench",
+      "dashboard": "Dashboard",
+      "dataProfile": "Data profile",
+      "drift": "Drift",
+      "deployments": "Deployments",
+      "deployment": "Deployment",
+      "llm": "LLM settings",
+      "members": "Members",
+      "account": "Account",
+      "apiKeys": "API keys",
+      "auditLog": "Audit log",
+      "platformUsers": "Platform users",
+      "workspaceSettings": "Workspace settings",
+      "integrations": "Integrations",
+      "usagePlan": "Usage and plan",
+      "schedules": "Schedules",
+      "useCases": "Use cases",
+      "templates": "Templates",
+      "webhooks": "Webhooks",
+      "models": "Model registry",
+      "model": "Model",
+      "notebooks": "Notebooks",
+      "monitoring": "Monitoring",
+      "analyses": "Analyses",
+      "approvals": "Approvals",
+      "lineage": "Lineage",
+      "queues": "Queues",
+      "secrets": "Secrets",
+      "connections": "Connections",
+      "git": "Git repositories",
+      "datasets": "Datasets",
+      "dataset": "Dataset",
+      "signIn": "Sign in",
+      "signUp": "Create account",
+      "setup": "Setup",
+      "forgotPassword": "Forgot password",
+      "resetPassword": "Reset password",
+      "terms": "Terms of Use",
+      "privacy": "Privacy Policy",
+      "cookies": "Cookie Policy",
+      "notFound": "Page not found",
+      "error": "Error"
+    }
+  }
 }

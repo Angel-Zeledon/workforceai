@@ -65,8 +65,16 @@ describe('no raw literals', () => {
   it('login', async () => {
     renderPseudo(<Login />, { wrapper: at('/login') });
     await screen.findByText(pseudo('Create one'));
-    await screen.findByText(pseudo('First time? Run setup.'));
+    expect(screen.getByText(pseudo('Back to mlflow.es'))).toBeInTheDocument();
     expectNoRawLiterals();
+  });
+
+  it('login after the session expired', async () => {
+    useAuthStore.setState({ sessionEnd: 'expired' });
+    renderPseudo(<Login />, { wrapper: at('/login') });
+    await screen.findByText(pseudo('Your session expired. Sign in again to continue.'));
+    expectNoRawLiterals();
+    useAuthStore.setState({ sessionEnd: null });
   });
 
   it('login without email or public sign-up', async () => {
@@ -78,7 +86,7 @@ describe('no raw literals', () => {
 
   it('signup, including the password rule and the terms sentence', async () => {
     renderPseudo(<Signup />, { wrapper: at('/signup') });
-    await userEvent.type(screen.getByLabelText(pseudo('Password')), 'short');
+    await userEvent.type(await screen.findByLabelText(pseudo('Password')), 'short');
     await userEvent.type(screen.getByLabelText(pseudo('Confirm password')), 'other');
     expect(screen.getByText(pseudo('Passwords do not match.'))).toBeInTheDocument();
     expectNoRawLiterals();
@@ -121,7 +129,7 @@ describe('no raw literals', () => {
   });
 
   it('auth gate states', () => {
-    useAuthStore.setState({ accessToken: null, refreshToken: 'r', lastRefreshError: 'network', refresh: () => new Promise(() => {}) } as never);
+    useAuthStore.setState({ accessToken: null, refreshToken: 'r', lastRefreshError: null, refresh: () => new Promise(() => {}) } as never);
     renderPseudo(<AuthGate>child</AuthGate>, { wrapper: at('/') });
     expect(screen.getByText(pseudo('Restoring session…'))).toBeInTheDocument();
     expectNoRawLiterals();

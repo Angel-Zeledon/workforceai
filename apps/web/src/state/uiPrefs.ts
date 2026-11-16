@@ -29,6 +29,9 @@ interface UIPrefsState {
   setTheme: (theme: Theme) => void;
 }
 
+/** localStorage key of the persisted UI preferences (device-level). */
+export const UI_PREFS_KEY = 'pycaret-ui-prefs';
+
 export const useUIPrefs = create<UIPrefsState>()(
   persist(
     (set) => ({
@@ -44,7 +47,7 @@ export const useUIPrefs = create<UIPrefsState>()(
       setTheme: (theme) => set({ theme }),
     }),
     {
-      name: 'pycaret-ui-prefs',
+      name: UI_PREFS_KEY,
       // Bump on default-value changes so the next page load discards
       // any stale persisted state and re-reads the in-code default.
       version: 3,

@@ -1,29 +1,28 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { setupApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
+import { SETUP_STATUS_KEY } from '@/components/BootstrapGate';
+import type { SetupStatus } from '@/api/types';
 
 /**
  * First-run wizard. Creates the admin user + the default workspace in one
  * shot. After success, the token pair lands in the auth store and the UI
  * jumps to /.
  *
- * If the server is already bootstrapped, /setup redirects to /login so users
- * can't accidentally re-bootstrap (the API rejects with 409 anyway).
+ * Routing around it lives in `BootstrapGate`: every route comes here until
+ * the server is bootstrapped, and /setup goes to /login afterwards (the API
+ * rejects a second bootstrap with 409 anyway).
  */
 export function Setup() {
   const nav = useNavigate();
   const setTokens = useAuthStore((s) => s.setTokens);
   const { t } = useTranslation('auth');
 
-  const status = useQuery({ queryKey: ['setup', 'status'], queryFn: setupApi.status });
-
-  useEffect(() => {
-    if (status.data?.is_bootstrapped) nav('/login', { replace: true });
-  }, [status.data, nav]);
+  const qc = useQueryClient();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,6 +40,12 @@ export function Setup() {
       }),
     onSuccess: (pair) => {
       setTokens(pair);
+      // Tell the bootstrap gate, or it would send '/' straight back here.
+      qc.setQueryData<SetupStatus>(SETUP_STATUS_KEY, (prev) => ({
+        user_count: Math.max(1, prev?.user_count ?? 0),
+        workspace_count: Math.max(1, prev?.workspace_count ?? 0),
+        is_bootstrapped: true,
+      }));
       nav('/', { replace: true });
     },
   });

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './Layout';
 import { useAuthStore } from '@/state/auth';
 import { useUIPrefs } from '@/state/uiPrefs';
+import { APP_NAME } from '@/config';
 
 vi.mock('@/api/endpoints', async (orig) => {
   const actual = await orig<typeof import('@/api/endpoints')>();
@@ -96,7 +97,7 @@ describe('<Layout>', () => {
     }
     expect(rail().queryByRole('button', { name: 'Admin' })).toBeNull();
     expect(rail().getByText('Model registry')).toBeVisible();
-    expect(screen.getByText('PyCaret Studio')).toBeInTheDocument();
+    expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
     expect(rail().getByRole('link', { name: 'Integrations' })).toHaveAttribute(
       'href',
       '/workspaces/w1/admin/integrations',
