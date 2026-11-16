@@ -14,6 +14,7 @@ import { listContent } from '@/lib/content';
 export const metadata = {
   title: 'Blog',
   description: 'Engineering posts, release notes, and announcements.',
+  alternates: { canonical: '/blog/' },
 };
 
 export default function BlogIndex() {

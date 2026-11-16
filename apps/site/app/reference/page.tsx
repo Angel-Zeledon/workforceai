@@ -8,6 +8,7 @@ import { listApiModules, moduleSlug } from '@/lib/api-tree';
 export const metadata = {
   title: 'API reference',
   description: 'Auto-generated reference for every public PyCaret module.',
+  alternates: { canonical: '/reference/' },
 };
 
 export default function ReferenceIndex() {

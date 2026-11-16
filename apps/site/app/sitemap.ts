@@ -10,12 +10,11 @@
 import type { MetadataRoute } from 'next';
 
 import { listContent } from '@/lib/content';
+import { SITE_URL as SITE } from '@/lib/site-url';
 import { listApiModules, moduleSlug } from '@/lib/api-tree';
 
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
-
-const SITE = 'https://pycaret.org';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
