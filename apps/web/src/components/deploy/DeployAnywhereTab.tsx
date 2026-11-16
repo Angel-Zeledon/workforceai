@@ -126,6 +126,7 @@ function InHouseCard({
           onClose={() => setOpen(false)}
           pipelineId={pipelineId}
           pipelineName={name}
+          workspaceId={trial.data?.workspace_id}
         />
       )}
     </div>

@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 const KIND_OPTIONS = [
   { value: 'opaque', label: 'secrets.kinds.opaque' },
@@ -34,6 +35,7 @@ export function Secrets() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const [kind, setKind] = useState('opaque');
@@ -70,9 +72,11 @@ export function Secrets() {
         title={t('secrets.title')}
         subtitle={t('secrets.subtitle')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            {t('secrets.newButton')}
-          </button>
+          canWrite ? (
+            <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+              {t('secrets.newButton')}
+            </button>
+          ) : undefined
         }
         breadcrumb={<BackButton />}
       />
@@ -116,17 +120,19 @@ export function Secrets() {
                     {formatDate(s.created_at, 'date')}
                   </td>
                   <td className="px-4 py-2 text-right">
-                    <button
-                      type="button"
-                      className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
-                      onClick={() => {
-                        if (confirm(t('secrets.deleteConfirm', { name: s.name }))) {
-                          remove.mutate(s.id);
-                        }
-                      }}
-                    >
-                      {t('actions.delete', { ns: 'common' })}
-                    </button>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
+                        onClick={() => {
+                          if (confirm(t('secrets.deleteConfirm', { name: s.name }))) {
+                            remove.mutate(s.id);
+                          }
+                        }}
+                      >
+                        {t('actions.delete', { ns: 'common' })}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

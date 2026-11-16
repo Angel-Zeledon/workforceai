@@ -29,11 +29,107 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.workspaces import _require_access
+from pycaret_server.api.project_access import is_workspace_admin, require_workspace_writer
+from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
-from pycaret_server.db import ApprovalWorkflow, get_db
+from pycaret_server.db import (
+    ApprovalWorkflow,
+    RegisteredModel,
+    RegisteredModelVersion,
+    Workspace,
+    WorkspaceMember,
+    get_db,
+)
 
 router = APIRouter(tags=["governance"])
+
+PROMOTE_ACTION = ("registered_model_version", "promote_to_production")
+
+
+def min_production_approvals(db: Session, workspace_id: str) -> int:
+    """Signatures a promotion to production needs at least in this workspace.
+
+    Read from ``Workspace.config["min_production_approvals"]`` (default 1),
+    so a requester cannot lower the bar by asking for fewer approvals.
+    """
+    ws = db.get(Workspace, workspace_id)
+    raw = (ws.config or {}).get("min_production_approvals") if ws is not None else None
+    try:
+        return max(1, int(raw or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def requested_approvals(raw: Any) -> int:
+    """``required_approvals`` from a request body: a whole number >= 1 (else 400)."""
+    if raw is None or raw == "":
+        return 1
+    if isinstance(raw, bool):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer"
+        ) from exc
+    if value != raw and not (isinstance(raw, str) and raw.strip().isdigit()):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer")
+    if value < 1:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be at least 1")
+    return value
+
+
+def _sole_admin(db: Session, user: Any, workspace_id: str) -> bool:
+    """True when ``user`` is a workspace admin and no other member is one."""
+    if not is_workspace_admin(db, user, workspace_id):
+        return False
+    others = db.scalars(
+        select(WorkspaceMember.user_id).where(
+            WorkspaceMember.workspace_id == workspace_id,
+            WorkspaceMember.role.in_(ADMIN_ROLES),
+            WorkspaceMember.user_id != user.id,
+        )
+    ).first()
+    return others is None
+
+
+def promotion_is_approved(db: Session, w: ApprovalWorkflow) -> bool:
+    """Whether a promotion to production has the signatures it needs.
+
+    - The requester's own signature never counts, except that in a
+      workspace with a single admin, that admin may approve their own
+      request (always as an explicit ``approve`` call; requests are never
+      auto-signed).
+    - At least one counted signature comes from a workspace admin.
+    - The counted signatures reach ``required_approvals`` and the
+      workspace floor.
+    """
+    from pycaret_server.db import User
+
+    counted = 0
+    admin_signed = False
+    for sig in w.approvals or []:
+        uid = (sig or {}).get("user_id")
+        if not uid or "approved_at" not in (sig or {}):
+            continue
+        signer = db.get(User, uid)
+        if signer is None:
+            continue
+        if uid == w.requested_by and not _sole_admin(db, signer, w.workspace_id):
+            continue
+        counted += 1
+        admin_signed = admin_signed or is_workspace_admin(db, signer, w.workspace_id)
+    needed = max(int(w.required_approvals or 1), min_production_approvals(db, w.workspace_id))
+    return admin_signed and counted >= needed
+
+
+def promotion_target(db: Session, workspace_id: str, version_id: str | None):
+    """The version a promotion targets, only when it lives in ``workspace_id``."""
+    v = db.get(RegisteredModelVersion, version_id) if version_id else None
+    m = db.get(RegisteredModel, v.registered_model_id) if v is not None else None
+    if v is None or m is None or m.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
+    return v, m
 
 
 def _serialise(w: ApprovalWorkflow) -> dict:
@@ -83,7 +179,7 @@ def open_approval(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Body: ``{target_kind, target_id?, action, required_approvals?, request_payload?}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     target_kind = payload.get("target_kind")
     action = payload.get("action")
     if not target_kind or not action:
@@ -91,13 +187,17 @@ def open_approval(
             status.HTTP_400_BAD_REQUEST,
             "target_kind + action required",
         )
+    required = requested_approvals(payload.get("required_approvals"))
+    if (str(target_kind), str(action)) == PROMOTE_ACTION:
+        promotion_target(db, workspace_id, payload.get("target_id"))
+        required = max(required, min_production_approvals(db, workspace_id))
     w = ApprovalWorkflow(
         workspace_id=workspace_id,
         target_kind=str(target_kind),
         target_id=payload.get("target_id"),
         action=str(action),
         status="pending",
-        required_approvals=int(payload.get("required_approvals") or 1),
+        required_approvals=required,
         approvals=[],
         request_payload=payload.get("request_payload"),
         requested_by=user.id,
@@ -112,7 +212,8 @@ def _approval_access(approval_id: str, user, db: Session) -> ApprovalWorkflow:
     w = db.get(ApprovalWorkflow, approval_id)
     if w is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "approval not found")
-    _require_access(user, db, w.workspace_id)
+    # Signing, rejecting and executing are writes: read-only roles only list.
+    require_workspace_writer(user, db, w.workspace_id)
     return w
 
 
@@ -127,6 +228,9 @@ def approve(
 
     If the row already has enough signatures, status flips to
     ``approved`` (still needs an explicit ``execute`` to take effect).
+    A promotion to production can only be signed by a workspace admin, and
+    not by its requester unless they are the workspace's only admin (see
+    ``promotion_is_approved``).
     """
     w = _approval_access(approval_id, user, db)
     if w.status not in ("pending",):
@@ -134,6 +238,18 @@ def approve(
             status.HTTP_400_BAD_REQUEST,
             f"approval is {w.status!r}, can't approve",
         )
+    is_promotion = (w.target_kind, w.action) == PROMOTE_ACTION
+    if is_promotion:
+        if not is_workspace_admin(db, user, w.workspace_id):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "only a workspace admin can approve a promotion to production",
+            )
+        if user.id == w.requested_by and not _sole_admin(db, user, w.workspace_id):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "you cannot approve your own promotion request",
+            )
     existing = list(w.approvals or [])
     if any((a or {}).get("user_id") == user.id for a in existing):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "user has already approved")
@@ -145,7 +261,10 @@ def approve(
         }
     )
     w.approvals = existing
-    if len(existing) >= int(w.required_approvals or 1):
+    if is_promotion:
+        if promotion_is_approved(db, w):
+            w.status = "approved"
+    elif len(existing) >= int(w.required_approvals or 1):
         w.status = "approved"
     db.commit()
     db.refresh(w)
@@ -199,6 +318,13 @@ def execute(
             status.HTTP_400_BAD_REQUEST,
             f"approval is {w.status!r}, must be ``approved`` first",
         )
+    if (w.target_kind, w.action) == PROMOTE_ACTION and not promotion_is_approved(db, w):
+        # Rows approved under the old rules (auto-signed requester) or whose
+        # signer has since lost the admin role do not pass.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "this promotion needs an approval from a workspace admin other than the requester",
+        )
     try:
         _dispatch_action(db, w, user.id)
     except HTTPException:
@@ -221,15 +347,10 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
     "raise on failure, return on success" — the wrapping endpoint
     converts exceptions to HTTP errors.
     """
-    from pycaret_server.db import RegisteredModel, RegisteredModelVersion
-
-    if w.target_kind == "registered_model_version" and w.action == "promote_to_production":
-        v = db.get(RegisteredModelVersion, w.target_id) if w.target_id else None
-        if v is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
-        m = db.get(RegisteredModel, v.registered_model_id)
-        if m is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "target model not found")
+    if (w.target_kind, w.action) == PROMOTE_ACTION:
+        # The target must belong to the approval's workspace, or a request
+        # opened elsewhere could promote another tenant's version.
+        v, m = promotion_target(db, w.workspace_id, w.target_id)
         # Archive any current production version, then flip.
         others = db.scalars(
             select(RegisteredModelVersion).where(

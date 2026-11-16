@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Plot from 'react-plotly.js';
+import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 import { formatFixed, formatInteger } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';

@@ -17,6 +17,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
+import { useAuthStore } from '@/state/auth';
 
 interface Command {
   id: string;
@@ -53,6 +54,8 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
   const optionId = (i: number) => `${listId}-opt-${i}`;
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // Installation-admin pages (audit log, queues) are superuser-only on the API.
+  const isSuperuser = useAuthStore((s) => s.user?.is_superuser === true);
 
   // Toggle on ⌘/Ctrl-K.
   useEffect(() => {
@@ -97,20 +100,24 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
         to: '/account/api-keys',
         keywords: 'token credential',
       },
-      {
-        id: 'audit',
-        label: t('items.auditLog', { ns: 'nav' }),
-        hint: t('commandPalette.commands.auditHint'),
-        to: '/admin/audit',
-      },
-      {
-        id: 'queues',
-        label: t('items.queues', { ns: 'nav' }),
-        hint: t('commandPalette.commands.queuesHint'),
-        to: '/admin/queues',
-        keywords: 'worker depth gpu cpu',
-      },
     ];
+    if (isSuperuser) {
+      list.push(
+        {
+          id: 'audit',
+          label: t('items.auditLog', { ns: 'nav' }),
+          hint: t('commandPalette.commands.auditHint'),
+          to: '/admin/audit',
+        },
+        {
+          id: 'queues',
+          label: t('items.queues', { ns: 'nav' }),
+          hint: t('commandPalette.commands.queuesHint'),
+          to: '/admin/queues',
+          keywords: 'worker depth gpu cpu',
+        },
+      );
+    }
     if (wsId) {
       list.unshift(
         {
@@ -200,7 +207,7 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
       );
     }
     return list;
-  }, [wsId, t]);
+  }, [wsId, t, isSuperuser]);
 
   const filtered = useMemo(() => {
     if (!query) return commands;

@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import AlertRule, Deployment, MetricPoint, get_db
@@ -85,7 +86,7 @@ def create_rule(
 ) -> dict:
     """Body: ``{name, metric, comparator, threshold, window_seconds?,
     deployment_id?, destination_kind, destination_config}``."""
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     for key in ("name", "metric", "comparator", "threshold", "destination_kind"):
         if key not in payload:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{key} is required")
@@ -128,7 +129,7 @@ def patch_rule(
     r = db.get(AlertRule, rule_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "rule not found")
-    _require_access(user, db, r.workspace_id)
+    require_workspace_writer(user, db, r.workspace_id)
     if "enabled" in payload:
         r.enabled = bool(payload["enabled"])
     if "threshold" in payload:
@@ -153,7 +154,7 @@ def delete_rule(
     r = db.get(AlertRule, rule_id)
     if r is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "rule not found")
-    _require_access(user, db, r.workspace_id)
+    require_workspace_writer(user, db, r.workspace_id)
     db.delete(r)
     db.commit()
     return None

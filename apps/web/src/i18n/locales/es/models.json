@@ -20,7 +20,7 @@
     "promotionApproved": "Promoción aprobada",
     "promotionPending": "Promoción pendiente de aprobación",
     "signaturesReady": "{{signatures}} de {{required}} firmas · lista para ejecutar.",
-    "signaturesWaiting": "{{signatures}} de {{required}} firmas · esperando más aprobaciones en la bandeja.",
+    "signaturesWaiting": "{{signatures}} de {{required}} firmas · esperando que un administrador del espacio de trabajo la apruebe en la bandeja.",
     "execute": "Ejecutar promoción",
     "executing": "Ejecutando…",
     "openInbox": "Abrir bandeja de aprobaciones",
@@ -44,7 +44,7 @@
     "deploy": "Desplegar",
     "deployTitle": "Crea un nuevo endpoint de servicio que apunte a esta versión",
     "requestPromote": "Solicitar promoción",
-    "requestPromoteTitle": "Abre un flujo de aprobación. Con un solo firmante queda 'aprobado' al instante; con varios firmantes espera la firma en la bandeja.",
+    "requestPromoteTitle": "Abre una solicitud de aprobación. Un administrador del espacio de trabajo distinto de ti debe aprobarla en la bandeja antes de poder ejecutarla.",
     "rollback": "Volver a esta versión",
     "archive": "Archivar"
   },

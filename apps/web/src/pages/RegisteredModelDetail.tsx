@@ -6,6 +6,10 @@
  * digest, promote-to-production button, rollback button. The
  * production version is highlighted; only one production version
  * exists at a time (the API enforces it).
+ *
+ * Read-only workspace roles see no actions. Rollback puts a version in
+ * production without an approval, so only workspace admins see it; everyone
+ * else requests a promotion.
  */
 
 import { useState } from 'react';
@@ -24,6 +28,7 @@ import type {
 import { PageHeader } from '@/components/ui/PageHeader';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 
 // Mirrors services/api/pycaret_server/api/deployments.py:_SLUG_RE.
@@ -50,6 +55,7 @@ export function RegisteredModelDetail() {
   }>();
   const { t } = useTranslation('models');
   const qc = useQueryClient();
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
 
   const model = useQuery({
     queryKey: ['registered-models', 'detail', modelId],
@@ -112,9 +118,8 @@ export function RegisteredModelDetail() {
   });
 
   // Phase 12: gated promote-to-production via an ApprovalWorkflow.
-  // The requester auto-signs as the first approver; with the default
-  // ``required_approvals=1`` it lands in "approved" immediately, so the
-  // next user step is to hit Execute from the Approvals inbox.
+  // The request starts pending with no signatures; a workspace admin other
+  // than the requester approves it in the Approvals inbox, then Execute.
   const nav = useNavigate();
   const [requestedFor, setRequestedFor] = useState<{
     versionId: string;
@@ -172,8 +177,9 @@ export function RegisteredModelDetail() {
       />
 
       {/* Phase 12 approval banner — shows after the user has opened
-          a "request promotion" workflow on a version. Either auto-
-          approved (1 sig) ⇒ Execute, or pending more signers. */}
+          a "request promotion" workflow on a version. It starts pending:
+          a workspace admin other than the requester must approve it in
+          the inbox, then it can be executed. */}
       {requestedFor && (
         <div
           className={`card text-sm ${
@@ -257,6 +263,8 @@ export function RegisteredModelDetail() {
                 }
                 onRollback={() => rollback.mutate(v.id)}
                 onDeploy={() => setDeployingVersion(v)}
+                canWrite={canWrite}
+                canRollback={isAdmin}
                 disabled={
                   setStatus.isPending ||
                   rollback.isPending ||
@@ -293,6 +301,8 @@ function VersionRow({
   onArchive,
   onRollback,
   onDeploy,
+  canWrite,
+  canRollback,
   disabled,
 }: {
   version: RegisteredModelVersion;
@@ -302,6 +312,8 @@ function VersionRow({
   onArchive: () => void;
   onRollback: () => void;
   onDeploy: () => void;
+  canWrite: boolean;
+  canRollback: boolean;
   disabled: boolean;
 }) {
   const { t } = useTranslation('models');
@@ -379,6 +391,7 @@ function VersionRow({
           </div>
         )}
       </div>
+      {canWrite && (
       <div className="shrink-0 flex flex-col gap-1">
         <button
           type="button"
@@ -400,7 +413,7 @@ function VersionRow({
             {t('modelDetail.requestPromote')}
           </button>
         )}
-        {version.status === 'archived' && (
+        {version.status === 'archived' && canRollback && (
           <button
             type="button"
             className="btn-secondary text-xs"
@@ -421,6 +434,7 @@ function VersionRow({
           </button>
         )}
       </div>
+      )}
     </li>
   );
 }

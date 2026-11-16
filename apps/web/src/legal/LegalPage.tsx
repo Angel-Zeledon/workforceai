@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 import { LegalFooter } from '@/legal/LegalFooter';
+import { APP_NAME } from '@/config';
 
 export const LEGAL_UPDATED = '2026-11-11';
 
@@ -38,7 +39,7 @@ export function LegalPage({
             to="/"
             className="text-sm font-semibold text-ink-900 dark:text-ink-50"
           >
-            PyCaret
+            {APP_NAME}
           </Link>
           <Link lang={currentLanguage()} to="/login" className="text-sm text-accent-600 hover:underline">
             {t('login.title', { ns: 'auth' })}

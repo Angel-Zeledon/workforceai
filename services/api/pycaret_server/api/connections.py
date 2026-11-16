@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.data_sources import invalidate_profile_cache
+from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
@@ -346,7 +347,7 @@ def create_secret(
     The plaintext value is encrypted at rest via Fernet (same key as
     LLM provider settings); the response never echoes the plaintext.
     """
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     value = payload.get("value")
     if not name or not isinstance(name, str):
@@ -377,7 +378,7 @@ def delete_secret(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     s = db.get(Secret, secret_id)
     if s is None or s.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "secret not found")
@@ -389,14 +390,15 @@ def delete_secret(
 # ──────────────────────────────────────────────── connections
 
 
-def _serialise_connection(c: Connection) -> dict:
+def _serialise_connection(c: Connection, *, reveal_headers: bool = False) -> dict:
     return {
         "id": c.id,
         "workspace_id": c.workspace_id,
         "name": c.name,
         "kind": c.kind,
-        # Static auth headers / inline credentials are masked (audit DC-6).
-        "config": redact_config(c.config),
+        # Inline credentials and URL secrets are masked for everyone; static
+        # auth headers are masked for read-only roles (audit DC-6).
+        "config": redact_config(c.config, reveal_headers=reveal_headers),
         "secret_id": c.secret_id,
         "last_tested_at": c.last_tested_at.isoformat() if c.last_tested_at else None,
         "last_test_status": c.last_test_status,
@@ -415,13 +417,14 @@ def list_connections(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    _require_access(user, db, workspace_id)
+    membership = _require_access(user, db, workspace_id)
     rows = db.scalars(
         select(Connection)
         .where(Connection.workspace_id == workspace_id)
         .order_by(Connection.created_at.desc())
     ).all()
-    return [_serialise_connection(c) for c in rows]
+    reveal = _can_run_sql(user, membership)
+    return [_serialise_connection(c, reveal_headers=reveal) for c in rows]
 
 
 @router.post(
@@ -440,7 +443,7 @@ def create_connection(
     audit DC-1) and server-only config keys are dropped. ``secret_id`` must
     be a secret of this workspace that the caller may bind (DC-2).
     """
-    membership = _require_access(user, db, workspace_id)
+    membership = require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
@@ -464,7 +467,7 @@ def create_connection(
     db.add(c)
     db.commit()
     db.refresh(c)
-    return _serialise_connection(c)
+    return _serialise_connection(c, reveal_headers=_can_run_sql(user, membership))
 
 
 @router.get("/workspaces/{workspace_id}/connections/{connection_id}/tables")
@@ -668,7 +671,7 @@ def delete_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    _require_access(user, db, workspace_id)
+    require_workspace_writer(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
@@ -754,7 +757,8 @@ def refresh_dataset(
     if ds.kind in SQL_SOURCE_KINDS:
         # Refreshing re-runs the source's SQL against the customer database.
         _require_sql_role(user, db, ds.workspace_id)
-    membership = _require_access(user, db, ds.workspace_id)
+    # Writes a new Dataset row: read-only roles are refused (AZ-1).
+    membership = require_workspace_writer(user, db, ds.workspace_id)
     # A refresh means "the source may have changed": drop the cached profile.
     invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)

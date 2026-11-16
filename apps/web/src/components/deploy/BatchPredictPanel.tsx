@@ -62,6 +62,8 @@ export interface BatchPredictPanelProps {
   pipelineId?: string | null;
   /** Status poll interval while a job is queued or running (ms). */
   pollMs?: number;
+  /** False for read-only workspace roles: they can see jobs but not start one. */
+  canWrite?: boolean;
 }
 
 const STATUS_TONE: Record<BatchJobStatus, ChipTone> = {
@@ -78,6 +80,7 @@ export function BatchPredictPanel({
   active,
   pipelineId,
   pollMs = 1500,
+  canWrite = true,
 }: BatchPredictPanelProps) {
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
@@ -200,11 +203,14 @@ export function BatchPredictPanel({
             {t('batchPredict.inactive')}
           </p>
         )}
+        {active && !canWrite && (
+          <p className="text-[13px] text-ink-500">{t('access.readOnlyWorkspace', { ns: 'common' })}</p>
+        )}
 
         {stage === 'pick' && (
           <PickStep
             file={file}
-            disabled={!active}
+            disabled={!active || !canWrite}
             ignoreExtra={ignoreExtra}
             onIgnoreExtra={setIgnoreExtra}
             onPick={pick}
@@ -256,7 +262,7 @@ export function BatchPredictPanel({
         {current?.status === 'failed' && (
           <FailedStep
             job={current}
-            canRetryIgnoringExtra={!!file && active}
+            canRetryIgnoringExtra={!!file && active && canWrite}
             onRetryIgnoringExtra={() => start({ ignoreExtra: true })}
             onReset={reset}
           />

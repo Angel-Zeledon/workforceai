@@ -20,7 +20,7 @@ from pycaret_server.api.pipeline_specs import (
     _serialize_one,
     create_spec_family,
 )
-from pycaret_server.api.project_access import require_project_role
+from pycaret_server.api.project_access import require_project_role, require_workspace_writer
 from pycaret_server.api.schemas import (
     PipelineFromTemplateRequest,
     PipelineSpecResponse,
@@ -49,11 +49,16 @@ def _serialize(t: PipelineTemplate) -> PipelineTemplateResponse:
     )
 
 
-def _workspace(db: Session, workspace_id: str, user: CurrentUser) -> Workspace:
+def _workspace(
+    db: Session, workspace_id: str, user: CurrentUser, *, write: bool = False
+) -> Workspace:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    if write:
+        require_workspace_writer(user, db, ws.id)
+    else:
+        _require_access(user, db, ws.id)
     return ws
 
 
@@ -67,11 +72,16 @@ def _check_supported_task(task: str) -> None:
         ) from e
 
 
-def _template(db: Session, template_id: str, user: CurrentUser) -> PipelineTemplate:
+def _template(
+    db: Session, template_id: str, user: CurrentUser, *, write: bool = False
+) -> PipelineTemplate:
     t = db.get(PipelineTemplate, template_id)
     if t is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline template not found")
-    _require_access(user, db, t.workspace_id)
+    if write:
+        require_workspace_writer(user, db, t.workspace_id)
+    else:
+        _require_access(user, db, t.workspace_id)
     return t
 
 
@@ -104,7 +114,7 @@ def create_pipeline_template(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineTemplateResponse:
-    _workspace(db, workspace_id, user)
+    _workspace(db, workspace_id, user, write=True)
     _check_supported_task(payload.task)
     validate_model_selection(payload.task, payload.model_selection)
     t = PipelineTemplate(
@@ -161,7 +171,7 @@ def delete_pipeline_template(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> None:
-    t = _template(db, template_id, user)
+    t = _template(db, template_id, user, write=True)
     db.delete(t)
     db.commit()
 

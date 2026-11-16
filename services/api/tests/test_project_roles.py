@@ -548,11 +548,12 @@ def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> N
     """Upgrading to 9d47bdd659bf owns projects for creators who can edit only."""
     import uuid
     from datetime import UTC, datetime
+    from types import SimpleNamespace
 
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
 
-    from pycaret_server.db import Project, User, WorkspaceMember
+    from pycaret_server.db import Project, WorkspaceMember
     from pycaret_server.db.bootstrap import _run_alembic
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
@@ -561,17 +562,19 @@ def test_backfill_makes_only_editing_creators_owners(tmp_path, monkeypatch) -> N
 
     engine = create_engine(url, future=True)
     with Session(engine) as db:
-        users = {
-            role: User(
-                email=f"{role}@example.com",
-                password_hash="x",
-                is_active=True,
-                is_superuser=False,
+        # Raw SQL for users too: the ORM User has columns added by later
+        # revisions (e.g. token_version) that this old schema lacks.
+        users = {}
+        for role in ("member", "viewer", "service_account", "gone"):
+            uid = str(uuid.uuid4())
+            db.execute(
+                text(
+                    "INSERT INTO users (id, created_at, updated_at, email, password_hash, "
+                    "is_active, is_superuser) VALUES (:id, :now, :now, :email, 'x', 1, 0)"
+                ),
+                {"id": uid, "now": datetime.now(UTC), "email": f"{role}@example.com"},
             )
-            for role in ("member", "viewer", "service_account", "gone")
-        }
-        db.add_all(users.values())
-        db.flush()
+            users[role] = SimpleNamespace(id=uid)
         # Raw SQL: the ORM model has columns added by later revisions.
         ws_id = str(uuid.uuid4())
         db.execute(

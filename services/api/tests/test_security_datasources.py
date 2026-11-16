@@ -665,7 +665,8 @@ def test_dc6_connection_and_source_configs_redact_auth_headers(client: TestClien
         conns = client.get(f"/api/v1/workspaces/{ws}/connections", headers=headers).text
         srcs = client.get(f"/api/v1/workspaces/{ws}/data-sources", headers=headers).text
         for body in (conns, srcs):
-            assert "static-api-key-123" not in body
+            # Header values are masked for read-only roles only (SECM).
+            assert ("static-api-key-123" in body) is (headers is h)
             assert "pw-123" not in body
             assert "param-key-123" not in body
             assert "X-Api-Key" in body  # the header name stays visible

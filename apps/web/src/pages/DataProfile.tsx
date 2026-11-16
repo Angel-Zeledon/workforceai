@@ -21,7 +21,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import Plot from 'react-plotly.js';
+import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 import { dataSourcesApi, workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';

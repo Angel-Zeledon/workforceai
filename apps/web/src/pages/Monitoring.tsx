@@ -26,6 +26,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Switch } from '@/components/ui/Switch';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
 const COMPARATOR_LABEL = {
@@ -60,6 +61,8 @@ export function Monitoring() {
   const { t } = useTranslation('monitoring');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
+  // Alert rules are workspace-scoped writes: read-only roles only browse.
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedDeployment, setSelectedDeployment] = useState<string | null>(null);
 
@@ -97,9 +100,11 @@ export function Monitoring() {
         title={t('rules.title')}
         subtitle={t('rules.subtitle')}
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-            {t('rules.newRule')}
-          </Button>
+          canWrite ? (
+            <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
+              {t('rules.newRule')}
+            </Button>
+          ) : undefined
         }
         breadcrumb={<BackButton />}
       />
@@ -142,6 +147,7 @@ export function Monitoring() {
                       (toggle.isPending && toggle.variables?.id === r.id) ||
                       (remove.isPending && remove.variables === r.id)
                     }
+                    canWrite={canWrite}
                     onToggle={() => toggle.mutate(r)}
                     onDelete={() => {
                       if (window.confirm(t('rules.deleteConfirm', { name: r.name }))) remove.mutate(r.id);
@@ -210,12 +216,14 @@ function RuleRow({
   rule,
   deploymentSlug,
   busy,
+  canWrite,
   onToggle,
   onDelete,
 }: {
   rule: AlertRule;
   deploymentSlug: string | null;
   busy: boolean;
+  canWrite: boolean;
   onToggle: () => void;
   onDelete: () => void;
 }) {
@@ -269,17 +277,19 @@ function RuleRow({
         <Switch
           checked={rule.enabled}
           onChange={onToggle}
-          disabled={busy}
+          disabled={busy || !canWrite}
           aria-label={t(rule.enabled ? 'rules.disableAria' : 'rules.enableAria', { name: rule.name })}
         />
-        <Button
-          variant="ghost"
-          icon={Trash2}
-          aria-label={t('rules.deleteAria', { name: rule.name })}
-          onClick={onDelete}
-          disabled={busy}
-          className="!px-2 !py-1 hover:!text-danger-600 dark:hover:!text-danger-500"
-        />
+        {canWrite && (
+          <Button
+            variant="ghost"
+            icon={Trash2}
+            aria-label={t('rules.deleteAria', { name: rule.name })}
+            onClick={onDelete}
+            disabled={busy}
+            className="!px-2 !py-1 hover:!text-danger-600 dark:hover:!text-danger-500"
+          />
+        )}
       </div>
     </li>
   );

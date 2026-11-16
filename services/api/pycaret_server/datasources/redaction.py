@@ -12,7 +12,13 @@ names stay visible so the UI can still say which header is set.
 
 :func:`redact_url` and :func:`redact_urls_in_text` mask URL credentials
 on their own; the audit log and the driver-error log lines use them too
-(follow-up sdc2).
+(follow-up sdc2). ``mask_url_value`` is kept as an alias of
+:func:`redact_url`.
+
+Header values are the one thing an editor needs back in the clear: the
+connector edit form round-trips them, and a mask would overwrite the real
+header on save (SECM). ``reveal_headers=True`` leaves them unmasked; every
+other credential is masked for everyone.
 """
 
 from __future__ import annotations
@@ -30,7 +36,8 @@ _SENSITIVE_KEY = re.compile(
     re.IGNORECASE,
 )
 # Values of every entry in these mappings are masked whatever the key is
-# called: a request header is as good as a password more often than not.
+# called (unless ``reveal_headers``): a request header is as good as a
+# password more often than not.
 _ALWAYS_MASKED_MAPPINGS = frozenset({"headers"})
 
 # A query or fragment parameter whose value is a credential: anything the
@@ -89,6 +96,10 @@ def redact_url(value: str) -> str:
     return f"{value[:scheme_end]}{authority}{path}{qmark}{query}{hash_}{fragment}"
 
 
+#: SECM's name for :func:`redact_url`, kept for its callers.
+mask_url_value = redact_url
+
+
 def redact_urls_in_text(text: str) -> str:
     """Apply :func:`redact_url` to every URL inside free text (errors, logs)."""
     if not isinstance(text, str) or "://" not in text:
@@ -96,30 +107,40 @@ def redact_urls_in_text(text: str) -> str:
     return _URL_IN_TEXT.sub(lambda m: redact_url(m.group(0)), text)
 
 
-def _redact_value(value: Any) -> Any:
+def _redact_value(value: Any, reveal_headers: bool) -> Any:
     if isinstance(value, str):
         return redact_urls_in_text(value)
     if isinstance(value, Mapping):
-        return redact_config(value)
+        return redact_config(value, reveal_headers=reveal_headers)
     if isinstance(value, list):
-        return [_redact_value(v) for v in value]
+        return [_redact_value(v, reveal_headers) for v in value]
     return value
 
 
-def redact_config(config: Mapping[str, Any] | None) -> dict[str, Any]:
+def redact_config(
+    config: Mapping[str, Any] | None, *, reveal_headers: bool = False
+) -> dict[str, Any]:
     """Copy of ``config`` with credential-bearing values replaced.
 
-    Nested mappings and lists are walked, so ``auth: {password: …}`` and a
-    list of endpoints are covered; URL-shaped strings anywhere lose their
-    userinfo password and credential query parameters.
+    Nested mappings and lists are walked, so ``auth: {password: …}``,
+    ``params: {api_key: …}`` and a list of endpoints are covered; URL-shaped
+    strings anywhere (``url``, ``dsn``, …) lose their userinfo password and
+    credential query / fragment parameters.
+
+    ``reveal_headers`` leaves the values of ``headers`` in clear for callers
+    who may edit the connector, so a round trip through the edit form does
+    not overwrite them with the mask (SECM). Everything else is masked for
+    everyone.
     """
     out: dict[str, Any] = {}
     for key, value in dict(config or {}).items():
         k = str(key)
         if k in _ALWAYS_MASKED_MAPPINGS and isinstance(value, Mapping):
-            out[key] = {hk: _mask(hv) for hk, hv in value.items()}
+            out[key] = (
+                dict(value) if reveal_headers else {hk: _mask(hv) for hk, hv in value.items()}
+            )
         elif _SENSITIVE_KEY.search(k) and not isinstance(value, (bool, int, float)):
             out[key] = _mask(value)
         else:
-            out[key] = _redact_value(value)
+            out[key] = _redact_value(value, reveal_headers)
     return out

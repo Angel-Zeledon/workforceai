@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
 import { formatInteger } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { buildSdkSnippet, platformOptions } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
@@ -33,6 +34,8 @@ export function MonitorTab({
 }) {
   const { t } = useTranslation('deploy');
   const qc = useQueryClient();
+  // Registering, rotating and deleting are writes: hidden for read-only roles.
+  const { canWrite } = useWorkspaceAccess(workspaceId);
   const listKey = ['external-deployments', workspaceId];
   const list = useQuery({
     queryKey: listKey,
@@ -128,7 +131,7 @@ export function MonitorTab({
         <Button
           variant="primary"
           icon={Plus}
-          disabled={busy || !name.trim()}
+          disabled={busy || !name.trim() || !canWrite}
           onClick={() => void register()}
         >
           {busy ? t('monitorTab.registering') : t('monitorTab.register')}
@@ -252,20 +255,24 @@ PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
                 >
                   {t('monitorTab.driftAlerts')}
                 </Button>
-                <Button
-                  icon={RotateCw}
-                  aria-label={t('monitorTab.rotateKeyAria', { name: e.name })}
-                  onClick={() => setToRotate(e)}
-                >
-                  {t('monitorTab.rotateKey')}
-                </Button>
-                <Button
-                  icon={Trash2}
-                  aria-label={t('monitorTab.deleteAria', { name: e.name })}
-                  onClick={() => setToDelete(e)}
-                >
-                  {t('actions.delete', { ns: 'common' })}
-                </Button>
+                {canWrite && (
+                  <>
+                    <Button
+                      icon={RotateCw}
+                      aria-label={t('monitorTab.rotateKeyAria', { name: e.name })}
+                      onClick={() => setToRotate(e)}
+                    >
+                      {t('monitorTab.rotateKey')}
+                    </Button>
+                    <Button
+                      icon={Trash2}
+                      aria-label={t('monitorTab.deleteAria', { name: e.name })}
+                      onClick={() => setToDelete(e)}
+                    >
+                      {t('actions.delete', { ns: 'common' })}
+                    </Button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

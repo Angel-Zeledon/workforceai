@@ -284,3 +284,57 @@ describe('errorMessage', () => {
     expect(errorMessage('boom')).toBe('boom');
   });
 });
+
+describe('credential endpoints never trigger a refresh', () => {
+  beforeEach(() => {
+    useAuthStore.getState().clear();
+    // A stale session from before: a failed sign-in must not resurrect it.
+    localStorage.setItem('pycaret.refresh_token', 'R-old');
+    useAuthStore.setState({ accessToken: null, refreshToken: 'R-old' });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    api.defaults.adapter = originalAdapter;
+  });
+
+  it.each([
+    '/auth/login',
+    '/auth/signup',
+    '/auth/logout',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/setup/bootstrap',
+  ])('401 from %s is returned as-is', async (url) => {
+    const post = vi.spyOn(axios, 'post');
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError('bad credentials', 'ERR_BAD_REQUEST', config, null, {
+        data: { detail: 'Invalid email or password' },
+        status: 401,
+        statusText: '',
+        headers: {},
+        config,
+      });
+    };
+    await expect(api.post(url, {})).rejects.toMatchObject({ response: { status: 401 } });
+    expect(post).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+});
+
+describe('authApi.logout', () => {
+  afterEach(() => {
+    api.defaults.adapter = originalAdapter;
+  });
+
+  it('sends the refresh token the server needs to revoke the session', async () => {
+    const { authApi } = await import('./endpoints');
+    let seen: { url?: string; data?: unknown } = {};
+    api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      seen = { url: config.url, data: config.data };
+      return { data: null, status: 204, statusText: '', headers: {}, config };
+    };
+    await authApi.logout('R-live');
+    expect(seen.url).toBe('/auth/logout');
+    expect(JSON.parse(String(seen.data))).toEqual({ refresh_token: 'R-live' });
+  });
+});

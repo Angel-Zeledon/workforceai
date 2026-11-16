@@ -31,7 +31,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
-import Plot from 'react-plotly.js';
+import { LazyPlot as Plot } from '@/components/LazyPlot';
 import {
   describeApi,
   experimentsApi,
@@ -50,6 +50,7 @@ import {
 } from '@/components/TrialActionDialog';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { EventLogDrawer } from '@/components/EventLogDrawer';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import { PipelineDiagram } from '@/components/PipelineDiagram';
@@ -1402,6 +1403,7 @@ function PromoteHistoryCard({
   workspaceId: string | null;
 }) {
   const { t } = useTranslation('runs');
+  const { canWrite } = useWorkspaceAccess(workspaceId);
   const pipe = useQuery({
     queryKey: ['pipelines', pipelineId],
     queryFn: () => pipelinesApi.get(pipelineId),
@@ -1442,13 +1444,15 @@ function PromoteHistoryCard({
               {t('runDetail.openInRegistry')}
             </Link>
           )}
-          <button
-            type="button"
-            className="btn-primary text-sm"
-            onClick={() => setDeployOpen(true)}
-          >
-            {t('runDetail.deploy')}
-          </button>
+          {canWrite && (
+            <button
+              type="button"
+              className="btn-primary text-sm"
+              onClick={() => setDeployOpen(true)}
+            >
+              {t('runDetail.deploy')}
+            </button>
+          )}
         </div>
       </div>
       <DeployFromPipelineDialog
@@ -1456,6 +1460,7 @@ function PromoteHistoryCard({
         onClose={() => setDeployOpen(false)}
         pipelineId={p.id}
         pipelineName={p.name}
+        workspaceId={p.workspace_id}
       />
     </>
   );
