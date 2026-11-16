@@ -108,7 +108,7 @@ export function PipelineStudioList() {
         breadcrumb={
           <>
           <BackButton />
-          <nav className="text-xs text-ink-500">
+          <nav className="text-xs text-ink-500 dark:text-ink-400">
               <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
                 {t('items.workspaces', { ns: 'nav' })}
               </Link>
@@ -130,20 +130,20 @@ export function PipelineStudioList() {
         }
       />
 
-      {specs.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
+      {specs.isLoading && <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>}
       {specs.error && (
         <div className="card text-sm text-danger-600">{errorMessage(specs.error)}</div>
       )}
 
       {specs.data && specs.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 flex items-center justify-center mb-3">
+          <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 dark:text-ink-400 flex items-center justify-center mb-3">
             <Workflow className="h-4 w-4" />
           </div>
-          <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
+          <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
             {t('list.emptyTitle')}
-          </h3>
-          <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400 max-w-sm mx-auto">
             {t('list.emptyBody')}
           </p>
           <Button
@@ -169,14 +169,14 @@ export function PipelineStudioList() {
                   to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio/${spec.id}`}
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 dark:bg-ink-800">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 dark:text-ink-400 dark:bg-ink-800">
                     <Workflow className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
                       {spec.name}
                     </p>
-                    <p className="mt-0.5 truncate text-xs text-ink-500">
+                    <p className="mt-0.5 truncate text-xs text-ink-500 dark:text-ink-400">
                       {taskByExperimentId.get(spec.experiment_id) && (
                         <span className="pill-neutral mr-1.5">
                           {t(`tasks.${taskByExperimentId.get(spec.experiment_id)!}`)}
@@ -190,7 +190,7 @@ export function PipelineStudioList() {
                   <span className="pill-accent mr-2 text-[10px] uppercase tracking-wide">
                     {t('list.version', { version: spec.version })}
                   </span>
-                  <span className="mr-2 hidden text-xs tabular-nums text-ink-400 sm:inline">
+                  <span className="mr-2 hidden text-xs tabular-nums text-ink-500 dark:text-ink-400 sm:inline">
                     {formatDate(spec.created_at, 'date')}
                   </span>
                   <Button
@@ -382,7 +382,7 @@ function CreatePipelineDialog({
             {t('management.datasetLabel')}
           </label>
           {csvs.length === 0 ? (
-            <p className="text-xs text-ink-500">
+            <p className="text-xs text-ink-500 dark:text-ink-400">
               {t('list.noCsvSources')}
             </p>
           ) : (
@@ -423,7 +423,7 @@ function CreatePipelineDialog({
               />
             )}
             {task === 'time_series' && (
-              <p className="mt-1 text-[12px] text-ink-500">
+              <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
                 {t('list.timeSeriesTargetHint')}
               </p>
             )}

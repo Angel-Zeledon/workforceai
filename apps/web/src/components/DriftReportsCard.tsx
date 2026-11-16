@@ -16,15 +16,10 @@ import { driftApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { DriftReportRead } from '@/api/types';
 import { formatDate, formatFixed, formatInteger } from '@/i18n/format';
+import { ArrowRight, Sparkles } from 'lucide-react';
+import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAnalysisModal } from './DriftAnalysisModal';
-import { DRIFT_STATUS_LABEL } from './driftStatus';
-
-const STATUS_TONE: Record<string, string> = {
-  none: 'text-success-500',
-  mild: 'text-ink-700',
-  moderate: 'text-warn-500',
-  severe: 'text-danger-500',
-};
+import { DRIFT_STATUS_LABEL, DRIFT_STATUS_TONE } from './driftStatus';
 
 export interface DriftReportsCardProps {
   deploymentId: string;
@@ -111,7 +106,7 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
   return (
     <section>
       <header className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-ink-900">{t('reports.title')}</h2>
+        <h2 className="text-sm font-medium text-ink-900 dark:text-ink-100">{t('reports.title')}</h2>
         <div className="flex items-center gap-3">
           <span className="hint">{t('reports.total', { n: formatInteger(reports.data?.length ?? 0) })}</span>
           <button
@@ -236,8 +231,9 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
 
       {reports.data && reports.data.length > 0 && (
         <div className="card p-0 overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500">
+            <thead className="bg-white text-ink-500 dark:bg-ink-900 dark:text-ink-400">
               <tr>
                 <th className="px-4 py-2 text-left font-medium">{t('reports.colWindow')}</th>
                 <th className="px-4 py-2 text-left font-medium">{t('reports.colScore')}</th>
@@ -252,37 +248,47 @@ export function DriftReportsCard({ deploymentId }: DriftReportsCardProps) {
                   key={r.id}
                   className="border-t border-ink-200 hover:bg-ink-50"
                 >
-                  <td className="px-4 py-2 text-xs text-ink-500 font-mono">
-                    {formatDate(r.window_start, 'date')} →{' '}
-                    {formatDate(r.window_end, 'date')}
+                  <td className="px-4 py-2 text-xs text-ink-500 dark:text-ink-400 font-mono whitespace-nowrap">
+                    <span className="sr-only">
+                      {t('reports.windowRangeAria', {
+                        from: formatDate(r.window_start, 'date'),
+                        to: formatDate(r.window_end, 'date'),
+                      })}
+                    </span>
+                    <span aria-hidden className="inline-flex items-center gap-1">
+                      {formatDate(r.window_start, 'date')}
+                      <ArrowRight className="h-3 w-3 shrink-0" />
+                      {formatDate(r.window_end, 'date')}
+                    </span>
                   </td>
                   <td className="px-4 py-2 font-mono tabular-nums">
                     {formatFixed(r.drift_score, 3)}
                   </td>
                   <td className="px-4 py-2">
-                    <span
-                      className={`font-mono text-xs ${STATUS_TONE[r.drift_status] ?? ''}`}
-                    >
+                    <StatusChip tone={DRIFT_STATUS_TONE[r.drift_status] ?? 'neutral'}>
                       {DRIFT_STATUS_LABEL[r.drift_status]
                         ? t(DRIFT_STATUS_LABEL[r.drift_status]!)
                         : r.drift_status}
-                    </span>
+                    </StatusChip>
                   </td>
                   <td className="px-4 py-2 font-mono text-xs tabular-nums">
                     {r.sample_size ?? '—'}
                   </td>
                   <td className="px-4 py-2 text-right">
                     <button
-                      className="btn-ghost text-xs"
+                      type="button"
+                      className="btn-ghost text-xs inline-flex items-center gap-1"
                       onClick={() => setAnalyzing(r)}
                     >
-                      ✨ {t('reports.analyze')}
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {t('reports.analyze')}
                     </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

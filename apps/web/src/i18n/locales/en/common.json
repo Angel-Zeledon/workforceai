@@ -99,6 +99,11 @@
     "label": "More info"
   },
   "commandPalette": {
+    "label": "Command palette",
+    "inputAria": "Search pages and commands",
+    "resultsLabel": "Results",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results",
     "placeholder": "Jump to…  (try “drift” or “compare”)",
     "noMatches": "No matches.",
     "upDownSr": "up/down",
@@ -143,9 +148,9 @@
     "recentEmpty": "No advisories run yet. Try the dataset consultant on a CSV upload, or the experiment designer on <newExperiment>a new experiment</newExperiment>.",
     "latencyMs": "{{ms}}ms",
     "quickJump": "Quick jump",
-    "jumpHome": "→ Workspace home (dataset consultant + designer)",
-    "jumpProvider": "→ Provider settings",
-    "jumpHistory": "→ Full consultation history (audit log)",
+    "jumpHome": "Workspace home (dataset consultant + designer)",
+    "jumpProvider": "Provider settings",
+    "jumpHistory": "Full consultation history (audit log)",
     "connectTitle": "No LLM provider configured for this workspace yet.",
     "connectBody": "The 6 AI advisories — dataset consultant, experiment designer, run explainer, failure debugger, deployment reviewer, drift analyst — all route through the provider you configure here.",
     "connectButton": "Connect a provider",
@@ -158,6 +163,7 @@
       "analyzeDrift": "Drift analyst"
     }
   },
+  "skipToContent": "Skip to content",
   "access": {
     "readOnlyWorkspace": "Your workspace role is read-only, so you can view this but not change it."
   }

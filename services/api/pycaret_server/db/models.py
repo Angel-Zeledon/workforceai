@@ -40,11 +40,13 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     false,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -66,6 +68,12 @@ class User(UUIDMixin, TimestampMixin, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     terms_version: Mapped[str | None] = mapped_column(String(32))
+    # Access tokens carry this as their ``tv`` claim and must match it
+    # (security audit AU-3): bumped on password change / reset and on
+    # refresh-token reuse, which cuts off every outstanding access token.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
     memberships: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -88,6 +96,10 @@ class Session(UUIDMixin, TimestampMixin, Base):
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set only when this refresh token was exchanged for a new one (AU-8):
+    # presenting a rotated token again is reuse; presenting one revoked by
+    # logout or a password change is just a stale client.
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str | None] = mapped_column(String(256))
     ip_address: Mapped[str | None] = mapped_column(String(64))
 
@@ -1820,6 +1832,18 @@ class DriftAlert(UUIDMixin, TimestampMixin, Base):
     """
 
     __tablename__ = "drift_alerts"
+    # At most one live (open or acknowledged) alert per deployment: the alert
+    # aggregates every breached feature, so the deployment is the scope. Two
+    # concurrent checks that both try to open one cannot both succeed.
+    __table_args__ = (
+        Index(
+            "uq_drift_alerts_one_live_per_deployment",
+            "deployment_id",
+            unique=True,
+            sqlite_where=text("status IN ('open', 'acknowledged')"),
+            postgresql_where=text("status IN ('open', 'acknowledged')"),
+        ),
+    )
 
     workspace_id: Mapped[str] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True

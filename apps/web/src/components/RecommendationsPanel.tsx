@@ -25,6 +25,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { Check, ChevronDown, ChevronRight, Columns3, Lightbulb, RefreshCw, X } from 'lucide-react';
 import { dataSourcesApi, pipelineSpecsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -147,14 +148,14 @@ export function RecommendationsPanel({
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
       >
         {open ? (
-          <ChevronDown className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+          <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
         ) : (
-          <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
         )}
         <Lightbulb className="h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" aria-hidden />
         <span>{t('recommendations.title')}</span>
         {query.isSuccess && (
-          <span className="font-normal text-ink-400">({visible.length})</span>
+          <span className="font-normal text-ink-500 dark:text-ink-400">({visible.length})</span>
         )}
       </button>
       <InfoTooltip label={t('recommendations.infoAria')}>{t('recommendations.info')}</InfoTooltip>
@@ -183,9 +184,9 @@ export function RecommendationsPanel({
             </p>
           )}
           {!dataSourceId ? (
-            <p className="text-sm text-ink-500">{t('recommendations.noSource')}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{t('recommendations.noSource')}</p>
           ) : query.isLoading ? (
-            <p className="text-sm text-ink-500">{t('recommendations.loading')}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{t('recommendations.loading')}</p>
           ) : query.error ? (
             <div className="space-y-2">
               <p className="error">
@@ -196,10 +197,10 @@ export function RecommendationsPanel({
               </Button>
             </div>
           ) : all.length === 0 ? (
-            <p className="text-sm text-ink-500">{t('recommendations.none')}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{t('recommendations.none')}</p>
           ) : visible.length === 0 ? (
             <div className="space-y-2">
-              <p className="text-sm text-ink-500">
+              <p className="text-sm text-ink-500 dark:text-ink-400">
                 {t('recommendations.allDismissed', { count: all.length })}
               </p>
               <Button
@@ -249,7 +250,8 @@ function RecommendationItem({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation('runs');
-  const label = card?.name ?? rec.step.type;
+  const { stepCard } = useCatalogLocalizer();
+  const label = (card ? stepCard(card).name : undefined) ?? rec.step.type;
   const meta = getCategoryMeta(card?.category ?? '');
 
   return (
@@ -276,7 +278,7 @@ function RecommendationItem({
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-[11px] italic text-ink-500">
+            <p className="mt-1 text-[11px] italic text-ink-500 dark:text-ink-400">
               {t('recommendations.everyColumn')}
             </p>
           )}
@@ -291,7 +293,7 @@ function RecommendationItem({
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {applied ? (
-              <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-500 dark:border-ink-700">
+              <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-500 dark:text-ink-400 dark:border-ink-700">
                 <Check className="h-4 w-4" aria-hidden />
                 {t('recommendations.added')}
               </span>
@@ -328,7 +330,7 @@ function RecommendationItem({
             >
               {t('recommendations.dismiss')}
             </Button>
-            <span className="ml-auto font-mono text-[10px] text-ink-400">{rec.rule}</span>
+            <span className="ml-auto font-mono text-[10px] text-ink-500 dark:text-ink-400">{rec.rule}</span>
           </div>
         </div>
       </div>

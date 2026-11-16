@@ -11,8 +11,10 @@ Design:
   the middleware falls back to re-resolving the bearer / key header itself
   for best-effort user attribution when a route doesn't require auth.
 - Request body is captured + the payload is scrubbed before persistence.
-  Scrub field names: ``password``, ``password_hash``, ``api_key``, ``token``,
-  ``refresh_token``, ``access_token``, ``api_key_encrypted``.
+  Secret-bearing routes keep only field names; everywhere else, fields that
+  look like credentials (``value``, ``secret``, ``headers``, ``*password*``,
+  ``*token*``, ``*secret*``, ``*credential*`` …) are redacted and URL
+  userinfo is masked. Rules: ``pycaret_server.redaction`` (audit AU-1).
 - Path-template matching: we store the literal URL path (``/api/v1/runs/abc-…``)
   + derive an ``action`` like ``runs.create`` / ``deployments.delete`` by
   folding path segments + HTTP method.
@@ -40,6 +42,14 @@ from starlette.responses import Response
 from pycaret_server.db import AuditLog
 from pycaret_server.db import session as _session_mod
 from pycaret_server.ingest_limit import is_ingest_path
+from pycaret_server.redaction import (
+    REDACTED,
+    SECRET_FIELDS,
+    is_secret_field,
+    is_secret_route,
+    route_summary,
+    scrub,
+)
 
 log = logging.getLogger("pycaret_server.audit")
 
@@ -58,7 +68,9 @@ SKIP_PATH_PREFIXES = (
     "/redoc",
 )
 
-# Field names whose values are redacted in persisted payloads.
+# Field names whose values are redacted in persisted payloads. Kept as a
+# public name for callers/tests; the full rule set (exact names, substrings,
+# URL userinfo, secret-bearing routes) lives in ``pycaret_server.redaction``.
 SCRUB_FIELDS = frozenset(
     {
         "password",
@@ -73,6 +85,7 @@ SCRUB_FIELDS = frozenset(
         "new_password",
         "confirm_email",
     }
+    | SECRET_FIELDS
 )
 
 # Matches the typical UUID-v4 string + common slug segments so we can
@@ -86,12 +99,16 @@ def _scrub(obj: Any) -> Any:
     """Redact sensitive fields in a nested dict / list. Returns a new object."""
     if isinstance(obj, dict):
         return {
-            k: ("***REDACTED***" if k.lower() in SCRUB_FIELDS else _scrub(v))
+            k: (
+                REDACTED
+                if isinstance(k, str) and (k.lower() in SCRUB_FIELDS or is_secret_field(k))
+                else _scrub(v)
+            )
             for k, v in obj.items()
         }
     if isinstance(obj, list):
         return [_scrub(item) for item in obj]
-    return obj
+    return scrub(obj)
 
 
 def _derive_action(path: str, method: str) -> tuple[str, str | None, str | None, str | None]:
@@ -180,6 +197,10 @@ def _derive_action(path: str, method: str) -> tuple[str, str | None, str | None,
 async def _extract_request_payload(request: Request) -> dict | None:
     """Best-effort JSON body extraction. Returns None for non-JSON bodies.
 
+    Bodies of secret-bearing routes (workspace secrets, webhooks,
+    connections, LLM settings, API keys) are never persisted: only their
+    top-level field names are kept (security audit AU-1).
+
     Starlette lets us read body() once; after that the route handler still
     needs it, so we stash it into ``request._body`` before returning.
     """
@@ -197,7 +218,9 @@ async def _extract_request_payload(request: Request) -> dict | None:
         loaded = json.loads(body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return {"_unparseable_body": True, "_body_bytes": len(body)}
-    return _scrub(loaded) if isinstance(loaded, (dict, list)) else {"_value": loaded}
+    if is_secret_route(request.url.path):
+        return route_summary(loaded)
+    return _scrub(loaded) if isinstance(loaded, (dict, list)) else {"_value": REDACTED}
 
 
 class AuditLogMiddleware(BaseHTTPMiddleware):

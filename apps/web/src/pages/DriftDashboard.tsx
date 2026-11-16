@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,11 +17,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react';
 
-import { errorMessage } from '@/api/client';
 import { deploymentsApi, driftApi } from '@/api/endpoints';
 import type { DriftKind, DriftReportRead } from '@/api/types';
+import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 import { DriftAlertList } from '@/components/monitoring/DriftAlertsPanel';
 import { Card } from '@/components/ui/Card';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
@@ -65,10 +66,16 @@ function summarise(r: DriftReportRead): {
   return { drifted: psi.filter((p) => p > 0.1).length, total: psi.length, avgPsi, notMonitored };
 }
 
-const SEVERITY_PILL: Record<Severity, string> = {
-  low: 'pill-success',
-  medium: 'pill-warn',
-  high: 'pill-danger',
+const SEVERITY_TONE: Record<Severity, ChipTone> = {
+  low: 'success',
+  medium: 'warn',
+  high: 'danger',
+};
+/** Same icons as the severity tiles, so the badge never relies on colour alone. */
+const SEVERITY_ICON: Record<Severity, LucideIcon> = {
+  low: ShieldCheck,
+  medium: TriangleAlert,
+  high: ShieldAlert,
 };
 const SEVERITY_LABEL = {
   low: 'dashboard.severity.low',
@@ -78,7 +85,11 @@ const SEVERITY_LABEL = {
 
 function SeverityBadge({ s }: { s: Severity }) {
   const { t } = useTranslation('monitoring');
-  return <span className={`${SEVERITY_PILL[s]} shrink-0`}>{t(SEVERITY_LABEL[s])}</span>;
+  return (
+    <StatusChip tone={SEVERITY_TONE[s]} icon={SEVERITY_ICON[s]} className="shrink-0">
+      {t(SEVERITY_LABEL[s])}
+    </StatusChip>
+  );
 }
 
 export function DriftDashboard() {
@@ -94,11 +105,29 @@ export function DriftDashboard() {
     enabled: !!wsId,
   });
 
-  const reports = useQuery({
-    queryKey: ['drift-reports', wsId],
-    queryFn: () => driftApi.list(wsId),
-    enabled: !!wsId,
+  // The API lists drift reports per deployment (there is no workspace-wide
+  // endpoint), so fetch one list for each deployment of the workspace.
+  const deploymentIds = useMemo(() => (deployments.data ?? []).map((d) => d.id), [deployments.data]);
+  const reportQueries = useQueries({
+    queries: deploymentIds.map((id) => ({
+      queryKey: ['drift-reports', id],
+      queryFn: () => driftApi.list(id),
+    })),
   });
+  const reportsData = useMemo(
+    () =>
+      reportQueries
+        .flatMap((q) => q.data ?? [])
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    // `reportQueries` is a new array on every render; its data identities are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reportQueries.map((q) => q.data)],
+  );
+  const reports = {
+    data: reportsData,
+    isLoading: deployments.isLoading || reportQueries.some((q) => q.isLoading),
+    error: deployments.error ?? reportQueries.find((q) => q.error)?.error ?? null,
+  };
 
   const deploymentName = useMemo(() => {
     const map: Record<string, string> = {};
@@ -131,9 +160,9 @@ export function DriftDashboard() {
 
   const tiles = [
     { label: t('dashboard.tiles.reports'), value: counts.total, icon: FileBarChart, tone: 'text-ink-900 dark:text-ink-50' },
-    { label: t('dashboard.tiles.high'), value: counts.high, icon: ShieldAlert, tone: 'text-danger-600 dark:text-danger-500' },
-    { label: t('dashboard.tiles.medium'), value: counts.medium, icon: TriangleAlert, tone: 'text-warn-600 dark:text-warn-500' },
-    { label: t('dashboard.tiles.low'), value: counts.low, icon: ShieldCheck, tone: 'text-success-600 dark:text-success-500' },
+    { label: t('dashboard.tiles.high'), value: counts.high, icon: ShieldAlert, tone: 'text-danger-700 dark:text-danger-400' },
+    { label: t('dashboard.tiles.medium'), value: counts.medium, icon: TriangleAlert, tone: 'text-warn-700 dark:text-warn-400' },
+    { label: t('dashboard.tiles.low'), value: counts.low, icon: ShieldCheck, tone: 'text-success-700 dark:text-success-400' },
   ];
 
   return (
@@ -163,7 +192,7 @@ export function DriftDashboard() {
             key={tile.label}
             className="rounded-xl border border-[#ececef] bg-white px-3 py-2.5 dark:border-ink-800 dark:bg-ink-900"
           >
-            <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500">
+            <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500 dark:text-ink-400">
               <tile.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {tile.label}
             </dt>
@@ -222,7 +251,7 @@ export function DriftDashboard() {
         {reports.isLoading ? (
           <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
         ) : reports.error ? (
-          <p className="error">{errorMessage(reports.error)}</p>
+          <p className="error">{t('dashboard.loadError')}</p>
         ) : filtered.length === 0 ? (
           <p className="px-3 py-6 text-center text-[13px] text-ink-500">
             {(reports.data ?? []).length === 0

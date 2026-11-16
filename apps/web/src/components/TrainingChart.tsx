@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { formatFixed, formatInteger } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import type { WsEvent } from '@/api/types';
 
 const AUTH_CLOSE_CODES = new Set([4401, 4403]);
@@ -230,7 +231,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
       <header className="mb-3 flex items-end justify-between gap-3">
         <div>
           <h3 className="h-section">{t('trainingChart.title')}</h3>
-          <p className="text-xs text-ink-500 mt-0.5">{t('trainingChart.subtitle')}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{t('trainingChart.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs shrink-0">
           <span
@@ -246,7 +247,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
           >
             {statusLabel}
           </span>
-          <span className="text-ink-500 tabular-nums">
+          <span className="text-ink-500 dark:text-ink-400 tabular-nums">
             {t('trainingChart.trials', { count: points.length, n: formatInteger(points.length) })}
           </span>
           {chosenMetric && (
@@ -256,7 +257,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
       </header>
 
       {figure == null ? (
-        <div className="text-sm text-ink-500 py-12 text-center">
+        <div className="text-sm text-ink-500 dark:text-ink-400 py-12 text-center">
           {status === 'open'
             ? t('trainingChart.waiting')
             : status === 'connecting'
@@ -264,19 +265,26 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
               : t('trainingChart.noMetric')}
         </div>
       ) : (
-        <Plot
+        <ChartTextAlternative
           data={figure.data}
-          layout={
-            { ...figure.layout, width, height: 280 } as Partial<Plotly.Layout>
-          }
-          config={{
-            displayModeBar: false,
-            displaylogo: false,
-            responsive: true,
-          }}
-          useResizeHandler
-          style={{ width: '100%', height: 280 }}
-        />
+          layout={figure.layout}
+          title={t('trainingChart.title')}
+          labelHeader={t('plot.colModel')}
+        >
+          <Plot
+            data={figure.data}
+            layout={
+              { ...figure.layout, width, height: 280 } as Partial<Plotly.Layout>
+            }
+            config={{
+              displayModeBar: false,
+              displaylogo: false,
+              responsive: true,
+            }}
+            useResizeHandler
+            style={{ width: '100%', height: 280 }}
+          />
+        </ChartTextAlternative>
       )}
     </section>
   );

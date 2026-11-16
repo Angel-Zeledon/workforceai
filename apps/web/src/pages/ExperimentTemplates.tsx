@@ -77,6 +77,7 @@ export function ExperimentTemplates() {
           </div>
         ) : (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900">
                 <tr>
@@ -100,14 +101,14 @@ export function ExperimentTemplates() {
                       <span className="pill-neutral">{taskLabel(t, tpl.task)}</span>
                     </td>
                     <td className="px-4 py-2 text-ink-700 dark:text-ink-300 max-w-xs truncate">
-                      {tpl.description ?? <span className="text-ink-400">—</span>}
+                      {tpl.description ?? <span className="text-ink-500 dark:text-ink-400">—</span>}
                     </td>
                     <td className="px-4 py-2 text-xs font-mono text-ink-500">
                       {Object.keys(tpl.setup_params).join(', ') || t('experimentTemplates.emptyParams')}
                     </td>
                     <td className="px-4 py-2 text-right text-xs">
                       <button
-                        className="text-danger-600 hover:underline"
+                        className="text-danger-700 dark:text-danger-400 hover:underline"
                         onClick={() => {
                           if (confirm(t('experimentTemplates.deleteConfirm', { name: tpl.name }))) {
                             remove.mutate(tpl.id);
@@ -121,6 +122,7 @@ export function ExperimentTemplates() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         <Pagination
@@ -169,7 +171,7 @@ function NewTemplateForm({ workspaceId }: { workspaceId: string }) {
 
   return (
     <section className="card">
-      <h2 className="text-sm font-medium text-ink-900 mb-3">{t('experimentTemplates.newTitle')}</h2>
+      <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50 mb-3">{t('experimentTemplates.newTitle')}</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label className="field" htmlFor="t-name">{t('experimentTemplates.nameLabel')}</label>

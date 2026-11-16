@@ -187,4 +187,7 @@ def make_engine(url: str) -> Any:
     from sqlalchemy import create_engine
     from sqlalchemy.pool import NullPool
 
-    return create_engine(url, poolclass=NullPool)
+    from pycaret_server.security.egress import guard_sql_engine
+
+    # The host is egress-checked on every connect (DC-3).
+    return guard_sql_engine(create_engine(url, poolclass=NullPool))

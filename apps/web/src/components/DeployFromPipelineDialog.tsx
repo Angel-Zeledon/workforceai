@@ -7,7 +7,7 @@
  * dialog so it can be triggered from anywhere a Pipeline id is known.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -36,6 +36,10 @@ export function DeployFromPipelineDialog({
   const { isAdmin } = useWorkspaceAccess(workspaceId);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const fieldId = useId();
+  const slugId = `${fieldId}-slug`;
+  const slugHintId = `${fieldId}-slug-hint`;
+  const authId = `${fieldId}-auth`;
   const [slug, setSlug] = useState('');
   const [authMode, setAuthMode] = useState<'workspace' | 'api-key' | 'public'>(
     'workspace',
@@ -92,8 +96,12 @@ export function DeployFromPipelineDialog({
         }}
       >
         <div>
-          <label className="block text-xs text-ink-500 mb-1">{t('fromPipeline.slugLabel')}</label>
+          <label htmlFor={slugId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            {t('fromPipeline.slugLabel')}
+          </label>
           <input
+            id={slugId}
+            aria-describedby={slugHintId}
             className="input"
             value={slug}
             onChange={(e) =>
@@ -102,7 +110,7 @@ export function DeployFromPipelineDialog({
             placeholder={t('fromPipeline.slugPlaceholder')}
             required
           />
-          <p className="text-[11px] text-ink-500 mt-1">
+          <p id={slugHintId} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
             <Trans
               t={t}
               i18nKey="fromPipeline.slugHint"
@@ -117,8 +125,11 @@ export function DeployFromPipelineDialog({
           </p>
         </div>
         <div>
-          <label className="block text-xs text-ink-500 mb-1">{t('fromPipeline.authLabel')}</label>
+          <label htmlFor={authId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+            {t('fromPipeline.authLabel')}
+          </label>
           <select
+            id={authId}
             className="input"
             value={authMode}
             onChange={(e) =>
@@ -131,7 +142,9 @@ export function DeployFromPipelineDialog({
           </select>
         </div>
         {deploy.error && (
-          <p className="text-xs text-danger-600">{errorMessage(deploy.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">
+            {errorMessage(deploy.error)}
+          </p>
         )}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button

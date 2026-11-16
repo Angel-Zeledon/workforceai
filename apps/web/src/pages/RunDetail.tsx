@@ -144,7 +144,7 @@ export function RunDetail() {
         breadcrumb={
           <>
             <BackButton />
-            <nav className="text-xs text-ink-500">
+            <nav className="text-xs text-ink-500 dark:text-ink-400">
           <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
             {t('items.workspaces', { ns: 'nav' })}
           </Link>
@@ -177,7 +177,7 @@ export function RunDetail() {
               </svg>
               {t('eventStream.title')}
               {r && isPending(r) && (
-                <span className="ml-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse" />
+                <span className="ml-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
               )}
             </button>
             {r?.status === 'succeeded' && (
@@ -264,9 +264,9 @@ export function RunDetail() {
         {tab === 'request' && (
         <section>
           <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
-          <p className="text-xs text-ink-500 mb-3">{t('runDetail.snapshotHint')}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400 mb-3">{t('runDetail.snapshotHint')}</p>
           {snapshotEntries.length === 0 ? (
-            <p className="text-sm text-ink-500">{t('runDetail.snapshotEmpty')}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{t('runDetail.snapshotEmpty')}</p>
           ) : (
             <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
               {snapshotEntries.map(([k, v]) => (
@@ -274,12 +274,12 @@ export function RunDetail() {
                   key={k}
                   className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm"
                 >
-                  <dt className="text-ink-500 font-mono text-xs col-span-1 truncate">
+                  <dt className="text-ink-500 dark:text-ink-400 font-mono text-xs col-span-1 truncate">
                     {k}
                   </dt>
                   <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
                     {v == null
-                      ? <span className="text-ink-400">—</span>
+                      ? <span className="text-ink-500 dark:text-ink-400">—</span>
                       : typeof v === 'object'
                         ? JSON.stringify(v)
                         : String(v)}
@@ -342,7 +342,7 @@ function PromotedPipelinesSection({
       <section>
         <h2 className="h-section mb-3">{t('runDetail.tabs.promoted')}</h2>
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-8 text-center">
-          <p className="text-sm text-ink-500">
+          <p className="text-sm text-ink-500 dark:text-ink-400">
             <Trans
               t={t}
               i18nKey="runDetail.promotedEmpty"
@@ -367,7 +367,7 @@ function PromotedPipelinesSection({
       <div className="flex items-baseline justify-between mb-3 gap-2 flex-wrap">
         <h2 className="h-section">
           {t('runDetail.tabs.promoted')}{' '}
-          <span className="text-ink-400 font-normal">({formatInteger(fromThisRun.length)})</span>
+          <span className="text-ink-500 dark:text-ink-400 font-normal">({formatInteger(fromThisRun.length)})</span>
         </h2>
       </div>
       <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
@@ -386,12 +386,12 @@ function PromotedPipelinesSection({
                   {p.name}
                 </Link>
                 {p.model_id && (
-                  <span className="ml-2 text-xs text-ink-500 font-mono">
+                  <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-mono">
                     {p.model_id}
                   </span>
                 )}
                 {p.description && (
-                  <p className="text-xs text-ink-500 mt-0.5 truncate">
+                  <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 truncate">
                     {p.description}
                   </p>
                 )}

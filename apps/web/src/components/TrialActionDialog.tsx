@@ -17,7 +17,8 @@
  *   - We also fire onSubmitted so the parent can open the event drawer.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { Star } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
@@ -50,6 +51,7 @@ export function TuneDialog({
   task: string | null | undefined;
 }) {
   const { t } = useTranslation('runs');
+  const uid = useId();
   const qc = useQueryClient();
   const [nIter, setNIter] = useState(10);
   const [optimize, setOptimize] = useState<string>('');
@@ -93,10 +95,12 @@ export function TuneDialog({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <label htmlFor={`${uid}-iter`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               {t('trialActions.iterations')}
             </label>
             <input
+              id={`${uid}-iter`}
+              aria-describedby={`${uid}-iter-hint`}
               type="number"
               min={1}
               max={500}
@@ -104,15 +108,17 @@ export function TuneDialog({
               value={nIter}
               onChange={(e) => setNIter(Math.max(1, Number(e.target.value) || 1))}
             />
-            <p className="text-[11px] text-ink-500 mt-1">
+            <p id={`${uid}-iter-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
               {t('trialActions.iterationsHint')}
             </p>
           </div>
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <label htmlFor={`${uid}-optimize`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               {t('trialActions.optimize')}
             </label>
             <select
+              id={`${uid}-optimize`}
+              aria-describedby={`${uid}-optimize-hint`}
               className="input"
               value={optimize}
               onChange={(e) => setOptimize(e.target.value)}
@@ -124,13 +130,13 @@ export function TuneDialog({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-ink-500 mt-1">
+            <p id={`${uid}-optimize-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
               {t('trialActions.optimizeHint')}
             </p>
           </div>
         </div>
         {mut.error && (
-          <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}
@@ -160,6 +166,7 @@ export function EnsembleDialog({
   modelLabel: string;
 }) {
   const { t } = useTranslation('runs');
+  const uid = useId();
   const qc = useQueryClient();
   const [method, setMethod] = useState<'Bagging' | 'Boosting'>('Bagging');
   const [n, setN] = useState(10);
@@ -189,12 +196,17 @@ export function EnsembleDialog({
       >
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-ink-500 mb-1">{t('trialActions.method')}</label>
-            <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
+            <span id={`${uid}-method`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('trialActions.method')}</span>
+            <div
+              role="group"
+              aria-labelledby={`${uid}-method`}
+              aria-describedby={`${uid}-method-hint`}
+              className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
               {(['Bagging', 'Boosting'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={method === m}
                   onClick={() => setMethod(m)}
                   className={`flex-1 px-3 py-1.5 rounded text-xs font-medium transition-colors ${
                     method === m
@@ -206,13 +218,15 @@ export function EnsembleDialog({
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.methodHint')}</p>
+            <p id={`${uid}-method-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">{t('trialActions.methodHint')}</p>
           </div>
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <label htmlFor={`${uid}-n`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               n_estimators
             </label>
             <input
+              id={`${uid}-n`}
+              aria-describedby={`${uid}-n-hint`}
               type="number"
               min={2}
               max={200}
@@ -220,13 +234,13 @@ export function EnsembleDialog({
               value={n}
               onChange={(e) => setN(Math.max(2, Number(e.target.value) || 2))}
             />
-            <p className="text-[11px] text-ink-500 mt-1">
+            <p id={`${uid}-n-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
               {t('trialActions.estimatorsHint')}
             </p>
           </div>
         </div>
         {mut.error && (
-          <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}
@@ -269,12 +283,12 @@ function SourcePicker({
   const { t } = useTranslation('runs');
   if (trials.length === 0) {
     return (
-      <p className="text-sm text-ink-500 px-2 py-6 text-center">{t('trialActions.noSources')}</p>
+      <p className="text-sm text-ink-500 dark:text-ink-400 px-2 py-6 text-center">{t('trialActions.noSources')}</p>
     );
   }
   return (
     <div className="rounded-md border border-ink-200 dark:border-ink-800 overflow-hidden">
-      <div className="px-3 py-2 text-[11px] uppercase tracking-wide text-ink-500 border-b border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/40 flex items-center justify-between">
+      <div className="px-3 py-2 text-[11px] uppercase tracking-wide text-ink-500 dark:text-ink-400 border-b border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/40 flex items-center justify-between">
         <span>{t('trialActions.pickSources')}</span>
         <span className="tabular-nums">{t('trialActions.selectedCount', { count: selected.size })}</span>
       </div>
@@ -310,11 +324,11 @@ function SourcePicker({
                     </span>
                     {trial.is_best && (
                       <span className="text-warn-500" title={t('trialActions.best')}>
-                        ★
+                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden />
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-ink-400 font-mono truncate">
+                  <div className="text-[11px] text-ink-500 dark:text-ink-400 font-mono truncate">
                     {trial.model_id}
                   </div>
                 </div>
@@ -372,6 +386,7 @@ export function BlendDialog({
   primaryMetric: string | null;
 }) {
   const { t } = useTranslation('runs');
+  const uid = useId();
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
   const [method, setMethod] = useState<string>('auto');
@@ -453,10 +468,14 @@ export function BlendDialog({
         />
         {methodChoices.length > 0 && (
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <span id={`${uid}-voting`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               {t('trialActions.votingMethod')}
-            </label>
-            <div className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
+            </span>
+            <div
+              role="group"
+              aria-labelledby={`${uid}-voting`}
+              aria-describedby={`${uid}-voting-hint`}
+              className="inline-flex w-full rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5">
               {methodChoices.map((m) => (
                 <button
                   key={m.id}
@@ -473,11 +492,11 @@ export function BlendDialog({
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-ink-500 mt-1">{t('trialActions.votingHint')}</p>
+            <p id={`${uid}-voting-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">{t('trialActions.votingHint')}</p>
           </div>
         )}
         {mut.error && (
-          <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}
@@ -512,6 +531,7 @@ export function StackDialog({
   primaryMetric: string | null;
 }) {
   const { t } = useTranslation('runs');
+  const uid = useId();
   const qc = useQueryClient();
   const [selected, toggleSelected] = useToggleSet(initialSelectedIds, open);
   const [meta, setMeta] = useState<string>('');
@@ -565,8 +585,10 @@ export function StackDialog({
           nameOf={nameOf}
         />
         <div>
-          <label className="block text-xs text-ink-500 mb-1">{t('trialActions.metaLearner')}</label>
+          <label htmlFor={`${uid}-meta`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">{t('trialActions.metaLearner')}</label>
           <select
+            id={`${uid}-meta`}
+            aria-describedby={`${uid}-meta-hint`}
             className="input"
             value={meta}
             onChange={(e) => setMeta(e.target.value)}
@@ -578,12 +600,12 @@ export function StackDialog({
               </option>
             ))}
           </select>
-          <p className="text-[11px] text-ink-500 mt-1">
+          <p id={`${uid}-meta-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
             {t('trialActions.metaHint')}
           </p>
         </div>
         {mut.error && (
-          <p className="text-xs text-danger-600">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}

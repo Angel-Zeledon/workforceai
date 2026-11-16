@@ -52,6 +52,7 @@ import {
   templateCsv,
   uploadErrorMessage,
 } from './batchPredict.helpers';
+import { StatusChip, type ChipTone } from './StatusChip';
 
 export interface BatchPredictPanelProps {
   deploymentId: string;
@@ -65,11 +66,11 @@ export interface BatchPredictPanelProps {
   canWrite?: boolean;
 }
 
-const STATUS_PILL: Record<BatchJobStatus, string> = {
-  queued: 'pill-neutral',
-  running: 'pill-accent',
-  succeeded: 'pill-success',
-  failed: 'pill-danger',
+const STATUS_TONE: Record<BatchJobStatus, ChipTone> = {
+  queued: 'neutral',
+  running: 'accent',
+  succeeded: 'success',
+  failed: 'danger',
 };
 
 const PREVIEW_COLUMNS = 12;
@@ -197,7 +198,7 @@ export function BatchPredictPanel({
         <Steps stage={stage} />
 
         {!active && (
-          <p className="flex items-start gap-2 rounded-lg bg-warn-50 px-3 py-2 text-[13px] text-warn-600 dark:bg-warn-500/15 dark:text-warn-500">
+          <p className="flex items-start gap-2 rounded-lg bg-warn-50 px-3 py-2 text-[13px] text-warn-700 dark:bg-warn-500/15 dark:text-warn-500">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t('batchPredict.inactive')}
           </p>
@@ -327,7 +328,7 @@ function Steps({ stage }: { stage: Stage }) {
                     ? 'border-ink-900 bg-ink-900 text-white dark:border-ink-100 dark:bg-ink-100 dark:text-ink-900'
                     : current
                       ? 'border-accent-600 text-accent-600 ring-[3px] ring-accent-100 dark:text-accent-400 dark:ring-accent-500/20'
-                      : 'border-ink-300 text-ink-400 dark:border-ink-600'
+                      : 'border-ink-500 text-ink-500 dark:border-ink-400 dark:text-ink-400'
               }`}
               aria-hidden
             >
@@ -345,11 +346,13 @@ function Steps({ stage }: { stage: Stage }) {
                   ? 'font-medium text-ink-900 dark:text-ink-50'
                   : done
                     ? 'text-ink-600 dark:text-ink-300'
-                    : 'text-ink-400'
+                    : 'text-ink-500 dark:text-ink-400'
               }
               aria-current={current ? 'step' : undefined}
             >
               {label}
+              {done && <span className="sr-only"> {t('batchPredict.stepDone')}</span>}
+              {isFailedStep && <span className="sr-only"> {t('batchPredict.stepFailed')}</span>}
             </span>
           </li>
         );
@@ -447,7 +450,7 @@ function PickStep({
             type="button"
             onClick={onClear}
             aria-label={t('batchPredict.removeFile')}
-            className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
+            className="rounded-md p-1 text-ink-500 dark:text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -457,7 +460,7 @@ function PickStep({
       {error && (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-lg bg-danger-50 px-3 py-2 text-[13px] text-danger-600 dark:bg-danger-500/15 dark:text-danger-500"
+          className="flex items-start gap-2 rounded-lg bg-danger-50 px-3 py-2 text-[13px] text-danger-700 dark:bg-danger-500/15 dark:text-danger-500"
         >
           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">{error}</span>
@@ -542,8 +545,8 @@ function ExpectedColumns({ pipelineId }: { pipelineId: string }) {
 function ColumnChips({ columns, tone = 'neutral' }: { columns: string[]; tone?: 'neutral' | 'danger' | 'warn' }) {
   const cls = {
     neutral: 'bg-white text-ink-700 border-ink-200 dark:bg-ink-900 dark:text-ink-200 dark:border-ink-700',
-    danger: 'bg-white text-danger-600 border-danger-500/40 dark:bg-ink-900 dark:text-danger-500',
-    warn: 'bg-white text-warn-600 border-warn-500/40 dark:bg-ink-900 dark:text-warn-500',
+    danger: 'bg-white text-danger-700 border-danger-500/40 dark:bg-ink-900 dark:text-danger-500',
+    warn: 'bg-white text-warn-700 border-warn-500/40 dark:bg-ink-900 dark:text-warn-500',
   }[tone];
   return (
     <ul className="flex flex-wrap gap-1.5">
@@ -595,7 +598,7 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-lg bg-success-50 px-3 py-2.5 dark:bg-success-500/15">
-        <CircleCheck className="h-5 w-5 shrink-0 text-success-600 dark:text-success-500" aria-hidden />
+        <CircleCheck className="h-5 w-5 shrink-0 text-success-700 dark:text-success-500" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-ink-900 dark:text-ink-50">
             {job.n_rows != null
@@ -616,7 +619,7 @@ function DoneStep({ job, onReset }: { job: BatchJob; onReset: () => void }) {
         </Button>
       </div>
       {download.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(download.error)}
         </p>
       )}
@@ -637,7 +640,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
       {warnings.map((w) => (
         <li
           key={w}
-          className="flex items-start gap-2 rounded-lg bg-warn-50 px-3 py-2 text-[12px] text-warn-600 dark:bg-warn-500/15 dark:text-warn-500"
+          className="flex items-start gap-2 rounded-lg bg-warn-50 px-3 py-2 text-[12px] text-warn-700 dark:bg-warn-500/15 dark:text-warn-500"
         >
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">{w}</span>
@@ -664,7 +667,7 @@ function FailedStep({
   return (
     <div className="space-y-3" role="alert">
       <div className="rounded-lg border border-danger-500/30 bg-danger-50 px-3 py-2.5 dark:bg-danger-500/10">
-        <p className="flex items-center gap-2 text-[13px] font-medium text-danger-600 dark:text-danger-500">
+        <p className="flex items-center gap-2 text-[13px] font-medium text-danger-700 dark:text-danger-500">
           <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
           {issues ? t('batchPredict.columnsMismatch') : t('batchPredict.failed')}
         </p>
@@ -781,7 +784,7 @@ function PollError({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-3 py-2 text-[12.5px] text-danger-600 dark:bg-danger-500/15 dark:text-danger-500"
+      className="flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-3 py-2 text-[12.5px] text-danger-700 dark:bg-danger-500/15 dark:text-danger-500"
     >
       <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 break-words">
@@ -851,7 +854,7 @@ function RecentJobs({
                   >
                     {j.input_filename ?? t('batchPredict.untitled')}
                   </span>
-                  <span className={`${STATUS_PILL[j.status]} shrink-0`}>{t(STATUS_LABEL[j.status])}</span>
+                  <StatusChip tone={STATUS_TONE[j.status]} className="shrink-0">{t(STATUS_LABEL[j.status])}</StatusChip>
                 </div>
                 <p className="text-[11.5px] text-ink-500">
                   {j.n_rows != null
@@ -864,7 +867,7 @@ function RecentJobs({
                 </p>
                 {j.status === 'failed' && (
                   <p
-                    className="truncate text-[11.5px] text-danger-600 dark:text-danger-500"
+                    className="truncate text-[11.5px] text-danger-700 dark:text-danger-500"
                     title={failureReason(t, j)}
                   >
                     {failureReason(t, j)}
@@ -898,7 +901,7 @@ function RecentJobs({
         </ul>
       )}
       {download.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(download.error)}
         </p>
       )}

@@ -149,7 +149,7 @@ export function EnsembleDialog({
     >
       <div className="space-y-5">
         <div>
-          <p className="mb-2 text-[12px] font-medium text-ink-500">
+          <p className="mb-2 text-[12px] font-medium text-ink-500 dark:text-ink-400">
             {t('ensembles.selected', { count: members.length })}
           </p>
           <ul className="flex flex-wrap gap-1.5" aria-label={t('ensembles.selectedAria')}>
@@ -188,7 +188,7 @@ export function EnsembleDialog({
               <p className="text-[13px] text-ink-800 dark:text-ink-100">{chosenMethod?.label}</p>
             )}
             {chosenMethod && (
-              <p className="text-[12.5px] text-ink-500">{chosenMethod.description}</p>
+              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{chosenMethod.description}</p>
             )}
             {softBlocker && options.blend_methods.some((m) => m.id === 'soft') && (
               <p className="text-[12.5px] text-amber-700 dark:text-amber-400">{softBlocker}</p>
@@ -211,7 +211,7 @@ export function EnsembleDialog({
                 label: m.name,
               }))}
             />
-            <p className="text-[12.5px] text-ink-500">
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
               {t('ensembles.metaLearnerHint')}
             </p>
           </div>

@@ -4,6 +4,48 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-13 · Optional `boosting` extra: XGBoost, LightGBM, CatBoost
+
+- **Decision:** `packages/engine/pyproject.toml` adds the `boosting` extra (`xgboost>=2.0`, `lightgbm>=4.0`, `catboost>=1.2`) and includes it in `full`. It is part of the `--all-extras` syncs in CI and in the dev environment. Platform markers limit it to platforms with wheels (Linux x86_64/aarch64, Windows x64, macOS; XGBoost also Windows ARM64), so `uv sync --all-extras` cannot fail on a platform without wheels. XGBoost is installed CPU-only, like torch in `deep-torch`: the extra requires `xgboost-cpu` (same `xgboost` module, no `nvidia-nccl-cu*`) on Linux and Windows, and plain `xgboost` only on macOS, where `xgboost-cpu` has no wheel. The lock adds `xgboost-cpu`, `xgboost`, `lightgbm`, `catboost` and `graphviz` and moves nothing else. (Owner decision.)
+- **Why:** no install option included these libraries, so the engine's boosting containers never activated. `test_list_models_classification_is_populated` and `test_api_introspection_surface` failed, and the models were missing from the Studio catalogue.
+- **Alternatives considered:**
+  - Core dependencies (rejected: large wheels, and the engine keeps heavy libraries optional).
+  - Leave the extra out of `--all-extras` in CI (rejected: the tests above need it).
+- **Cost:** CPU-only XGBoost avoids the `nvidia-nccl-cu*` download (hundreds of MB) that the `xgboost` wheel pulls on Linux; GPU users install `xgboost` themselves. Without the extra the models stay absent from the catalogue and nothing in `import pycaret` changes.
+
+---
+
+## 2026-11-13 (recorded; decided 2026-11-11, commit `7686eaf8`) · Self-hosted Geist fonts on the public site (`apps/site`)
+
+- **Decision:** `apps/site` adds `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` (`^5.3.0`, locked at 5.3.0). Both are OFL-licensed font files distributed through npm, imported in `app/layout.tsx`. The Google Fonts links for Inter and JetBrains Mono are removed, and Tailwind's `fontFamily` becomes Geist Variable / Geist Mono Variable. `apps/web` already uses the same packages (ADR 2026-11-11 · Self-hosted Geist fonts and lucide-react icons), so the site and the app share one font source. (Studio v2, Task 10.)
+- **Alternatives considered:**
+  - None were recorded for the site beyond the setup this replaces: Inter and JetBrains Mono loaded from Google Fonts at runtime.
+- **Why (from the Task 10 report):**
+  - Studio v2 uses Geist / Geist Mono across the product.
+  - Self-hosting means no third-party font requests. That helps privacy, suits the static export, and works offline.
+  - The cost is a few hundred KB of woff2 in the export, plus two small dependencies with no transitive dependencies (`apps/site/package-lock.json` grew by these two packages only).
+
+## 2026-11-13 (recorded; decided 2026-11-11, commit `0faf56ad`) · `httpx` becomes a `pycaret-server` runtime dependency; `respx` joins the `test` extra
+
+- **Decision:** `services/api/pyproject.toml` adds `httpx>=0.27` (locked at 0.28.1) to the core `dependencies`. Before this it was listed only in the `test` extra, as the FastAPI test client. The HTTP data-source driver (`pycaret_server/datasources/http_driver.py`) now uses `httpx` instead of `requests`, and imports it lazily inside the fetch. `respx>=0.21` (locked at 0.23.1) is added to the `test` extra only, to mock the driver's transport in `tests/test_datasource_driver_http.py`. (Studio v2, Task 21: real pagination for the HTTP connector.)
+- **Scope:** this does not make httpx the server's single HTTP client. `pycaret_server/webhooks.py` still uses `requests`.
+- **Operational note:** httpx does not honour `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE`. A deployment with a private CA must set `SSL_CERT_FILE` / `SSL_CERT_DIR` for the HTTP connector.
+- **Alternatives considered:**
+  - **`responses` to mock `requests`** (rejected: the product gap analysis specifies respx).
+- **Why (from the Task 21 report):** the driver was switched to httpx so that respx can mock its transport. The commit that adds both also adds the driver's pagination and its respx tests.
+
+## 2026-11-13 (recorded; decided 2026-11-11, commit `198ba6b4`) · `onnxruntime` in the `pycaret-server` `export` extra
+
+- **Decision:** the optional `export` extra becomes `["skl2onnx>=1.16", "onnx>=1.16", "onnxruntime>=1.19"]` (onnxruntime locked at 1.28.0). It is not a core dependency, and nothing in `pycaret_server` imports it at runtime; only the test suite does. (Studio v2, Task 12: the portable model bundle and ONNX parity tests.)
+- **Alternatives considered:**
+  - None recorded at the time.
+- **Why (from the Task 12 report and the comment above the extra in `services/api/pyproject.toml`):**
+  - `onnx.checker.check_model` only proves that a graph is well-formed, and a numerically wrong conversion is also well-formed.
+  - The export test asserts `np.allclose(onnxruntime_output, pipeline.predict(...))`. An operator who installs `export` to use the ONNX format therefore also gets the runtime that shows the format matches the sklearn pipeline.
+  - The core dependency surface is unchanged.
+
+---
+
 ## 2026-11-13 · Interface languages with react-i18next (English + Spanish)
 
 - **Decision:** `apps/web` adds `i18next` 26.5.11, `react-i18next` 17.1.9 and `i18next-browser-languagedetector` 8.2.3 (exact pins; the lockfile keeps the transitive `@babel/runtime` at 7.29.10). Catalogues are bundled JSON, one file per namespace and language under `apps/web/src/i18n/locales/<lang>/<ns>.json`, registered up front in `src/i18n/resources.ts`. English is the source of truth and types the `t()` keys (`src/i18n/i18next.d.ts`), so an unknown key fails `npm run typecheck`. Language resolution: an explicit pick saved in `localStorage` (`pycaret-lang`), else the browser language with the region stripped, else English. Dates and numbers go through `src/i18n/format.ts` (`Intl`, browser region when it matches the language, otherwise `en-US` / `es-419`). Legal pages stay English-only; non-English readers see a translated note. A pseudo-locale test harness (`src/i18n/testing.tsx`) fails when a covered screen renders text that did not come through `t()`.
@@ -17,6 +59,8 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
   - react-i18next is the most used React i18n stack, works with plain JSON catalogues that translators can edit, and its `<Trans>` handles links inside sentences.
   - Typed keys and the no-raw-literal harness make missing or untranslated strings a test failure instead of a review comment.
   - Legal text must not be machine-translated without legal review, so it stays English and says so.
+
+---
 
 ## 2026-11-12 · Stripe billing as an optional `billing` extra; self-hosted stays unlimited
 
@@ -34,8 +78,6 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
   - The Stripe webhook endpoint (`POST /api/v1/billing/stripe/webhook`) must send `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. A subscription only becomes the workspace's current one through `checkout.session.completed`; an endpoint without that event never upgrades anyone.
   - Subscription events are not applied from their payload: the server re-fetches the subscription (`stripe.Subscription.retrieve`) and applies its live state, ignores events for any subscription other than the current one, and skips events older than the last one applied (`workspaces.billing_event_created`).
   - A restricted secret key needs write access to Customers, Checkout Sessions and Customer Portal sessions, and read access to Subscriptions (for the re-fetch).
-
----
 
 ## 2026-11-12 · Optional `tuning` extra (optuna) for Bayesian tuning
 

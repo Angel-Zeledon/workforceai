@@ -63,7 +63,31 @@
   "plot": {
     "renderError": "No se pudo mostrar este gráfico.",
     "unknownError": "Error desconocido.",
-    "empty": "Todavía no hay datos."
+    "empty": "Todavía no hay datos.",
+    "untitled": "Gráfico",
+    "seriesN": "Serie {{n}}",
+    "summaryIntro_one": "{{title}}: gráfico con {{count}} serie de datos.",
+    "summaryIntro_other": "{{title}}: gráfico con {{count}} series de datos.",
+    "summaryNoData": "{{title}}: gráfico sin datos.",
+    "summaryTrend_one": "{{name}}: {{count}} punto, valor {{last}}.",
+    "summaryTrend_other": "{{name}}: {{count}} puntos, de {{min}} a {{max}}, último valor {{last}}.",
+    "summaryCategories_one": "{{name}}: {{count}} valor, {{maxLabel}} con {{max}}.",
+    "summaryCategories_other": "{{name}}: {{count}} valores; el más alto es {{maxLabel}} con {{max}} y el más bajo {{minLabel}} con {{min}}.",
+    "summaryPoints_one": "{{name}}: {{count}} punto.",
+    "summaryPoints_other": "{{name}}: {{count}} puntos.",
+    "summaryGrid": "{{name}}: cuadrícula de {{rows}} por {{cols}} celdas, valores de {{min}} a {{max}}.",
+    "summaryGridEmpty": "{{name}}: cuadrícula de {{rows}} por {{cols}} celdas.",
+    "summaryMore_one": "{{count}} serie más sin describir.",
+    "summaryMore_other": "{{count}} series más sin describir.",
+    "viewTable": "Ver como tabla",
+    "hideTable": "Ocultar tabla",
+    "tableCaption": "Datos de {{title}}",
+    "tableTruncated": "Se muestran las primeras {{shown}} de {{total}} filas.",
+    "colSeries": "Serie",
+    "colX": "X",
+    "colLabel": "Categoría",
+    "colValue": "Valor",
+    "colModel": "Modelo"
   },
   "trainingChart": {
     "title": "Progreso del entrenamiento",
@@ -274,7 +298,8 @@
     "viewPipeline": "ver →",
     "metric": "Métrica",
     "lowerBetter": "Menor es mejor",
-    "higherBetter": "Mayor es mejor"
+    "higherBetter": "Mayor es mejor",
+    "chartTitle": "Pruebas ordenadas por {{metric}}"
   },
   "runStatus": {
     "queued": "en cola",
@@ -496,7 +521,7 @@
     "withdrawing": "Retirando…",
     "withdraw": "Retirar",
     "alreadyPromotedHint": "Ya está promovido: abre la página del pipeline o usa Retirar",
-    "alreadyPromoted": "Promovido ✓",
+    "alreadyPromoted": "Promovido",
     "promoteHint": "Crea un pipeline y una versión nueva en el registro de modelos",
     "promote": "Promover",
     "withdrawError": "No se pudo retirar: {{error}}",

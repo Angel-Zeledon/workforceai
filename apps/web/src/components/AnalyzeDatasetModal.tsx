@@ -21,6 +21,7 @@ import { errorMessage } from '@/api/client';
 import { useEffect } from 'react';
 import { formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
+import { Dialog } from '@/components/Dialog';
 
 export interface AnalyzeDatasetModalProps {
   workspaceId: string;
@@ -62,113 +63,98 @@ export function AnalyzeDatasetModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  if (!open) return null;
-
   const advice = analyze.data?.response_json;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-white/80 px-4"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('analyze.title')}
+      size="lg"
+      footer={
+        <button type="button" onClick={onClose} className="btn-secondary">
+          {t('actions.close', { ns: 'common' })}
+        </button>
+      }
     >
-      <div
-        className="relative card max-w-2xl w-full max-h-[85vh] overflow-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="flex items-start justify-between gap-4 mb-4">
-          <div>
-            <h2 className="text-sm font-medium text-ink-900">{t('analyze.title')}</h2>
-            <p className="hint mt-1">
-              <Trans
-                t={t}
-                i18nKey="analyze.analyzing"
-                values={{ name: dataSourceName }}
-                components={{ code: <code className="font-mono text-ink-900" data-i18n-ignore /> }}
-              />
-            </p>
-          </div>
-          <button onClick={onClose} className="btn-ghost text-xs" aria-label={t('actions.close', { ns: 'common' })}>
-            ✕
-          </button>
-        </header>
+      <p className="hint mb-4">
+        <Trans
+          t={t}
+          i18nKey="analyze.analyzing"
+          values={{ name: dataSourceName }}
+          components={{ code: <code className="font-mono text-ink-900 dark:text-ink-100" data-i18n-ignore /> }}
+        />
+      </p>
 
-        {analyze.isPending && (
-          <p className="hint">{t('analyze.pending')}</p>
-        )}
-        {analyze.error && <p className="error">{errorMessage(analyze.error)}</p>}
+      {analyze.isPending && (
+        <p className="hint">{t('analyze.pending')}</p>
+      )}
+      {analyze.error && <p className="error">{errorMessage(analyze.error)}</p>}
 
-        {advice && (
-          <div className="space-y-5">
-            {advice.suggested_action && (
-              <section>
-                <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  {t('analyze.suggestedAction')}
-                </h3>
-                <p className="text-ink-900" data-i18n-ignore>{advice.suggested_action}</p>
-              </section>
-            )}
-
-            {advice.reasoning_summary && (
-              <section>
-                <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  {t('analyze.reasoning')}
-                </h3>
-                <p className="text-sm text-ink-600 whitespace-pre-wrap" data-i18n-ignore>
-                  {advice.reasoning_summary}
-                </p>
-              </section>
-            )}
-
-            {advice.risk_flags.length > 0 && (
-              <section>
-                <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                  {t('analyze.riskFlags')}
-                </h3>
-                <div className="flex flex-wrap gap-1" data-i18n-ignore>
-                  {advice.risk_flags.map((r) => (
-                    <span
-                      key={r}
-                      className="kbd text-warn-500 border-warn-500/50"
-                    >
-                      {r}
-                    </span>
-                  ))}
-                </div>
-              </section>
-            )}
-
+      {advice && (
+        <div className="space-y-5">
+          {advice.suggested_action && (
             <section>
-              <h3 className="text-xs uppercase tracking-wider text-ink-500 mb-1">
-                {t('analyze.suggestedConfig')}
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
+                {t('analyze.suggestedAction')}
               </h3>
-              <CodeBox raw>
-                {JSON.stringify(advice.suggested_config_json, null, 2)}
-              </CodeBox>
-              <p className="hint mt-2">
-                {t('analyze.advisory')}
+              <p className="text-ink-900 dark:text-ink-100" data-i18n-ignore>{advice.suggested_action}</p>
+            </section>
+          )}
+
+          {advice.reasoning_summary && (
+            <section>
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
+                {t('analyze.reasoning')}
+              </h3>
+              <p className="text-sm text-ink-600 dark:text-ink-300 whitespace-pre-wrap" data-i18n-ignore>
+                {advice.reasoning_summary}
               </p>
             </section>
+          )}
 
-            {analyze.data && (
-              <p className="hint pt-3 border-t border-ink-200">
-                {t('analyze.footer', {
-                  provider: analyze.data.provider,
-                  model: analyze.data.model_name,
-                  ms: formatInteger(analyze.data.latency_ms),
-                })}
-              </p>
-            )}
-          </div>
-        )}
+          {advice.risk_flags.length > 0 && (
+            <section>
+              <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
+                {t('analyze.riskFlags')}
+              </h3>
+              <div className="flex flex-wrap gap-1" data-i18n-ignore>
+                {advice.risk_flags.map((r) => (
+                  <span
+                    key={r}
+                    className="kbd text-warn-700 dark:text-warn-400 border-warn-500/50"
+                  >
+                    {r}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
 
-        <footer className="mt-6 flex justify-end">
-          <button onClick={onClose} className="btn-secondary">
-            {t('actions.close', { ns: 'common' })}
-          </button>
-        </footer>
-      </div>
-    </div>
+          <section>
+            <h3 className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 mb-1">
+              {t('analyze.suggestedConfig')}
+            </h3>
+            <CodeBox raw>
+              {JSON.stringify(advice.suggested_config_json, null, 2)}
+            </CodeBox>
+            <p className="hint mt-2">
+              {t('analyze.advisory')}
+            </p>
+          </section>
+
+          {analyze.data && (
+            <p className="hint pt-3 border-t border-ink-200 dark:border-ink-800">
+              {t('analyze.footer', {
+                provider: analyze.data.provider,
+                model: analyze.data.model_name,
+                ms: formatInteger(analyze.data.latency_ms),
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
+    </Dialog>
   );
 }

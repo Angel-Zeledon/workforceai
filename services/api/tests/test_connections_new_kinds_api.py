@@ -95,7 +95,22 @@ def test_datasource_kinds_lists_every_new_connector(client: TestClient) -> None:
     }
 
 
-def test_mysql_connection_lifecycle_needs_no_new_routes(client: TestClient) -> None:
+@pytest.fixture
+def _private_egress(monkeypatch):
+    """Open the egress guard's self-hosted switch (cleared again afterwards)."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_mysql_connection_lifecycle_needs_no_new_routes(
+    client: TestClient, _private_egress: None
+) -> None:
+    # The refused-port probe below dials loopback, so the private-egress
+    # switch is on: the driver, not the guard, reports the failure.
     tokens = _bootstrap(client)
     headers = _auth(tokens)
     ws_id = _workspace_id(client, headers)
@@ -131,6 +146,11 @@ def test_mysql_connection_lifecycle_needs_no_new_routes(client: TestClient) -> N
     body = r2.json()
     assert body["ok"] is False
     assert body["error"]
+    import importlib.util
+
+    if importlib.util.find_spec("pymysql") is not None:
+        # A refused port is a reachability problem, reported as such.
+        assert body["error_code"] in {"host_unreachable", "timeout"}, body
 
     # list_tables surfaces the driver's error as a 400, same contract as
     # the existing Postgres driver.
@@ -379,6 +399,86 @@ def test_driver_errors_are_sanitised(client: TestClient, monkeypatch) -> None:
     assert "Could not reach" in r.json()["error"]
     stored = client.get(f"/api/v1/workspaces/{ws_id}/connections", headers=headers).json()
     assert "db.internal.corp" not in str(stored)
+
+
+@pytest.mark.parametrize(
+    ("orig", "code", "phrase"),
+    [
+        (
+            ("psycopg", 'FATAL: password authentication failed for user "svc"', "28P01"),
+            "auth_failed",
+            "Authentication failed",
+        ),
+        (
+            ("psycopg", 'FATAL: database "network" does not exist', "3D000"),
+            "database_not_found",
+            "database was not found",
+        ),
+        (
+            ("psycopg", 'could not translate host name "db.internal.corp"', None),
+            "host_unreachable",
+            "Could not reach",
+        ),
+        (("psycopg", "connection timeout expired", None), "timeout", "timed out"),
+    ],
+)
+def test_connection_test_reports_a_clear_reason(
+    client: TestClient, monkeypatch, orig, code, phrase
+) -> None:
+    """Each failure class gets its own safe message and code (Q1 item 2)."""
+    from sqlalchemy.exc import OperationalError
+
+    from pycaret_server.api import connections as conn_mod
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    module, text, sqlstate = orig
+    driver_exc = type("OperationalError", (Exception,), {"__module__": module})(text)
+    driver_exc.sqlstate = sqlstate
+
+    class _Probe(_FakeDriver):
+        def check_connection(self, *, config, secret_value):
+            raise OperationalError("SELECT 1", {}, driver_exc)
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Probe())
+    r = client.post(f"/api/v1/workspaces/{ws_id}/connections/{cid}/test", headers=headers)
+    body = r.json()
+    assert body["ok"] is False
+    assert body["error_code"] == code
+    assert phrase in body["error"]
+    for leak in ("svc", "network", "db.internal.corp", "FATAL", "SELECT 1"):
+        assert leak not in body["error"]
+    stored = client.get(f"/api/v1/workspaces/{ws_id}/connections", headers=headers).json()
+    row = next(c for c in stored if c["id"] == cid)
+    assert row["last_test_error"] == body["error"]
+    assert row["last_test_error_code"] == code
+
+
+def test_connection_test_success_and_invalid_name(client: TestClient, monkeypatch) -> None:
+    from pycaret_server.api import connections as conn_mod
+    from pycaret_server.datasources.sql_guard import InvalidNameError
+
+    headers, ws_id, cid = _setup_conn(client, monkeypatch)
+    url = f"/api/v1/workspaces/{ws_id}/connections/{cid}/test"
+
+    class _Ok(_FakeDriver):
+        def check_connection(self, *, config, secret_value):
+            return None
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _Ok())
+    assert client.post(url, headers=headers).json() == {
+        "ok": True,
+        "error": None,
+        "error_code": None,
+    }
+
+    class _BadPort(_FakeDriver):
+        def check_connection(self, *, config, secret_value):
+            raise InvalidNameError("The port must be between 1 and 65535.")
+
+    monkeypatch.setattr(conn_mod, "get_driver", lambda k: _BadPort())
+    body = client.post(url, headers=headers).json()
+    assert body["error_code"] == "invalid_config"
+    assert body["error"] == "The port must be between 1 and 65535."
 
 
 def test_viewer_cannot_run_sql(client: TestClient, monkeypatch) -> None:

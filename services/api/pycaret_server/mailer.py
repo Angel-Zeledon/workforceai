@@ -12,6 +12,7 @@ import html
 import logging
 import smtplib
 import ssl
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 
@@ -19,7 +20,11 @@ from pycaret_server.config import get_settings
 
 _log = logging.getLogger(__name__)
 
-_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pycaret-mail")
+# Created on first use and dropped by :func:`shutdown`, so an app that is
+# started again in the same process (tests, embedded use) gets a fresh pool
+# instead of a dead one that silently refuses every send.
+_executor: ThreadPoolExecutor | None = None
+_executor_lock = threading.Lock()
 
 _SMTP_TIMEOUT_SECONDS = 10
 
@@ -35,9 +40,26 @@ def web_base_url() -> str:
     return (get_settings().public_base_url or "").rstrip("/")
 
 
+def _get_executor() -> ThreadPoolExecutor:
+    """Return the live worker pool, creating it if there is none."""
+    global _executor
+    with _executor_lock:
+        if _executor is None:
+            _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pycaret-mail")
+        return _executor
+
+
 def shutdown() -> None:
-    """Drop queued sends and stop the worker pool (app shutdown)."""
-    _executor.shutdown(wait=False, cancel_futures=True)
+    """Drop queued sends and stop the worker pool (app shutdown).
+
+    The next :func:`send_async` starts a new pool, so a second app lifespan
+    in the same process still sends mail.
+    """
+    global _executor
+    with _executor_lock:
+        executor, _executor = _executor, None
+    if executor is not None:
+        executor.shutdown(wait=False, cancel_futures=True)
 
 
 _LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -88,11 +110,24 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
 
 
 def send_async(to: str, subject: str, text: str, html_body: str) -> None:
-    """Queue :func:`send_email` on a small worker pool; never raises."""
-    try:
-        _executor.submit(send_email, to, subject, text, html_body)
-    except Exception:  # noqa: BLE001
-        _log.exception("could not queue email %r", subject)
+    """Queue :func:`send_email` on a small worker pool; never raises.
+
+    A pool shut down between lookup and submit (a concurrent
+    :func:`shutdown`) is replaced once; if the send still cannot be queued
+    the mail is dropped with an error in the log, never silently.
+    """
+    for _attempt in range(2):
+        try:
+            _get_executor().submit(send_email, to, subject, text, html_body)
+            return
+        except RuntimeError:
+            # "cannot schedule new futures after shutdown": the pool we got
+            # was shut down under us; the next _get_executor() makes a new one.
+            continue
+        except Exception as exc:  # noqa: BLE001
+            _log.error("could not queue email %r: %s", subject[:80], type(exc).__name__)
+            return
+    _log.error("could not queue email %r: the mail worker pool is shut down", subject[:80])
 
 
 # ------------------------------------------------------------------ templates

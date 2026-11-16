@@ -63,7 +63,31 @@
   "plot": {
     "renderError": "Couldn't render this chart.",
     "unknownError": "Unknown error.",
-    "empty": "No data yet."
+    "empty": "No data yet.",
+    "untitled": "Chart",
+    "seriesN": "Series {{n}}",
+    "summaryIntro_one": "{{title}}: chart with {{count}} data series.",
+    "summaryIntro_other": "{{title}}: chart with {{count}} data series.",
+    "summaryNoData": "{{title}}: chart with no data.",
+    "summaryTrend_one": "{{name}}: {{count}} point, value {{last}}.",
+    "summaryTrend_other": "{{name}}: {{count}} points, ranging from {{min}} to {{max}}, last value {{last}}.",
+    "summaryCategories_one": "{{name}}: {{count}} value, {{maxLabel}} at {{max}}.",
+    "summaryCategories_other": "{{name}}: {{count}} values; highest {{maxLabel}} at {{max}}, lowest {{minLabel}} at {{min}}.",
+    "summaryPoints_one": "{{name}}: {{count}} point.",
+    "summaryPoints_other": "{{name}}: {{count}} points.",
+    "summaryGrid": "{{name}}: grid of {{rows}} by {{cols}} cells, values from {{min}} to {{max}}.",
+    "summaryGridEmpty": "{{name}}: grid of {{rows}} by {{cols}} cells.",
+    "summaryMore_one": "{{count}} more series not described.",
+    "summaryMore_other": "{{count}} more series not described.",
+    "viewTable": "View as table",
+    "hideTable": "Hide table",
+    "tableCaption": "Data for {{title}}",
+    "tableTruncated": "Showing the first {{shown}} of {{total}} rows.",
+    "colSeries": "Series",
+    "colX": "X",
+    "colLabel": "Category",
+    "colValue": "Value",
+    "colModel": "Model"
   },
   "trainingChart": {
     "title": "Training progress",
@@ -274,7 +298,8 @@
     "viewPipeline": "view →",
     "metric": "Metric",
     "lowerBetter": "Lower is better",
-    "higherBetter": "Higher is better"
+    "higherBetter": "Higher is better",
+    "chartTitle": "Trials ranked by {{metric}}"
   },
   "runStatus": {
     "queued": "queued",
@@ -496,7 +521,7 @@
     "withdrawing": "Withdrawing…",
     "withdraw": "Withdraw",
     "alreadyPromotedHint": "Already promoted — open the pipeline page or Withdraw",
-    "alreadyPromoted": "Promoted ✓",
+    "alreadyPromoted": "Promoted",
     "promoteHint": "Creates a Pipeline + a new Model Registry version",
     "promote": "Promote",
     "withdrawError": "Withdraw failed: {{error}}",

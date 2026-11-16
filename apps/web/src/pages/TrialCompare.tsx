@@ -86,7 +86,7 @@ export function TrialCompare() {
 
   if (!a || !b) {
     return (
-      <div className="card text-sm text-danger-600">
+      <div className="card text-sm text-danger-700 dark:text-danger-400">
         <Trans
           t={t}
           i18nKey="trialCompare.missingParams"
@@ -98,7 +98,7 @@ export function TrialCompare() {
   }
   if (trialA.error || trialB.error) {
     return (
-      <div className="card text-sm text-danger-600">
+      <div className="card text-sm text-danger-700 dark:text-danger-400">
         {errorMessage(trialA.error || trialB.error)}
       </div>
     );
@@ -166,7 +166,7 @@ export function TrialCompare() {
           <h2 className="sr-only">{t('trialCompare.metrics')}</h2>
           <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+              <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
                   <th className="px-4 py-2.5 text-left font-medium">{t('trialCompare.metric')}</th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
@@ -214,7 +214,7 @@ export function TrialCompare() {
                       >
                         {bv != null ? formatFixed(bv, 4) : EMPTY_VALUE}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500">
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500 dark:text-ink-400">
                         {delta != null
                           ? `${delta >= 0 ? '+' : ''}${formatFixed(delta, 4)}`
                           : EMPTY_VALUE}
@@ -311,7 +311,7 @@ function TrialCard({
               </span>
             )}
           </div>
-          <p className="text-xs text-ink-500 font-mono mt-1">{trialId}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400 font-mono mt-1">{trialId}</p>
         </div>
         <Link
           to={`/runs/${runId}/trials/${trialId}`}

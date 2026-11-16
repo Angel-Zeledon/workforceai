@@ -97,7 +97,7 @@ export function GitRepositories() {
               />
             </p>
           ) : (
-            <p className="text-danger-600">
+            <p className="text-danger-700 dark:text-danger-400">
               {t('gitRepositories.publishFailed', { error: lastPublish.error })}
             </p>
           )}
@@ -109,7 +109,7 @@ export function GitRepositories() {
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('gitRepositories.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('gitRepositories.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">
             {t('gitRepositories.emptyBody')}
           </p>
@@ -215,7 +215,7 @@ function RepoRow({
           </p>
         )}
         {repo.last_push_error && (
-          <p className="text-xs text-danger-600 mt-1">{repo.last_push_error}</p>
+          <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">{repo.last_push_error}</p>
         )}
         <label className="mt-2 inline-flex items-center gap-2 text-xs text-ink-600 dark:text-ink-400">
           <input
@@ -226,7 +226,7 @@ function RepoRow({
           />
           {t('gitRepositories.autoPublishLabel')}
           {!repo.project_id && (
-            <span className="text-ink-400">{t('gitRepositories.needsProject')}</span>
+            <span className="text-ink-500 dark:text-ink-400">{t('gitRepositories.needsProject')}</span>
           )}
         </label>
       </div>
@@ -249,7 +249,7 @@ function RepoRow({
         </button>
         <button
           type="button"
-          className="text-xs text-danger-600 hover:underline"
+          className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
           onClick={onDelete}
         >
           {t('gitRepositories.unlink')}
@@ -399,13 +399,13 @@ function NewRepoDialog({
           />
           {t('gitRepositories.autoPublishLabel')}
           {!projectId && (
-            <span className="text-xs text-ink-400">
+            <span className="text-xs text-ink-500 dark:text-ink-400">
               {t('gitRepositories.selectProjectHint')}
             </span>
           )}
         </label>
         {save.error && (
-          <p className="text-xs text-danger-600">
+          <p className="text-xs text-danger-700 dark:text-danger-400">
             {(save.error as Error).message}
           </p>
         )}

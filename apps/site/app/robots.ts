@@ -7,6 +7,8 @@
  */
 import type { MetadataRoute } from 'next';
 
+import { SITE_URL } from '@/lib/site-url';
+
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
 
@@ -18,7 +20,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
       },
     ],
-    sitemap: 'https://pycaret.org/sitemap.xml',
-    host: 'https://pycaret.org',
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

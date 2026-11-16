@@ -14,6 +14,7 @@
  */
 
 import { useState } from 'react';
+import { ArrowRight, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -115,18 +116,19 @@ function AdvisorPanel({
 
   return (
     <div
-      className="fixed inset-y-0 right-0 z-50 w-[380px] bg-white dark:bg-ink-900 shadow-soft-3 border-l border-ink-200 dark:border-ink-800 flex flex-col"
+      className="fixed inset-y-0 right-0 z-50 w-full sm:w-[380px] bg-white dark:bg-ink-900 shadow-soft-3 border-l border-ink-200 dark:border-ink-800 flex flex-col"
       role="complementary"
       aria-label={t('aiAdvisor.panelAria')}
     >
       <header className="flex items-center justify-between px-5 py-4 border-b border-ink-200 dark:border-ink-800">
         <h2 className="h-section">{t('aiAdvisor.title')}</h2>
         <button
-          className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 transition-colors text-lg leading-none"
+          type="button"
+          className="rounded-md p-1 text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-50 transition-colors"
           onClick={onClose}
           aria-label={t('actions.close')}
         >
-          ×
+          <X size={18} aria-hidden />
         </button>
       </header>
 
@@ -143,7 +145,7 @@ function AdvisorPanel({
               <p className="text-xs uppercase tracking-wider text-ink-500 mb-1">
                 {t('aiAdvisor.provider')}
               </p>
-              <p className="text-sm font-mono text-ink-900">
+              <p className="text-sm font-mono text-ink-900 dark:text-ink-50">
                 {settings.provider} · {settings.model_name}
               </p>
               <p className="hint mt-1">
@@ -169,7 +171,7 @@ function AdvisorPanel({
                         <Link
                           to={`/workspaces/${workspaceId}`}
                           onClick={onClose}
-                          className="text-accent-600"
+                          className="text-accent-700 underline dark:text-accent-400"
                         />
                       ),
                     }}
@@ -185,7 +187,7 @@ function AdvisorPanel({
                         className="card text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-medium text-ink-900">
+                          <span className="font-medium text-ink-900 dark:text-ink-50">
                             {typeKey ? t(typeKey) : c.type}
                           </span>
                           <span className="text-ink-500">
@@ -197,7 +199,7 @@ function AdvisorPanel({
                         <p className="text-ink-600 mt-1 line-clamp-2">
                           {c.response_json?.reasoning_summary ?? c.error ?? ''}
                         </p>
-                        <p className="text-ink-400 font-mono mt-1">
+                        <p className="text-ink-500 dark:text-ink-400 font-mono mt-1">
                           {formatDateTime(c.created_at)}
                         </p>
                       </li>
@@ -216,8 +218,9 @@ function AdvisorPanel({
                   <Link
                     to={`/workspaces/${workspaceId}`}
                     onClick={onClose}
-                    className="text-accent-600 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
                   >
+                    <ArrowRight size={14} aria-hidden className="shrink-0" />
                     {t('aiAdvisor.jumpHome')}
                   </Link>
                 </li>
@@ -225,8 +228,9 @@ function AdvisorPanel({
                   <Link
                     to={`/workspaces/${workspaceId}/llm`}
                     onClick={onClose}
-                    className="text-accent-600 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
                   >
+                    <ArrowRight size={14} aria-hidden className="shrink-0" />
                     {t('aiAdvisor.jumpProvider')}
                   </Link>
                 </li>
@@ -234,8 +238,9 @@ function AdvisorPanel({
                   <Link
                     to={`/workspaces/${workspaceId}/audit-logs`}
                     onClick={onClose}
-                    className="text-accent-600 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
                   >
+                    <ArrowRight size={14} aria-hidden className="shrink-0" />
                     {t('aiAdvisor.jumpHistory')}
                   </Link>
                 </li>
@@ -252,7 +257,7 @@ function ConnectPrompt({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-700">{t('aiAdvisor.connectTitle')}</p>
+      <p className="text-sm text-ink-700 dark:text-ink-200">{t('aiAdvisor.connectTitle')}</p>
       <p className="hint">{t('aiAdvisor.connectBody')}</p>
       <Link
         to={`/workspaces/${workspaceId}/llm`}

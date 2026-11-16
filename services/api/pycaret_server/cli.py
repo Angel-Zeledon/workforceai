@@ -105,6 +105,7 @@ def _doctor(_args: argparse.Namespace) -> int:
     Useful as the first thing a new self-hoster runs after `init`.
     """
     from pycaret_server.config import get_settings
+    from pycaret_server.redaction import mask_url
     from pycaret_server.runs import queue_redis as _q
 
     settings = get_settings()
@@ -117,17 +118,17 @@ def _doctor(_args: argparse.Namespace) -> int:
         eng = create_engine(settings.database_url)
         with eng.connect() as conn:
             conn.execute(text("SELECT 1"))
-        print(f"database  OK   url={settings.database_url}")
+        print(f"database  OK   url={mask_url(settings.database_url)}")
     except Exception as exc:  # noqa: BLE001
-        print(f"database  FAIL url={settings.database_url} err={exc}")
+        print(f"database  FAIL url={mask_url(settings.database_url)} err={mask_url(str(exc))}")
         ok = False
 
     # Redis (only when using the redis backend).
     if settings.runs_backend == "redis":
         if _q.is_healthy(settings.redis_url):
-            print(f"redis     OK   url={settings.redis_url}")
+            print(f"redis     OK   url={mask_url(settings.redis_url)}")
         else:
-            print(f"redis     FAIL url={settings.redis_url}")
+            print(f"redis     FAIL url={mask_url(settings.redis_url)}")
             ok = False
     else:
         print(f"redis     SKIP runs_backend={settings.runs_backend}")

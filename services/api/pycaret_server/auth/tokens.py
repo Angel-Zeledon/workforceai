@@ -33,6 +33,7 @@ class TokenPayload:
     exp: int
     iat: int
     typ: str  # "access" | "refresh"
+    tv: int = 0  # the user's token_version when minted (AU-3)
 
 
 def _now_ts() -> int:
@@ -45,8 +46,13 @@ def create_access_token(
     email: str,
     is_superuser: bool = False,
     ttl_minutes: int | None = None,
+    token_version: int = 0,
 ) -> str:
-    """Encode a signed access JWT for ``user_id``."""
+    """Encode a signed access JWT for ``user_id``.
+
+    ``token_version`` is the user's current ``User.token_version``; the
+    token stops working as soon as that counter moves on.
+    """
     ttl_minutes = ttl_minutes or _settings.access_token_ttl_minutes
     now = _now_ts()
     claims: dict[str, Any] = {
@@ -54,6 +60,7 @@ def create_access_token(
         "email": email,
         "is_superuser": is_superuser,
         "typ": "access",
+        "tv": int(token_version),
         "iat": now,
         "exp": now + ttl_minutes * 60,
     }
@@ -91,4 +98,5 @@ def decode_token(token: str) -> TokenPayload:
         exp=int(claims["exp"]),
         iat=int(claims["iat"]),
         typ=claims.get("typ", "access"),
+        tv=int(claims.get("tv", 0)),
     )

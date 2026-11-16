@@ -12,6 +12,7 @@
  * footprint small.
  */
 
+import { ArrowLeft } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -183,6 +184,7 @@ export function Lineage() {
           className="btn-secondary text-xs"
           onClick={() => setFocusNode(null)}
         >
+          <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           {t('lineage.clearFocus')}
         </button>
       )}
@@ -288,6 +290,7 @@ export function Lineage() {
             {t('lineage.edgesTitle', { total: formatInteger(graph.data.edges.length) })}
           </h2>
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -323,6 +326,7 @@ export function Lineage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           <Pagination
             page={edgesPage}

@@ -32,6 +32,7 @@ import {
   frequencyValue,
   presetOptions,
 } from './monitoring.helpers';
+import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -47,7 +48,7 @@ export function RetrainingPanel({ deploymentId }: { deploymentId: string }) {
   return (
     <div className="space-y-4">
       {settings.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(settings.error)}
         </p>
       )}
@@ -282,12 +283,12 @@ function ScheduleCard({
         </div>
 
         {settings.last_status === 'error' && settings.last_error && (
-          <p className="text-[12px] text-danger-600 dark:text-danger-500">
+          <p className="text-[12px] text-danger-700 dark:text-danger-500">
             {t('retrain.lastError', { error: settings.last_error })}
           </p>
         )}
         {formError && (
-          <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+          <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
             {formError}
           </p>
         )}
@@ -335,7 +336,7 @@ function ScheduleCard({
           {t('retrain.confirmBody')}
         </p>
         {runNow.error && (
-          <p role="alert" className="mt-2 text-[12px] text-danger-600 dark:text-danger-500">
+          <p role="alert" className="mt-2 text-[12px] text-danger-700 dark:text-danger-500">
             {errorMessage(runNow.error)}
           </p>
         )}
@@ -345,13 +346,13 @@ function ScheduleCard({
 }
 
 const DECISION_PILL = {
-  pending: { cls: 'pill-accent', label: 'retrain.decision.pending' },
-  deciding: { cls: 'pill-accent', label: 'retrain.decision.deciding' },
-  promoted: { cls: 'pill-success', label: 'retrain.decision.promoted' },
-  kept: { cls: 'pill-neutral', label: 'retrain.decision.kept' },
-  failed: { cls: 'pill-danger', label: 'retrain.decision.failed' },
-  skipped: { cls: 'pill-neutral', label: 'retrain.decision.skipped' },
-} as const satisfies Record<RetrainDecisionStatus, { cls: string; label: string }>;
+  pending: { tone: 'accent', label: 'retrain.decision.pending' },
+  deciding: { tone: 'accent', label: 'retrain.decision.deciding' },
+  promoted: { tone: 'success', label: 'retrain.decision.promoted' },
+  kept: { tone: 'neutral', label: 'retrain.decision.kept' },
+  failed: { tone: 'danger', label: 'retrain.decision.failed' },
+  skipped: { tone: 'neutral', label: 'retrain.decision.skipped' },
+} as const satisfies Record<RetrainDecisionStatus, { tone: ChipTone; label: string }>;
 
 function DecisionLog({ deploymentId }: { deploymentId: string }) {
   const { t } = useTranslation('monitoring');
@@ -389,7 +390,7 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
       }
     >
       {decisions.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(decisions.error)}
         </p>
       )}
@@ -422,7 +423,7 @@ function DecisionRow({ decision: d }: { decision: RetrainDecision }) {
   return (
     <li className="rounded-xl border border-[#ececef] p-3 dark:border-ink-800">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={pill.cls}>{t(pill.label)}</span>
+        <StatusChip tone={pill.tone}>{t(pill.label)}</StatusChip>
         <span className="text-[12px] text-ink-500">{formatDateTime(d.created_at)}</span>
         {d.run_id && (
           <Link
@@ -437,7 +438,7 @@ function DecisionRow({ decision: d }: { decision: RetrainDecision }) {
         <p className="mt-2 flex flex-wrap items-center gap-x-2 font-mono text-[12px] tabular-nums text-ink-800 dark:text-ink-100">
           <span>{d.primary_metric}</span>
           <span>{formatMetric(d.current_value)}</span>
-          <ArrowRight className="h-3.5 w-3.5 text-ink-400" aria-label={t('retrain.candidateAria')} />
+          <ArrowRight className="h-3.5 w-3.5 text-ink-500 dark:text-ink-400" aria-label={t('retrain.candidateAria')} />
           <span>{formatMetric(d.candidate_value)}</span>
           {d.candidate_model_id && (
             <span className="font-sans text-ink-500">({d.candidate_model_id})</span>

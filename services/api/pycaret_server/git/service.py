@@ -136,7 +136,8 @@ def _resolve_pat(db: Session, repo: GitRepository) -> str | None:
     if not repo.secret_id:
         return None
     s = db.get(Secret, repo.secret_id)
-    if s is None:
+    # A PAT of another workspace is never decrypted for this repo (DC-2).
+    if s is None or s.workspace_id != repo.workspace_id:
         return None
     try:
         return decrypt(s.value_encrypted)

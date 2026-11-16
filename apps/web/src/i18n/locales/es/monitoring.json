@@ -78,7 +78,9 @@
     "destinationLabel": "Destino",
     "destinationConfigLabel": "Configuración del destino (JSON)",
     "configInvalid": "La configuración del destino no es un JSON válido.",
-    "saving": "Guardando..."
+    "saving": "Guardando...",
+    "chartSummary_one": "{{metric}} en la última hora: {{count}} punto, valor {{last}}.",
+    "chartSummary_other": "{{metric}} en la última hora: {{count}} puntos, de {{min}} a {{max}}, último valor {{last}}."
   },
   "dashboard": {
     "title": "Monitoreo de deriva",
@@ -115,7 +117,8 @@
     "colAvgPsi": "PSI promedio",
     "notMonitored_one": "{{count}} sin monitorear",
     "notMonitored_other": "{{count}} sin monitorear",
-    "notMonitoredHint": "Variables en las que ninguna categoría reúne el 5% de los valores de referencia. El PSI no puede monitorearlas, así que quedan fuera de los recuentos, del promedio y de la gravedad."
+    "notMonitoredHint": "Variables en las que ninguna categoría reúne el 5% de los valores de referencia. El PSI no puede monitorearlas, así que quedan fuera de los recuentos, del promedio y de la gravedad.",
+    "loadError": "No se pudieron cargar los informes de deriva. Inténtalo de nuevo en un momento."
   },
   "analysis": {
     "title": "Análisis de deriva",
@@ -161,7 +164,8 @@
       "mild": "leve",
       "moderate": "moderada",
       "severe": "grave"
-    }
+    },
+    "windowRangeAria": "{{from}} a {{to}}"
   },
   "alerts": {
     "loadingSettings": "Cargando la configuración de deriva...",

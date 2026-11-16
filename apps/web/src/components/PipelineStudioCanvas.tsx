@@ -78,13 +78,13 @@ export function PipelineStudioCanvas({
     );
   }
 
-  function handleDragOver(e: DragEvent<HTMLDivElement>, index: number) {
+  function handleDragOver(e: DragEvent<HTMLElement>, index: number) {
     if (disabled || !acceptsDrag(e)) return;
     e.preventDefault();
     setDragOverIndex(index);
   }
 
-  function handleDrop(e: DragEvent<HTMLDivElement>, index: number) {
+  function handleDrop(e: DragEvent<HTMLElement>, index: number) {
     if (disabled) return;
     e.preventDefault();
     setDragOverIndex(null);
@@ -242,7 +242,7 @@ function ModelNode({
             : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 hover:border-ink-300 dark:hover:border-ink-700'
         }`}
       >
-        <p className="text-[10px] uppercase tracking-wider text-ink-500">{t('canvas.modelSelection')}</p>
+        <p className="text-[10px] uppercase tracking-wider text-ink-500 dark:text-ink-400">{t('canvas.modelSelection')}</p>
         <p className="text-sm font-semibold text-ink-900 dark:text-ink-50">{summary}</p>
       </button>
       {statusSlot}
@@ -287,7 +287,7 @@ function DropZone({
       } ${
         highlighted
           ? 'border-accent-500 bg-accent-50 dark:bg-accent-500/10 text-accent-700 dark:text-accent-300'
-          : 'border-ink-200 dark:border-ink-800 text-ink-400'
+          : 'border-ink-200 dark:border-ink-800 text-ink-500 dark:text-ink-400'
       }`}
     >
       {label}

@@ -9,8 +9,10 @@ Trusted publisher / OAuth integrations come later as plugins.
 
 from pycaret_server.auth.deps import (
     CurrentUser,
+    bump_token_version,
     get_current_user,
     require_admin,
+    token_is_current,
 )
 from pycaret_server.auth.passwords import hash_password, verify_password
 from pycaret_server.auth.tokens import (
@@ -30,6 +32,8 @@ __all__ = [
     "get_current_user",
     "hash_password",
     "hash_refresh_token",
+    "bump_token_version",
     "require_admin",
+    "token_is_current",
     "verify_password",
 ]

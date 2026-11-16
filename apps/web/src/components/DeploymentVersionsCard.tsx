@@ -13,6 +13,7 @@ import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
 import { formatDateTime } from '@/i18n/format';
+import { StatusChip } from '@/components/deploy/StatusChip';
 
 export interface DeploymentVersionsCardProps {
   deploymentId: string;
@@ -67,64 +68,66 @@ export function DeploymentVersionsCard({
     <section>
       <h2 className="h-section mb-3">{t('versions.title')}</h2>
       <div className="card overflow-hidden p-0">
-        <table className="w-full text-sm">
-          <thead className="bg-white text-ink-500 dark:bg-ink-900">
-            <tr>
-              <th className="px-4 py-2 text-left font-medium w-12">{t('versions.colVersion')}</th>
-              <th className="px-4 py-2 text-left font-medium">{t('versions.colModel')}</th>
-              <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-              <th className="px-4 py-2 text-left font-medium">{t('versions.colSha')}</th>
-              <th className="px-4 py-2 text-right font-medium">{t('versions.colAction')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((p) => {
-              const isCurrent = p.id === currentPipelineId;
-              return (
-                <tr
-                  key={p.id}
-                  className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                >
-                  <td className="px-4 py-2 font-mono text-ink-900 dark:text-ink-50">
-                    {t('versions.version', { version: p.version })}
-                  </td>
-                  <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                    {p.model_id ?? '—'}
-                  </td>
-                  <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                    {formatDateTime(p.created_at)}
-                  </td>
-                  <td
-                    className="px-4 py-2 font-mono text-xs text-ink-500 max-w-[12rem] truncate"
-                    title={p.sha256 ?? ''}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-white text-ink-500 dark:bg-ink-900">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium w-12">{t('versions.colVersion')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('versions.colModel')}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                <th className="px-4 py-2 text-left font-medium">{t('versions.colSha')}</th>
+                <th className="px-4 py-2 text-right font-medium">{t('versions.colAction')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((p) => {
+                const isCurrent = p.id === currentPipelineId;
+                return (
+                  <tr
+                    key={p.id}
+                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                   >
-                    {p.sha256 ? `${p.sha256.slice(0, 12)}…` : '—'}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {isCurrent ? (
-                      <span className="pill-success">{t('versions.active')}</span>
-                    ) : !canWrite ? null : (
-                      <button
-                        className="text-xs text-accent-600 hover:underline"
-                        disabled={rollback.isPending}
-                        onClick={() => {
-                          if (confirm(t('versions.rollbackConfirm', { version: p.version }))) {
-                            rollback.mutate(p.id);
-                          }
-                        }}
-                      >
-                        {t('versions.rollback', { version: p.version })}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="px-4 py-2 font-mono text-ink-900 dark:text-ink-50">
+                      {t('versions.version', { version: p.version })}
+                    </td>
+                    <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                      {p.model_id ?? '—'}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
+                      {formatDateTime(p.created_at)}
+                    </td>
+                    <td
+                      className="px-4 py-2 font-mono text-xs text-ink-500 max-w-[12rem] truncate"
+                      title={p.sha256 ?? ''}
+                    >
+                      {p.sha256 ? `${p.sha256.slice(0, 12)}…` : '—'}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      {isCurrent ? (
+                        <StatusChip tone="success">{t('versions.active')}</StatusChip>
+                      ) : !canWrite ? null : (
+                        <button
+                          className="text-xs text-accent-600 hover:underline"
+                          disabled={rollback.isPending}
+                          onClick={() => {
+                            if (confirm(t('versions.rollbackConfirm', { version: p.version }))) {
+                              rollback.mutate(p.id);
+                            }
+                          }}
+                        >
+                          {t('versions.rollback', { version: p.version })}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
       {rollback.error && (
-        <p className="text-sm text-danger-600 mt-2">{errorMessage(rollback.error)}</p>
+        <p className="text-sm text-danger-700 dark:text-danger-400 mt-2">{errorMessage(rollback.error)}</p>
       )}
     </section>
   );

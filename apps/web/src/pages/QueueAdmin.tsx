@@ -66,7 +66,7 @@ export function QueueAdmin() {
                     <span className="pill-danger">{t('queueAdmin.unreachable')}</span>
                   )}
                   {system.data.redis.error && (
-                    <span className="ml-2 text-danger-600">
+                    <span className="ml-2 text-danger-700 dark:text-danger-400">
                       {system.data.redis.error}
                     </span>
                   )}
@@ -137,7 +137,7 @@ export function QueueAdmin() {
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
         )}
         {queues.error && (
-          <div className="card text-sm text-danger-600">
+          <div className="card text-sm text-danger-700 dark:text-danger-400">
             {String((queues.error as Error).message)}
           </div>
         )}
@@ -148,6 +148,7 @@ export function QueueAdmin() {
         )}
         {queues.data && queues.data.queues.length > 0 && (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -182,7 +183,7 @@ export function QueueAdmin() {
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
                       {q.failed > 0 ? (
-                        <span className="text-danger-600">{formatInteger(q.failed)}</span>
+                        <span className="text-danger-700 dark:text-danger-400">{formatInteger(q.failed)}</span>
                       ) : (
                         formatInteger(q.failed)
                       )}
@@ -197,6 +198,7 @@ export function QueueAdmin() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>
@@ -218,6 +220,7 @@ export function QueueAdmin() {
         )}
         {workers.data && workers.data.workers.length > 0 && (
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -249,6 +252,7 @@ export function QueueAdmin() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

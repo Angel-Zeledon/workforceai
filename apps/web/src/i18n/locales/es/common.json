@@ -99,6 +99,11 @@
     "label": "Más información"
   },
   "commandPalette": {
+    "label": "Paleta de comandos",
+    "inputAria": "Buscar páginas y comandos",
+    "resultsLabel": "Resultados",
+    "resultCount_one": "{{count}} resultado",
+    "resultCount_other": "{{count}} resultados",
     "placeholder": "Ir a…  (prueba “deriva” o “comparar”)",
     "noMatches": "Sin resultados.",
     "upDownSr": "arriba/abajo",
@@ -143,9 +148,9 @@
     "recentEmpty": "Todavía no hay asesorías. Prueba el consultor de conjuntos de datos al subir un CSV, o el diseñador de experimentos en <newExperiment>un experimento nuevo</newExperiment>.",
     "latencyMs": "{{ms}} ms",
     "quickJump": "Acceso rápido",
-    "jumpHome": "→ Inicio del espacio de trabajo (consultor de datos + diseñador)",
-    "jumpProvider": "→ Configuración del proveedor",
-    "jumpHistory": "→ Historial completo de consultas (registro de auditoría)",
+    "jumpHome": "Inicio del espacio de trabajo (consultor de datos + diseñador)",
+    "jumpProvider": "Configuración del proveedor",
+    "jumpHistory": "Historial completo de consultas (registro de auditoría)",
     "connectTitle": "Este espacio de trabajo todavía no tiene un proveedor de LLM configurado.",
     "connectBody": "Las 6 asesorías de IA (consultor de conjuntos de datos, diseñador de experimentos, explicador de ejecuciones, depurador de fallos, revisor de despliegues y analista de deriva) usan el proveedor que configures aquí.",
     "connectButton": "Conectar un proveedor",
@@ -158,6 +163,7 @@
       "analyzeDrift": "Analista de deriva"
     }
   },
+  "skipToContent": "Saltar al contenido",
   "access": {
     "readOnlyWorkspace": "Tu rol en el espacio de trabajo es de solo lectura: puedes ver esto, pero no cambiarlo."
   }

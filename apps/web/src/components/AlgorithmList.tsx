@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ModelCard, TaskType } from '@/api/types';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TASK_TABS, groupModels, taskLabelKey } from './AlgorithmsStep.helpers';
@@ -16,6 +17,7 @@ export interface AlgorithmListProps {
 
 export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }: AlgorithmListProps) {
   const { t } = useTranslation('experiments');
+  const { family: localizeFamily } = useCatalogLocalizer();
   const [query, setQuery] = useState('');
   const groups = useMemo(() => groupModels(models, query), [models, query]);
   const selected = new Set(selectedIds);
@@ -23,16 +25,16 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
   const taskName = labelKey ? t(labelKey) : task;
   // `groupModels` buckets models without a family under 'Other'.
   const familyLabel = (family: string) =>
-    family === 'Other' ? t('algorithms.list.otherFamily') : family;
+    family === 'Other' ? t('algorithms.list.otherFamily') : localizeFamily(family);
 
   return (
     <div className="rounded-xl border border-[#ececef] bg-white p-3.5 dark:border-ink-800 dark:bg-ink-900">
-      {/* Five tabs need ~300px at 12.5px type; the panel body is 252px at
-          280px wide and about 315px at 375px, so the row scrolls horizontally. */}
+      {/* Five task tabs do not fit a 252-315px panel: wrap onto a second row
+          instead of clipping (the row never scrolls, so no scrollbar shows). */}
       <SegmentedControl
         aria-label={t('algorithms.list.taskAria')}
-        className="mb-2.5 overflow-x-auto"
-        buttonClassName="shrink-0 whitespace-nowrap !px-2.5"
+        className="mb-2.5 flex-wrap gap-0.5"
+        buttonClassName="whitespace-nowrap !px-2.5"
         value={task}
         onChange={() => undefined}
         options={TASK_TABS.map((tab) => ({
@@ -42,7 +44,7 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
           title: tab.value !== task ? t('algorithms.list.otherTaskTitle', { task: taskName }) : undefined,
         }))}
       />
-      <label className="mb-1.5 flex items-center gap-2 rounded-[9px] border border-ink-200 px-2.5 py-[7px] text-[13px] text-ink-400 focus-within:border-accent-500 dark:border-ink-700">
+      <label className="mb-1.5 flex items-center gap-2 rounded-[9px] border border-ink-200 px-2.5 py-[7px] text-[13px] text-ink-500 dark:text-ink-400 focus-within:border-accent-500 dark:border-ink-700">
         <Search className="h-4 w-4 shrink-0" aria-hidden />
         <input
           type="search"
@@ -54,11 +56,11 @@ export function AlgorithmList({ task, models, selectedIds, onToggle, disabled }:
         />
       </label>
       {groups.length === 0 && (
-        <p className="px-1 py-3 text-[13px] text-ink-500">{t('algorithms.list.noMatch')}</p>
+        <p className="px-1 py-3 text-[13px] text-ink-500 dark:text-ink-400">{t('algorithms.list.noMatch')}</p>
       )}
       {groups.map((g) => (
         <section key={g.family} aria-label={familyLabel(g.family)}>
-          <h3 className="mb-1 ml-1 mt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-400">
+          <h3 className="mb-1 ml-1 mt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-500 dark:text-ink-400">
             {familyLabel(g.family)}
           </h3>
           {g.models.map((m) => {

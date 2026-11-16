@@ -33,6 +33,7 @@ from pycaret_server.datasources._sql_common import (
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
+    ProbedConnection,
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
@@ -79,21 +80,15 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(table)}"
 
 
-class MySQLDriver(DatasourceDriver):
+class MySQLDriver(ProbedConnection, DatasourceDriver):
     kind = "mysql"
 
-    def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> tuple[bool, str | None]:
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
         from sqlalchemy import text
 
-        try:
-            eng = make_engine(_build_url(config, secret_value))
-            with eng.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            return True, None
-        except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
+        eng = make_engine(_build_url(config, secret_value))
+        with eng.connect() as conn:
+            conn.execute(text("SELECT 1"))
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         from sqlalchemy import text
@@ -156,17 +151,13 @@ class MySQLDriver(DatasourceDriver):
         config: dict[str, Any],
         secret_value: str | None,
     ) -> Any:
-        import pandas as pd
-
-        if config.get("query"):
-            cols, rows, _ = sql_guard.run_guarded_query(
-                _build_url(config, secret_value),
-                "mysql",
-                _resolve_query(config),
-                limit=None,
-                with_count=False,
-            )
-            return sql_guard.frame_from_rows(cols, rows)
-        eng = make_engine(_build_url(config, secret_value))
-        with eng.connect() as conn:
-            return pd.read_sql(_resolve_query(config), conn)
+        # Table mode too: the generated ``SELECT *`` runs in the read-only,
+        # time-bounded session and is capped at ``sql_query_max_rows`` (DC-8).
+        cols, rows, _ = sql_guard.run_guarded_query(
+            _build_url(config, secret_value),
+            "mysql",
+            _resolve_query(config),
+            limit=None,
+            with_count=False,
+        )
+        return sql_guard.frame_from_rows(cols, rows)

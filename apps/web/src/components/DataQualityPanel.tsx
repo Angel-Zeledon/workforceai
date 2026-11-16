@@ -404,7 +404,7 @@ export function DataQualityPanel({ profile }: { profile: DatasetProfile }) {
     <div className="space-y-4">
       {!hasTarget && (
         <p className="flex items-start gap-2 rounded-lg border border-[#ececef] bg-white px-3 py-2 text-xs text-ink-600 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-300">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden />
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-500 dark:text-ink-400" aria-hidden />
           <span>{t('quality.noTarget')}</span>
         </p>
       )}

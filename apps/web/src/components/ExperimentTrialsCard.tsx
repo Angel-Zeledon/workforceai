@@ -150,7 +150,7 @@ export function ExperimentTrialsCard({
       <header className="mb-4 flex items-baseline justify-between">
         <h2 className="h-section">
           {t('trialsCard.title')}{' '}
-          <span className="text-ink-400 font-normal">({total})</span>
+          <span className="text-ink-500 dark:text-ink-400 font-normal">({total})</span>
         </h2>
         <select
           value={kind}
@@ -167,7 +167,7 @@ export function ExperimentTrialsCard({
       </header>
 
       {trials.isLoading && (
-        <div className="card text-sm text-ink-500">{t('trialsCard.loading')}</div>
+        <div className="card text-sm text-ink-500 dark:text-ink-400">{t('trialsCard.loading')}</div>
       )}
       {trials.error && (
         <div className="card text-sm text-danger-600">
@@ -180,7 +180,7 @@ export function ExperimentTrialsCard({
           <h3 className="text-base font-semibold text-ink-900 dark:text-ink-50">
             {t('trialsCard.emptyTitle')}
           </h3>
-          <p className="mt-1.5 text-sm text-ink-500">
+          <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400">
             {t('trialsCard.emptyBody')}
           </p>
         </div>
@@ -190,7 +190,7 @@ export function ExperimentTrialsCard({
         <div className="space-y-6">
           {groups.map(([groupKey, items]) => (
             <div key={groupKey} className="space-y-2">
-              <p className="text-xs text-ink-500">
+              <p className="text-xs text-ink-500 dark:text-ink-400">
                 {groupKey === '__none__'
                   ? t('trialsCard.standalone')
                   : t('trialsCard.runGroup', { id: groupKey.slice(0, 8) })}{' '}
@@ -198,69 +198,71 @@ export function ExperimentTrialsCard({
                 {t('trialsCard.trials', { count: items.length })}
               </p>
               <div className="card overflow-hidden p-0">
-                <table className="w-full text-sm">
-                  <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
-                    <tr>
-                      <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.kind')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">
-                        {t('trialsCard.columns.primaryMetric')}
-                      </th>
-                      <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.age')}</th>
-                      <th className="px-4 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((trial) => {
-                      const m = pickPrimaryMetric(trial);
-                      const linkRunId = trial.run_id ?? '';
-                      return (
-                        <tr
-                          key={trial.id}
-                          className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                        >
-                          <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">
-                            {trial.name ?? trial.model_id}
-                          </td>
-                          <td className="px-4 py-2">
-                            <span className={KIND_CHIP[trial.kind]}>
-                              {trial.kind in KIND_KEY ? t(KIND_KEY[trial.kind]) : trial.kind}
-                            </span>
-                          </td>
-                          <td className="px-4 py-2">
-                            <TrialStatusPill status={trial.status} />
-                          </td>
-                          <td className="px-4 py-2 tabular-nums text-ink-700 dark:text-ink-300">
-                            {m ? (
-                              <>
-                                <span className="text-ink-500">{m.name}</span>{' '}
-                                <span className="font-medium">
-                                  {formatFixed(m.value, 4)}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-ink-400">{EMPTY_VALUE}</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-xs text-ink-500 whitespace-nowrap">
-                            {trial.created_at ? formatRelativeTime(trial.created_at) : EMPTY_VALUE}
-                          </td>
-                          <td className="px-4 py-2 text-right">
-                            {linkRunId ? (
-                              <Link
-                                to={`/runs/${linkRunId}/trials/${trial.id}`}
-                                className="text-accent-700 hover:text-accent-800 dark:text-accent-300 dark:hover:text-accent-200"
-                              >
-                                {t('trialsCard.open')}
-                              </Link>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+                      <tr>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.kind')}</th>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                        <th className="px-4 py-2 text-left font-medium">
+                          {t('trialsCard.columns.primaryMetric')}
+                        </th>
+                        <th className="px-4 py-2 text-left font-medium">{t('trialsCard.columns.age')}</th>
+                        <th className="px-4 py-2" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((trial) => {
+                        const m = pickPrimaryMetric(trial);
+                        const linkRunId = trial.run_id ?? '';
+                        return (
+                          <tr
+                            key={trial.id}
+                            className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                          >
+                            <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">
+                              {trial.name ?? trial.model_id}
+                            </td>
+                            <td className="px-4 py-2">
+                              <span className={KIND_CHIP[trial.kind]}>
+                                {trial.kind in KIND_KEY ? t(KIND_KEY[trial.kind]) : trial.kind}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2">
+                              <TrialStatusPill status={trial.status} />
+                            </td>
+                            <td className="px-4 py-2 tabular-nums text-ink-700 dark:text-ink-300">
+                              {m ? (
+                                <>
+                                  <span className="text-ink-500 dark:text-ink-400">{m.name}</span>{' '}
+                                  <span className="font-medium">
+                                    {formatFixed(m.value, 4)}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-ink-500 dark:text-ink-400">{EMPTY_VALUE}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-2 text-xs text-ink-500 dark:text-ink-400 whitespace-nowrap">
+                              {trial.created_at ? formatRelativeTime(trial.created_at) : EMPTY_VALUE}
+                            </td>
+                            <td className="px-4 py-2 text-right">
+                              {linkRunId ? (
+                                <Link
+                                  to={`/runs/${linkRunId}/trials/${trial.id}`}
+                                  className="text-accent-700 hover:text-accent-800 dark:text-accent-300 dark:hover:text-accent-200"
+                                >
+                                  {t('trialsCard.open')}
+                                </Link>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           ))}

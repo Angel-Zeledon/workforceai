@@ -25,7 +25,8 @@
  * headers and 401s.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Check, Star } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
@@ -58,6 +59,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import {
   EMPTY_VALUE,
   formatBytes,
@@ -241,6 +243,7 @@ export function TrialDetail() {
   // ─── promote dialog ─────────────────────────────────────────────
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [promoteName, setPromoteName] = useState('');
+  const promoteId = useId();
   const [promoteDesc, setPromoteDesc] = useState('');
   const promote = useMutation({
     mutationFn: () =>
@@ -294,11 +297,11 @@ export function TrialDetail() {
   }, [trialsList.data]);
 
   if (trial.isPending) {
-    return <div className="card text-sm text-ink-500">{t('trialDetail.loading')}</div>;
+    return <div className="card text-sm text-ink-500 dark:text-ink-400">{t('trialDetail.loading')}</div>;
   }
   if (trial.error || !trial.data) {
     return (
-      <div className="card text-sm text-danger-600">
+      <div className="card text-sm text-danger-700 dark:text-danger-400">
         {t('trialDetail.loadError', { error: errorMessage(trial.error) })}
       </div>
     );
@@ -450,6 +453,7 @@ export function TrialDetail() {
                   title={t('trialDetail.alreadyPromotedHint')}
                 >
                   {t('trialDetail.alreadyPromoted')}
+                  <Check className="ml-1 inline h-3.5 w-3.5" aria-hidden />
                 </button>
               </>
             ) : (
@@ -470,12 +474,12 @@ export function TrialDetail() {
         <ParentLineage runId={runId} parentTrialIds={td.parent_trial_ids} kind={td.kind} />
       )}
       {unpromote.error && (
-          <p className="mt-2 text-xs text-danger-600">
+          <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
             {t('trialDetail.withdrawError', { error: errorMessage(unpromote.error) })}
           </p>
         )}
         {download.error && (
-          <p className="mt-2 text-xs text-danger-600">
+          <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
             {t('trialDetail.downloadError', { error: errorMessage(download.error) })}
           </p>
         )}
@@ -495,18 +499,18 @@ export function TrialDetail() {
                 key={k}
                 className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-4 py-3"
               >
-                <div className="text-xs font-medium text-ink-500 uppercase tracking-wider">
+                <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
                   {k}
                   {k === primaryMetric && (
                     <span className="ml-1 text-accent-500" title={t('trialDetail.primaryMetric')}>
-                      ★
+                      <Star className="inline h-3 w-3 fill-current" aria-hidden />
                     </span>
                   )}
                 </div>
                 <div className="mt-1 text-2xl font-semibold text-ink-900 dark:text-ink-50 tabular-nums">
                   {formatMetric(v)}
                 </div>
-                <div className="mt-0.5 text-[10px] text-ink-400">
+                <div className="mt-0.5 text-[10px] text-ink-500 dark:text-ink-400">
                   {ASCENDING_METRICS.has(k)
                     ? t('trialDetail.lowerBetter')
                     : t('trialDetail.higherBetter')}
@@ -606,10 +610,11 @@ export function TrialDetail() {
           }}
         >
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <label htmlFor={`${promoteId}-name`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               {t('fields.name', { ns: 'common' })}
             </label>
             <input
+              id={`${promoteId}-name`}
               className="input"
               value={promoteName}
               onChange={(e) => setPromoteName(e.target.value)}
@@ -618,10 +623,11 @@ export function TrialDetail() {
             />
           </div>
           <div>
-            <label className="block text-xs text-ink-500 mb-1">
+            <label htmlFor={`${promoteId}-desc`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
               {t('trialDetail.descriptionOptional')}
             </label>
             <textarea
+              id={`${promoteId}-desc`}
               className="input"
               rows={2}
               value={promoteDesc}
@@ -629,7 +635,7 @@ export function TrialDetail() {
             />
           </div>
           {promote.error && (
-            <p className="text-xs text-danger-600">
+            <p className="text-xs text-danger-700 dark:text-danger-400">
               {errorMessage(promote.error)}
             </p>
           )}
@@ -784,8 +790,8 @@ function OverviewTab({
       {/* Native React pipeline diagram. */}
       <section>
         <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
-          <h3 className="h-section">{t('trialDetail.tabs.pipeline')}</h3>
-          <p className="text-xs text-ink-500">{t('trialDetail.pipelineHint')}</p>
+          <h2 className="h-section">{t('trialDetail.tabs.pipeline')}</h2>
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('trialDetail.pipelineHint')}</p>
         </div>
         <PipelineDiagram tree={tree} />
       </section>
@@ -793,7 +799,7 @@ function OverviewTab({
       {/* Promote history — only when this trial has been promoted. */}
       {fittedPipelineId && (
         <section>
-          <h3 className="h-section mb-3">{t('trialDetail.promotion')}</h3>
+          <h2 className="h-section mb-3">{t('trialDetail.promotion')}</h2>
           <PromoteHistoryCard
             pipelineId={fittedPipelineId}
             workspaceId={_run?.workspace_id ?? null}
@@ -803,14 +809,14 @@ function OverviewTab({
 
       {/* Notes — free-form annotation, autosaved on blur. */}
       <section>
-        <h3 className="h-section mb-3">{t('trialDetail.notes')}</h3>
+        <h2 className="h-section mb-3">{t('trialDetail.notes')}</h2>
         <NotesCard runId={runId} trialId={trialId} initialNotes={notes} />
       </section>
 
       {/* Run context — what was actually fitted. */}
       {snapshotEntries.length > 0 && (
         <section>
-          <h3 className="h-section mb-3">{t('trialDetail.runContext')}</h3>
+          <h2 className="h-section mb-3">{t('trialDetail.runContext')}</h2>
           <div className="card">
             <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-y-3 gap-x-6 text-sm">
               {snapshotEntries.map(({ key, label, value }) => {
@@ -820,7 +826,7 @@ function OverviewTab({
                   dataSourceWsId;
                 return (
                   <div key={label}>
-                    <dt className="text-xs text-ink-500 uppercase tracking-wide">
+                    <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
                       {t(label)}
                     </dt>
                     <dd className="mt-1 font-mono text-xs text-ink-900 dark:text-ink-50 break-all">
@@ -829,7 +835,8 @@ function OverviewTab({
                           to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile`}
                           className="text-accent-600 hover:underline"
                         >
-                          {formatParam(value)} →
+                          {formatParam(value)}
+                          <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden />
                         </Link>
                       ) : (
                         formatParam(value)
@@ -846,15 +853,15 @@ function OverviewTab({
       {/* vs Best metric deltas — only when this isn't the winner. */}
       {deltas && deltas.length > 0 && (
         <section>
-          <h3 className="h-section mb-3">
+          <h2 className="h-section mb-3">
             {t('trialDetail.vsBest')}
-            <span className="ml-2 text-xs text-ink-400 font-normal">
+            <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-normal">
               {t('trialDetail.vsBestHint')}
             </span>
-          </h3>
-          <div className="card overflow-hidden p-0">
+          </h2>
+          <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+              <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
                   <th className="px-4 py-2.5 text-left font-medium">{t('trialCompare.metric')}</th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
@@ -886,21 +893,21 @@ function OverviewTab({
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-900 dark:text-ink-50">
                         {formatFixed(mine, 4)}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500">
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-ink-500 dark:text-ink-400">
                         {formatFixed(best, 4)}
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-mono tabular-nums ${
                           equal
-                            ? 'text-ink-500'
+                            ? 'text-ink-500 dark:text-ink-400'
                             : ahead
-                              ? 'text-success-600'
-                              : 'text-danger-600'
+                              ? 'text-success-700 dark:text-success-400'
+                              : 'text-danger-700 dark:text-danger-400'
                         }`}
                       >
                         {delta >= 0 ? '+' : ''}
                         {formatFixed(delta, 4)}
-                        <span className="ml-2 text-[10px] text-ink-400">
+                        <span className="ml-2 text-[10px] text-ink-500 dark:text-ink-400">
                           ({pct >= 0 ? '+' : ''}
                           {formatNumber(pct / 100, {
                             style: 'percent',
@@ -928,7 +935,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
   if (steps.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-10 text-center">
-        <p className="text-sm text-ink-500">
+        <p className="text-sm text-ink-500 dark:text-ink-400">
           {t('trialDetail.pipelineUnavailable')}
         </p>
       </div>
@@ -974,7 +981,7 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs text-ink-500">
+                    <span className="font-mono text-xs text-ink-500 dark:text-ink-400">
                       {step.name}
                     </span>
                     <span className="text-sm font-medium text-ink-900 dark:text-ink-50 truncate">
@@ -984,11 +991,11 @@ function PipelineTab({ steps }: { steps: Step[] }) {
                       <span className="pill-accent">{t('trialDetail.estimator')}</span>
                     )}
                   </div>
-                  <div className="text-xs text-ink-400 font-mono truncate">
+                  <div className="text-xs text-ink-500 dark:text-ink-400 font-mono truncate">
                     {shortModuleHint(step.module)}
                   </div>
                 </div>
-                <div className="text-xs text-ink-500 flex-shrink-0 flex items-center gap-2">
+                <div className="text-xs text-ink-500 dark:text-ink-400 flex-shrink-0 flex items-center gap-2">
                   <span>{t('trialDetail.paramCount', { count: paramCount })}</span>
                   <svg
                     width="14"
@@ -1009,29 +1016,31 @@ function PipelineTab({ steps }: { steps: Step[] }) {
               {open && (
                 <div className="border-t border-ink-200 dark:border-ink-800 px-4 py-3 bg-ink-50/50 dark:bg-ink-950/30">
                   {paramCount === 0 ? (
-                    <p className="text-xs text-ink-500">
+                    <p className="text-xs text-ink-500 dark:text-ink-400">
                       {t('trialDetail.noStepParams')}
                     </p>
                   ) : (
-                    <table className="w-full text-xs">
-                      <tbody>
-                        {Object.entries(step.params)
-                          .sort(([a], [b]) => a.localeCompare(b))
-                          .map(([k, v]) => (
-                            <tr
-                              key={k}
-                              className="border-b border-ink-200/60 dark:border-ink-800/60 last:border-0"
-                            >
-                              <td className="py-1.5 pr-4 font-mono text-ink-600 dark:text-ink-400 align-top w-1/3">
-                                {k}
-                              </td>
-                              <td className="py-1.5 font-mono text-ink-900 dark:text-ink-50 break-all">
-                                {formatParam(v)}
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <tbody>
+                          {Object.entries(step.params)
+                            .sort(([a], [b]) => a.localeCompare(b))
+                            .map(([k, v]) => (
+                              <tr
+                                key={k}
+                                className="border-b border-ink-200/60 dark:border-ink-800/60 last:border-0"
+                              >
+                                <td className="py-1.5 pr-4 font-mono text-ink-600 dark:text-ink-400 align-top w-1/3">
+                                  {k}
+                                </td>
+                                <td className="py-1.5 font-mono text-ink-900 dark:text-ink-50 break-all">
+                                  {formatParam(v)}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
               )}
@@ -1046,12 +1055,12 @@ function PipelineTab({ steps }: { steps: Step[] }) {
 function ParamsTab({ entries }: { entries: [string, unknown][] }) {
   const { t } = useTranslation('runs');
   if (entries.length === 0) {
-    return <p className="text-sm text-ink-500">{t('trialDetail.noParams')}</p>;
+    return <p className="text-sm text-ink-500 dark:text-ink-400">{t('trialDetail.noParams')}</p>;
   }
   return (
-    <div className="card overflow-hidden p-0">
+    <div className="card overflow-x-auto p-0">
       <table className="w-full text-sm">
-        <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+        <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
           <tr>
             <th className="px-4 py-2.5 text-left font-medium w-1/3">
               {t('trialDetail.parameter')}
@@ -1144,14 +1153,14 @@ function PlotsTab({
 
   if (!task) {
     return (
-      <p className="text-sm text-ink-500">
+      <p className="text-sm text-ink-500 dark:text-ink-400">
         {t('trialDetail.plotsNoTask')}
       </p>
     );
   }
   if (groups.length === 0) {
     return (
-      <p className="text-sm text-ink-500">
+      <p className="text-sm text-ink-500 dark:text-ink-400">
         <Trans
           t={t}
           i18nKey="trialDetail.plotsNone"
@@ -1178,7 +1187,7 @@ function PlotsTab({
               }`}
             >
               {g.label}
-              <span className="ml-1.5 text-ink-400">
+              <span className="ml-1.5 text-ink-500 dark:text-ink-400">
                 ({g.kinds.length})
               </span>
             </button>
@@ -1254,13 +1263,13 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
     <div className="card">
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
         <div>
-          <dt className="text-xs text-ink-500 uppercase tracking-wide">{t('runResults.size')}</dt>
+          <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">{t('runResults.size')}</dt>
           <dd className="mt-1 font-mono text-ink-900 dark:text-ink-50">
             {formatBytes(trial.size_bytes)}
           </dd>
         </div>
         <div className="sm:col-span-2">
-          <dt className="text-xs text-ink-500 uppercase tracking-wide">
+          <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
             {t('trialDetail.sha256')}
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
@@ -1268,7 +1277,7 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
           </dd>
         </div>
         <div className="sm:col-span-3">
-          <dt className="text-xs text-ink-500 uppercase tracking-wide">
+          <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
             {t('trialDetail.storedPath')}
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
@@ -1277,7 +1286,7 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
         </div>
         {trial.created_at && (
           <div className="sm:col-span-3">
-            <dt className="text-xs text-ink-500 uppercase tracking-wide">
+            <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
               {t('fields.created', { ns: 'common' })}
             </dt>
             <dd className="mt-1 text-xs text-ink-700 dark:text-ink-300">
@@ -1332,7 +1341,7 @@ function Lineage({
   });
 
   return (
-    <nav className="text-xs text-ink-500 mb-2 flex items-center flex-wrap gap-y-0.5">
+    <nav className="text-xs text-ink-500 dark:text-ink-400 mb-2 flex items-center flex-wrap gap-y-0.5">
       <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
         {t('items.workspaces', { ns: 'nav' })}
       </Link>
@@ -1403,7 +1412,7 @@ function PromoteHistoryCard({
   const [deployOpen, setDeployOpen] = useState(false);
 
   if (pipe.isPending) {
-    return <div className="card text-sm text-ink-500">{t('trialDetail.lookingUpPipeline')}</div>;
+    return <div className="card text-sm text-ink-500 dark:text-ink-400">{t('trialDetail.lookingUpPipeline')}</div>;
   }
   if (!pipe.data) {
     return null;
@@ -1418,12 +1427,12 @@ function PromoteHistoryCard({
             <span className="text-sm font-semibold text-ink-900 dark:text-ink-50">
               {p.name}
             </span>
-            <span className="text-xs text-ink-500 font-mono">
+            <span className="text-xs text-ink-500 dark:text-ink-400 font-mono">
               {t('runDetail.version', { version: p.version })}
             </span>
           </div>
           {p.description && (
-            <p className="mt-1 text-xs text-ink-500">{p.description}</p>
+            <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">{p.description}</p>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -1469,6 +1478,7 @@ function NotesCard({
   initialNotes: string | null;
 }) {
   const { t } = useTranslation('runs');
+  const hintId = useId();
   const qc = useQueryClient();
   const [value, setValue] = useState(initialNotes ?? '');
   const [dirty, setDirty] = useState(false);
@@ -1496,6 +1506,8 @@ function NotesCard({
       <textarea
         className="input"
         rows={4}
+        aria-label={t('trialDetail.notes')}
+        aria-describedby={hintId}
         placeholder={t('trialDetail.notesPlaceholder')}
         value={value}
         onChange={(e) => {
@@ -1504,17 +1516,17 @@ function NotesCard({
         }}
       />
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="text-[11px] text-ink-400">
+        <p id={hintId} className="text-[11px] text-ink-500 dark:text-ink-400">
           {t('trialDetail.notesHint')}
         </p>
         <div className="flex items-center gap-2">
           {save.error && (
-            <span className="text-xs text-danger-600">
+            <span className="text-xs text-danger-700 dark:text-danger-400">
               {errorMessage(save.error)}
             </span>
           )}
           {saved && !dirty && (
-            <span className="text-xs text-success-600">{t('states.saved', { ns: 'common' })}</span>
+            <span className="text-xs text-success-700 dark:text-success-400">{t('states.saved', { ns: 'common' })}</span>
           )}
           <button
             type="button"
@@ -1699,7 +1711,7 @@ function CompareDialog({
       description={t('trialDetail.compareDescription')}
     >
       {others.length === 0 ? (
-        <p className="text-sm text-ink-500">{t('trialDetail.compareEmpty')}</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">{t('trialDetail.compareEmpty')}</p>
       ) : (
         <ul className="divide-y divide-ink-200 dark:divide-ink-800 max-h-80 overflow-y-auto">
           {others.map((x) => (
@@ -1713,13 +1725,13 @@ function CompareDialog({
                   <div className="text-sm text-ink-900 dark:text-ink-50">
                     {x.model_id}
                   </div>
-                  <div className="text-xs text-ink-500">
+                  <div className="text-xs text-ink-500 dark:text-ink-400">
                     {x.is_best
                       ? t('trialDetail.rankBest', { rank: rankLabel(x, t) })
                       : rankLabel(x, t)}
                   </div>
                 </div>
-                <span className="text-xs text-accent-600">→</span>
+                <ArrowRight className="h-3.5 w-3.5 text-accent-600" aria-hidden />
               </Link>
             </li>
           ))}
@@ -1747,6 +1759,7 @@ function PredictTab({
   } | null;
 }) {
   const { t } = useTranslation('runs');
+  const inputHeadingId = useId();
   const target =
     inputSchema?.target ?? ((snapshot.target as string | undefined) ?? null);
 
@@ -1793,10 +1806,10 @@ function PredictTab({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div className="card">
         <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">
+          <h2 id={inputHeadingId} className="text-sm font-semibold text-ink-900 dark:text-ink-50">
             {t('predict.inputRows')}
-          </h3>
-          <p className="text-[11px] text-ink-500">
+          </h2>
+          <p className="text-[11px] text-ink-500 dark:text-ink-400">
             {colCount > 0 && t('predict.features', { count: colCount })}
             {target && (
               <>
@@ -1813,7 +1826,7 @@ function PredictTab({
         </div>
         {inputSchema?.columns && inputSchema.columns.length > 0 && (
           <details className="mb-2">
-            <summary className="text-[11px] text-ink-500 cursor-pointer hover:text-ink-700 dark:hover:text-ink-300">
+            <summary className="text-[11px] text-ink-500 dark:text-ink-400 cursor-pointer hover:text-ink-700 dark:hover:text-ink-300">
               {t('predict.schema')}
             </summary>
             <div className="mt-1 flex flex-wrap gap-1">
@@ -1823,13 +1836,14 @@ function PredictTab({
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-ink-50 dark:bg-ink-950/40 border border-ink-200 dark:border-ink-800 text-[11px] font-mono"
                 >
                   <span className="text-ink-700 dark:text-ink-300">{c.name}</span>
-                  <span className="text-ink-400">{c.dtype}</span>
+                  <span className="text-ink-500 dark:text-ink-400">{c.dtype}</span>
                 </span>
               ))}
             </div>
           </details>
         )}
         <textarea
+          aria-labelledby={inputHeadingId}
           className="input font-mono text-xs"
           rows={14}
           value={raw}
@@ -1854,18 +1868,18 @@ function PredictTab({
           </button>
         </div>
         {predict.error && (
-          <p className="mt-2 text-xs text-danger-600">
+          <p className="mt-2 text-xs text-danger-700 dark:text-danger-400">
             {errorMessage(predict.error)}
           </p>
         )}
       </div>
 
       <div className="card">
-        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
+        <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
           {t('predict.predictions')}
-        </h3>
+        </h2>
         {!result ? (
-          <p className="text-xs text-ink-500">{t('predict.empty')}</p>
+          <p className="text-xs text-ink-500 dark:text-ink-400">{t('predict.empty')}</p>
         ) : (
           <PredictResultTable result={result} />
         )}
@@ -1890,7 +1904,7 @@ function PredictResultTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="text-ink-500 border-b border-ink-200 dark:border-ink-800">
+        <thead className="text-ink-500 dark:text-ink-400 border-b border-ink-200 dark:border-ink-800">
           <tr>
             <th className="px-2 py-1.5 text-left font-medium">#</th>
             <th className="px-2 py-1.5 text-left font-medium">{t('predict.prediction')}</th>
@@ -1913,7 +1927,7 @@ function PredictResultTable({
               key={i}
               className="border-t border-ink-200 dark:border-ink-800"
             >
-              <td className="px-2 py-1.5 text-ink-500 tabular-nums">{i + 1}</td>
+              <td className="px-2 py-1.5 text-ink-500 dark:text-ink-400 tabular-nums">{i + 1}</td>
               <td className="px-2 py-1.5 font-mono text-xs text-ink-900 dark:text-ink-50">
                 {String(p)}
               </td>
@@ -1996,7 +2010,7 @@ function CVPanel({
 
   if (task && task !== 'classification' && task !== 'regression') {
     return (
-      <p className="text-sm text-ink-500">
+      <p className="text-sm text-ink-500 dark:text-ink-400">
         <Trans
           t={t}
           i18nKey="validation.cvUnsupported"
@@ -2010,10 +2024,10 @@ function CVPanel({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-xs text-ink-500">
+        <p className="text-xs text-ink-500 dark:text-ink-400">
           {t('validation.cvHint')}
         </p>
-        <label className="text-xs text-ink-500 inline-flex items-center gap-2">
+        <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('validation.folds')}
           <select
             className="input py-1 text-sm w-auto"
@@ -2029,10 +2043,10 @@ function CVPanel({
         </label>
       </div>
       {cv.isPending && (
-        <div className="card text-sm text-ink-500">{t('validation.cvRunning')}</div>
+        <div className="card text-sm text-ink-500 dark:text-ink-400">{t('validation.cvRunning')}</div>
       )}
       {cv.error && (
-        <div className="card text-sm text-danger-600">
+        <div className="card text-sm text-danger-700 dark:text-danger-400">
           {errorMessage(cv.error)}
         </div>
       )}
@@ -2040,7 +2054,7 @@ function CVPanel({
         <>
           <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+              <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium">{t('validation.fold')}</th>
                   {cv.data.scoring.map((m) => (
@@ -2122,7 +2136,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
-        <label className="text-xs text-ink-500 inline-flex items-center gap-2">
+        <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('validation.sliceBy')}
           <select
             className="input py-1 text-sm w-auto min-w-[12rem]"
@@ -2137,22 +2151,22 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
             ))}
           </select>
         </label>
-        <p className="text-xs text-ink-500">
+        <p className="text-xs text-ink-500 dark:text-ink-400">
           {t('validation.cohortHint')}
         </p>
       </div>
       {cohorts.isPending && column && (
-        <div className="card text-sm text-ink-500">{t('validation.slicing')}</div>
+        <div className="card text-sm text-ink-500 dark:text-ink-400">{t('validation.slicing')}</div>
       )}
       {cohorts.error && (
-        <div className="card text-sm text-danger-600">
+        <div className="card text-sm text-danger-700 dark:text-danger-400">
           {errorMessage(cohorts.error)}
         </div>
       )}
       {cohorts.data && cohorts.data.rows.length > 0 && (
         <div className="card overflow-x-auto p-0">
           <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+            <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">{column}</th>
                 <th className="px-3 py-2 text-right font-medium tabular-nums">
@@ -2195,7 +2209,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
         </div>
       )}
       {cohorts.data && cohorts.data.rows.length === 0 && (
-        <p className="text-sm text-ink-500">{t('validation.noCohorts')}</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">{t('validation.noCohorts')}</p>
       )}
     </div>
   );
@@ -2291,11 +2305,78 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
     });
   }
 
+  const chartData: Plotly.Data[] = [
+    // Confidence band (std)
+    {
+      x: [...xs, ...[...xs].reverse()],
+      y: [...stdHi, ...[...stdLo].reverse()],
+      fill: 'toself',
+      fillcolor: PLOT_COLORS.primaryBand,
+      line: { color: 'transparent' },
+      hoverinfo: 'skip',
+      showlegend: false,
+      type: 'scatter',
+    },
+    // Per-iteration mean score (dots + line)
+    {
+      x: xs,
+      y: meanY,
+      mode: 'lines+markers',
+      name: t('tuning.cvScore'),
+      line: { color: PLOT_COLORS.primary, width: 2 },
+      marker: {
+        color: PLOT_COLORS.primary,
+        size: 6,
+      },
+      hovertemplate: `${optuna ? t('tuning.hoverTrial') : t('tuning.hoverIteration')}<extra></extra>`,
+    },
+    // Running best — the orange "if we stopped here" line
+    {
+      x: xs,
+      y: runningBest,
+      mode: 'lines',
+      name: t('tuning.bestSoFar'),
+      line: {
+        color: PLOT_COLORS.reference,
+        width: 2,
+        dash: 'dash',
+      },
+      hovertemplate: `${optuna ? t('tuning.hoverBestTrial') : t('tuning.hoverBestIteration')}<extra></extra>`,
+    },
+  ];
+  const chartLayout: Partial<Plotly.Layout> = {
+    height: 280,
+    margin: { l: 44, r: 12, t: 8, b: 36 },
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: {
+      family: plot.fontFamily,
+      size: 11,
+      color: plot.fontColor,
+    },
+    xaxis: {
+      title: { text: step, standoff: 6 },
+      gridcolor: plot.gridColor,
+      zerolinecolor: plot.gridColor,
+    },
+    yaxis: {
+      title: { text: t('tuning.cvScore'), standoff: 6 },
+      gridcolor: plot.gridColor,
+      zerolinecolor: plot.gridColor,
+      tickformat: '.3f',
+    },
+    legend: {
+      orientation: 'h',
+      y: 1.1,
+      x: 0,
+    },
+  };
+
   return (
     <section>
-      <h3 className="h-section mb-1">{t('tuning.title')}</h3>
+      <h2 className="h-section mb-1">{t('tuning.title')}</h2>
       {summary && (
-        <p className="mb-3 text-xs text-ink-500">
+        <p className="mb-3 text-xs text-ink-500 dark:text-ink-400">
           {summary}
           {failed > 0 && ` ${t('tuning.failedNotPlotted', { count: failed })}`}
         </p>
@@ -2303,87 +2384,29 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
       <div className={`grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 ${summary ? '' : 'mt-2'}`}>
         <div className="card p-3">
           {xs.length > 0 ? (
-            <Plot
-              data={[
-                // Confidence band (std)
-                {
-                  x: [...xs, ...[...xs].reverse()],
-                  y: [...stdHi, ...[...stdLo].reverse()],
-                  fill: 'toself',
-                  fillcolor: PLOT_COLORS.primaryBand,
-                  line: { color: 'transparent' },
-                  hoverinfo: 'skip',
-                  showlegend: false,
-                  type: 'scatter',
-                },
-                // Per-iteration mean score (dots + line)
-                {
-                  x: xs,
-                  y: meanY,
-                  mode: 'lines+markers',
-                  name: t('tuning.cvScore'),
-                  line: { color: PLOT_COLORS.primary, width: 2 },
-                  marker: {
-                    color: PLOT_COLORS.primary,
-                    size: 6,
-                  },
-                  hovertemplate: `${optuna ? t('tuning.hoverTrial') : t('tuning.hoverIteration')}<extra></extra>`,
-                },
-                // Running best — the orange "if we stopped here" line
-                {
-                  x: xs,
-                  y: runningBest,
-                  mode: 'lines',
-                  name: t('tuning.bestSoFar'),
-                  line: {
-                    color: PLOT_COLORS.reference,
-                    width: 2,
-                    dash: 'dash',
-                  },
-                  hovertemplate: `${optuna ? t('tuning.hoverBestTrial') : t('tuning.hoverBestIteration')}<extra></extra>`,
-                },
-              ]}
-              layout={{
-                height: 280,
-                margin: { l: 44, r: 12, t: 8, b: 36 },
-                paper_bgcolor: 'rgba(0,0,0,0)',
-                plot_bgcolor: 'rgba(0,0,0,0)',
-                font: {
-                  family: plot.fontFamily,
-                  size: 11,
-                  color: plot.fontColor,
-                },
-                xaxis: {
-                  title: { text: step, standoff: 6 },
-                  gridcolor: plot.gridColor,
-                  zerolinecolor: plot.gridColor,
-                },
-                yaxis: {
-                  title: { text: t('tuning.cvScore'), standoff: 6 },
-                  gridcolor: plot.gridColor,
-                  zerolinecolor: plot.gridColor,
-                  tickformat: '.3f',
-                },
-                legend: {
-                  orientation: 'h',
-                  y: 1.1,
-                  x: 0,
-                },
-              }}
-              config={{ displayModeBar: false, responsive: true }}
-              style={{ width: '100%' }}
-              useResizeHandler
-            />
+            <ChartTextAlternative
+              data={chartData}
+              layout={chartLayout}
+              title={t('tuning.title')}
+            >
+              <Plot
+                data={chartData}
+                layout={chartLayout}
+                config={{ displayModeBar: false, responsive: true }}
+                style={{ width: '100%' }}
+                useResizeHandler
+              />
+            </ChartTextAlternative>
           ) : (
-            <p className="text-sm text-ink-500 px-2 py-8 text-center">
+            <p className="text-sm text-ink-500 dark:text-ink-400 px-2 py-8 text-center">
               {t('tuning.noHistory')}
             </p>
           )}
         </div>
         <aside className="card">
-          <h4 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
+          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50 mb-2">
             {t('tuning.bestParams')}
-          </h4>
+          </h3>
           {bestParams && Object.keys(bestParams).length > 0 ? (
             <dl className="space-y-1.5 text-xs">
               {Object.entries(bestParams)
@@ -2393,7 +2416,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                     key={k}
                     className="flex items-baseline justify-between gap-3 border-b border-ink-100 dark:border-ink-800/60 pb-1 last:border-0"
                   >
-                    <dt className="font-mono text-ink-500">{k}</dt>
+                    <dt className="font-mono text-ink-500 dark:text-ink-400">{k}</dt>
                     <dd className="font-mono text-ink-900 dark:text-ink-50 truncate">
                       {String(v)}
                     </dd>
@@ -2401,7 +2424,7 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
                 ))}
             </dl>
           ) : (
-            <p className="text-xs text-ink-500">
+            <p className="text-xs text-ink-500 dark:text-ink-400">
               {t('tuning.noBestParams')}
             </p>
           )}
@@ -2475,12 +2498,60 @@ function EnsembleContributionSection({
   }, Number.NEGATIVE_INFINITY);
   const winning = ownScore >= bestBase;
 
+  const chartData: Plotly.Data[] = [
+    {
+      type: 'bar',
+      orientation: 'h',
+      x: rows.map((r) => r.value),
+      y: rows.map((r) => r.label),
+      marker: {
+        color: rows.map((_, i) =>
+          i === rows.length - 1
+            ? PLOT_COLORS.highlight
+            : PLOT_COLORS.base,
+        ),
+      },
+      text: rows.map((r) => formatFixed(r.value, 4)),
+      textposition: 'outside',
+      cliponaxis: false,
+      hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
+    },
+  ];
+  const chartLayout: Partial<Plotly.Layout> = {
+    height: Math.max(220, rows.length * 36 + 60),
+    margin: { l: 8, r: 60, t: 12, b: 36 },
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: {
+      family: plot.fontFamily,
+      size: 12,
+      color: plot.fontColor,
+    },
+    xaxis: {
+      title: { text: metricKey, standoff: 6 },
+      gridcolor: plot.gridColor,
+      zerolinecolor: plot.gridColor,
+      tickformat: '.3f',
+      automargin: true,
+      range: (() => {
+        const v = rows.map((r) => r.value);
+        const min = Math.min(...v, 0);
+        const max = Math.max(...v, 1);
+        const span = max - min || Math.abs(max) || 1;
+        return [min - span * 0.02, max + span * 0.12];
+      })(),
+    },
+    yaxis: { autorange: 'reversed', automargin: true },
+    bargap: 0.35,
+    showlegend: false,
+  };
+
   return (
     <section>
       <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
-        <h3 className="h-section">
+        <h2 className="h-section">
           {kind === 'blended' ? t('trialDetail.blendContribution') : t('trialDetail.stackContribution')}
-        </h3>
+        </h2>
         <span
           className={
             winning
@@ -2494,58 +2565,21 @@ function EnsembleContributionSection({
         </span>
       </div>
       <div className="card p-3">
-        <Plot
-          data={[
-            {
-              type: 'bar',
-              orientation: 'h',
-              x: rows.map((r) => r.value),
-              y: rows.map((r) => r.label),
-              marker: {
-                color: rows.map((_, i) =>
-                  i === rows.length - 1
-                    ? PLOT_COLORS.highlight
-                    : PLOT_COLORS.base,
-                ),
-              },
-              text: rows.map((r) => formatFixed(r.value, 4)),
-              textposition: 'outside',
-              cliponaxis: false,
-              hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
-            },
-          ]}
-          layout={{
-            height: Math.max(220, rows.length * 36 + 60),
-            margin: { l: 8, r: 60, t: 12, b: 36 },
-            paper_bgcolor: 'rgba(0,0,0,0)',
-            plot_bgcolor: 'rgba(0,0,0,0)',
-            font: {
-              family: plot.fontFamily,
-              size: 12,
-              color: plot.fontColor,
-            },
-            xaxis: {
-              title: { text: metricKey, standoff: 6 },
-              gridcolor: plot.gridColor,
-              zerolinecolor: plot.gridColor,
-              tickformat: '.3f',
-              automargin: true,
-              range: (() => {
-                const v = rows.map((r) => r.value);
-                const min = Math.min(...v, 0);
-                const max = Math.max(...v, 1);
-                const span = max - min || Math.abs(max) || 1;
-                return [min - span * 0.02, max + span * 0.12];
-              })(),
-            },
-            yaxis: { autorange: 'reversed', automargin: true },
-            bargap: 0.35,
-            showlegend: false,
-          }}
-          config={{ displayModeBar: false, responsive: true }}
-          style={{ width: '100%' }}
-          useResizeHandler
-        />
+        <ChartTextAlternative
+          data={chartData}
+          layout={chartLayout}
+          title={kind === 'blended' ? t('trialDetail.blendContribution') : t('trialDetail.stackContribution')}
+          labelHeader={t('plot.colModel')}
+          valueHeader={metricKey}
+        >
+          <Plot
+            data={chartData}
+            layout={chartLayout}
+            config={{ displayModeBar: false, responsive: true }}
+            style={{ width: '100%' }}
+            useResizeHandler
+          />
+        </ChartTextAlternative>
       </div>
     </section>
   );
@@ -2600,7 +2634,7 @@ function ParentLineage({
             ? t('trialDetail.from.stacked')
             : t('trialDetail.from.derived');
   return (
-    <p className="mt-2 text-xs text-ink-500 flex flex-wrap items-center gap-1.5">
+    <p className="mt-2 text-xs text-ink-500 dark:text-ink-400 flex flex-wrap items-center gap-1.5">
       <span>{verb}</span>
       {parentTrialIds.map((pid, i) => {
         const p = byId[pid];

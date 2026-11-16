@@ -172,6 +172,9 @@ def delete_trial(
         )
     db.delete(t)
     db.commit()
+    from pycaret_server.storage.plot_cache import purge_trial_plot_caches
+
+    purge_trial_plot_caches([trial_id])
     return None
 
 

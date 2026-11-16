@@ -254,7 +254,10 @@ def test_kit_requires_valid_target_and_auth(env) -> None:
 
 def test_kit_denied_to_non_members(env) -> None:
     r = env.client.get(f"{env.base}/kit", params={"target": "docker"}, headers=env.alice)
-    assert r.status_code == 403, r.text  # same membership check as every run route
+    # Same project-access check as every run route: a caller with no access
+    # gets the 404 of a missing run, so run ids cannot be probed.
+    assert r.status_code == 404, r.text
+    assert r.json() == {"detail": "run not found"}
     assert r.headers["content-type"].startswith("application/json")
 
 

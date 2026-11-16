@@ -146,9 +146,9 @@ def _resolve_run_pipeline(run_id: str, db: Session) -> Pipeline:
 def _load_pipeline_artifact(stored_path: str) -> Any:
     """Load the joblib-pickled pipeline from ``stored_path``.
 
-    Phase 2: accepts both legacy bare paths and ``file://`` URIs. For S3/
-    GCS/Azure backends, callers fetch via the ObjectStore and write to
-    a temp file first (left for the cloud-storage cut).
+    Accepts legacy bare paths and ``file://`` URIs. Other URIs (S3/MinIO)
+    are fetched through the ObjectStore and loaded from memory, so no copy
+    of the pickle is left behind in the temp dir.
     """
     from urllib.parse import urlparse
 
@@ -161,16 +161,10 @@ def _load_pipeline_artifact(stored_path: str) -> Any:
             raw = raw[1:]
         path = raw
     elif "://" in path:
-        # Non-local URI — pull through the ObjectStore into a tempfile.
-        import tempfile
-
+        # Non-local URI: pull through the ObjectStore and load from memory.
         from pycaret_server.storage import get_object_store
 
-        blob = get_object_store().get_bytes(stored_path)
-        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pkl")
-        tmp.write(blob)
-        tmp.close()
-        path = tmp.name
+        return joblib.load(io.BytesIO(get_object_store().get_bytes(stored_path)))
     return joblib.load(path)
 
 
@@ -208,7 +202,11 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
     data_source_id = snap.get("data_source_id")
     if data_source_id:
         ds = db.get(DataSource, data_source_id)
-        if ds is not None:
+        # Only upload kinds carry a file: reading ``config.path`` of any other
+        # kind let a connector config name a server file (audit DC-1).
+        from pycaret_server.datasources.uploads import UPLOAD_KINDS
+
+        if ds is not None and ds.kind in UPLOAD_KINDS:
             from pycaret_server.datasources.uploads import read_upload_bytes, upload_uri
 
             cfg = ds.config or {}
@@ -338,6 +336,10 @@ def _write_plot_cache(cache: Path, envelope: dict[str, Any]) -> None:
         # Caching is best-effort; the response is still correct.
         with contextlib.suppress(OSError):
             tmp.unlink(missing_ok=True)
+        return
+    from pycaret_server.storage.plot_cache import enforce_size_cap
+
+    enforce_size_cap(cache.parent.parent, get_settings().plot_cache_max_bytes, keep=cache)
 
 
 #: Fixed seed for the anomaly-plot row sample, so a capped plot is reproducible.

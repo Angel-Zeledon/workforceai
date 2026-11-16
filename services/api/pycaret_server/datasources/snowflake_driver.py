@@ -31,6 +31,7 @@ from pycaret_server.datasources import sql_guard
 from pycaret_server.datasources.base import (
     DatasourceDriver,
     DatasourceDriverError,
+    ProbedConnection,
     SchemaDescription,
 )
 from pycaret_server.datasources.sql_guard import resolve_user_query
@@ -43,8 +44,13 @@ def _connect(config: dict[str, Any], secret_value: str | None) -> Any:
     user = config.get("user")
     if not (account and user):
         raise DatasourceDriverError("snowflake config needs 'account' + 'user'")
+    from pycaret_server.security.egress import snowflake_host
+
+    # Egress: the connector only ever dials <account>.snowflakecomputing.com,
+    # checked here and passed explicitly so no other host can be derived.
     kwargs: dict[str, Any] = {
         "account": account,
+        "host": snowflake_host(account),
         "user": user,
         "password": secret_value,
     }
@@ -97,26 +103,19 @@ def _resolve_query(config: dict[str, Any]) -> str:
     return f"SELECT * FROM {_quote_ident(table)}"
 
 
-class SnowflakeDriver(DatasourceDriver):
+class SnowflakeDriver(ProbedConnection, DatasourceDriver):
     kind = "snowflake"
 
-    def test_connection(
-        self, *, config: dict[str, Any], secret_value: str | None
-    ) -> tuple[bool, str | None]:
-        conn = None
+    def check_connection(self, *, config: dict[str, Any], secret_value: str | None) -> None:
+        conn = _connect(config, secret_value)
         try:
-            conn = _connect(config, secret_value)
             cur = conn.cursor()
             try:
                 cur.execute("SELECT 1")
             finally:
                 cur.close()
-            return True, None
-        except Exception as exc:  # noqa: BLE001
-            return False, f"{type(exc).__name__}: {exc}"
         finally:
-            if conn is not None:
-                conn.close()
+            conn.close()
 
     def list_tables(self, *, config: dict[str, Any], secret_value: str | None) -> list[str]:
         database = config.get("database")
@@ -208,20 +207,18 @@ class SnowflakeDriver(DatasourceDriver):
         try:
             cur = conn.cursor()
             try:
-                if config.get("query"):
-                    query = _resolve_query(config)
-                    cap = sql_guard.max_rows()
-                    try:
-                        for stmt in sql_guard.session_guard_statements("snowflake"):
-                            cur.execute(stmt)
-                        _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
-                        df = cur.fetch_pandas_all()
-                    finally:
-                        _rollback(conn)
-                    sql_guard.check_row_cap(len(df), cap)
-                    return df
-                cur.execute(_resolve_query(config))
-                return cur.fetch_pandas_all()
+                # Table mode too: session guards and the row cap (DC-8).
+                query = _resolve_query(config)
+                cap = sql_guard.max_rows()
+                try:
+                    for stmt in sql_guard.session_guard_statements("snowflake"):
+                        cur.execute(stmt)
+                    _run_user_sql(cur, sql_guard.limited_select("snowflake", query, cap + 1))
+                    df = cur.fetch_pandas_all()
+                finally:
+                    _rollback(conn)
+                sql_guard.check_row_cap(len(df), cap)
+                return df
             finally:
                 cur.close()
         finally:

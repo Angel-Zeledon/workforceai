@@ -78,7 +78,9 @@
     "destinationLabel": "Destination",
     "destinationConfigLabel": "Destination config (JSON)",
     "configInvalid": "Destination config is not valid JSON.",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "chartSummary_one": "{{metric}} over the last hour: {{count}} point, value {{last}}.",
+    "chartSummary_other": "{{metric}} over the last hour: {{count}} points, from {{min}} to {{max}}, latest {{last}}."
   },
   "dashboard": {
     "title": "Drift monitoring",
@@ -115,7 +117,8 @@
     "colAvgPsi": "Avg PSI",
     "notMonitored_one": "{{count}} not monitored",
     "notMonitored_other": "{{count}} not monitored",
-    "notMonitoredHint": "Features where no category holds 5% of the reference values. PSI cannot monitor them, so they are left out of the counts, the average and the severity."
+    "notMonitoredHint": "Features where no category holds 5% of the reference values. PSI cannot monitor them, so they are left out of the counts, the average and the severity.",
+    "loadError": "Could not load the drift reports. Try again in a moment."
   },
   "analysis": {
     "title": "Drift analysis",
@@ -161,7 +164,8 @@
       "mild": "mild",
       "moderate": "moderate",
       "severe": "severe"
-    }
+    },
+    "windowRangeAria": "{{from}} to {{to}}"
   },
   "alerts": {
     "loadingSettings": "Loading drift settings...",

@@ -67,7 +67,7 @@ function ProfileCard() {
             {t('profile.save')}
           </Button>
           {save.isSuccess && <span role="status" className="text-xs text-ink-500">{t('states.saved', { ns: 'common' })}</span>}
-          {save.isError && <span role="alert" className="text-xs text-red-600">{errorMessage(save.error)}</span>}
+          {save.isError && <span role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</span>}
         </div>
       </form>
     </Card>
@@ -112,14 +112,14 @@ function PasswordCard() {
           <input id="acct-confirm" type="password" autoComplete="new-password" required className={inputClass}
             value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
-        {mismatch && <p role="alert" className="text-xs text-red-600">{t('password.mismatch')}</p>}
+        {mismatch && <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{t('password.mismatch')}</p>}
         <p className="text-xs text-ink-500">{t('password.signsOutOthers')}</p>
         <div className="flex items-center gap-3">
           <Button type="submit" variant="primary" disabled={change.isPending || mismatch}>
             {t('password.submit')}
           </Button>
           {change.isSuccess && <span role="status" className="text-xs text-ink-500">{t('password.changed')}</span>}
-          {change.isError && <span role="alert" className="text-xs text-red-600">{errorMessage(change.error)}</span>}
+          {change.isError && <span role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(change.error)}</span>}
         </div>
       </form>
     </Card>
@@ -176,7 +176,7 @@ function NotificationsCard() {
   return (
     <Card header={t('notifications.header')}>
       {prefs.isError && (
-        <p role="alert" className="text-sm text-red-600">{errorMessage(prefs.error)}</p>
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(prefs.error)}</p>
       )}
       {prefs.isLoading && <p className="text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</p>}
       {current && (
@@ -201,7 +201,7 @@ function NotificationsCard() {
             ))}
           </ul>
           {save.isError && (
-            <p role="alert" className="text-xs text-red-600">{errorMessage(save.error)}</p>
+            <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
           )}
         </div>
       )}
@@ -252,7 +252,7 @@ function DataCard() {
             {t('data.export')}
           </Button>
         </div>
-        {download.isError && <p role="alert" className="text-xs text-red-600">{errorMessage(download.error)}</p>}
+        {download.isError && <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(download.error)}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f1f1f3] pt-4 dark:border-ink-800">
           <p className="max-w-md text-sm text-ink-600 dark:text-ink-300">{t('data.deleteBody')}</p>
           <Button icon={Trash2} onClick={() => setOpen(true)}
@@ -281,7 +281,7 @@ function DataCard() {
           <input id="acct-del-email" className={inputClass} value={email} autoComplete="off"
             onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        {del.isError && <p role="alert" className="mt-3 text-sm text-red-600">{errorMessage(del.error)}</p>}
+        {del.isError && <p role="alert" className="mt-3 text-sm text-danger-700 dark:text-danger-400">{errorMessage(del.error)}</p>}
       </Dialog>
     </Card>
   );

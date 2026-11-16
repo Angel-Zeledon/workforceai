@@ -490,7 +490,7 @@ export function TemplatesGallery({
     <section aria-label={t('management.templatesAria')} className="space-y-3">
       <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{t('management.templatesTitle')}</h2>
       {templates.data.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-ink-300 p-4 text-sm text-ink-500 dark:border-ink-700">
+        <p className="rounded-xl border border-dashed border-ink-300 p-4 text-sm text-ink-500 dark:text-ink-400 dark:border-ink-700">
           {t('management.templatesEmpty')}
         </p>
       ) : (
@@ -505,7 +505,7 @@ export function TemplatesGallery({
                   <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
                     {tpl.name}
                   </p>
-                  <p className="mt-0.5 text-xs text-ink-500">
+                  <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">
                     {t('management.templateMeta', {
                       task: t(`tasks.${tpl.task}`, { defaultValue: tpl.task }),
                       count: tpl.steps.length,

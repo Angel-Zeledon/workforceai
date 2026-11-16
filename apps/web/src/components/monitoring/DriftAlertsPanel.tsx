@@ -30,6 +30,7 @@ import {
   parsePositive,
   presetOptions,
 } from './monitoring.helpers';
+import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
 
 const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
@@ -45,7 +46,7 @@ export function DriftAlertsPanel({ deploymentId }: { deploymentId: string }) {
   return (
     <div className="space-y-4">
       {settings.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(settings.error)}
         </p>
       )}
@@ -330,17 +331,17 @@ function ThresholdsCard({
         </div>
 
         {settings.last_status === 'error' && settings.last_error && (
-          <p className="text-[12px] text-danger-600 dark:text-danger-500">
+          <p className="text-[12px] text-danger-700 dark:text-danger-500">
             {t('alerts.lastError', { error: settings.last_error })}
           </p>
         )}
         {formError && (
-          <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+          <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
             {formError}
           </p>
         )}
         {check.error && (
-          <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+          <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
             {errorMessage(check.error)}
           </p>
         )}
@@ -387,10 +388,10 @@ const STATUS_FILTERS = [
 ] as const;
 
 const STATUS_PILL = {
-  open: { cls: 'pill-danger', label: 'alerts.statusFilter.open' },
-  acknowledged: { cls: 'pill-warn', label: 'alerts.statusFilter.acknowledged' },
-  resolved: { cls: 'pill-success', label: 'alerts.statusFilter.resolved' },
-} as const satisfies Record<DriftAlertStatus, { cls: string; label: string }>;
+  open: { tone: 'danger', label: 'alerts.statusFilter.open' },
+  acknowledged: { tone: 'warn', label: 'alerts.statusFilter.acknowledged' },
+  resolved: { tone: 'success', label: 'alerts.statusFilter.resolved' },
+} as const satisfies Record<DriftAlertStatus, { tone: ChipTone; label: string }>;
 
 /** Paginated alert log for one deployment, or for a whole workspace. */
 export function DriftAlertList({
@@ -454,12 +455,12 @@ export function DriftAlertList({
       }
     >
       {alerts.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(alerts.error)}
         </p>
       )}
       {ack.error && (
-        <p role="alert" className="text-[12px] text-danger-600 dark:text-danger-500">
+        <p role="alert" className="text-[12px] text-danger-700 dark:text-danger-500">
           {errorMessage(ack.error)}
         </p>
       )}
@@ -510,7 +511,7 @@ function AlertRow({
   return (
     <li className="rounded-xl border border-[#ececef] p-3 dark:border-ink-800">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={pill.cls}>{t(pill.label)}</span>
+        <StatusChip tone={pill.tone}>{t(pill.label)}</StatusChip>
         {showDeployment && (
           <span className="text-[13px] font-semibold text-ink-900 dark:text-ink-50">
             {alert.deployment_label ?? alert.deployment_id}

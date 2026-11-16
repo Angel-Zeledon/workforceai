@@ -25,8 +25,9 @@ import {
   authLabel,
   formatLatency,
   statusLabel,
-  statusPill,
+  statusTone,
 } from '@/components/deploy/deploymentStatus';
+import { StatusChip } from '@/components/deploy/StatusChip';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
@@ -90,7 +91,7 @@ export function DeploymentDetail() {
         subtitle={
           d ? (
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={statusPill(d.status)}>{statusLabel(t, d.status)}</span>
+              <StatusChip tone={statusTone(d.status)}>{statusLabel(t, d.status)}</StatusChip>
               <span>{t('detail.access', { mode: authLabel(t, d.auth_mode) })}</span>
               {pipeline.data && (
                 <span>
@@ -144,7 +145,7 @@ export function DeploymentDetail() {
           canWrite && (
           <Button
             icon={Trash2}
-            className="text-danger-600 hover:!bg-danger-50 dark:text-danger-500 dark:hover:!bg-danger-500/10"
+            className="text-danger-700 hover:!bg-danger-50 dark:text-danger-500 dark:hover:!bg-danger-500/10"
             onClick={() => {
               if (
                 window.confirm(t('detail.deleteConfirm', { slug: d?.endpoint_slug }))
@@ -276,7 +277,7 @@ function Stat({
       <dd
         className={`mt-0.5 font-mono text-lg tabular-nums ${
           tone === 'danger'
-            ? 'text-danger-600 dark:text-danger-500'
+            ? 'text-danger-700 dark:text-danger-500'
             : 'text-ink-900 dark:text-ink-50'
         }`}
       >

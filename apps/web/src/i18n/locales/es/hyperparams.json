@@ -1,4 +1,15 @@
 {
+  "families": {
+    "Anomaly detection": "Detección de anomalías",
+    "Clustering": "Clustering",
+    "Forecasting": "Pronóstico",
+    "Linear models": "Modelos lineales",
+    "Naive Bayes": "Naive Bayes",
+    "Neighbors": "Vecinos",
+    "Neural networks": "Redes neuronales",
+    "Support vector machines": "Máquinas de vectores de soporte",
+    "Trees & ensembles": "Árboles y ensambles"
+  },
   "models": {
     "anomaly": {
       "abod": {
@@ -4072,6 +4083,128 @@
       }
     }
   },
+  "stepCards": {
+    "bag_of_words": {
+      "description": "Vectorización por conteo bruto de términos.",
+      "name": "Bolsa de palabras"
+    },
+    "binary_encoding": {
+      "description": "Codifica de forma ordinal y luego representa cada código en binario: menos columnas que One-Hot para alta cardinalidad.",
+      "name": "Codificación binaria"
+    },
+    "change_dtype": {
+      "description": "Convierte las columnas seleccionadas a un tipo de dato de destino.",
+      "name": "Cambiar tipo de dato"
+    },
+    "correlation_removal": {
+      "description": "Elimina una columna de cada par cuya correlación absoluta supera un umbral.",
+      "name": "Eliminación por correlación"
+    },
+    "cyclical_encoding": {
+      "description": "Codifica una columna entera periódica (p. ej. mes, hora) como pares seno/coseno.",
+      "name": "Variables cíclicas"
+    },
+    "date_extraction": {
+      "description": "Deriva columnas de año/mes/día/día de la semana/hora/trimestre a partir de una columna de fecha.",
+      "name": "Extracción de fechas"
+    },
+    "drop_columns": {
+      "description": "Elimina por completo las columnas seleccionadas.",
+      "name": "Eliminar columnas"
+    },
+    "feature_selection": {
+      "description": "Conserva las características cuya importancia (de un modelo ExtraTrees) supera la mediana.",
+      "name": "Selección de características"
+    },
+    "frequency_encoding": {
+      "description": "Sustituye cada categoría por su frecuencia relativa en los datos de entrenamiento.",
+      "name": "Codificación por frecuencia"
+    },
+    "imputation": {
+      "description": "Rellena los valores faltantes con la estrategia seleccionada.",
+      "name": "Imputación"
+    },
+    "label_encoding": {
+      "description": "Codifica cada columna como enteros de forma independiente. Computacionalmente idéntico a la codificación ordinal; se mantiene como entrada separada porque es habitual buscarlo con ese nombre para columnas de características (no del objetivo).",
+      "name": "Codificación de etiquetas"
+    },
+    "log_transform": {
+      "description": "Transformación log1p: requiere valores > -1.",
+      "name": "Transformación logarítmica"
+    },
+    "low_variance_removal": {
+      "description": "Elimina las columnas numéricas cuya varianza es igual o inferior a un umbral.",
+      "name": "Eliminación de baja varianza"
+    },
+    "maxabs_scaler": {
+      "description": "Escala por el valor absoluto máximo.",
+      "name": "Escalado por máximo absoluto"
+    },
+    "minmax_scaler": {
+      "description": "Escala al rango [0, 1].",
+      "name": "Escalado mín-máx"
+    },
+    "normalizer": {
+      "description": "Escala cada fila a norma unitaria.",
+      "name": "Normalizador"
+    },
+    "one_hot_encoding": {
+      "description": "Una columna por categoría; recomendado para baja cardinalidad.",
+      "name": "Codificación one-hot"
+    },
+    "ordinal_encoding": {
+      "description": "Codifica las categorías como enteros en el orden en que aparecen por primera vez.",
+      "name": "Codificación ordinal"
+    },
+    "outlier_treatment": {
+      "description": "Recorta los valores fuera del límite de 1,5*IQR.",
+      "name": "Tratamiento de valores atípicos"
+    },
+    "pca": {
+      "description": "Proyecta las columnas numéricas sobre componentes principales.",
+      "name": "PCA"
+    },
+    "power_transformer": {
+      "description": "Box-Cox (solo valores positivos) o Yeo-Johnson (admite negativos).",
+      "name": "Transformación de potencia"
+    },
+    "quantile_transformer": {
+      "description": "Asigna los valores a una distribución uniforme (o normal).",
+      "name": "Transformación por cuantiles"
+    },
+    "rename_columns": {
+      "description": "Renombra las columnas seleccionadas según una correspondencia antiguo->nuevo.",
+      "name": "Renombrar columnas"
+    },
+    "robust_scaler": {
+      "description": "Escala usando mediana/IQR: robusto frente a valores atípicos.",
+      "name": "Escalado robusto"
+    },
+    "sentence_embeddings": {
+      "description": "Vectores semánticos de un modelo sentence-transformer preentrenado, ejecutado en CPU. El modelo se descarga una vez, se guarda en caché y se fija a un commit exacto. Los servidores que predicen con él necesitan acceso al Hub o un PYCARET_TEXT_MODEL_CACHE ya cargado (uso sin conexión). Requiere el extra opcional 'text': pip install 'pycaret[text]'.",
+      "name": "Embeddings de oraciones"
+    },
+    "standard_scaler": {
+      "description": "Media cero, varianza unitaria.",
+      "name": "Escalado estándar"
+    },
+    "svd_text_features": {
+      "description": "Características de texto densas a partir de TF-IDF comprimido con TruncatedSVD (análisis semántico latente). Rápido y sin dependencias; captura la co-ocurrencia de palabras, no el significado. Para vectores semánticos usa Embeddings de oraciones.",
+      "name": "Características de texto SVD (LSA)"
+    },
+    "target_encoding": {
+      "description": "Sustituye cada categoría por una media suavizada del objetivo.",
+      "name": "Codificación por objetivo"
+    },
+    "tfidf": {
+      "description": "Vectorización por frecuencia de términos / frecuencia inversa de documentos.",
+      "name": "TF-IDF"
+    },
+    "winsorization": {
+      "description": "Recorta los valores por debajo/encima de los cuantiles inferior/superior indicados.",
+      "name": "Winsorización"
+    }
+  },
   "steps": {
     "change_dtype": {
       "dtype": {
@@ -4127,7 +4260,7 @@
         "description": "Escala cada vector a longitud unitaria (adecuado para coseno)."
       },
       "revision": {
-        "description": "Rama, tag o commit opcional del Hub. Si está vacío, usa la versión más reciente; en cualquier caso, el commit cargado al entrenar queda fijo para las predicciones."
+        "description": "Sha completo (40 caracteres) de un commit del Hub, opcional. Si está vacío, usa el commit fijado para este modelo; en cualquier caso, ese commit es el que se usa para las predicciones."
       }
     },
     "svd_text_features": {

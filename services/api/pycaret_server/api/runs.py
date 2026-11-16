@@ -39,6 +39,7 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.api.schemas import EventResponse, RunCreate, RunResponse
 from pycaret_server.auth import CurrentUser
+from pycaret_server.auth.deps import token_is_current
 from pycaret_server.auth.tokens import decode_token
 from pycaret_server.db import (
     DataSource,
@@ -1842,7 +1843,12 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
     session = get_session()
     try:
         user = session.get(User, payload.sub)
-        if user is None or not user.is_active:
+        if (
+            user is None
+            or not user.is_active
+            or payload.typ != "access"
+            or not token_is_current(user, payload)
+        ):
             await websocket.close(code=4401)
             return
         try:

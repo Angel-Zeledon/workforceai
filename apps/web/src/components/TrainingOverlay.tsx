@@ -102,7 +102,7 @@ export function TrainingOverlay({
                   : t('trainingOverlay.unfinished'))}
             </p>
             {p.firstTrialError && (
-              <p className="line-clamp-3 break-words text-left text-xs text-ink-500">
+              <p className="line-clamp-3 break-words text-left text-xs text-ink-500 dark:text-ink-400">
                 {p.firstTrialError}
               </p>
             )}
@@ -130,7 +130,7 @@ export function TrainingOverlay({
                 </>
               )}
             </p>
-            <p className="mt-1 text-xs text-ink-500">
+            <p className="mt-1 text-xs text-ink-500 dark:text-ink-400">
               {eta
                 ? t(eta.key, { n: formatInteger(eta.n) })
                 : t('trainingOverlay.estimating')}

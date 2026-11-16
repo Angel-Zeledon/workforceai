@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { deploymentsApi } from '@/api/endpoints';
 import { formatDateTime, formatFixed } from '@/i18n/format';
+import { StatusChip } from '@/components/deploy/StatusChip';
 
 export interface PredictionLogsCardProps {
   deploymentId: string;
@@ -41,6 +42,7 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
         <h2 className="h-section">{t('logs.title')}</h2>
         <div className="flex items-center gap-2">
           <select
+            aria-label={t('logs.statusFilterAria')}
             className="input py-1 text-xs w-auto"
             value={statusFilter}
             onChange={(e) =>
@@ -64,64 +66,66 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
       ) : error ? (
-        <div className="card text-sm text-danger-600">
+        <div className="card text-sm text-danger-700 dark:text-danger-400">
           {t('logs.loadError')}
         </div>
       ) : !data || data.items.length === 0 ? (
         <p className="text-sm text-ink-500">{t('logs.empty')}</p>
       ) : (
         <div className="card overflow-hidden p-0">
-          <table className="w-full text-sm">
-            <thead className="bg-white text-ink-500 dark:bg-ink-900">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">{t('logs.colWhen')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('logs.colRows')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('logs.colLatency')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('logs.colRequestId')}</th>
-                <th className="px-4 py-2 text-left font-medium">{t('logs.colError')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((log) => (
-                <tr
-                  key={log.id}
-                  className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                >
-                  <td className="px-4 py-2 text-xs text-ink-700 dark:text-ink-300 whitespace-nowrap">
-                    {formatDateTime(log.created_at)}
-                  </td>
-                  <td className="px-4 py-2">
-                    {log.status === 'ok' ? (
-                      <span className="pill-success">{t('logs.ok')}</span>
-                    ) : (
-                      <span className="pill-danger">{t('logs.error')}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
-                    {log.n_rows}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
-                    {log.latency_ms != null
-                      ? t('logs.latency', { value: formatFixed(log.latency_ms, 1) })
-                      : '—'}
-                  </td>
-                  <td
-                    className="px-4 py-2 font-mono text-xs text-ink-500 max-w-[12rem] truncate"
-                    title={log.request_id}
-                  >
-                    {log.request_id.slice(0, 8)}…
-                  </td>
-                  <td
-                    className="px-4 py-2 text-xs text-danger-600 max-w-[20rem] truncate"
-                    title={log.error ?? ''}
-                  >
-                    {log.error ?? ''}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-white text-ink-500 dark:bg-ink-900">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">{t('logs.colWhen')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('logs.colRows')}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t('logs.colLatency')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('logs.colRequestId')}</th>
+                  <th className="px-4 py-2 text-left font-medium">{t('logs.colError')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.items.map((log) => (
+                  <tr
+                    key={log.id}
+                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                  >
+                    <td className="px-4 py-2 text-xs text-ink-700 dark:text-ink-300 whitespace-nowrap">
+                      {formatDateTime(log.created_at)}
+                    </td>
+                    <td className="px-4 py-2">
+                      {log.status === 'ok' ? (
+                        <StatusChip tone="success">{t('logs.ok')}</StatusChip>
+                      ) : (
+                        <StatusChip tone="danger">{t('logs.error')}</StatusChip>
+                      )}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
+                      {log.n_rows}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums text-ink-700 dark:text-ink-300">
+                      {log.latency_ms != null
+                        ? t('logs.latency', { value: formatFixed(log.latency_ms, 1) })
+                        : '—'}
+                    </td>
+                    <td
+                      className="px-4 py-2 font-mono text-xs text-ink-500 max-w-[12rem] truncate"
+                      title={log.request_id}
+                    >
+                      {log.request_id.slice(0, 8)}…
+                    </td>
+                    <td
+                      className="px-4 py-2 text-xs text-danger-700 dark:text-danger-400 max-w-[20rem] truncate"
+                      title={log.error ?? ''}
+                    >
+                      {log.error ?? ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       <p className="text-xs text-ink-500 mt-2">

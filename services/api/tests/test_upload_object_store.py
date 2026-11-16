@@ -131,12 +131,14 @@ def test_profile_endpoint_reads_the_uri(client: TestClient) -> None:
 def test_legacy_bare_absolute_paths_still_resolve(client: TestClient, tmp_path) -> None:
     """Existing DB rows hold bare absolute paths — they must keep working.
 
-    Also covers ``api/sample_data.py``, which still registers the bundled
-    sample CSVs by their in-image path rather than uploading them.
+    Pre-Phase-2 uploads landed under ``artifact_dir/data-sources/`` (the
+    only place a bare path is still honoured, with the samples tree; see
+    ``test_security_datasources.py`` for everything that is refused).
     """
     from pycaret_server.datasources.uploads import read_upload_bytes
 
-    legacy = tmp_path / "legacy.csv"
+    legacy = tmp_path / "artifacts" / "data-sources" / "legacy.csv"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_CSV)
     assert read_upload_bytes({"path": str(legacy)}) == _CSV
 
@@ -345,7 +347,9 @@ def test_legacy_bare_path_under_the_artifact_root_is_still_deleted(
     """
     from pycaret_server.datasources.uploads import delete_upload
 
-    legacy = tmp_path / "artifacts" / "data-sources" / "legacy.csv"
+    # Legacy uploads were named ``<uuid>.<ext>`` too; only such names are
+    # ever deleted (DC-5).
+    legacy = tmp_path / "artifacts" / "data-sources" / "0b9e7c2a-4f1d-4c8e-9a3b-5d6e7f8a9b0c.csv"
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_CSV)
 
@@ -378,5 +382,5 @@ def test_bare_absolute_path_is_dead_under_s3_without_a_local_file(s3_store) -> N
     from pycaret_server.datasources.base import DatasourceDriverError
     from pycaret_server.datasources.uploads import read_upload_bytes
 
-    with pytest.raises(DatasourceDriverError, match="could not read upload"):
+    with pytest.raises(DatasourceDriverError, match="could not read the uploaded file"):
         read_upload_bytes({"path": "/var/lib/pycaret/artifacts/data-sources/gone.csv"})

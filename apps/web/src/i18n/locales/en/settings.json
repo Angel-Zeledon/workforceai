@@ -15,6 +15,14 @@
     "browseTables": "Browse tables",
     "browseHint": "Browse tables and register as a DataSource",
     "testFirstHint": "Test the connection first",
+    "testError": {
+      "auth_failed": "Authentication failed. Check the user name and the password or key.",
+      "host_unreachable": "Could not reach the database server. Check the host and port, and that this server is allowed to connect to it.",
+      "timeout": "The connection timed out. Check the host and port, and any firewall between this server and the database.",
+      "database_not_found": "The database was not found. Check the database name.",
+      "permission_denied": "Signed in, but this user is not allowed to use the database.",
+      "unknown": "Could not connect. See the server log for details."
+    },
     "browse": {
       "title": "Browse tables · {{name}}",
       "listing": "Listing tables…",
@@ -130,6 +138,7 @@
     "keyHidden": "API key hidden — use <strong>Rotate key</strong> above to replace.",
     "baseUrlLabel": "Base URL (optional)",
     "baseUrlPlaceholder": "https://api.openai.com/v1   (Azure / Ollama / proxies)",
+    "baseUrlHint": "Changing the base URL needs the API key again (use <strong>Rotate key</strong>). Only public https addresses work unless the server operator sets <code>PYCARET_ALLOW_PRIVATE_EGRESS</code> (for example for a local Ollama).",
     "enabled": "Enabled",
     "saveChanges": "Save changes",
     "providers": {
@@ -211,7 +220,12 @@
       "membersUnlimited": "Unlimited members",
       "gpu": "GPU training",
       "cpuOnly": "CPU training only"
-    }
+    },
+    "nearLimit": "Near limit",
+    "atLimit": "At limit",
+    "meterValue": "{{current}} of {{max}}",
+    "meterValueNear": "{{current}} of {{max}}, near limit",
+    "meterValueAt": "{{current}} of {{max}}, at limit"
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"

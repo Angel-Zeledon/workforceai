@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
@@ -135,6 +136,24 @@ export function Connections() {
   );
 }
 
+const TEST_ERROR_CODES = new Set([
+  'auth_failed',
+  'host_unreachable',
+  'timeout',
+  'database_not_found',
+  'permission_denied',
+  'unknown',
+]);
+
+/** A classified test failure in the reader's language; other server text as sent. */
+function testErrorText(t: TFunction<'settings'>, connection: Connection): string {
+  const code = connection.last_test_error_code;
+  if (code && TEST_ERROR_CODES.has(code)) {
+    return t(`connections.testError.${code}` as 'connections.testError.unknown');
+  }
+  return connection.last_test_error ?? '';
+}
+
 function ConnectionRow({
   connection,
   maturity,
@@ -174,8 +193,8 @@ function ConnectionRow({
             .join(' · ') || t('connections.noConfig')}
         </p>
         {connection.last_test_error && (
-          <p className="text-xs text-danger-600 mt-1">
-            {connection.last_test_error}
+          <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">
+            {testErrorText(t, connection)}
           </p>
         )}
         {connection.last_tested_at && (
@@ -209,7 +228,7 @@ function ConnectionRow({
         {onDelete && (
           <button
             type="button"
-            className="text-xs text-danger-600 hover:underline"
+            className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
             onClick={onDelete}
           >
             {t('actions.delete', { ns: 'common' })}
@@ -272,7 +291,7 @@ function BrowseTablesDialog({
           <div className="text-sm text-ink-500">{t('connections.browse.listing')}</div>
         )}
         {tables.error && (
-          <div className="text-sm text-danger-600">
+          <div className="text-sm text-danger-700 dark:text-danger-400">
             {errorMessage(tables.error)}
           </div>
         )}
@@ -480,7 +499,7 @@ function NewConnectionDialog({
           onNewPasswordChange={setNewPassword}
         />
         {save.error && (
-          <p className="text-xs text-danger-600">{errorMessage(save.error)}</p>
+          <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>

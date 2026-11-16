@@ -132,13 +132,14 @@
     "commentPlaceholder": "Comment (optional)…",
     "approve": "Approve",
     "reject": "Reject",
-    "execute": "Execute action"
+    "execute": "Execute action",
+    "commentAria": "Review comment"
   },
   "lineage": {
     "title": "Lineage",
     "subtitleAll": "Every edge across this workspace. Click a node to focus.",
     "subtitleFocus": "Subgraph around {{node}}… (depth 2)",
-    "clearFocus": "← clear focus",
+    "clearFocus": "clear focus",
     "emptyTitle": "No edges yet",
     "emptyBody": "Lineage edges are written as Trials are run, models promoted, and deployments created.",
     "graphAria": "lineage graph",

@@ -16,6 +16,7 @@ import { errorMessage } from '@/api/client';
 import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
+import { StatusChip } from '@/components/deploy/StatusChip';
 import { deploymentsApi, monitoringApi } from '@/api/endpoints';
 import type { AlertComparator, AlertDestination, AlertRule } from '@/api/types';
 import { Button } from '@/components/ui/Button';
@@ -24,7 +25,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Switch } from '@/components/ui/Switch';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { formatDateTime } from '@/i18n/format';
+import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 const COMPARATORS: AlertComparator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
@@ -247,10 +248,9 @@ function RuleRow({
             {rule.name}
           </span>
           {rule.last_status === 'fired' && (
-            <span className="pill-danger gap-1">
-              <BellRing className="h-3 w-3" aria-hidden />
+            <StatusChip tone="danger" icon={BellRing}>
               {t('rules.fired')}
-            </span>
+            </StatusChip>
           )}
           {!rule.enabled && <span className="pill-neutral">{t('rules.off')}</span>}
         </div>
@@ -268,7 +268,7 @@ function RuleRow({
           </p>
         )}
         {rule.last_error && (
-          <p className="mt-0.5 break-words text-[12px] text-danger-600 dark:text-danger-500">
+          <p className="mt-0.5 break-words text-[12px] text-danger-700 dark:text-danger-500">
             {rule.last_error}
           </p>
         )}
@@ -338,6 +338,19 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
     };
   }, [series.data, label]);
 
+  // Text alternative for the chart (WCAG 1.1.1): metric, point count, range, latest value.
+  const summary = useMemo(() => {
+    const values = (series.data?.points ?? []).map((p) => p.value);
+    if (values.length === 0) return '';
+    return t('rules.chartSummary', {
+      metric: label,
+      count: values.length,
+      min: formatDecimal(Math.min(...values), 2),
+      max: formatDecimal(Math.max(...values), 2),
+      last: formatDecimal(values[values.length - 1], 2),
+    });
+  }, [series.data, label, t]);
+
   return (
     <div className="mt-3 space-y-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('rules.metricGroupAria')}>
@@ -362,7 +375,12 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
       ) : series.error ? (
         <p className="error">{errorMessage(series.error)}</p>
       ) : figure ? (
-        <PlotlyFigure figure={figure} hideToolbar />
+        <figure className="m-0">
+          <PlotlyFigure figure={figure} hideToolbar />
+          <figcaption className="sr-only">
+            {summary}
+          </figcaption>
+        </figure>
       ) : (
         <p className="py-6 text-center text-[13px] text-ink-500">
           {t('rules.noData', { metric: label.toLowerCase() })}

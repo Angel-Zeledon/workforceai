@@ -9,6 +9,7 @@
  * nothing hardcoded about parameter names — is identical on purpose.
  */
 
+import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StepParameterCard } from '@/api/types';
@@ -24,6 +25,8 @@ export interface StepParamInputProps {
   /** Metric ids available for the pipeline's task — drives `metric_id`. */
   metricIds?: string[];
   disabled?: boolean;
+  /** Id for the main control, so a parent `<label htmlFor>` can name it. */
+  id?: string;
 }
 
 export function StepParamInput({
@@ -34,9 +37,11 @@ export function StepParamInput({
   modelIds,
   metricIds,
   disabled,
+  id: idProp,
 }: StepParamInputProps) {
   const { t } = useTranslation('studio');
-  const id = useId();
+  const autoId = useId();
+  const id = idProp ?? autoId;
 
   switch (param.kind) {
     case 'bool': {
@@ -149,7 +154,7 @@ export function StepParamInput({
     case 'columns': {
       const selected = Array.isArray(value) ? (value as string[]) : [];
       if (!columns || columns.length === 0) {
-        return <p className="text-xs text-ink-500 italic">{t('paramInput.noColumns')}</p>;
+        return <p className="text-xs text-ink-500 dark:text-ink-400 italic">{t('paramInput.noColumns')}</p>;
       }
       return (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5 max-h-40 overflow-y-auto">
@@ -225,6 +230,7 @@ export function StepParamInput({
     case 'list': {
       return (
         <ListParamEditor
+          id={id}
           value={Array.isArray(value) ? (value as unknown[]) : []}
           onChange={onChange}
           disabled={disabled}
@@ -254,10 +260,12 @@ export function StepParamInput({
 // ─── list kind: free-form tag editor ──────────────────────────────
 
 function ListParamEditor({
+  id,
   value,
   onChange,
   disabled,
 }: {
+  id: string;
   value: unknown[];
   onChange: (v: unknown[]) => void;
   disabled?: boolean;
@@ -276,6 +284,7 @@ function ListParamEditor({
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
         <input
+          id={id}
           type="text"
           className="input text-sm"
           value={draft}
@@ -311,9 +320,9 @@ function ListParamEditor({
                 aria-label={t('paramInput.removeValue', { value: String(v) })}
                 disabled={disabled}
                 onClick={() => onChange(value.filter((_, idx) => idx !== i))}
-                className="text-ink-400 hover:text-danger-500"
+                className="text-ink-500 dark:text-ink-400 hover:text-danger-500"
               >
-                ×
+                <X className="h-3 w-3" aria-hidden />
               </button>
             </span>
           ))}

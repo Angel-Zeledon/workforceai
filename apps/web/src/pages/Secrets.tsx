@@ -86,12 +86,13 @@ export function Secrets() {
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('secrets.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('secrets.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">{t('secrets.emptyBody')}</p>
         </div>
       )}
       {list.data && list.data.length > 0 && (
         <div className="card overflow-hidden p-0">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
               <tr>
@@ -122,7 +123,7 @@ export function Secrets() {
                     {canWrite && (
                       <button
                         type="button"
-                        className="text-xs text-danger-600 hover:underline"
+                        className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
                         onClick={() => {
                           if (confirm(t('secrets.deleteConfirm', { name: s.name }))) {
                             remove.mutate(s.id);
@@ -137,6 +138,7 @@ export function Secrets() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
@@ -208,7 +210,7 @@ export function Secrets() {
             </button>
           </div>
           {create.error && (
-            <p className="text-xs text-danger-600">
+            <p className="text-xs text-danger-700 dark:text-danger-400">
               {(create.error as Error).message}
             </p>
           )}

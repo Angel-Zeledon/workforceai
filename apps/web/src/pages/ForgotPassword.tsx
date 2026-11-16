@@ -26,7 +26,7 @@ export function ForgotPassword() {
           <p className="mt-2 text-sm muted">{t('forgot.disabledBody')}</p>
         </header>
         <p className="text-center text-sm muted">
-          <Link to="/login" className="text-accent-600 hover:underline">
+          <Link to="/login" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
             {t('backToSignIn')}
           </Link>
         </p>
@@ -67,7 +67,7 @@ export function ForgotPassword() {
               required
             />
           </div>
-          {send.error && <p className="error">{errorMessage(send.error)}</p>}
+          {send.error && <p role="alert" className="error">{errorMessage(send.error)}</p>}
           <button
             type="submit"
             className="btn-accent w-full"
@@ -78,7 +78,7 @@ export function ForgotPassword() {
         </form>
       )}
       <p className="mt-5 text-center text-sm muted">
-        <Link to="/login" className="text-accent-600 hover:underline">
+        <Link to="/login" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
           {t('backToSignIn')}
         </Link>
       </p>

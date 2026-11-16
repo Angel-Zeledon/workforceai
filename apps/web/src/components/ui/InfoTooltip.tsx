@@ -135,7 +135,7 @@ export function InfoTooltip({ label, children, className = '' }: InfoTooltipProp
           else if (open) hide();
           else show();
         }}
-        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-500 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:text-ink-400 dark:hover:text-ink-100 ${className}`}
+        className={`relative inline-flex before:absolute before:-inset-1 before:content-[''] h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-500 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:text-ink-400 dark:hover:text-ink-100 ${className}`}
       >
         <CircleHelp size={14} aria-hidden />
       </button>

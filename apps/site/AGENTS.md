@@ -1,7 +1,7 @@
 # `apps/site` — agent maintenance guide
 
 This file tells AI agents (Claude, Cursor, Copilot, …) how to maintain
-the public PyCaret site. Every artifact on `pycaret.org` is generated
+the public PyCaret site. Every artifact on `mlflow.es` is generated
 from this directory or auto-imported from elsewhere in the monorepo —
 so an agent with read/write access to the repo can keep the site
 current without human intervention.
@@ -94,7 +94,7 @@ the next CI build picks it up.
 cd apps/site
 npm install
 npm run sync          # generate api-tree.json + import release notes
-npm run dev           # http://localhost:3001
+npm run dev           # http://localhost:3021
 ```
 
 ## Build

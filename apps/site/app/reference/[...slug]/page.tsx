@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: qualname,
     description: `API reference for ${qualname}.`,
+    alternates: { canonical: `/reference/${slug.join('/')}/` },
   };
 }
 

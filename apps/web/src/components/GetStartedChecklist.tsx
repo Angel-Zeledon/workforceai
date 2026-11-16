@@ -150,7 +150,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
                   s.done
                     ? 'border-accent-600 bg-accent-600 text-white'
-                    : 'border-ink-300 text-ink-400 dark:border-ink-600'
+                    : 'border-ink-500 text-ink-500 dark:border-ink-500 dark:text-ink-400'
                 }`}
               >
                 {s.done ? (
@@ -162,7 +162,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
               <span className="min-w-0 flex-1">
                 <span
                   className={`block text-sm font-medium ${
-                    s.done ? 'text-ink-500 line-through' : 'text-ink-900 dark:text-ink-50'
+                    s.done ? 'text-ink-500 dark:text-ink-400 line-through' : 'text-ink-900 dark:text-ink-50'
                   }`}
                 >
                   {s.title}

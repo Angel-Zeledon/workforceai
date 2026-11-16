@@ -294,6 +294,12 @@ export interface Connection {
   last_tested_at: string | null;
   last_test_status: string | null;
   last_test_error: string | null;
+  /**
+   * Reason code of a classified test failure (auth_failed, host_unreachable,
+   * timeout, database_not_found, permission_denied, unknown); null for other
+   * server text such as an invalid-name message, which is shown as sent.
+   */
+  last_test_error_code?: string | null;
   created_at: string | null;
   created_by: string;
 }

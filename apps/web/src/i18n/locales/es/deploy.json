@@ -133,7 +133,8 @@
     "ok": "ok",
     "error": "error",
     "latency": "{{value}} ms",
-    "footer": "Se muestran las últimas {{n}}. Se actualiza cada 5 s."
+    "footer": "Se muestran las últimas {{n}}. Se actualiza cada 5 s.",
+    "statusFilterAria": "Filtrar por estado"
   },
   "batchPredict": {
     "title": "Predicción por lotes",
@@ -210,7 +211,9 @@
       "predictFailed": "El modelo no pudo predecir con este archivo. Suele pasar cuando una columna tiene un tipo de valor equivocado (por ejemplo, texto donde se espera un número).",
       "modelGone": "El modelo de este despliegue ya no está disponible.",
       "generic": "La predicción por lotes falló."
-    }
+    },
+    "stepDone": "(completado)",
+    "stepFailed": "(falló)"
   },
   "copyField": {
     "copyAria": "Copiar {{label}}",
