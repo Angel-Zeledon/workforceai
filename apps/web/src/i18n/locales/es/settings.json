@@ -138,6 +138,7 @@
     "keyHidden": "Clave de API oculta: usa <strong>Rotar clave</strong> arriba para reemplazarla.",
     "baseUrlLabel": "URL base (opcional)",
     "baseUrlPlaceholder": "https://api.openai.com/v1   (Azure / Ollama / proxies)",
+    "baseUrlHint": "Cambiar la URL base exige volver a introducir la clave de API (usa <strong>Rotar clave</strong>). Solo funcionan direcciones públicas con https, salvo que el operador del servidor active <code>PYCARET_ALLOW_PRIVATE_EGRESS</code> (por ejemplo, para un Ollama local).",
     "enabled": "Activado",
     "saveChanges": "Guardar cambios",
     "providers": {

@@ -12,6 +12,7 @@
  * footprint small.
  */
 
+import { ArrowLeft } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -183,6 +184,7 @@ export function Lineage() {
           className="btn-secondary text-xs"
           onClick={() => setFocusNode(null)}
         >
+          <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           {t('lineage.clearFocus')}
         </button>
       )}
@@ -193,7 +195,7 @@ export function Lineage() {
 
       {graph.data && (graph.data.edges?.length ?? 0) === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('lineage.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('lineage.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">
             {t('lineage.emptyBody')}
           </p>

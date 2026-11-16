@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,7 +20,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { errorMessage } from '@/api/client';
 import { deploymentsApi, driftApi } from '@/api/endpoints';
 import type { DriftKind, DriftReportRead } from '@/api/types';
 import { StatusChip, type ChipTone } from '@/components/deploy/StatusChip';
@@ -106,11 +105,29 @@ export function DriftDashboard() {
     enabled: !!wsId,
   });
 
-  const reports = useQuery({
-    queryKey: ['drift-reports', wsId],
-    queryFn: () => driftApi.list(wsId),
-    enabled: !!wsId,
+  // The API lists drift reports per deployment (there is no workspace-wide
+  // endpoint), so fetch one list for each deployment of the workspace.
+  const deploymentIds = useMemo(() => (deployments.data ?? []).map((d) => d.id), [deployments.data]);
+  const reportQueries = useQueries({
+    queries: deploymentIds.map((id) => ({
+      queryKey: ['drift-reports', id],
+      queryFn: () => driftApi.list(id),
+    })),
   });
+  const reportsData = useMemo(
+    () =>
+      reportQueries
+        .flatMap((q) => q.data ?? [])
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    // `reportQueries` is a new array on every render; its data identities are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reportQueries.map((q) => q.data)],
+  );
+  const reports = {
+    data: reportsData,
+    isLoading: deployments.isLoading || reportQueries.some((q) => q.isLoading),
+    error: deployments.error ?? reportQueries.find((q) => q.error)?.error ?? null,
+  };
 
   const deploymentName = useMemo(() => {
     const map: Record<string, string> = {};
@@ -234,7 +251,7 @@ export function DriftDashboard() {
         {reports.isLoading ? (
           <p className="text-[13px] text-ink-500">{t('states.loading', { ns: 'common' })}</p>
         ) : reports.error ? (
-          <p className="error">{errorMessage(reports.error)}</p>
+          <p className="error">{t('dashboard.loadError')}</p>
         ) : filtered.length === 0 ? (
           <p className="px-3 py-6 text-center text-[13px] text-ink-500">
             {(reports.data ?? []).length === 0

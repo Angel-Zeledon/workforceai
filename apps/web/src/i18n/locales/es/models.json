@@ -63,6 +63,7 @@
     "submitting": "Desplegando…"
   },
   "modelLibrary": {
+    "taskAria": "Tarea",
     "notice": "<strong>v1: solo informativo.</strong> Los interruptores de abajo se guardan en el catálogo, pero el motor <strong>todavía no</strong> los consulta: un algoritmo desactivado se seguirá entrenando con <code>compare_models</code>. El motor los aplicará en V2.",
     "title": "Biblioteca de modelos",
     "subtitle": "Catálogo de tipos de algoritmo por tarea para este espacio de trabajo. Se carga la primera vez desde <code>list_models</code> del motor.",

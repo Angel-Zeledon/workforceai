@@ -684,7 +684,12 @@ def guarded_engine(url: Any, dialect: str) -> Any:
     from sqlalchemy import create_engine
     from sqlalchemy.pool import NullPool
 
-    return create_engine(url, connect_args=connect_args(dialect), poolclass=NullPool)
+    from pycaret_server.security.egress import guard_sql_engine
+
+    # The host is egress-checked on every connect (DC-3).
+    return guard_sql_engine(
+        create_engine(url, connect_args=connect_args(dialect), poolclass=NullPool)
+    )
 
 
 def session_guard_statements(dialect: str) -> list[str]:

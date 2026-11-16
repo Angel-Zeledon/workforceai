@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: entry.frontmatter.title,
     description: entry.frontmatter.description,
+    alternates: { canonical: `/docs/${(resolved.slug ?? []).join('/')}${resolved.slug?.length ? '/' : ''}` },
   };
 }
 

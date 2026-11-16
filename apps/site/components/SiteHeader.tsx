@@ -7,7 +7,8 @@
  */
 import Image from 'next/image';
 import Link from 'next/link';
-import { Github } from 'lucide-react';
+import { ArrowRight, Github } from 'lucide-react';
+import { LOGIN_URL } from '@/lib/app-url';
 
 const NAV = [
   { href: '/docs/getting-started/installation', label: 'Docs' },
@@ -58,12 +59,13 @@ export function SiteHeader() {
             <Github className="h-3.5 w-3.5" aria-hidden />
             <span>GitHub</span>
           </Link>
-          <Link
-            href="/docs/getting-started/installation"
-            className="hidden rounded-md bg-ink-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-ink-800 sm:inline-flex"
+          <a
+            href={LOGIN_URL}
+            className="hidden items-center gap-1.5 rounded-md bg-ink-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-ink-800 sm:inline-flex"
           >
-            Get started →
-          </Link>
+            Get started
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
         </div>
       </div>
     </header>

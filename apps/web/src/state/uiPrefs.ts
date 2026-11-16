@@ -75,3 +75,25 @@ export function applyEffectiveTheme(theme: Theme): void {
   const effective = resolveTheme(theme);
   document.documentElement.classList.toggle('dark', effective === 'dark');
 }
+
+/**
+ * Boot-time theme wiring: apply the persisted preference now (the store has
+ * already hydrated from localStorage), re-apply when the user changes it, and
+ * follow the OS while it is 'system'. Returns an unsubscribe function.
+ */
+export function initTheme(): () => void {
+  applyEffectiveTheme(useUIPrefs.getState().theme);
+  const unsubscribe = useUIPrefs.subscribe((state, prev) => {
+    if (state.theme !== prev.theme) applyEffectiveTheme(state.theme);
+  });
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return unsubscribe;
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const onOsChange = () => {
+    if (useUIPrefs.getState().theme === 'system') applyEffectiveTheme('system');
+  };
+  media.addEventListener('change', onOsChange);
+  return () => {
+    unsubscribe();
+    media.removeEventListener('change', onOsChange);
+  };
+}

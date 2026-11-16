@@ -15,6 +15,9 @@ spec:
   tls:
     - hosts:
         - {{ default .Values.global.domain .Values.ingress.hostname }}
+        {{- if and .Values.site.enabled .Values.global.siteDomain }}
+        - {{ .Values.global.siteDomain }}
+        {{- end }}
       secretName: {{ .Values.ingress.tls.secretName }}
   {{- end }}
   rules:
@@ -35,4 +38,16 @@ spec:
                 name: {{ include "pycaret.web.name" . }}
                 port:
                   number: {{ .Values.web.service.port }}
+{{- if and .Values.site.enabled .Values.global.siteDomain }}
+    - host: {{ .Values.global.siteDomain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "pycaret.site.name" . }}
+                port:
+                  number: {{ .Values.site.service.port }}
+{{- end }}
 {{- end }}

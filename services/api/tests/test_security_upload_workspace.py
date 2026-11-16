@@ -387,7 +387,7 @@ def test_upload_layout_migration_is_the_single_head() -> None:
     script = ScriptDirectory.from_config(cfg)
     (head,) = script.get_heads()
     rev = script.get_revision(head)
-    assert rev.down_revision == "c4e7a2d9b1f3"
+    assert rev.down_revision == "a3522c874369"
     assert "upload" in (rev.doc or "").lower()
 
 
@@ -399,7 +399,7 @@ def test_upload_layout_migration_runs_and_reports(tmp_path: Path, caplog, monkey
 
     url = f"sqlite:///{tmp_path / 'mig.db'}"
     monkeypatch.setenv("ALEMBIC_URL", url)  # env.py prefers it over the settings URL
-    _run_alembic("upgrade", "c4e7a2d9b1f3", url=url)
+    _run_alembic("upgrade", "a3522c874369", url=url)
     eng = sa.create_engine(url)
     now = datetime.now(UTC)
     with eng.begin() as conn:

@@ -401,7 +401,7 @@ describe('no raw literals', () => {
       wrapper: wrap(),
     });
     await user.click(await screen.findByRole('button', { name: pseudo('Overview') }));
-    await screen.findByText(pseudo('✓ Nothing flagged.'));
+    await screen.findByText(pseudo('Nothing flagged.'));
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 

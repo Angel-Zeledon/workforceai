@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 
-import { APP_URL } from '@/lib/app-url';
+import { LOGIN_URL } from '@/lib/app-url';
 
 export function FinalCta() {
   return (
@@ -13,7 +13,7 @@ export function FinalCta() {
           Open source and self-hosted. Your data stays on your servers.
         </p>
         <a
-          href={`${APP_URL}/signup`}
+          href={`${LOGIN_URL}`}
           className="mt-8 inline-flex items-center gap-2 rounded-[9px] bg-white px-5 py-3 text-sm font-medium text-accent-700 shadow-sm transition-colors hover:bg-accent-50"
         >
           Get started

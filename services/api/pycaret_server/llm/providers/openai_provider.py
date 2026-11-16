@@ -37,7 +37,19 @@ class OpenAILLMProvider:
             raise RuntimeError(
                 "openai SDK not installed. `pip install pycaret-server[llm-openai]`."
             ) from exc
-        kwargs: dict[str, Any] = {"api_key": self._api_key}
+        import httpx
+
+        from pycaret_server.security.egress import guarded_http_client
+
+        # Egress-guarded transport: a custom ``base_url`` cannot reach private,
+        # loopback or metadata addresses, even through DNS rebinding (LL-2).
+        # No redirects: httpx would carry the key header to another host.
+        kwargs: dict[str, Any] = {
+            "api_key": self._api_key,
+            "http_client": guarded_http_client(
+                timeout=httpx.Timeout(600.0, connect=10.0), follow_redirects=False
+            ),
+        }
         if self._base_url:
             kwargs["base_url"] = self._base_url
         return OpenAI(**kwargs)
@@ -52,6 +64,20 @@ class OpenAILLMProvider:
         temperature: float = 0.2,
     ) -> dict:
         client = self._client()
+        try:
+            return self._complete(client, system, user, output_schema, max_tokens, temperature)
+        finally:
+            client.close()
+
+    def _complete(
+        self,
+        client: Any,
+        system: str,
+        user: str,
+        output_schema: dict,
+        max_tokens: int,
+        temperature: float,
+    ) -> dict:
         # Wrap the schema in OpenAI's json_schema envelope.
         response_format = {
             "type": "json_schema",

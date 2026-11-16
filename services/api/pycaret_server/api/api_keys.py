@@ -6,8 +6,11 @@ Routes under ``/api/v1/auth/api-keys``:
   GET    /auth/api-keys         list this user's active keys (no plaintext)
   DELETE /auth/api-keys/{id}    revoke a key
 
-Keys are scoped to the issuing user + optionally to a workspace. Revocation
-sets ``revoked_at`` (soft delete — audit trail preserved).
+Keys belong to the issuing user. ``scopes`` is ``None`` (full rights),
+``["read"]`` (GET / HEAD / OPTIONS only) or includes ``"write"``; it is
+enforced in ``auth.deps`` (AU-4). Workspace-bound keys are refused until
+binding is enforced. Revocation sets ``revoked_at`` (soft delete — audit
+trail preserved).
 
 Current auth stack (JWT) remains the primary credential. API keys are the
 fallback for CI pipelines + scripts that can't do the login/refresh dance.
@@ -23,11 +26,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
+from pycaret_server.auth.deps import API_KEY_SCOPES
 from pycaret_server.db import ApiKey, get_db
 
 router = APIRouter(tags=["auth"])
@@ -45,6 +49,25 @@ class ApiKeyCreate(BaseModel):
         default=None, ge=1, le=3650, description="Optional expiry; None = never"
     )
     scopes: list[str] | None = None
+
+    @field_validator("workspace_id")
+    @classmethod
+    def _no_workspace_binding(cls, v: str | None) -> str | None:
+        # Stored but never enforced before AU-4, so a "workspace key" carried
+        # the user's full rights. Refuse it until binding is enforced.
+        if v is not None:
+            raise ValueError("workspace-bound API keys are not supported yet")
+        return v
+
+    @field_validator("scopes")
+    @classmethod
+    def _known_scopes(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        unknown = sorted(set(v) - API_KEY_SCOPES)
+        if unknown:
+            raise ValueError(f"unknown scope(s) {unknown}; allowed: {sorted(API_KEY_SCOPES)}")
+        return sorted(set(v)) or None
 
 
 class ApiKeyRead(BaseModel):

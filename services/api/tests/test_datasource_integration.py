@@ -18,6 +18,18 @@ from pycaret_server.datasources import get_driver
 
 pytestmark = pytest.mark.integration
 
+
+@pytest.fixture(autouse=True)
+def _allow_private_egress(monkeypatch):
+    """The services run on loopback: open the egress guard's self-hosted switch."""
+    from pycaret_server.config import get_settings
+
+    monkeypatch.setenv("PYCARET_ALLOW_PRIVATE_EGRESS", "true")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 PASSWORD = "pycaret"
 
 

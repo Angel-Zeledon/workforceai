@@ -82,3 +82,7 @@ Thumbs.db
 .claude
 .superpowers
 .pre-commit-config.yaml
+
+# ── Site build output (apps/site is rebuilt inside Dockerfile.site)
+apps/site/.next
+apps/site/out

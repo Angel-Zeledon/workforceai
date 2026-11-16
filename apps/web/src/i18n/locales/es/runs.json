@@ -521,7 +521,7 @@
     "withdrawing": "Retirando…",
     "withdraw": "Retirar",
     "alreadyPromotedHint": "Ya está promovido: abre la página del pipeline o usa Retirar",
-    "alreadyPromoted": "Promovido ✓",
+    "alreadyPromoted": "Promovido",
     "promoteHint": "Crea un pipeline y una versión nueva en el registro de modelos",
     "promote": "Promover",
     "withdrawError": "No se pudo retirar: {{error}}",

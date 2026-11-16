@@ -1,15 +1,15 @@
 """Report upload rows that name another workspace's file, or stray paths.
 
 Revision ID: e3b9d4f7a2c6
-Revises: c4e7a2d9b1f3
+Revises: a3522c874369
 Create Date: 2026-11-15 12:00:00.000000+00:00
 
 Read only: no schema change and no row is modified (follow-up sdc2).
 
 New uploads are keyed ``data-sources/<workspace_id>/<uuid>.<ext>`` and the
 readers refuse a row naming another workspace's upload. Existing objects
-are not moved: this migration runs before object storage is guaranteed to
-be up (the compose ``migrate`` service only waits for Postgres), and run
+are not moved: a migration must not depend on object storage being
+reachable or mounted in the one-shot ``migrate`` container, and run
 snapshots keep pointing at the old keys. Legacy ``data-sources/<uuid>.<ext>``
 keys stay readable by the workspace whose upload row created them.
 
@@ -27,7 +27,7 @@ import logging
 from alembic import op
 
 revision = "e3b9d4f7a2c6"
-down_revision = "c4e7a2d9b1f3"
+down_revision = "a3522c874369"
 branch_labels = None
 depends_on = None
 

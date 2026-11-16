@@ -18,6 +18,8 @@ Key shape::
     models.<task>.<model_id>.<param>.effect.increase | decrease | on | off | text | condition
     models.<task>.<model_id>.<param>.effect.options.<value>
     steps.<step_id>.<param>.description
+    stepCards.<step_id>.name | description       the step's catalogue name and one-liner
+    families.<family>                            algorithm family headers (model_family)
 
 Run from the repo root, in an environment with the task extras installed
 (``uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch
@@ -137,6 +139,24 @@ def _steps() -> dict[str, Any]:
     return out
 
 
+def _step_cards() -> dict[str, Any]:
+    """Name and one-line description of every step: the Studio catalogue text."""
+    from pycaret.api.describe import list_steps
+
+    return {
+        step.id: {k: v for k, v in (("name", step.name), ("description", step.description)) if v}
+        for step in list_steps()
+    }
+
+
+def _families() -> dict[str, str]:
+    """Algorithm family names shown as group headers in the Algorithms step."""
+    from pycaret.api.catalogue import _FAMILY_RULES
+
+    names = [family for family, _ in _FAMILY_RULES]
+    return {name: name for name in names}
+
+
 def _check_keys(tree: dict[str, Any], path: str = "") -> None:
     """i18next splits keys on ``.`` and ``:``; ids must not contain them.
 
@@ -189,6 +209,11 @@ def main() -> int:
         help="write nothing; exit 1 if the catalogues or the memory are out of date",
     )
     parser.add_argument(
+        "--keep-models",
+        action="store_true",
+        help="reuse the recorded model entries instead of listing models (no task extras needed)",
+    )
+    parser.add_argument(
         "--prune",
         action="store_true",
         help="drop models this environment does not list instead of keeping their entries",
@@ -197,7 +222,17 @@ def main() -> int:
     warnings.filterwarnings("ignore")
 
     previous = json.loads(EN_FILE.read_text("utf-8")) if EN_FILE.exists() else {}
-    en = {"models": _models(previous.get("models", {}), args.prune), "steps": _steps()}
+    models = (
+        previous.get("models", {})
+        if args.keep_models
+        else _models(previous.get("models", {}), args.prune)
+    )
+    en = {
+        "models": models,
+        "steps": _steps(),
+        "stepCards": _step_cards(),
+        "families": _families(),
+    }
     _check_keys(en)
 
     old_memory: dict[str, str] = (

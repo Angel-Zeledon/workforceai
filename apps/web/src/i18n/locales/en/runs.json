@@ -521,7 +521,7 @@
     "withdrawing": "Withdrawing…",
     "withdraw": "Withdraw",
     "alreadyPromotedHint": "Already promoted — open the pipeline page or Withdraw",
-    "alreadyPromoted": "Promoted ✓",
+    "alreadyPromoted": "Promoted",
     "promoteHint": "Creates a Pipeline + a new Model Registry version",
     "promote": "Promote",
     "withdrawError": "Withdraw failed: {{error}}",

@@ -18,7 +18,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
   analysesApi,
   dataSourcesApi,
@@ -555,7 +555,8 @@ function AnalysisResultPane({
             className="text-sm text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
             onClick={onBack}
           >
-            ← {t('analyses.backToList')}
+            <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+            {t('analyses.backToList')}
           </button>
           <h2 className="h-section mt-1">
             {analysis.data?.name ?? '…'}{' '}
@@ -671,7 +672,7 @@ function AnalysisResultCard({ result }: { result: AnalysisResult }) {
       )}
       {result.figure && (
         <div className="rounded-lg border border-ink-200 dark:border-ink-800 p-2">
-          <PlotlyFigure figure={result.figure} />
+          <PlotlyFigure figure={result.figure} showDataTable={false} />
         </div>
       )}
       {result.table.length > 0 && (

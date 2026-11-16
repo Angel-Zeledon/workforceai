@@ -20,7 +20,7 @@
  *   not bundled with the app: it is loaded on demand the first time a Spanish
  *   view asks for hyperparameter help.
  */
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { i18n as I18n } from 'i18next';
 import type { ParameterEffect } from '@/api/types';
@@ -118,11 +118,8 @@ export function localizeParam<T extends LocalizableParam>(param: T, entry: unkno
   return out;
 }
 
-/**
- * Returns `localize(param, key)`: the card with its help text in the active
- * language (the card unchanged in English or when `key` has no entry).
- */
-export function useHyperparamLocalizer(): <T extends LocalizableParam>(param: T, key: string | null | undefined) => T {
+/** Loads the active language's catalogue (once) and re-renders when it arrives. */
+function useCatalogueLoaded() {
   const { i18n } = useTranslation();
   const lng = i18n.resolvedLanguage ?? i18n.language;
   const [loaded, bump] = useReducer((n: number) => n + 1, 0);
@@ -136,10 +133,67 @@ export function useHyperparamLocalizer(): <T extends LocalizableParam>(param: T,
       live = false;
     };
   }, [i18n, lng]);
+  return { i18n, lng, loaded };
+}
+
+/**
+ * Returns `localize(param, key)`: the card with its help text in the active
+ * language (the card unchanged in English or when `key` has no entry).
+ */
+export function useHyperparamLocalizer(): <T extends LocalizableParam>(param: T, key: string | null | undefined) => T {
+  const { i18n, lng, loaded } = useCatalogueLoaded();
   return useCallback(
     <T extends LocalizableParam>(param: T, key: string | null | undefined): T =>
       key && lng !== 'en' ? localizeParam(param, i18n.getResource(lng, HYPERPARAMS_NS, key)) : param,
     // `loaded` re-creates the function once the catalogue arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [i18n, lng, loaded],
+  );
+}
+
+/** The server fields of a Pipeline Studio step the catalogue translates. */
+export interface LocalizableStepCard {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/**
+ * Overlay the catalogue's name and description on a server step card. Each
+ * field falls back to the server's English when the catalogue lacks it.
+ */
+export function localizeStepCard<T extends LocalizableStepCard>(card: T, entry: unknown): T {
+  if (!isEntry(entry)) return card;
+  return {
+    ...card,
+    name: str(entry.name) ?? card.name,
+    description: str(entry.description) ?? card.description,
+  };
+}
+
+/** Catalogue key of one algorithm family header ("Trees & ensembles"...). */
+export function familyKey(family: string): string {
+  return `families.${family}`;
+}
+
+/**
+ * Returns `{ stepCard, family }` translators for the Studio catalogue: step
+ * names/descriptions keyed by step id and algorithm family headers. The
+ * server's English text is the fallback for anything the catalogue lacks.
+ */
+export function useCatalogLocalizer() {
+  const { i18n, lng, loaded } = useCatalogueLoaded();
+  return useMemo(
+    () => ({
+      stepCard: <T extends LocalizableStepCard>(card: T): T =>
+        lng === 'en' ? card : localizeStepCard(card, i18n.getResource(lng, HYPERPARAMS_NS, `stepCards.${card.id}`)),
+      family: (name: string): string => {
+        if (lng === 'en') return name;
+        const v: unknown = i18n.getResource(lng, HYPERPARAMS_NS, familyKey(name));
+        return str(v) ?? name;
+      },
+    }),
+    // `loaded` re-creates the translators once the catalogue arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [i18n, lng, loaded],
   );

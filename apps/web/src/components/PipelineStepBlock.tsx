@@ -13,6 +13,7 @@
 
 import { useId, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
 
@@ -62,9 +63,11 @@ export function PipelineStepBlock({
   isDropTarget,
 }: PipelineStepBlockProps) {
   const { t } = useTranslation('studio');
+  const { stepCard } = useCatalogLocalizer();
   const meta = getCategoryMeta(card?.category ?? '');
-  const name = card?.name ?? step.type;
-  const description = card?.description ?? '';
+  const localized = card ? stepCard(card) : undefined;
+  const name = localized?.name ?? step.type;
+  const description = localized?.description ?? '';
   const paramCount = Object.keys(step.params).length;
   const uid = useId();
   const nameId = `${uid}-name`;

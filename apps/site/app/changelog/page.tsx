@@ -13,6 +13,7 @@ import { MdxRenderer } from '@/components/MdxRenderer';
 export const metadata = {
   title: 'Changelog',
   description: 'User-facing changes across PyCaret releases.',
+  alternates: { canonical: '/changelog/' },
 };
 
 function loadChangelog(): string {

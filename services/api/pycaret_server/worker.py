@@ -473,12 +473,15 @@ def serve(
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
 
-    _log.info("worker %s starting; queues=%s redis=%s", worker_id, queues, redis_url)
+    from pycaret_server.redaction import redact_redis_url
+
+    safe_url = redact_redis_url(redis_url)
+    _log.info("worker %s starting; queues=%s redis=%s", worker_id, queues, safe_url)
 
     from pycaret_server.runs import queue_redis
 
     if not queue_redis.is_healthy(redis_url):
-        _log.error("Redis at %s is not reachable — refusing to start", redis_url)
+        _log.error("Redis at %s is not reachable — refusing to start", safe_url)
         return 2
 
     while not stop_event.is_set():

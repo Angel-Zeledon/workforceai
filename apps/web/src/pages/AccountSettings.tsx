@@ -130,8 +130,8 @@ function ThemeCard() {
   const { t } = useTranslation();
   return (
     <Card header={t('theme.label')}>
-      <div className="max-w-xs">
-        <ThemePicker />
+      <div className="max-w-md">
+        <ThemePicker showLabels />
       </div>
     </Card>
   );

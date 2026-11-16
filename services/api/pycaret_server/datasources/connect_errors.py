@@ -283,11 +283,20 @@ def classify_connect_error(exc: BaseException, user_values: Iterable[Any] = ()) 
     ``user_values`` are the connection's config values (host, user,
     database, ...); they are removed from the driver text before any text
     matching. A name the server itself rejected (:class:`InvalidNameError`
-    and other :class:`QueryRejectedError`) keeps its own, server-written
-    message under the ``invalid_config`` code.
+    and other :class:`QueryRejectedError`), and an egress-policy or BigQuery
+    credential refusal, keeps its own, server-written message under the
+    ``invalid_config`` code.
     """
     if isinstance(exc, QueryRejectedError):
         return ConnectFailure(INVALID_CONFIG, str(exc))
+    # Egress-policy and BigQuery-credential refusals are written by this
+    # server and name the setting the operator can change.
+    from pycaret_server.datasources.bigquery_driver import BigQueryCredentialError
+    from pycaret_server.security.egress import EgressBlockedError
+
+    for e in _chain(exc):
+        if isinstance(e, EgressBlockedError | BigQueryCredentialError):
+            return ConnectFailure(INVALID_CONFIG, str(e))
     for e in _chain(exc):
         code = _structured(e)
         if code is not None:

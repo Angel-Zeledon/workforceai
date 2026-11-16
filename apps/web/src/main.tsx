@@ -8,30 +8,11 @@ import App from './App';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './index.css';
-import { applyEffectiveTheme, useUIPrefs } from '@/state/uiPrefs';
+import { initTheme } from '@/state/uiPrefs';
 
-// Always boot in light mode regardless of persisted state or OS
-// preference. The dark-variant CSS still lives in the codebase for
-// surfaces that opt in, but the unauthenticated pages (Setup / Login)
-// + a handful of older components weren't fully reviewed for dark
-// mode and were rendering with low-contrast text. Once those are
-// audited, swap this back to ``applyEffectiveTheme(useUIPrefs.getState().theme)``.
-useUIPrefs.setState({ theme: 'light' });
-applyEffectiveTheme('light');
-
-// React to OS theme changes when the user has theme === 'system'.
-if (typeof window !== 'undefined') {
-  window
-    .matchMedia('(prefers-color-scheme: dark)')
-    .addEventListener('change', () => {
-      if (useUIPrefs.getState().theme === 'system') applyEffectiveTheme('system');
-    });
-}
-
-// Re-apply when the user toggles theme via the UI.
-useUIPrefs.subscribe((state, prev) => {
-  if (state.theme !== prev.theme) applyEffectiveTheme(state.theme);
-});
+// Apply the persisted theme (light | dark | system) before the first render,
+// and keep following the OS and the theme picker.
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

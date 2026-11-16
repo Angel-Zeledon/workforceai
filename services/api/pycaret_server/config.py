@@ -14,6 +14,40 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # with it, so prod must not boot on it.
 _DEV_JWT_SECRET = "dev-only-jwt-secret-do-not-use-in-prod"
 
+# Placeholder JWT secrets that have shipped in this repo (compose, .env
+# example, docs) plus the fragments placeholders are usually built from.
+# Any match is public knowledge: anyone can forge tokens with it (AU-2).
+_KNOWN_JWT_PLACEHOLDERS = frozenset(
+    {
+        _DEV_JWT_SECRET,
+        "dev-only-jwt-secret-CHANGE-IN-PROD",
+        "dev-only-do-not-ship-but-long-enough-for-hmac",
+    }
+)
+_PLACEHOLDER_FRAGMENTS = (
+    "dev-only",
+    "change-in-prod",
+    "changeme",
+    "change-me",
+    "change_me",
+    "replace-me",
+    "replace_me",
+    "do-not-use",
+    "do-not-ship",
+    "placeholder",
+    "your-secret",
+)
+
+
+def is_placeholder_jwt_secret(secret: str | None) -> bool:
+    """True for an empty, shipped or obviously placeholder JWT secret."""
+    s = (secret or "").strip()
+    if not s or s in _KNOWN_JWT_PLACEHOLDERS:
+        return True
+    low = s.lower()
+    return any(f in low for f in _PLACEHOLDER_FRAGMENTS)
+
+
 # Minimum acceptable prod JWT secret length. HS256 is an HMAC over
 # SHA-256, whose block size is 32 bytes; a shorter key is zero-padded to
 # that width, so anything under it buys no additional security and a
@@ -185,6 +219,22 @@ class Settings(BaseSettings):
     rate_limit_login_ip: int = Field(10, ge=0)
     rate_limit_login_email: int = Field(5, ge=0)
     rate_limit_login_window_seconds: int = Field(60, ge=1)
+    # ``rate_limit_login_email`` counts attempts per (email, client IP), so a
+    # third party cannot lock a chosen account out from their own address
+    # (AU-7). Failed logins are also counted per (email, IP) over the longer
+    # window below and that pair is throttled at
+    # ``rate_limit_login_email_ip_failures``. Once an email collects
+    # ``rate_limit_login_email_global`` failures across all IPs (a
+    # distributed attack), IPs that have already failed for it must wait;
+    # an IP with no recent failure for that email is never blocked, so a
+    # correct password from a clean address always gets in. 0 disables.
+    rate_limit_login_email_ip_failures: int = Field(20, ge=0)
+    rate_limit_login_email_global: int = Field(100, ge=0)
+    rate_limit_login_email_global_window_seconds: int = Field(900, ge=1)
+    # A rotated refresh token presented again after this many seconds is
+    # treated as stolen: every session of the user is revoked (AU-8). The
+    # grace absorbs two tabs refreshing the same token at once.
+    refresh_reuse_grace_seconds: int = Field(30, ge=0)
     rate_limit_signup_ip: int = Field(5, ge=0)
     rate_limit_signup_window_seconds: int = Field(3600, ge=1)
     # Honour X-Forwarded-For only behind a trusted reverse proxy. The client IP
@@ -226,6 +276,26 @@ class Settings(BaseSettings):
     sql_connect_timeout_seconds: int = 10
     # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
     sql_bigquery_max_bytes_billed: int = 10 * 1024**3
+
+    # --- Outbound connections to user-chosen destinations (egress guard) ---
+    # Connectors (HTTP, SQL hosts) and the LLM base URL may only reach public
+    # addresses. Set true on a self-hosted install whose databases or LLM
+    # (e.g. Ollama) live on a private network or on this machine: private
+    # (RFC 1918, CGNAT, ULA) and loopback addresses are then allowed.
+    # Link-local and cloud-metadata addresses stay blocked either way.
+    allow_private_egress: bool = False
+    # Comma-separated hosts (``db.internal``), host suffixes
+    # (``*.corp.example``) and IPs / CIDRs (``10.1.2.0/24``) that are always
+    # allowed, whatever the address class.
+    egress_allowed_hosts: str = ""
+    # Verbs the HTTP connector may send (comma-separated). GET only by default.
+    http_connector_methods: str = "GET"
+    # BigQuery connections without a linked service-account key would run
+    # as this server's own Google identity (Application Default Credentials).
+    # Off by default; when on, ``bigquery_adc_projects`` (comma-separated,
+    # empty = any) limits the projects such connections may name.
+    bigquery_allow_adc: bool = False
+    bigquery_adc_projects: str = ""
 
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for
@@ -400,13 +470,13 @@ class Settings(BaseSettings):
             return self
         problems: list[str] = []
         secret = (self.jwt_secret or "").strip()
-        if not secret or secret == _DEV_JWT_SECRET:
+        if is_placeholder_jwt_secret(secret):
             # Empty is checked separately from the dev default because it is
             # the *worse* failure: an unset PYCARET_JWT_SECRET used to
             # construct cleanly and the server then signed every token with
             # an empty HMAC key, which anyone can forge against.
             problems.append(
-                "PYCARET_JWT_SECRET is unset or still the shipped dev default; generate one with "
+                "PYCARET_JWT_SECRET is unset, a shipped default or a placeholder; generate one with "
                 '`python -c "import secrets; print(secrets.token_hex(32))"`'
             )
         elif len(secret) < _MIN_JWT_SECRET_LENGTH:
@@ -438,6 +508,23 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))
         return self
+
+
+def warn_on_weak_secrets(settings: Settings) -> None:
+    """Log a startup warning when the JWT secret is a known placeholder.
+
+    Prod refuses to boot on one (``_guard_production``); dev and staging
+    still start, but an install reachable from a network with a public
+    secret is a full takeover, so say so loudly every boot (AU-2).
+    """
+    if settings.environment != "prod" and is_placeholder_jwt_secret(settings.jwt_secret):
+        import logging
+
+        logging.getLogger("pycaret_server.config").warning(
+            "PYCARET_JWT_SECRET is a public placeholder: anyone can forge login tokens for "
+            "this server. Set a random one before exposing it to a network "
+            '(python -c "import secrets; print(secrets.token_hex(32))").'
+        )
 
 
 @lru_cache(maxsize=1)
