@@ -17,7 +17,12 @@ import json
 
 import pandas as pd
 
-from pycaret_server.llm.prompt_safety import MAX_COLUMNS, UNTRUSTED_INPUT_RULE, clean_text
+from pycaret_server.llm.prompt_safety import (
+    MAX_COLUMNS,
+    MAX_NAME_CHARS,
+    UNTRUSTED_INPUT_RULE,
+    clean_text,
+)
 from pycaret_server.llm.schemas import LLMAdvice
 
 
@@ -94,11 +99,16 @@ def csv_column_profile(csv_bytes: bytes) -> dict:
     """
     head = pd.read_csv(io.BytesIO(csv_bytes), nrows=200)
     columns = []
-    for c in list(head.columns)[:MAX_COLUMNS]:
+    seen: set[str] = set()
+    for idx, c in enumerate(list(head.columns)[:MAX_COLUMNS]):
         series = head[c]
+        name = clean_text(c)
+        if name in seen:  # names cut at the cap can collide: tag the later ones
+            name = f"{name[: MAX_NAME_CHARS - 8]}#{idx}"
+        seen.add(name)
         columns.append(
             {
-                "name": clean_text(c),
+                "name": name,
                 "dtype": str(series.dtype),
                 "n_unique_in_sample": int(series.nunique(dropna=True)),
                 "null_fraction_in_sample": round(float(series.isna().mean()), 4),

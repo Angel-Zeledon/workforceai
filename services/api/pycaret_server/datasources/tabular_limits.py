@@ -37,11 +37,24 @@ def sniff_excel_suffix(head: bytes) -> str | None:
     return None
 
 
-def zip_uncompressed_size(source: Source) -> int | None:
-    """Sum of the declared member sizes of a zip archive; ``None`` if not a zip."""
+def zip_uncompressed_size(source: Source, max_entries: int | None = None) -> int | None:
+    """Sum of the declared member sizes of a zip archive; ``None`` if not a zip.
+
+    Raises :class:`DecompressedTooLarge` when the archive declares more than
+    ``max_entries`` members (default ``upload_max_zip_entries``).
+    """
+    if max_entries is None:
+        from pycaret_server.config import get_settings
+
+        max_entries = get_settings().upload_max_zip_entries
     with _open(source) as fh:
         try:
             with zipfile.ZipFile(fh) as zf:
+                if len(zf.filelist) > max_entries:
+                    raise DecompressedTooLarge(
+                        f"the file holds {len(zf.filelist):,} zip entries, more than the "
+                        f"{max_entries:,} allowed (PYCARET_UPLOAD_MAX_ZIP_ENTRIES)"
+                    )
                 return sum(max(0, i.file_size) for i in zf.infolist())
         except zipfile.BadZipFile:
             return None
