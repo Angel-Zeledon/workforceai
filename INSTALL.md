@@ -4,7 +4,7 @@ Three supported install paths, in increasing order of operational
 complexity:
 
 1. **Single-process dev** — one-command, SQLite + local-fs, no Redis.
-2. **Docker Compose** — full stack on one host (Postgres + Redis + MinIO).
+2. **Docker Compose** — full stack on one host (Postgres + Redis + local artifact volume).
 3. **Kubernetes via Helm** — production self-host.
 
 All three serve the same UI and expose the same API. Pick by audience.
@@ -43,29 +43,53 @@ docker compose -f infra/docker/docker-compose.prod.yml up --build
 
 Brings up:
 
-| service     | port  | role |
-|-------------|-------|------|
-| `web`       | 3020  | React UI |
-| `api`       | 8020  | FastAPI backend |
-| `worker`    | —     | Phase 1 job worker |
-| `postgres`  | —     | Phase 3 production DB |
-| `redis`     | —     | Phase 1 + 6 queue + pub/sub |
-| `minio`     | 9000 + 9001 | Phase 2 object store + admin UI |
+| service     | role |
+|-------------|------|
+| `caddy`     | TLS, the only service publishing ports (80/443) |
+| `site`      | static landing (apex domain, `PYCARET_SITE_DOMAIN`) |
+| `web`       | React UI (app domain, `PYCARET_APP_DOMAIN`) |
+| `api`       | FastAPI backend |
+| `worker`    | job worker (health: Redis ping + DB `SELECT 1`) |
+| `postgres`  | production DB |
+| `redis`     | queue + pub/sub |
 
-Defaults to dev credentials (`minioadmin` / `minioadmin`,
-`postgres:pycaret-dev-only`). For anything real, set:
+Artifacts are stored on the `artifacts` named volume (shared by api and
+worker, owned by uid 10001). There is no bundled object store: `minio/minio`
+and `minio/mc` can no longer be pulled from Docker Hub. To use S3 or an
+S3-compatible endpoint, add `-f infra/docker/docker-compose.s3.yml` and set
+`PYCARET_S3_*` (see `infra/docker/.env.example`).
+
+Copy `infra/docker/.env.example` to `infra/docker/.env` and set at least:
 
 ```powershell
-$env:PYCARET_PG_PASSWORD = "…"
-$env:PYCARET_JWT_SECRET  = "…"
-$env:PYCARET_SECRETS_KEY = "…"           # Fernet key
-$env:PYCARET_S3_ACCESS_KEY = "…"
-$env:PYCARET_S3_SECRET_KEY = "…"
-docker compose -f infra/docker/docker-compose.prod.yml up
+PYCARET_PG_PASSWORD=...
+PYCARET_JWT_SECRET=...
+PYCARET_SECRETS_KEY=...        # Fernet key
+PYCARET_SITE_DOMAIN=example.com        # landing (optional)
+PYCARET_APP_DOMAIN=app.example.com     # the app; also CORS + public base URL
 ```
 
-Volumes (`postgres-data`, `redis-data`, `minio-data`) persist across
+A legacy `.env` with only `PYCARET_DOMAIN` still works: the app is served there.
+
+Volumes (`postgres-data`, `redis-data`, `artifacts`) persist across
 `docker compose down`; `docker compose down --volumes` wipes them.
+
+### Shared host (existing reverse proxy)
+
+If another proxy already owns ports 80/443, skip the bundled Caddy and
+attach `web` and `site` to that proxy's Docker network:
+
+```bash
+docker network ls   # find it; set PYCARET_PROXY_NETWORK in infra/docker/.env
+docker compose -f infra/docker/docker-compose.prod.yml \
+               -f infra/docker/docker-compose.shared-host.yml \
+               up --build -d postgres redis migrate api worker web site
+```
+
+Point the proxy at `pycaret-site:8080` (apex) and `pycaret-web:8080` (app).
+Naming the services leaves `caddy` out. Keep `PYCARET_TRUST_FORWARDED_FOR`
+hops in mind: the compose default (`2`) assumes caddy then the web nginx; a
+different proxy chain may need a different `PYCARET_FORWARDED_FOR_HOPS`.
 
 ---
 
@@ -81,20 +105,28 @@ kubectl create namespace pycaret
 kubectl -n pycaret create secret generic pycaret-jwt --from-literal=secret="$(openssl rand -base64 48)"
 kubectl -n pycaret create secret generic pycaret-encryption --from-literal=key="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 kubectl -n pycaret create secret generic pycaret-postgres --from-literal=password="$(openssl rand -base64 24)"
-kubectl -n pycaret create secret generic pycaret-minio --from-literal=password="$(openssl rand -base64 24)"
+# S3 credentials (keys accessKey + secretKey), used with externalS3:
+kubectl -n pycaret create secret generic pycaret-s3 --from-literal=accessKey=... --from-literal=secretKey=...
 
 # Install the chart.
 helm install pycaret ./infra/helm/pycaret \
     --namespace pycaret \
-    --set global.domain=pycaret.example.com
+    --set global.domain=app.example.com \
+    --set externalS3.endpoint=https://s3.amazonaws.com \
+    --set externalS3.bucket=my-pycaret-bucket \
+    --set externalS3.credentialsSecretRef.name=pycaret-s3
 ```
+
+`minio.enabled` is `false` by default: the upstream `minio/minio` image is no
+longer pullable from Docker Hub. Enable it only after pointing
+`minio.image.repository` / `tag` at an image you can pull. To also serve the
+landing page, add `--set site.enabled=true --set global.siteDomain=example.com`
+(image `ghcr.io/pycaret/pycaret-site`, built from `infra/docker/Dockerfile.site`).
 
 After install:
 
-- API at `https://pycaret.example.com/api/v1/healthz`.
-- UI at `https://pycaret.example.com/`.
-- MinIO console is **not** exposed by default; port-forward for admin:
-  `kubectl -n pycaret port-forward svc/pycaret-pycaret-minio 9001:9001`.
+- API at `https://app.example.com/api/v1/healthz`.
+- UI at `https://app.example.com/`.
 
 ### Bring-your-own dependencies
 
@@ -106,9 +138,9 @@ helm install pycaret ./infra/helm/pycaret -n pycaret \
     --set externalPostgres.url=postgresql+psycopg://user:pass@host:5432/db \
     --set redis.enabled=false \
     --set externalRedis.url=redis://host:6379/0 \
-    --set minio.enabled=false \
     --set externalS3.endpoint=https://s3.amazonaws.com \
-    --set externalS3.bucket=my-pycaret-bucket
+    --set externalS3.bucket=my-pycaret-bucket \
+    --set externalS3.credentialsSecretRef.name=pycaret-s3
 ```
 
 ### GPU worker pool (Phase 14)

@@ -29,6 +29,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "pycaret.api.name" -}}{{ printf "%s-api" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.worker.name" -}}{{ printf "%s-worker" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.web.name" -}}{{ printf "%s-web" (include "pycaret.fullname" .) }}{{- end -}}
+{{- define "pycaret.site.name" -}}{{ printf "%s-site" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.postgres.name" -}}{{ printf "%s-postgres" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.redis.name" -}}{{ printf "%s-redis" (include "pycaret.fullname" .) }}{{- end -}}
 {{- define "pycaret.minio.name" -}}{{ printf "%s-minio" (include "pycaret.fullname" .) }}{{- end -}}
@@ -71,4 +72,9 @@ http://{{ include "pycaret.minio.name" . }}:9000
 {{- else -}}
 {{ .Values.externalS3.bucket }}
 {{- end -}}
+{{- end -}}
+
+{{/* Absolute URL of the app, used for CORS and PYCARET_PUBLIC_BASE_URL. */}}
+{{- define "pycaret.appUrl" -}}
+https://{{ default .Values.global.domain .Values.ingress.hostname }}
 {{- end -}}

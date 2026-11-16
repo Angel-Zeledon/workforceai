@@ -7,7 +7,7 @@ How to run, observe, back up, upgrade, and tune a real deploy.
 ## Backups
 
 The platform is two pieces of stateful data: the **DB** (Postgres) and
-the **object store** (S3 / MinIO). Backing up one without the other
+the **artifact store** (the `artifacts` volume, or S3). Backing up one without the other
 leaves you with metadata pointing at missing artifacts (or vice
 versa) — always back up both.
 
@@ -25,17 +25,24 @@ kubectl -n pycaret exec sts/pycaret-pycaret-postgres -- pg_dump -U pycaret pycar
 
 Restore is `pg_restore` against a fresh DB. Test restores quarterly.
 
-### Object store (MinIO / S3)
+### Artifact store (local volume / S3)
 
-`mc mirror` is the easiest path:
+Default compose deploys keep artifacts on the `artifacts` named volume
+(`/data/artifacts`, uid 10001). Archive it while the stack runs:
 
-```powershell
-mc alias set source http://minio:9000 $env:S3_ACCESS_KEY $env:S3_SECRET_KEY
-mc mirror source/pycaret-artifacts ./backup/artifacts
+```bash
+docker run --rm -v pycaret-prod_artifacts:/data:ro -v "$PWD":/out alpine \
+  tar czf /out/artifacts-$(date +%Y%m%d).tar.gz -C /data .
 ```
 
-For real S3, `aws s3 sync` is equivalent. Schedule via cron / a
-Kubernetes `CronJob`; retain at least the last 14 daily + 6 monthly.
+With the S3 override (`docker-compose.s3.yml`) use `aws s3 sync` (or `mc mirror`
+for a MinIO endpoint you run yourself):
+
+```bash
+aws s3 sync s3://pycaret-artifacts ./backup/artifacts
+```
+
+Schedule via cron / a Kubernetes `CronJob`; retain at least the last 14 daily + 6 monthly.
 
 ### Coordinating the two
 
@@ -108,7 +115,7 @@ built-in alert rules + Slack/email destinations.
 | Worker (gpu queue)    | tune jobs taking too long                              | dedicated Helm release with `worker.queues=gpu` |
 | Postgres              | CPU > 70% sustained                                    | bump instance class on managed Postgres; vertical first, replicas later |
 | Redis                 | high pub/sub volume + queue depth                      | rare — single-instance Redis handles >10k events/s |
-| MinIO / S3            | storage > 80% of allocated PVC                         | bump PVC; S3 scales itself |
+| Artifact volume / S3  | volume > 80% full                                      | grow the volume; S3 scales itself |
 
 ### Queue separation (Phase 14)
 

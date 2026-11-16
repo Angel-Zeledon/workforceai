@@ -11,9 +11,12 @@ global:
   imageTag: "0.1.0"
   pullPolicy: IfNotPresent
   storageClass: ""  # falls back to the cluster default
-  # Set to a real domain in prod so ingresses, JWT cookies, and webhook
-  # URLs all line up.
+  # The APP host (e.g. app.example.com): ingress, CORS and
+  # PYCARET_PUBLIC_BASE_URL all point here.
   domain: pycaret.local
+  # Optional landing host (apex, e.g. example.com). Routed to the `site`
+  # Deployment when site.enabled=true.
+  siteDomain: ""
 
 # ─────────────────────── api (FastAPI backend)
 
@@ -32,7 +35,9 @@ api:
   env:
     PYCARET_ENVIRONMENT: prod
     PYCARET_RUNS_BACKEND: redis
-    PYCARET_STORAGE_BACKEND: minio
+    # s3 = any S3-compatible store (see externalS3 / minio). `local` would need
+    # a ReadWriteMany volume shared by api and worker; not templated here.
+    PYCARET_STORAGE_BACKEND: s3
     PYCARET_DEBUG: "false"
   service:
     type: ClusterIP
@@ -77,6 +82,26 @@ web:
     limits:
       cpu: 200m
       memory: 256Mi
+  service:
+    type: ClusterIP
+    port: 80
+
+# ─────────────────────── site (static landing, apps/site)
+
+site:
+  # Off by default. Build the image from infra/docker/Dockerfile.site.
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/pycaret/pycaret-site
+    tag: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
   service:
     type: ClusterIP
     port: 80
@@ -131,8 +156,11 @@ externalRedis:
 
 # ─────────────────────── minio (Phase 2)
 
+# Disabled by default: minio/minio can no longer be pulled from Docker Hub.
+# Set enabled=true only with an image you can pull (repository/tag below),
+# otherwise use externalS3.
 minio:
-  enabled: true
+  enabled: false
   image:
     repository: minio/minio
     tag: "latest"
@@ -152,6 +180,7 @@ minio:
     key: password
   bucket: pycaret-artifacts
 
+# Used when minio.enabled=false (the default). Required for artifacts.
 externalS3:
   endpoint: ""
   bucket: ""
@@ -170,10 +199,11 @@ ingress:
   tls:
     enabled: true
     secretName: pycaret-tls
-  # Routes:
+  # Routes on the app host:
   #   <domain>/      → web
   #   <domain>/api   → api
-  hostname: ""  # defaults to global.domain
+  # Plus <global.siteDomain>/ → site when site.enabled=true.
+  hostname: ""  # app host; defaults to global.domain
 
 # ─────────────────────── observability
 
