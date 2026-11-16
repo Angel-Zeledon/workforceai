@@ -16,6 +16,8 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from pycaret_server.redaction import mask_url
+
 REDACTED = "********"
 
 _SENSITIVE_KEY = re.compile(
@@ -30,24 +32,57 @@ _ALWAYS_MASKED_MAPPINGS = frozenset({"headers"})
 _KEYED_MAPPINGS = frozenset({"params", "query_params", "options", "connect_args"})
 
 
+# Keys whose string value is a URL / DSN that may carry credentials.
+_URL_KEYS = frozenset(
+    {"url", "uri", "dsn", "connection_string", "connection_url", "database_url", "base_url"}
+)
+_QUERY_PARAM = re.compile(r"(?P<pre>[?&;])(?P<key>[^=&;#\s]+)=(?P<val>[^&;#\s]*)")
+
+
 def _mask(value: Any) -> Any:
     return REDACTED if value not in (None, "") else value
 
 
-def redact_config(config: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Copy of ``config`` with credential-bearing values replaced."""
+def mask_url_value(text: str) -> str:
+    """Mask userinfo and credential-like query parameters in a URL string."""
+    out = mask_url(text)
+
+    def _q(m: re.Match[str]) -> str:
+        if _SENSITIVE_KEY.search(m.group("key")) and m.group("val"):
+            return f"{m.group('pre')}{m.group('key')}={REDACTED}"
+        return m.group(0)
+
+    return _QUERY_PARAM.sub(_q, out)
+
+
+def redact_config(
+    config: Mapping[str, Any] | None, *, reveal_headers: bool = False
+) -> dict[str, Any]:
+    """Copy of ``config`` with credential-bearing values replaced.
+
+    ``reveal_headers`` leaves the values of ``headers`` in clear for callers
+    who may edit the connector (a round trip through the edit form must not
+    overwrite them with the mask). Credentials in ``url``, ``params`` and
+    inline ``password``-style keys are masked for everyone.
+    """
     out: dict[str, Any] = {}
     for key, value in dict(config or {}).items():
         k = str(key)
         if k in _ALWAYS_MASKED_MAPPINGS and isinstance(value, Mapping):
-            out[key] = {hk: _mask(hv) for hk, hv in value.items()}
+            out[key] = (
+                dict(value) if reveal_headers else {hk: _mask(hv) for hk, hv in value.items()}
+            )
         elif k in _KEYED_MAPPINGS and isinstance(value, Mapping):
             out[key] = {
                 pk: (_mask(pv) if _SENSITIVE_KEY.search(str(pk)) else pv)
                 for pk, pv in value.items()
             }
+        elif k.lower() in _URL_KEYS and isinstance(value, str):
+            out[key] = mask_url_value(value)
         elif _SENSITIVE_KEY.search(k) and not isinstance(value, (bool, int, float)):
             out[key] = _mask(value)
+        elif isinstance(value, Mapping):
+            out[key] = redact_config(value, reveal_headers=reveal_headers)
         else:
             out[key] = value
     return out

@@ -58,6 +58,41 @@ def purge_trial_plot_caches(trial_ids: Iterable[str], root: Path | None = None) 
     return removed
 
 
+def sweep_orphan_plot_caches(
+    db: Session, root: Path | None = None, min_age_s: float = 24 * 3600
+) -> int:
+    """Delete cache directories whose trial no longer exists. Best-effort.
+
+    Purging after a delete is best-effort too, so a failed ``rmtree`` leaves
+    an orphan behind. Directories younger than ``min_age_s`` are kept: they
+    may belong to a trial that is being created. Returns the number removed.
+    """
+    import time
+
+    from pycaret_server.db import Trial
+
+    base = root if root is not None else plot_cache_root()
+    try:
+        names = [p for p in base.iterdir() if p.is_dir()]
+    except OSError:
+        return 0
+    cutoff = time.time() - min_age_s
+    old = []
+    for p in names:
+        try:
+            if p.stat().st_mtime <= cutoff:
+                old.append(p)
+        except OSError:
+            continue
+    if not old:
+        return 0
+    live: set[str] = set()
+    ids = [p.name for p in old]
+    for i in range(0, len(ids), 500):
+        live.update(db.scalars(select(Trial.id).where(Trial.id.in_(ids[i : i + 500]))).all())
+    return purge_trial_plot_caches([n for n in ids if n not in live], root=base)
+
+
 def trial_ids_for(
     db: Session,
     *,

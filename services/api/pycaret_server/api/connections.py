@@ -385,14 +385,15 @@ def delete_secret(
 # ──────────────────────────────────────────────── connections
 
 
-def _serialise_connection(c: Connection) -> dict:
+def _serialise_connection(c: Connection, *, reveal_headers: bool = False) -> dict:
     return {
         "id": c.id,
         "workspace_id": c.workspace_id,
         "name": c.name,
         "kind": c.kind,
-        # Static auth headers / inline credentials are masked (audit DC-6).
-        "config": redact_config(c.config),
+        # Inline credentials and URL secrets are masked for everyone; static
+        # auth headers are masked for read-only roles (audit DC-6).
+        "config": redact_config(c.config, reveal_headers=reveal_headers),
         "secret_id": c.secret_id,
         "last_tested_at": c.last_tested_at.isoformat() if c.last_tested_at else None,
         "last_test_status": c.last_test_status,
@@ -411,13 +412,14 @@ def list_connections(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> list[dict]:
-    _require_access(user, db, workspace_id)
+    membership = _require_access(user, db, workspace_id)
     rows = db.scalars(
         select(Connection)
         .where(Connection.workspace_id == workspace_id)
         .order_by(Connection.created_at.desc())
     ).all()
-    return [_serialise_connection(c) for c in rows]
+    reveal = _can_run_sql(user, membership)
+    return [_serialise_connection(c, reveal_headers=reveal) for c in rows]
 
 
 @router.post(
@@ -460,7 +462,7 @@ def create_connection(
     db.add(c)
     db.commit()
     db.refresh(c)
-    return _serialise_connection(c)
+    return _serialise_connection(c, reveal_headers=_can_run_sql(user, membership))
 
 
 @router.get("/workspaces/{workspace_id}/connections/{connection_id}/tables")

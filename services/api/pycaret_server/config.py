@@ -313,6 +313,12 @@ class Settings(BaseSettings):
     # and batch inputs are refused before parsing when they would expand
     # past it, so a small upload cannot exhaust memory.
     upload_max_decompressed_bytes: int = Field(default=1024**3, ge=1)
+    # Entries a zip container (an .xlsx workbook) may declare: a 64 MB zip
+    # can hold about a million, which costs memory in the directory read.
+    upload_max_zip_entries: int = Field(default=10_000, ge=1)
+    # Data rows a CSV or Parquet data-source upload may hold (batch input
+    # has its own ``batch_max_rows``).
+    upload_max_rows: int = Field(default=10_000_000, ge=1)
 
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as

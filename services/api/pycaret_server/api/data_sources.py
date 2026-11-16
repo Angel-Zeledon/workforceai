@@ -116,15 +116,23 @@ def invalidate_profile_cache(data_source_id: str) -> None:
 # ---------------------------------------------------------------- serialise
 
 
-def _serialise(ds: DataSource) -> dict:
+def _can_edit_config(user, membership) -> bool:
+    """True for roles that may edit connectors (they see static header values)."""
+    from pycaret_server.api.connections import _can_run_sql
+
+    return _can_run_sql(user, membership)
+
+
+def _serialise(ds: DataSource, *, reveal_headers: bool = False) -> dict:
     return {
         "id": ds.id,
         "workspace_id": ds.workspace_id,
         "name": ds.name,
         "kind": ds.kind,
         "description": ds.description,
-        # Static auth headers / inline credentials are masked (audit DC-6).
-        "config": redact_config(ds.config),
+        # Inline credentials and URL secrets are masked for everyone; static
+        # auth headers are masked for read-only roles (audit DC-6).
+        "config": redact_config(ds.config, reveal_headers=reveal_headers),
         "created_at": ds.created_at,
         "created_by": ds.created_by,
     }
@@ -142,13 +150,14 @@ def list_data_sources(
     ws = db.get(Workspace, workspace_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, ws.id)
+    membership = _require_access(user, db, ws.id)
     rows = db.scalars(
         select(DataSource)
         .where(DataSource.workspace_id == workspace_id)
         .order_by(DataSource.created_at.desc())
     ).all()
-    return [_serialise(r) for r in rows]
+    reveal = _can_edit_config(user, membership)
+    return [_serialise(r, reveal_headers=reveal) for r in rows]
 
 
 # ------------------------------------------------------------------- upload (shared)
@@ -198,7 +207,18 @@ def _parquet_summary(path: Path, cap: int) -> tuple[list[str], int]:
     """Columns and row count of a staged Parquet file, from its footer only."""
     info = parquet_info(path)
     check_decompressed(info.uncompressed_bytes, cap)
+    check_upload_rows(info.rows)
     return info.columns, info.rows
+
+
+def check_upload_rows(rows: int) -> None:
+    """Raise :class:`DecompressedTooLarge` (-> 413) past ``upload_max_rows``."""
+    limit = get_settings().upload_max_rows
+    if rows > limit:
+        raise DecompressedTooLarge(
+            f"the file has {rows:,} rows, more than the {limit:,} allowed "
+            "(PYCARET_UPLOAD_MAX_ROWS); split it into smaller files"
+        )
 
 
 def _store_upload(key: str, staged: Path) -> str:
@@ -298,6 +318,9 @@ async def upload_csv(
         # Parsing is blocking work: run it off the event loop.
         try:
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
+            check_upload_rows(rows_est)
+        except DecompressedTooLarge as exc:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
 
@@ -552,8 +575,8 @@ def get_data_source(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
-    return _serialise(ds)
+    membership = _require_access(user, db, ds.workspace_id)
+    return _serialise(ds, reveal_headers=_can_edit_config(user, membership))
 
 
 def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:

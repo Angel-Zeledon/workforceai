@@ -108,6 +108,19 @@ async def _lifespan(app: FastAPI):
 
     settings.artifact_dir.mkdir(parents=True, exist_ok=True)
 
+    # Remove plot-cache directories whose trial is gone (a failed purge after
+    # a delete leaves one behind). Best-effort.
+    try:
+        from pycaret_server.db import session as _sess
+        from pycaret_server.storage.plot_cache import sweep_orphan_plot_caches
+
+        with _sess.session_factory() as _db:
+            sweep_orphan_plot_caches(_db)
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).warning("plot cache sweep failed", exc_info=True)
+
     # Hydrate scheduled jobs from the DB. Best-effort: the scheduler is a
     # convenience layer, never the critical path — log + carry on if any
     # individual job fails to register.
