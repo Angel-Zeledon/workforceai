@@ -1,67 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CloudOff } from 'lucide-react';
 import { useAuthStore } from '@/state/auth';
+import { returnPath, useSessionStatus, type SessionStatus } from '@/state/sessionRouting';
+import { FullPageLoader, FullPageMessage } from '@/components/FullPageState';
+
+/** While `resolving`, restore the session once (the store's refresh is single-flight). */
+function useResolveSession(status: SessionStatus): void {
+  const refresh = useAuthStore((s) => s.refresh);
+  const refreshToken = useAuthStore((s) => s.refreshToken);
+  useEffect(() => {
+    if (status === 'resolving') void refresh();
+  }, [status, refreshToken, refresh]);
+}
+
+/** Shown when the session survives but the server cannot be reached. */
+function Unreachable() {
+  const { t } = useTranslation('auth');
+  const refresh = useAuthStore((s) => s.refresh);
+  return (
+    <FullPageMessage
+      role="alert"
+      icon={<CloudOff size={20} aria-hidden />}
+      title={t('gate.unreachable')}
+      body={t('app.unreachableBody', { ns: 'common' })}
+    >
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={() => useAuthStore.getState().clear('signedOut')}
+      >
+        {t('gate.signOut')}
+      </button>
+      <button type="button" className="btn-accent" onClick={() => void refresh()}>
+        {t('actions.retry', { ns: 'common' })}
+      </button>
+    </FullPageMessage>
+  );
+}
 
 /**
- * Guards authenticated routes. If there's an access token, render children.
- * If there's only a refresh token (e.g. after a reload), try to refresh
- * once before bouncing to /login. A network/5xx refresh failure keeps the
- * session and shows a retry prompt instead.
+ * Guards authenticated routes. Children (the app shell and its queries)
+ * render only once an access token exists. A reload restores the session from
+ * the refresh token behind a full-page loader. A network/5xx failure keeps the
+ * session and offers a retry. Without a session the user goes to /login,
+ * carrying the full original URL (path, query, hash) to come back to; after
+ * an explicit sign-out the return path is dropped.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
   const { t } = useTranslation('auth');
-  const accessToken = useAuthStore((s) => s.accessToken);
-  const refreshToken = useAuthStore((s) => s.refreshToken);
-  const refresh = useAuthStore((s) => s.refresh);
-  const lastRefreshError = useAuthStore((s) => s.lastRefreshError);
-  const [resolving, setResolving] = useState(!accessToken && !!refreshToken);
+  const status = useSessionStatus();
+  const sessionEnd = useAuthStore((s) => s.sessionEnd);
+  useResolveSession(status);
 
-  useEffect(() => {
-    if (!accessToken && refreshToken) {
-      refresh().finally(() => setResolving(false));
-    }
-  }, [accessToken, refreshToken, refresh]);
+  if (status === 'resolving') return <FullPageLoader label={t('gate.restoring')} />;
+  if (status === 'unreachable') return <Unreachable />;
+  if (status === 'anon') {
+    const state =
+      sessionEnd === 'signedOut' ? undefined : { from: `${loc.pathname}${loc.search}${loc.hash}` };
+    return <Navigate to="/login" replace state={state} />;
+  }
+  return <>{children}</>;
+}
 
-  if (resolving) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-ink-500">
-        {t('gate.restoring')}
-      </div>
-    );
-  }
-  // Tokens survive but the refresh failed for a network/5xx reason: the session
-  // is not dead, so offer a retry instead of bouncing to /login.
-  if (!useAuthStore.getState().accessToken && refreshToken && lastRefreshError) {
-    return (
-      <div
-        role="alert"
-        className="min-h-screen flex flex-col items-center justify-center gap-3 text-ink-500 dark:text-ink-400"
-      >
-        <p>{t('gate.unreachable')}</p>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            setResolving(true);
-            void refresh().finally(() => setResolving(false));
-          }}
-        >
-          {t('actions.retry', { ns: 'common' })}
-        </button>
-        <button
-          type="button"
-          className="text-sm underline hover:text-ink-900 dark:hover:text-ink-50"
-          onClick={() => useAuthStore.getState().clear()}
-        >
-          {t('gate.signOut')}
-        </button>
-      </div>
-    );
-  }
-  if (!useAuthStore.getState().accessToken) {
-    return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  }
+/**
+ * Wraps /login, /signup, /setup and /forgot-password: a signed-in user goes
+ * to the page they came for (`state.from`) or the app home. A stored refresh
+ * token is tried first, so a reload on /login of a live session skips the
+ * form. If the server is unreachable the form shows anyway.
+ */
+export function GuestOnly({ children }: { children: React.ReactNode }) {
+  const loc = useLocation();
+  const { t } = useTranslation('auth');
+  const status = useSessionStatus();
+  useResolveSession(status);
+
+  if (status === 'resolving') return <FullPageLoader label={t('gate.restoring')} />;
+  if (status === 'authed') return <Navigate to={returnPath(loc.state) ?? '/'} replace />;
   return <>{children}</>;
 }

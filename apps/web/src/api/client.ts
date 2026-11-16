@@ -7,7 +7,9 @@
  *
  * The `request` function is the seam everything else goes through. It:
  *  - attaches the bearer token from the auth store
- *  - auto-refreshes once on 401 (single-flight, no thundering-herd)
+ *  - auto-refreshes once on 401 (single-flight, no thundering-herd); a
+ *    rejected refresh clears the session (the route gate then redirects to
+ *    /login), a network/5xx refresh failure keeps it
  *  - parses JSON and returns typed data
  */
 
@@ -16,6 +18,26 @@ import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axio
 import { useAuthStore } from '@/state/auth';
 
 const baseURL = '/api/v1';
+
+/**
+ * Endpoints whose 401 means "bad credentials / bad token", never "access
+ * token expired": refreshing there would be wrong (a failed sign-in must not
+ * resurrect an old session from storage) or recursive (/auth/refresh).
+ */
+const NO_REFRESH_PATHS = [
+  '/auth/refresh',
+  '/auth/login',
+  '/auth/signup',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/setup/bootstrap',
+];
+
+function skipsRefresh(url: string | undefined): boolean {
+  const path = (url ?? '').replace(/^\/api\/v1/, '').split('?')[0];
+  return NO_REFRESH_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+}
 
 function createClient(): AxiosInstance {
   const c = axios.create({ baseURL, timeout: 30_000 });
@@ -36,8 +58,8 @@ function createClient(): AxiosInstance {
       if (!original || original._retried) throw error;
       if (error.response?.status !== 401) throw error;
 
-      // Don't try to refresh the refresh endpoint itself.
-      if (original.url?.startsWith('/auth/refresh')) throw error;
+      // Credential endpoints (and /auth/refresh itself) never trigger a refresh.
+      if (skipsRefresh(original.url)) throw error;
 
       // Another request already refreshed since this one was sent: just retry
       // with the current access token instead of burning a rotation.

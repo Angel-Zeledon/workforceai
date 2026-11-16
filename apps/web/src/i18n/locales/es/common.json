@@ -78,8 +78,11 @@
     "dismiss": "Entendido"
   },
   "notFound": {
-    "title": "No encontrado",
-    "body": "Esa página no existe."
+    "code": "Error 404",
+    "title": "Página no encontrada",
+    "body": "La página que buscas no existe o se ha movido.",
+    "home": "Ir al inicio",
+    "back": "Volver"
   },
   "dialog": {
     "close": "Cerrar diálogo"
@@ -163,5 +166,74 @@
       "analyzeDrift": "Analista de deriva"
     }
   },
-  "skipToContent": "Saltar al contenido"
+  "skipToContent": "Saltar al contenido",
+  "app": {
+    "loadingAria": "Cargando la aplicación",
+    "unreachableTitle": "No se puede conectar con el servidor",
+    "unreachableBody": "Comprueba tu conexión y vuelve a intentarlo.",
+    "crash": {
+      "title": "Algo ha salido mal",
+      "body": "Un error inesperado ha detenido esta página. Recargarla suele solucionarlo.",
+      "reload": "Recargar página",
+      "home": "Ir al inicio",
+      "details": "Detalles técnicos"
+    },
+    "visitSite": "Visitar {{site}}",
+    "pageTitles": {
+      "workspaces": "Espacios de trabajo",
+      "workspace": "Espacio de trabajo",
+      "project": "Proyecto",
+      "newExperiment": "Nuevo experimento",
+      "pipelines": "Pipeline Studio",
+      "pipelineEditor": "Editor de pipeline",
+      "experiment": "Experimento",
+      "run": "Ejecución",
+      "runResults": "Resultados de la ejecución",
+      "trial": "Prueba",
+      "compareTrials": "Comparar pruebas",
+      "modelCard": "Ficha del modelo",
+      "forecast": "Banco de previsión",
+      "dashboard": "Panel",
+      "dataProfile": "Perfil de datos",
+      "drift": "Deriva",
+      "deployments": "Despliegues",
+      "deployment": "Despliegue",
+      "llm": "Ajustes de LLM",
+      "members": "Miembros",
+      "account": "Cuenta",
+      "apiKeys": "Claves de API",
+      "auditLog": "Registro de auditoría",
+      "platformUsers": "Usuarios de la plataforma",
+      "workspaceSettings": "Ajustes del espacio",
+      "integrations": "Integraciones",
+      "usagePlan": "Uso y plan",
+      "schedules": "Programaciones",
+      "useCases": "Casos de uso",
+      "templates": "Plantillas",
+      "webhooks": "Webhooks",
+      "models": "Registro de modelos",
+      "model": "Modelo",
+      "notebooks": "Notebooks",
+      "monitoring": "Monitorización",
+      "analyses": "Análisis",
+      "approvals": "Aprobaciones",
+      "lineage": "Linaje",
+      "queues": "Colas",
+      "secrets": "Secretos",
+      "connections": "Conexiones",
+      "git": "Repositorios Git",
+      "datasets": "Conjuntos de datos",
+      "dataset": "Conjunto de datos",
+      "signIn": "Iniciar sesión",
+      "signUp": "Crear cuenta",
+      "setup": "Configuración inicial",
+      "forgotPassword": "Contraseña olvidada",
+      "resetPassword": "Restablecer contraseña",
+      "terms": "Condiciones de uso",
+      "privacy": "Política de privacidad",
+      "cookies": "Política de cookies",
+      "notFound": "Página no encontrada",
+      "error": "Error"
+    }
+  }
 }

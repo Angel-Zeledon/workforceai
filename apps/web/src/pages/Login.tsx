@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { authApi, setupApi } from '@/api/endpoints';
+import { ArrowLeft, Info } from 'lucide-react';
+import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
+import { returnPath } from '@/state/sessionRouting';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { LegalFooter } from '@/legal/LegalFooter';
+import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 
 /** Split-layout shell shared by Login and Signup. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -19,12 +22,25 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       >
         <NetworkAnimation />
         <div className="relative z-10 flex h-full flex-col justify-end p-12">
-          <h2 className="text-4xl font-semibold tracking-tight">PyCaret</h2>
+          <h2 className="text-4xl font-semibold tracking-tight">
+            <a href={SITE_URL} className="hover:underline focus-visible:underline">
+              {APP_NAME}
+            </a>
+          </h2>
           <p className="mt-2 text-lg text-white/90">{t('shell.tagline')}</p>
         </div>
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-form">{children}</div>
+        <div className="w-full max-w-form">
+          <a
+            href={SITE_URL}
+            className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
+          >
+            <ArrowLeft size={14} aria-hidden />
+            {t('shell.backToSite', { site: SITE_HOST })}
+          </a>
+          {children}
+        </div>
         <LegalFooter className="mt-8" />
       </main>
     </div>
@@ -36,16 +52,8 @@ export function Login() {
   const loc = useLocation();
   const setTokens = useAuthStore((s) => s.setTokens);
   const { t } = useTranslation('auth');
-
-  // If the server hasn't been bootstrapped yet, push the user into setup.
-  const status = useQuery({
-    queryKey: ['setup', 'status'],
-    queryFn: setupApi.status,
-  });
-  useEffect(() => {
-    if (status.data && !status.data.is_bootstrapped)
-      nav('/setup', { replace: true });
-  }, [status.data, nav]);
+  // Why the previous session ended (expired / another tab), if it did.
+  const sessionEnd = useAuthStore((s) => s.sessionEnd);
 
   const config = useQuery({
     queryKey: ['auth', 'config'],
@@ -60,8 +68,8 @@ export function Login() {
     mutationFn: () => authApi.login({ email, password }),
     onSuccess: (pair) => {
       setTokens(pair);
-      const from = (loc.state as { from?: string } | null)?.from ?? '/';
-      nav(from, { replace: true });
+      // Back to the page that sent us here (path + query + hash), else home.
+      nav(returnPath(loc.state) ?? '/', { replace: true });
     },
   });
 
@@ -69,15 +77,17 @@ export function Login() {
     <AuthShell>
       <header className="mb-8">
         <h1 className="h-page">{t('login.title')}</h1>
-        <p className="mt-2 text-sm muted">
-          {t('login.welcome')}{' '}
-          {status.data?.is_bootstrapped === false && (
-            <Link to="/setup" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
-              {t('login.runSetup')}
-            </Link>
-          )}
-        </p>
+        <p className="mt-2 text-sm muted">{t('login.welcome')}</p>
       </header>
+      {(sessionEnd === 'expired' || sessionEnd === 'remote') && (
+        <div
+          role="status"
+          className="mb-5 flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-950 dark:text-accent-100"
+        >
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{sessionEnd === 'expired' ? t('login.expired') : t('login.signedOutElsewhere')}</span>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

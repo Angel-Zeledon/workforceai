@@ -1,0 +1,38 @@
+/**
+ * Build-time configuration. The only module that reads `import.meta.env`:
+ * everything else imports these constants.
+ *
+ * - `VITE_APP_NAME`: product name in the shell and in `document.title`.
+ * - `VITE_SITE_URL`: the public marketing site the app links back to.
+ */
+
+function envString(value: string | undefined, fallback: string): string {
+  const v = value?.trim();
+  return v ? v : fallback;
+}
+
+/** Product / brand name. Not translated. */
+export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow.es Studio');
+
+/** Marketing site URL (no trailing slash). */
+export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow.es').replace(
+  /\/+$/,
+  '',
+);
+
+/** Separator between the page name and the brand in `document.title`. */
+export const TITLE_SEPARATOR = ' · ';
+
+/** `document.title` for a page: "Runs · mlflow.es Studio", or the brand alone. */
+export function documentTitle(page?: string | null): string {
+  return page ? `${page}${TITLE_SEPARATOR}${APP_NAME}` : APP_NAME;
+}
+
+/** The site's host ("mlflow.es"), for "Back to mlflow.es" links. */
+export const SITE_HOST = (() => {
+  try {
+    return new URL(SITE_URL).host;
+  } catch {
+    return SITE_URL;
+  }
+})();

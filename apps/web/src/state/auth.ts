@@ -13,7 +13,16 @@ import axios from 'axios';
 import { create } from 'zustand';
 import type { TokenPair, User } from '@/api/types';
 
-const REFRESH_KEY = 'pycaret.refresh_token';
+/** localStorage key holding the refresh token (shared by every tab). */
+export const REFRESH_KEY = 'pycaret.refresh_token';
+
+/**
+ * Why the last session ended, so the UI can explain it:
+ * - `signedOut`: the user pressed Sign out (or deleted the account).
+ * - `expired`: the refresh token was rejected (401/400/403).
+ * - `remote`: another tab signed out.
+ */
+export type SessionEnd = 'signedOut' | 'expired' | 'remote';
 
 type AuthState = {
   accessToken: string | null;
@@ -22,7 +31,10 @@ type AuthState = {
   // setTokens is the only legit way to mutate token state.
   setTokens: (pair: TokenPair) => void;
   setUser: (u: User | null) => void;
-  clear: () => void;
+  /** Drop the session in this tab (and in storage, so every tab). */
+  clear: (reason?: SessionEnd) => void;
+  /** Why the last session ended; null while signed in or never signed in. */
+  sessionEnd: SessionEnd | null;
   /** Message of the last non-auth refresh failure (network/5xx), else null. */
   lastRefreshError: string | null;
   /** Returns true if refresh succeeded. */
@@ -62,6 +74,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshToken: readStoredRefreshToken(),
   user: null,
   lastRefreshError: null,
+  sessionEnd: null,
 
   setTokens: (pair) => {
     invalidateFlight();
@@ -70,15 +83,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       accessToken: pair.access_token,
       refreshToken: pair.refresh_token,
       lastRefreshError: null,
+      sessionEnd: null,
     });
   },
 
   setUser: (u) => set({ user: u }),
 
-  clear: () => {
+  clear: (reason = 'signedOut') => {
     invalidateFlight();
-    localStorage.removeItem(REFRESH_KEY);
-    set({ accessToken: null, refreshToken: null, user: null, lastRefreshError: null });
+    try {
+      localStorage.removeItem(REFRESH_KEY);
+    } catch {
+      /* storage unavailable: the in-memory session is still dropped */
+    }
+    set({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      lastRefreshError: null,
+      sessionEnd: reason,
+    });
   },
 
   refresh: () => {
@@ -121,7 +145,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             set({ refreshToken: latest });
             continue;
           }
-          get().clear();
+          get().clear('expired');
           return false;
         }
       }
@@ -133,6 +157,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return flight;
   },
 }));
+
+/**
+ * Cross-tab sync. `storage` fires in every *other* tab of the origin:
+ * - refresh token removed (Sign out / expiry elsewhere, or storage cleared):
+ *   drop this tab's session too, so it lands on /login;
+ * - a token appears while this tab is signed out (sign-in elsewhere): adopt
+ *   it, so the next gate render restores the session.
+ * A rotation while signed in needs nothing: `refresh()` reads storage first.
+ */
+export function handleAuthStorageEvent(e: Pick<StorageEvent, 'key' | 'newValue'>): void {
+  if (e.key !== null && e.key !== REFRESH_KEY) return;
+  const next = e.key === null ? null : e.newValue;
+  const s = useAuthStore.getState();
+  if (next === null) {
+    if (!s.accessToken && !s.refreshToken) return;
+    invalidateFlight();
+    useAuthStore.setState({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      lastRefreshError: null,
+      sessionEnd: 'remote',
+    });
+    return;
+  }
+  if (!s.accessToken && !s.refreshToken) {
+    useAuthStore.setState({ refreshToken: next, lastRefreshError: null });
+  }
+}
+
+/** Listen for sign-in/out in other tabs. Returns the unsubscribe function. */
+export function installAuthStorageSync(target: Window = window): () => void {
+  const onStorage = (e: StorageEvent) => handleAuthStorageEvent(e);
+  target.addEventListener('storage', onStorage);
+  return () => target.removeEventListener('storage', onStorage);
+}
 
 /** True once the bootstrap + `me` resolution has completed (used by router). */
 export function isAuthenticated(): boolean {
