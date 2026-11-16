@@ -181,19 +181,20 @@ def _alembic_cfg():
     return cfg
 
 
-def test_sau_migration_is_the_single_head_after_dismissals() -> None:
+def test_sau_migration_is_on_the_single_head_chain() -> None:
     from alembic.script import ScriptDirectory
 
     script = ScriptDirectory.from_config(_alembic_cfg())
     heads = script.get_heads()
     assert len(heads) == 1
-    rev = script.get_revision(heads[0])
-    # Our revision(s) chain after the recommendation-dismissals head.
     chain = []
-    while rev is not None and rev.revision != "492abec9d229":
+    rev = script.get_revision(heads[0])
+    while rev is not None:
         chain.append(rev.revision)
-        rev = script.get_revision(rev.down_revision)
-    assert rev is not None and chain, "a sau migration must chain after 492abec9d229"
+        rev = script.get_revision(rev.down_revision) if rev.down_revision else None
+    assert "a3522c874369" in chain
+    # Re-chained on merge after the then-single head (FL-1 text revisions).
+    assert script.get_revision("a3522c874369").down_revision == "c4e7a2d9b1f3"
 
 
 def test_sau_migration_redacts_existing_audit_rows(tmp_path, monkeypatch) -> None:
@@ -213,6 +214,7 @@ def test_sau_migration_redacts_existing_audit_rows(tmp_path, monkeypatch) -> Non
             {"name": "c", "config": {"headers": {"Authorization": HEADER_TOKEN}}},
         ),
         ("a4", "/api/v1/workspaces", {"name": "plain workspace"}),
+        ("a5", "/api/v1/runs/x/notes", {"_value": "raw-scalar-secret-AU1"}),
     ]
     con = sqlite3.connect(db_file)
     for rid, path, payload in rows:
@@ -233,6 +235,14 @@ def test_sau_migration_redacts_existing_audit_rows(tmp_path, monkeypatch) -> Non
     for leaked in (SECRET_VALUE, WEBHOOK_SECRET, "slackpathsecret", "header-token-AU1"):
         assert leaked not in dump
     assert json.loads(stored["a4"]) == {"name": "plain workspace"}, "harmless rows untouched"
+    assert "raw-scalar-secret-AU1" not in dump, "legacy scalar bodies are redacted"
+
+    # Idempotent: downgrading and upgrading again leaves the rows as they are.
+    _run_alembic("downgrade", "c4e7a2d9b1f3", url=url)
+    _run_alembic("upgrade", "head", url=url)
+    con = sqlite3.connect(db_file)
+    assert dict(con.execute("SELECT id, payload FROM audit_logs").fetchall()) == stored
+    con.close()
 
     _run_alembic("downgrade", "492abec9d229", url=url)
 

@@ -90,6 +90,11 @@ async def _lifespan(app: FastAPI):
     """
     settings = get_settings()
     warn_on_weak_secrets(settings)
+    # Pay for the dummy bcrypt hash now, not on the first unknown-account
+    # login (that request would otherwise take twice as long, AU-5).
+    from pycaret_server.api.auth import _dummy_password_hash
+
+    _dummy_password_hash()
     # Resolve the engine at call time, not import time: a test module that
     # imports this module before its fixture sets PYCARET_DATABASE_URL would
     # otherwise leave us bound to the default engine / the wrong DB.

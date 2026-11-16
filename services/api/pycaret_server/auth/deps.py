@@ -13,8 +13,9 @@ Two authentication shapes are accepted by every protected route:
    may only make safe (GET / HEAD / OPTIONS) requests. Workspace-bound keys
    are not supported yet and fail closed.
 
-Access tokens issued before ``User.tokens_valid_after`` are rejected (AU-3):
-password change / reset and refresh-token reuse move that cut-off.
+An access token's ``tv`` claim must equal ``User.token_version`` (AU-3):
+password change / reset and refresh-token reuse bump the counter, which
+cuts off every outstanding access token with no clock-precision gap.
 
 Both routes resolve to the same `User` model. Route signatures don't care
 which credential the caller used; everything after this file is credential-
@@ -44,23 +45,13 @@ _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def token_is_current(user: User, payload: TokenPayload) -> bool:
-    """False when the access token predates the user's token cut-off.
-
-    ``iat`` has whole-second precision and the cut-off is stored truncated
-    to the second, so a token minted in the same second as the cut-off
-    (e.g. the refresh right after a password change) is still accepted.
-    """
-    cutoff = user.tokens_valid_after
-    if cutoff is None:
-        return True
-    if cutoff.tzinfo is None:
-        cutoff = cutoff.replace(tzinfo=UTC)
-    return payload.iat >= int(cutoff.timestamp())
+    """False when the access token was minted for an older token version."""
+    return payload.tv == (user.token_version or 0)
 
 
-def token_cutoff_now() -> datetime:
-    """The value to store in ``User.tokens_valid_after`` to cut off every token now."""
-    return datetime.now(UTC).replace(microsecond=0)
+def bump_token_version(user: User) -> None:
+    """Invalidate every outstanding access token of ``user`` (caller commits)."""
+    user.token_version = (user.token_version or 0) + 1
 
 
 def _auth_error(detail: str) -> HTTPException:
@@ -95,7 +86,10 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
     if key.workspace_id is not None:
         # The binding was stored but never enforced, so such a key carried
         # the user's full rights. Fail closed until binding is enforced.
-        raise _auth_error("workspace-bound API keys are not supported; create a new key")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="workspace-bound API keys are not supported yet; create an unbound key",
+        )
 
     user = db.get(User, key.user_id) if key.user_id else None
     if user is None or not user.is_active:

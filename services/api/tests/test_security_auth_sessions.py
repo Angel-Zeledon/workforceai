@@ -139,6 +139,40 @@ def test_reset_password_invalidates_outstanding_access_tokens(client, monkeypatc
     assert client.get(f"{API}/auth/me", headers=old).status_code == 401
 
 
+def test_token_minted_in_the_same_second_is_still_cut_off(client) -> None:
+    """No clock trick: the version counter has no same-second window."""
+    t = client.post(
+        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+    ).json()
+    old = _bearer(t["access_token"])
+    r = client.post(
+        f"{API}/auth/change-password",
+        json={"current_password": PW, "new_password": NEW_PW},
+        headers=old,
+    )
+    assert r.status_code == 204, r.text
+    assert client.get(f"{API}/auth/me", headers=old).status_code == 401
+    fresh = _login(client, NEW_PW).json()["access_token"]
+    assert client.get(f"{API}/auth/me", headers=_bearer(fresh)).status_code == 200
+
+
+def test_token_without_version_claim_matches_version_zero(client) -> None:
+    """Tokens minted before the counter existed keep working until a bump."""
+    import jwt
+
+    from pycaret_server.config import get_settings
+
+    t = client.post(
+        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+    ).json()
+    s = get_settings()
+    claims = jwt.decode(t["access_token"], s.jwt_secret, algorithms=[s.jwt_algorithm])
+    assert claims["tv"] == 0
+    del claims["tv"]
+    legacy = jwt.encode(claims, s.jwt_secret, algorithm=s.jwt_algorithm)
+    assert client.get(f"{API}/auth/me", headers=_bearer(legacy)).status_code == 200
+
+
 def test_password_change_does_not_revoke_api_keys(client, monkeypatch) -> None:
     """Owner ruling: keys are listed for the user to revoke, not auto-revoked."""
     t = _signup_in_the_past(client, monkeypatch)
@@ -208,7 +242,9 @@ def test_legacy_workspace_bound_key_fails_closed(client) -> None:
         row = db.get(ApiKey, key["id"])
         row.workspace_id = ws
         db.commit()
-    assert client.get(f"{API}/auth/me", headers={"X-PyCaret-Key": key["token"]}).status_code == 401
+    r = client.get(f"{API}/auth/me", headers={"X-PyCaret-Key": key["token"]})
+    assert r.status_code == 403, "a valid but unsupported key is forbidden, not expired"
+    assert "workspace-bound" in r.json()["detail"]
 
 
 def test_legacy_unknown_scope_key_is_read_only(client) -> None:
@@ -255,7 +291,37 @@ def test_failures_from_one_ip_do_not_lock_out_another(client) -> None:
     assert _login(client, PW, ip="203.0.113.9").status_code == 200
 
 
-def test_global_per_email_cap_counts_only_failures(tmp_path, monkeypatch) -> None:
+def test_failure_throttle_is_per_email_and_ip(tmp_path, monkeypatch) -> None:
+    """One IP burning through its failure budget never locks the victim out."""
+    gen = _make_client(
+        tmp_path,
+        monkeypatch,
+        PYCARET_RATE_LIMIT_LOGIN_EMAIL_IP_FAILURES="2",
+        PYCARET_RATE_LIMIT_LOGIN_EMAIL_GLOBAL="2",
+    )
+    client = next(gen)
+    try:
+        client.post(
+            f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+        )
+        attacker = "198.51.100.66"
+        codes = [_login(client, "wrong-password-xx", ip=attacker).status_code for _ in range(3)]
+        assert codes == [401, 401, 429], codes
+        # The attacker is throttled even with the right password...
+        assert _login(client, PW, ip=attacker).status_code == 429
+        # ...and the victim, from an address that has not been failing, is not.
+        assert _login(client, PW, ip="203.0.113.9").status_code == 200
+    finally:
+        gen.close()
+
+
+def test_soft_global_backoff_never_blocks_a_clean_ip(tmp_path, monkeypatch) -> None:
+    """The per-email cap only slows IPs that have themselves failed.
+
+    Replaces the round-0 test that asserted a hard per-email cap, under
+    which a correct password from a clean IP got 429 once other IPs had
+    failed: that rule let a third party lock a chosen account out.
+    """
     gen = _make_client(tmp_path, monkeypatch, PYCARET_RATE_LIMIT_LOGIN_EMAIL_GLOBAL="3")
     client = next(gen)
     try:
@@ -267,7 +333,13 @@ def test_global_per_email_cap_counts_only_failures(tmp_path, monkeypatch) -> Non
             assert _login(client, PW, ip=f"192.0.2.{i + 1}").status_code == 200
         for i in range(3):
             assert _login(client, "wrong-password-xx", ip=f"198.51.100.{i + 1}").status_code == 401
-        assert _login(client, PW, ip="203.0.113.50").status_code == 429
+        # The account is now "under attack": a clean IP still gets in...
+        assert _login(client, PW, ip="203.0.113.50").status_code == 200
+        # ...an IP that already failed for this email must wait, right password or not...
+        assert _login(client, PW, ip="198.51.100.1").status_code == 429
+        # ...and a fresh attacker IP gets one guess, then waits too.
+        assert _login(client, "wrong-password-xx", ip="198.51.100.99").status_code == 401
+        assert _login(client, "wrong-password-xx", ip="198.51.100.99").status_code == 429
     finally:
         gen.close()
 
@@ -276,13 +348,51 @@ def test_global_per_email_cap_counts_only_failures(tmp_path, monkeypatch) -> Non
 
 
 def _backdate_revocation(refresh_token: str, seconds: int) -> None:
+    """Move the session's revocation (and rotation, if any) into the past."""
     from pycaret_server.db import Session as UserSession
 
     h = hashlib.sha256(refresh_token.encode()).hexdigest()
+    past = datetime.now(UTC) - timedelta(seconds=seconds)
     with _db() as db:
         row = db.scalar(select(UserSession).where(UserSession.refresh_token_hash == h))
-        row.revoked_at = datetime.now(UTC) - timedelta(seconds=seconds)
+        assert row.revoked_at is not None
+        row.revoked_at = past
+        if row.rotated_at is not None:
+            row.rotated_at = past
         db.commit()
+
+
+def _signup_and_second_device(client) -> tuple[dict, dict]:
+    t = client.post(
+        f"{API}/auth/signup", json={"email": EMAIL, "password": PW, "accept_terms": True}
+    ).json()
+    return t, _login(client).json()
+
+
+def _refresh_status(client, token: str) -> int:
+    return client.post(f"{API}/auth/refresh", json={"refresh_token": token}).status_code
+
+
+def test_stale_token_after_logout_is_a_plain_401(client) -> None:
+    t, other = _signup_and_second_device(client)
+    client.post(f"{API}/auth/logout", json={"refresh_token": t["refresh_token"]})
+    _backdate_revocation(t["refresh_token"], 3600)
+    assert _refresh_status(client, t["refresh_token"]) == 401
+    assert _refresh_status(client, other["refresh_token"]) == 200, "no family revocation"
+
+
+def test_stale_token_after_password_change_is_a_plain_401(client) -> None:
+    t, other = _signup_and_second_device(client)
+    r = client.post(
+        f"{API}/auth/change-password",
+        json={"current_password": PW, "new_password": NEW_PW, "refresh_token": t["refresh_token"]},
+        headers=_bearer(t["access_token"]),
+    )
+    assert r.status_code == 204
+    _backdate_revocation(other["refresh_token"], 3600)
+    # Device B's stale token must not log device A out.
+    assert _refresh_status(client, other["refresh_token"]) == 401
+    assert _refresh_status(client, t["refresh_token"]) == 200
 
 
 def test_reused_refresh_token_revokes_every_session(client) -> None:

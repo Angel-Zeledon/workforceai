@@ -19,10 +19,11 @@ to the route. Per-subject (e.g. email) inside the handler, after normalising::
 Both return 429 with a ``Retry-After`` header and a generic body that never
 reveals whether an account exists.
 
-Failure-only counting (security audit AU-7): :func:`check_limit` raises 429
-without recording anything and :func:`record_hit` records without checking,
-so a caller can count only failed attempts (the login route's global
-per-email cap).
+Failure-only counting (security audit AU-7): :func:`peek_limit` and
+:func:`check_limit` answer without recording anything and :func:`record_hit`
+records without checking, so a caller can count only failed attempts (the
+login route's per-(email, IP) failure throttle and its soft per-email
+backoff).
 
 Task 25 (password reset) should apply it to its routes like this:
 
@@ -267,12 +268,20 @@ def enforce_limit(request: Request, scope: str, subject: str, limit: int, window
         )
 
 
-def check_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> None:
-    """Raise 429 when ``subject`` already has ``limit`` hits in ``window``; records nothing."""
+def peek_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> int:
+    """Seconds until ``subject`` drops below ``limit`` hits in ``window`` (0 = below it).
+
+    Records nothing and never raises; 0 when limiting is off.
+    """
     settings = get_settings()
     if not settings.rate_limit_enabled or limit <= 0:
-        return
-    retry = get_rate_limiter(request).hit(f"{scope}:{subject}", limit, window, mode="check")
+        return 0
+    return get_rate_limiter(request).hit(f"{scope}:{subject}", limit, window, mode="check")
+
+
+def check_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> None:
+    """Raise 429 when ``subject`` already has ``limit`` hits in ``window``; records nothing."""
+    retry = peek_limit(request, scope, subject, limit, window)
     if retry:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,

@@ -1,8 +1,8 @@
-"""Redact secrets already in audit_logs; add users.tokens_valid_after.
+"""Redact secrets already in audit_logs; add users.token_version, sessions.rotated_at.
 
 Revision ID: a3522c874369
-Revises: 492abec9d229
-Create Date: 2026-11-13 14:00:00.000000+00:00
+Revises: c4e7a2d9b1f3
+Create Date: 2026-11-15 11:00:00.000000+00:00
 
 Security package sau.
 
@@ -11,10 +11,16 @@ Security package sau.
   headers in clear. Existing rows are rewritten with the same rules the
   middleware now applies (frozen here, so later edits to
   ``pycaret_server.redaction`` cannot change what this revision did).
-  The redaction is one-way: downgrade does not (cannot) restore it.
-- AU-3: ``users.tokens_valid_after``. Access tokens issued before it are
-  rejected; it is set on password change / reset and on refresh-token
-  reuse. Nullable, no backfill: ``NULL`` means "no cut-off".
+  Legacy rows holding a scalar body as ``{"_value": <raw>}`` are redacted
+  too. The redaction is one-way: downgrade does not (cannot) restore it,
+  and re-running it is a no-op (every output is a fixed point).
+- AU-3: ``users.token_version`` (int, default 0). Access tokens carry it as
+  the ``tv`` claim and must match; password change / reset and
+  refresh-token reuse bump it. Tokens minted before this revision have no
+  ``tv`` and count as 0, so nobody is logged out by the upgrade.
+- AU-8: ``sessions.rotated_at``, set only when a refresh token is exchanged.
+  Reuse detection fires only for rotated rows, never for sessions revoked
+  by logout, password change or reset.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a3522c874369"
-down_revision = "492abec9d229"
+down_revision = "c4e7a2d9b1f3"
 branch_labels = None
 depends_on = None
 
@@ -94,13 +100,17 @@ def _redact(path: str, payload):
             return payload
         fields = sorted(str(k) for k in payload) if isinstance(payload, dict) else []
         return {"_redacted": "secret-bearing route", "_fields": fields}
+    if isinstance(payload, dict) and set(payload) == {"_value"}:
+        return {"_value": _REDACTED}
     return _scrub(payload)
 
 
 def upgrade() -> None:
     op.add_column(
-        "users", sa.Column("tokens_valid_after", sa.DateTime(timezone=True), nullable=True)
+        "users",
+        sa.Column("token_version", sa.Integer(), nullable=False, server_default="0"),
     )
+    op.add_column("sessions", sa.Column("rotated_at", sa.DateTime(timezone=True), nullable=True))
 
     audit = sa.table(
         "audit_logs",
@@ -127,5 +137,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    with op.batch_alter_table("sessions") as batch:
+        batch.drop_column("rotated_at")
     with op.batch_alter_table("users") as batch:
-        batch.drop_column("tokens_valid_after")
+        batch.drop_column("token_version")

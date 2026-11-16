@@ -221,8 +221,14 @@ class Settings(BaseSettings):
     rate_limit_login_window_seconds: int = Field(60, ge=1)
     # ``rate_limit_login_email`` counts attempts per (email, client IP), so a
     # third party cannot lock a chosen account out from their own address
-    # (AU-7). This looser cap counts *failed* logins per email across all
-    # IPs, to slow distributed guessing; 0 disables it.
+    # (AU-7). Failed logins are also counted per (email, IP) over the longer
+    # window below and that pair is throttled at
+    # ``rate_limit_login_email_ip_failures``. Once an email collects
+    # ``rate_limit_login_email_global`` failures across all IPs (a
+    # distributed attack), IPs that have already failed for it must wait;
+    # an IP with no recent failure for that email is never blocked, so a
+    # correct password from a clean address always gets in. 0 disables.
+    rate_limit_login_email_ip_failures: int = Field(20, ge=0)
     rate_limit_login_email_global: int = Field(100, ge=0)
     rate_limit_login_email_global_window_seconds: int = Field(900, ge=1)
     # A rotated refresh token presented again after this many seconds is
