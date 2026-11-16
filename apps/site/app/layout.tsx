@@ -1,5 +1,5 @@
 /**
- * Root layout for pycaret.org.
+ * Root layout for mlflow.es.
  *
  * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page
@@ -11,9 +11,10 @@ import '@fontsource-variable/geist-mono';
 import './globals.css';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
+import { SITE_URL } from '@/lib/site-url';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://pycaret.org'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'PyCaret Studio — machine learning, built visually',
     template: '%s · PyCaret',
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
     // wires the og:image / twitter:image meta tags automatically.
     type: 'website',
     locale: 'en_US',
-    url: 'https://pycaret.org',
+    url: SITE_URL,
     siteName: 'PyCaret',
     title: 'PyCaret Studio — machine learning, built visually',
     description:
@@ -53,9 +54,6 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: { url: '/favicon.svg', type: 'image/svg+xml' },
-  },
-  alternates: {
-    canonical: '/',
   },
   robots: {
     index: true,

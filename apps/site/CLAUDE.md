@@ -1,6 +1,6 @@
 # CLAUDE.md — `apps/site/` (the public docs / marketing site)
 
-Path-scoped guidance for the Next.js site at pycaret.org. Inherits
+Path-scoped guidance for the Next.js site at mlflow.es. Inherits
 from the repo-root CLAUDE.md and complements the existing
 [`AGENTS.md`](AGENTS.md) here.
 
@@ -19,7 +19,7 @@ from the repo-root CLAUDE.md and complements the existing
 
 - No server-only features. No `next/headers`, no server actions, no
   ISR, no edge middleware. **`output: 'export'`** must keep working
-  because pycaret.org deploys to GitHub Pages.
+  because mlflow.es is served as static files by nginx (infra/docker/Dockerfile.site).
 - Metadata routes (`robots.ts`, `sitemap.ts`, `opengraph-image.tsx`)
   must declare `export const dynamic = 'force-static'`.
 
@@ -52,7 +52,7 @@ every build.
 cd apps/site
 npm install        # one-time
 npm run sync       # generate api-tree.json + import release notes
-npm run dev        # http://localhost:3001
+npm run dev        # http://localhost:3021
 ```
 
 ## Don't

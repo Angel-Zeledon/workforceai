@@ -1,7 +1,7 @@
-# `apps/site` — pycaret.org
+# `apps/site` — mlflow.es
 
 The public marketing site, documentation, API reference, and blog for
-PyCaret. Single Next.js 15 app deployed at `pycaret.org`.
+PyCaret. Single Next.js 15 app deployed at `mlflow.es`.
 
 ## Stack
 
@@ -17,7 +17,7 @@ PyCaret. Single Next.js 15 app deployed at `pycaret.org`.
 cd apps/site
 npm install
 npm run sync   # generate API tree + import release notes / changelog
-npm run dev    # http://localhost:3001
+npm run dev    # http://localhost:3021
 ```
 
 ## Build

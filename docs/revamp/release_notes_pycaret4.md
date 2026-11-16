@@ -220,6 +220,7 @@ Branch `feat/studio-v2`. Built across 2026-11-11 to 2026-11-13 as Tasks 1–44, 
 - `DEPS` — **`apps/web` adds `lucide-react`, `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` (T3)** (ADR 2026-11-11); **`apps/site` adds `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` and drops its Google Fonts links (T10).**
 - `DEPS` — **httpx promoted to a `pycaret-server` runtime dependency for the HTTP connector; `respx` added to the `test` extra (T21).**
 - `DEPS` — **`onnxruntime` in the `pycaret-server` `export` extra (T12)**, so the ONNX export can be checked against the sklearn pipeline.
+- `ADDED`, `CHANGED` — **Marketing site prepared for `https://mlflow.es` (`apps/site`).** Every product CTA ("Get started", "Sign in") now points to `${NEXT_PUBLIC_APP_URL}/login` (default `https://app.mlflow.es`, sign-up disabled); canonical URLs, Open Graph, sitemap and robots use `NEXT_PUBLIC_SITE_URL` (default `https://mlflow.es`); new `infra/docker/Dockerfile.site` + `nginx.site.conf` serve the static export from nginx on port 8080 as a non-root user.
 
 ### Tests
 

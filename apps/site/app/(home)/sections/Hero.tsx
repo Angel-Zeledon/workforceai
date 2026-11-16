@@ -1,6 +1,6 @@
 import { ArrowRight, Sparkles } from 'lucide-react';
 
-import { APP_URL } from '@/lib/app-url';
+import { LOGIN_URL } from '@/lib/app-url';
 
 import { NetworkCanvas } from './NetworkCanvas';
 
@@ -30,14 +30,14 @@ export function Hero() {
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
-              href={`${APP_URL}/signup`}
+              href={`${LOGIN_URL}`}
               className="inline-flex items-center gap-2 rounded-[9px] bg-accent-600 px-5 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
             >
               Get started
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
             <a
-              href={`${APP_URL}/login`}
+              href={`${LOGIN_URL}`}
               className="inline-flex items-center gap-2 rounded-[9px] border border-ink-200 bg-white px-5 py-3 text-sm font-medium text-ink-800 transition-colors hover:border-ink-300 hover:bg-ink-50"
             >
               Sign in
