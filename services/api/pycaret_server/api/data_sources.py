@@ -3,7 +3,7 @@
 Mounted under ``/api/v1/workspaces/{workspace_id}/data-sources`` for listing
 and creation; ``/api/v1/data-sources/{id}`` for fetch + delete. CSV/Excel/
 Parquet uploads go through the configured ``ObjectStore`` under the key
-``data-sources/<uuid>.<ext>`` — ``file://…`` on the local backend,
+``data-sources/<workspace_id>/<uuid>.<ext>`` — ``file://…`` on the local backend,
 ``s3://…`` on S3/MinIO — and the resulting ``DataSource`` row carries
 ``kind="csv_upload"`` / ``"excel_upload"`` / ``"parquet_upload"`` with a
 driver-specific ``config`` (path, sha256, size_bytes, columns, …). Every
@@ -300,7 +300,7 @@ async def upload_csv(
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
 
-        uri = _store_upload(upload_key(file_id, ".csv"), target)
+        uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -382,7 +382,7 @@ async def upload_excel(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
             ) from exc
 
-        uri = _store_upload(upload_key(file_id, suffix), target)
+        uri = _store_upload(upload_key(workspace_id, file_id, suffix), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -449,7 +449,7 @@ async def upload_parquet(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
             ) from exc
 
-        uri = _store_upload(upload_key(file_id, ".parquet"), target)
+        uri = _store_upload(upload_key(workspace_id, file_id, ".parquet"), target)
 
     ds = DataSource(
         workspace_id=workspace_id,
@@ -626,7 +626,7 @@ def dataset_profile(
     # can bust with the "Refresh" button on the Data screen (it calls
     # POST /data-sources/{id}/refresh which clears this entry).
     if ds.kind == "csv_upload":
-        stamp = upload_stamp(cfg)
+        stamp = upload_stamp(cfg, workspace_id=ds.workspace_id, db=db)
         if stamp is None:
             raise HTTPException(
                 status.HTTP_410_GONE,
@@ -640,7 +640,9 @@ def dataset_profile(
         try:
             import pandas as pd
 
-            df = pd.read_csv(io.BytesIO(read_upload_bytes(cfg)))
+            df = pd.read_csv(
+                io.BytesIO(read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db))
+            )
         except Exception as exc:  # noqa: BLE001
             # The detail can carry paths or bucket names (DC-7): log it only.
             _log.warning("profile of data source %s could not read CSV: %s", data_source_id, exc)
@@ -1038,12 +1040,14 @@ def delete_data_source(
     # sample-derived row (it points at the shared, bundled CSV) from taking
     # the whole deployment's copy of the dataset with it. The row below goes
     # either way: removing a sample from your workspace must always work.
-    # An object another row still names is kept: two rows can only share an
-    # upload when one was forged before the location checks (DC-5).
+    # Only an upload of this row's own workspace is ever removed (sdc2), and
+    # it is kept while another row of that workspace still names it. A row of
+    # another workspace naming it was forged before the location checks
+    # (DC-5): it can neither delete the object nor keep it alive.
     if ds.kind in _UPLOAD_KINDS and not upload_is_shared(
-        db, upload_uri(ds.config), exclude_data_source_ids=[ds.id]
+        db, upload_uri(ds.config), workspace_id=ds.workspace_id, exclude_data_source_ids=[ds.id]
     ):
-        delete_upload(ds.config)
+        delete_upload(ds.config, workspace_id=ds.workspace_id, db=db)
 
     invalidate_profile_cache(data_source_id)
     db.delete(ds)

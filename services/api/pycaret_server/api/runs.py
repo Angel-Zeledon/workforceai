@@ -1165,6 +1165,17 @@ def _spec_data_fields_from_run(run: Run, db: Session) -> dict:
                 f"data source {ds.id!r} has no on-disk path",
             )
         out["data_source_path"] = str(path)
+    # A path from a snapshot or a row is only used for this run's own
+    # workspace: a row forged before the location checks could name another
+    # workspace's upload (sdc2).
+    if out.get("data_source_path"):
+        from pycaret_server.datasources.uploads import authorize_upload
+
+        if not authorize_upload(out["data_source_path"], _workspace_id_for_run(run, db), db=db):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "the dataset of this run could not be read; upload it again",
+            )
     return out
 
 

@@ -32,18 +32,21 @@ def _local_object_store(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+_WS = "ws-test"
+
+
 def _upload_dir(tmp_path):
-    """Uploads are only read from ``artifact_dir/data-sources/`` (audit DC-1)."""
-    d = tmp_path / "artifacts" / "data-sources"
+    """Uploads are only read from ``artifact_dir/data-sources/<ws>/`` (DC-1, sdc2)."""
+    d = tmp_path / "artifacts" / "data-sources" / _WS
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def _upload_dir(tmp_path):
-    """Uploads are only read from ``artifact_dir/data-sources/`` (audit DC-1)."""
-    d = tmp_path / "artifacts" / "data-sources"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+def _cfg(path, **extra):
+    """A driver config as ``resolve_datasource_read`` hands it over: workspace-stamped."""
+    from pycaret_server.datasources.uploads import UPLOAD_WORKSPACE_KEY
+
+    return {"path": str(path), UPLOAD_WORKSPACE_KEY: _WS, **extra}
 
 
 def _sample_df() -> pd.DataFrame:
@@ -60,7 +63,7 @@ class TestExcelUploadDriver:
             pd.DataFrame({"c": [9, 8]}).to_excel(writer, sheet_name="Sheet2", index=False)
 
         driver = ExcelUploadDriver()
-        config = {"path": str(path)}
+        config = _cfg(path)
 
         ok, err = driver.test_connection(config=config, secret_value=None)
         assert ok, err
@@ -86,14 +89,14 @@ class TestExcelUploadDriver:
             pd.DataFrame({"c": [9, 8]}).to_excel(writer, sheet_name="Sheet2", index=False)
 
         driver = ExcelUploadDriver()
-        df = driver.read_full(config={"path": str(path), "sheet_name": "Sheet2"}, secret_value=None)
+        df = driver.read_full(config=_cfg(path, sheet_name="Sheet2"), secret_value=None)
         assert list(df.columns) == ["c"]
 
     def test_test_connection_reports_missing_file(self):
         from pycaret_server.datasources.excel_driver import ExcelUploadDriver
 
         driver = ExcelUploadDriver()
-        ok, err = driver.test_connection(config={"path": "does-not-exist.xlsx"}, secret_value=None)
+        ok, err = driver.test_connection(config=_cfg("does-not-exist.xlsx"), secret_value=None)
         assert not ok
         assert err
 
@@ -106,7 +109,7 @@ class TestParquetUploadDriver:
         _sample_df().to_parquet(path)
 
         driver = ParquetUploadDriver()
-        config = {"path": str(path), "name": "orders"}
+        config = _cfg(path, name="orders")
 
         ok, err = driver.test_connection(config=config, secret_value=None)
         assert ok, err
@@ -125,8 +128,6 @@ class TestParquetUploadDriver:
         from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
 
         driver = ParquetUploadDriver()
-        ok, err = driver.test_connection(
-            config={"path": "does-not-exist.parquet"}, secret_value=None
-        )
+        ok, err = driver.test_connection(config=_cfg("does-not-exist.parquet"), secret_value=None)
         assert not ok
         assert err

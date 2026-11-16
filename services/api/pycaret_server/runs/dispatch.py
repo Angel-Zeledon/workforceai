@@ -131,6 +131,16 @@ def dispatch_run(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
                 "data source missing 'path' in config",
             )
+        # The run orchestrator loads this path with no workspace at hand, so
+        # it is authorised here: only an upload of the row's own workspace
+        # (sdc2). A row forged before the location checks is refused.
+        from pycaret_server.datasources.uploads import authorize_upload
+
+        if not authorize_upload(str(data_source_path), ds.workspace_id, db=db):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "the data source's file could not be read; upload it again",
+            )
 
     effective_target = payload.target or experiment.target
 

@@ -36,14 +36,18 @@ from pycaret_server.datasources.connect_errors import (
     scrubbed_detail,
 )
 from pycaret_server.datasources.connect_errors import failure as connect_failure
-from pycaret_server.datasources.redaction import redact_config
+from pycaret_server.datasources.redaction import redact_config, redact_urls_in_text
 from pycaret_server.datasources.sql_guard import (
     MAX_QUERY_CHARS,
     QueryRejectedError,
     RowCapExceededError,
     validate_readonly_query,
 )
-from pycaret_server.datasources.uploads import UPLOAD_KINDS, strip_server_only_keys
+from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
+    UPLOAD_WORKSPACE_KEY,
+    strip_server_only_keys,
+)
 from pycaret_server.db import (
     Connection,
     Dataset,
@@ -221,7 +225,8 @@ def safe_driver_error(exc: BaseException | str, action: str) -> str:
     if isinstance(exc, (QueryRejectedError, RowCapExceededError)):
         return str(exc)
     raw = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
-    _log.warning("connection %s failed: %s", action, raw)
+    # Driver errors quote the URL they hit, query token included.
+    _log.warning("connection %s failed: %s", action, redact_urls_in_text(raw))
     for pattern, message in _ERROR_PATTERNS:
         if pattern.search(raw):
             return message
@@ -627,7 +632,9 @@ def _run_connection_test(
         except Exception as exc:  # noqa: BLE001
             result = classify_connect_error(exc, user_values)
             _log.warning(
-                "connection test failed (%s): %s", result.code, scrubbed_detail(exc, [secret])
+                "connection test failed (%s): %s",
+                result.code,
+                redact_urls_in_text(scrubbed_detail(exc, [secret])),
             )
             return result
         return None
@@ -638,7 +645,7 @@ def _run_connection_test(
     raw = scrubbed_detail(err or "unknown error", [secret])
     code = classify_text(raw, user_values)
     if code != UNKNOWN:
-        _log.warning("connection test failed (%s): %s", code, raw)
+        _log.warning("connection test failed (%s): %s", code, redact_urls_in_text(raw))
         return connect_failure(code)
     return ConnectFailure(UNKNOWN, _safe_error(raw, "connect"))
 
@@ -888,6 +895,11 @@ def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any]
     error, which is the right user-visible state.
     """
     config = dict(ds.config or {})
+    if ds.kind in UPLOAD_KINDS:
+        # The upload drivers read for this row's workspace only (sdc2); the
+        # stamp always comes from the row, never from the stored config.
+        config[UPLOAD_WORKSPACE_KEY] = ds.workspace_id
+        return config, None
     connection_id = config.get("connection_id")
     if not connection_id:
         return config, None

@@ -660,7 +660,7 @@ def _execute_frame(
             path = (ds.config or {}).get("path")
             if ds.kind != "csv_upload" or not path:
                 return None
-            return load_csv(path)
+            return load_csv(path, workspace_id=ds.workspace_id, db=db)
         if payload.sklearn_dataset:
             return load_sklearn_dataset(payload.sklearn_dataset)[0]
     except ValueError:

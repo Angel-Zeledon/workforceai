@@ -21,14 +21,15 @@ from pycaret_server.datasources.base import (
     DatasourceDriver,
     SchemaDescription,
 )
-from pycaret_server.datasources.uploads import read_upload_bytes
+from pycaret_server.datasources.uploads import driver_workspace, read_upload_bytes
 
 
 class ParquetUploadDriver(DatasourceDriver):
     kind = "parquet_upload"
 
     def _read_bytes(self, config: dict[str, Any]) -> bytes:
-        return read_upload_bytes(config)
+        # Only a DataSource read (``resolve_datasource_read``) stamps the workspace.
+        return read_upload_bytes(config, workspace_id=driver_workspace(config))
 
     def test_connection(
         self,

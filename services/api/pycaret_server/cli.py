@@ -6,6 +6,7 @@ Usage:
     pycaret-server migrate [--url sqlite:///...] [--revision head] [--reset-dev]
     pycaret-server worker [--queues default,gpu] [--worker-id pyc-1]
     pycaret-server doctor
+    pycaret-server check-uploads [--json]
     pycaret-server version
 
 Default port is 8020 so PyCaret can run alongside resumly (8000) and
@@ -198,6 +199,31 @@ def _init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_uploads(args: argparse.Namespace) -> int:
+    """One-off integrity check of stored upload locations (follow-up sdc2).
+
+    Lists upload objects named by rows of more than one workspace and rows
+    of a non-upload kind carrying a ``path`` / ``stored_path`` / ``uri``.
+    Read only. Exit status 1 when anything is found.
+    """
+    import json
+
+    from pycaret_server.datasources.upload_integrity import format_report, upload_integrity_report
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        report = upload_integrity_report(db)
+    lines = format_report(report)
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2, default=str))
+    elif lines:
+        for line in lines:
+            print(line)
+    else:
+        print("check-uploads: no shared uploads and no stray paths")
+    return 1 if lines else 0
+
+
 def _version(_args: argparse.Namespace) -> int:
     print(__version__)
     return 0
@@ -276,6 +302,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Overwrite an existing .env in the data dir",
     )
     init.set_defaults(fn=_init)
+
+    chk = sub.add_parser(
+        "check-uploads",
+        help="Report upload rows naming another workspace's file, and stray paths",
+    )
+    chk.add_argument("--json", action="store_true", help="print the report as JSON")
+    chk.set_defaults(fn=_check_uploads)
 
     ver = sub.add_parser("version", help="Print the server version and exit")
     ver.set_defaults(fn=_version)

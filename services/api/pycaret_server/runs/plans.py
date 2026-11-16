@@ -224,7 +224,7 @@ def load_inline(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame.from_records(rows)
 
 
-def load_csv(path: str) -> pd.DataFrame:
+def load_csv(path: str, *, workspace_id: str | None = None, db: Any = None) -> pd.DataFrame:
     """Load a CSV uploaded via a DataSource.
 
     ``path`` is ``DataSource.config['path']`` — an object-store URI since
@@ -232,13 +232,21 @@ def load_csv(path: str) -> pd.DataFrame:
     path for rows written earlier and for the bundled samples baked into
     the image. ``read_upload_bytes`` handles all three, so a worker on a
     MinIO deploy can run against an uploaded CSV it has no local copy of.
+
+    ``workspace_id`` is the reading row's workspace; another workspace's
+    upload is refused. The run orchestrator calls this without one, on a
+    path ``dispatch_run`` already authorised; then any location with an
+    unambiguous owner is accepted (see ``uploads.authorize_upload``).
     """
     import io
+    import logging
 
     from pycaret_server.datasources.uploads import read_upload_bytes
 
     try:
-        blob = read_upload_bytes({"path": path})
+        blob = read_upload_bytes({"path": path}, workspace_id=workspace_id, db=db)
     except Exception as exc:  # noqa: BLE001
-        raise ValueError(f"uploaded CSV could not be read from {path!r}: {exc}") from exc
+        # The error reaches the run's ``error`` field: keep the location out.
+        logging.getLogger(__name__).warning("uploaded CSV %r could not be read: %s", path, exc)
+        raise ValueError("the uploaded CSV could not be read; upload it again") from exc
     return pd.read_csv(io.BytesIO(blob))
