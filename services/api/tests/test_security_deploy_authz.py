@@ -154,9 +154,17 @@ def test_api_key_mode_checks_the_keys_workspace(world: World, fake_predict) -> N
     r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=wrong)
     assert r.status_code == 403, r.text
     assert fake_predict == []
+    # Since sau (AU-4) every workspace-bound key fails closed at
+    # authentication, so even a key bound to this workspace is refused; the
+    # deployment check above stays as defence in depth. An unbound personal
+    # key of a member works.
     right = _api_key(world.ids["editor"], world.ws, "pck_right_workspace_key_0001")
     r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=right)
+    assert r.status_code == 403, r.text
+    personal = _api_key(world.ids["editor"], None, "pck_personal_unbound_key_0001")
+    r = world.client.post("/api/v1/deployments/ak-dep/predict", json=ROWS, headers=personal)
     assert r.status_code == 200, r.text
+    assert len(fake_predict) == 1
 
 
 def test_unknown_auth_mode_is_treated_as_workspace(world: World, fake_predict) -> None:
