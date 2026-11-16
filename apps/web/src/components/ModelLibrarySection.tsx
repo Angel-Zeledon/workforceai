@@ -67,6 +67,7 @@ export function ModelLibrarySection({ workspaceId }: ModelLibrarySectionProps) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <select
+            aria-label={t('modelLibrary.taskAria')}
             className="input py-1.5 text-sm w-auto"
             value={task}
             onChange={(e) => setTask(e.target.value as Task)}

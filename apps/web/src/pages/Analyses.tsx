@@ -672,7 +672,7 @@ function AnalysisResultCard({ result }: { result: AnalysisResult }) {
       )}
       {result.figure && (
         <div className="rounded-lg border border-ink-200 dark:border-ink-800 p-2">
-          <PlotlyFigure figure={result.figure} />
+          <PlotlyFigure figure={result.figure} showDataTable={false} />
         </div>
       )}
       {result.table.length > 0 && (

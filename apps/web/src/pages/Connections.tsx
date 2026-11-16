@@ -77,7 +77,7 @@ export function Connections() {
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('connections.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('connections.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">{t('connections.emptyBody')}</p>
         </div>
       )}

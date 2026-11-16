@@ -366,7 +366,7 @@ function MetricChart({ deploymentId }: { deploymentId: string }) {
         <p className="error">{errorMessage(series.error)}</p>
       ) : figure ? (
         <figure className="m-0">
-          <PlotlyFigure figure={figure} hideToolbar />
+          <PlotlyFigure figure={figure} hideToolbar ariaLabel={label} />
           <figcaption className="sr-only">
             {summary}
           </figcaption>

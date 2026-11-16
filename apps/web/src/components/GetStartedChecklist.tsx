@@ -142,7 +142,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
           <li key={s.key}>
             <Link
               to={s.to}
-              className="group flex items-center gap-3 rounded-[9px] px-2 py-2 transition-colors hover:bg-ink-50 dark:hover:bg-ink-800/40"
+              className="group flex items-center gap-3 rounded-[9px] px-2 py-1.5 transition-colors hover:bg-ink-50 dark:hover:bg-ink-800/40"
             >
               <span
                 data-testid={`step-${s.key}`}
@@ -168,7 +168,9 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
                   {s.title}
                   {s.done ? <span className="sr-only"> {t('checklist.doneSr')}</span> : null}
                 </span>
-                <span className="block truncate text-xs text-ink-500">{s.hint}</span>
+                {s.done ? null : (
+                  <span className="block truncate text-xs text-ink-500">{s.hint}</span>
+                )}
               </span>
             </Link>
           </li>
