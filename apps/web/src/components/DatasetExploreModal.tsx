@@ -46,7 +46,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { Dialog } from './Dialog';
 import { errorMessage } from '@/api/client';
@@ -513,6 +513,8 @@ function OverviewTab({
         </h4>
         {missingRanked.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
+            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
             {t('explore.noMissing')}
           </div>
         ) : (
@@ -545,6 +547,8 @@ function OverviewTab({
         </h4>
         {profile.warnings.length === 0 ? (
           <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-3 text-xs text-ink-500">
+            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
+            <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />
             {t('explore.noWarnings')}
           </div>
         ) : (

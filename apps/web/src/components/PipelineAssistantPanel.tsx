@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
@@ -93,6 +94,11 @@ export function PipelineAssistantPanel({
   className = '',
 }: PipelineAssistantPanelProps) {
   const { t } = useTranslation('studio');
+  const { stepCard } = useCatalogLocalizer();
+  const localizedStepName = (type: string) => {
+    const card = catalogById.get(type);
+    return card ? stepCard(card).name : type;
+  };
   const bodyId = useId();
   const [open, setOpen] = useState(true);
   const [consultation, setConsultation] = useState<LLMConsultationRead | null>(null);
@@ -238,7 +244,7 @@ export function PipelineAssistantPanel({
                     stepRows.map((r, i) => (
                       <DiffLine key={`${r.kind}-${r.item.id}-${i}`} kind={r.kind}>
                         <span className="font-medium">
-                          {catalogById.get(r.item.type)?.name ?? r.item.type}
+                          {localizedStepName(r.item.type)}
                         </span>
                         {r.item.columns.length > 0 && (
                           <span className="ml-1.5 font-mono text-[10px] text-ink-500 dark:text-ink-400">

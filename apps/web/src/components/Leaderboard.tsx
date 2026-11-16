@@ -10,6 +10,7 @@
  * header chevron lets the user re-rank.
  */
 
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EMPTY_VALUE, formatFixed, formatInteger, formatNumber } from '@/i18n/format';
@@ -93,8 +94,12 @@ export function Leaderboard({ rows, className }: LeaderboardProps) {
                   <span className="inline-flex items-center gap-1">
                     {c}
                     {sortKey === c && (
-                      <span className="text-accent-600 dark:text-accent-400 text-[10px]">
-                        {sortDesc ? '▼' : '▲'}
+                      <span className="text-accent-600 dark:text-accent-400">
+                        {sortDesc ? (
+                          <ChevronDown className="h-3 w-3" aria-hidden />
+                        ) : (
+                          <ChevronUp className="h-3 w-3" aria-hidden />
+                        )}
                       </span>
                     )}
                   </span>

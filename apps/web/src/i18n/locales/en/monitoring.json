@@ -117,7 +117,8 @@
     "colAvgPsi": "Avg PSI",
     "notMonitored_one": "{{count}} not monitored",
     "notMonitored_other": "{{count}} not monitored",
-    "notMonitoredHint": "Features where no category holds 5% of the reference values. PSI cannot monitor them, so they are left out of the counts, the average and the severity."
+    "notMonitoredHint": "Features where no category holds 5% of the reference values. PSI cannot monitor them, so they are left out of the counts, the average and the severity.",
+    "loadError": "Could not load the drift reports. Try again in a moment."
   },
   "analysis": {
     "title": "Drift analysis",

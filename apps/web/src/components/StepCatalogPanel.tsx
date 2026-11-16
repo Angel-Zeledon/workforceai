@@ -21,7 +21,9 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, PackagePlus, Plus } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+
 import type { StepCard } from '@/api/types';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
 
@@ -47,20 +49,22 @@ export function StepCatalogPanel({
   className = '',
 }: StepCatalogPanelProps) {
   const { t } = useTranslation('studio');
+  const { stepCard } = useCatalogLocalizer();
   const [search, setSearch] = useState('');
   // Categories the user toggled away from their default open/closed state.
   const [toggled, setToggled] = useState<Set<string>>(new Set());
 
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const localized = catalog.map(stepCard);
     const filtered = q
-      ? catalog.filter(
+      ? localized.filter(
           (c) =>
             c.name.toLowerCase().includes(q) ||
             c.id.toLowerCase().includes(q) ||
             c.description.toLowerCase().includes(q),
         )
-      : catalog;
+      : localized;
     const byCategory = new Map<string, StepCard[]>();
     for (const card of filtered) {
       const bucket = byCategory.get(card.category) ?? [];
@@ -68,7 +72,7 @@ export function StepCatalogPanel({
       byCategory.set(card.category, bucket);
     }
     return [...byCategory.entries()];
-  }, [catalog, search]);
+  }, [catalog, search, stepCard]);
 
   const searching = search.trim().length > 0;
   const firstCategory = catalog[0]?.category;

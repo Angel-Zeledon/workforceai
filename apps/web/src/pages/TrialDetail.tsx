@@ -25,6 +25,7 @@
  * headers and 401s.
  */
 
+import { ArrowRight, Check, Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -451,6 +452,7 @@ export function TrialDetail() {
                   title={t('trialDetail.alreadyPromotedHint')}
                 >
                   {t('trialDetail.alreadyPromoted')}
+                  <Check className="ml-1 inline h-3.5 w-3.5" aria-hidden />
                 </button>
               </>
             ) : (
@@ -500,7 +502,7 @@ export function TrialDetail() {
                   {k}
                   {k === primaryMetric && (
                     <span className="ml-1 text-accent-500" title={t('trialDetail.primaryMetric')}>
-                      ★
+                      <Star className="inline h-3 w-3 fill-current" aria-hidden />
                     </span>
                   )}
                 </div>
@@ -832,7 +834,8 @@ function OverviewTab({
                           to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile`}
                           className="text-accent-600 hover:underline"
                         >
-                          {formatParam(value)} →
+                          {formatParam(value)}
+                          <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden />
                         </Link>
                       ) : (
                         formatParam(value)
@@ -1723,7 +1726,7 @@ function CompareDialog({
                       : rankLabel(x, t)}
                   </div>
                 </div>
-                <span className="text-xs text-accent-600">→</span>
+                <ArrowRight className="h-3.5 w-3.5 text-accent-600" aria-hidden />
               </Link>
             </li>
           ))}

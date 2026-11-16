@@ -25,6 +25,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { Check, ChevronDown, ChevronRight, Columns3, Lightbulb, RefreshCw, X } from 'lucide-react';
 import { dataSourcesApi, pipelineSpecsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -249,7 +250,8 @@ function RecommendationItem({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation('runs');
-  const label = card?.name ?? rec.step.type;
+  const { stepCard } = useCatalogLocalizer();
+  const label = (card ? stepCard(card).name : undefined) ?? rec.step.type;
   const meta = getCategoryMeta(card?.category ?? '');
 
   return (

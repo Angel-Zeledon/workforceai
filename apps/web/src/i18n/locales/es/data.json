@@ -213,7 +213,7 @@
     "notOnDisk": "no está en el disco",
     "add": "Agregar al espacio de trabajo",
     "adding": "Agregando…",
-    "added": "✓ Agregado al espacio de trabajo"
+    "added": "Agregado al espacio de trabajo"
   },
   "kindsShort": {
     "numeric": "núm",
@@ -248,9 +248,9 @@
     "typeDistribution": "Distribución de tipos",
     "missingTop": "Las {{n}} columnas con más faltantes (%)",
     "missingTopNone": "Columnas con más faltantes (%): ninguna",
-    "noMissing": "✓ No hay valores faltantes en ninguna parte.",
+    "noMissing": "No hay valores faltantes en ninguna parte.",
     "warningsTitle": "Avisos heurísticos ({{n}})",
-    "noWarnings": "✓ No se marcó nada.",
+    "noWarnings": "No se marcó nada.",
     "topCorrelations": "Las {{n}} correlaciones más fuertes",
     "heatmap": "Mapa de calor ({{n}} × {{n}})",
     "heuristics": "Heurísticas",

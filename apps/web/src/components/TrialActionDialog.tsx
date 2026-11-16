@@ -17,6 +17,7 @@
  *   - We also fire onSubmitted so the parent can open the event drawer.
  */
 
+import { Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -323,7 +324,7 @@ function SourcePicker({
                     </span>
                     {trial.is_best && (
                       <span className="text-warn-500" title={t('trialActions.best')}>
-                        ★
+                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden />
                       </span>
                     )}
                   </div>

@@ -21,6 +21,7 @@
  * play with one of the canonical demos."
  */
 
+import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -312,6 +313,7 @@ function Grid({
                           : 'bg-ink-900 dark:bg-ink-50 text-white dark:text-ink-900 hover:opacity-90'
                     }`}
                   >
+                    {isAdded && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden />}
                     {isAdded
                       ? t('samples.added')
                       : isPending

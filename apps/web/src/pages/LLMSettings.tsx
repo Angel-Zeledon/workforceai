@@ -17,6 +17,7 @@
  *  - POST /workspaces/{id}/llm/test-connection -> round-trip probe.
  */
 
+import { Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -236,13 +237,18 @@ export function LLMSettings() {
                   : 'border-danger-500/40 bg-danger-50 dark:bg-danger-500/15 text-danger-700 dark:text-danger-400'
               }`}
             >
+              {test.data.ok ? (
+                <Check className="mr-1 inline h-4 w-4" aria-hidden />
+              ) : (
+                <X className="mr-1 inline h-4 w-4" aria-hidden />
+              )}
               {test.data.ok
-                ? `✓ ${t('llmSettings.testOk', {
+                ? t('llmSettings.testOk', {
                     ms: formatInteger(test.data.latency_ms),
                     provider: test.data.provider,
                     model: test.data.model_name,
-                  })}`
-                : `✗ ${test.data.error ?? t('llmSettings.testFailed')}`}
+                  })
+                : (test.data.error ?? t('llmSettings.testFailed'))}
             </div>
           )}
           {test.error && (
