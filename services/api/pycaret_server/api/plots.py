@@ -213,7 +213,7 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
             uri = upload_uri(cfg)
             if uri:
                 try:
-                    blob = read_upload_bytes(cfg)
+                    blob = read_upload_bytes(cfg, workspace_id=ds.workspace_id, db=db)
                     if uri.endswith(".parquet"):
                         return pd.read_parquet(io.BytesIO(blob))
                     return pd.read_csv(io.BytesIO(blob))

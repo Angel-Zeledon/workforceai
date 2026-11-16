@@ -313,11 +313,11 @@ def test_dc1_read_upload_bytes_accepts_only_server_issued_locations(
     from pycaret_server.datasources.base import DatasourceDriverError
     from pycaret_server.datasources.uploads import read_upload_bytes
 
-    good = tmp_path / "artifacts" / "data-sources" / f"{uuid.uuid4()}.csv"
+    good = tmp_path / "artifacts" / "data-sources" / "ws-1" / f"{uuid.uuid4()}.csv"
     good.parent.mkdir(parents=True, exist_ok=True)
     good.write_bytes(_CSV)
-    assert read_upload_bytes({"path": str(good)}) == _CSV
-    assert read_upload_bytes({"path": good.resolve().as_uri()}) == _CSV
+    assert read_upload_bytes({"path": str(good)}, workspace_id="ws-1") == _CSV
+    assert read_upload_bytes({"path": good.resolve().as_uri()}, workspace_id="ws-1") == _CSV
 
     # Elsewhere under the artifact root (pickles, notebooks) is not an upload.
     pkl = tmp_path / "artifacts" / "runs" / "r1" / "pipeline.pkl"
@@ -334,7 +334,7 @@ def test_dc1_read_upload_bytes_accepts_only_server_issued_locations(
         "runs/r1/pipeline.pkl",
     ):
         with pytest.raises(DatasourceDriverError):
-            read_upload_bytes({"path": bad})
+            read_upload_bytes({"path": bad}, workspace_id="ws-1")
 
 
 def test_dc1_uploads_and_samples_still_work(client: TestClient, tmp_path, monkeypatch) -> None:
@@ -699,7 +699,10 @@ def test_dc7_read_errors_do_not_echo_locations(client: TestClient, s3_store) -> 
     from pycaret_server.datasources.uploads import read_upload_bytes
 
     with pytest.raises(DatasourceDriverError) as exc:
-        read_upload_bytes({"path": f"s3://pycaret-artifacts/data-sources/{uuid.uuid4()}.csv"})
+        read_upload_bytes(
+            {"path": f"s3://pycaret-artifacts/data-sources/ws-1/{uuid.uuid4()}.csv"},
+            workspace_id="ws-1",
+        )
     assert "pycaret-artifacts" not in str(exc.value)
     assert "s3://" not in str(exc.value)
 
@@ -779,10 +782,10 @@ def test_dc1_s3_uploads_round_trip_and_foreign_keys_are_refused(
     h = _admin(client)
     ws = _ws(client, h)
     ds = _upload(client, h, ws)
-    assert read_upload_bytes(ds["config"]) == _CSV
+    assert read_upload_bytes(ds["config"], workspace_id=ws) == _CSV
     s3_store.objects["runs/r1/pipeline.pkl"] = b"pickle"
     with pytest.raises(DatasourceDriverError):
-        read_upload_bytes({"path": "s3://pycaret-artifacts/runs/r1/pipeline.pkl"})
+        read_upload_bytes({"path": "s3://pycaret-artifacts/runs/r1/pipeline.pkl"}, workspace_id=ws)
 
 
 # ====================================================================== DC-8

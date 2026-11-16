@@ -26,17 +26,27 @@ second*:
 Only server-issued locations are honoured (security audit DC-1). A
 DataSource ``config`` is JSON that older routes stored exactly as the
 caller sent it, so a location in it is never trusted on its own:
-:func:`check_upload_location` accepts a direct child of
+:func:`check_upload_location` accepts an upload key under
 ``artifact_dir/data-sources/`` (bare path or ``file://`` URI), an
-``s3://<bucket>/data-sources/<name>`` key, or a CSV in the bundled
-samples directory, and nothing else. ``/etc/passwd``, a run's
-``pipeline.pkl`` or another bucket prefix are refused before any byte is
-read, and the error never names the location (DC-7).
+``s3://<bucket>/data-sources/...`` key, or a CSV in the bundled samples
+directory, and nothing else. ``/etc/passwd``, a run's ``pipeline.pkl`` or
+another bucket prefix are refused before any byte is read, and the error
+never names the location (DC-7).
+
+Every location is also bound to a workspace (follow-up sdc2). New uploads
+are keyed ``data-sources/<workspace_id>/<uuid>.<ext>`` and every read,
+delete and purge passes the requesting row's workspace, so a row naming
+another workspace's upload is refused (:func:`authorize_upload`). Keys
+from before the prefix (``data-sources/<uuid>.<ext>``) stay readable by
+the workspace whose upload row created the object: the earliest upload
+row naming it. A row forged before the location checks could only name
+an object that already existed, so the forgery is always the later row.
+The bundled samples are shared by design and readable from any workspace.
 
 Deletion is narrower still (DC-5): :func:`delete_upload` only removes
-``data-sources/<uuid>.<ext>`` objects and never a sample, and the routes
-also skip an object another DataSource row still names
-(:func:`upload_is_shared`).
+``data-sources/[<workspace_id>/]<uuid>.<ext>`` objects of the deleting
+row's own workspace and never a sample, and the routes also keep an object
+another row of the same workspace still names (:func:`upload_is_shared`).
 """
 
 from __future__ import annotations
@@ -45,35 +55,64 @@ import logging
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, NamedTuple
 from urllib.parse import unquote, urlparse
 
 _log = logging.getLogger(__name__)
 
 # Key namespace for uploaded files, mirroring ``runs/<id>/pipeline.pkl``
-# and ``notebooks/<id>.ipynb`` — one flat prefix per artifact family, so
-# a bucket listing stays readable and a lifecycle rule can target uploads
-# without touching run output.
+# and ``notebooks/<id>.ipynb`` — one prefix per artifact family, so a
+# bucket listing stays readable and a lifecycle rule can target uploads
+# without touching run output. Since sdc2 every upload sits one level
+# further down, under its workspace id.
 UPLOAD_KEY_PREFIX = "data-sources"
 
 # DataSource kinds whose ``config`` names a stored file. Only these are ever
 # read or deleted through this module.
 UPLOAD_KINDS = frozenset({"csv_upload", "excel_upload", "parquet_upload"})
 
+# Stamped by ``resolve_datasource_read`` from the row's ``workspace_id`` so the
+# upload drivers know whose read this is. A stored value is never trusted.
+UPLOAD_WORKSPACE_KEY = "_upload_workspace_id"
+
 # Config keys only the server may write. A caller-supplied config (connector
 # registration, connections) has them stripped: the location keys are what
 # the upload readers follow, ``connection_id`` decides which secret a source
-# receives, and ``source`` marks bundled samples.
-SERVER_ONLY_CONFIG_KEYS = frozenset({"path", "stored_path", "uri", "connection_id", "source"})
+# receives, ``source`` marks bundled samples, and the workspace stamp says
+# whose upload a driver may read.
+SERVER_ONLY_CONFIG_KEYS = frozenset(
+    {"path", "stored_path", "uri", "connection_id", "source", UPLOAD_WORKSPACE_KEY}
+)
 
 # An upload's object name: ``<uuid4>.<ext>`` (the upload routes mint both).
 _UPLOAD_NAME = re.compile(
     r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\.[A-Za-z0-9]{1,16}"
 )
-# A key directly under the prefix: no further ``/`` and no backslash.
-_UPLOAD_KEY = re.compile(UPLOAD_KEY_PREFIX + r"/[^/\\]+")
+# A workspace segment: a ``Workspace.id`` (UUID), loose enough for test ids
+# but never ``.``, ``..`` or a separator.
+_WORKSPACE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+# An object name under the prefix (or a workspace directory): no separator.
+_KEY_PART = re.compile(r"[^/\\]+")
 
 _GENERIC_READ_ERROR = "could not read the uploaded file; upload it again"
+
+
+class UploadLocation(NamedTuple):
+    """Where an upload lives, as far as ownership is concerned.
+
+    ``kind`` is ``"local"``, ``"store"`` or ``"sample"``. ``workspace_id`` is
+    the key's workspace segment, ``None`` for a legacy flat key or a sample.
+    ``name`` is the object's file name.
+    """
+
+    kind: str
+    workspace_id: str | None
+    name: str
+
+    @property
+    def identity(self) -> tuple[str | None, str]:
+        """Same object whatever the spelling (bare path, ``file://``, ``s3://``)."""
+        return (self.workspace_id, self.name)
 
 
 def strip_server_only_keys(config: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -81,11 +120,14 @@ def strip_server_only_keys(config: Mapping[str, Any] | None) -> dict[str, Any]:
     return {k: v for k, v in dict(config or {}).items() if k not in SERVER_ONLY_CONFIG_KEYS}
 
 
-def upload_key(file_id: str, suffix: str) -> str:
+def upload_key(workspace_id: str, file_id: str, suffix: str) -> str:
     """Return the object-store key for one uploaded file.
 
     Parameters
     ----------
+    workspace_id
+        The uploading workspace. It becomes the key's first segment, which
+        every reader compares with the requesting row's workspace.
     file_id
         Opaque per-upload UUID. Never the user-supplied filename — that
         would let a caller choose keys in the bucket.
@@ -93,7 +135,9 @@ def upload_key(file_id: str, suffix: str) -> str:
         Extension including the dot (``".csv"``). Kept because several
         readers sniff the format from the URI rather than the DB ``kind``.
     """
-    return f"{UPLOAD_KEY_PREFIX}/{file_id}{suffix}"
+    if not _WORKSPACE_RE.fullmatch(str(workspace_id)):
+        raise ValueError("invalid workspace id for an upload key")
+    return f"{UPLOAD_KEY_PREFIX}/{workspace_id}/{file_id}{suffix}"
 
 
 def upload_uri(config: Mapping[str, Any] | None) -> str | None:
@@ -103,7 +147,7 @@ def upload_uri(config: Mapping[str, Any] | None) -> str | None:
     ``stored_path`` from Phase-2 rows, ``uri`` from hand-written configs);
     the drivers already accepted all three, so this keeps doing that
     rather than migrating rows. The value is *not* validated here — see
-    :func:`check_upload_location`.
+    :func:`check_upload_location` and :func:`authorize_upload`.
     """
     if not config:
         return None
@@ -178,38 +222,55 @@ def _as_path(uri: str) -> Path | None:
         return None
 
 
-def _s3_upload_key(uri: str) -> str | None:
-    """The key of an ``s3://bucket/data-sources/<name>`` URI, else ``None``."""
-    key = urlparse(uri).path.lstrip("/")
-    if not _UPLOAD_KEY.fullmatch(key) or key.endswith(("/..", "/.")):
+def _key_location(kind: str, parts: list[str]) -> UploadLocation | None:
+    """Classify the parts of a key below ``data-sources/``."""
+    if any(p in ("", ".", "..") or not _KEY_PART.fullmatch(p) for p in parts):
         return None
-    return key
+    if len(parts) == 1:
+        return UploadLocation(kind, None, parts[0])
+    if len(parts) == 2 and _WORKSPACE_RE.fullmatch(parts[0]):
+        return UploadLocation(kind, parts[0], parts[1])
+    return None
 
 
-def check_upload_location(uri: str | None) -> str | None:
-    """Classify ``uri`` as ``"local"``, ``"sample"`` or ``"store"``; else ``None``.
+def locate_upload(uri: str | None) -> UploadLocation | None:
+    """Classify ``uri`` as a server-issued upload location, else ``None``.
 
-    ``None`` means the server did not issue this location and it must not
-    be read. ``"local"`` is a direct child of ``artifact_dir/data-sources``
-    (after resolving ``..`` and symlinks), ``"sample"`` a CSV inside the
-    bundled samples tree, ``"store"`` an ``s3://`` key under
-    ``data-sources/`` (the store itself refuses a foreign bucket).
+    ``"local"`` is ``artifact_dir/data-sources/[<ws>/]<name>`` (after
+    resolving ``..`` and symlinks), ``"store"`` an ``s3://`` key of the
+    same shape (the store itself refuses a foreign bucket), ``"sample"`` a
+    CSV inside the bundled samples tree.
     """
     if not uri:
         return None
     if uri.startswith("s3://"):
-        return "store" if _s3_upload_key(uri) else None
+        key = urlparse(uri).path.lstrip("/")
+        head, _, rest = key.partition("/")
+        if head != UPLOAD_KEY_PREFIX or not rest:
+            return None
+        return _key_location("store", rest.split("/"))
     if "://" in uri and not uri.startswith("file://"):
         return None
     p = _as_path(uri)
     if p is None:
         return None
     root = _artifact_root()
-    if root is not None and p.parent == root / UPLOAD_KEY_PREFIX:
-        return "local"
+    if root is not None:
+        base = root / UPLOAD_KEY_PREFIX
+        if _is_within(p, base) and p != base:
+            return _key_location("local", list(p.relative_to(base).parts))
     if p.suffix.lower() == ".csv" and _is_within(p, _samples_root()):
-        return "sample"
+        return UploadLocation("sample", None, p.name)
     return None
+
+
+def check_upload_location(uri: str | None) -> str | None:
+    """``"local"``, ``"sample"`` or ``"store"`` for a server-issued location, else ``None``.
+
+    Location only: whose upload it is, is :func:`authorize_upload`'s call.
+    """
+    loc = locate_upload(uri)
+    return loc.kind if loc is not None else None
 
 
 def upload_object_name(uri: str | None) -> str | None:
@@ -218,18 +279,109 @@ def upload_object_name(uri: str | None) -> str | None:
     Samples and anything whose name was not minted by the upload routes are
     never deletable, whatever row points at them.
     """
-    kind = check_upload_location(uri)
-    if uri is None or kind not in ("local", "store"):
+    loc = locate_upload(uri)
+    if loc is None or loc.kind not in ("local", "store"):
         return None
-    if kind == "store":
-        name = uri.rsplit("/", 1)[-1]
-    else:
-        path = _as_path(uri)
-        name = path.name if path is not None else ""
-    return name if _UPLOAD_NAME.fullmatch(name) else None
+    return loc.name if _UPLOAD_NAME.fullmatch(loc.name) else None
 
 
-def _checked_uri(config: Mapping[str, Any] | None) -> str:
+def _upload_rows(db: Any) -> list[tuple[str, str, Any, Any]]:
+    """``(id, workspace_id, created_at, config)`` of every upload-kind row."""
+    from sqlalchemy import select
+
+    from pycaret_server.db import DataSource
+
+    return [
+        tuple(r)
+        for r in db.execute(
+            select(
+                DataSource.id, DataSource.workspace_id, DataSource.created_at, DataSource.config
+            ).where(DataSource.kind.in_(UPLOAD_KINDS))
+        )
+    ]
+
+
+def _with_session(db: Any, fn):  # noqa: ANN001, ANN202 — tiny internal helper
+    if db is not None:
+        return fn(db)
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as own:
+        return fn(own)
+
+
+def legacy_upload_owner(db: Any, name: str) -> str | None:
+    """Workspace owning the legacy flat object ``data-sources/<name>``, else ``None``.
+
+    The owner is the workspace of the earliest upload-kind row naming the
+    object: the row its upload route created. ``None`` when no row names it
+    or when rows of two workspaces share the earliest timestamp.
+    """
+
+    def _owner(session: Any) -> str | None:
+        firsts: list[tuple[Any, str]] = []
+        for _id, ws_id, created_at, cfg in _upload_rows(session):
+            loc = locate_upload(upload_uri(cfg))
+            if loc is not None and loc.kind != "sample" and loc.identity == (None, name):
+                firsts.append((created_at, ws_id))
+        if not firsts:
+            return None
+        firsts.sort(key=lambda t: (t[0] is None, t[0]))
+        earliest = firsts[0][0]
+        owners = {ws for ts, ws in firsts if ts == earliest}
+        return owners.pop() if len(owners) == 1 else None
+
+    return _with_session(db, _owner)
+
+
+def authorize_upload(uri: str | None, workspace_id: str | None, *, db: Any = None) -> bool:
+    """May a row of ``workspace_id`` read (or delete) the upload at ``uri``?
+
+    - a sample: yes, samples are shared and read-only;
+    - ``data-sources/<ws>/<name>``: only when ``<ws>`` is ``workspace_id``;
+    - legacy ``data-sources/<name>``: only for its owner
+      (:func:`legacy_upload_owner`); needs the DB, opened here if ``db`` is
+      ``None``.
+
+    ``workspace_id=None`` is for the one caller with no workspace at hand,
+    ``load_csv`` as the run orchestrator calls it, on a path ``dispatch_run``
+    already authorised: it accepts any location that has an unambiguous
+    owner. Every other caller passes the requesting row's workspace.
+    """
+    loc = locate_upload(uri)
+    if loc is None:
+        return False
+    if loc.kind == "sample":
+        return True
+    if loc.workspace_id is not None:
+        return workspace_id is None or loc.workspace_id == workspace_id
+    try:
+        owner = legacy_upload_owner(db, loc.name)
+    except Exception as exc:  # noqa: BLE001 — no DB, no legacy read
+        _log.warning("could not resolve the owner of a legacy upload: %s", exc)
+        return False
+    return owner is not None and (workspace_id is None or owner == workspace_id)
+
+
+def driver_workspace(config: Mapping[str, Any] | None) -> str:
+    """The workspace an upload driver reads for, from ``resolve_datasource_read``.
+
+    Raises
+    ------
+    DatasourceDriverError
+        When the config carries no stamp: drivers read uploads only for a
+        DataSource row, never for a bare config.
+    """
+    from pycaret_server.datasources.base import DatasourceDriverError
+
+    ws = (config or {}).get(UPLOAD_WORKSPACE_KEY)
+    if not isinstance(ws, str) or not ws:
+        _log.warning("refused an upload read without a workspace")
+        raise DatasourceDriverError(_GENERIC_READ_ERROR)
+    return ws
+
+
+def _checked_uri(config: Mapping[str, Any] | None, workspace_id: str | None, db: Any) -> str:
     from pycaret_server.datasources.base import DatasourceDriverError
 
     uri = upload_uri(config)
@@ -238,22 +390,28 @@ def _checked_uri(config: Mapping[str, Any] | None) -> str:
     if check_upload_location(uri) is None:
         _log.warning("refused to read an upload outside the upload locations: %r", uri)
         raise DatasourceDriverError(_GENERIC_READ_ERROR)
+    if not authorize_upload(uri, workspace_id, db=db):
+        _log.warning("refused to read an upload of another workspace for %s: %r", workspace_id, uri)
+        raise DatasourceDriverError(_GENERIC_READ_ERROR)
     return uri
 
 
-def read_upload_bytes(config: Mapping[str, Any] | None) -> bytes:
-    """Return the full bytes of an uploaded file.
+def read_upload_bytes(
+    config: Mapping[str, Any] | None, *, workspace_id: str | None, db: Any = None
+) -> bytes:
+    """Return the full bytes of an uploaded file for a row of ``workspace_id``.
 
     Raises
     ------
     DatasourceDriverError
         If the config carries no location, the location is not a
-        server-issued one, or neither the local filesystem nor the object
-        store can produce the bytes. The message never names the location.
+        server-issued one or belongs to another workspace, or neither the
+        local filesystem nor the object store can produce the bytes. The
+        message never names the location.
     """
     from pycaret_server.datasources.base import DatasourceDriverError
 
-    uri = _checked_uri(config)
+    uri = _checked_uri(config, workspace_id, db)
     p = local_file(uri)
     if p is not None:
         return p.read_bytes()
@@ -267,7 +425,9 @@ def read_upload_bytes(config: Mapping[str, Any] | None) -> bytes:
         raise DatasourceDriverError(_GENERIC_READ_ERROR) from exc
 
 
-def open_upload(config: Mapping[str, Any] | None) -> BinaryIO:
+def open_upload(
+    config: Mapping[str, Any] | None, *, workspace_id: str | None, db: Any = None
+) -> BinaryIO:
     """Open an uploaded file for streaming reads.
 
     Same resolution and checks as :func:`read_upload_bytes`; used where a
@@ -275,7 +435,7 @@ def open_upload(config: Mapping[str, Any] | None) -> BinaryIO:
     """
     from pycaret_server.datasources.base import DatasourceDriverError
 
-    uri = _checked_uri(config)
+    uri = _checked_uri(config, workspace_id, db)
     p = local_file(uri)
     if p is not None:
         return p.open("rb")
@@ -289,17 +449,19 @@ def open_upload(config: Mapping[str, Any] | None) -> BinaryIO:
         raise DatasourceDriverError(_GENERIC_READ_ERROR) from exc
 
 
-def upload_stamp(config: Mapping[str, Any] | None) -> tuple[int, int] | None:
+def upload_stamp(
+    config: Mapping[str, Any] | None, *, workspace_id: str | None, db: Any = None
+) -> tuple[int, int] | None:
     """Return a cheap ``(mtime_ns, size)`` change-detector, or ``None`` if gone.
 
     Feeds the profile cache. Object stores have no cheap mtime, so remote
     objects report ``mtime_ns=0`` and rely on size alone — a weaker
     invalidation, but uploaded files are immutable once written and the
     ``/refresh`` endpoint clears the entry explicitly. A location the
-    server did not issue reports ``None`` ("gone").
+    server did not issue, or another workspace's, reports ``None`` ("gone").
     """
     uri = upload_uri(config)
-    if not uri or check_upload_location(uri) is None:
+    if not uri or not authorize_upload(uri, workspace_id, db=db):
         return None
     p = local_file(uri)
     if p is not None:
@@ -357,22 +519,25 @@ def owned_by_this_deployment(p: Path) -> bool:
     return True
 
 
-def delete_upload(config: Mapping[str, Any] | None) -> None:
-    """Best-effort removal of an uploaded file. Idempotent.
+def delete_upload(config: Mapping[str, Any] | None, *, workspace_id: str, db: Any = None) -> None:
+    """Best-effort removal of an uploaded file of ``workspace_id``. Idempotent.
 
     Deleting a DataSource row must not 500 because the bucket is briefly
     unreachable — the row is the source of truth and an orphaned object
     is recoverable, an undeletable DataSource is not.
 
-    Only ``data-sources/<uuid>.<ext>`` objects are removed
-    (:func:`upload_object_name`). The bundled sample CSVs are registered as
-    DataSource rows pointing at read-only, shared-by-every-user files, and
-    a forged row could name a run's pickle: neither is ever touched. The
-    caller still deletes the row — only the file survives. Callers that can
-    see the DB also check :func:`upload_is_shared` first.
+    Only ``data-sources/[<ws>/]<uuid>.<ext>`` objects that
+    :func:`authorize_upload` grants to ``workspace_id`` are removed. The
+    bundled sample CSVs are registered as DataSource rows pointing at
+    read-only, shared-by-every-user files, and a forged row could name a
+    run's pickle or another workspace's upload: none of these is ever
+    touched. The caller still deletes the row — only the file survives.
+    Callers that can see the DB also check :func:`upload_is_shared` first.
     """
     uri = upload_uri(config)
     if uri is None or upload_object_name(uri) is None:
+        return
+    if not authorize_upload(uri, workspace_id, db=db):
         return
     p = local_file(uri)
     if p is not None:
@@ -394,33 +559,24 @@ def upload_is_shared(
     db: Any,
     uri: str | None,
     *,
+    workspace_id: str,
     exclude_data_source_ids: Iterable[str] = (),
-    exclude_workspace_ids: Iterable[str] = (),
 ) -> bool:
-    """Does another upload-kind DataSource row name the same object?
+    """Does another upload row of ``workspace_id`` name the same object?
 
-    An upload belongs to the one row its upload route created. A second row
-    naming the same ``<uuid>.<ext>`` can only be a forgery from before the
-    location checks (DC-5), and deleting through it would destroy the
-    owner's file, so the object is kept whenever any other row names it.
+    An upload belongs to its workspace (:func:`authorize_upload`). A row of
+    another workspace naming it can only be a forgery from before the
+    location checks (DC-5): it neither keeps the object alive nor can delete
+    it. Only a second row of the same workspace keeps it.
     """
-    name = upload_object_name(uri)
-    if name is None:
+    loc = locate_upload(uri)
+    if loc is None or upload_object_name(uri) is None:
         return False
-    from sqlalchemy import select
-
-    from pycaret_server.db import DataSource
-
     skip_ids = set(exclude_data_source_ids)
-    skip_ws = set(exclude_workspace_ids)
-    rows = db.execute(
-        select(DataSource.id, DataSource.workspace_id, DataSource.config).where(
-            DataSource.kind.in_(UPLOAD_KINDS)
-        )
-    )
-    for ds_id, ws_id, cfg in rows:
-        if ds_id in skip_ids or ws_id in skip_ws:
+    for ds_id, ws_id, _created, cfg in _upload_rows(db):
+        if ds_id in skip_ids or ws_id != workspace_id:
             continue
-        if upload_object_name(upload_uri(cfg)) == name:
+        other = locate_upload(upload_uri(cfg))
+        if other is not None and other.kind != "sample" and other.identity == loc.identity:
             return True
     return False

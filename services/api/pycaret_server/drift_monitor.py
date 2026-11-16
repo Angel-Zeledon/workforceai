@@ -417,7 +417,7 @@ def _training_reference(db: Session, dep: Deployment) -> dict[str, list[Any]] | 
 
         target = snap.get("target")
         if snap.get("data_source_path"):
-            df = load_csv(snap["data_source_path"])
+            df = load_csv(snap["data_source_path"], workspace_id=dep.workspace_id, db=db)
         elif snap.get("sklearn_dataset"):
             df, target = load_sklearn_dataset(snap["sklearn_dataset"])
         elif snap.get("data_inline"):

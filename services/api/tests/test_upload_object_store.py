@@ -109,12 +109,19 @@ def test_upload_records_a_uri_with_a_scheme(client: TestClient) -> None:
     assert "/data-sources/" in uri
 
 
+def _driver_config(ds: dict) -> dict:
+    """The config as ``resolve_datasource_read`` hands it to a driver (sdc2)."""
+    from pycaret_server.datasources.uploads import UPLOAD_WORKSPACE_KEY
+
+    return {**ds["config"], UPLOAD_WORKSPACE_KEY: ds["workspace_id"]}
+
+
 def test_driver_reads_back_what_the_upload_wrote(client: TestClient) -> None:
     """Round-trip: the value written is a value the driver can resolve."""
     from pycaret_server.datasources import get_driver
 
     ds = _upload_csv(client, _headers(client))
-    schema = get_driver("csv_upload").introspect(config=ds["config"], secret_value=None)
+    schema = get_driver("csv_upload").introspect(config=_driver_config(ds), secret_value=None)
     assert [c["name"] for c in schema.columns] == ["a", "b"]
     assert schema.row_count == 3
 
@@ -137,10 +144,10 @@ def test_legacy_bare_absolute_paths_still_resolve(client: TestClient, tmp_path) 
     """
     from pycaret_server.datasources.uploads import read_upload_bytes
 
-    legacy = tmp_path / "artifacts" / "data-sources" / "legacy.csv"
+    legacy = tmp_path / "artifacts" / "data-sources" / "ws-1" / "legacy.csv"
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_CSV)
-    assert read_upload_bytes({"path": str(legacy)}) == _CSV
+    assert read_upload_bytes({"path": str(legacy)}, workspace_id="ws-1") == _CSV
 
 
 # ───────────────────────────────────────────── s3 / minio backend
@@ -221,7 +228,7 @@ def test_driver_reads_back_from_s3(client: TestClient, s3_store) -> None:
     from pycaret_server.datasources import get_driver
 
     ds = _upload_csv(client, _headers(client))
-    df = get_driver("csv_upload").read_full(config=ds["config"], secret_value=None)
+    df = get_driver("csv_upload").read_full(config=_driver_config(ds), secret_value=None)
     pd.testing.assert_frame_equal(df, pd.read_csv(io.BytesIO(_CSV)))
     assert s3_store.objects  # bytes really came from the bucket
 
@@ -349,11 +356,17 @@ def test_legacy_bare_path_under_the_artifact_root_is_still_deleted(
 
     # Legacy uploads were named ``<uuid>.<ext>`` too; only such names are
     # ever deleted (DC-5).
-    legacy = tmp_path / "artifacts" / "data-sources" / "0b9e7c2a-4f1d-4c8e-9a3b-5d6e7f8a9b0c.csv"
+    legacy = (
+        tmp_path
+        / "artifacts"
+        / "data-sources"
+        / "ws-1"
+        / "0b9e7c2a-4f1d-4c8e-9a3b-5d6e7f8a9b0c.csv"
+    )
     legacy.parent.mkdir(parents=True, exist_ok=True)
     legacy.write_bytes(_CSV)
 
-    delete_upload({"path": str(legacy)})
+    delete_upload({"path": str(legacy)}, workspace_id="ws-1")
     assert not legacy.exists()
 
 
@@ -368,8 +381,9 @@ def test_delete_upload_leaves_files_outside_the_artifact_root_alone(
     outsider.parent.mkdir(parents=True, exist_ok=True)
     outsider.write_bytes(_CSV)
 
-    delete_upload({"path": str(outsider)})
-    delete_upload({"path": outsider.resolve().as_uri()})  # same call, file:// spelling
+    delete_upload({"path": str(outsider)}, workspace_id="ws-1")
+    # same call, file:// spelling
+    delete_upload({"path": outsider.resolve().as_uri()}, workspace_id="ws-1")
     assert outsider.is_file()
 
 
@@ -383,4 +397,6 @@ def test_bare_absolute_path_is_dead_under_s3_without_a_local_file(s3_store) -> N
     from pycaret_server.datasources.uploads import read_upload_bytes
 
     with pytest.raises(DatasourceDriverError, match="could not read the uploaded file"):
-        read_upload_bytes({"path": "/var/lib/pycaret/artifacts/data-sources/gone.csv"})
+        read_upload_bytes(
+            {"path": "/var/lib/pycaret/artifacts/data-sources/gone.csv"}, workspace_id="ws-1"
+        )

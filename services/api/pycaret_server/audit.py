@@ -96,7 +96,11 @@ _UUID_RE = re.compile(
 
 
 def _scrub(obj: Any) -> Any:
-    """Redact sensitive fields in a nested dict / list. Returns a new object."""
+    """Redact sensitive fields in a nested dict / list. Returns a new object.
+
+    String values also lose URL credentials (``user:pass@`` and token-like
+    query parameters), e.g. a connector ``url`` in a request body.
+    """
     if isinstance(obj, dict):
         return {
             k: (
@@ -108,6 +112,10 @@ def _scrub(obj: Any) -> Any:
         }
     if isinstance(obj, list):
         return [_scrub(item) for item in obj]
+    if isinstance(obj, str):
+        from pycaret_server.datasources.redaction import redact_urls_in_text
+
+        obj = redact_urls_in_text(obj)
     return scrub(obj)
 
 

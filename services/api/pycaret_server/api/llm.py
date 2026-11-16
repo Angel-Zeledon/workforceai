@@ -358,7 +358,7 @@ def analyze_dataset(
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
         )
     try:
-        csv_bytes = read_upload_bytes(ds.config)
+        csv_bytes = read_upload_bytes(ds.config, workspace_id=ds.workspace_id, db=db)
     except DatasourceDriverError as exc:
         raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
 
@@ -420,7 +420,7 @@ def design_experiment(
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
         )
     try:
-        csv_bytes = read_upload_bytes(ds.config)
+        csv_bytes = read_upload_bytes(ds.config, workspace_id=ds.workspace_id, db=db)
     except DatasourceDriverError as exc:
         raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
 

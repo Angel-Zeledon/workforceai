@@ -66,6 +66,8 @@ def _handle_run(job: Job, session) -> None:
         raise ValueError(f"run {job.run_id} not found for job {job.id}")
 
     p = job.payload or {}
+    if p.get("data_source_path"):
+        _check_run_data_path(session, run, str(p["data_source_path"]))
     spec = RunSpec(
         run_id=run.id,
         experiment_id=p.get("experiment_id") or run.experiment_id,
@@ -85,6 +87,21 @@ def _handle_run(job: Job, session) -> None:
 
 
 register_handler("run", _handle_run)
+
+
+def _check_run_data_path(session, run: Run, path: str) -> None:
+    """Refuse a run whose dataset is not an upload of the run's own workspace.
+
+    The orchestrator reads the path without a workspace, so the worker checks
+    it against the run's project before handing it over (sdc2).
+    """
+    from pycaret_server.datasources.uploads import authorize_upload
+    from pycaret_server.db import Experiment, Project
+
+    exp = session.get(Experiment, run.experiment_id)
+    proj = session.get(Project, exp.project_id) if exp is not None else None
+    if proj is None or not authorize_upload(path, proj.workspace_id, db=session):
+        raise ValueError("the dataset of this run could not be read; upload it again")
 
 
 def _handle_trial(job: Job, session) -> None:
@@ -601,6 +618,11 @@ def _finish_job(session, job: Job) -> None:
 
 
 def _fail_job(session, job: Job, error: str) -> None:
+    # Job errors are shown in the UI; a driver error can quote a URL with
+    # its credentials (``user:pass@`` or ``?token=``).
+    from pycaret_server.datasources.redaction import redact_urls_in_text
+
+    error = redact_urls_in_text(error)
     _settle_job(
         session,
         job,
