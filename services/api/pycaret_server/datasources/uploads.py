@@ -343,24 +343,27 @@ def authorize_upload(uri: str | None, workspace_id: str | None, *, db: Any = Non
       (:func:`legacy_upload_owner`); needs the DB, opened here if ``db`` is
       ``None``.
 
-    ``workspace_id=None`` is for the one caller with no workspace at hand,
-    ``load_csv`` as the run orchestrator calls it, on a path ``dispatch_run``
-    already authorised: it accepts any location that has an unambiguous
-    owner. Every other caller passes the requesting row's workspace.
+    Every caller passes the workspace of the row that owns the work (the
+    DataSource, Run, Deployment or batch). ``workspace_id=None`` reads
+    nothing but the samples: the orchestrator and workers resolve the Run's
+    workspace before loading (follow-up ORCHWS), so there is no "any owner"
+    mode left for a stored payload to fall into.
     """
     loc = locate_upload(uri)
     if loc is None:
         return False
     if loc.kind == "sample":
         return True
+    if not workspace_id:
+        return False
     if loc.workspace_id is not None:
-        return workspace_id is None or loc.workspace_id == workspace_id
+        return loc.workspace_id == workspace_id
     try:
         owner = legacy_upload_owner(db, loc.name)
     except Exception as exc:  # noqa: BLE001 — no DB, no legacy read
         _log.warning("could not resolve the owner of a legacy upload: %s", exc)
         return False
-    return owner is not None and (workspace_id is None or owner == workspace_id)
+    return owner is not None and owner == workspace_id
 
 
 def driver_workspace(config: Mapping[str, Any] | None) -> str:

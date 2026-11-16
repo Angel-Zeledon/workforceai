@@ -409,10 +409,10 @@ def _input_schema_for_run(run: Run, db: Session) -> dict | None:
     real row plus column types. The Predict tab prefills its textarea
     from this so the user can run inference without knowing the schema.
     """
-    from pycaret_server.api.plots import _load_dataset_frame
+    from pycaret_server.api.plots import load_run_frame
 
     snap = run.snapshot or {}
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(run, db)
     if df is None:
         return None
     target = snap.get("target")
@@ -1494,7 +1494,7 @@ def trial_cv(
     to keep the request bounded. Returns per-fold scores for the metrics
     sklearn knows for the task.
     """
-    from pycaret_server.api.plots import _load_dataset_frame, _resolve_run_task
+    from pycaret_server.api.plots import _resolve_run_task, load_run_frame
 
     folds = max(2, min(folds, 10))
 
@@ -1507,7 +1507,7 @@ def trial_cv(
         )
     task = _resolve_run_task(r)
     snap = r.snapshot or {}
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(r, db)
     if df is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -1616,7 +1616,7 @@ def trial_cohorts(
     Calling without a ``column`` returns just the list of available
     columns so the UI can populate a dropdown without a separate route.
     """
-    from pycaret_server.api.plots import _load_dataset_frame, _resolve_run_task
+    from pycaret_server.api.plots import _resolve_run_task, load_run_frame
 
     r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
@@ -1627,7 +1627,7 @@ def trial_cohorts(
         )
     task = _resolve_run_task(r)
     snap = r.snapshot or {}
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(r, db)
     if df is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,

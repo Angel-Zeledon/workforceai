@@ -704,7 +704,17 @@ class RunOrchestrator:
         if spec.data_inline:
             return load_inline(spec.data_inline), spec.target_override
         if spec.data_source_path:
-            return load_csv(spec.data_source_path), spec.target_override
+            # The path comes from a Job payload or a RunSpec, both stored (DB,
+            # Redis) and so untrusted: it is read only as an upload of the
+            # Run's own workspace, resolved from the DB, never from the spec.
+            workspace_id = _run_workspace_id(spec.run_id)
+            if workspace_id is None:
+                _log.warning("refused a data load for run %s: no workspace", spec.run_id)
+                raise ValueError(DATASET_UNREADABLE)
+            return (
+                load_csv(spec.data_source_path, workspace_id=workspace_id),
+                spec.target_override,
+            )
         raise ValueError("run spec must supply sklearn_dataset, data_inline, or data_source_path")
 
     def _save_pipeline(self, run_id: str, model: Any) -> dict[str, Any] | None:
@@ -861,6 +871,30 @@ def _summarise_metrics(
         "rows": len(leaderboard),
         "best": best_leaderboard_row(leaderboard),
     }
+
+
+DATASET_UNREADABLE = "the dataset of this run could not be read; upload it again"
+
+
+def _run_workspace_id(run_id: str | None) -> str | None:
+    """Workspace of ``run_id`` via its experiment and project, else ``None``.
+
+    The one source of truth for whose data a run, trial, ensemble or action
+    may load: a workspace named in a payload is never used.
+    """
+    if not run_id:
+        return None
+    try:
+        with get_session() as s:
+            return s.scalar(
+                select(Project.workspace_id)
+                .join(Experiment, Experiment.project_id == Project.id)
+                .join(Run, Run.experiment_id == Experiment.id)
+                .where(Run.id == run_id)
+            )
+    except Exception:  # noqa: BLE001 — no DB, no workspace, no read
+        _log.exception("could not resolve the workspace of run %s", run_id)
+        return None
 
 
 def _fire_run_event(run_id: str, event_type: str) -> None:
@@ -1045,6 +1079,24 @@ def _fit_experiment_from_payload(
     return exp, spec
 
 
+def _check_job_run(job: Job, run_id: str) -> None:
+    """Refuse a payload whose run is not the Job row's own run.
+
+    The payload is stored in the DB and Redis, so it is checked against the
+    Job's ``run_id`` column before anything is loaded or written.
+    """
+    if job.run_id and str(job.run_id) != str(run_id):
+        _log.warning("job %s: payload run does not match the job's run", job.id)
+        raise ValueError("job payload does not match its run")
+
+
+def _check_trial_of_run(trial: Trial, run: Run) -> None:
+    """Refuse a trial of another run, so a payload never touches it."""
+    if trial.run_id != run.id:
+        _log.warning("trial %s is not a trial of run %s", trial.id, run.id)
+        raise ValueError("job payload does not match its run")
+
+
 def execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
@@ -1067,10 +1119,12 @@ def execute_trial_job(job_id: str) -> None:
         run_id = payload.get("run_id")
         if not trial_id or not run_id:
             return
+        _check_job_run(job, run_id)
         trial = session.get(Trial, trial_id)
         run = session.get(Run, run_id)
         if trial is None or run is None:
             return
+        _check_trial_of_run(trial, run)
         if trial.status in ("cancelled", "failed", "succeeded"):
             # Cancelled (or reaped) before a worker got to it.
             return

@@ -290,7 +290,7 @@ def run_drift_check(job_id: str) -> None:
     _spawn_worker_job(
         job_id=job_id,
         job_kind="drift_check",
-        payload={"workspace_id": workspace_id, **spec},
+        payload={**spec, "workspace_id": workspace_id},
     )
 
 
@@ -306,7 +306,7 @@ def run_batch_predict(job_id: str) -> None:
     _spawn_worker_job(
         job_id=job_id,
         job_kind="batch_predict",
-        payload={"deployment_id": deployment_id, **spec},
+        payload={**spec, "deployment_id": deployment_id},
     )
 
 
@@ -322,7 +322,7 @@ def run_dataset_refresh(job_id: str) -> None:
     _spawn_worker_job(
         job_id=job_id,
         job_kind="dataset_refresh",
-        payload={"data_source_id": data_source_id, **spec},
+        payload={**spec, "data_source_id": data_source_id},
     )
 
 

@@ -224,7 +224,7 @@ def load_inline(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame.from_records(rows)
 
 
-def load_csv(path: str, *, workspace_id: str | None = None, db: Any = None) -> pd.DataFrame:
+def load_csv(path: str, *, workspace_id: str, db: Any = None) -> pd.DataFrame:
     """Load a CSV uploaded via a DataSource.
 
     ``path`` is ``DataSource.config['path']`` — an object-store URI since
@@ -233,10 +233,10 @@ def load_csv(path: str, *, workspace_id: str | None = None, db: Any = None) -> p
     the image. ``read_upload_bytes`` handles all three, so a worker on a
     MinIO deploy can run against an uploaded CSV it has no local copy of.
 
-    ``workspace_id`` is the reading row's workspace; another workspace's
-    upload is refused. The run orchestrator calls this without one, on a
-    path ``dispatch_run`` already authorised; then any location with an
-    unambiguous owner is accepted (see ``uploads.authorize_upload``).
+    ``workspace_id`` is the workspace of the row the read is for (the Run,
+    the Deployment, the DataSource); another workspace's upload is refused
+    (see ``uploads.authorize_upload``). It is required: a path from a stored
+    Job payload or RunSpec is never trusted on its own.
     """
     import io
     import logging

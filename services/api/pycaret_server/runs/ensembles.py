@@ -489,6 +489,8 @@ def execute_ensemble_job(job_id: str) -> None:
     Never changes ``Run.status``: a failure lands on the ensemble trial only.
     """
     from pycaret_server.runs.orchestrator import (
+        _check_job_run,
+        _check_trial_of_run,
         _cv_mean_metrics,
         _discard_artifact,
         _duration_ms,
@@ -506,10 +508,14 @@ def execute_ensemble_job(job_id: str) -> None:
             return
         payload = job.payload or {}
         spec_in = payload.get("ensemble") or {}
+        # The payload is stored (DB, Redis): its run must be the Job's and its
+        # trial one of that run's, or nothing is touched.
+        _check_job_run(job, payload.get("run_id"))
         trial = session.get(Trial, payload.get("trial_id"))
         run = session.get(Run, payload.get("run_id"))
         if trial is None or run is None:
             return
+        _check_trial_of_run(trial, run)
         if trial.status not in ("queued", "running"):
             return  # already terminal (e.g. a retried redis delivery)
 
@@ -521,6 +527,9 @@ def execute_ensemble_job(job_id: str) -> None:
             members = [session.get(Trial, tid) for tid in spec_in.get("member_trial_ids") or []]
             if any(m is None or not m.stored_path for m in members):
                 raise ValueError("a member model or its saved pipeline no longer exists")
+            # Members come from the payload: only trials of this run qualify.
+            if any(m.run_id != run.id for m in members):  # type: ignore[union-attr]
+                raise ValueError("a member model is not part of this run")
             # sklearn's Voting/Stacking meta-estimators fan out over a loky
             # process pool when n_jobs != 1; inside a server worker thread
             # that pool can't unpickle members loaded via cloudpickle (seen

@@ -50,6 +50,43 @@ class BatchError(Exception):
         self.details = details
 
 
+# The input key the upload route writes (``api/batch_predictions.py``).
+INPUT_KEY_PREFIX = "batch-predictions"
+_INPUT_UNREADABLE = "the uploaded file could not be read; upload it again"
+
+
+def is_batch_input_uri(uri: str | None, batch_id: str) -> bool:
+    """Is ``uri`` the input object the upload route wrote for ``batch_id``?
+
+    That is ``batch-predictions/<batch_id>/input.<ext>``, as an ``s3://`` key
+    or a file under ``artifact_dir``. A row is stored in the DB, so its
+    ``input_uri`` is never followed anywhere else (an upload, another
+    batch's input, a server file).
+    """
+    import re
+    from urllib.parse import urlparse
+
+    if not uri or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", str(batch_id)):
+        return False
+    name = re.compile(r"input\.[A-Za-z0-9]{1,16}")
+    if uri.startswith("s3://"):
+        parts = urlparse(uri).path.lstrip("/").split("/")
+        return (
+            len(parts) == 3
+            and parts[0] == INPUT_KEY_PREFIX
+            and parts[1] == batch_id
+            and bool(name.fullmatch(parts[2]))
+        )
+    if "://" in uri and not uri.startswith("file://"):
+        return False
+    from pycaret_server.datasources.uploads import _artifact_root, _as_path
+
+    p, root = _as_path(uri), _artifact_root()
+    if p is None or root is None:
+        return False
+    return p.parent == root / INPUT_KEY_PREFIX / batch_id and bool(name.fullmatch(p.name))
+
+
 def detect_format(filename: str | None) -> tuple[str, str] | None:
     """Return ``(format, media_type)`` for a filename, or ``None`` if unsupported."""
     suffix = PurePosixPath((filename or "").lower()).suffix
@@ -232,6 +269,12 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             d = session.get(Deployment, b.deployment_id)
             if d is None:
                 raise BatchError("deployment no longer exists")
+            # The row is stored, so it is checked before any byte is read: its
+            # deployment must be of its own workspace and its input the object
+            # the upload route wrote for it. The error never names the location.
+            if d.workspace_id != b.workspace_id or not is_batch_input_uri(b.input_uri, b.id):
+                _log.warning("refused batch prediction %s: input or deployment mismatch", b.id)
+                raise BatchError(_INPUT_UNREADABLE)
             store = get_object_store()
             df = read_frame(store.get_bytes(b.input_uri), b.input_format)
             if df.empty:
@@ -328,10 +371,15 @@ def submit(batch_id: str, job_id: str | None) -> Future | None:
 
 def handle_job(job: Job, session: Session) -> None:
     """Worker handler for ``kind="batch_predict_file"``."""
-    del session
     batch_id = (job.payload or {}).get("batch_prediction_id")
     if not batch_id:
         raise ValueError("batch_predict_file payload missing batch_prediction_id")
+    # The payload is stored (DB, Redis): it may only run the batch that
+    # points back at this Job.
+    b = session.get(BatchPrediction, batch_id)
+    if b is None or b.job_id != job.id:
+        _log.warning("job %s: payload names a batch prediction of another job", job.id)
+        raise ValueError("job payload does not match its batch prediction")
     status, error = execute_batch(batch_id)
     if status != "succeeded":
         # max_attempts=1, so the worker marks the Job failed (no retry).

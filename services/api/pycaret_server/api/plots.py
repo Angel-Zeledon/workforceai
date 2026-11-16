@@ -30,6 +30,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import logging
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,6 +44,8 @@ from sqlalchemy.orm import Session
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Pipeline, Run, get_db
+
+_log = logging.getLogger(__name__)
 
 # Plot kinds the API knows how to render. Maps task → list of kinds.
 _PLOT_REGISTRY: dict[str, dict[str, dict[str, Any]]] = {
@@ -180,7 +183,24 @@ def _resolve_run_task(run: Run) -> str:
     raise HTTPException(status_code=400, detail="Could not determine run task type.")
 
 
-def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
+def load_run_frame(run: Any, db: Session) -> Any:
+    """The holdout frame of ``run``, read only from the run's own workspace.
+
+    A snapshot is stored JSON, so a ``data_source_id`` in it is only followed
+    to a DataSource of the run's workspace (follow-up ORCHWS). ``None`` when
+    the frame cannot be loaded, exactly as :func:`_load_dataset_frame`.
+    """
+    from pycaret_server.runs.orchestrator import _run_workspace_id
+
+    workspace_id = _run_workspace_id(getattr(run, "id", None))
+    if workspace_id is None:
+        return None
+    return _load_dataset_frame(run.snapshot or {}, db, workspace_id=workspace_id)
+
+
+def _load_dataset_frame(
+    snap: dict[str, Any], db: Session, *, workspace_id: str | None = None
+) -> Any:
     """Load the run's holdout source frame.
 
     Tries (in order):
@@ -188,6 +208,10 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
       2. ``snap['sklearn_dataset']`` → re-load via the same helper the
          orchestrator uses for sklearn datasets (iris/wine/etc.)
       3. Otherwise returns None — callers raise 404
+
+    ``workspace_id``, when given, is the workspace the read is for (a run's):
+    a DataSource of any other workspace is not read. Run-based callers go
+    through :func:`load_run_frame`, which always passes it.
 
     ``data_inline`` runs are not re-loadable: the snapshot only stores
     the row count, not the rows themselves. Plots for those runs need
@@ -206,6 +230,9 @@ def _load_dataset_frame(snap: dict[str, Any], db: Session) -> Any:
         # kind let a connector config name a server file (audit DC-1).
         from pycaret_server.datasources.uploads import UPLOAD_KINDS
 
+        if workspace_id is not None and ds is not None and ds.workspace_id != workspace_id:
+            _log.warning("refused a run frame naming a data source of another workspace")
+            ds = None
         if ds is not None and ds.kind in UPLOAD_KINDS:
             from pycaret_server.datasources.uploads import read_upload_bytes, upload_uri
 
@@ -278,7 +305,7 @@ def render_trial_plot(
 
     snap = run.snapshot or {}
     target = snap.get("target")
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(run, db)
     if df is None:
         if snap.get("data_inline_rows"):
             detail = (
@@ -388,7 +415,7 @@ def render_run_plot(
     # data_source_id → sklearn_dataset (data_inline isn't re-loadable yet).
     snap = run.snapshot or {}
     target = snap.get("target")
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(run, db)
     if df is None:
         # Be specific so the frontend can surface a useful empty state.
         if snap.get("data_inline_rows"):
