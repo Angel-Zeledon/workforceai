@@ -195,7 +195,7 @@ export function Lineage() {
 
       {graph.data && (graph.data.edges?.length ?? 0) === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <h3 className="text-base font-semibold">{t('lineage.emptyTitle')}</h3>
+          <h2 className="text-base font-semibold">{t('lineage.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">
             {t('lineage.emptyBody')}
           </p>

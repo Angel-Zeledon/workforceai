@@ -9,14 +9,21 @@ import { useUIPrefs, type Theme } from '@/state/uiPrefs';
 
 const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
 
-export function ThemePicker() {
+export function ThemePicker({ showLabels = false }: { showLabels?: boolean } = {}) {
   const { t } = useTranslation();
   const theme = useUIPrefs((s) => s.theme);
   const setTheme = useUIPrefs((s) => s.setTheme);
   const options: SegmentedOption<Theme>[] = (['light', 'dark', 'system'] as const).map((value) => {
     const Icon = THEME_ICONS[value];
     const name = t(`theme.${value}`);
-    return { value, label: <Icon size={14} aria-hidden className="mx-auto" />, title: name, ariaLabel: name };
+    return { value, label: showLabels ? (
+        <span className="inline-flex items-center justify-center gap-1.5">
+          <Icon size={14} aria-hidden />
+          {name}
+        </span>
+      ) : (
+        <Icon size={14} aria-hidden className="mx-auto" />
+      ), title: name, ariaLabel: name };
   });
   return <SegmentedControl<Theme> aria-label={t('theme.label')} options={options} value={theme} onChange={setTheme} />;
 }

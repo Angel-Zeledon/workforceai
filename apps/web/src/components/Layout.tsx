@@ -846,7 +846,7 @@ function SidebarGroup({
             <li key={d.to}>
               <DestLink d={d} className={NAV_ITEM_CLASS}>
                 <d.icon size={17} strokeWidth={1.75} aria-hidden className="shrink-0" />
-                <span className="truncate">{d.label}</span>
+                <span className="truncate" title={d.label}>{d.label}</span>
               </DestLink>
             </li>
           ))}
@@ -996,7 +996,7 @@ function MobileDrawer({
                 {g.items.map((d) => (
                   <DestLink key={d.to} d={d} className={NAV_ITEM_CLASS}>
                     <d.icon size={18} strokeWidth={1.75} aria-hidden />
-                    <span className="truncate">{d.label}</span>
+                    <span className="truncate" title={d.label}>{d.label}</span>
                   </DestLink>
                 ))}
               </div>
