@@ -482,7 +482,7 @@ describe('no raw literals: studio components', () => {
     expect(screen.getByText(pseudo('No columns available.'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: pseudo('Remove x') })).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText(pseudo('type a value, press Enter')), 'y');
-    expectNoRawLiterals(document.body, { allow: ['x×', 'mean'] });
+    expectNoRawLiterals(document.body, { allow: ['x', 'mean'] });
   });
 });
 
