@@ -1,19 +1,32 @@
-# PyCaret Control Plane — TLS terminator.
+# PyCaret Control Plane — TLS terminator, two hosts.
 #
-# nginx inside the `web` image already routes /api/, the
-# /api/v1/runs/ WebSocket and /healthz to the api service, so Caddy
-# forwards everything to one upstream and does not duplicate that
-# routing. See infra/docker/nginx.ui.conf.
+#   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mlflow.es)
+#   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mlflow.es)
 #
-# PYCARET_DOMAIN drives certificate issuance:
-#   - a public hostname  → Let's Encrypt (ports 80 + 443 must be reachable)
-#   - `localhost`        → Caddy's internal CA, which is how the stack is
-#                          verified locally
+# docker-compose.prod.yml resolves both before Caddy sees them:
+#   - PYCARET_APP_DOMAIN falls back to the legacy PYCARET_DOMAIN, then
+#     `localhost`, so a single-domain deploy (only PYCARET_DOMAIN set)
+#     serves the app there exactly as before.
+#   - PYCARET_SITE_DOMAIN falls back to `http://site.invalid`: an unroutable,
+#     plain-HTTP-only host, so no certificate is requested and nothing real
+#     is shadowed when you have no landing domain.
+#
+# nginx inside the `web` image already routes /api/, the /api/v1/runs/
+# WebSocket and /healthz to the api service, so Caddy forwards the app host
+# to one upstream and does not duplicate that routing. See nginx.ui.conf.
+#
+# A public hostname → Let's Encrypt (ports 80 + 443 reachable, DNS pointing
+# here); `localhost` → Caddy's internal CA, how the stack is verified locally.
 {
 	email {$PYCARET_ACME_EMAIL:admin@example.com}
 }
 
-{$PYCARET_DOMAIN:localhost} {
+{$PYCARET_SITE_DOMAIN:http://site.invalid} {
+	encode zstd gzip
+	reverse_proxy site:8080
+}
+
+{$PYCARET_APP_DOMAIN:localhost} {
 	encode zstd gzip
 
 	# Runs stream events over a long-lived WebSocket; don't cut them off.

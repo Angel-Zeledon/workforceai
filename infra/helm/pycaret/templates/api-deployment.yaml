@@ -34,6 +34,10 @@ spec:
               value: {{ include "pycaret.s3Endpoint" . | quote }}
             - name: PYCARET_STORAGE_BUCKET
               value: {{ include "pycaret.s3Bucket" . | quote }}
+            - name: PYCARET_PUBLIC_BASE_URL
+              value: {{ include "pycaret.appUrl" . | quote }}
+            - name: PYCARET_CORS_ORIGINS
+              value: {{ printf "[\"%s\"]" (include "pycaret.appUrl" .) | quote }}
             - name: PYCARET_JWT_SECRET
               valueFrom:
                 secretKeyRef:
@@ -59,6 +63,17 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.minio.rootPasswordSecretRef.name }}
                   key: {{ .Values.minio.rootPasswordSecretRef.key }}
+            {{- else if .Values.externalS3.credentialsSecretRef.name }}
+            - name: PYCARET_STORAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
+                  key: accessKey
+            - name: PYCARET_STORAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalS3.credentialsSecretRef.name }}
+                  key: secretKey
             {{- end }}
             {{- range $k, $v := .Values.api.env }}
             - name: {{ $k }}

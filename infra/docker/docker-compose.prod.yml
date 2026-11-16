@@ -1,13 +1,20 @@
 # PyCaret Control Plane — production Compose stack.
 #
 #   caddy     TLS termination, the only service publishing ports
-#   web       React UI behind nginx (also routes /api + /ws to api)
+#   site      static marketing site (apps/site) behind nginx, on the apex domain
+#   web       React UI behind nginx (also routes /api + /ws to api), on app.<domain>
 #   api       FastAPI backend
 #   worker    picks Jobs off the Redis queue
 #   migrate   one-shot `alembic upgrade head`, gates api + worker
 #   postgres  production database
 #   redis     job queue
-#   minio     S3-compatible artifact storage
+#
+# Artifacts (fitted models, uploads) live on the `artifacts` named volume,
+# mounted at /data/artifacts in api AND worker (PYCARET_STORAGE_BACKEND=local).
+# There is deliberately no bundled object store: minio/minio and minio/mc can
+# no longer be pulled from Docker Hub. For S3 / any S3-compatible endpoint
+# (AWS, R2, Backblaze, a MinIO you run yourself) add the override file:
+#   docker compose -f infra/docker/docker-compose.prod.yml #                  -f infra/docker/docker-compose.s3.yml up --build -d
 #
 # Run from the repo root:
 #   docker compose -f infra/docker/docker-compose.prod.yml up --build
@@ -17,19 +24,22 @@
 #   cp infra/docker/.env.example infra/docker/.env
 #
 # Required there (the rest have defaults):
-#   PYCARET_PG_PASSWORD, PYCARET_S3_ACCESS_KEY, PYCARET_S3_SECRET_KEY,
-#   PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY
+#   PYCARET_PG_PASSWORD, PYCARET_JWT_SECRET, PYCARET_SECRETS_KEY
 #
-# Those are host-side substitution names and several differ from the
-# application setting they end up as — PYCARET_S3_ACCESS_KEY becomes both
-# MINIO_ROOT_USER and PYCARET_STORAGE_ACCESS_KEY below. The repo-root
-# .env.example documents the application surface and does NOT work here.
+# Those are host-side substitution names and may differ from the application
+# setting they end up as. The repo-root .env.example documents the application
+# surface and does NOT work here.
+#
+# Two hosts. PYCARET_SITE_DOMAIN (apex, e.g. mlflow.es) serves the landing;
+# PYCARET_APP_DOMAIN (e.g. app.mlflow.es) serves the app. CORS and
+# PYCARET_PUBLIC_BASE_URL point at the app URL. Legacy single-domain setups
+# keep working: with only PYCARET_DOMAIN set, the app is served there.
 #
 # The API refuses to start if PYCARET_JWT_SECRET or PYCARET_SECRETS_KEY is
 # missing or left at its dev default — see pycaret_server/config.py.
 #
-# MinIO's console is deliberately not published. Reach it over an SSH
-# tunnel: ssh -L 9001:localhost:9001 <host>, then `docker compose exec`.
+# Running behind a reverse proxy you already have? See
+# docker-compose.shared-host.yml and the "Shared host" section of infra/README.md.
 
 name: pycaret-prod
 
@@ -45,11 +55,13 @@ x-backend-env: &backend-env
   PYCARET_DATABASE_URL: postgresql+psycopg://${PYCARET_PG_USER:-pycaret}:${PYCARET_PG_PASSWORD:?set PYCARET_PG_PASSWORD}@postgres:5432/${PYCARET_PG_DB:-pycaret}
   PYCARET_RUNS_BACKEND: redis
   PYCARET_REDIS_URL: redis://redis:6379/0
-  PYCARET_STORAGE_BACKEND: minio
-  PYCARET_STORAGE_ENDPOINT_URL: http://minio:9000
-  PYCARET_STORAGE_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
-  PYCARET_STORAGE_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
-  PYCARET_STORAGE_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
+  # Local artifact store on the shared `artifacts` volume. /data/artifacts is
+  # pre-created and chowned to uid 10001 in Dockerfile.api, so the named volume
+  # inherits the right owner on first use. Switch to S3 with docker-compose.s3.yml.
+  PYCARET_STORAGE_BACKEND: local
+  PYCARET_ARTIFACT_DIR: /data/artifacts
+  # Absolute URL of the app, used in emails / links. Also the CORS origin.
+  PYCARET_PUBLIC_BASE_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
   PYCARET_JWT_SECRET: ${PYCARET_JWT_SECRET:?set PYCARET_JWT_SECRET}
   PYCARET_SECRETS_KEY: ${PYCARET_SECRETS_KEY:?set PYCARET_SECRETS_KEY}
   PYCARET_ENVIRONMENT: prod
@@ -91,56 +103,6 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
-  minio:
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
-    volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    restart: unless-stopped
-    logging: *default-logging
-
-  # One-shot bucket bootstrap so `up` is zero-touch.
-  #
-  # The credentials are passed as environment variables and expanded by the
-  # CONTAINER's shell (`$$VAR` — Compose collapses `$$` to a literal `$`
-  # instead of substituting host-side). Do not inline `${PYCARET_S3_*}` into
-  # the script again. Compose substitutes those before the string is ever a
-  # command, which put the plaintext secret on a command line: readable in
-  # `ps` by anything sharing the container's PID namespace, and in
-  # `docker compose config` output. Unquoted, it was also a parse hazard —
-  # a secret containing a space, `$`, backtick or `;` either broke the
-  # bootstrap or ran as shell. Hence the double quotes as well.
-  #
-  # The exec-form list matters: Compose shell-splits a string `entrypoint`
-  # and would eat the inner quotes.
-  minio-bootstrap:
-    image: minio/mc:latest
-    depends_on:
-      minio:
-        condition: service_healthy
-    environment:
-      PYCARET_MC_ACCESS_KEY: ${PYCARET_S3_ACCESS_KEY:?set PYCARET_S3_ACCESS_KEY}
-      PYCARET_MC_SECRET_KEY: ${PYCARET_S3_SECRET_KEY:?set PYCARET_S3_SECRET_KEY}
-      PYCARET_MC_BUCKET: ${PYCARET_S3_BUCKET:-pycaret-artifacts}
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        set -eu
-        mc alias set local http://minio:9000 "$$PYCARET_MC_ACCESS_KEY" "$$PYCARET_MC_SECRET_KEY"
-        mc mb --ignore-existing "local/$$PYCARET_MC_BUCKET"
-        echo 'bucket ready'
-    restart: "no"
-    logging: *default-logging
-
   # One-shot schema migration. api and worker wait for this to exit 0 —
   # without it Postgres starts empty and every request 500s.
   migrate:
@@ -166,11 +128,11 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-      minio-bootstrap:
-        condition: service_completed_successfully
     environment:
       <<: *backend-env
-      PYCARET_CORS_ORIGINS: '["https://${PYCARET_DOMAIN:-localhost}"]'
+      PYCARET_CORS_ORIGINS: '["https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}"]'
+    volumes:
+      - artifacts:/data/artifacts
     healthcheck:
       # /readyz, not /healthz. /healthz returns {"ok": true} unconditionally
       # — no database, no queue — so this probe passed for an API that could
@@ -196,13 +158,16 @@ services:
       api:
         condition: service_healthy
     environment: *backend-env
+    volumes:
+      - artifacts:/data/artifacts
     # Asserts exactly two things, and nothing else: Redis answers PING, and the
     # database answers SELECT 1. Those are the only two dependencies a worker
     # cannot run without — it pops job ids from one and claims the Job rows in
     # the other. Both read the same env vars the worker process itself reads,
     # so the probe cannot drift away from the service's real configuration.
-    # It says nothing about MinIO; a healthy worker is not evidence that object
-    # storage is reachable.
+    # It says nothing about artifact storage; a healthy worker is not evidence
+    # that the volume or the S3 endpoint is usable. (The api /readyz probe does
+    # not fit a worker: it has no HTTP server.)
     #
     # Two things it is deliberately NOT:
     #
@@ -248,13 +213,36 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  # Static landing (apps/site export) on the apex domain. NEXT_PUBLIC_* are
+  # inlined at build time, so they are build args; rebuild after changing them.
+  site:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.site
+      args:
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mlflow.es}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mlflow.es}}
+    image: pycaret-site:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
   caddy:
     image: caddy:2-alpine
     ports:
       - "80:80"
       - "443:443"
     environment:
-      PYCARET_DOMAIN: ${PYCARET_DOMAIN:-localhost}
+      # Resolved here so the Caddyfile needs no nested defaults. Unset
+      # PYCARET_SITE_DOMAIN leaves the site on an unroutable plain-HTTP host
+      # (no certificate is requested for it).
+      PYCARET_APP_DOMAIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
+      PYCARET_SITE_DOMAIN: ${PYCARET_SITE_DOMAIN:-http://site.invalid}
       PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -265,14 +253,16 @@ services:
     depends_on:
       web:
         condition: service_healthy
+      site:
+        condition: service_healthy
     healthcheck:
       # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's
-      # site block is keyed on PYCARET_DOMAIN, so a request whose Host header
+      # site block is keyed on PYCARET_APP_DOMAIN, so a request whose Host header
       # is an IP matches no site and can never pass. --resolve connects to
       # loopback while still presenting the real hostname in SNI and in Host.
-      # -k because PYCARET_DOMAIN=localhost is served by Caddy's internal CA;
+      # -k because the app domain is localhost is served by Caddy's internal CA;
       # -f so a non-2xx fails instead of passing silently.
-      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${PYCARET_DOMAIN:-localhost}:443:127.0.0.1\" \"https://${PYCARET_DOMAIN:-localhost}/healthz\" >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS -k --resolve \"${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}:443:127.0.0.1\" \"https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}/healthz\" >/dev/null"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -283,6 +273,6 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  minio-data:
+  artifacts:
   caddy-data:
   caddy-config:

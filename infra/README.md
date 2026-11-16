@@ -9,7 +9,7 @@ infra/
 │   ├── Dockerfile.api      # FastAPI backend image (also runs migrate + worker)
 │   ├── Dockerfile.ui       # React frontend image (nginx)
 │   ├── docker-compose.prod.yml  # production stack: Caddy/TLS, Postgres,
-│   │                            # Redis, MinIO, standalone worker
+│   │                            # Redis, standalone worker
 │   ├── Caddyfile           # TLS terminator config (mounted into caddy)
 │   ├── .env.example        # template for infra/docker/.env
 │   ├── docker-entrypoint.sh  # persists a generated Fernet key when none
@@ -50,36 +50,47 @@ docker compose -f infra/docker/docker-compose.prod.yml up --build -d
 # → https://$PYCARET_DOMAIN
 ```
 
-Nine containers: `caddy` (the only one publishing ports — 80/443),
-`web`, `api`, `worker`, `postgres`, `redis`, `minio`, plus two one-shots
-(`migrate` running `alembic upgrade head`, and `minio-bootstrap` creating the
-bucket). `api` and `worker` gate on `migrate` completing successfully, so an
-empty database cannot serve traffic.
+Containers: `caddy` (the only one publishing ports, 80/443), `site` (static
+landing), `web` (UI), `api`, `worker`, `postgres`, `redis`, plus the one-shot
+`migrate` (`alembic upgrade head`). `api` and `worker` gate on `migrate`
+completing successfully, so an empty database cannot serve traffic. The
+`worker` has its own healthcheck (Redis `PING` and DB `SELECT 1`).
+
+**Two hosts.** `PYCARET_SITE_DOMAIN` (apex, e.g. `mlflow.es`) serves the
+landing; `PYCARET_APP_DOMAIN` (e.g. `app.mlflow.es`) serves the app. CORS and
+`PYCARET_PUBLIC_BASE_URL` are set to the app URL. With only the legacy
+`PYCARET_DOMAIN` set, the app is served there as before.
+
+**Artifact storage.** Local by default: `PYCARET_STORAGE_BACKEND=local` with
+`PYCARET_ARTIFACT_DIR=/data/artifacts` on the `artifacts` volume shared by api
+and worker. `Dockerfile.api` pre-creates that directory owned by uid 10001, so
+the volume starts with the right owner. No object store is bundled because
+`minio/minio` and `minio/mc` are no longer pullable from Docker Hub. For S3 or
+an S3-compatible endpoint (AWS, R2, B2, your own MinIO) add
+`-f infra/docker/docker-compose.s3.yml`; it only needs env.
 
 **Configuration.** Compose reads `.env` from the compose file's own
 directory, i.e. `infra/docker/.env`, **not** the repo root. The names in it
 are host-side substitution variables and are not always the application
 setting they become — `PYCARET_S3_ACCESS_KEY` is mapped to both
 `MINIO_ROOT_USER` (for MinIO) and `PYCARET_STORAGE_ACCESS_KEY` (for the API)
-so the two cannot drift. Five have no default and Compose refuses to render
+so the two cannot drift. Three have no default and Compose refuses to render
 the file without them:
 
 | Variable | Why |
 |---|---|
 | `PYCARET_PG_PASSWORD` | Postgres superuser password and half the `DATABASE_URL` |
-| `PYCARET_S3_ACCESS_KEY` | MinIO root user + the API's S3 access key |
-| `PYCARET_S3_SECRET_KEY` | MinIO root password + the API's S3 secret (min. 8 chars) |
 | `PYCARET_JWT_SECRET` | Token signing key; the dev default is rejected under `PYCARET_ENVIRONMENT=prod` |
 | `PYCARET_SECRETS_KEY` | Fernet key for credentials at rest; **not** auto-generated in prod |
 
-Optional, with defaults: `PYCARET_DOMAIN` (`localhost`),
+Optional, with defaults: `PYCARET_SITE_DOMAIN`, `PYCARET_APP_DOMAIN` (falls back to `PYCARET_DOMAIN`, then `localhost`),
 `PYCARET_ACME_EMAIL`, `PYCARET_PG_USER`/`PYCARET_PG_DB` (`pycaret`),
-`PYCARET_S3_BUCKET` (`pycaret-artifacts`), `PYCARET_VERSION` (`local`, the
+`PYCARET_VERSION` (`local`, the
 image tag). Full commentary, including the generation command for each
 secret, is in `infra/docker/.env.example`.
 
-**TLS.** `caddy` terminates TLS and proxies to `web`. `PYCARET_DOMAIN` drives
-issuance: a public hostname takes the Let's Encrypt path (ports 80 and 443
+**TLS.** `caddy` terminates TLS and proxies the site host to `site` and the app
+host to `web`. The domains drive issuance: a public hostname takes the Let's Encrypt path (ports 80 and 443
 must be reachable and DNS must already resolve), `localhost` uses Caddy's
 internal CA. Certificates persist in the `caddy-data` volume — keep it, or
 every `up` re-issues and burns the Let's Encrypt rate limit.
@@ -87,7 +98,7 @@ every `up` re-issues and burns the Let's Encrypt rate limit.
 > **Verified how far.** The stack was run end to end on 2026-08-10 with
 > `PYCARET_DOMAIN=localhost` and Caddy's internal CA: migrations at head,
 > a run executed by the standalone `worker` through Redis, the artifact in
-> MinIO, the download streaming back byte-identical. **Let's Encrypt
+> the then-bundled MinIO, the download streaming back byte-identical. **Let's Encrypt
 > issuance has never been exercised** — the public-domain path is verified
 > by configuration review only. Full log:
 > `docs/superpowers/plans/2026-08-10-prod-compose-smoke-results.md`.
@@ -97,14 +108,31 @@ every `up` re-issues and burns the Let's Encrypt rate limit.
 has neither `psycopg`, `boto3` nor `redis` and cannot run any of the four
 backends this stack selects.
 
-**MinIO's console is not published.** Reach it over an SSH tunnel
-(`ssh -L 9001:localhost:9001 <host>`) or with `docker compose exec`.
+## Shared host
+
+To run behind a reverse proxy that already owns 80/443, leave the bundled
+Caddy out and join the proxy's external Docker network with
+`docker-compose.shared-host.yml`:
+
+```bash
+docker compose -f infra/docker/docker-compose.prod.yml \
+               -f infra/docker/docker-compose.shared-host.yml \
+               up --build -d postgres redis migrate api worker web site
+```
+
+`PYCARET_PROXY_NETWORK` (default `proxy`) names that network; it must already
+exist. The proxy targets `pycaret-site:8080` (apex) and `pycaret-web:8080`
+(app). `web` and `site` still publish no ports. Adjust
+`PYCARET_FORWARDED_FOR_HOPS` (default `2`: caddy + web nginx) to the number of
+proxies in front of the API in your chain, since the rate limiter trusts it.
 
 ## Helm
 
 `infra/helm/pycaret/` is a real chart — `Chart.yaml`, `values.yaml` and five
 templates (`api-deployment`, `web-deployment`, `worker-deployment`,
-`dependencies`, `ingress`, plus `_helpers.tpl`). It is **not a stub**, but it
+`site-deployment` (opt-in, `site.enabled`), `dependencies`, `ingress`, plus
+`_helpers.tpl`). Artifacts use S3 (`externalS3`); the bundled MinIO is off by
+default. It is **not a stub**, but it
 has never been installed against a cluster, linted in CI, or verified in any
 way. Treat it as a starting point, not a supported deployment path.
 

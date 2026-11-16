@@ -1,0 +1,51 @@
+{{- if .Values.site.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pycaret.site.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: site
+spec:
+  replicas: {{ .Values.site.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pycaret.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: site
+  template:
+    metadata:
+      labels:
+        {{- include "pycaret.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: site
+    spec:
+      containers:
+        - name: site
+          image: {{ include "pycaret.image" (dict "Values" .Values "image" .Values.site.image) }}
+          imagePullPolicy: {{ .Values.global.pullPolicy }}
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            {{- toYaml .Values.site.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pycaret.site.name" . }}
+  labels:
+    {{- include "pycaret.labels" . | nindent 4 }}
+    app.kubernetes.io/component: site
+spec:
+  type: {{ .Values.site.service.type }}
+  ports:
+    - port: {{ .Values.site.service.port }}
+      targetPort: http
+      name: http
+  selector:
+    {{- include "pycaret.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: site
+{{- end }}

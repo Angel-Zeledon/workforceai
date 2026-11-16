@@ -33,10 +33,11 @@ helm repo add pycaret https://charts.pycaret.org
 helm install pycaret pycaret/pycaret --version 0.1.0 \
   --set postgresql.enabled=true \
   --set redis.enabled=true \
-  --set minio.enabled=true
+  --set externalS3.endpoint=https://s3.amazonaws.com
 ```
 
-Dependencies on bitnami/postgresql + bitnami/redis + minio/minio charts so
-operators can bring their own or use bundled.
+The chart in `pycaret/` already exists (see `infra/README.md`). The bundled
+MinIO is disabled by default because `minio/minio` is no longer pullable from
+Docker Hub; use `externalS3`.
 
 See `docs/revamp/CONTROL_PLANE_SPEC.md § 18.4` for target.
