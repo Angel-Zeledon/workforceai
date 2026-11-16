@@ -2,14 +2,16 @@
  * /admin/audit — installation-wide audit log viewer, superuser only.
  *
  * A simple table with action / method / path / status / user / workspace
- * columns plus a filter bar (action + target_type + limit). Clicking a
- * row opens its scrubbed payload inline.
+ * columns plus a filter bar (action + target_type + limit). The
+ * disclosure button in each row's first cell (or a click anywhere on the
+ * row) opens its scrubbed payload inline.
  *
  * Workspace-admin-scoped view lives at
  * /workspaces/:wsId/audit and reuses the same table, filtered server-side.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -138,6 +140,7 @@ export function AuditLogViewer() {
 
       {rows.data && (
         <section className="card p-0 overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>
@@ -169,6 +172,7 @@ export function AuditLogViewer() {
               ))}
             </tbody>
           </table>
+          </div>
           <Pagination
             page={page}
             total={rows.data.length}
@@ -192,11 +196,13 @@ function RowCells({
   onToggle: () => void;
 }) {
   const { t } = useTranslation('admin');
+  const detailsId = useId();
+  const when = formatDateTime(row.created_at);
   const tone =
     row.status_code && row.status_code >= 500
-      ? 'text-danger-500'
+      ? 'text-danger-700 dark:text-danger-400'
       : row.status_code && row.status_code >= 400
-        ? 'text-warn-500'
+        ? 'text-warn-700 dark:text-warn-400'
         : 'text-ink-600 dark:text-ink-400';
   return (
     <>
@@ -204,8 +210,27 @@ function RowCells({
         className="border-t border-ink-200 hover:bg-ink-50 cursor-pointer dark:border-ink-800 dark:hover:bg-ink-800/40"
         onClick={onToggle}
       >
-        <td className="px-4 py-2 text-xs text-ink-500 font-mono whitespace-nowrap">
-          {formatDateTime(row.created_at)}
+        <td className="px-4 py-2 text-xs text-ink-500 dark:text-ink-400 font-mono whitespace-nowrap">
+          {/* The row click is a mouse shortcut; this button is the keyboard
+              and screen-reader control. */}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={expanded ? detailsId : undefined}
+            aria-label={t('auditLog.detailsAria', { action: row.action, when })}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+            className="inline-flex items-center gap-1 rounded text-left hover:text-ink-900 dark:hover:text-ink-50"
+          >
+            <ChevronRight
+              size={14}
+              aria-hidden
+              className={`shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
+            />
+            {when}
+          </button>
         </td>
         <td className="px-4 py-2 font-mono text-xs text-ink-900 dark:text-ink-50">{row.action}</td>
         <td className="px-4 py-2 font-mono text-xs text-ink-500">
@@ -225,7 +250,7 @@ function RowCells({
         </td>
       </tr>
       {expanded && (
-        <tr className="border-t border-ink-200 bg-white/80 dark:border-ink-800 dark:bg-ink-900/60">
+        <tr id={detailsId} className="border-t border-ink-200 bg-white/80 dark:border-ink-800 dark:bg-ink-900/60">
           <td colSpan={6} className="px-4 py-3">
             <div className="grid gap-3 md:grid-cols-2">
               <div>

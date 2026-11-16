@@ -171,6 +171,16 @@ class Settings(BaseSettings):
     # Anomaly score plots score at most this many rows (a fixed-seed sample
     # beyond it); results are cached per trial under artifact_dir/plot-cache.
     anomaly_plot_max_rows: int = Field(default=20_000, ge=100)
+    # Total size of that plot cache; the least recently written entries are
+    # evicted past it. Entries are also deleted with their trial.
+    plot_cache_max_bytes: int = Field(default=512 * 1024**2, ge=0)
+    # Upper bound on the uncompressed size of an admin restore archive
+    # (``POST /admin/restore``), checked before anything is wiped.
+    restore_max_bytes: int = Field(default=50 * 1024**3, ge=1)
+    # ``database.json`` is parsed in memory, so it has its own, smaller cap;
+    # the member count bounds the headers held while the archive is scanned.
+    restore_max_database_bytes: int = Field(default=1024**3, ge=1)
+    restore_max_members: int = Field(default=100_000, ge=1)
 
     # --- CORS ---
     # Vite dev server lives on :3020 (offset to keep clear of resumly's
@@ -261,10 +271,38 @@ class Settings(BaseSettings):
     # BigQuery ``maximum_bytes_billed`` for preview / snapshot query jobs (bytes).
     sql_bigquery_max_bytes_billed: int = 10 * 1024**3
 
+    # --- Outbound connections to user-chosen destinations (egress guard) ---
+    # Connectors (HTTP, SQL hosts) and the LLM base URL may only reach public
+    # addresses. Set true on a self-hosted install whose databases or LLM
+    # (e.g. Ollama) live on a private network or on this machine: private
+    # (RFC 1918, CGNAT, ULA) and loopback addresses are then allowed.
+    # Link-local and cloud-metadata addresses stay blocked either way.
+    allow_private_egress: bool = False
+    # Comma-separated hosts (``db.internal``), host suffixes
+    # (``*.corp.example``) and IPs / CIDRs (``10.1.2.0/24``) that are always
+    # allowed, whatever the address class.
+    egress_allowed_hosts: str = ""
+    # Verbs the HTTP connector may send (comma-separated). GET only by default.
+    http_connector_methods: str = "GET"
+    # BigQuery connections without a linked service-account key would run
+    # as this server's own Google identity (Application Default Credentials).
+    # Off by default; when on, ``bigquery_adc_projects`` (comma-separated,
+    # empty = any) limits the projects such connections may name.
+    bigquery_allow_adc: bool = False
+    bigquery_adc_projects: str = ""
+
     # --- Batch predictions ---
     # Upper bound on an uploaded CSV / Excel / Parquet file for
     # ``POST /deployments/{id}/batch`` (checked while streaming to disk).
     batch_max_upload_bytes: int = 64 * 1024 * 1024
+    # Rows and columns a batch input file may hold.
+    batch_max_rows: int = Field(default=1_000_000, ge=1)
+    batch_max_columns: int = Field(default=5_000, ge=1)
+    # Decompressed-size bound for compressed tabular files (Excel workbooks
+    # are zip archives; Parquet pages are compressed): data-source uploads
+    # and batch inputs are refused before parsing when they would expand
+    # past it, so a small upload cannot exhaust memory.
+    upload_max_decompressed_bytes: int = Field(default=1024**3, ge=1)
 
     # --- Phase 8: notebook runtime ---
     # ``local`` (default) — no container spawn; sessions show up as
@@ -303,6 +341,10 @@ class Settings(BaseSettings):
     rate_limit_reset_ip: int = Field(5, ge=0)
     rate_limit_reset_email: int = Field(3, ge=0)
     rate_limit_reset_window_seconds: int = Field(3600, ge=1)
+    # Paid LLM calls (consultations + test-connection), per user across all
+    # /llm routes (audit LL-3). 0 disables.
+    rate_limit_llm_user: int = Field(30, ge=0)
+    rate_limit_llm_window_seconds: int = Field(300, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing

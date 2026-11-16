@@ -12,9 +12,9 @@ import importlib.machinery
 import importlib.util
 import os
 import pickle
+import re
 import sys
 import types
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -32,8 +32,6 @@ real_model = pytest.mark.skipif(
 
 TEXTS = ["great product loved it", "terrible experience", "average quality", "great value"]
 
-_REAL_RESOLVE_REVISION = se.resolve_revision
-
 
 class _FakeModel:
     """Deterministic stand-in for ``SentenceTransformer``."""
@@ -47,11 +45,13 @@ class _FakeModel:
         device: str = "cpu",
         cache_folder: str | None = None,
         revision: str | None = None,
+        **kwargs,
     ):
         self.model_name = model_name
         self.device = device
         self.cache_folder = cache_folder
         self.revision = revision
+        self.kwargs = kwargs
         self.encode_calls: list[dict] = []
         _FakeModel.instances.append(self)
 
@@ -77,8 +77,15 @@ def fake_st(monkeypatch):
     mod.__spec__ = importlib.machinery.ModuleSpec("sentence_transformers", None)
     mod.SentenceTransformer = _FakeModel
     monkeypatch.setitem(sys.modules, "sentence_transformers", mod)
-    # Never reach the Hub from tests: pin to a fake commit instead.
-    monkeypatch.setattr(se, "resolve_revision", lambda name, rev: rev or "fakesha")
+    # Fit never asks the Hub; make any attempt fail loudly.
+    hub = types.ModuleType("huggingface_hub")
+
+    class _NoNetwork:
+        def __init__(self, *a, **kw):
+            raise AssertionError("the Hub was contacted")
+
+    hub.HfApi = _NoNetwork
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
     monkeypatch.delenv(se.ALLOWLIST_ENV_VAR, raising=False)
     _FakeModel.instances = []
     _FakeModel.width = 3
@@ -300,97 +307,126 @@ def test_build_and_fit_reject_model_outside_allowlist(fake_st, tmp_path):
 # ---------------------------------------------------------------- pinning
 
 
-def test_fit_pins_the_resolved_revision_and_transform_reuses_it(fake_st, tmp_path):
+_PIN = se.DEFAULT_PINNED_REVISIONS[se.DEFAULT_MODEL]
+
+
+def test_fit_pins_the_allowlist_revision_and_transform_reuses_it(fake_st, tmp_path):
     tr = get_step("sentence_embeddings").build({})
     tr.set_params(cache_folder=str(tmp_path))
     tr.fit(TEXTS)
-    assert tr.revision_ == "fakesha"
-    assert _FakeModel.instances[0].revision == "fakesha"
+    assert tr.revision_ == _PIN
+    assert _FakeModel.instances[0].revision == _PIN
     se.clear_model_cache()
     restored = pickle.loads(pickle.dumps(tr))
     restored.transform(TEXTS)
-    assert _FakeModel.instances[-1].revision == "fakesha"
+    assert _FakeModel.instances[-1].revision == _PIN
+
+
+_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
 def test_explicit_revision_is_passed_through(fake_st, tmp_path):
-    tr = get_step("sentence_embeddings").build({"revision": "v1.0"})
+    tr = get_step("sentence_embeddings").build({"revision": _SHA})
     tr.set_params(cache_folder=str(tmp_path))
     tr.fit(TEXTS)
-    assert tr.revision_ == "v1.0"
-    assert _FakeModel.instances[0].revision == "v1.0"
+    assert tr.revision_ == _SHA
+    assert _FakeModel.instances[0].revision == _SHA
 
 
-def test_resolve_revision_uses_hub_commit_and_falls_back_offline(monkeypatch, tmp_path):
-    hub = types.ModuleType("huggingface_hub")
-    calls = []
-
-    class _Api:
-        def model_info(self, name, revision=None, timeout=None):
-            calls.append((name, revision, timeout))
-            return types.SimpleNamespace(sha="abc123")
-
-    hub.HfApi = _Api
-    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
-    assert se.resolve_revision("org/model", None) == "abc123"
-    # The lookup is bounded: a black-holed network cannot stall fit.
-    assert calls == [("org/model", None, se.HUB_LOOKUP_TIMEOUT_S)]
-
-    class _Offline:
-        def model_info(self, name, revision=None, timeout=None):
-            raise OSError("offline")
-
-    hub.HfApi = _Offline
-    with pytest.warns(UserWarning, match="'main' is used as given"):
-        assert se.resolve_revision("org/model", "main") == "main"
-    with pytest.warns(UserWarning, match="OSError: offline.*not pinned to a commit"):
-        assert se.resolve_revision("org/model", None) is None
-    # A local path is never looked up on the Hub (and is not a failure).
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert se.resolve_revision(str(tmp_path), None) is None
+@pytest.mark.parametrize(
+    "revision",
+    ["refs/pr/1", "main", "v1.0", "0123456789abcdef", _SHA.upper(), _SHA + "0", " " + _SHA],
+)
+def test_validation_rejects_revisions_that_are_not_a_commit_sha(fake_st, revision):
+    """Branches, tags and ``refs/pr/*`` move or are written by third parties."""
+    steps = [
+        {
+            "id": "emb",
+            "type": "sentence_embeddings",
+            "columns": ["review"],
+            "params": {"revision": revision},
+        }
+    ]
+    with pytest.raises(StepValidationError, match="40-character commit sha"):
+        simulate_schema(steps, ["review"])
+    with pytest.raises(ValueError, match="40-character commit sha"):
+        get_step("sentence_embeddings").build({"revision": revision})
 
 
-def test_resolve_revision_works_without_the_timeout_keyword(monkeypatch):
-    hub = types.ModuleType("huggingface_hub")
-
-    class _OldApi:
-        def model_info(self, name, revision=None):
-            return types.SimpleNamespace(sha="old123")
-
-    hub.HfApi = _OldApi
-    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert se.resolve_revision("org/model", None) == "old123"
+@pytest.mark.parametrize("revision", [None, "", _SHA])
+def test_validation_accepts_an_empty_revision_or_a_commit_sha(fake_st, revision):
+    step = get_step("sentence_embeddings")
+    assert step.validate_params({"revision": revision}) is None
 
 
-def test_resolve_revision_warns_when_the_hub_gives_no_commit(monkeypatch):
-    hub = types.ModuleType("huggingface_hub")
-
-    class _NoSha:
-        def model_info(self, name, revision=None, timeout=None):
-            return types.SimpleNamespace(sha=None)
-
-    hub.HfApi = _NoSha
-    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
-    with pytest.warns(UserWarning, match="returned no commit"):
-        assert se.resolve_revision("org/model", None) is None
-
-
-def test_fit_surfaces_an_unpinned_model_as_a_warning(fake_st, tmp_path, monkeypatch):
-    hub = types.ModuleType("huggingface_hub")
-
-    class _Offline:
-        def model_info(self, name, revision=None, timeout=None):
-            raise OSError("offline")
-
-    hub.HfApi = _Offline
-    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
-    monkeypatch.setattr(se, "resolve_revision", _REAL_RESOLVE_REVISION)
-    tr = se.SentenceEmbeddingTransformer(cache_folder=str(tmp_path))
-    with pytest.warns(UserWarning, match="not pinned"):
+def test_fit_rejects_a_revision_that_is_not_a_commit_sha(fake_st, tmp_path):
+    """The transformer itself refuses a moving ref, not only the step card."""
+    tr = se.SentenceEmbeddingTransformer(revision="refs/pr/7", cache_folder=str(tmp_path))
+    with pytest.raises(ValueError, match="40-character commit sha"):
         tr.fit(TEXTS)
+    assert _FakeModel.instances == []
+
+
+def test_models_load_safetensors_weights_only(fake_st, tmp_path, monkeypatch):
+    monkeypatch.delenv(se.ALLOW_PICKLE_WEIGHTS_ENV_VAR, raising=False)
+    se.load_sentence_model(cache_folder=tmp_path)
+    assert _FakeModel.instances[0].kwargs["model_kwargs"] == {"use_safetensors": True}
+    assert _FakeModel.instances[0].kwargs.get("trust_remote_code", False) is False
+
+
+def test_operator_can_allow_pickle_weights(fake_st, tmp_path, monkeypatch):
+    monkeypatch.setenv(se.ALLOW_PICKLE_WEIGHTS_ENV_VAR, "1")
+    se.load_sentence_model(cache_folder=tmp_path)
+    assert "model_kwargs" not in _FakeModel.instances[0].kwargs
+
+
+def test_default_models_are_pinned_to_commit_shas():
+    for model in se.DEFAULT_ALLOWED_MODELS:
+        assert re.fullmatch(r"[0-9a-f]{40}", se.DEFAULT_PINNED_REVISIONS[model])
+
+
+def test_empty_revision_means_the_allowlist_pin_not_a_branch(fake_st, tmp_path, monkeypatch):
+    """Empty is deterministic: the pinned commit, with no Hub lookup."""
+    model = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    assert se.effective_revision(model, None) == se.DEFAULT_PINNED_REVISIONS[model]
+    assert se.effective_revision(model, "") == se.DEFAULT_PINNED_REVISIONS[model]
+    tr = se.SentenceEmbeddingTransformer(model_name=model, cache_folder=str(tmp_path))
+    tr.fit(TEXTS)
+    assert tr.revision_ == se.DEFAULT_PINNED_REVISIONS[model]
+    assert _FakeModel.instances[0].revision == se.DEFAULT_PINNED_REVISIONS[model]
+
+
+def test_operator_allowlist_entries_carry_their_pin(fake_st, monkeypatch):
+    monkeypatch.setenv(se.ALLOWLIST_ENV_VAR, f"org/pinned@{_SHA}, org/unpinned, {se.DEFAULT_MODEL}")
+    assert se.allowed_models() == ("org/pinned", "org/unpinned", se.DEFAULT_MODEL)
+    assert se.effective_revision("org/pinned", None) == _SHA
+    # A default model listed without a pin keeps its built-in pin.
+    assert se.effective_revision(se.DEFAULT_MODEL, None) == _PIN
+    step = get_step("sentence_embeddings")
+    assert step.validate_params({"model_name": "org/pinned"}) is None
+    error = step.validate_params({"model_name": "org/unpinned"})
+    assert "no pinned revision" in error and "commit sha" in error
+    assert step.validate_params({"model_name": "org/unpinned", "revision": _SHA}) is None
+
+
+def test_wildcard_allowlist_needs_a_sha_for_hub_models_but_not_local_paths(
+    fake_st, monkeypatch, tmp_path
+):
+    monkeypatch.setenv(se.ALLOWLIST_ENV_VAR, "*")
+    step = get_step("sentence_embeddings")
+    assert "no pinned revision" in step.validate_params({"model_name": "org/any"})
+    assert step.validate_params({"model_name": "org/any", "revision": _SHA}) is None
+    assert step.validate_params({"model_name": str(tmp_path)}) is None
+    tr = se.SentenceEmbeddingTransformer(model_name=str(tmp_path), cache_folder=str(tmp_path))
+    tr.fit(TEXTS)
     assert tr.revision_ is None
+
+
+@pytest.mark.parametrize("revision", ["main", "master", "v2.0", "dev"])
+def test_branch_or_tag_names_get_a_message_asking_for_a_commit_sha(fake_st, revision):
+    error = get_step("sentence_embeddings").validate_params({"revision": revision})
+    assert "branch or tag" in error
+    assert "40-character commit sha" in error
 
 
 def test_transform_rejects_a_width_change_since_fit(fake_st, tmp_path):
@@ -492,7 +528,7 @@ def test_real_default_model_embeds_on_cpu(tmp_path, monkeypatch):  # pragma: no 
     out = tr.fit(TEXTS).transform(TEXTS)
     assert out.shape == (4, 384)
     assert np.allclose(np.linalg.norm(out, axis=1), 1.0, atol=1e-4)
-    assert tr.revision_  # a Hub commit sha was pinned
+    assert tr.revision_ == se.DEFAULT_PINNED_REVISIONS[se.DEFAULT_MODEL]
     se.clear_model_cache()
 
 

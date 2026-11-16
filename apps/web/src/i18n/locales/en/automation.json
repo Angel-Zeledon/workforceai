@@ -132,7 +132,8 @@
     "commentPlaceholder": "Comment (optional)…",
     "approve": "Approve",
     "reject": "Reject",
-    "execute": "Execute action"
+    "execute": "Execute action",
+    "commentAria": "Review comment"
   },
   "lineage": {
     "title": "Lineage",

@@ -117,11 +117,11 @@ export function BackupRestoreCard() {
         </label>
       </div>
       {message && (
-        <p className="mt-3 text-sm text-success-600 dark:text-success-500">
+        <p className="mt-3 text-sm text-success-700 dark:text-success-400">
           {message}
         </p>
       )}
-      {error && <p className="mt-3 text-sm text-danger-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-danger-700 dark:text-danger-400">{error}</p>}
     </section>
   );
 }

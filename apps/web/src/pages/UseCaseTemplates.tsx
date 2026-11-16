@@ -176,7 +176,7 @@ function TemplateCard({
         </div>
       </dl>
       <div className="mt-4 flex items-center justify-between gap-2 pt-1">
-        <span className="text-xs text-ink-400">{t('useCases.version', { version: tpl.version })}</span>
+        <span className="text-xs text-ink-500 dark:text-ink-400">{t('useCases.version', { version: tpl.version })}</span>
         <Button variant="primary" icon={Boxes} disabled={disabled} onClick={onUse}>
           {busy ? t('useCases.submitting') : t('useCases.submit')}
         </Button>

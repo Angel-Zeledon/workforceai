@@ -95,7 +95,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((o) => !o)}
-          className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50"
+          className="text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
         >
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
@@ -114,7 +114,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
           type="button"
           aria-label={t('algorithms.card.removeAria', { name })}
           onClick={onRemove}
-          className="text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
+          className="text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50"
         >
           <X className="h-4 w-4" />
         </button>
@@ -128,7 +128,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
         <>
         {(manual ? (
           <div id={bodyId} className="border-t border-[#f1f1f3] px-3.5 pb-3 pt-1.5 dark:border-ink-800">
-            {card.isLoading && <p className="py-2 text-[13px] text-ink-500">{t('algorithms.card.loadingParams')}</p>}
+            {card.isLoading && <p className="py-2 text-[13px] text-ink-500 dark:text-ink-400">{t('algorithms.card.loadingParams')}</p>}
             {card.error && (
               <p className="py-2 text-[13px] text-danger-600 dark:text-danger-500">{t('algorithms.card.loadParamsError')}</p>
             )}
@@ -161,7 +161,7 @@ export function AlgorithmCard({ task, entry, name, onChange, onRemove, error }: 
             )}
           </div>
         ) : (
-          <div id={bodyId} className="flex items-center gap-2 border-t border-[#f1f1f3] px-3.5 py-[11px] text-[13px] text-ink-500 dark:border-ink-800">
+          <div id={bodyId} className="flex items-center gap-2 border-t border-[#f1f1f3] px-3.5 py-[11px] text-[13px] text-ink-500 dark:text-ink-400 dark:border-ink-800">
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
             {t('algorithms.card.usesDefaults')}
           </div>

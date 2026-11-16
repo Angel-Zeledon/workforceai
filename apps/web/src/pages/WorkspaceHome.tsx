@@ -254,7 +254,7 @@ export function WorkspaceHome() {
                   to={s.to}
                   className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-ink-50 dark:hover:bg-ink-800/40 transition-colors group"
                 >
-                  <span className="shrink-0 text-ink-400 group-hover:text-ink-700 dark:group-hover:text-ink-200 transition-colors">
+                  <span className="shrink-0 text-ink-500 dark:text-ink-400 group-hover:text-ink-700 dark:group-hover:text-ink-200 transition-colors">
                     {s.icon}
                   </span>
                   <span className="flex-1 min-w-0">

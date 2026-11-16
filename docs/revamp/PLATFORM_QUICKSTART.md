@@ -169,3 +169,15 @@ uv run --package pycaret-server pycaret-server migrate --revision head
 - [`docs/revamp/ARCHITECTURE.md`](ARCHITECTURE.md) — system architecture.
 - [`docs/revamp/ROADMAP.md`](ROADMAP.md) — MVP 1–4 / V2 / V3 phase breakdown.
 - [`docs/revamp/DECISIONS.md`](DECISIONS.md) — ADR log.
+
+---
+
+## Update 2026-11-13 — dev install command (Studio v2)
+
+The `uv sync --all-packages --all-extras` command in Option A and in the Troubleshooting table is out of date. Since Studio v2, plain `--all-extras` also installs the optional deep-learning (`deep`, `deep-torch`, `deep-keras`) and `text` extras, which download CPU torch, TensorFlow and sentence-transformers (1-2 GB). The current dev and CI install leaves them out:
+
+```bash
+uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text
+```
+
+Add `--extra deep-torch`, `--extra deep-keras` or `--extra text` only to work on those features. The sections above are kept as written because this file is append-only. For what Studio v2 added, see [`STUDIO_V2.md`](STUDIO_V2.md).

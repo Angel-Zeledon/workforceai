@@ -76,7 +76,7 @@ describe('<DriftAnalysisModal>', () => {
     );
     const verdict = await screen.findByText(/RETRAIN NOW/);
     expect(verdict).toBeInTheDocument();
-    expect(verdict).toHaveClass('text-danger-500');
+    expect(verdict).toHaveClass('text-danger-700');
     expect(screen.getByText('concentrated_drift')).toBeInTheDocument();
     // Feature rows rendered, sorted by score desc — 'amount' (0.42) first.
     const rows = screen.getAllByRole('row');
@@ -111,6 +111,6 @@ describe('<DriftAnalysisModal>', () => {
 
     render(wrap(<DriftAnalysisModal report={REPORT} open onClose={() => {}} />));
     const verdict = await screen.findByText(/NO ACTION/);
-    expect(verdict).toHaveClass('text-success-500');
+    expect(verdict).toHaveClass('text-success-700');
   });
 });

@@ -150,7 +150,7 @@ export function ForecastSettings({
             disabled={disabled}
             onCommit={(n) => onChange({ ...f, fh: n })}
           />
-          <span className="text-ink-500">{t('forecast.periods')}</span>
+          <span className="text-ink-500 dark:text-ink-400">{t('forecast.periods')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <label htmlFor={foldId} className="font-medium text-ink-700 dark:text-ink-200">

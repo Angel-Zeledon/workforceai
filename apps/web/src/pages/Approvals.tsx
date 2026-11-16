@@ -229,7 +229,7 @@ function ApprovalDetail({
         <p className="text-xs text-ink-500 mb-1">{t('approvals.signaturesTitle')}</p>
         <div className="space-y-1">
           {sigs.length === 0 && (
-            <p className="text-sm text-ink-400">{t('approvals.noSignatures')}</p>
+            <p className="text-sm text-ink-500 dark:text-ink-400">{t('approvals.noSignatures')}</p>
           )}
           {sigs.map((s, i) => (
             <div
@@ -260,6 +260,7 @@ function ApprovalDetail({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder={t('approvals.commentPlaceholder')}
+            aria-label={t('approvals.commentAria')}
             className="input w-full"
             rows={2}
           />

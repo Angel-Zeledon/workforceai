@@ -55,6 +55,47 @@ class ConsultationContext:
     postprocess: Callable[[LLMAdvice], LLMAdvice] | None = None
 
 
+def _egress_error(exc: BaseException) -> BaseException | None:
+    from pycaret_server.security.egress import EgressBlockedError
+
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        if isinstance(cur, EgressBlockedError):
+            return cur
+        seen.add(id(cur))
+        cur = cur.__cause__ or cur.__context__
+    return None
+
+
+def safe_provider_error(exc: BaseException) -> str:
+    """A client-safe description of a provider failure (LL-2).
+
+    SDK exceptions carry the upstream response body, which for a custom
+    ``base_url`` may be any internal service's reply. Clients (and the
+    stored consultation row) get the status class only; the full exception
+    goes to the server log.
+    """
+    blocked = _egress_error(exc)
+    if blocked is not None:
+        return str(blocked)
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        if status_code in (401, 403):
+            return f"The LLM provider rejected the API key (HTTP {status_code})."
+        if status_code == 404:
+            return "The LLM provider did not find the model or endpoint (HTTP 404)."
+        if status_code == 429:
+            return "The LLM provider is rate limiting this key (HTTP 429). Try again later."
+        return f"The LLM provider returned an error (HTTP {status_code})."
+    name = type(exc).__name__
+    if "Timeout" in name:
+        return "The LLM provider did not respond in time."
+    if "Connect" in name or "Connection" in name:
+        return "Could not reach the LLM provider. Check the base URL."
+    return f"The LLM call failed ({name}). See the server log for details."
+
+
 class NoLLMConfigured(RuntimeError):
     """Raised when a workspace has no enabled LLM provider."""
 
@@ -134,7 +175,7 @@ class LLMRouter:
                 output_schema=ctx.output_schema,
             )
         except Exception as exc:  # noqa: BLE001
-            error = f"{type(exc).__name__}: {exc}"
+            error = safe_provider_error(exc)
             _log.exception("LLM consultation failed")
         latency_ms = (time.perf_counter() - started_at) * 1000
 
@@ -210,7 +251,8 @@ class LLMRouter:
             return True, None, latency
         except Exception as exc:  # noqa: BLE001
             latency = (time.perf_counter() - started) * 1000
-            return False, f"{type(exc).__name__}: {exc}", latency
+            _log.warning("LLM test connection failed", exc_info=True)
+            return False, safe_provider_error(exc), latency
 
 
 # --------------------------------------------------------------- singleton

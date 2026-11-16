@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { DatasetExploreModal } from './DatasetExploreModal';
@@ -86,6 +87,32 @@ describe('<DatasetExploreModal> fraction units', () => {
     renderModal();
     await waitFor(() => expect(screen.getAllByText('dense_col').length).toBeGreaterThan(0));
     expect(screen.queryAllByText('sparse')).toHaveLength(0);
+  });
+});
+
+describe('<DatasetExploreModal> accessibility', () => {
+  it('labels the column filter and makes column warnings keyboard buttons', async () => {
+    const p = profile();
+    p.warnings = [
+      { kind: 'high_missing', severity: 'warn', column: 'sparse_col', message: 'Mostly empty column.' },
+    ] as never;
+    profileMock.mockResolvedValue(p);
+    renderModal();
+    expect(await screen.findByRole('textbox', { name: /Filter columns/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Overview/ }));
+    const warning = await screen.findByRole('button', { name: /Mostly empty column\./ });
+    warning.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: /^Columns/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('gives the correlation heatmap a text alternative', async () => {
+    const p = profile();
+    p.correlations = { columns: ['sparse_col', 'dense_col'], matrix: [[1, 0.5], [0.5, 1]] } as never;
+    profileMock.mockResolvedValue(p);
+    renderModal();
+    await userEvent.click(await screen.findByRole('button', { name: /^Correlations/ }));
+    expect(await screen.findByRole('img', { name: /Correlation heatmap of 2 columns/ })).toBeInTheDocument();
   });
 });
 

@@ -158,12 +158,12 @@ function CommentItem({
             <time
               dateTime={c.created_at}
               title={formatDateTime(c.created_at)}
-              className="text-xs text-ink-400"
+              className="text-xs text-ink-500 dark:text-ink-400"
             >
               {when(t, c.created_at)}
             </time>
             {c.edited_at && (
-              <span className="text-xs text-ink-400" title={formatDateTime(c.edited_at)}>
+              <span className="text-xs text-ink-500 dark:text-ink-400" title={formatDateTime(c.edited_at)}>
                 {t('comments.edited')}
               </span>
             )}
@@ -178,7 +178,7 @@ function CommentItem({
                       setConfirming(false);
                       setEditing(true);
                     }}
-                    className="rounded-md p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
+                    className="rounded-md p-1 text-ink-500 dark:text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -189,7 +189,7 @@ function CommentItem({
                     aria-label={t('comments.deleteAria')}
                     title={t('actions.delete', { ns: 'common' })}
                     onClick={() => setConfirming(true)}
-                    className="rounded-md p-1 text-ink-400 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/15"
+                    className="rounded-md p-1 text-ink-500 dark:text-ink-400 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/15"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -224,7 +224,7 @@ function CommentItem({
           {confirming && (
             <div
               role="alert"
-              className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-2.5 py-1.5 text-xs text-danger-600 dark:bg-danger-500/15 dark:text-danger-500"
+              className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-danger-50 px-2.5 py-1.5 text-xs text-danger-700 dark:bg-danger-500/15 dark:text-danger-500"
             >
               <span>{t('comments.deleteConfirm')}</span>
               <span className="ml-auto flex gap-1.5">
@@ -390,7 +390,7 @@ function Composer({
                 }`}
               >
                 <span className="truncate font-medium">{m.display_name || m.email}</span>
-                <span className="ml-auto truncate font-mono text-[11px] text-ink-400">
+                <span className="ml-auto truncate font-mono text-[11px] text-ink-500 dark:text-ink-400">
                   @{m.handle}
                 </span>
               </li>
@@ -400,7 +400,7 @@ function Composer({
       </div>
       {error && <p className="error">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="mr-auto hidden text-[11px] text-ink-400 sm:inline">
+        <span className="mr-auto hidden text-[11px] text-ink-500 dark:text-ink-400 sm:inline">
           {t('comments.sendHint')}
         </span>
         {onCancel && (

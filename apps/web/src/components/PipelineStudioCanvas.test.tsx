@@ -70,7 +70,7 @@ describe('<PipelineStudioCanvas>', () => {
     render(<PipelineStudioCanvas {...baseProps()} />);
     expect(screen.getByText('iris.csv')).toBeInTheDocument();
     expect(screen.getByText('150 rows · 5 cols')).toBeInTheDocument();
-    const names = screen.getAllByRole('button', { pressed: false }).map((el) => el.getAttribute('aria-label'));
+    const names = screen.getAllByRole('button', { pressed: false }).map((el) => el.textContent);
     expect(names).toContain('Standard scaler');
     expect(names).toContain('One-hot encoding');
     expect(screen.getByText('Logistic Regression')).toBeInTheDocument();

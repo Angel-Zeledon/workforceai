@@ -15,6 +15,14 @@
     "browseTables": "Explorar tablas",
     "browseHint": "Explora las tablas y regístralas como fuente de datos",
     "testFirstHint": "Prueba la conexión primero",
+    "testError": {
+      "auth_failed": "Falló la autenticación. Revisa el nombre de usuario y la contraseña o clave.",
+      "host_unreachable": "No se pudo llegar al servidor de base de datos. Revisa el host y el puerto, y que este servidor tenga permitido conectarse a él.",
+      "timeout": "Se agotó el tiempo de conexión. Revisa el host y el puerto, y cualquier firewall entre este servidor y la base de datos.",
+      "database_not_found": "No se encontró la base de datos. Revisa el nombre de la base de datos.",
+      "permission_denied": "La sesión se inició, pero este usuario no tiene permiso para usar la base de datos.",
+      "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles."
+    },
     "browse": {
       "title": "Explorar tablas · {{name}}",
       "listing": "Listando tablas…",
@@ -130,6 +138,7 @@
     "keyHidden": "Clave de API oculta: usa <strong>Rotar clave</strong> arriba para reemplazarla.",
     "baseUrlLabel": "URL base (opcional)",
     "baseUrlPlaceholder": "https://api.openai.com/v1   (Azure / Ollama / proxies)",
+    "baseUrlHint": "Cambiar la URL base exige volver a introducir la clave de API (usa <strong>Rotar clave</strong>). Solo funcionan direcciones públicas con https, salvo que el operador del servidor active <code>PYCARET_ALLOW_PRIVATE_EGRESS</code> (por ejemplo, para un Ollama local).",
     "enabled": "Activado",
     "saveChanges": "Guardar cambios",
     "providers": {
@@ -211,7 +220,12 @@
       "membersUnlimited": "Miembros ilimitados",
       "gpu": "Entrenamiento con GPU",
       "cpuOnly": "Solo entrenamiento con CPU"
-    }
+    },
+    "nearLimit": "Cerca del lÃ­mite",
+    "atLimit": "LÃ­mite alcanzado",
+    "meterValue": "{{current}} de {{max}}",
+    "meterValueNear": "{{current}} de {{max}}, cerca del lÃ­mite",
+    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado"
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"

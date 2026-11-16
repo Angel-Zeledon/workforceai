@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import logging
 import tempfile
 import threading
 import uuid
@@ -41,21 +42,36 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
+from pycaret_server.config import get_settings
+from pycaret_server.datasources.redaction import redact_config
+from pycaret_server.datasources.tabular_limits import (
+    DecompressedTooLarge,
+    check_decompressed,
+    parquet_info,
+    sniff_excel_suffix,
+    zip_uncompressed_size,
+)
 from pycaret_server.datasources.uploads import (
+    UPLOAD_KINDS,
     delete_upload,
     read_upload_bytes,
+    strip_server_only_keys,
+    upload_is_shared,
     upload_key,
     upload_stamp,
+    upload_uri,
 )
 from pycaret_server.db import DataSource, Workspace, get_db
 
 router = APIRouter(tags=["data-sources"])
+_log = logging.getLogger(__name__)
 
 # Hard guardrails. Tests deliberately push small files; production ops can bump
 # these via config later. We keep the value in Python so schema changes don't
@@ -64,7 +80,7 @@ router = APIRouter(tags=["data-sources"])
 # same knob.
 _MAX_UPLOAD_BYTES = 64 * 1024 * 1024  # 64 MB
 # Kinds created through ``/upload`` routes, never via the JSON register route.
-_UPLOAD_KINDS = {"csv_upload", "excel_upload", "parquet_upload"}
+_UPLOAD_KINDS = set(UPLOAD_KINDS)
 
 
 def _registrable_kinds() -> set[str]:
@@ -106,7 +122,8 @@ def _serialise(ds: DataSource) -> dict:
         "name": ds.name,
         "kind": ds.kind,
         "description": ds.description,
-        "config": dict(ds.config or {}),
+        # Static auth headers / inline credentials are masked (audit DC-6).
+        "config": redact_config(ds.config),
         "created_at": ds.created_at,
         "created_by": ds.created_by,
     }
@@ -153,6 +170,34 @@ def _staging_dir() -> Iterator[Path]:
         import shutil
 
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _csv_summary(path: Path) -> tuple[list[str], int]:
+    """Column names and data-row count of a staged CSV."""
+    sample = pd.read_csv(path, nrows=5)
+    with path.open(encoding="utf-8") as fh:
+        rows = sum(1 for _ in fh) - 1
+    return [str(c) for c in sample.columns], max(0, rows)
+
+
+def _excel_summary(path: Path, sheet_name: str | None, cap: int) -> tuple[list[str], list[str]]:
+    """Sheet names and the chosen sheet's columns of a staged workbook.
+
+    The zip directory is checked against ``cap`` first, so a workbook that
+    would expand past it is refused before openpyxl inflates anything.
+    """
+    check_decompressed(zip_uncompressed_size(path), cap)
+    with pd.ExcelFile(path) as xls:
+        sheet_names = [str(s) for s in xls.sheet_names]
+        sample = pd.read_excel(xls, sheet_name=sheet_name if sheet_name else 0, nrows=5)
+    return sheet_names, [str(c) for c in sample.columns]
+
+
+def _parquet_summary(path: Path, cap: int) -> tuple[list[str], int]:
+    """Columns and row count of a staged Parquet file, from its footer only."""
+    info = parquet_info(path)
+    check_decompressed(info.uncompressed_bytes, cap)
+    return info.columns, info.rows
 
 
 def _store_upload(key: str, staged: Path) -> str:
@@ -249,10 +294,9 @@ async def upload_csv(
         check_dataset_upload(db, workspace_id, total)
 
         # Sample the file with pandas so the UI has column metadata immediately.
+        # Parsing is blocking work: run it off the event loop.
         try:
-            sample = pd.read_csv(target, nrows=5)
-            columns = [str(c) for c in sample.columns]
-            rows_est = sum(1 for _ in open(target, encoding="utf-8")) - 1
+            columns, rows_est = await run_in_threadpool(_csv_summary, target)
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
 
@@ -311,19 +355,28 @@ async def upload_excel(
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
 
-    suffix = Path(file.filename or "").suffix.lower() or ".xlsx"
     file_id = str(uuid.uuid4())
     with _staging_dir() as staging:
-        target = staging / f"{file_id}{suffix}"
-        sha256_hex, total = await _stream_upload_to_disk(file, target)
+        received = staging / f"{file_id}.upload"
+        sha256_hex, total = await _stream_upload_to_disk(file, received)
         check_dataset_upload(db, workspace_id, total)
 
+        # The stored extension comes from the content (zip -> .xlsx, OLE2 ->
+        # .xls), never from the client's file name.
+        with received.open("rb") as fh:
+            suffix = sniff_excel_suffix(fh.read(8))
+        if suffix is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "could not parse Excel file: it is not an .xlsx or .xls workbook",
+            )
+        target = received.rename(staging / f"{file_id}{suffix}")
+
+        cap = get_settings().upload_max_decompressed_bytes
         try:
-            with pd.ExcelFile(target) as xls:
-                sheet_names = [str(s) for s in xls.sheet_names]
-                chosen = sheet_name if sheet_name else 0
-                sample = pd.read_excel(xls, sheet_name=chosen, nrows=5)
-            columns = [str(c) for c in sample.columns]
+            sheet_names, columns = await run_in_threadpool(_excel_summary, target, sheet_name, cap)
+        except DecompressedTooLarge as exc:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
@@ -384,10 +437,13 @@ async def upload_parquet(
         sha256_hex, total = await _stream_upload_to_disk(file, target)
         check_dataset_upload(db, workspace_id, total)
 
+        # Only the footer is read (columns, row count, sizes): no page is
+        # decompressed here, and the parse runs off the event loop.
+        cap = get_settings().upload_max_decompressed_bytes
         try:
-            sample = pd.read_parquet(target)
-            columns = [str(c) for c in sample.columns]
-            rows_est = len(sample)
+            columns, rows_est = await run_in_threadpool(_parquet_summary, target, cap)
+        except DecompressedTooLarge as exc:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
@@ -469,7 +525,12 @@ def register_connector(
         name=str(name),
         kind=str(kind),
         description=payload.get("description"),
-        config=dict(payload.get("config") or {}),
+        # Location keys, ``connection_id`` and the sample flag are server-only:
+        # a caller-chosen ``path`` was read as an upload (DC-1) and a
+        # caller-chosen ``connection_id`` borrowed that connection's secret (DC-2).
+        config=strip_server_only_keys(
+            payload.get("config") if isinstance(payload.get("config"), dict) else None
+        ),
         created_by=user.id,
     )
     db.add(ds)
@@ -581,7 +642,12 @@ def dataset_profile(
 
             df = pd.read_csv(io.BytesIO(read_upload_bytes(cfg)))
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
+            # The detail can carry paths or bucket names (DC-7): log it only.
+            _log.warning("profile of data source %s could not read CSV: %s", data_source_id, exc)
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "could not read the uploaded CSV; check the file or upload it again",
+            ) from exc
 
         payload = _compute_dataset_profile(df, sample_rows=sample_rows, name=ds.name, target=target)
         with _PROFILE_CACHE_LOCK:
@@ -591,7 +657,7 @@ def dataset_profile(
     # Driver-backed source (postgres, http, …) — go through the
     # registered DatasourceDriver.read_full so the EDA dashboard
     # works for every connection type without per-kind branching.
-    from pycaret_server.api.connections import resolve_datasource_secret, safe_driver_error
+    from pycaret_server.api.connections import resolve_datasource_read, safe_driver_error
     from pycaret_server.datasources import get_driver
     from pycaret_server.datasources.base import DatasourceDriverError
     from pycaret_server.datasources.sql_guard import QueryRejectedError, RowCapExceededError
@@ -608,11 +674,9 @@ def dataset_profile(
             status.HTTP_400_BAD_REQUEST,
             f"no driver registered for data source kind {ds.kind!r}",
         ) from exc
+    read_config, secret_value = resolve_datasource_read(db, ds)
     try:
-        df = driver.read_full(
-            config=dict(cfg),
-            secret_value=resolve_datasource_secret(db, ds),
-        )
+        df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except DatasourceDriverError as exc:
@@ -974,7 +1038,11 @@ def delete_data_source(
     # sample-derived row (it points at the shared, bundled CSV) from taking
     # the whole deployment's copy of the dataset with it. The row below goes
     # either way: removing a sample from your workspace must always work.
-    if ds.kind in ("csv_upload", "excel_upload", "parquet_upload"):
+    # An object another row still names is kept: two rows can only share an
+    # upload when one was forged before the location checks (DC-5).
+    if ds.kind in _UPLOAD_KINDS and not upload_is_shared(
+        db, upload_uri(ds.config), exclude_data_source_ids=[ds.id]
+    ):
         delete_upload(ds.config)
 
     invalidate_profile_cache(data_source_id)

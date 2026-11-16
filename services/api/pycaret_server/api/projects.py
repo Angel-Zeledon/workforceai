@@ -120,5 +120,9 @@ def delete_project(
     if p is None or p.workspace_id != workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
     require_project_role(db, user, p, "owner")
+    from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
+
+    trial_ids = trial_ids_for(db, project_ids=[p.id])
     db.delete(p)
     db.commit()
+    purge_trial_plot_caches(trial_ids)

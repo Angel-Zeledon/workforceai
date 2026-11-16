@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pycaret_server.llm.prompt_safety import UNTRUSTED_INPUT_RULE
 from pycaret_server.llm.schemas import LLMAdvice
 
 SYSTEM = (
@@ -54,7 +55,7 @@ SYSTEM = (
     "suggested_config_json can carry retraining hints "
     "(e.g. `{'retrain_window_days': 30, 'refresh_baseline': true}`). "
     "Be concrete. Name specific features when they dominate.\n"
-)
+) + UNTRUSTED_INPUT_RULE
 
 OUTPUT_SCHEMA: dict = {
     "type": "object",

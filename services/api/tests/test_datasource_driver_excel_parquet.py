@@ -32,6 +32,20 @@ def _local_object_store(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+def _upload_dir(tmp_path):
+    """Uploads are only read from ``artifact_dir/data-sources/`` (audit DC-1)."""
+    d = tmp_path / "artifacts" / "data-sources"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _upload_dir(tmp_path):
+    """Uploads are only read from ``artifact_dir/data-sources/`` (audit DC-1)."""
+    d = tmp_path / "artifacts" / "data-sources"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def _sample_df() -> pd.DataFrame:
     return pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", None]})
 
@@ -40,7 +54,7 @@ class TestExcelUploadDriver:
     def test_read_full_and_introspect_default_sheet(self, tmp_path):
         from pycaret_server.datasources.excel_driver import ExcelUploadDriver
 
-        path = tmp_path / "book.xlsx"
+        path = _upload_dir(tmp_path) / "book.xlsx"
         with pd.ExcelWriter(path) as writer:
             _sample_df().to_excel(writer, sheet_name="Sheet1", index=False)
             pd.DataFrame({"c": [9, 8]}).to_excel(writer, sheet_name="Sheet2", index=False)
@@ -66,7 +80,7 @@ class TestExcelUploadDriver:
     def test_read_full_honours_sheet_name(self, tmp_path):
         from pycaret_server.datasources.excel_driver import ExcelUploadDriver
 
-        path = tmp_path / "book2.xlsx"
+        path = _upload_dir(tmp_path) / "book2.xlsx"
         with pd.ExcelWriter(path) as writer:
             _sample_df().to_excel(writer, sheet_name="Sheet1", index=False)
             pd.DataFrame({"c": [9, 8]}).to_excel(writer, sheet_name="Sheet2", index=False)
@@ -88,7 +102,7 @@ class TestParquetUploadDriver:
     def test_read_full_and_introspect(self, tmp_path):
         from pycaret_server.datasources.parquet_driver import ParquetUploadDriver
 
-        path = tmp_path / "data.parquet"
+        path = _upload_dir(tmp_path) / "data.parquet"
         _sample_df().to_parquet(path)
 
         driver = ParquetUploadDriver()

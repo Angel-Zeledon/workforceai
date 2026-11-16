@@ -62,7 +62,7 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
   if (!trialId) {
     return (
       <Card header={<span>{t('anomalyScore.title')}</span>}>
-        <p className="text-sm text-ink-500">{t('anomalyScore.empty')}</p>
+        <p className="text-sm text-ink-500 dark:text-ink-400">{t('anomalyScore.empty')}</p>
       </Card>
     );
   }
@@ -93,9 +93,10 @@ export function AnomalyScoreCard({ runId, trials, nameOf }: AnomalyScoreCardProp
         onRetry={() => void plot.refetch()}
         height={300}
         hideToolbar
+        ariaLabel={t('anomalyScore.title')}
       />
       {rowsScored != null && rowsTotal != null && rowsScored < rowsTotal && (
-        <p className="mt-2 text-[12px] text-ink-500">
+        <p className="mt-2 text-[12px] text-ink-500 dark:text-ink-400">
           {t('anomalyScore.sampled', {
             scored: formatInteger(rowsScored),
             total: formatInteger(rowsTotal),

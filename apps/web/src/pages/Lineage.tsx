@@ -288,6 +288,7 @@ export function Lineage() {
             {t('lineage.edgesTitle', { total: formatInteger(graph.data.edges.length) })}
           </h2>
           <div className="card overflow-hidden p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -323,6 +324,7 @@ export function Lineage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           <Pagination
             page={edgesPage}

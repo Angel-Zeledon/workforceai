@@ -340,7 +340,7 @@ def _seed_files(tmp_path):
     from pycaret_server.config import get_settings
 
     root = get_settings().artifact_dir
-    upload = root / "data-sources" / "u1.csv"
+    upload = root / "data-sources" / "6f1c2e3d-4b5a-4c6d-8e7f-9a0b1c2d3e4f.csv"
     snap = root / "datasets" / "snap.parquet"
     pickle = root / "runs" / "r1" / "pipeline.pkl"
     sample = tmp_path / "image" / "datasets" / "iris.csv"

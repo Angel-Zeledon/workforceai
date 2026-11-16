@@ -138,6 +138,8 @@ describe('AlgorithmTuning: Bayesian search', () => {
     const radio = screen.getByRole('radio', { name: 'Bayesian' });
     expect(radio).toHaveAttribute('aria-disabled', 'true');
     expect(radio).toHaveAttribute('title', expect.stringMatching(/pycaret-server\[tuning\]/));
+    // Disabled options never expose `title` to keyboard or touch users, so the reason is also visible text.
+    expect(screen.getByText(/Bayesian search needs optuna/)).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Random search' })).not.toHaveAttribute(
       'aria-disabled',
       'true',

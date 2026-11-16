@@ -217,8 +217,12 @@ describe('signup', () => {
     await screen.findByRole('heading', { name: /create your account/i });
     const long = 'x'.repeat(73);
     await user.type(screen.getByLabelText('Email'), 'a@b.co');
-    await user.type(screen.getByLabelText('Password'), long);
-    await user.type(screen.getByLabelText('Confirm password'), long);
+    // Paste rather than type 146 keystrokes: typing runs close to the 5 s
+    // test timeout on a loaded machine.
+    await user.click(screen.getByLabelText('Password'));
+    await user.paste(long);
+    await user.click(screen.getByLabelText('Confirm password'));
+    await user.paste(long);
     await user.click(screen.getByRole('checkbox'));
     expect(screen.getByText(/at most 72 bytes/i)).toBeInTheDocument();
     expect(

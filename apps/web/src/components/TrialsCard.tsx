@@ -14,10 +14,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import Plot from 'react-plotly.js';
+import { Star } from 'lucide-react';
 import { describeApi, runsApi } from '@/api/endpoints';
 import type { TaskType, TrialKind } from '@/api/types';
 import { EMPTY_VALUE, formatFixed, formatInteger } from '@/i18n/format';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import {
   BlendDialog,
   StackDialog,
@@ -130,7 +132,7 @@ export function TrialsCard({
     return (
       <section>
         <h2 className="h-section mb-3">{t('trialsCard.title')}</h2>
-        <div className="card text-sm text-ink-500">{t('trialsCard.loading')}</div>
+        <div className="card text-sm text-ink-500 dark:text-ink-400">{t('trialsCard.loading')}</div>
       </section>
     );
   }
@@ -138,7 +140,7 @@ export function TrialsCard({
     return (
       <section>
         <h2 className="h-section mb-3">{t('trialsCard.title')}</h2>
-        <div className="card text-sm text-danger-600">{t('trialsCard.loadError')}</div>
+        <div className="card text-sm text-danger-700 dark:text-danger-400">{t('trialsCard.loadError')}</div>
       </section>
     );
   }
@@ -146,7 +148,7 @@ export function TrialsCard({
     return (
       <section>
         <h2 className="h-section mb-3">{t('trialsCard.title')}</h2>
-        <p className="text-sm text-ink-500">
+        <p className="text-sm text-ink-500 dark:text-ink-400">
           <Trans
             t={t}
             i18nKey="trialsCard.empty"
@@ -170,9 +172,9 @@ export function TrialsCard({
         <div>
           <h2 className="h-section">
             {t('trialsCard.title')}{' '}
-            <span className="text-ink-400 font-normal">({formatInteger(items.length)})</span>
+            <span className="text-ink-500 dark:text-ink-400 font-normal">({formatInteger(items.length)})</span>
           </h2>
-          <p className="text-xs text-ink-500 mt-0.5">
+          <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">
             <Trans
               t={t}
               i18nKey="trialsCard.subtitle"
@@ -231,7 +233,7 @@ export function TrialsCard({
             </span>
             <button
               type="button"
-              className="text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 underline-offset-2 hover:underline"
+              className="text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 underline-offset-2 hover:underline"
               onClick={clearSelected}
             >
               {t('trialsCard.clear')}
@@ -439,7 +441,7 @@ function TrialsTable({
     <div className="card overflow-hidden p-0">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+          <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
             <tr>
               <th className="px-3 py-2.5 text-left font-medium w-8">
                 <input
@@ -483,15 +485,10 @@ function TrialsTable({
               return (
                 <tr
                   key={trial.id}
-                  role="link"
-                  tabIndex={0}
+                  // Mouse convenience only: the model-name Link below is the
+                  // keyboard and screen-reader target, so the row keeps its
+                  // table semantics.
                   onClick={() => navigate(trialHref)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(trialHref);
-                    }
-                  }}
                   className={`cursor-pointer border-t border-ink-200 dark:border-ink-800 ${
                     selected.has(trial.id)
                       ? 'bg-accent-50/60 dark:bg-accent-500/10'
@@ -526,7 +523,7 @@ function TrialsTable({
                       }
                     />
                   </td>
-                  <td className="px-4 py-2.5 text-ink-500 tabular-nums">
+                  <td className="px-4 py-2.5 text-ink-500 dark:text-ink-400 tabular-nums">
                     {trial.is_baseline ? (
                       <span className="pill-neutral" title={t('trialsCard.baselineHint')}>
                         {t('trialsCard.baseline')}
@@ -535,16 +532,21 @@ function TrialsTable({
                       trial.rank
                     )}
                     {trial.is_best && (
-                      <span className="ml-1 text-warn-500" title={t('trialsCard.best')}>
-                        ★
+                      <span className="ml-1 inline-flex align-[-2px] text-warn-500" title={t('trialsCard.best')}>
+                        <Star className="h-3.5 w-3.5 fill-current" aria-hidden />
+                        <span className="sr-only">{t('trialsCard.best')}</span>
                       </span>
                     )}
                   </td>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-medium text-ink-900 dark:text-ink-50">
+                      <Link
+                        to={trialHref}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-medium text-ink-900 dark:text-ink-50 hover:underline focus-visible:underline"
+                      >
                         {nameOf(trial.model_id)}
-                      </span>
+                      </Link>
                       {trial.kind && trial.kind !== 'compare' && (
                         <span
                           className={`${KIND_CHIP[trial.kind]} text-[10px] capitalize`}
@@ -561,7 +563,7 @@ function TrialsTable({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-ink-400 font-mono">
+                    <div className="text-xs text-ink-500 dark:text-ink-400 font-mono">
                       {trial.model_id}
                     </div>
                   </td>
@@ -595,7 +597,7 @@ function TrialsTable({
                         ) : typeof v === 'number' ? (
                           <span className="font-mono">{formatFixed(v, 4)}</span>
                         ) : (
-                          <span className="text-ink-400">{String(v)}</span>
+                          <span className="text-ink-500 dark:text-ink-400">{String(v)}</span>
                         )}
                       </td>
                     );
@@ -611,7 +613,7 @@ function TrialsTable({
                         {t('trialsCard.viewPipeline')}
                       </Link>
                     ) : (
-                      <span className="text-xs text-ink-400">{EMPTY_VALUE}</span>
+                      <span className="text-xs text-ink-500 dark:text-ink-400">{EMPTY_VALUE}</span>
                     )}
                   </td>
                 </tr>
@@ -658,10 +660,67 @@ function TrialsChart({
     t.is_best ? 'rgb(34, 197, 94)' : 'rgb(91, 141, 239)',
   );
 
+  const chartData: Plotly.Data[] = [
+    {
+      type: 'bar',
+      orientation: 'h',
+      x: values,
+      y: labels,
+      marker: { color: colors },
+      // Render values to the right of each bar so digits never sit
+      // on top of the colored fill where contrast was unreadable.
+      text: values.map((v) => formatFixed(v, 4)),
+      textposition: 'outside',
+      cliponaxis: false,
+      insidetextanchor: 'end',
+      textfont: {
+        family: plot.fontFamily,
+        size: 11,
+        color: plot.strongColor,
+      },
+      hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
+    },
+  ];
+  const chartLayout: Partial<Plotly.Layout> = {
+    // Generous per-row height so labels don't pancake on big leaderboards.
+    height: Math.max(320, sorted.length * 36 + 120),
+    // automargin handles l/r so the longest model name never clips.
+    margin: { l: 8, r: 56, t: 12, b: 48 },
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: {
+      family: plot.fontFamily,
+      size: 12,
+      color: plot.fontColor,
+    },
+    xaxis: {
+      gridcolor: plot.gridColor,
+      zerolinecolor: plot.gridColor,
+      tickformat: '.3f',
+      automargin: true,
+      // Pad the right edge so the outside text labels don't run
+      // past the chart frame on tight viewports.
+      range: (() => {
+        const max = Math.max(...values, 0);
+        const min = Math.min(...values, 0);
+        const span = max - min || Math.abs(max) || 1;
+        return [min - span * 0.02, max + span * 0.12];
+      })(),
+      title: { text: metric, standoff: 6 },
+    },
+    yaxis: {
+      autorange: 'reversed',
+      automargin: true,
+      tickfont: { size: 12 },
+    },
+    showlegend: false,
+    bargap: 0.35,
+  };
+
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between mb-3 gap-3">
-        <label className="text-xs text-ink-500 inline-flex items-center gap-2">
+        <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('trialsCard.metric')}
           <select
             className="input py-1 text-sm w-auto"
@@ -675,71 +734,25 @@ function TrialsChart({
             ))}
           </select>
         </label>
-        <p className="text-xs text-ink-500">
+        <p className="text-xs text-ink-500 dark:text-ink-400">
           {ASCENDING_METRICS.has(metric) ? t('trialsCard.lowerBetter') : t('trialsCard.higherBetter')}
         </p>
       </div>
-      <Plot
-        data={[
-          {
-            type: 'bar',
-            orientation: 'h',
-            x: values,
-            y: labels,
-            marker: { color: colors },
-            // Render values to the right of each bar so digits never sit
-            // on top of the colored fill where contrast was unreadable.
-            text: values.map((v) => formatFixed(v, 4)),
-            textposition: 'outside',
-            cliponaxis: false,
-            insidetextanchor: 'end',
-            textfont: {
-              family: plot.fontFamily,
-              size: 11,
-              color: plot.strongColor,
-            },
-            hovertemplate: '%{y}<br>%{x:.4f}<extra></extra>',
-          },
-        ]}
-        layout={{
-          // Generous per-row height so labels don't pancake on big leaderboards.
-          height: Math.max(320, sorted.length * 36 + 120),
-          // automargin handles l/r so the longest model name never clips.
-          margin: { l: 8, r: 56, t: 12, b: 48 },
-          paper_bgcolor: 'rgba(0,0,0,0)',
-          plot_bgcolor: 'rgba(0,0,0,0)',
-          font: {
-            family: plot.fontFamily,
-            size: 12,
-            color: plot.fontColor,
-          },
-          xaxis: {
-            gridcolor: plot.gridColor,
-            zerolinecolor: plot.gridColor,
-            tickformat: '.3f',
-            automargin: true,
-            // Pad the right edge so the outside text labels don't run
-            // past the chart frame on tight viewports.
-            range: (() => {
-              const max = Math.max(...values, 0);
-              const min = Math.min(...values, 0);
-              const span = max - min || Math.abs(max) || 1;
-              return [min - span * 0.02, max + span * 0.12];
-            })(),
-            title: { text: metric, standoff: 6 },
-          },
-          yaxis: {
-            autorange: 'reversed',
-            automargin: true,
-            tickfont: { size: 12 },
-          },
-          showlegend: false,
-          bargap: 0.35,
-        }}
-        config={{ displayModeBar: false, responsive: true }}
-        style={{ width: '100%' }}
-        useResizeHandler
-      />
+      <ChartTextAlternative
+        data={chartData}
+        layout={chartLayout}
+        title={t('trialsCard.chartTitle', { metric })}
+        labelHeader={t('plot.colModel')}
+        valueHeader={metric}
+      >
+        <Plot
+          data={chartData}
+          layout={chartLayout}
+          config={{ displayModeBar: false, responsive: true }}
+          style={{ width: '100%' }}
+          useResizeHandler
+        />
+      </ChartTextAlternative>
     </div>
   );
 }

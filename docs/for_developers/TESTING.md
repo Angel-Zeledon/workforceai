@@ -190,7 +190,7 @@ CI runs on every push + PR:
 
 - Ubuntu + Windows
 - Python 3.11 + 3.12 + 3.13
-- `uv sync --all-extras` + `uv run pytest tests/ -m "not slow"` + `uv run pytest tests/ -m "slow"`
+- `uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text` + `uv run pytest tests/ -m "not slow"` + `uv run pytest tests/ -m "slow"`
 
 The slow suite is gated on nightly / main-branch pushes in the future; PR checks currently run both.
 
@@ -205,6 +205,6 @@ uv run pytest --cov=pycaret --cov-report=term-missing tests/
 ## What to do when a test fails
 
 1. **Reproduce locally.** `uv run pytest path/to/test_x.py::test_fn -v`.
-2. **Check if it's environmental.** Re-run `uv sync --all-extras` to be sure the lockfile is current.
+2. **Check if it's environmental.** Re-run `uv sync --all-packages --all-extras --no-extra deep --no-extra deep-torch --no-extra deep-keras --no-extra text` to be sure the lockfile is current.
 3. **Read the failure cluster taxonomy** in `docs/revamp/thinking/phase0_failure_landscape.md` — most test failures on this codebase fall into one of 5 root-cause buckets with known fixes.
 4. **If it's a regression from your change**, fix it; if it's pre-existing, file an issue with the label `bug` and reference the test path.

@@ -27,12 +27,23 @@ from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import decrypt, encrypt
 from pycaret_server.datasources import catalogue, get_driver, list_kinds
+from pycaret_server.datasources.connect_errors import (
+    UNKNOWN,
+    ConnectFailure,
+    classify_connect_error,
+    classify_text,
+    code_for_message,
+    scrubbed_detail,
+)
+from pycaret_server.datasources.connect_errors import failure as connect_failure
+from pycaret_server.datasources.redaction import redact_config
 from pycaret_server.datasources.sql_guard import (
     MAX_QUERY_CHARS,
     QueryRejectedError,
     RowCapExceededError,
     validate_readonly_query,
 )
+from pycaret_server.datasources.uploads import UPLOAD_KINDS, strip_server_only_keys
 from pycaret_server.db import (
     Connection,
     Dataset,
@@ -69,6 +80,79 @@ def _require_sql_role(user: Any, db: Session, workspace_id: str) -> None:
             status.HTTP_403_FORBIDDEN,
             "your workspace role cannot run queries against connections",
         )
+
+
+def _can_run_sql(user: Any, membership: Any) -> bool:
+    """Same rule as :func:`_require_sql_role`, as a boolean (no DB lookup)."""
+    return bool(user.is_superuser) or (membership is not None and membership.role in SQL_RUN_ROLES)
+
+
+def check_secret_binding(
+    db: Session, user: Any, workspace_id: str, secret_id: Any, membership: Any
+) -> str | None:
+    """Validate a ``secret_id`` a caller wants to bind; return it (or None).
+
+    A secret may only be bound inside its own workspace, and only by a
+    workspace admin or the secret's creator (audit DC-2): binding decides
+    where the plaintext is sent, so a member who can list secret ids must
+    not be able to pair someone else's credential with an endpoint they
+    control.
+    """
+    if secret_id in (None, ""):
+        return None
+    s = db.get(Secret, str(secret_id))
+    if s is None or s.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "secret not found in this workspace")
+    is_admin = bool(user.is_superuser) or (
+        membership is not None and membership.role in ADMIN_ROLES
+    )
+    if not is_admin and s.created_by != user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "only a workspace admin or the secret's creator can use this secret",
+        )
+    return s.id
+
+
+def decrypt_workspace_secret(db: Session, secret_id: str | None, workspace_id: str) -> str | None:
+    """Plaintext of ``secret_id`` if it belongs to ``workspace_id``, else None.
+
+    Every resolver goes through here, so a row bound to another tenant's
+    secret before the binding checks existed still never decrypts it.
+    """
+    if not secret_id:
+        return None
+    s = db.get(Secret, secret_id)
+    if s is None or s.workspace_id != workspace_id:
+        if s is not None:
+            _log.warning(
+                "refused to resolve secret %s of workspace %s for workspace %s",
+                secret_id,
+                s.workspace_id,
+                workspace_id,
+            )
+        return None
+    try:
+        return decrypt(s.value_encrypted)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _get_connection(db: Session, workspace_id: str, connection_id: str) -> Connection:
+    """The workspace's connection, 404 otherwise; upload kinds are refused.
+
+    Upload kinds read a file named in the config, so a connection of that
+    kind (only creatable before DC-1 was fixed) must never reach a driver.
+    """
+    c = db.get(Connection, connection_id)
+    if c is None or c.workspace_id != workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    if c.kind in UPLOAD_KINDS:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "file uploads are not connections; upload the file as a data source",
+        )
+    return c
 
 
 _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -127,6 +211,9 @@ _ERROR_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_SERVER_WRITTEN = re.compile(r"^(?:EgressBlockedError|BigQueryCredentialError): (.+)$", re.S)
+
+
 def safe_driver_error(exc: BaseException | str, action: str) -> str:
     """Client-safe message for a driver failure; the detail is logged.
 
@@ -138,6 +225,11 @@ def safe_driver_error(exc: BaseException | str, action: str) -> str:
         return str(exc)
     raw = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
     _log.warning("connection %s failed: %s", action, raw)
+    # Egress-policy and BigQuery-credential refusals are written by this
+    # server and tell the operator which setting to change.
+    safe = _SERVER_WRITTEN.match(raw)
+    if safe:
+        return safe.group(1)
     for pattern, message in _ERROR_PATTERNS:
         if pattern.search(raw):
             return message
@@ -192,7 +284,7 @@ class FromConnectionPayload(_TargetPayload):
 
 def _target_config(c: Connection, table: str | None, query: str | None) -> dict[str, Any]:
     """Connection config plus the chosen target; never both table and query."""
-    config = dict(c.config or {})
+    config = strip_server_only_keys(c.config)
     config.pop("query", None)
     config.pop("table", None)
     if query:
@@ -298,11 +390,15 @@ def _serialise_connection(c: Connection) -> dict:
         "workspace_id": c.workspace_id,
         "name": c.name,
         "kind": c.kind,
-        "config": dict(c.config or {}),
+        # Static auth headers / inline credentials are masked (audit DC-6).
+        "config": redact_config(c.config),
         "secret_id": c.secret_id,
         "last_tested_at": c.last_tested_at.isoformat() if c.last_tested_at else None,
         "last_test_status": c.last_test_status,
         "last_test_error": c.last_test_error,
+        # Code of a classified failure (see ``test_connection``), so the web
+        # app can show it in the reader's language; None for other text.
+        "last_test_error_code": code_for_message(c.last_test_error),
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "created_by": c.created_by,
     }
@@ -333,23 +429,31 @@ def create_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Body: ``{name, kind, config, secret_id?}``."""
-    _require_access(user, db, workspace_id)
+    """Body: ``{name, kind, config, secret_id?}``.
+
+    Upload kinds are refused (their driver reads the file the config names,
+    audit DC-1) and server-only config keys are dropped. ``secret_id`` must
+    be a secret of this workspace that the caller may bind (DC-2).
+    """
+    membership = _require_access(user, db, workspace_id)
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "name + kind required")
-    if kind not in list_kinds():
+    connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
+    if kind not in connector_kinds:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"unknown kind {kind!r}; available: {list_kinds()}",
+            f"unknown kind {kind!r}; available: {connector_kinds}",
         )
+    raw_config = payload.get("config")
+    secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
     c = Connection(
         workspace_id=workspace_id,
         name=str(name),
         kind=str(kind),
-        config=dict(payload.get("config") or {}),
-        secret_id=payload.get("secret_id"),
+        config=strip_server_only_keys(raw_config if isinstance(raw_config, dict) else None),
+        secret_id=secret_id,
         created_by=user.id,
     )
     db.add(c)
@@ -373,20 +477,12 @@ def list_connection_tables(
     message (e.g. "FATAL: password authentication failed").
     """
     _require_sql_role(user, db, workspace_id)
-    c = db.get(Connection, connection_id)
-    if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
-    secret_value: str | None = None
-    if c.secret_id:
-        s = db.get(Secret, c.secret_id)
-        if s is not None:
-            try:
-                secret_value = decrypt(s.value_encrypted)
-            except Exception:  # noqa: BLE001
-                secret_value = None
+    c = _get_connection(db, workspace_id, connection_id)
     driver = get_driver(c.kind)
     try:
-        tables = driver.list_tables(config=dict(c.config or {}), secret_value=secret_value)
+        tables = driver.list_tables(
+            config=strip_server_only_keys(c.config), secret_value=_resolve_secret(db, c)
+        )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -420,10 +516,9 @@ def register_datasource_from_connection(
     """
     _require_sql_role(user, db, workspace_id)
     payload.check_exclusive()
-    c = db.get(Connection, payload.connection_id)
-    if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    c = _get_connection(db, workspace_id, payload.connection_id)
     config = _target_config(c, payload.table, payload.query)
+    # The only place ``connection_id`` is ever written (DC-2).
     config["connection_id"] = c.id  # back-link so we can rotate creds
     name = payload.name or f"{c.name}:{payload.table or 'query'}"
 
@@ -447,22 +542,15 @@ def register_datasource_from_connection(
         "workspace_id": ds.workspace_id,
         "name": ds.name,
         "kind": ds.kind,
-        "config": dict(ds.config or {}),
+        "config": redact_config(ds.config),
         "created_at": ds.created_at.isoformat() if ds.created_at else None,
         "created_by": ds.created_by,
     }
 
 
 def _resolve_secret(db: Session, c: Connection) -> str | None:
-    if not c.secret_id:
-        return None
-    s = db.get(Secret, c.secret_id)
-    if s is None:
-        return None
-    try:
-        return decrypt(s.value_encrypted)
-    except Exception:  # noqa: BLE001
-        return None
+    """The connection's secret, only when it belongs to the same workspace."""
+    return decrypt_workspace_secret(db, c.secret_id, c.workspace_id)
 
 
 @router.post("/workspaces/{workspace_id}/connections/{connection_id}/preview")
@@ -482,9 +570,7 @@ def preview_connection(
     """
     _require_sql_role(user, db, workspace_id)
     payload.check_exclusive()
-    c = db.get(Connection, connection_id)
-    if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    c = _get_connection(db, workspace_id, connection_id)
     config = _target_config(c, payload.table, payload.query)
     driver = get_driver(c.kind)
     try:
@@ -509,22 +595,60 @@ def test_connection(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Run the driver's ``test_connection`` and stamp the result on the row.
+    """Run the driver's connection test and stamp the result on the row.
 
-    The stored / returned error is sanitised; the driver detail is logged.
+    A failure is reported as a stable ``error_code`` (``auth_failed``,
+    ``host_unreachable``, ``timeout``, ``database_not_found``,
+    ``permission_denied``, ``invalid_config`` or ``unknown``) plus a message
+    written by this server; the driver's own text, which can hold hosts,
+    users and DSN fragments, only goes to the log (secret masked).
     """
     _require_sql_role(user, db, workspace_id)
-    c = db.get(Connection, connection_id)
-    if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+    c = _get_connection(db, workspace_id, connection_id)
     driver = get_driver(c.kind)
-    ok, err = driver.test_connection(config=c.config or {}, secret_value=_resolve_secret(db, c))
-    safe_err = None if ok else _safe_error(err or "unknown error", "connect")
+    config = strip_server_only_keys(c.config) or {}
+    secret = _resolve_secret(db, c)
+    failure = _run_connection_test(driver, config, secret)
+    ok = failure is None
     c.last_tested_at = datetime.now(UTC)
     c.last_test_status = "ok" if ok else "error"
-    c.last_test_error = safe_err
+    c.last_test_error = None if failure is None else failure.message
     db.commit()
-    return {"ok": ok, "error": safe_err}
+    return {
+        "ok": ok,
+        "error": None if failure is None else failure.message,
+        "error_code": None if failure is None else failure.code,
+    }
+
+
+def _run_connection_test(
+    driver: Any, config: dict[str, Any], secret: str | None
+) -> ConnectFailure | None:
+    """``None`` on success, else the classified, client-safe failure."""
+    user_values = [v for v in config.values() if isinstance(v, str | int)]
+    if secret:
+        user_values.append(secret)
+    check = getattr(driver, "check_connection", None)
+    if callable(check):
+        try:
+            check(config=config, secret_value=secret)
+        except Exception as exc:  # noqa: BLE001
+            result = classify_connect_error(exc, user_values)
+            _log.warning(
+                "connection test failed (%s): %s", result.code, scrubbed_detail(exc, [secret])
+            )
+            return result
+        return None
+    # File / HTTP drivers report text only.
+    ok, err = driver.test_connection(config=config, secret_value=secret)
+    if ok:
+        return None
+    raw = scrubbed_detail(err or "unknown error", [secret])
+    code = classify_text(raw, user_values)
+    if code != UNKNOWN:
+        _log.warning("connection test failed (%s): %s", code, raw)
+        return connect_failure(code)
+    return ConnectFailure(UNKNOWN, _safe_error(raw, "connect"))
 
 
 @router.delete(
@@ -561,14 +685,19 @@ def datasource_kinds() -> dict:
 # ──────────────────────────────────────────────── datasets (versioned snapshots)
 
 
-def _serialise_dataset(d: Dataset) -> dict:
+def _serialise_dataset(d: Dataset, *, include_samples: bool = True) -> dict:
+    """``include_samples=False`` drops the real sample rows (DC-6): roles that
+    may not run SQL against the source must not read its rows here either."""
+    schema_json = d.schema_json
+    if not include_samples and isinstance(schema_json, dict):
+        schema_json = {k: v for k, v in schema_json.items() if k != "sample_rows"}
     return {
         "id": d.id,
         "workspace_id": d.workspace_id,
         "data_source_id": d.data_source_id,
         "version": d.version,
         "name": d.name,
-        "schema_json": d.schema_json,
+        "schema_json": schema_json,
         "row_count": d.row_count,
         "byte_count": d.byte_count,
         "snapshot_uri": d.snapshot_uri,
@@ -587,13 +716,14 @@ def list_datasets(
     ds = db.get(DataSource, data_source_id)
     if ds is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
-    _require_access(user, db, ds.workspace_id)
+    membership = _require_access(user, db, ds.workspace_id)
+    include_samples = _can_run_sql(user, membership)
     rows = db.scalars(
         select(Dataset)
         .where(Dataset.data_source_id == data_source_id)
         .order_by(Dataset.version.desc())
     ).all()
-    return [_serialise_dataset(d) for d in rows]
+    return [_serialise_dataset(d, include_samples=include_samples) for d in rows]
 
 
 @router.post(
@@ -617,15 +747,15 @@ def refresh_dataset(
     if ds.kind in SQL_SOURCE_KINDS:
         # Refreshing re-runs the source's SQL against the customer database.
         _require_sql_role(user, db, ds.workspace_id)
-    else:
-        _require_access(user, db, ds.workspace_id)
+    membership = _require_access(user, db, ds.workspace_id)
     # A refresh means "the source may have changed": drop the cached profile.
     invalidate_profile_cache(data_source_id)
     driver = get_driver(ds.kind)
+    config, secret_value = resolve_datasource_read(db, ds)
     try:
         schema = driver.introspect(
-            config=dict(ds.config or {}),
-            secret_value=resolve_datasource_secret(db, ds),
+            config=config,
+            secret_value=secret_value,
             sample_rows=20,
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
@@ -658,7 +788,7 @@ def refresh_dataset(
     db.add(d)
     db.commit()
     db.refresh(d)
-    return _serialise_dataset(d)
+    return _serialise_dataset(d, include_samples=_can_run_sql(user, membership))
 
 
 # ──────────────────────────────────────────────── lineage graph
@@ -742,33 +872,51 @@ def _serialise_edge(e: Lineage) -> dict:
     }
 
 
-def resolve_datasource_secret(db: Session, ds: DataSource) -> str | None:
-    """Pull the plaintext secret a DataSource needs to authenticate.
+# DataSource config keys that pick *what* to read on a connection. Everything
+# else (host, port, url, headers, account, project, ...) says *where*, and is
+# taken from the Connection at read time.
+_TARGET_KEYS = ("table", "query", "schema", "dataset")
 
-    For ``csv_upload`` sources this is always None (uploaded files don't
-    carry credentials). For connection-backed sources (the
-    ``Register as DataSource`` flow stamps ``config.connection_id`` on
-    the row) we look up the Connection, decrypt its Secret, and hand
-    that to the driver.
 
-    Best-effort: returns None if the Connection / Secret rows have
-    been deleted out from under the DataSource. The driver will then
-    surface a connection error which is the right user-visible state.
+def resolve_datasource_read(db: Session, ds: DataSource) -> tuple[dict[str, Any], str | None]:
+    """The ``(config, secret_value)`` a driver should read ``ds`` with.
+
+    Sources without a ``connection_id`` (uploads, hand-registered configs)
+    carry no credential: their own config and ``None``. For a
+    connection-backed source (``Register as DataSource`` stamps
+    ``config.connection_id``) the endpoint comes from the Connection *as it
+    is now*, only the target keys (table / query / schema / dataset) come
+    from the DataSource, and the secret is the Connection's own (audit
+    DC-2). A credential therefore only travels to its own connection's
+    endpoint, never to a host or URL edited into a DataSource config, and a
+    link to a connection of another workspace or kind yields no secret.
+
+    Best-effort: if the Connection has been deleted the source's own config
+    is returned without a secret and the driver surfaces a connection
+    error, which is the right user-visible state.
     """
     config = dict(ds.config or {})
     connection_id = config.get("connection_id")
     if not connection_id:
-        return None
+        return config, None
     c = db.get(Connection, str(connection_id))
-    if c is None or not c.secret_id:
-        return None
-    s = db.get(Secret, c.secret_id)
-    if s is None:
-        return None
-    try:
-        return decrypt(s.value_encrypted)
-    except Exception:  # noqa: BLE001
-        return None
+    if c is None or c.workspace_id != ds.workspace_id or c.kind != ds.kind:
+        if c is not None:
+            _log.warning(
+                "data source %s links connection %s of another workspace or kind; "
+                "reading without its secret",
+                ds.id,
+                c.id,
+            )
+        return strip_server_only_keys(config), None
+    merged = strip_server_only_keys(c.config)
+    for key in ("table", "query"):
+        merged.pop(key, None)
+    for key in _TARGET_KEYS:
+        if key in config:
+            merged[key] = config[key]
+    merged["connection_id"] = c.id
+    return merged, _resolve_secret(db, c)
 
 
 def record_lineage(

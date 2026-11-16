@@ -61,7 +61,7 @@ export function Signup() {
         <p className="mt-2 text-sm muted">{t('signup.closedBody')}</p>
         <Link
           to="/login"
-          className="mt-4 inline-block text-sm text-accent-600 hover:underline"
+          className="mt-4 inline-block text-sm text-accent-700 hover:underline dark:text-accent-400"
         >
           {t('backToSignIn')}
         </Link>
@@ -75,7 +75,7 @@ export function Signup() {
         <h1 className="h-page">{t('signup.title')}</h1>
         <p className="mt-2 text-sm muted">
           {t('signup.haveAccount')}{' '}
-          <Link to="/login" className="text-accent-600 hover:underline">
+          <Link to="/login" className="text-accent-700 underline hover:no-underline dark:text-accent-400">
             {t('signup.signIn')}
           </Link>
         </p>
@@ -125,6 +125,8 @@ export function Signup() {
               className="input pr-10"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              aria-describedby="password-rule"
+              aria-invalid={tooShort || tooLong || undefined}
               required
             />
             <button
@@ -137,7 +139,8 @@ export function Signup() {
             </button>
           </div>
           <p
-            className={`mt-1 text-xs ${tooShort || tooLong ? 'text-red-600' : 'text-ink-500'}`}
+            id="password-rule"
+            className={`mt-1 text-xs ${tooShort || tooLong ? 'text-danger-700 dark:text-danger-400' : 'text-ink-500'}`}
           >
             {tooLong
               ? t('signup.passwordTooLong', { max: MAX_PASSWORD_BYTES })
@@ -155,10 +158,12 @@ export function Signup() {
             className="input"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
+            aria-describedby={mismatch ? 'confirm-error' : undefined}
+            aria-invalid={mismatch || undefined}
             required
           />
           {mismatch && (
-            <p className="mt-1 text-xs text-red-600">{t('passwordMismatch')}</p>
+            <p id="confirm-error" role="alert" className="mt-1 text-xs text-danger-700 dark:text-danger-400">{t('passwordMismatch')}</p>
           )}
         </div>
         <label className="flex items-start gap-2 text-sm text-ink-700 dark:text-ink-300">
@@ -168,13 +173,13 @@ export function Signup() {
               t={t}
               i18nKey="signup.agree"
               components={{
-                terms: <Link to="/legal/terms" target="_blank" className="text-accent-600 hover:underline" />,
-                privacy: <Link to="/legal/privacy" target="_blank" className="text-accent-600 hover:underline" />,
+                terms: <Link to="/legal/terms" target="_blank" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
+                privacy: <Link to="/legal/privacy" target="_blank" className="text-accent-700 underline hover:no-underline dark:text-accent-400" />,
               }}
             />
           </span>
         </label>
-        {signup.error && <p className="error">{errorMessage(signup.error)}</p>}
+        {signup.error && <p role="alert" className="error">{errorMessage(signup.error)}</p>}
         <button
           type="submit"
           className="btn-accent w-full"

@@ -7,7 +7,7 @@
  * for the sole admin is disabled.
  */
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -120,11 +120,11 @@ export function WorkspaceMembers() {
         subtitle={isAdmin ? t('workspaceMembers.subtitleAdmin') : t('workspaceMembers.subtitleReadOnly')}
         breadcrumb={
           <nav className="text-xs text-ink-500 mb-2">
-              <Link to="/" className="hover:text-ink-900">
+              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
                 {t('workspaceMembers.breadcrumbWorkspaces')}
               </Link>
               <span className="mx-1">/</span>
-              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900">
+              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
                 {ws.data?.name ?? '…'}
               </Link>
               <span className="mx-1">/</span>
@@ -136,7 +136,7 @@ export function WorkspaceMembers() {
       {/* ────────── invite form (admins only) */}
       {isAdmin && (
         <div className="card">
-          <h2 className="text-sm font-medium text-ink-900 mb-4">{t('workspaceMembers.inviteTitle')}</h2>
+          <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50 mb-4">{t('workspaceMembers.inviteTitle')}</h2>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -192,7 +192,7 @@ export function WorkspaceMembers() {
       {/* ────────── list */}
       <section>
         <header className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-sm font-medium text-ink-900">{t('workspaceMembers.allMembers')}</h2>
+          <h2 className="text-sm font-medium text-ink-900 dark:text-ink-50">{t('workspaceMembers.allMembers')}</h2>
           <span className="hint">{t('workspaceMembers.total', { count: members.data?.length ?? 0 })}</span>
         </header>
         {members.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
@@ -200,6 +200,7 @@ export function WorkspaceMembers() {
 
         {members.data && members.data.length > 0 && (
           <div className="card p-0 overflow-hidden">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500">
                 <tr>
@@ -242,6 +243,7 @@ export function WorkspaceMembers() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
         <Pagination page={page} total={members.data?.length ?? 0} onPage={setPage} />
@@ -274,10 +276,12 @@ function MemberRow({
   disabled,
 }: MemberRowProps) {
   const { t } = useTranslation('admin');
+  const lastAdminId = useId();
+  const removeHintId = useId();
   return (
-    <tr className="border-t border-ink-200 hover:bg-ink-50">
+    <tr className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40">
       <td className="px-4 py-2">
-        <div className="font-medium text-ink-900">
+        <div className="font-medium text-ink-900 dark:text-ink-50">
           {m.display_name ?? m.email}
           {isMe && <span className="ml-2 text-xs text-ink-500">{t('workspaceMembers.you')}</span>}
         </div>
@@ -288,6 +292,8 @@ function MemberRow({
           <select
             className="input py-1 px-2 text-sm"
             value={m.role}
+            aria-label={t('workspaceMembers.roleAria', { member: m.display_name ?? m.email })}
+            aria-describedby={isLastAdmin ? lastAdminId : undefined}
             disabled={disabled || isLastAdmin}
             title={isLastAdmin ? t('workspaceMembers.lastAdminDemote') : undefined}
             onChange={(e) => onChangeRole(e.target.value as WorkspaceRole)}
@@ -301,9 +307,20 @@ function MemberRow({
         ) : (
           <span className="font-mono text-xs">{m.role in ROLE_LABEL ? t(ROLE_LABEL[m.role]) : m.role}</span>
         )}
+        {/* Disabled controls never show their `title`; spell the reason out. */}
+        {isAdmin && isLastAdmin && (
+          <>
+            <p id={lastAdminId} className="hint mt-1">
+              {t('workspaceMembers.lastAdminDemote')}
+            </p>
+            <span id={removeHintId} className="sr-only">
+              {t('workspaceMembers.lastAdminRemove')}
+            </span>
+          </>
+        )}
       </td>
       <td className="px-4 py-2">
-        <span className={m.is_active ? 'text-success-500' : 'text-ink-500'}>
+        <span className={m.is_active ? 'text-success-700 dark:text-success-400' : 'text-ink-500 dark:text-ink-400'}>
           {m.is_active ? t('workspaceMembers.active') : t('workspaceMembers.deactivated')}
         </span>
       </td>
@@ -316,6 +333,7 @@ function MemberRow({
             className="btn-ghost text-xs"
             onClick={onRemove}
             disabled={disabled || isLastAdmin}
+            aria-describedby={isLastAdmin ? removeHintId : undefined}
             title={isLastAdmin ? t('workspaceMembers.lastAdminRemove') : undefined}
           >
             {t('workspaceMembers.remove')}

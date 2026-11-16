@@ -134,7 +134,9 @@ def test_dataset_refresh_schedule_smoke(client: TestClient, tmp_path) -> None:
         headers=headers,
     )
 
-    csv_path = tmp_path / "small.csv"
+    # Uploads are only read from ``artifact_dir/data-sources/`` (audit DC-1).
+    csv_path = tmp_path / "artifacts" / "data-sources" / "small.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}).to_csv(csv_path, index=False)
 
     with get_session() as s:

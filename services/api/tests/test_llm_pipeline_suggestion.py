@@ -674,7 +674,10 @@ def test_suggest_pipeline_provider_failure_returns_audited_error(
     )
     assert r.status_code == 200, r.text
     body = r.json()
-    assert "provider down" in body["error"]
+    # LL-2: the raw provider text stays in the server log; the client gets a
+    # generic description of the failure.
+    assert "provider down" not in body["error"]
+    assert "did not respond in time" in body["error"]
     assert body["response_json"]["risk_flags"] == ["provider_error"]
     assert body["generated_config_json"] is None
 
@@ -784,7 +787,7 @@ def _user_headers(ws: str, role: str | None, email: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.parametrize("role", ["viewer", None])
+@pytest.mark.parametrize("role", ["viewer", "service_account", None])
 def test_viewer_gets_403_and_non_member_404(client: TestClient, role: str | None) -> None:
     # Project roles (Task 27): a read-only member is refused (403); someone
     # outside the workspace cannot even see the spec (404, no id probing).

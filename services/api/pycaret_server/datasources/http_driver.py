@@ -1,7 +1,8 @@
 """Generic HTTP(S) JSON API datasource driver.
 
 Backs ``Connection.kind == "http"`` (modeled since Phase 4, unimplemented
-until now). Configurable GET (or any method) against a JSON API; the
+until now). GET (or another verb the operator allows through
+``PYCARET_HTTP_CONNECTOR_METHODS``) against a JSON API; the
 response body is parsed into a DataFrame via a "records path" — a
 minimal dot-separated JSONPath — that finds the array of record objects
 inside an arbitrary response envelope (e.g. ``{"data": {"items": [...]}}``
@@ -54,14 +55,65 @@ from pycaret_server.datasources.base import (
     SchemaDescription,
 )
 
+# Headers a connector may not set: hop-by-hop / framing headers (request
+# smuggling, proxy credentials) and the ones cloud metadata services require
+# as proof that a request is not forged (SSRF, DC-3).
+_FORBIDDEN_HEADERS = frozenset(
+    {
+        "host",
+        "connection",
+        "keep-alive",
+        "transfer-encoding",
+        "te",
+        "trailer",
+        "upgrade",
+        "content-length",
+        "expect",
+        "proxy-authorization",
+        "proxy-authenticate",
+        "proxy-connection",
+        "metadata",
+        "metadata-flavor",
+        "x-google-metadata-request",
+        "x-aws-ec2-metadata-token",
+        "x-aws-ec2-metadata-token-ttl-seconds",
+        "x-identity-header",
+    }
+)
+
+
+def _checked_header_name(name: Any) -> str:
+    text = str(name).strip()
+    if text.lower() in _FORBIDDEN_HEADERS or text.lower().startswith("proxy-"):
+        raise DatasourceDriverError(f"The HTTP header {text[:100]!r} cannot be set on a connector.")
+    return text
+
 
 def _build_headers(config: dict[str, Any], secret_value: str | None) -> dict[str, str]:
-    headers = dict(config.get("headers") or {})
+    headers = {_checked_header_name(k): v for k, v in dict(config.get("headers") or {}).items()}
     if secret_value:
-        header_name = str(config.get("auth_header") or "Authorization")
+        header_name = _checked_header_name(config.get("auth_header") or "Authorization")
         scheme = config.get("auth_scheme")
         headers[header_name] = f"{scheme} {secret_value}" if scheme else secret_value
     return headers
+
+
+def _allowed_methods() -> set[str]:
+    from pycaret_server.config import get_settings
+
+    raw = get_settings().http_connector_methods or "GET"
+    return {m.strip().upper() for m in raw.split(",") if m.strip()} or {"GET"}
+
+
+def _checked_method(config: dict[str, Any]) -> str:
+    method = str(config.get("method") or "GET").strip().upper()
+    allowed = _allowed_methods()
+    if method not in allowed:
+        raise DatasourceDriverError(
+            f"The HTTP method {method[:20]!r} is not allowed for connectors (allowed: "
+            f"{', '.join(sorted(allowed))}; the operator sets PYCARET_HTTP_CONNECTOR_METHODS)."
+        )
+    return method
 
 
 def _extract_records(data: Any, path: str | None) -> list[Any]:
@@ -101,6 +153,10 @@ def _extract_records(data: Any, path: str | None) -> list[Any]:
 
 
 DEFAULT_MAX_PAGES = 100
+# Bytes one read may pull, summed over every page of a walk (audit DC-8).
+# Same figure as the upload cap: the parsed frame lives in server memory
+# either way. A server setting only; a config cannot raise it.
+MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 MAX_REDIRECTS = 5
 DEFAULT_MAX_TOTAL_SECONDS = 300.0
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -120,6 +176,57 @@ def _origin(url: str) -> tuple[str, str, int | None]:
 _PAGINATION_MODES = ("next_url", "next_page_token", "cursor", "link_header")
 
 
+def _send_capped(
+    client: Any,
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    params: dict[str, Any] | None,
+    max_bytes: int,
+) -> Any:
+    """Send one request and read at most ``max_bytes`` of (decoded) body.
+
+    The body is streamed so an oversized or endless response is cut off
+    instead of being buffered whole; a declared ``Content-Length`` over the
+    cap is refused before any body is read.
+    """
+    import httpx
+
+    request = client.build_request(method, url, headers=headers, params=params)
+    response = client.send(request, stream=True)
+    try:
+        declared = response.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > max_bytes:
+            raise DatasourceDriverError(_too_large(max_bytes))
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            body.extend(chunk)
+            if len(body) > max_bytes:
+                raise DatasourceDriverError(_too_large(max_bytes))
+    finally:
+        response.close()
+    # Rebuild a fully read response; the body is already decoded, so the
+    # encoding / length headers of the wire body no longer apply.
+    headers_out = [
+        (k, v)
+        for k, v in response.headers.multi_items()
+        if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+    ]
+    return httpx.Response(
+        status_code=response.status_code,
+        headers=headers_out,
+        content=bytes(body),
+        request=request,
+    )
+
+
+def _too_large(_remaining: int) -> str:
+    # Name the whole-read limit, not the budget left for this page.
+    limit = MAX_RESPONSE_BYTES
+    size = f"{limit // (1024 * 1024)} MB" if limit >= 1024 * 1024 else f"{limit} bytes"
+    return f"the HTTP response is too large: it exceeds the server limit of {size}"
+
+
 def _body_value(data: Any, path: str | None) -> Any:
     """Return the value at a dotted ``path`` in ``data`` or ``None`` if absent."""
     cur = data
@@ -136,9 +243,11 @@ class HttpApiDriver(DatasourceDriver):
     kind = "http"
 
     def _client(self, config: dict[str, Any]) -> Any:
-        import httpx
+        # Egress-guarded: every connect re-resolves the host, refuses private /
+        # metadata addresses and dials the validated IP (DC-3).
+        from pycaret_server.security.egress import guarded_http_client
 
-        return httpx.Client(timeout=config.get("timeout", 30), follow_redirects=False)
+        return guarded_http_client(timeout=config.get("timeout", 30), follow_redirects=False)
 
     def _request(
         self,
@@ -148,13 +257,20 @@ class HttpApiDriver(DatasourceDriver):
         url: str,
         params: dict[str, Any] | None,
         origin: tuple[str, str, int | None],
+        max_bytes: int | None = None,
     ) -> Any:
         """Send one request, following redirects only within ``origin``."""
-        method = str(config.get("method") or "GET").upper()
+        from pycaret_server.security.egress import check_url
+
+        cap = MAX_RESPONSE_BYTES if max_bytes is None else max_bytes
+        method = _checked_method(config)
         headers = _build_headers(config, secret_value)
         cur_url, cur_params = url, params or None
         for _hop in range(MAX_REDIRECTS + 1):
-            resp = client.request(method, cur_url, headers=headers, params=cur_params)
+            # Scheme and literal-address check on every hop; the transport
+            # re-checks the resolved address when it connects.
+            check_url(cur_url, resolve_host=False)
+            resp = _send_capped(client, method, cur_url, headers, cur_params, cap)
             if resp.status_code not in (301, 302, 303, 307, 308):
                 resp.raise_for_status()
                 return resp
@@ -225,6 +341,7 @@ class HttpApiDriver(DatasourceDriver):
     ) -> list[Any]:
 
         bodies: list[Any] = []
+        total_bytes = 0
         seen: set[str] = set()
         cur_url = url
         params: dict[str, Any] = dict(base_params)
@@ -234,7 +351,16 @@ class HttpApiDriver(DatasourceDriver):
                     f"HTTP pagination exceeded max_total_seconds={budget:g} after "
                     f"{len(bodies)} page(s)"
                 )
-            resp = self._request(client, config, secret_value, cur_url, params, origin)
+            resp = self._request(
+                client,
+                config,
+                secret_value,
+                cur_url,
+                params,
+                origin,
+                max_bytes=MAX_RESPONSE_BYTES - total_bytes,
+            )
+            total_bytes += len(resp.content)
             body = resp.json()
             bodies.append(body)
 

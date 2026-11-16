@@ -17,9 +17,13 @@ Endpoints under ``/api/v1/``:
   GET   /workspaces/{id}/llm/consultations     audit history
   GET   /llm/consultations/{id}                single consultation
 
-Any workspace member can read settings / run consultations. Writing settings
-requires admin (gated by ``_require_admin``); the pipeline assistant and its
-decision route require a role that can edit pipelines.
+Any workspace member can read settings and the consultation history. Every
+route that makes a paid provider call (test-connection and the consultations)
+refuses read-only workspace roles (``viewer``, ``service_account``) and is
+rate limited per user (``rate_limit_llm_user`` per
+``rate_limit_llm_window_seconds``), see ``_require_llm_caller`` (audit LL-3).
+Writing settings requires admin (gated by ``_require_admin``); the pipeline
+assistant and its decision route require a role that can edit pipelines.
 """
 
 from __future__ import annotations
@@ -27,11 +31,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import (
+    READ_ONLY_WORKSPACE_ROLES,
     require_project_role,
     require_run_role,
     require_spec_role,
@@ -40,6 +45,7 @@ from pycaret_server.api.project_access import (
 from pycaret_server.api.schemas import SetupStatusResponse  # noqa: F401 — keeps import graph stable
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
+from pycaret_server.config import get_settings as _app_settings
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.datasources.base import DatasourceDriverError
 from pycaret_server.datasources.uploads import read_upload_bytes
@@ -65,6 +71,7 @@ from pycaret_server.llm.consultations import (
     pipeline_suggestion,
     run_explanation,
 )
+from pycaret_server.llm.prompt_safety import plain_text_advice
 from pycaret_server.llm.router import (
     ConsultationContext,
     ConsultationFailed,
@@ -86,6 +93,8 @@ from pycaret_server.llm.schemas import (
     SuggestPipelineRequest,
     TestConnectionResponse,
 )
+from pycaret_server.ratelimit import enforce_limit
+from pycaret_server.security.egress import EgressBlockedError, check_llm_base_url
 
 router = APIRouter(tags=["llm"])
 
@@ -130,6 +139,29 @@ def _serialise_consultation(row: LLMConsultation) -> LLMConsultationRead:
     )
 
 
+def _require_llm_caller(request: Request, user: User, db: Session, workspace_id: str) -> None:
+    """Gate a route that makes a paid provider call (audit LL-3).
+
+    Membership, then a writer role: read-only workspace roles (``viewer``,
+    ``service_account``) cannot spend the workspace's LLM budget. Then a
+    per-user rate limit shared by every LLM route, so a loop or a leaked
+    token cannot run up the provider bill.
+    """
+    member = _require_access(user, db, workspace_id)
+    if not user.is_superuser and member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "your workspace role cannot run LLM consultations"
+        )
+    settings = _app_settings()
+    enforce_limit(
+        request,
+        "llm",
+        user.id,
+        settings.rate_limit_llm_user,
+        settings.rate_limit_llm_window_seconds,
+    )
+
+
 # ------------------------------------------------------------ settings CRUD
 
 
@@ -148,6 +180,13 @@ def get_settings(
     _require_access(user, db, workspace_id)
     row = get_router().get_active_setting(db, workspace_id)
     return _serialise_setting(row) if row else None
+
+
+def _same_endpoint(old: str | None, new: str | None) -> bool:
+    """Whether two base URLs name the same endpoint (trailing ``/`` ignored)."""
+    a = (old or "").strip().rstrip("/")
+    b = (new or "").strip().rstrip("/")
+    return a == b
 
 
 @router.put(
@@ -175,6 +214,11 @@ def upsert_settings(
             status.HTTP_400_BAD_REQUEST,
             f"provider must be one of {list(PROVIDERS)}",
         )
+    base_url = (payload.base_url or "").strip() or None
+    try:
+        check_llm_base_url(base_url)
+    except EgressBlockedError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
     # Disable any other enabled rows in this workspace.
     for other in db.scalars(
@@ -192,12 +236,27 @@ def upsert_settings(
             LLMProviderSetting.provider == payload.provider,
         )
     )
+    # LL-1: the stored key is only ever sent to the endpoint it was entered
+    # for. Pointing an existing row at another base URL needs the key again,
+    # otherwise an admin-class role who cannot read the key could redirect it
+    # to a host they control. Checked before any row is touched.
+    if (
+        row is not None
+        and payload.api_key is None
+        and row.api_key_encrypted
+        and not _same_endpoint(row.base_url, base_url)
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Changing the base URL requires entering the API key again.",
+        )
+
     if row is None:
         row = LLMProviderSetting(
             workspace_id=workspace_id,
             provider=payload.provider,
             api_key_encrypted=_encrypt_secret(payload.api_key) if payload.api_key else None,
-            base_url=payload.base_url,
+            base_url=base_url,
             model_name=payload.model_name,
             enabled=payload.enabled,
             config=dict(payload.config) if payload.config else None,
@@ -208,7 +267,7 @@ def upsert_settings(
         # Preserve existing key if caller passed no new one (PUT-merge).
         if payload.api_key is not None:
             row.api_key_encrypted = _encrypt_secret(payload.api_key)
-        row.base_url = payload.base_url
+        row.base_url = base_url
         row.model_name = payload.model_name
         row.enabled = payload.enabled
         row.config = dict(payload.config) if payload.config else None
@@ -248,13 +307,14 @@ def clear_settings(
 )
 def test_connection(
     workspace_id: str,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> TestConnectionResponse:
     """Verify the workspace's configured provider + API key actually work."""
     if db.get(Workspace, workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, workspace_id)
+    _require_llm_caller(request, user, db, workspace_id)
 
     row = get_router().get_active_setting(db, workspace_id)
     if row is None:
@@ -277,13 +337,14 @@ def test_connection(
 )
 def analyze_dataset(
     payload: AnalyzeDatasetRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
     """Run the dataset-consultant advisory for one ``csv_upload`` DataSource."""
     if db.get(Workspace, payload.workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, payload.workspace_id)
+    _require_llm_caller(request, user, db, payload.workspace_id)
 
     ds = db.get(DataSource, payload.data_source_id)
     if ds is None:
@@ -312,6 +373,7 @@ def analyze_dataset(
         system=system,
         user=user_prompt,
         output_schema=dataset_analysis.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
     )
     try:
         _advice, row = get_router().consult(db, ctx)
@@ -330,6 +392,7 @@ def analyze_dataset(
 )
 def design_experiment(
     payload: DesignExperimentRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -343,7 +406,7 @@ def design_experiment(
     """
     if db.get(Workspace, payload.workspace_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
-    _require_access(user, db, payload.workspace_id)
+    _require_llm_caller(request, user, db, payload.workspace_id)
 
     ds = db.get(DataSource, payload.data_source_id)
     if ds is None:
@@ -372,6 +435,7 @@ def design_experiment(
         system=system,
         user=user_prompt,
         output_schema=experiment_design.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
     )
     try:
         _advice, row = get_router().consult(db, ctx)
@@ -388,6 +452,7 @@ def design_experiment(
 )
 def explain_run(
     payload: ExplainRunRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -400,6 +465,9 @@ def explain_run(
     # Access control traverses run → experiment → project (viewer: advisory read).
     run, exp, proj = require_run_role(db, user, payload.run_id, "viewer")
     workspace_id = proj.workspace_id
+    # Reading the run is a project-viewer right; paying for a provider call
+    # is not open to read-only workspace roles (LL-3).
+    _require_llm_caller(request, user, db, workspace_id)
 
     if run.status not in ("succeeded", "failed", "cancelled"):
         raise HTTPException(
@@ -439,6 +507,7 @@ def explain_run(
         system=system,
         user=user_prompt,
         output_schema=run_explanation.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
         project_id=exp.project_id,
         experiment_id=exp.id,
         run_id=run.id,
@@ -458,6 +527,7 @@ def explain_run(
 )
 def debug_run(
     payload: DebugRunRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -468,6 +538,9 @@ def debug_run(
     """
     run, exp, proj = require_run_role(db, user, payload.run_id, "viewer")
     workspace_id = proj.workspace_id
+    # Reading the run is a project-viewer right; paying for a provider call
+    # is not open to read-only workspace roles (LL-3).
+    _require_llm_caller(request, user, db, workspace_id)
 
     if run.status != "failed":
         raise HTTPException(
@@ -501,6 +574,7 @@ def debug_run(
         system=system,
         user=user_prompt,
         output_schema=failure_debugging.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
         project_id=exp.project_id if exp else None,
         experiment_id=exp.id if exp else None,
         run_id=run.id,
@@ -520,6 +594,7 @@ def debug_run(
 )
 def review_deployment(
     payload: ReviewDeploymentRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -533,7 +608,7 @@ def review_deployment(
     pipeline = db.get(Pipeline, payload.pipeline_id)
     if pipeline is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
-    _require_access(user, db, pipeline.workspace_id)
+    _require_llm_caller(request, user, db, pipeline.workspace_id)
 
     origin_run = db.get(Run, pipeline.origin_run_id) if pipeline.origin_run_id else None
     pipeline_payload = {
@@ -562,6 +637,7 @@ def review_deployment(
         system=system,
         user=user_prompt,
         output_schema=deployment_risk_review.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
         run_id=pipeline.origin_run_id,
     )
     try:
@@ -579,6 +655,7 @@ def review_deployment(
 )
 def analyze_drift(
     payload: AnalyzeDriftRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -595,7 +672,7 @@ def analyze_drift(
     dep = db.get(Deployment, report.deployment_id)
     if dep is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "owning deployment missing")
-    _require_access(user, db, dep.workspace_id)
+    _require_llm_caller(request, user, db, dep.workspace_id)
 
     pipeline = db.get(Pipeline, dep.pipeline_id) if dep.pipeline_id else None
 
@@ -652,6 +729,7 @@ def analyze_drift(
         system=system,
         user=user_prompt,
         output_schema=drift_analysis.OUTPUT_SCHEMA,
+        postprocess=plain_text_advice,
     )
     try:
         _advice, row = get_router().consult(db, ctx)
@@ -674,6 +752,7 @@ def _require_editor(user: User, db: Session, workspace_id: str) -> None:
 @router.post("/llm/suggest-pipeline", response_model=LLMConsultationRead)
 def suggest_pipeline(
     payload: SuggestPipelineRequest,
+    request: Request,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> LLMConsultationRead:
@@ -695,6 +774,7 @@ def suggest_pipeline(
 
     # Persists a consultation about the spec: a write on its project (editor).
     spec, exp, proj = require_spec_role(db, user, payload.pipeline_spec_id, "editor")
+    _require_llm_caller(request, user, db, proj.workspace_id)
     if exp.task == "time_series":
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

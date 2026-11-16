@@ -136,6 +136,31 @@ describe('no raw literals (settings)', () => {
     expectNoRawLiterals(document.body, { allow: ['warehouse', 'snowflake', 'account=acme', 'ORDERS', 'USERS'] });
   });
 
+  it('connections: a classified test failure is shown in the reader language', async () => {
+    m.connections.mockResolvedValue([
+      {
+        ...CONN,
+        last_test_status: 'error',
+        last_test_error: 'Authentication failed. Check the user name and the password or key.',
+        last_test_error_code: 'auth_failed',
+      },
+      {
+        ...CONN,
+        id: 'c2',
+        name: 'lake',
+        last_test_status: 'error',
+        // A server-written message without a code (an invalid name) is shown as sent.
+        last_test_error: 'The port must be a number.',
+        last_test_error_code: null,
+      },
+    ]);
+    renderPseudo(<Connections />, { wrapper: at('/workspaces/ws-1/connections', '/workspaces/:wsId/connections') });
+    expect(
+      await screen.findByText(pseudo('Authentication failed. Check the user name and the password or key.')),
+    ).toBeInTheDocument();
+    expect(screen.getByText('The port must be a number.')).toBeInTheDocument();
+  });
+
   it('connections: per-kind hints for a read-only login', async () => {
     renderPseudo(<Connections />, { wrapper: at('/workspaces/ws-1/connections', '/workspaces/:wsId/connections') });
     await userEvent.click(await screen.findByRole('button', { name: pseudo('New connection') }));

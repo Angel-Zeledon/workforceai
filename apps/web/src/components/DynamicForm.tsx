@@ -238,7 +238,7 @@ export function DynamicForm({
             key={group}
             className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 overflow-hidden"
           >
-            <legend className="px-4 pt-4 text-xs uppercase tracking-wider text-ink-500 font-semibold">
+            <legend className="px-4 pt-4 text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 font-semibold">
               {group}
             </legend>
             {others.length > 0 && (
@@ -264,13 +264,13 @@ export function DynamicForm({
                       disabled={disabled}
                     />
                     {p.description && (
-                      <p className="mt-1 text-[11px] text-ink-500">
+                      <p className="mt-1 text-[11px] text-ink-500 dark:text-ink-400">
                         {p.description}
                       </p>
                     )}
                     {(p.minimum !== null || p.maximum !== null) &&
                       (p.kind === 'int' || p.kind === 'float') && (
-                        <p className="mt-0.5 text-[11px] text-ink-400 font-mono">
+                        <p className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400 font-mono">
                           {p.minimum ?? '−∞'} … {p.maximum ?? '∞'}
                         </p>
                       )}
@@ -293,7 +293,7 @@ export function DynamicForm({
                         {p.name}
                       </label>
                       {p.description && (
-                        <p className="mt-0.5 text-[11px] text-ink-500">
+                        <p className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400">
                           {p.description}
                         </p>
                       )}

@@ -3,14 +3,17 @@
  *
  * Modal launcher mounted at the layout level. Opens with ⌘/Ctrl+K and
  * shows a fuzzy-filtered list of navigation actions across the app.
- * Arrow-key navigation, Enter to invoke.
+ * Arrow-key navigation, Enter to invoke. Follows the ARIA combobox
+ * pattern: the input owns focus (`aria-activedescendant` points at the
+ * highlighted option), the results are a `listbox`, a polite live region
+ * announces the result count, and focus returns to the opener on close.
  *
  * Future: integrate with workspace data so users can jump to recent
  * runs / pipelines / deployments by ID. The current version is purely
  * navigation; that's still a major UX upgrade.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
@@ -45,6 +48,9 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const listId = useId();
+  const optionId = (i: number) => `${listId}-opt-${i}`;
   const navigate = useNavigate();
   const { t } = useTranslation();
 
@@ -64,8 +70,16 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  // Focus the input on open; give focus back to whatever had it on close.
   useEffect(() => {
-    if (open && inputRef.current) inputRef.current.focus();
+    if (!open) return;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    inputRef.current?.focus();
+    return () => {
+      const opener = openerRef.current;
+      if (opener && opener.isConnected) opener.focus();
+    };
   }, [open]);
 
   const commands = useMemo<Command[]>(() => {
@@ -213,38 +227,31 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
     if (c.action) c.action();
   };
 
+  const active = filtered[cursor];
+
   return (
     <div
-      role="dialog"
-      aria-modal
       onClick={() => setOpen(false)}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(15, 23, 42, 0.55)',
-        backdropFilter: 'blur(2px)',
-        zIndex: 100,
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
-        paddingTop: '12vh',
-      }}
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-ink-950/55 backdrop-blur-[2px] pt-[12vh] px-4"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('commandPalette.label')}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: 'min(560px, 90vw)',
-          background: '#FFFFFF',
-          borderRadius: 14,
-          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
-          overflow: 'hidden',
-        }}
+        className="w-full max-w-[560px] overflow-hidden rounded-[14px] border border-ink-200 bg-white shadow-soft-3 dark:border-ink-800 dark:bg-ink-900"
       >
         <input
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('commandPalette.placeholder')}
+          role="combobox"
+          aria-label={t('commandPalette.inputAria')}
+          aria-autocomplete="list"
+          aria-expanded={filtered.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={active ? optionId(cursor) : undefined}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault();
@@ -252,86 +259,75 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setCursor((c) => Math.max(c - 1, 0));
+            } else if (e.key === 'Home' && e.ctrlKey) {
+              e.preventDefault();
+              setCursor(0);
+            } else if (e.key === 'End' && e.ctrlKey) {
+              e.preventDefault();
+              setCursor(Math.max(0, filtered.length - 1));
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              if (filtered[cursor]) invoke(filtered[cursor]);
+              if (active) invoke(active);
+            } else if (e.key === 'Escape') {
+              // Close only the palette, not a dialog open underneath it.
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+            } else if (e.key === 'Tab') {
+              // The input is the only focus stop: keep focus inside the modal.
+              e.preventDefault();
             }
           }}
-          style={{
-            width: '100%',
-            padding: '16px 20px',
-            border: 'none',
-            outline: 'none',
-            fontSize: 15,
-            borderBottom: '1px solid rgba(148,163,184,0.2)',
-            // The dialog body is forced white; without explicit color the
-            // input inherits whatever the dark-mode root sets and renders
-            // white-on-white, which is what users were typing into.
-            color: '#0F172A',
-            background: '#FFFFFF',
-            caretColor: '#0F172A',
-          }}
+          className="block w-full border-0 border-b border-ink-200 bg-white px-5 py-4 text-[15px] text-ink-900 caret-ink-900 placeholder-ink-500 outline-none focus:outline-none dark:border-ink-800 dark:bg-ink-900 dark:text-ink-50 dark:caret-ink-50 dark:placeholder-ink-400"
         />
-        <div style={{ maxHeight: 420, overflowY: 'auto' }}>
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={t('commandPalette.resultsLabel')}
+          className="max-h-[420px] overflow-y-auto"
+        >
           {filtered.length === 0 ? (
-            <div
-              style={{
-                padding: 24,
-                textAlign: 'center',
-                color: '#94A3B8',
-                fontSize: 13,
-              }}
-            >
+            <div className="p-6 text-center text-[13px] text-ink-500 dark:text-ink-400">
               {t('commandPalette.noMatches')}
             </div>
           ) : (
             filtered.map((c, i) => (
-              <button
+              <div
                 key={c.id}
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === cursor}
+                // Keep focus in the input when an option is clicked.
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => invoke(c)}
                 onMouseEnter={() => setCursor(i)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  padding: '10px 20px',
-                  border: 'none',
-                  textAlign: 'left',
-                  background: i === cursor ? 'rgba(91,141,239,0.10)' : 'transparent',
-                  cursor: 'pointer',
-                  fontSize: 14,
-                }}
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-2.5 text-left text-sm ${
+                  i === cursor ? 'bg-accent-50 dark:bg-accent-500/15' : ''
+                }`}
               >
-                <span style={{ color: '#0F172A', fontWeight: 500 }}>{c.label}</span>
+                <span className="font-medium text-ink-900 dark:text-ink-50">{c.label}</span>
                 {c.hint && (
-                  <span style={{ color: '#94A3B8', fontSize: 12 }}>{c.hint}</span>
+                  <span className="truncate text-xs text-ink-500 dark:text-ink-400">{c.hint}</span>
                 )}
-              </button>
+              </div>
             ))
           )}
         </div>
-        <div
-          style={{
-            padding: '8px 20px',
-            borderTop: '1px solid rgba(148,163,184,0.15)',
-            color: '#64748B',
-            fontSize: 11,
-            display: 'flex',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <div role="status" className="sr-only">
+          {t('commandPalette.resultCount', { count: filtered.length })}
+        </div>
+        <div className="flex justify-between border-t border-ink-200 px-5 py-2 text-[11px] text-ink-500 dark:border-ink-800 dark:text-ink-400">
+          <span className="inline-flex items-center gap-1">
             <ArrowUp size={12} aria-hidden />
             <ArrowDown size={12} aria-hidden />
             <span className="sr-only">{t('commandPalette.upDownSr')}</span>
             {t('commandPalette.toNavigate')}
-            <CornerDownLeft size={12} aria-hidden style={{ marginLeft: 8 }} />
+            <CornerDownLeft size={12} aria-hidden className="ml-2" />
             <span className="sr-only">{t('commandPalette.enterSr')}</span>
             {t('commandPalette.toSelect')}
-            <span style={{ marginLeft: 8 }}>{t('commandPalette.escToClose')}</span>
+            <span className="ml-2">{t('commandPalette.escToClose')}</span>
           </span>
-          <span>⌘K</span>
+          <span aria-hidden>⌘K</span>
         </div>
       </div>
     </div>

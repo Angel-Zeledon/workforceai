@@ -132,7 +132,8 @@
     "commentPlaceholder": "Comentario (opcional)…",
     "approve": "Aprobar",
     "reject": "Rechazar",
-    "execute": "Ejecutar acción"
+    "execute": "Ejecutar acción",
+    "commentAria": "Comentario de la revisiÃ³n"
   },
   "lineage": {
     "title": "Linaje",
