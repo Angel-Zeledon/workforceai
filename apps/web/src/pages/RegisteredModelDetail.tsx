@@ -117,9 +117,8 @@ export function RegisteredModelDetail() {
   });
 
   // Phase 12: gated promote-to-production via an ApprovalWorkflow.
-  // The requester auto-signs as the first approver; with the default
-  // ``required_approvals=1`` it lands in "approved" immediately, so the
-  // next user step is to hit Execute from the Approvals inbox.
+  // The request starts pending with no signatures; a workspace admin other
+  // than the requester approves it in the Approvals inbox, then Execute.
   const nav = useNavigate();
   const [requestedFor, setRequestedFor] = useState<{
     versionId: string;
@@ -177,8 +176,9 @@ export function RegisteredModelDetail() {
       />
 
       {/* Phase 12 approval banner — shows after the user has opened
-          a "request promotion" workflow on a version. Either auto-
-          approved (1 sig) ⇒ Execute, or pending more signers. */}
+          a "request promotion" workflow on a version. It starts pending:
+          a workspace admin other than the requester must approve it in
+          the inbox, then it can be executed. */}
       {requestedFor && (
         <div
           className={`card text-sm ${

@@ -343,6 +343,10 @@ def test_promotion_request_enforces_workspace_minimum(world: World) -> None:
 
 
 def test_approval_cannot_promote_another_workspaces_version(world: World) -> None:
+    from datetime import UTC, datetime
+
+    from pycaret_server.db import ApprovalWorkflow
+
     mid, vid = _version(world)
     # The outsider owns a workspace of their own and targets our version.
     r = world.client.post("/api/v1/workspaces", json={"name": "Evil"}, headers=world.h("outsider"))
@@ -356,14 +360,173 @@ def test_approval_cannot_promote_another_workspaces_version(world: World) -> Non
         },
         headers=world.h("outsider"),
     )
-    if r.status_code == 201:
-        aid = r.json()["id"]
-        world.client.post(f"/api/v1/approvals/{aid}/approve", json={}, headers=world.h("outsider"))
-        r = world.client.post(f"/api/v1/approvals/{aid}/execute", headers=world.h("outsider"))
-        assert r.status_code in (400, 404), r.text
-    else:
-        assert r.status_code in (400, 404), r.text
+    assert r.status_code == 404, r.text
+    # Defence in depth: a row that already points across workspaces (and is
+    # validly self-approved by the outsider, sole admin of their workspace)
+    # is still refused at execute time.
+    with _session() as db:
+        w = ApprovalWorkflow(
+            workspace_id=other,
+            target_kind="registered_model_version",
+            target_id=vid,
+            action="promote_to_production",
+            status="approved",
+            required_approvals=1,
+            approvals=[
+                {"user_id": world.ids["outsider"], "approved_at": datetime.now(UTC).isoformat()}
+            ],
+            requested_by=world.ids["outsider"],
+        )
+        db.add(w)
+        db.commit()
+        aid = w.id
+    r = world.client.post(f"/api/v1/approvals/{aid}/execute", headers=world.h("outsider"))
+    assert r.status_code == 404, r.text
+    assert _status(vid) == "staging"
+
+
+def _status(vid: str) -> str:
     from pycaret_server.db import RegisteredModelVersion
 
     with _session() as db:
-        assert db.get(RegisteredModelVersion, vid).status == "staging"
+        return db.get(RegisteredModelVersion, vid).status
+
+
+def _request(world: World, who: str, mid: str, vid: str) -> dict:
+    r = world.client.post(
+        f"/api/v1/registered-models/{mid}/versions/{vid}/request-promotion",
+        json={},
+        headers=world.h(who),
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_editor_cannot_self_approve_a_promotion(world: World) -> None:
+    mid, vid = _version(world)
+    body = _request(world, "editor", mid, vid)
+    # Never auto-signed, so never approved on creation.
+    assert body["status"] == "pending"
+    assert body["approvals"] == []
+    aid = body["id"]
+    c = world.client
+    assert c.post(f"/api/v1/approvals/{aid}/execute", headers=world.h("editor")).status_code == 400
+    # Only a workspace admin may sign a promotion.
+    r = c.post(f"/api/v1/approvals/{aid}/approve", json={}, headers=world.h("editor"))
+    assert r.status_code == 403, r.text
+    assert _status(vid) == "staging"
+
+
+def test_admin_cannot_self_approve_when_other_admins_exist(world: World) -> None:
+    mid, vid = _version(world)
+    aid = _request(world, "wsadmin", mid, vid)["id"]
+    r = world.client.post(f"/api/v1/approvals/{aid}/approve", json={}, headers=world.h("wsadmin"))
+    assert r.status_code == 403, r.text
+    assert _status(vid) == "staging"
+
+
+def test_admin_approval_lets_the_requester_execute(world: World) -> None:
+    mid, vid = _version(world)
+    aid = _request(world, "editor", mid, vid)["id"]
+    c = world.client
+    r = c.post(f"/api/v1/approvals/{aid}/approve", json={}, headers=world.h("wsadmin"))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "approved"
+    r = c.post(f"/api/v1/approvals/{aid}/execute", headers=world.h("editor"))
+    assert r.status_code == 200, r.text
+    assert _status(vid) == "production"
+
+
+def test_single_owner_may_approve_their_own_request_explicitly(world: World) -> None:
+    from pycaret_server.db import RegisteredModel, RegisteredModelVersion
+
+    # The outsider is the only admin of a workspace of their own.
+    c, h = world.client, world.h("outsider")
+    solo = c.post("/api/v1/workspaces", json={"name": "Solo"}, headers=h).json()["id"]
+    with _session() as db:
+        rm = RegisteredModel(workspace_id=solo, name="m", created_by=world.ids["outsider"])
+        db.add(rm)
+        db.flush()
+        v = RegisteredModelVersion(
+            registered_model_id=rm.id, version=1, stored_path="file:///x.pkl"
+        )
+        db.add(v)
+        db.commit()
+        mid, vid = rm.id, v.id
+    body = _request(world, "outsider", mid, vid)
+    assert body["status"] == "pending" and body["approvals"] == []
+    aid = body["id"]
+    assert c.post(f"/api/v1/approvals/{aid}/execute", headers=h).status_code == 400
+    r = c.post(f"/api/v1/approvals/{aid}/approve", json={}, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "approved"
+    assert c.post(f"/api/v1/approvals/{aid}/execute", headers=h).status_code == 200
+    assert _status(vid) == "production"
+
+
+def test_legacy_self_signed_promotion_cannot_be_executed(world: World) -> None:
+    """Rows approved under the old auto-sign rule do not pass execute."""
+    from datetime import UTC, datetime
+
+    from pycaret_server.db import ApprovalWorkflow
+
+    mid, vid = _version(world)
+    with _session() as db:
+        w = ApprovalWorkflow(
+            workspace_id=world.ws,
+            target_kind="registered_model_version",
+            target_id=vid,
+            action="promote_to_production",
+            status="approved",
+            required_approvals=1,
+            approvals=[
+                {"user_id": world.ids["editor"], "approved_at": datetime.now(UTC).isoformat()}
+            ],
+            requested_by=world.ids["editor"],
+        )
+        db.add(w)
+        db.commit()
+        aid = w.id
+    r = world.client.post(f"/api/v1/approvals/{aid}/execute", headers=world.h("editor"))
+    assert r.status_code == 409, r.text
+    assert _status(vid) == "staging"
+
+
+@pytest.mark.parametrize("bad", ["abc", 0, -1, 1.5, True])
+def test_required_approvals_is_validated(world: World, bad) -> None:
+    mid, vid = _version(world)
+    r = world.client.post(
+        f"/api/v1/registered-models/{mid}/versions/{vid}/request-promotion",
+        json={"required_approvals": bad},
+        headers=world.h("editor"),
+    )
+    assert r.status_code == 400, (bad, r.text)
+
+
+def test_public_outsider_calls_leave_counters_alone(world: World, fake_predict) -> None:
+    from pycaret_server.db import Deployment
+
+    dep_id = _deployment(world, "pub-dep", "public")
+    r = world.client.post(
+        "/api/v1/deployments/pub-dep/predict", json=ROWS, headers=world.h("outsider")
+    )
+    assert r.status_code == 200, r.text
+    with _session() as db:
+        d = db.get(Deployment, dep_id)
+        assert (d.inference_count or 0, d.error_count or 0, d.last_inference_at) == (0, 0, None)
+
+
+def test_outsider_cannot_tell_a_paused_deployment_from_a_missing_one(world: World) -> None:
+    from pycaret_server.db import Deployment
+
+    dep_id = _deployment(world, "paused-dep", "workspace")
+    with _session() as db:
+        db.get(Deployment, dep_id).status = "paused"
+        db.commit()
+    paused = world.client.post(
+        "/api/v1/deployments/paused-dep/predict", json=ROWS, headers=world.h("outsider")
+    )
+    missing = world.client.post(
+        "/api/v1/deployments/nope-dep/predict", json=ROWS, headers=world.h("outsider")
+    )
+    assert paused.status_code == missing.status_code == 404

@@ -714,11 +714,12 @@ def _execute_prediction(
     bucketed against ``d.endpoint_slug`` so monitoring stays accurate
     regardless of which URL the client hit.
     """
+    # Authorise first, so outsiders cannot tell a paused slug from a missing one.
+    log_call = _authorise_prediction(request, db, user, d)
     if d.status != "active":
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
         )
-    log_call = _authorise_prediction(request, db, user, d)
 
     rows = payload.get("rows")
     if not isinstance(rows, list) or not rows:
@@ -743,22 +744,25 @@ def _execute_prediction(
     try:
         preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
     except Exception as exc:  # noqa: BLE001
+        if not log_call:
+            # Outsiders on a public deployment leave no trace in the owner's
+            # monitoring (no log, counters or metrics) and see no internals.
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "prediction failed") from exc
         d.error_count += 1
-        if log_call:
-            db.add(
-                PredictionLog(
-                    deployment_id=d.id,
-                    workspace_id=d.workspace_id,
-                    request_id=request_id,
-                    n_rows=len(rows),
-                    latency_ms=None,
-                    status="error",
-                    error=f"{type(exc).__name__}: {exc}",
-                    request_sample=rows[:_MAX_LOG_ROWS],
-                    response_sample=None,
-                    user_id=user.id,
-                )
+        db.add(
+            PredictionLog(
+                deployment_id=d.id,
+                workspace_id=d.workspace_id,
+                request_id=request_id,
+                n_rows=len(rows),
+                latency_ms=None,
+                status="error",
+                error=f"{type(exc).__name__}: {exc}",
+                request_sample=rows[:_MAX_LOG_ROWS],
+                response_sample=None,
+                user_id=user.id,
             )
+        )
         record_predict_metrics(
             db,
             deployment=d,
@@ -769,10 +773,16 @@ def _execute_prediction(
             is_error=True,
         )
         db.commit()
-        if not log_call:
-            # Never echo model internals to callers outside the workspace.
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "prediction failed") from exc
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"prediction failed: {exc}") from exc
+
+    if not log_call:
+        return {
+            "deployment_id": d.id,
+            "endpoint_slug": d.endpoint_slug,
+            "predictions": preds,
+            "latency_ms": latency,
+            "request_id": request_id,
+        }
 
     d.inference_count += len(rows)
     d.last_inference_at = datetime.now(UTC)
@@ -780,21 +790,20 @@ def _execute_prediction(
     d.p50_latency_ms = p50
     d.p95_latency_ms = p95
 
-    if log_call:
-        db.add(
-            PredictionLog(
-                deployment_id=d.id,
-                workspace_id=d.workspace_id,
-                request_id=request_id,
-                n_rows=len(rows),
-                latency_ms=latency,
-                status="ok",
-                error=None,
-                request_sample=rows[:_MAX_LOG_ROWS],
-                response_sample=preds[:_MAX_LOG_ROWS],
-                user_id=user.id,
-            )
+    db.add(
+        PredictionLog(
+            deployment_id=d.id,
+            workspace_id=d.workspace_id,
+            request_id=request_id,
+            n_rows=len(rows),
+            latency_ms=latency,
+            status="ok",
+            error=None,
+            request_sample=rows[:_MAX_LOG_ROWS],
+            response_sample=preds[:_MAX_LOG_ROWS],
+            user_id=user.id,
         )
+    )
     record_predict_metrics(
         db,
         deployment=d,

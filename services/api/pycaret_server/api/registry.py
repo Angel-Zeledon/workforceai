@@ -29,7 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.governance import min_production_approvals
+from pycaret_server.api.governance import min_production_approvals, requested_approvals
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_workspace_writer,
@@ -295,15 +295,17 @@ def request_promotion(
 ) -> dict:
     """Open an :class:`ApprovalWorkflow` to promote a version to production.
 
-    The requester is auto-signed as the first approver. When
-    ``required_approvals=1`` (the default) the workflow flips straight
-    to ``approved`` and the UI can immediately offer the **Execute**
-    button. For higher signature counts the workflow stays pending
-    until other approvers sign off via the inbox.
+    The request starts ``pending`` with no signatures: the requester is
+    never auto-signed. A workspace admin other than the requester must
+    approve it (in a single-admin workspace that admin may approve their
+    own request, with an explicit ``approve`` call); see
+    ``governance.promotion_is_approved``. Then anyone with write access
+    can ``execute`` it.
 
     Body (all optional):
-      * ``required_approvals`` — N signatures needed. Default 1.
-      * ``comment`` — free-form note attached to the requester's signature.
+      * ``required_approvals`` — N signatures needed (at least the
+        workspace's ``min_production_approvals``). Default 1.
+      * ``comment`` — free-form note stored with the request.
     """
     from pycaret_server.db import ApprovalWorkflow
 
@@ -319,34 +321,25 @@ def request_promotion(
 
     # The workspace sets the floor; the requester may only ask for more.
     required = max(
-        int((payload or {}).get("required_approvals") or 1),
+        requested_approvals((payload or {}).get("required_approvals")),
         min_production_approvals(db, m.workspace_id),
     )
     comment = (payload or {}).get("comment")
-
-    # Auto-sign the requester as approval #1.
-    signatures = [
-        {
-            "user_id": user.id,
-            "approved_at": datetime.now(UTC).isoformat(),
-            "comment": comment,
-        }
-    ]
-    initial_status = "approved" if len(signatures) >= required else "pending"
 
     wf = ApprovalWorkflow(
         workspace_id=m.workspace_id,
         target_kind="registered_model_version",
         target_id=version_id,
         action="promote_to_production",
-        status=initial_status,
+        status="pending",
         required_approvals=required,
-        approvals=signatures,
+        approvals=[],
         request_payload={
             "registered_model_id": model_id,
             "version": v.version,
             "current_status": v.status,
             "model_id": v.run_id and v.trial_id,
+            "comment": comment,
         },
         requested_by=user.id,
     )

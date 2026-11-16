@@ -43,7 +43,7 @@ export function Approvals() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   // Signing, rejecting and executing are writes: read-only roles only browse.
-  const { canWrite } = useWorkspaceAccess(wsId);
+  const { canWrite, isAdmin } = useWorkspaceAccess(wsId);
 
   const list = useQuery({
     queryKey: ['approvals', wsId, filter || 'all'],
@@ -146,6 +146,7 @@ export function Approvals() {
               onExecute={() => exec.mutate(selected.id)}
               isPending={approve.isPending || reject.isPending || exec.isPending}
               canWrite={canWrite}
+              isAdmin={isAdmin}
             />
           ) : (
             <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
@@ -209,6 +210,7 @@ function ApprovalDetail({
   onExecute,
   isPending,
   canWrite,
+  isAdmin,
 }: {
   approval: ApprovalWorkflow;
   comment: string;
@@ -218,9 +220,13 @@ function ApprovalDetail({
   onExecute: () => void;
   isPending: boolean;
   canWrite: boolean;
+  isAdmin: boolean;
 }) {
   const { t } = useTranslation('automation');
   const sigs = approval.approvals ?? [];
+  const isPromotion =
+    approval.target_kind === 'registered_model_version' &&
+    approval.action === 'promote_to_production';
   return (
     <div className="card space-y-4">
       <header>
@@ -261,6 +267,7 @@ function ApprovalDetail({
       )}
 
       {approval.status === 'pending' && canWrite && (
+        // A promotion to production is signed by a workspace admin only.
         <div className="space-y-2">
           <textarea
             value={comment}
@@ -270,14 +277,16 @@ function ApprovalDetail({
             rows={2}
           />
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onApprove}
-              disabled={isPending}
-              className="btn-primary"
-            >
-              {t('approvals.approve')}
-            </button>
+            {(isAdmin || !isPromotion) && (
+              <button
+                type="button"
+                onClick={onApprove}
+                disabled={isPending}
+                className="btn-primary"
+              >
+                {t('approvals.approve')}
+              </button>
+            )}
             <button
               type="button"
               onClick={onReject}
