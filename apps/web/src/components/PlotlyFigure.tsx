@@ -22,7 +22,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Plot from 'react-plotly.js';
+import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
 
 import type { PlotlyFigure as PlotlyFigureData } from '../api/types';

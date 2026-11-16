@@ -35,13 +35,13 @@ describe('PlotlyFigure accessibility', () => {
     useUIPrefs.setState({ theme: 'light' });
   });
 
-  it('exposes a named figure with a computed summary and hides the SVG', () => {
+  it('exposes a named figure with a computed summary and hides the SVG', async () => {
     render(<PlotlyFigure figure={FIGURE} title="Comparison" />);
     const fig = screen.getByRole('figure', { name: 'Comparison' });
     expect(fig).toHaveAccessibleDescription(
       'Comparison: chart with 1 data series. AUC: 2 values; highest rf at 0.93, lowest lr at 0.81.',
     );
-    expect(screen.getByTestId('plot').parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect((await screen.findByTestId('plot')).parentElement).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('uses the layout title, then ariaLabel, as the name', () => {

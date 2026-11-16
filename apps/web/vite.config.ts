@@ -34,6 +34,22 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        // Stable, long-cached vendor chunks for the code every page shares.
+        // Plotly is deliberately NOT listed: it stays in its own lazy chunk.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run)\//.test(id)) {
+            return 'vendor-react';
+          }
+          if (/node_modules\/(i18next|react-i18next|i18next-browser-languagedetector)\//.test(id)) {
+            return 'vendor-i18n';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     globals: true,

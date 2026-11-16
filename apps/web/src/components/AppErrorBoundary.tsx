@@ -3,6 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { FullPageMessage } from '@/components/FullPageState';
 
+/** True for a failed lazy-chunk fetch (typically after a redeploy). */
+function isChunkLoadError(error: unknown): boolean {
+  const msg = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  return /ChunkLoadError|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(
+    msg,
+  );
+}
+
 /** The friendly crash screen: reload, or start over from the app home. */
 export function CrashScreen({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -14,7 +22,7 @@ export function CrashScreen({ error }: { error: unknown }) {
       title={t('app.crash.title')}
       body={
         <>
-          <p>{t('app.crash.body')}</p>
+          <p>{t(isChunkLoadError(error) ? 'app.crash.chunkBody' : 'app.crash.body')}</p>
           {detail && (
             <details className="mt-4 text-left">
               <summary className="cursor-pointer text-xs text-ink-500">{t('app.crash.details')}</summary>
