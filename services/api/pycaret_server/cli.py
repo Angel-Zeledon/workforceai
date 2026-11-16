@@ -83,7 +83,7 @@ def _migrate(args: argparse.Namespace) -> int:
                 print(f"reset-dev: no existing file at {p} (continuing)")
 
     _run_alembic("upgrade", args.revision, url=url)
-    print(f"migrated {url} to revision {args.revision}")
+    print(f"migrated {mask_url(url)} to revision {args.revision}")
     return 0
 
 
