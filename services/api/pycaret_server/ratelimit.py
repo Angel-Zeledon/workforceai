@@ -19,6 +19,12 @@ to the route. Per-subject (e.g. email) inside the handler, after normalising::
 Both return 429 with a ``Retry-After`` header and a generic body that never
 reveals whether an account exists.
 
+Failure-only counting (security audit AU-7): :func:`peek_limit` and
+:func:`check_limit` answer without recording anything and :func:`record_hit`
+records without checking, so a caller can count only failed attempts (the
+login route's per-(email, IP) failure throttle and its soft per-email
+backoff).
+
 Task 25 (password reset) should apply it to its routes like this:
 
 * ``POST /auth/password-reset/request`` (and any "forgot password" route):
@@ -60,6 +66,26 @@ if redis.call('ZCARD', key) >= limit then
   local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
   return tostring(oldest[2])
 end
+redis.call('ZADD', key, now, member)
+redis.call('EXPIRE', key, math.ceil(window) + 1)
+return nil
+"""
+
+# Check only: same answer as _LUA, but never records the hit.
+_LUA_CHECK = """
+local key, now, window, limit = KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
+if redis.call('ZCARD', key) >= limit then
+  local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+  return tostring(oldest[2])
+end
+return nil
+"""
+
+# Record only: add the hit whatever the count.
+_LUA_RECORD = """
+local key, now, window, member = KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]), ARGV[3]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
 redis.call('ZADD', key, now, member)
 redis.call('EXPIRE', key, math.ceil(window) + 1)
 return nil
@@ -114,11 +140,15 @@ class RateLimiter:
         with self._lock:
             self._hits.clear()
 
-    def hit(self, key: str, limit: int, window: float) -> int:
-        """Record a hit; return 0 if allowed else seconds to wait (>= 1)."""
+    def hit(self, key: str, limit: int, window: float, *, mode: str = "hit") -> int:
+        """Record a hit; return 0 if allowed else seconds to wait (>= 1).
+
+        ``mode="check"`` only answers (never records); ``mode="record"``
+        records unconditionally and returns 0.
+        """
         if self._redis is not None and self._cooldown_clock() >= self._redis_down_until:
             try:
-                result = self._hit_redis(key, limit, window)
+                result = self._hit_redis(key, limit, window, mode)
             except Exception:  # noqa: BLE001 - degrade to memory
                 self._redis_down_until = self._cooldown_clock() + self._REDIS_COOLDOWN
                 if not self._outage_logged:
@@ -129,20 +159,26 @@ class RateLimiter:
                     self._outage_logged = False
                     logger.info("rate limiter: redis recovered")
                 return result
-        return self._hit_memory(key, limit, window)
+        return self._hit_memory(key, limit, window, mode)
 
-    def _hit_redis(self, key: str, limit: int, window: float) -> int:
+    def _hit_redis(self, key: str, limit: int, window: float, mode: str = "hit") -> int:
         now = self._redis_clock()
         # Hash the subject so emails never appear in Redis key names.
         rkey = "pycaret:rl:" + hashlib.sha256(key.encode()).hexdigest()
-        oldest = self._redis.eval(_LUA, 1, rkey, now, window, limit, uuid.uuid4().hex)
+        if mode == "check":
+            oldest = self._redis.eval(_LUA_CHECK, 1, rkey, now, window, limit)
+        elif mode == "record":
+            self._redis.eval(_LUA_RECORD, 1, rkey, now, window, uuid.uuid4().hex)
+            return 0
+        else:
+            oldest = self._redis.eval(_LUA, 1, rkey, now, window, limit, uuid.uuid4().hex)
         if oldest is None:
             return 0
         if isinstance(oldest, bytes):
             oldest = oldest.decode()
         return max(1, math.ceil(float(oldest) + window - now))
 
-    def _hit_memory(self, key: str, limit: int, window: float) -> int:
+    def _hit_memory(self, key: str, limit: int, window: float, mode: str = "hit") -> int:
         now = self._mem_clock()
         with self._lock:
             self._calls += 1
@@ -153,9 +189,11 @@ class RateLimiter:
             while q and q[0] <= now - window:
                 q.popleft()
             retry = 0
-            if len(q) >= limit:
+            if mode == "record":
+                q.append(now)
+            elif len(q) >= limit:
                 retry = max(1, math.ceil(q[0] + window - now))
-            else:
+            elif mode == "hit":
                 q.append(now)
             self._hits[key] = (q, window)
             while len(self._hits) > self._max_keys:
@@ -228,6 +266,36 @@ def enforce_limit(request: Request, scope: str, subject: str, limit: int, window
             "too many requests, try again later",
             headers={"Retry-After": str(retry)},
         )
+
+
+def peek_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> int:
+    """Seconds until ``subject`` drops below ``limit`` hits in ``window`` (0 = below it).
+
+    Records nothing and never raises; 0 when limiting is off.
+    """
+    settings = get_settings()
+    if not settings.rate_limit_enabled or limit <= 0:
+        return 0
+    return get_rate_limiter(request).hit(f"{scope}:{subject}", limit, window, mode="check")
+
+
+def check_limit(request: Request, scope: str, subject: str, limit: int, window: int) -> None:
+    """Raise 429 when ``subject`` already has ``limit`` hits in ``window``; records nothing."""
+    retry = peek_limit(request, scope, subject, limit, window)
+    if retry:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many requests, try again later",
+            headers={"Retry-After": str(retry)},
+        )
+
+
+def record_hit(request: Request, scope: str, subject: str, limit: int, window: int) -> None:
+    """Count one hit for ``subject`` without checking (e.g. a failed login)."""
+    settings = get_settings()
+    if not settings.rate_limit_enabled or limit <= 0:
+        return
+    get_rate_limiter(request).hit(f"{scope}:{subject}", limit, window, mode="record")
 
 
 def limit_by_ip(scope: str, limit_setting: str, window_setting: str) -> Callable[[Request], None]:

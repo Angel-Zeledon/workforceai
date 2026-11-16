@@ -12,7 +12,7 @@
     "new": "New password (min. 10 characters)",
     "confirm": "Confirm new password",
     "mismatch": "Passwords do not match.",
-    "signsOutOthers": "Changing your password signs you out of your other devices.",
+    "signsOutOthers": "Changing your password signs you out of your other devices. API keys keep working: revoke them on the API keys page if they may be compromised.",
     "submit": "Change password",
     "changed": "Password changed."
   },

@@ -6,6 +6,7 @@ import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -32,6 +33,7 @@ from pycaret_server.api.schemas import (
 )
 from pycaret_server.auth import (
     CurrentUser,
+    bump_token_version,
     create_access_token,
     create_refresh_token,
     hash_password,
@@ -56,7 +58,15 @@ from pycaret_server.db import (
 from pycaret_server.db import (
     Session as UserSession,
 )
-from pycaret_server.ratelimit import enforce_limit, limit_by_ip, normalize_email
+from pycaret_server.ratelimit import (
+    check_limit,
+    client_ip,
+    enforce_limit,
+    limit_by_ip,
+    normalize_email,
+    peek_limit,
+    record_hit,
+)
 from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -135,6 +145,9 @@ def signup(
 
     email = str(payload.email).lower()
     # One generic message regardless of how the existing address was cased.
+    # This 409 confirms the address is registered (security audit AU-6). Accepted
+    # by owner ruling: there is no email verification, and sign-up is off by
+    # default, so there is no "already registered" email to send instead.
     conflict = HTTPException(status.HTTP_409_CONFLICT, "an account with this email already exists")
     if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
         raise conflict
@@ -185,28 +198,63 @@ def login(
 ) -> TokenPairResponse:
     """Email + password login. Returns access + refresh tokens.
 
-    Rate limited per IP and per (normalised) email; the 429 is identical
-    whether or not the account exists.
+    Rate limits (AU-7), all keyed so that a third party cannot lock a chosen
+    account out from their own address:
+
+    - per client IP across emails (``limit_by_ip``, T37);
+    - per (email, IP) on every attempt, and on *failed* attempts over a
+      longer window;
+    - a soft per-email backoff: once an email has collected
+      ``rate_limit_login_email_global`` failures from all IPs, an IP that
+      has itself failed for that email must wait. An IP with no recent
+      failure for the email is never blocked, so a correct password from a
+      clean address always gets in.
+
+    The 429 is identical whether or not the account exists. Unknown
+    accounts still pay for a bcrypt check, so response time does not
+    reveal them (AU-5).
     """
     settings = get_settings()
+    email = normalize_email(str(payload.email))
+    pair = f"{email}|{client_ip(request, settings)}"
     enforce_limit(
         request,
-        "login:email",
-        normalize_email(str(payload.email)),
+        "login:email-ip",
+        pair,
         settings.rate_limit_login_email,
         settings.rate_limit_login_window_seconds,
     )
+    fail_window = settings.rate_limit_login_email_global_window_seconds
+    pair_cap = settings.rate_limit_login_email_ip_failures
+    global_cap = settings.rate_limit_login_email_global
+    check_limit(request, "login:pair-failures", pair, pair_cap, fail_window)
+    under_attack = peek_limit(request, "login:email-failures", email, global_cap, fail_window)
+    if under_attack and peek_limit(request, "login:pair-failures", pair, 1, fail_window):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "too many requests, try again later",
+            headers={"Retry-After": str(under_attack)},
+        )
+
+    def _fail() -> HTTPException:
+        record_hit(request, "login:pair-failures", pair, max(pair_cap, 1), fail_window)
+        record_hit(request, "login:email-failures", email, global_cap, fail_window)
+        return HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
 
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is None or user.password_hash is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+        verify_password(payload.password, _dummy_password_hash())
+        raise _fail()
     if not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+        raise _fail()
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "user inactive")
 
     access_token = create_access_token(
-        user_id=user.id, email=user.email, is_superuser=user.is_superuser
+        user_id=user.id,
+        email=user.email,
+        is_superuser=user.is_superuser,
+        token_version=user.token_version or 0,
     )
     refresh_plain, refresh_hash, expires_at = create_refresh_token()
     db.add(
@@ -223,6 +271,41 @@ def login(
         refresh_token=refresh_plain,
         expires_in=settings.access_token_ttl_minutes * 60,
     )
+
+
+@lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    """A bcrypt hash nobody knows the password of, for unknown-account logins."""
+    return hash_password(secrets.token_urlsafe(32))
+
+
+def _refresh_reuse_detected(db: Session, session: UserSession, now: datetime) -> None:
+    """React to an already-exchanged refresh token being presented again (AU-8).
+
+    Only rows with ``rotated_at`` count: rotation means two parties held
+    the token, the legitimate client and whoever copied it. We cannot tell
+    which one is asking, so every session of the user is revoked and every
+    outstanding access token is cut off. Sessions revoked by logout,
+    password change or reset have no ``rotated_at``; a stale client
+    presenting one just gets the plain 401. A token rotated within
+    ``refresh_reuse_grace_seconds`` is treated as two tabs racing the same
+    rotation and also only gets the plain 401.
+    """
+    rotated = session.rotated_at
+    if rotated is None:
+        return
+    if rotated.tzinfo is None:
+        rotated = rotated.replace(tzinfo=UTC)
+    grace = timedelta(seconds=get_settings().refresh_reuse_grace_seconds)
+    if now - rotated <= grace:
+        return
+    user = db.get(User, session.user_id)
+    if user is None:
+        return
+    _revoke_sessions(db, user.id)
+    bump_token_version(user)
+    db.commit()
+    _log.warning("refresh token reuse detected for user %s; all sessions revoked", user.id)
 
 
 @router.post("/refresh", response_model=TokenPairResponse)
@@ -244,6 +327,8 @@ def refresh(
     if expires is not None and expires.tzinfo is None:
         expires = expires.replace(tzinfo=UTC)
     now_naive_safe = now.replace(tzinfo=now.tzinfo) if expires is None else now
+    if session is not None and session.revoked_at is not None:
+        _refresh_reuse_detected(db, session, now)
     if session is None or session.revoked_at is not None or expires <= now_naive_safe:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid refresh token")
 
@@ -251,8 +336,10 @@ def refresh(
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "user not found")
 
-    # Rotate — invalidate the old row and mint a fresh one.
+    # Rotate — invalidate the old row and mint a fresh one. ``rotated_at``
+    # marks the token as exchanged, which is what reuse detection looks for.
     session.revoked_at = now
+    session.rotated_at = now
     new_plain, new_hash, new_expires = create_refresh_token()
     db.add(
         UserSession(
@@ -265,7 +352,10 @@ def refresh(
 
     return TokenPairResponse(
         access_token=create_access_token(
-            user_id=user.id, email=user.email, is_superuser=user.is_superuser
+            user_id=user.id,
+            email=user.email,
+            is_superuser=user.is_superuser,
+            token_version=user.token_version or 0,
         ),
         refresh_token=new_plain,
         expires_in=settings.access_token_ttl_minutes * 60,
@@ -337,6 +427,7 @@ def change_password(
 
     The calling session is identified by the plaintext refresh token in the
     body; without it, all sessions (including the caller's) are revoked.
+    Every access token issued before the change stops working.
     """
     if user.password_hash is None or not verify_password(
         payload.current_password, user.password_hash
@@ -348,6 +439,10 @@ def change_password(
             "new password must differ from the current password",
         )
     user.password_hash = hash_password(payload.new_password)
+    # Cut off every outstanding access token, the caller's included: the
+    # kept session refreshes into a new one (AU-3). API keys are left alone
+    # by owner ruling; the UI tells the user to review them.
+    bump_token_version(user)
     keep = hash_refresh_token(payload.refresh_token) if payload.refresh_token else None
     _revoke_sessions(db, user.id, keep_hash=keep)
     db.commit()
@@ -669,6 +764,7 @@ def reset_password(
     ):
         t.used_at = now
     _revoke_sessions(db, user.id)
+    bump_token_version(user)
     db.commit()
 
 

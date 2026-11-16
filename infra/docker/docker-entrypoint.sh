@@ -9,7 +9,10 @@
 #      Without this step the api auto-rotates an ephemeral key each restart,
 #      which silently breaks every previously-encrypted secret in the DB
 #      (we lived this bug in session 55 — don't repeat it).
-#   2. Exec the actual server. (Replace this process so docker stop signals
+#   2. Same for PYCARET_JWT_SECRET (persisted to /data/.secrets/jwt.secret),
+#      so a quick-start install never signs tokens with a key that is
+#      printed in the public repo (security audit AU-2).
+#   3. Exec the actual server. (Replace this process so docker stop signals
 #      reach uvicorn directly — no "leaked PID 1" weirdness.)
 
 set -eu
@@ -31,6 +34,22 @@ if [ -z "${PYCARET_SECRETS_KEY:-}" ]; then
     echo "[entrypoint] using persisted PYCARET_SECRETS_KEY from $KEY_FILE"
 else
     echo "[entrypoint] using PYCARET_SECRETS_KEY from environment"
+fi
+
+JWT_FILE="$SECRETS_DIR/jwt.secret"
+
+if [ -z "${PYCARET_JWT_SECRET:-}" ]; then
+    if [ ! -f "$JWT_FILE" ]; then
+        mkdir -p "$SECRETS_DIR"
+        python -c "import secrets, sys; sys.stdout.write(secrets.token_hex(32))" > "$JWT_FILE"
+        chmod 600 "$JWT_FILE"
+        echo "[entrypoint] generated new PYCARET_JWT_SECRET → $JWT_FILE (0600)"
+    fi
+    PYCARET_JWT_SECRET="$(cat "$JWT_FILE")"
+    export PYCARET_JWT_SECRET
+    echo "[entrypoint] using persisted PYCARET_JWT_SECRET from $JWT_FILE"
+else
+    echo "[entrypoint] using PYCARET_JWT_SECRET from environment"
 fi
 
 exec "$@"
