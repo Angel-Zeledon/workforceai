@@ -83,10 +83,10 @@ def _input_schema(run: Run, db: Session) -> tuple[list[dict[str, str]], dict[str
     to serve the same purpose (prefilling a working example), without
     importing that module.
     """
-    from pycaret_server.api.plots import _load_dataset_frame
+    from pycaret_server.api.plots import load_run_frame
 
     snap = run.snapshot or {}
-    df = _load_dataset_frame(snap, db)
+    df = load_run_frame(run, db)
     if df is None:
         return [], {}
     target = snap.get("target")

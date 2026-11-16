@@ -260,7 +260,10 @@ def _handle_batch_predict(job: Job, session) -> None:
     if d is None:
         raise ValueError(f"deployment {deployment_id} not found")
     ds = session.get(DataSource, input_ds_id)
-    if ds is None:
+    # The payload carries a schedule's spec, which the caller wrote: the input
+    # must be a data source of the deployment's own workspace. Same message
+    # either way, so the payload cannot probe another workspace's ids.
+    if ds is None or ds.workspace_id != d.workspace_id:
         raise ValueError(f"input data source {input_ds_id} not found")
 
     # Resolve the artifact URI to load. Phase 7 RegisteredModelVersion
