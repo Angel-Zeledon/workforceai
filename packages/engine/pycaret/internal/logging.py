@@ -7,7 +7,6 @@
 
 import logging
 import os
-import traceback
 import warnings
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
@@ -142,19 +141,27 @@ def create_logger(
     if logger.hasHandlers():
         logger.handlers.clear()
 
-    # custom path for logging, if not given, will use local logs.log
-    logPath = os.getenv("PYCARET_CUSTOM_LOGGING_PATH", "logs.log")
-    path = logPath if isinstance(log, bool) else log
-    ch: Optional[Union[logging.FileHandler, logging.NullHandler]] = None
-    try:
-        ch = logging.FileHandler(path)
-    except Exception:
-        warnings.warn(
-            f"Could not attach a FileHandler to the logger at path {path}! "
-            "No logs will be saved."
-        )
-        traceback.print_exc()
-        ch = logging.NullHandler()
+    # Log file path. Precedence: explicit ``log`` str, PYCARET_LOG_FILE,
+    # PYCARET_CUSTOM_LOGGING_PATH, default "logs.log". An empty env value
+    # disables file logging (stderr only).
+    if isinstance(log, str):
+        path = log
+    elif "PYCARET_LOG_FILE" in os.environ:
+        path = os.environ["PYCARET_LOG_FILE"]
+    else:
+        path = os.getenv("PYCARET_CUSTOM_LOGGING_PATH", "logs.log")
+    ch: logging.Handler
+    if not path:
+        ch = logging.StreamHandler()
+    else:
+        try:
+            ch = logging.FileHandler(path)
+        except Exception as exc:
+            # Read-only working dir (e.g. non-root container): stay quiet.
+            logging.getLogger(__name__).debug(
+                "Could not open log file %r (%s); logging to stderr.", path, exc
+            )
+            ch = logging.StreamHandler()
     ch.setLevel(logging.DEBUG)
 
     # create formatter
