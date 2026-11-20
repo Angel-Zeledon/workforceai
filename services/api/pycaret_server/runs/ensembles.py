@@ -447,11 +447,13 @@ def create_ensemble_trial(
     try:
         get_orchestrator().submit_job(job.id, execute_ensemble_job)
     except Exception as exc:  # noqa: BLE001 — never leave a trial queued forever
+        from pycaret_server.runs.orchestrator import fail_unsubmitted_jobs
+
         _log.exception("could not submit ensemble job %s", job.id)
-        trial.status = "failed"
-        trial.error = f"Could not start the ensemble: {type(exc).__name__}: {exc}"
-        trial.finished_at = datetime.now(UTC)
-        db.commit()
+        fail_unsubmitted_jobs(
+            [job.id], f"Could not start the ensemble: {type(exc).__name__}: {exc}"
+        )
+        db.refresh(trial)
     return trial
 
 

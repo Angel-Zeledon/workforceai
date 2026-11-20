@@ -298,14 +298,20 @@ def list_trials(
             Trial.created_at.asc(),
         )
     ).all()
+    # In flight (nothing ranked yet) show a positional placeholder rank. The
+    # baseline and failed/cancelled trials are never ranked, so they must not
+    # consume a position either.
+    overrides: dict[str, int] = {}
+    if not any(t.rank is not None for t in trials):
+        pos = 0
+        for t in trials:
+            if t.is_baseline or t.status not in ("queued", "running", "succeeded"):
+                continue
+            pos += 1
+            overrides[t.id] = pos
     return {
         "run_id": run_id,
-        "items": [
-            _trial_response_dict(
-                t, rank_override=idx + 1 if t.rank is None and not t.is_baseline else None
-            )
-            for idx, t in enumerate(trials)
-        ],
+        "items": [_trial_response_dict(t, rank_override=overrides.get(t.id)) for t in trials],
     }
 
 

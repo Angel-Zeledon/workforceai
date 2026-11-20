@@ -121,6 +121,67 @@ def _set_slot_job(job_id: str | None, status: str) -> None:
         session.close()
 
 
+def fail_unsubmitted_jobs(job_ids: list[str], error: str) -> None:
+    """Move jobs that could not be handed to a worker (and their trials) to ``failed``.
+
+    Conditional updates only touch rows still ``queued``, so a job or trial
+    the user cancelled in the meantime stays cancelled. Each trial actually
+    failed here fires ``trial.failed``; the owning Runs are reconciled and, if
+    that left them ``failed`` without a message, given ``error``.
+    Best-effort: never raises.
+    """
+    if not job_ids:
+        return
+    session = get_session()
+    failed_by_run: dict[str, int] = {}
+    run_ids: set[str] = set()
+    try:
+        now = datetime.now(UTC)
+        for job_id in job_ids:
+            job = session.get(Job, job_id)
+            if job is None:
+                continue
+            if job.run_id:
+                run_ids.add(job.run_id)
+            session.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == "queued")
+                .values(status="failed", error=error, finished_at=now)
+            )
+            if job.correlation_id:
+                res = session.execute(
+                    update(Trial)
+                    .where(Trial.id == job.correlation_id, Trial.status == "queued")
+                    .values(status="failed", error=error, finished_at=now)
+                )
+                if res.rowcount and job.run_id:
+                    failed_by_run[job.run_id] = failed_by_run.get(job.run_id, 0) + res.rowcount
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        _log.exception("could not fail unsubmitted jobs %s", job_ids)
+        session.close()
+        return
+    try:
+        for run_id, n in failed_by_run.items():
+            for _ in range(n):
+                _fire_run_event(run_id, "trial.failed")
+        for run_id in run_ids:
+            try:
+                reconcile_run_status(session, run_id)
+                session.execute(
+                    update(Run)
+                    .where(Run.id == run_id, Run.status == "failed", Run.error.is_(None))
+                    .values(error=error)
+                )
+                session.commit()
+            except Exception:  # noqa: BLE001
+                session.rollback()
+                _log.exception("could not reconcile run %s after failing unsubmitted jobs", run_id)
+    finally:
+        session.close()
+
+
 @dataclass
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
