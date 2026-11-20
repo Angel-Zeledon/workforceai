@@ -12,6 +12,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
+  EyeOff,
   FileBarChart,
   Search,
   ShieldAlert,
@@ -32,7 +33,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatFixed } from '@/i18n/format';
 
-type Severity = 'low' | 'medium' | 'high';
+type Severity = 'low' | 'medium' | 'high' | 'unmonitored';
 
 /** Kinds that carry a placeholder score of 0, not a measurement. */
 const UNSCORED_KINDS: ReadonlySet<DriftKind> = new Set(['insufficient_data', 'not_monitored']);
@@ -45,6 +46,9 @@ function scoredValues(report: DriftReportRead): number[] {
 }
 
 function severity(report: DriftReportRead): Severity {
+  // Nothing measured and something not monitored: "Low" would claim stability.
+  const kinds = Object.values(report.feature_drift_json ?? {});
+  if (kinds.length > 0 && kinds.every((v) => v.kind === 'not_monitored')) return 'unmonitored';
   // Heuristic: count features with score > 0.25 (moderate drift threshold).
   const moderate = scoredValues(report).filter((s) => s > 0.25).length;
   if (moderate >= 3) return 'high';
@@ -70,17 +74,20 @@ const SEVERITY_TONE: Record<Severity, ChipTone> = {
   low: 'success',
   medium: 'warn',
   high: 'danger',
+  unmonitored: 'neutral',
 };
 /** Same icons as the severity tiles, so the badge never relies on colour alone. */
 const SEVERITY_ICON: Record<Severity, LucideIcon> = {
   low: ShieldCheck,
   medium: TriangleAlert,
   high: ShieldAlert,
+  unmonitored: EyeOff,
 };
 const SEVERITY_LABEL = {
   low: 'dashboard.severity.low',
   medium: 'dashboard.severity.medium',
   high: 'dashboard.severity.high',
+  unmonitored: 'dashboard.severity.unmonitored',
 } as const satisfies Record<Severity, string>;
 
 function SeverityBadge({ s }: { s: Severity }) {
@@ -243,6 +250,7 @@ export function DriftDashboard() {
               { value: 'high', label: t('dashboard.severity.high') },
               { value: 'medium', label: t('dashboard.severity.medium') },
               { value: 'low', label: t('dashboard.severity.low') },
+              { value: 'unmonitored', label: t('dashboard.severity.unmonitored') },
             ]}
             className="sm:w-72"
           />

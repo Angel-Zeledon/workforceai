@@ -34,6 +34,8 @@ export function useWorkspaceAccess(wsId: string | null | undefined) {
     queryKey: ['members', wsId],
     queryFn: () => membersApi.list(wsId!),
     enabled: !!wsId,
+    // A 403/404 will not change on retry; callers fall back while the role is unknown.
+    retry: false,
   });
   const role: WorkspaceRole | null =
     members.data && me ? (members.data.find((m) => m.user_id === me.id)?.role ?? null) : null;
