@@ -435,21 +435,30 @@ def _spawn_trials(
     for j in jobs:
         db.refresh(j)
 
+    # Redis when configured; in-process executor otherwise (or as fallback).
+    _enqueue_or_submit(jobs, settings)
+
+
+def _enqueue_or_submit(jobs: list[Job], settings: Any) -> None:
+    """Enqueue on redis when configured; run in-process otherwise.
+
+    If redis fails part-way, only the jobs not yet enqueued fall back to the
+    in-process executor, so an already-enqueued job never runs twice.
+    """
+    pending = list(jobs)
     if settings.runs_backend == "redis":
-        # Try to enqueue. On failure, fall back to the in-process
-        # executor — dev workflows keep working without Redis.
         try:
             from pycaret_server.runs.queue_redis import enqueue_job
 
-            for j in jobs:
-                enqueue_job(j.id, queue=j.queue, redis_url=settings.redis_url)
+            while pending:
+                enqueue_job(pending[0].id, queue=pending[0].queue, redis_url=settings.redis_url)
+                pending.pop(0)
             return
         except Exception:  # noqa: BLE001
             _log.warning("redis backend selected but enqueue failed; running in-process")
-
     # In-process fallback: submit each Trial-Job to the orchestrator's
     # ThreadPoolExecutor. They run in parallel up to max_workers.
-    _submit_trial_jobs(jobs)
+    _submit_trial_jobs(pending)
 
 
 def _submit_trial_jobs(jobs: list[Job]) -> None:
@@ -592,17 +601,7 @@ def _spawn_search_trials(
     for j in jobs:
         db.refresh(j)
 
-    if settings.runs_backend == "redis":
-        try:
-            from pycaret_server.runs.queue_redis import enqueue_job
-
-            for j in jobs:
-                enqueue_job(j.id, queue=j.queue, redis_url=settings.redis_url)
-            return
-        except Exception:  # noqa: BLE001
-            _log.warning("redis backend selected but enqueue failed; running in-process")
-
-    _submit_trial_jobs(jobs)
+    _enqueue_or_submit(jobs, settings)
 
 
 def _submit_legacy_setup(
