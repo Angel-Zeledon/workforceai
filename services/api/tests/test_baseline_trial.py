@@ -429,15 +429,15 @@ def test_clustering_compare_gets_no_baseline(client):
         json={"sklearn_dataset": "iris"},
         headers=headers,
     )
-    assert r.status_code in (201, 400, 422), r.text
-    if r.status_code != 201:
-        return  # unsupervised specs may be rejected before dispatch; nothing to assert
+    assert r.status_code == 201, r.text
     from pycaret_server.db import Trial
     from pycaret_server.db import session as sess_mod
 
     with sess_mod.session_factory() as db:
         trials = db.scalars(select(Trial).where(Trial.run_id == r.json()["id"])).all()
-    assert trials and not any(t.is_baseline for t in trials)
+    # The run must really have produced trials, or "no baseline" is vacuous.
+    assert len(trials) >= 1
+    assert not any(t.is_baseline for t in trials)
 
 
 def test_baseline_only_for_supervised_tasks():
@@ -446,3 +446,102 @@ def test_baseline_only_for_supervised_tasks():
     from pycaret_server.runs.dispatch import _BASELINE_PARAMS
 
     assert set(_BASELINE_PARAMS) == {"classification", "regression"}
+
+
+class _NoopOrchestrator:
+    """Accepts trial jobs and never runs them, so trials stay in flight."""
+
+    def submit_trial_job(self, job_id):
+        return None
+
+
+class _BrokenOrchestrator:
+    def submit_trial_job(self, job_id):
+        raise RuntimeError("worker pool is down")
+
+
+def test_in_flight_rank_override_skips_the_baseline(client, monkeypatch):
+    from pycaret_server.runs import orchestrator
+
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lambda: _NoopOrchestrator())
+    headers, pid = _bootstrap_and_project(client)
+    spec_id = _create(client, headers, pid, {"mode": "compare", "include": ["lr", "dt"]}).json()[
+        "id"
+    ]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+    from datetime import UTC, datetime
+
+    from pycaret_server.db import Trial
+    from pycaret_server.db import session as sess_mod
+
+    # Baseline first in the list, plus a failed trial that must not take a slot.
+    with sess_mod.session_factory() as db:
+        rows = db.scalars(select(Trial).where(Trial.run_id == run_id)).all()
+        base_row = next(t for t in rows if t.is_baseline)
+        base_row.created_at = datetime(2000, 1, 1, tzinfo=UTC)
+        next(t for t in rows if not t.is_baseline).status = "failed"
+        db.commit()
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    assert items[0]["is_baseline"] and items[0]["rank"] is None
+    others = [i for i in items if not i["is_baseline"]]
+    assert sorted((i["status"], i["rank"]) for i in others) == [("failed", None), ("queued", 1)]
+
+
+def test_submit_failure_fails_jobs_and_trials(client, monkeypatch):
+    from pycaret_server.db import Job, Run
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs import orchestrator
+
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lambda: _BrokenOrchestrator())
+    headers, pid = _bootstrap_and_project(client)
+    spec_id = _create(client, headers, pid, {"mode": "compare", "include": ["lr", "dt"]}).json()[
+        "id"
+    ]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+    items = client.get(f"/api/v1/runs/{run_id}/trials", headers=headers).json()["items"]
+    assert items and all(i["status"] == "failed" for i in items)
+    assert all("worker pool is down" in (i["error"] or "") for i in items)
+    with sess_mod.session_factory() as db:
+        jobs = db.scalars(select(Job).where(Job.run_id == run_id)).all()
+        assert jobs and all(j.status == "failed" and j.error for j in jobs)
+        assert db.get(Run, run_id).status == "failed"
+
+
+def test_fail_unsubmitted_never_clobbers_a_cancelled_trial(client, monkeypatch):
+    from pycaret_server.db import Job, Trial
+    from pycaret_server.db import session as sess_mod
+    from pycaret_server.runs import orchestrator
+
+    monkeypatch.setattr(orchestrator, "get_orchestrator", lambda: _NoopOrchestrator())
+    headers, pid = _bootstrap_and_project(client)
+    spec_id = _create(client, headers, pid, {"mode": "compare", "include": ["lr"]}).json()["id"]
+    r = client.post(
+        f"/api/v1/pipeline-specs/{spec_id}/execute",
+        json={"sklearn_dataset": "iris"},
+        headers=headers,
+    )
+    run_id = r.json()["id"]
+    with sess_mod.session_factory() as db:
+        jobs = db.scalars(select(Job).where(Job.run_id == run_id)).all()
+        victim = db.get(Trial, jobs[0].correlation_id)
+        victim.status = "cancelled"
+        jobs[0].status = "cancelled"
+        db.commit()
+        ids = [j.id for j in jobs]
+        victim_id = victim.id
+    orchestrator.fail_unsubmitted_jobs(ids, "boom")
+    with sess_mod.session_factory() as db:
+        assert db.get(Trial, victim_id).status == "cancelled"
+        assert db.get(Job, jobs[0].id).status == "cancelled"

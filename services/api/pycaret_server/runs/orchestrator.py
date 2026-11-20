@@ -121,6 +121,46 @@ def _set_slot_job(job_id: str | None, status: str) -> None:
         session.close()
 
 
+def fail_unsubmitted_jobs(job_ids: list[str], error: str) -> None:
+    """Move jobs that could not be handed to a worker (and their trials) to ``failed``.
+
+    Conditional updates only touch rows still ``queued``, so a job or trial
+    the user cancelled in the meantime stays cancelled. The owning Runs are
+    reconciled afterwards. Best-effort: never raises.
+    """
+    if not job_ids:
+        return
+    session = get_session()
+    try:
+        now = datetime.now(UTC)
+        run_ids: set[str] = set()
+        for job_id in job_ids:
+            job = session.get(Job, job_id)
+            if job is None:
+                continue
+            if job.run_id:
+                run_ids.add(job.run_id)
+            session.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == "queued")
+                .values(status="failed", error=error, finished_at=now)
+            )
+            if job.correlation_id:
+                session.execute(
+                    update(Trial)
+                    .where(Trial.id == job.correlation_id, Trial.status == "queued")
+                    .values(status="failed", error=error, finished_at=now)
+                )
+        session.commit()
+        for run_id in run_ids:
+            reconcile_run_status(session, run_id)
+    except Exception:  # noqa: BLE001
+        session.rollback()
+        _log.exception("could not fail unsubmitted jobs %s", job_ids)
+    finally:
+        session.close()
+
+
 @dataclass
 class TrialActionSpec:
     """A follow-on action on existing trial(s) of a succeeded run.
