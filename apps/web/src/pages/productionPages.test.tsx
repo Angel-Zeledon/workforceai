@@ -154,6 +154,29 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(within(list).getByText(/0 of 1 features drifted · 3 not monitored/)).toBeInTheDocument();
   });
 
+  it('DriftDashboard: a report with every feature not monitored reads "Not monitored", not "Low"', async () => {
+    const user = userEvent.setup();
+    driftListMock.mockResolvedValue([
+      {
+        id: 'r-all-pooled',
+        deployment_id: 'd1',
+        created_at: '2026-11-10T00:00:00Z',
+        feature_drift_json: {
+          zip: { score: 0, kind: 'not_monitored', psi: null, reason: 'no_common_level' },
+          sku: { score: 0, kind: 'not_monitored', psi: null, reason: 'no_common_level' },
+        },
+      },
+    ]);
+    renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('Not monitored')).toBeInTheDocument();
+    expect(within(table).queryByText('Low')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Low' }));
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Not monitored' }));
+    expect(within(screen.getByRole('table')).getByText('Not monitored')).toBeInTheDocument();
+  });
+
   it('Monitoring: readable rule sentence and a switch to disable it', async () => {
     const user = userEvent.setup();
     renderAt(<Monitoring />, '/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring');

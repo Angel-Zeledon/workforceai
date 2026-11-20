@@ -104,7 +104,8 @@
       "all": "All",
       "high": "High",
       "medium": "Medium",
-      "low": "Low"
+      "low": "Low",
+      "unmonitored": "Not monitored"
     },
     "emptyNone": "No drift reports yet. They appear once a deployment has enough live predictions to compare.",
     "emptyFiltered": "No drift reports match the current filter.",

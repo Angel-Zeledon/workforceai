@@ -104,7 +104,8 @@
       "all": "Todos",
       "high": "Alta",
       "medium": "Media",
-      "low": "Baja"
+      "low": "Baja",
+      "unmonitored": "Sin monitorizar"
     },
     "emptyNone": "Todavía no hay informes de deriva. Aparecen cuando un despliegue tiene suficientes predicciones en vivo para comparar.",
     "emptyFiltered": "Ningún informe de deriva coincide con el filtro actual.",
