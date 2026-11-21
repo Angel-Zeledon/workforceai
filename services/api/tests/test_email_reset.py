@@ -26,6 +26,8 @@ def _make_client(tmp_path, monkeypatch, *, smtp: bool) -> Generator[TestClient]:
     monkeypatch.setenv("PYCARET_ALLOW_PUBLIC_SIGNUP", "true")
     monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", "https://studio.example.com")
     monkeypatch.delenv("PYCARET_SMTP_HOST", raising=False)
+    # Reset is tested on its own; verification has test_email_verification.
+    monkeypatch.setenv("PYCARET_REQUIRE_EMAIL_VERIFICATION", "false")
     if smtp:
         monkeypatch.setenv("PYCARET_SMTP_HOST", "smtp.test")
 
