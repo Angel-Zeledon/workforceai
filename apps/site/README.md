@@ -1,22 +1,14 @@
 # `apps/site` — mlflow.es
 
-The public marketing site, documentation, API reference, and blog for
-PyCaret. Single Next.js 15 app deployed at `mlflow.es`.
-
-## Stack
-
-- **Next.js 15** with the App Router
-- **TypeScript**, **Tailwind CSS**
-- **MDX** content via `next-mdx-remote-client`
-- **Shiki** for syntax highlighting (server-rendered, zero-runtime)
-- **griffe** for API auto-generation (Python → JSON tree)
+Marketing landing page for mlflow: product preview, features, pricing
+(platform license, contact sales) and FAQ. Next.js static export, Tailwind,
+Geist. The app itself lives at https://app.mlflow.es.
 
 ## Run locally
 
 ```bash
 cd apps/site
 npm install
-npm run sync   # generate API tree + import release notes / changelog
 npm run dev    # http://localhost:3021
 ```
 
@@ -24,22 +16,8 @@ npm run dev    # http://localhost:3021
 
 ```bash
 npm run build  # static export to ./out
+npm run typecheck
+npm run lint
 ```
 
-CI builds on every push to `main` and deploys to GitHub Pages
-(see `.github/workflows/site.yml`). Switching to Vercel / Cloudflare
-Pages is a one-line change in the workflow.
-
-## Adding content
-
-See [`AGENTS.md`](./AGENTS.md). Short version:
-
-- New docs page → drop an MDX in `content/docs/<section>/`.
-- New blog post → MDX in `content/blog/` with a `date:` front-matter
-  field.
-- API reference is auto-generated; don't edit it.
-- Changelog auto-syncs from repo-root `CHANGELOG.md`.
-
-## License
-
-MIT, same as the rest of the repo.
+Sales contact, price and login URL are constants in `lib/app-url.ts`.
