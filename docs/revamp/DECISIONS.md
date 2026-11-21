@@ -4,6 +4,21 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-21 · Public Python SDK `mlflow-es` (httpx) and MCP server `mlflow-es-mcp` (official `mcp` SDK)
+
+- **Decision:** two new workspace members. `packages/sdk-python` is renamed from the stale `pycaret-client` (requests-based) to the distribution **`mlflow-es`**, import name **`mlflow_es`**. Its only runtime dependency is `httpx>=0.27` (already locked at 0.28.1 for `pycaret-server` and `pycaret-monitor`); `respx` and `pytest` are its `test` extra. `packages/mcp-server` is the new distribution **`mlflow-es-mcp`** (import `mlflow_es_mcp`, console script `mlflow-es-mcp`), depending on `mlflow-es` and **`mcp>=2.3`** (locked at 2.3.0). The lock adds `mcp`, `mcp-types`, `httpx2`, `httpcore2`, `sse-starlette`, `opentelemetry-api`, `truststore`, `pywin32` (Windows only) and `httpx2-jsfetch` (emscripten only), and moves `idna` 3.13 -> 3.20 (`httpx2` requires `idna>=3.18`). Neither package is a dependency of `pycaret-server`; the API image is unchanged unless an operator installs `mlflow-es-mcp` to use the optional `/mcp` mount (`PYCARET_MCP_ENABLED`, default off). (Owner goal: expose our own APIs and MCP for customers who want the code without the app.)
+- **Why these names:** `mlflow` on PyPI is the open-source MLflow project, which customers may already have installed; shipping an importable `mlflow` would shadow it. `mlflow-es` / `mlflow_es` matches the product domain and installs side by side.
+- **Why httpx:** one client with sync API, timeouts, an injectable transport (respx in unit tests, a Starlette `TestClient` for in-process end-to-end tests against the real FastAPI app), and the same library the server and `pycaret-monitor` already use. `requests` would need a second mocking library and cannot talk to an ASGI app in process.
+- **Why the official `mcp` SDK (2.x, `MCPServer`, formerly `FastMCP`):** it generates JSON schemas from type hints, carries tool annotations (`readOnlyHint` etc.), runs sync tools in worker threads, and provides both stdio and a stateless Streamable HTTP ASGI app. The MCP server is built on the SDK, so every tool call is an ordinary REST call with the caller's credential and the API's authorization (roles, key scopes, quotas) applies unchanged.
+- **Alternatives considered:**
+  - **Generate the SDK from `/openapi.json`** (`openapi-python-client`; rejected for now: most routes return untyped `dict`s, so generated models would be empty; revisit once the versioned public API publishes response models).
+  - **Keep `pycaret-client` / `requests`** (rejected: pre-v2 surface, no retries, no typed models, a second HTTP stack).
+  - **Third-party `fastmcp` 2.x package** (rejected: the official SDK covers what we need with fewer dependencies and is the reference implementation clients test against).
+  - **`mcp` 1.x** (rejected: 2.x is the current major; new code should not start on the previous one).
+- **Cost:** `mlflow-es` adds nothing beyond httpx. `mlflow-es-mcp` pulls `mcp` and its transitive set above (pydantic, starlette, uvicorn, anyio and httpx were already present). `pycaret_client` is kept only as a deprecated import shim inside `mlflow-es`.
+
+---
+
 ## 2026-11-13 · Optional `boosting` extra: XGBoost, LightGBM, CatBoost
 
 - **Decision:** `packages/engine/pyproject.toml` adds the `boosting` extra (`xgboost>=2.0`, `lightgbm>=4.0`, `catboost>=1.2`) and includes it in `full`. It is part of the `--all-extras` syncs in CI and in the dev environment. Platform markers limit it to platforms with wheels (Linux x86_64/aarch64, Windows x64, macOS; XGBoost also Windows ARM64), so `uv sync --all-extras` cannot fail on a platform without wheels. XGBoost is installed CPU-only, like torch in `deep-torch`: the extra requires `xgboost-cpu` (same `xgboost` module, no `nvidia-nccl-cu*`) on Linux and Windows, and plain `xgboost` only on macOS, where `xgboost-cpu` has no wheel. The lock adds `xgboost-cpu`, `xgboost`, `lightgbm`, `catboost` and `graphviz` and moves nothing else. (Owner decision.)
