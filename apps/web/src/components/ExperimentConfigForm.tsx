@@ -20,9 +20,12 @@
 
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SetupParam, SetupParamSchema } from '@/api/types';
+import type { CvFoldStrategy, SetupParam, SetupParamSchema } from '@/api/types';
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { Select } from '@/components/ui/Select';
 import { formatInteger, formatPercent } from '@/i18n/format';
 import type { ParamValues } from './DynamicForm.helpers';
+import { resolveValidation, withGroupColumn } from './ValidationSettings.helpers';
 
 export interface ExperimentConfigFormProps {
   schema: SetupParamSchema;
@@ -32,6 +35,8 @@ export interface ExperimentConfigFormProps {
   /** Optional row count from the picked DataSource — used to show the
    *  absolute train / test row split next to the slider. */
   rowCount?: number;
+  /** Columns that may hold the CV groups (every column but the target). */
+  columns?: string[];
 }
 
 const HIDDEN_PARAM_NAMES = new Set([
@@ -54,6 +59,7 @@ const HAND_RENDERED = new Set([
   'feature_selection',
   'fold',
   'fold_strategy',
+  'fold_groups',
   'session_id',
   'use_gpu',
 ]);
@@ -64,6 +70,7 @@ export function ExperimentConfigForm({
   onChange,
   disabled,
   rowCount,
+  columns,
 }: ExperimentConfigFormProps) {
   const { t } = useTranslation('experiments');
   const byName = new Map(schema.parameters.map((p) => [p.name, p]));
@@ -172,6 +179,41 @@ export function ExperimentConfigForm({
               />
             )}
           </Field>
+
+          {byName.has('fold_groups') && (
+            <Field label={t('configForm.cv.groupColumn')}>
+              {(labelId) => (
+                <GroupColumnPicker
+                  labelId={labelId}
+                  columns={columns}
+                  value={(values.fold_groups as string | null | undefined) ?? ''}
+                  disabled={disabled}
+                  onChange={(column) => {
+                    // Keep fold_strategy consistent with the group column
+                    // (same rule as the Studio's cross-validation card).
+                    const next = withGroupColumn(
+                      resolveValidation(
+                        {
+                          fold_strategy: valueOr<CvFoldStrategy | undefined>(
+                            'fold_strategy',
+                            undefined,
+                          ),
+                        },
+                        schema.task,
+                      ),
+                      column,
+                      schema.task,
+                    );
+                    onChange({
+                      ...values,
+                      fold_strategy: next.fold_strategy,
+                      fold_groups: next.fold_groups ?? null,
+                    });
+                  }}
+                />
+              )}
+            </Field>
+          )}
 
           <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
             {(labelId) => (
@@ -655,7 +697,57 @@ const FOLD_STRATEGY_KEY = {
   kfold: 'configForm.cv.strategies.kfold',
   stratifiedkfold: 'configForm.cv.strategies.stratifiedkfold',
   groupkfold: 'configForm.cv.strategies.groupkfold',
+  stratifiedgroupkfold: 'configForm.cv.strategies.stratifiedgroupkfold',
 } as const;
+
+/** Group column for group-aware CV: a select over the dataset's columns when
+ *  they are known, else a free-text column name. */
+function GroupColumnPicker({
+  labelId,
+  columns,
+  value,
+  onChange,
+  disabled,
+}: {
+  labelId: string;
+  columns?: string[];
+  value: string;
+  onChange: (column: string) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation('experiments');
+  const options = columns && value && !columns.includes(value) ? [value, ...columns] : columns;
+  return (
+    <div className="flex items-center gap-1.5">
+      {options ? (
+        <Select
+          aria-labelledby={labelId}
+          className="w-full max-w-[16rem]"
+          value={value}
+          disabled={disabled}
+          onChange={onChange}
+          options={[
+            { value: '', label: t('validation.noGroups') },
+            ...options.map((c) => ({ value: c, label: c })),
+          ]}
+        />
+      ) : (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim())}
+          placeholder={t('configForm.cv.groupColumnPlaceholder')}
+          aria-labelledby={labelId}
+          disabled={disabled}
+          className="input text-sm w-full max-w-[16rem]"
+        />
+      )}
+      <InfoTooltip label={t('validation.groupColumnAboutAria')}>
+        {t('validation.groupColumnAbout')}
+      </InfoTooltip>
+    </div>
+  );
+}
 
 function SeedInput({
   labelId,

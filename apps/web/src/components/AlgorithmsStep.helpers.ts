@@ -5,6 +5,7 @@ import type {
   ModelSelection,
   ModelSelectionEntry,
   TaskType,
+  ValidationSettings,
 } from '@/api/types';
 
 /** Task tabs of the algorithm list; `label` is an `experiments` catalogue key. */
@@ -46,11 +47,13 @@ export function entriesFromSelection(sel: ModelSelection): ModelSelectionEntry[]
 
 /** The selection persisted by "Train": always `compare` with `models`.
  *  Auto entries carry no params; manual entries only the changed ones.
- *  `forecast` (time series only) is stored as given. */
+ *  `forecast` (time series only) and `validation` (classification /
+ *  regression only) are stored as given. */
 export function selectionFromEntries(
   base: ModelSelection,
   entries: ModelSelectionEntry[],
   forecast?: ForecastSettings,
+  validation?: ValidationSettings,
 ): ModelSelection {
   const next: ModelSelection = {
     mode: 'compare',
@@ -64,6 +67,7 @@ export function selectionFromEntries(
   if (base.n_select !== undefined) next.n_select = base.n_select;
   if (base.sort !== undefined) next.sort = base.sort;
   if (forecast) next.forecast = { ...forecast };
+  if (validation) next.validation = { ...validation };
   return next;
 }
 
