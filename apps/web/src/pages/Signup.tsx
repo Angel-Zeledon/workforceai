@@ -10,6 +10,7 @@ import { AuthShell } from '@/pages/Login';
 import { returnPath } from '@/state/sessionRouting';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { CheckInbox } from '@/pages/VerifyEmail';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD_BYTES = 72;
@@ -31,6 +32,8 @@ export function Signup() {
   const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false);
   const [agree, setAgree] = useState(false);
+  // Verification on and the follow-up sign-in failed: show "check your inbox".
+  const [pending, setPending] = useState(false);
 
   const tooLong =
     new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES;
@@ -44,18 +47,35 @@ export function Signup() {
     agree;
 
   const signup = useMutation({
-    mutationFn: () =>
-      authApi.signup({
+    mutationFn: async () => {
+      const res = await authApi.signup({
         email,
         password,
         display_name: name.trim() || undefined,
         accept_terms: true,
-      }),
+      });
+      if ('access_token' in res) return res;
+      // Verification on: the server answers the same for new and taken
+      // addresses and returns no tokens. Sign in with the password just
+      // chosen; a new account lands on the verify screen. If that fails
+      // (the address was already registered), show the generic notice.
+      try {
+        return await authApi.login({ email, password });
+      } catch {
+        return null;
+      }
+    },
     onSuccess: (pair) => {
+      if (!pair) {
+        setPending(true);
+        return;
+      }
       setTokens(pair);
       nav(returnPath(loc.state) ?? '/', { replace: true });
     },
   });
+
+  if (pending) return <CheckInbox />;
 
   // Don't flash the form at someone the server won't let sign up.
   if (config.isPending) return <FullPageLoader />;

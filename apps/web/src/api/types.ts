@@ -21,6 +21,9 @@ export interface User {
   is_active: boolean;
   is_superuser: boolean;
   created_at: string;
+  email_verified_at?: string | null;
+  /** True while the user must verify their email before using the app. */
+  email_verification_pending?: boolean;
 }
 
 export interface SetupStatus {
@@ -41,6 +44,14 @@ export interface AuthConfig {
   terms_version: string;
   /** True when the server has SMTP configured (password reset + notifications). */
   email_enabled?: boolean;
+  /** True when new accounts must verify their email (sign-up then answers 202). */
+  email_verification_required?: boolean;
+}
+
+/** Sign-up answer while email verification is on (no tokens; sign in next). */
+export interface SignupPending {
+  detail: string;
+  verification_required: true;
 }
 
 export interface NotificationPrefs {

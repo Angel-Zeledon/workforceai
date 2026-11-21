@@ -97,6 +97,7 @@ import type {
   Secret,
   Trial,
   TrialKind,
+  SignupPending,
   User,
   WorkerRow,
   Workspace,
@@ -116,7 +117,12 @@ export const authApi = {
   login: (body: LoginRequest) => api.post<TokenPair>('/auth/login', body).then((r) => r.data),
   config: () => api.get<AuthConfig>('/auth/config').then((r) => r.data),
   signup: (body: SignupRequest) =>
-    api.post<TokenPair>('/auth/signup', body).then((r) => r.data),
+    api.post<TokenPair | SignupPending>('/auth/signup', body).then((r) => r.data),
+  /** Redeem an emailed verification link (needs the account's own session). */
+  verifyEmail: (token: string) =>
+    api.post<{ verified: boolean }>('/auth/verify-email', { token }).then((r) => r.data),
+  resendVerification: () =>
+    api.post<{ detail: string }>('/auth/resend-verification').then((r) => r.data),
   refresh: (refresh_token: string) =>
     api.post<TokenPair>('/auth/refresh', { refresh_token }).then((r) => r.data),
   /** Revoke a refresh token server-side (the access token expires on its own). */
