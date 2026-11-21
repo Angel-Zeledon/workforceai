@@ -352,6 +352,16 @@ class Settings(BaseSettings):
     public_base_url: str | None = None
     # Lifetime of a password-reset link (minutes).
     password_reset_ttl_minutes: int = Field(30, ge=5, le=1440)
+
+    # --- Remote MCP endpoint (optional, off by default) ---
+    # When on, the Streamable HTTP MCP server (package ``mlflow-es-mcp``) is
+    # mounted at /mcp. It holds no credentials: each request's bearer API key
+    # is forwarded to this API over ``mcp_api_url``, so it gets exactly the
+    # REST authorization. Needs ``mlflow-es-mcp`` installed in the image.
+    mcp_enabled: bool = False
+    # Where the mounted MCP server reaches this API (loopback by default; the
+    # API image listens on 8020).
+    mcp_api_url: str = "http://127.0.0.1:8020"
     # Password-reset rate limits (Task 37 limiter): per IP and per email on the
     # request route, per IP on the confirm route.
     rate_limit_reset_ip: int = Field(5, ge=0)
