@@ -1709,7 +1709,10 @@ def get_orchestrator() -> RunOrchestrator:
 def reset_orchestrator() -> None:
     """Tear down the singleton. Tests use this between fixtures."""
     global _orchestrator
+    # Detach under the lock but join OUTSIDE it: in-flight workers call
+    # get_orchestrator() (needs this lock), so joining while holding it
+    # deadlocks teardown whenever a job is still running.
     with _orchestrator_lock:
-        if _orchestrator is not None:
-            _orchestrator.shutdown()
-            _orchestrator = None
+        orch, _orchestrator = _orchestrator, None
+    if orch is not None:
+        orch.shutdown()
