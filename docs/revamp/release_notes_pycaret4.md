@@ -44,6 +44,7 @@
 
 ## Session 2026-11-11 — Studio v2
 
+- `FIXED` — **Text-model download can no longer hang a worker.** Loading a sentence-transformer model is bounded by `PYCARET_TEXT_MODEL_DOWNLOAD_TIMEOUT_S` (default 300 s; invalid or non-positive values fall back to the default). On expiry it raises `ModelDownloadTimeoutError` (a `TimeoutError`) naming the model, the cache variable and the timeout variable.
 Branch `feat/studio-v2`. Built across 2026-11-11 to 2026-11-13 as Tasks 1–44, follow-ups F1–F4 and polish packages P1–P9, each in its own branch and merged into `feat/studio-v2`. Most tasks wrote their release-notes text into their task reports instead of this file, so parallel branches would not conflict. The final docs pass (DX, 2026-11-13) merged those texts into this block, regrouped the bullets that parallel merges had appended by type, removed duplicates, and replaced text that later fix rounds made stale. A final pass (2026-11-16) did the same for the security packages (sdc, sdc2, snet, sll, sau, saz, sfl, SECM, ORCHWS), F5, INFRA, BOOST and APPUX. A user-facing summary is in [`STUDIO_V2.md`](STUDIO_V2.md).
 
 ### Breaking

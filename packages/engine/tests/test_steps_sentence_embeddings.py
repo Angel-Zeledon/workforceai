@@ -535,3 +535,50 @@ def test_real_default_model_embeds_on_cpu(tmp_path, monkeypatch):  # pragma: no 
 @real_model
 def test_real_extra_reports_available():  # pragma: no cover
     assert get_step("sentence_embeddings").to_card().available is True
+
+
+# ------------------------------------------------------- download timeout
+
+
+def test_download_timeout_env_parsing(monkeypatch):
+    monkeypatch.delenv(se.DOWNLOAD_TIMEOUT_ENV_VAR, raising=False)
+    assert se.download_timeout_s() == se.DEFAULT_DOWNLOAD_TIMEOUT_S == 300.0
+    monkeypatch.setenv(se.DOWNLOAD_TIMEOUT_ENV_VAR, "12.5")
+    assert se.download_timeout_s() == 12.5
+    for bad in ("abc", "0", "-3", "inf", ""):
+        monkeypatch.setenv(se.DOWNLOAD_TIMEOUT_ENV_VAR, bad)
+        assert se.download_timeout_s() == se.DEFAULT_DOWNLOAD_TIMEOUT_S
+
+
+def test_hung_download_raises_classified_timeout(fake_st, monkeypatch):
+    import threading
+
+    release = threading.Event()
+
+    class _Hang(_FakeModel):
+        def __init__(self, *a, **kw):
+            release.wait(10)
+            super().__init__(*a, **kw)
+
+    fake_st.SentenceTransformer = _Hang
+    monkeypatch.setenv(se.DOWNLOAD_TIMEOUT_ENV_VAR, "0.2")
+    with pytest.raises(se.ModelDownloadTimeoutError, match="timed out after 0.2s") as ei:
+        se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
+    assert isinstance(ei.value, TimeoutError)
+    release.set()
+
+
+def test_load_errors_propagate_unchanged(fake_st, monkeypatch):
+    class _Boom(_FakeModel):
+        def __init__(self, *a, **kw):
+            raise OSError("no route to host")
+
+    fake_st.SentenceTransformer = _Boom
+    with pytest.raises(OSError, match="no route"):
+        se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
+
+
+def test_fast_load_is_cached_within_timeout(fake_st):
+    a = se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
+    b = se.load_sentence_model("sentence-transformers/all-MiniLM-L6-v2")
+    assert a is b and len(_FakeModel.instances) == 1

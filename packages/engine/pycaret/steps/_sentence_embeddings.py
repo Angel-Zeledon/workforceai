@@ -110,6 +110,12 @@ ALLOWLIST_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOWLIST"
 #: Environment variable that lets models load pickle (``.bin``) weights.
 ALLOW_PICKLE_WEIGHTS_ENV_VAR = "PYCARET_TEXT_MODEL_ALLOW_PICKLE_WEIGHTS"
 
+#: Environment variable bounding one model download/load, in seconds.
+DOWNLOAD_TIMEOUT_ENV_VAR = "PYCARET_TEXT_MODEL_DOWNLOAD_TIMEOUT_S"
+
+#: Default bound on one model download/load, in seconds.
+DEFAULT_DOWNLOAD_TIMEOUT_S = 300.0
+
 #: A full Hub commit sha: the only explicit revision accepted.
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -283,9 +289,55 @@ def load_sentence_model(
                 kwargs["revision"] = revision
             if not _pickle_weights_allowed():
                 kwargs["model_kwargs"] = {"use_safetensors": True}
-            model = st.SentenceTransformer(model_name, **kwargs)
+            model = _construct_bounded(st, model_name, kwargs)
             _MODEL_CACHE[key] = model
     return model
+
+
+class ModelDownloadTimeoutError(TimeoutError):
+    """Loading a sentence-transformer model exceeded the download timeout."""
+
+
+def download_timeout_s() -> float:
+    """Seconds one model load may take; ``PYCARET_TEXT_MODEL_DOWNLOAD_TIMEOUT_S``.
+
+    A missing, non-numeric or non-positive value falls back to the default.
+    """
+    raw = os.environ.get(DOWNLOAD_TIMEOUT_ENV_VAR, "").strip()
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_DOWNLOAD_TIMEOUT_S
+    return value if value > 0 and value != float("inf") else DEFAULT_DOWNLOAD_TIMEOUT_S
+
+
+def _construct_bounded(st: Any, model_name: str, kwargs: dict[str, Any]) -> Any:
+    """Build the model in a daemon thread; give up after :func:`download_timeout_s`.
+
+    A hung socket cannot be interrupted from Python, so the abandoned thread may
+    linger, but the caller (a worker) is freed with a clear, classified error.
+    """
+    timeout = download_timeout_s()
+    box: dict[str, Any] = {}
+
+    def _run() -> None:
+        try:
+            box["model"] = st.SentenceTransformer(model_name, **kwargs)
+        except BaseException as exc:  # noqa: BLE001 - re-raised in the caller
+            box["error"] = exc
+
+    worker = threading.Thread(target=_run, name="pycaret-text-model-load", daemon=True)
+    worker.start()
+    worker.join(timeout)
+    if worker.is_alive():
+        raise ModelDownloadTimeoutError(
+            f"Downloading text model '{model_name}' timed out after {timeout:g}s. Check "
+            "network access to the Hugging Face Hub, pre-populate "
+            f"{CACHE_ENV_VAR}, or raise {DOWNLOAD_TIMEOUT_ENV_VAR}."
+        )
+    if "error" in box:
+        raise box["error"]
+    return box["model"]
 
 
 def clear_model_cache() -> None:
