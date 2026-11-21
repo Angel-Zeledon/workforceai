@@ -559,13 +559,35 @@ def validate_pipeline_spec(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecValidateResponse:
-    spec, exp, _proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
+    spec, exp, proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
 
     steps = list(spec.steps_json or [])
     columns = list(payload.available_columns.keys())
     dtypes = dict(payload.available_columns)
     try:
         if exp.task == TaskType.TIME_SERIES.value:
+            # The date column becomes the series' index, never a feature.
+            date_column = _save_date_column(
+                db, spec.model_selection_json, spec.dataset_id, proj.workspace_id, exp.target
+            )
+            if date_column:
+                from pycaret_server.runs.time_series import (
+                    TimeSeriesDataError,
+                    check_steps_avoid_date_column,
+                )
+
+                for step in steps:
+                    try:
+                        check_steps_avoid_date_column([step], date_column)
+                    except TimeSeriesDataError as e:
+                        return PipelineSpecValidateResponse(
+                            valid=False,
+                            errors=[
+                                PipelineSpecValidationError(
+                                    step_id=str(step.get("id")), message=str(e)
+                                )
+                            ],
+                        )
             # Target-series steps are checked apart; "remaining" lists the
             # exogenous columns the forecaster will see.
             target = exp.target or ""
@@ -616,7 +638,9 @@ def execute_pipeline_spec(
         check_time_series_steps(
             list(spec.steps_json or []),
             experiment.target,
-            date_column=_date_column_of(model_selection),
+            date_column=_save_date_column(
+                db, model_selection, spec.dataset_id, _proj.workspace_id, experiment.target
+            ),
         )
         _check_time_series_data(db, spec, experiment, payload, setup_overrides)
     plan, model_id, plan_params = run_plan_from_selection(model_selection)
