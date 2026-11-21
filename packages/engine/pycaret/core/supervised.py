@@ -132,6 +132,7 @@ class SupervisedExperiment(Experiment):
         include: list[Any] | None = None,
         exclude: list[str] | None = None,
         fold: Any | None = None,
+        groups: Any | None = None,
         cross_validation: bool = True,
         sort: str | None = None,
         n_select: int = 1,
@@ -159,6 +160,10 @@ class SupervisedExperiment(Experiment):
             Registry IDs to omit. Applied after ``include``.
         fold : int or cross-validator, optional
             Defaults to the experiment's configured CV generator.
+        groups : str or array-like, optional
+            Group labels for this call only, replacing ``fold_groups``: a column
+            name, or one label per training row. Needs a group
+            ``fold_strategy`` (or a group splitter as ``fold``).
         cross_validation : bool, default=True
             If False, each model is fit-only (no CV); leaderboard rows
             still come from a single train-only metric pass.
@@ -212,6 +217,7 @@ class SupervisedExperiment(Experiment):
             include=include,
             exclude=exclude,
             fold=fold,
+            groups=groups,
             cross_validation=cross_validation,
             sort=sort,
             n_select=n_select,
@@ -229,6 +235,7 @@ class SupervisedExperiment(Experiment):
         exclude: list[str] | None,
         fold: Any | None,
         cross_validation: bool,
+        groups: Any | None = None,
         sort: str | None,
         n_select: int,
         turbo: bool,
@@ -274,13 +281,16 @@ class SupervisedExperiment(Experiment):
         # ---- per-model training loop
         rows: list[dict] = []
         pipelines: dict[str, Any] = {}
+        # Resolve the splitter once: a bad fold / groups setting fails the
+        # whole comparison here instead of being swallowed per model.
+        cv = self._resolve_cv(fold, groups)
         for idx, cand in enumerate(candidates):
             cand_label = str(cand)
             t_iter = time.perf_counter()
             try:
                 created = self.create_model(
                     cand,
-                    fold=fold,
+                    fold=cv,
                     cross_validation=cross_validation,
                     fit_kwargs=fit_kwargs,
                     round=round,
@@ -464,6 +474,7 @@ class SupervisedExperiment(Experiment):
         estimator: Any,
         *,
         fold: Any | None = None,
+        groups: Any | None = None,
         n_iter: int = 10,
         custom_grid: dict | None = None,
         optimize: str | None = None,
@@ -492,6 +503,10 @@ class SupervisedExperiment(Experiment):
             are also accepted.
         fold : int or cross-validator, optional
             Defaults to the experiment's configured CV generator.
+        groups : str or array-like, optional
+            Group labels for this call only, replacing ``fold_groups``: a column
+            name, or one label per training row. Needs a group
+            ``fold_strategy`` (or a group splitter as ``fold``).
         n_iter : int, default=10
             Random-search iterations; for ``"optuna"`` the trial budget.
         custom_grid : dict, optional
@@ -552,6 +567,7 @@ class SupervisedExperiment(Experiment):
         return self._tune_model_supervised_native(
             estimator,
             fold=fold,
+            groups=groups,
             n_iter=n_iter,
             custom_grid=custom_grid,
             optimize=optimize,
@@ -572,6 +588,7 @@ class SupervisedExperiment(Experiment):
         *,
         fold: Any | None,
         n_iter: int,
+        groups: Any | None = None,
         custom_grid: dict | None,
         optimize: str | None,
         fit_kwargs: dict,
@@ -650,6 +667,7 @@ class SupervisedExperiment(Experiment):
             tuned = self.create_model(
                 bare_model,
                 fold=fold,
+                groups=groups,
                 cross_validation=True,
                 fit_kwargs=fit_kwargs,
                 round=round,
@@ -677,7 +695,7 @@ class SupervisedExperiment(Experiment):
         # ---- pull transformed train data + CV generator from fit-time snapshot
         X_train = self._fit_state["X_train_transformed"]
         y_train = self._fit_state["y_train_transformed"]
-        cv = self._resolve_cv(fold)
+        cv = self._resolve_cv(fold, groups)
 
         # ---- run the search
         if use_optuna:
@@ -830,6 +848,7 @@ class SupervisedExperiment(Experiment):
         method: str = "Bagging",
         n_estimators: int = 10,
         fold: Any | None = None,
+        groups: Any | None = None,
         round: int = 4,
         fit_kwargs: dict | None = None,
         verbose: bool = False,
@@ -907,6 +926,7 @@ class SupervisedExperiment(Experiment):
         created = self.create_model(
             meta,
             fold=fold,
+            groups=groups,
             cross_validation=True,
             fit_kwargs=fit_kwargs or {},
             round=round,
@@ -929,6 +949,7 @@ class SupervisedExperiment(Experiment):
         method: str = "auto",
         weights: list[float] | None = None,
         fold: Any | None = None,
+        groups: Any | None = None,
         round: int = 4,
         fit_kwargs: dict | None = None,
         verbose: bool = False,
@@ -987,6 +1008,7 @@ class SupervisedExperiment(Experiment):
         created = self.create_model(
             meta,
             fold=fold,
+            groups=groups,
             cross_validation=True,
             fit_kwargs=fit_kwargs or {},
             round=round,
@@ -1006,6 +1028,7 @@ class SupervisedExperiment(Experiment):
         *,
         meta_model: Any | None = None,
         fold: Any | None = None,
+        groups: Any | None = None,
         round: int = 4,
         fit_kwargs: dict | None = None,
         verbose: bool = False,
@@ -1055,7 +1078,7 @@ class SupervisedExperiment(Experiment):
             payload={"n_models": len(unwrapped), "meta": meta_id},
         )
 
-        cv = self._resolve_cv(fold)
+        cv = self._resolve_cv(fold, groups)
         if self.task == TaskType.CLASSIFICATION:
             from sklearn.ensemble import StackingClassifier
 
@@ -1078,6 +1101,7 @@ class SupervisedExperiment(Experiment):
         created = self.create_model(
             meta,
             fold=fold,
+            groups=groups,
             cross_validation=True,
             fit_kwargs=fit_kwargs or {},
             round=round,
@@ -1103,6 +1127,7 @@ class SupervisedExperiment(Experiment):
         method: str = "sigmoid",
         cv: int | Any | None = None,
         fold: Any | None = None,
+        groups: Any | None = None,
         round: int = 4,
         fit_kwargs: dict | None = None,
         verbose: bool = False,
@@ -1136,13 +1161,16 @@ class SupervisedExperiment(Experiment):
         meta = CalibratedClassifierCV(
             estimator=deepcopy(bare),
             method=method,
-            cv=cv if cv is not None else self._resolve_cv(fold),
+            cv=cv
+            if isinstance(cv, str)
+            else self._resolve_cv(cv if cv is not None else fold, groups),
             n_jobs=self.n_jobs,
         )
 
         created = self.create_model(
             meta,
             fold=fold,
+            groups=groups,
             cross_validation=True,
             fit_kwargs=fit_kwargs or {},
             round=round,

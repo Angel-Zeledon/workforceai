@@ -259,6 +259,17 @@ class Experiment(BaseEstimator):
     train_size : float, default=0.7
     fold : int, default=10
     fold_strategy : str | BaseCrossValidator, default="stratifiedkfold"
+        ``"groupkfold"`` (any supervised task) and ``"stratifiedgroupkfold"``
+        (classification only) split by ``fold_groups`` so no group is on both
+        sides of a fold. Time series accepts neither.
+    fold_groups : str or array-like, optional
+        Group labels for group-aware CV (a patient, a store, a user): either the
+        name of a column in the data, which is then removed from the features,
+        or one label per row of the data passed to ``fit``. Requires a group
+        ``fold_strategy``. When set, the train/test split also keeps every
+        group whole (``GroupShuffleSplit``), so ``train_size`` is then the
+        share of *groups* in the training set and the holdout is not
+        stratified.
     preprocess : bool, default=True
     normalize : bool, default=False
     transformation : bool, default=False
@@ -296,6 +307,7 @@ class Experiment(BaseEstimator):
         train_size: float = 0.7,
         fold: int = 10,
         fold_strategy: str | BaseCrossValidator = "stratifiedkfold",
+        fold_groups: str | Any | None = None,
         preprocess: bool = True,
         normalize: bool = False,
         transformation: bool = False,
@@ -314,6 +326,7 @@ class Experiment(BaseEstimator):
         self.train_size = train_size
         self.fold = fold
         self.fold_strategy = fold_strategy
+        self.fold_groups = fold_groups
         self.preprocess = preprocess
         self.normalize = normalize
         self.transformation = transformation
@@ -545,8 +558,12 @@ class Experiment(BaseEstimator):
                 f"DataFrame. Got target={target_col!r}."
             )
 
+        self._validate_group_config()
+        groups, groups_column = self._extract_fold_groups(data)
+
         y = data[target_col]
-        X = data.drop(columns=[target_col])
+        # The group column identifies rows; it is not a feature.
+        X = data.drop(columns=[target_col] + ([groups_column] if groups_column else []))
 
         # Detect numeric vs categorical columns.
         numeric_cols = X.select_dtypes(include=["number", "bool"]).columns.tolist()
@@ -562,17 +579,21 @@ class Experiment(BaseEstimator):
                 "pipeline replaces it entirely."
             )
 
-        # Train/test split. Stratify on y for classification.
+        # Train/test split. Stratify on y for classification; with fold groups,
+        # keep every group whole on one side instead (no stratification).
         seed = self.session_id if self.session_id is not None else 0
         is_clf = self.task == TaskType.CLASSIFICATION
-        stratify = y if is_clf else None
-        X_train, X_test, y_train, y_test = train_test_split(
-            X,
-            y,
-            train_size=self.train_size,
-            random_state=seed,
-            stratify=stratify,
-        )
+        if groups is not None:
+            X_train, X_test, y_train, y_test = self._group_train_test_split(X, y, groups, seed)
+        else:
+            stratify = y if is_clf else None
+            X_train, X_test, y_train, y_test = train_test_split(
+                X,
+                y,
+                train_size=self.train_size,
+                random_state=seed,
+                stratify=stratify,
+            )
 
         # Build preprocessing ColumnTransformer.
         # Phase 1: imputation + ordinal encoding.
@@ -679,7 +700,10 @@ class Experiment(BaseEstimator):
         label_encoder: LabelEncoder | None = None
         if is_clf:
             label_encoder = LabelEncoder()
-            y_train_encoded = label_encoder.fit_transform(y_train)
+            # A group split can leave a class out of one side; encode over
+            # every class so the holdout still transforms.
+            label_encoder.fit(y if groups is not None else y_train)
+            y_train_encoded = label_encoder.transform(y_train)
             y_test_encoded = label_encoder.transform(y_test)
             y_train_transformed = _pd.Series(
                 y_train_encoded, index=y_train.index, name=y_train.name
@@ -756,7 +780,9 @@ class Experiment(BaseEstimator):
 
         # Fold generator. Shared with per-call `fold=<int>` overrides so both
         # build the same splitter.
-        fold_generator = self._build_supervised_fold_generator(self.fold)
+        fold_generator = self._build_supervised_fold_generator(
+            self.fold, groups=groups, train_index=X_train.index
+        )
 
         # Model registry via thin proxy — skips legacy.
         proxy = _ModelRegistryContext(
@@ -810,6 +836,10 @@ class Experiment(BaseEstimator):
             "feature_selector": feature_selector,
             "selected_features": selected_features,
             "outliers_dropped": outliers_dropped,
+            # Group-aware CV: one label per row of the data (train + holdout),
+            # and the column it came from (None for array-like labels).
+            "fold_groups": groups,
+            "fold_groups_column": groups_column,
         }
         self.logger.log(
             EventKind.EXPERIMENT_FITTED,
@@ -1027,6 +1057,8 @@ class Experiment(BaseEstimator):
            steps + a ``NaiveForecaster`` placeholder. Drained verbs swap
            the placeholder out via ``_add_model_to_pipeline``.
         """
+        self._check_fold_strategy_for_time_series()
+
         import numpy as np
         import pandas as pd
         from sktime.forecasting.base import ForecastingHorizon
@@ -1333,26 +1365,206 @@ class Experiment(BaseEstimator):
             fh=fh,
         )
 
-    def _build_supervised_fold_generator(self, n_splits: int) -> BaseCrossValidator:
-        """Shuffled k-fold seeded with ``session_id``: stratified for classification.
+    def _build_supervised_fold_generator(
+        self,
+        n_splits: int,
+        groups: pd.Series | None = None,
+        train_index: Any | None = None,
+    ) -> Any:
+        """The experiment's CV splitter with ``n_splits`` folds.
 
         Setup and per-call ``fold=<int>`` overrides both build their splitter
         here, so an override differs from the setup splitter only in its fold
-        count.
+        count. Plain strategies give a shuffled k-fold seeded with
+        ``session_id`` (stratified for classification). Group strategies give
+        ``GroupKFold`` / ``StratifiedGroupKFold`` bound to ``groups`` (see
+        :class:`~pycaret.core.group_cv.GroupBoundSplitter`).
+
+        Raises
+        ------
+        ConfigurationError
+            If ``groups`` is given but the experiment's ``fold_strategy`` does
+            not split by group, or the training rows hold fewer groups than
+            ``n_splits``.
         """
-        from sklearn.model_selection import KFold, StratifiedKFold
+        from sklearn.model_selection import (
+            GroupKFold,
+            KFold,
+            StratifiedGroupKFold,
+            StratifiedKFold,
+        )
+
+        from pycaret.core.group_cv import GroupBoundSplitter, is_group_strategy
 
         seed = self.session_id if self.session_id is not None else 0
-        if self.task == TaskType.CLASSIFICATION:
-            return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-        return KFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        strategy = self.fold_strategy
+        if not is_group_strategy(strategy):
+            if groups is not None:
+                raise ConfigurationError(
+                    f"groups= needs a group-aware fold_strategy, but this experiment "
+                    f"uses {strategy!r}. Set fold_strategy='groupkfold' (or "
+                    "'stratifiedgroupkfold' for classification) with fold_groups at "
+                    "setup, or pass a group splitter such as GroupKFold as fold=."
+                )
+            if self.task == TaskType.CLASSIFICATION:
+                return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+            return KFold(n_splits=n_splits, shuffle=True, random_state=seed)
 
-    def _resolve_cv(self, fold: Any | None) -> Any:
-        """Turn a verb's ``fold`` argument into the CV splitter it should use.
+        if groups is None:
+            raise ConfigurationError(
+                f"fold_strategy={strategy!r} needs fold_groups (the column, or one "
+                "label per row, that says which group each row belongs to)."
+            )
+        if train_index is None:
+            train_index = self._fit_state["X_train_transformed"].index
+        n_groups = groups.loc[groups.index.intersection(train_index)].nunique()
+        if n_groups < n_splits:
+            raise ConfigurationError(
+                f"{n_splits} folds need at least {n_splits} groups in the training "
+                f"set, but it has {n_groups}. Lower fold or use a column with more groups."
+            )
+        if strategy == "stratifiedgroupkfold":
+            inner = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        else:
+            inner = GroupKFold(n_splits=n_splits)
+        return GroupBoundSplitter(inner, groups)
+
+    def _validate_group_config(self) -> None:
+        """Reject ``fold_strategy`` / ``fold_groups`` combinations that can't work."""
+        from pycaret.core.group_cv import is_group_strategy
+
+        strategy = self.fold_strategy
+        has_groups = self.fold_groups is not None
+        if strategy == "stratifiedgroupkfold" and self.task != TaskType.CLASSIFICATION:
+            raise ConfigurationError(
+                "fold_strategy='stratifiedgroupkfold' is only for classification "
+                "(it balances classes across folds); use 'groupkfold' for regression."
+            )
+        if is_group_strategy(strategy) and not has_groups:
+            raise ConfigurationError(
+                f"fold_strategy={strategy!r} needs fold_groups (the column, or one "
+                "label per row, that says which group each row belongs to)."
+            )
+        if has_groups and not is_group_strategy(strategy):
+            choices = (
+                "'groupkfold' or 'stratifiedgroupkfold'"
+                if self.task == TaskType.CLASSIFICATION
+                else "'groupkfold'"
+            )
+            raise ConfigurationError(
+                f"fold_groups is set but fold_strategy={strategy!r} ignores groups, so "
+                f"rows of one group would leak across folds. Use fold_strategy={choices}."
+            )
+
+    def _extract_fold_groups(self, data: pd.DataFrame) -> tuple[pd.Series | None, str | None]:
+        """``(labels, column)`` from ``fold_groups``: one label per row of ``data``."""
+        import numpy as _np
+        import pandas as _pd
+
+        fg = self.fold_groups
+        if fg is None:
+            return None, None
+        column: str | None = None
+        if isinstance(fg, str):
+            if fg == self.target:
+                raise ConfigurationError(
+                    f"fold_groups={fg!r} is the target column; pick the column that "
+                    "identifies each row's group (a patient, a store, a user)."
+                )
+            if fg not in data.columns:
+                raise ConfigurationError(f"fold_groups column {fg!r} not found in the data.")
+            groups = data[fg]
+            column = fg
+        else:
+            values = fg.to_numpy() if isinstance(fg, _pd.Series) else _np.asarray(fg)
+            if values.ndim != 1 or len(values) != len(data):
+                raise ConfigurationError(
+                    f"fold_groups has {len(values)} labels but the data has {len(data)} "
+                    "rows; pass one label per row, or a column name."
+                )
+            groups = _pd.Series(values, index=data.index, name="fold_groups")
+        n_missing = int(groups.isna().sum())
+        if n_missing:
+            raise ConfigurationError(
+                f"fold_groups has {n_missing} missing label(s); every row needs a group."
+            )
+        if groups.nunique() < 2:
+            raise ConfigurationError("fold_groups needs at least two distinct groups.")
+        return groups, column
+
+    def _group_train_test_split(self, X: Any, y: Any, groups: pd.Series, seed: int) -> tuple:
+        """Train/test split that keeps every group whole (``GroupShuffleSplit``).
+
+        ``train_size`` is the share of groups, not rows, in the training set.
+        """
+        from sklearn.model_selection import GroupShuffleSplit
+
+        splitter = GroupShuffleSplit(n_splits=1, train_size=self.train_size, random_state=seed)
+        try:
+            train_idx, test_idx = next(splitter.split(X, y, groups.to_numpy()))
+        except ValueError as e:
+            raise ConfigurationError(
+                f"cannot split {groups.nunique()} groups with train_size={self.train_size}: {e}"
+            ) from e
+        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+        y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+        if self.task == TaskType.CLASSIFICATION and y_train.nunique() < 2:
+            raise ConfigurationError(
+                "the group train/test split left a single class in the training set; "
+                "use more groups or a larger train_size."
+            )
+        return X_train, X_test, y_train, y_test
+
+    def _resolve_call_groups(self, groups: Any | None) -> pd.Series | None:
+        """A verb's ``groups=`` override as labels keyed by row index (or None).
+
+        A string names a column: the ``fold_groups`` column, or a feature column
+        of the data. An array-like gives one label per training row, in the
+        order of ``X_train``.
+        """
+        import numpy as _np
+        import pandas as _pd
+
+        if groups is None:
+            return None
+        fs = self._fit_state
+        if isinstance(groups, str):
+            if groups == fs.get("fold_groups_column"):
+                return fs["fold_groups"]
+            if groups not in fs["X"].columns:
+                raise ConfigurationError(f"groups column {groups!r} not found in the data.")
+            labels = fs["X"][groups]
+        else:
+            train_index = fs["X_train_transformed"].index
+            values = groups.to_numpy() if isinstance(groups, _pd.Series) else _np.asarray(groups)
+            if values.ndim != 1 or len(values) != len(train_index):
+                raise ConfigurationError(
+                    f"groups has {len(values)} labels but there are {len(train_index)} "
+                    "training rows; pass one label per training row, or a column name."
+                )
+            labels = _pd.Series(values, index=train_index, name="groups")
+        if labels.isna().any():
+            raise ConfigurationError("groups has missing labels; every row needs a group.")
+        return labels
+
+    def _check_fold_strategy_for_time_series(self) -> None:
+        """Time series folds follow time order; group strategies don't apply."""
+        from pycaret.core.group_cv import is_group_strategy
+
+        if is_group_strategy(self.fold_strategy):
+            raise ConfigurationError(
+                f"fold_strategy={self.fold_strategy!r} is not available for time series: "
+                "folds must follow time order. Use 'expanding' or 'sliding'."
+            )
+
+    def _resolve_cv(self, fold: Any | None, groups: Any | None = None) -> Any:
+        """Turn a verb's ``fold`` (and ``groups``) into the CV splitter it should use.
 
         Every CV-running verb resolves ``fold`` here, so an int means the same
         thing everywhere: the experiment's own fold strategy with that many
-        folds.
+        folds. When the experiment has ``fold_groups`` the splitter comes back
+        bound to them, so every caller (sklearn's search, stacking and
+        calibration CV included) gets group-aware folds.
 
         Parameters
         ----------
@@ -1360,8 +1572,13 @@ class Experiment(BaseEstimator):
             ``None`` reuses the splitter built at setup. An int (at least 2)
             builds a splitter the way setup does, only with that many folds:
             stratified k-fold for classification, k-fold for regression, the
-            sktime window splitter for time series. An object with ``.split``
-            is used as-is.
+            group splitter for a group strategy, the sktime window splitter
+            for time series. An object with ``.split`` is used as-is (bound to
+            the groups, when there are any).
+        groups : str or array-like, optional
+            Per-call group labels that replace ``fold_groups``: a column name,
+            or one label per training row. Needs a group ``fold_strategy`` or
+            a group splitter as ``fold``. Not available for time series.
 
         Returns
         -------
@@ -1372,19 +1589,26 @@ class Experiment(BaseEstimator):
         ------
         ConfigurationError
             If ``fold`` is an int below 2, a bool, or neither an int nor a
-            splitter.
+            splitter; or ``groups`` can't be used (see above).
         """
-        if fold is None:
-            return self._fit_state["fold_generator"]
-        if hasattr(fold, "split"):
-            return fold
-        if isinstance(fold, bool) or not isinstance(fold, int):
+        from pycaret.core.group_cv import GroupBoundSplitter
+
+        if self.task == TaskType.TIME_SERIES and groups is not None:
             raise ConfigurationError(
-                f"fold must be an int, a cross-validator with .split, or None; got {fold!r}."
+                "groups= is not available for time series: folds must follow time order."
             )
-        if fold < 2:
-            raise ConfigurationError(f"fold must be at least 2, got {fold}.")
+        if fold is not None and not hasattr(fold, "split"):
+            if isinstance(fold, bool) or not isinstance(fold, int):
+                raise ConfigurationError(
+                    f"fold must be an int, a cross-validator with .split, or None; got {fold!r}."
+                )
+            if fold < 2:
+                raise ConfigurationError(f"fold must be at least 2, got {fold}.")
         if self.task == TaskType.TIME_SERIES:
+            if fold is None:
+                return self._fit_state["fold_generator"]
+            if hasattr(fold, "split"):
+                return fold
             # A custom splitter passed as `fold_strategy` carries its own fold
             # count, so an int override falls back to the default strategy.
             strategy = self.fold_strategy if isinstance(self.fold_strategy, str) else "expanding"
@@ -1394,7 +1618,18 @@ class Experiment(BaseEstimator):
                 fold=fold,
                 fold_strategy=strategy,
             )
-        return self._build_supervised_fold_generator(fold)
+
+        call_groups = self._resolve_call_groups(groups)
+        bound = call_groups if call_groups is not None else self._fit_state.get("fold_groups")
+        if fold is None:
+            if call_groups is None:
+                return self._fit_state["fold_generator"]
+            return self._build_supervised_fold_generator(self.fold, groups=call_groups)
+        if hasattr(fold, "split"):
+            if bound is not None and not isinstance(fold, GroupBoundSplitter):
+                return GroupBoundSplitter(fold, bound)
+            return fold
+        return self._build_supervised_fold_generator(fold, groups=bound)
 
     # ------------------------------------------------------- task-agnostic verbs
 
@@ -1407,6 +1642,7 @@ class Experiment(BaseEstimator):
         estimator: Any,
         *,
         fold: Any | None = None,
+        groups: Any | None = None,
         cross_validation: bool = True,
         fit_kwargs: dict | None = None,
         round: int = 4,
@@ -1437,6 +1673,10 @@ class Experiment(BaseEstimator):
         fold : int or cross-validator, optional
             If ``None``, uses the experiment's configured CV generator
             (``self.fold`` + ``self.fold_strategy``).
+        groups : str or array-like, optional
+            Group labels for this call only, replacing ``fold_groups``: a column
+            name, or one label per training row. Needs a group
+            ``fold_strategy`` (or a group splitter as ``fold``).
         cross_validation : bool, default=True
             If False, skips CV + just fits on the training set.
         fit_kwargs : dict, optional
@@ -1467,6 +1707,7 @@ class Experiment(BaseEstimator):
         return self._create_model_supervised_native(
             estimator,
             fold=fold,
+            groups=groups,
             cross_validation=cross_validation,
             fit_kwargs=fit_kwargs or {},
             round=round,
@@ -1482,6 +1723,7 @@ class Experiment(BaseEstimator):
         *,
         fold: Any | None,
         cross_validation: bool,
+        groups: Any | None = None,
         fit_kwargs: dict,
         round: int,
         verbose: bool,
@@ -1508,7 +1750,7 @@ class Experiment(BaseEstimator):
         # ---- CV (optional) + collect the metrics DataFrame
         metrics_df = None
         if cross_validation:
-            cv = self._resolve_cv(fold)
+            cv = self._resolve_cv(fold, groups)
             metrics_df = self._cross_validate_supervised(
                 model=model, X=X_train, y=y_train, cv=cv, round_=round
             )
@@ -2313,6 +2555,7 @@ class Experiment(BaseEstimator):
             "train_size",
             "fold",
             "fold_strategy",
+            "fold_groups",
             "preprocess",
             "normalize",
             "transformation",
