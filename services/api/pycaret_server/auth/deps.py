@@ -17,6 +17,10 @@ An access token's ``tv`` claim must equal ``User.token_version`` (AU-3):
 password change / reset and refresh-token reuse bump the counter, which
 cuts off every outstanding access token with no clock-precision gap.
 
+Accounts whose email still needs verifying are refused (403
+``email_unverified``) by :func:`get_current_user`; see
+``pycaret_server/email_verification.py``.
+
 Both routes resolve to the same `User` model. Route signatures don't care
 which credential the caller used; everything after this file is credential-
 agnostic.
@@ -122,13 +126,17 @@ def _enforce_key_scopes(key: ApiKey, method: str) -> None:
         )
 
 
-def get_current_user(
+def get_current_user_allow_unverified(
     request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     db: Annotated[Session, Depends(get_db)],
     x_pycaret_key: Annotated[str | None, Header(alias="X-PyCaret-Key")] = None,
 ) -> User:
-    """Resolve the authenticated user.
+    """Resolve the authenticated user, verified email or not.
+
+    Only for the routes an unverified user needs to get verified (``GET
+    /auth/me``, verify, resend). Everything else uses
+    :func:`get_current_user`.
 
     Accepts either ``Authorization: Bearer <jwt>`` (primary) or
     ``X-PyCaret-Key: <pck_…>`` (programmatic). If both are present, the
@@ -169,7 +177,33 @@ def get_current_user(
     raise _auth_error("missing Authorization or X-PyCaret-Key header")
 
 
+def get_current_user(
+    user: Annotated[User, Depends(get_current_user_allow_unverified)],
+) -> User:
+    """Resolve the authenticated user and require a verified email.
+
+    The verification gate lives here, in the one dependency every protected
+    route already has, so it is default-deny: a new route is gated without
+    anyone remembering to opt in, and only the handful of routes that take
+    :data:`CurrentUserAllowUnverified` are reachable while unverified. The
+    403 carries ``detail.code == "email_unverified"`` so the web app can
+    show its verify screen instead of a generic error.
+    """
+    from pycaret_server.email_verification import UNVERIFIED_CODE, is_pending
+
+    if is_pending(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": UNVERIFIED_CODE,
+                "message": "Verify your email address to continue.",
+            },
+        )
+    return user
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentUserAllowUnverified = Annotated[User, Depends(get_current_user_allow_unverified)]
 
 
 def require_admin(user: CurrentUser) -> User:

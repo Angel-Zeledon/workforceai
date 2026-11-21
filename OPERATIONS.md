@@ -151,6 +151,59 @@ Run dedicated worker deployments per class:
 
 ---
 
+## Email (SMTP)
+
+Account email (password reset, email verification, security notices,
+run / drift notifications) is on when **both** `PYCARET_SMTP_HOST` and
+`PYCARET_PUBLIC_BASE_URL` are set. Links in emails are built from
+`PYCARET_PUBLIC_BASE_URL` (the web app's absolute URL, e.g.
+`https://app.mlflow.es`), never from the request. Tokens and links are
+never logged; a failed send logs the exception type only.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PYCARET_SMTP_HOST` | unset | e.g. `smtp.hostinger.com` |
+| `PYCARET_SMTP_PORT` | `587` | `465` for implicit TLS |
+| `PYCARET_SMTP_SSL` | `false` | `true` = implicit TLS (SMTPS) from the first byte |
+| `PYCARET_SMTP_USE_TLS` | `true` | STARTTLS upgrade (ignored when `SMTP_SSL=true`) |
+| `PYCARET_SMTP_USERNAME` / `PYCARET_SMTP_PASSWORD` | unset | login is refused over an unencrypted connection to a non-loopback host |
+| `PYCARET_SMTP_FROM` | the username | sender address |
+| `PYCARET_SMTP_FROM_NAME` | `mlflow` | display name put in front of a bare `SMTP_FROM` |
+| `PYCARET_PUBLIC_BASE_URL` | unset | required for any account email |
+
+The server certificate and hostname are always verified, in both modes.
+
+Hostinger mailbox, implicit TLS (recommended):
+
+```
+PYCARET_SMTP_HOST=smtp.hostinger.com
+PYCARET_SMTP_PORT=465
+PYCARET_SMTP_SSL=true
+PYCARET_SMTP_USERNAME=no-reply@mlflow.es
+PYCARET_SMTP_PASSWORD=<mailbox password>
+PYCARET_SMTP_FROM=no-reply@mlflow.es
+```
+
+STARTTLS instead: `PYCARET_SMTP_PORT=587`, `PYCARET_SMTP_SSL=false`,
+`PYCARET_SMTP_USE_TLS=true`.
+
+### Email verification
+
+`PYCARET_REQUIRE_EMAIL_VERIFICATION` defaults to the value of
+`PYCARET_ALLOW_PUBLIC_SIGNUP`. With `PYCARET_ENVIRONMENT=prod`, turning
+public sign-up on therefore **requires** working SMTP (the server refuses
+to boot otherwise), or an explicit `PYCARET_REQUIRE_EMAIL_VERIFICATION=false`.
+Existing users are marked verified by migration `b7d2e9c4a1f8`. Links last
+`PYCARET_EMAIL_VERIFICATION_TTL_HOURS` (24). Limits:
+`PYCARET_RATE_LIMIT_VERIFY_EMAIL` (3 mails per address per
+`PYCARET_RATE_LIMIT_VERIFY_WINDOW_SECONDS`, 3600 s, shared by sign-up and
+resend) and `PYCARET_RATE_LIMIT_VERIFY_IP` (10 per IP). Before opening
+sign-up, send yourself a reset email to confirm delivery and that the
+links point at the right host; set SPF / DKIM for the sender domain in DNS
+so the mails are not junked.
+
+---
+
 ## Troubleshooting
 
 | Symptom                                                | Likely cause | Fix |

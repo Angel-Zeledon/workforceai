@@ -67,6 +67,7 @@ def test_config_reflects_enabled(client) -> None:
         "allow_public_signup": True,
         "terms_version": "2026-11-11",
         "email_enabled": False,
+        "email_verification_required": False,
     }
 
 

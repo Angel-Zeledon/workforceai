@@ -44,6 +44,10 @@ class UserResponse(BaseModel):
     created_at: datetime
     terms_accepted_at: datetime | None = None
     terms_version: str | None = None
+    email_verified_at: datetime | None = None
+    # True while this user must verify their address before using the app
+    # (the web app shows its verify screen instead of the shell).
+    email_verification_pending: bool = False
 
 
 def _check_bcrypt_len(v: str) -> str:
@@ -79,6 +83,19 @@ class AuthConfigResponse(BaseModel):
     terms_version: str
     # True when SMTP is configured: the web shows "Forgot password?" only then.
     email_enabled: bool = False
+    # True when new accounts must verify their email (sign-up answers 202).
+    email_verification_required: bool = False
+
+
+class SignupPendingResponse(BaseModel):
+    """Sign-up answer while verification is on: identical for new and taken addresses."""
+
+    detail: str
+    verification_required: bool = True
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
 
 
 class ForgotPasswordRequest(BaseModel):
