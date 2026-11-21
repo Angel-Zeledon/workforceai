@@ -1,39 +1,33 @@
-"""PyCaret Control Plane SDK — drive a running ``pycaret-server`` over HTTP.
+"""Deprecated: ``pycaret_client`` is now ``mlflow_es``.
 
-Distinguishes from the engine package (``pycaret``):
-
-  * ``pycaret``         — runs ML in-process; notebook / script workflow.
-  * ``pycaret-client``  — drives a remote Control Plane over HTTP; managed
-                          runs with artifact storage, deployment, monitoring.
-
-Both can be used in the same notebook.
-
-Quickstart::
-
-    from pycaret_client import ControlPlane
-
-    cp = ControlPlane.connect("http://localhost:8020", email="me@x.com",
-                              password="...")
-    ws = cp.workspaces.list()[0]
-    proj = cp.projects.create(workspace_id=ws["id"], name="Churn")
-    exp = cp.experiments.create(
-        project_id=proj["id"],
-        name="baseline",
-        task="classification",
-        target="target",
-        setup_params={"session_id": 42, "fold": 5},
-    )
-    run = cp.runs.submit(
-        experiment_id=exp["id"],
-        plan="compare",
-        sklearn_dataset="iris",
-    )
-    run = cp.runs.wait(run["id"])
-    print(run["leaderboard"])
+This shim keeps ``from pycaret_client import ControlPlane`` importable for one
+release. ``ControlPlane`` is :class:`mlflow_es.Client`; methods return typed
+models instead of dicts (``.to_dict()`` gives the old shape back).
 """
 
-from pycaret_client.client import ControlPlane
+from __future__ import annotations
 
-__version__ = "0.1.0a0"
+import warnings
+from typing import Any
 
-__all__ = ["ControlPlane", "__version__"]
+from mlflow_es import APIError as ControlPlaneError
+from mlflow_es import Client
+from mlflow_es._version import __version__
+
+warnings.warn(
+    "pycaret_client is deprecated; install `mlflow-es` and `from mlflow_es import Client`",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
+
+class ControlPlane(Client):
+    """Deprecated alias of :class:`mlflow_es.Client`."""
+
+    @classmethod
+    def connect(cls, base_url: str, *, email: str, password: str, **kwargs: Any) -> ControlPlane:
+        """Old interactive bootstrap; prefer ``Client.login`` or an API key."""
+        return cls.login(email, password, base_url=base_url, **kwargs)  # type: ignore[return-value]
+
+
+__all__ = ["ControlPlane", "ControlPlaneError", "__version__"]

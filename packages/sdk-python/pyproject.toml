@@ -1,7 +1,7 @@
 [project]
-name = "pycaret-client"
+name = "mlflow-es"
 version = "0.1.0a0"
-description = "Python SDK for the PyCaret Control Plane API."
+description = "Python SDK for the mlflow.es platform API (datasets, training runs, registry, deployments, predictions, drift)."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "PyCaret developers" }]
@@ -16,15 +16,17 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Typing :: Typed",
 ]
+# One runtime dependency on purpose: customers embed this in notebooks, CI
+# jobs and serving code next to whatever else they already run.
 dependencies = [
-  "requests>=2.32",
+  "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
-dev = ["ruff>=0.6", "mypy>=1.11"]
-test = ["pytest>=8.3", "pytest-cov>=5.0", "responses>=0.25"]
+test = ["pytest>=8.3", "respx>=0.21"]
 
 [project.urls]
+Homepage = "https://app.mlflow.es"
 Repository = "https://github.com/pycaret/pycaret"
 
 [build-system]
@@ -32,4 +34,14 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["pycaret_client"]
+# `pycaret_client` is the deprecated pre-v2 import name, kept as a shim.
+packages = ["mlflow_es", "pycaret_client"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+# Shared rules from the workspace root, but lint against the 3.11 floor this
+# client library supports (the root targets 3.13, whose syntax 3.11 rejects).
+extend = "../../pyproject.toml"
+target-version = "py311"
