@@ -415,7 +415,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
 
         metrics_df: pd.DataFrame | None = None
         if cross_validation and cv is not None:
-            metrics_registry = self._build_ts_metric_registry()
+            metrics_registry = self._metrics_for(pipeline_with_model)
             scoring_dict = {k: v.scorer for k, v in metrics_registry.items()}
             additional_scorer_kwargs = {"sp": self._primary_sp_to_use()}
             try:
@@ -428,7 +428,9 @@ class TimeSeriesExperiment(SupervisedExperiment):
                     fit_params=dict(fit_kwargs),
                     n_jobs=self.n_jobs,
                     return_train_score=False,
-                    alpha=0.05,
+                    # Point metrics score ``predict()``, never a quantile:
+                    # forecasters without intervals still get them.
+                    alpha=None,
                     coverage=0.9,
                     error_score=0,
                     **additional_scorer_kwargs,
@@ -492,6 +494,25 @@ class TimeSeriesExperiment(SupervisedExperiment):
         registry = dict(get_all_metric_containers({}, raise_errors=False))
         self._fit_state["metric_registry"] = registry
         return registry
+
+    def _metrics_for(self, forecaster: Any) -> dict:
+        """The metric registry that applies to ``forecaster``.
+
+        Interval metrics (those scoring ``lower`` / ``upper``, e.g. COVERAGE)
+        are left out for a forecaster without prediction intervals, rather
+        than reported as an empty or made-up value. Point metrics never
+        depend on intervals.
+        """
+        registry = self._build_ts_metric_registry()
+        if forecaster.get_tag("capability:pred_int", False):
+            return registry
+        from pycaret.utils.generic import get_function_params
+
+        return {
+            k: v
+            for k, v in registry.items()
+            if not {"lower", "upper"} & set(get_function_params(v.score_func))
+        }
 
     def _primary_sp_to_use(self) -> int:
         """Resolve the seasonal period for MASE/RMSSE scorers.
@@ -672,7 +693,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
                 aligned_test = None
 
             if aligned_test is not None and len(aligned_test) > 0:
-                metrics_registry = self._build_ts_metric_registry()
+                metrics_registry = self._metrics_for(pipeline_with_model)
                 additional_kwargs = update_additional_scorer_kwargs(
                     initial_kwargs={"sp": self._primary_sp_to_use()},
                     y_train=self._fit_state.get("y_train"),
@@ -1017,7 +1038,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         search_kwargs = {
             "forecaster": pipeline_with_model,
             "cv": cv,
-            "alpha": 0.05,
+            "alpha": None,  # score the point forecast, as create_model does
             "coverage": 0.9,
             "scoring": scoring_dict,
             "refit_metric": refit_metric,

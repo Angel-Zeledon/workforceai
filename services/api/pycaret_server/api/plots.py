@@ -207,16 +207,14 @@ def _load_dataset_frame(
       1. ``snap['data_source_id']`` → re-read the CSV upload from disk
       2. ``snap['sklearn_dataset']`` → re-load via the same helper the
          orchestrator uses for sklearn datasets (iris/wine/etc.)
-      3. Otherwise returns None — callers raise 404
+      3. ``snap['data_inline']`` → the inline rows the run was trained on,
+         which ``dispatch_run`` keeps on the snapshot
+      4. Otherwise returns None — callers raise 404
 
     ``workspace_id``, when given, is the workspace the read is for (a run's):
     a DataSource of any other workspace is not read. Run-based callers go
     through :func:`load_run_frame`, which always passes it.
 
-    ``data_inline`` runs are not re-loadable: the snapshot only stores
-    the row count, not the rows themselves. Plots for those runs need
-    a different strategy (store inline rows as a synthetic DataSource
-    at run-submit time, TODO).
     """
     import pandas as pd
 
@@ -258,7 +256,24 @@ def _load_dataset_frame(
         except Exception:
             pass
 
+    # Path 3: inline rows, stored on the snapshot by ``dispatch_run``.
+    rows = snap.get("data_inline")
+    if rows:
+        from pycaret_server.runs.plans import load_inline
+
+        try:
+            return load_inline(list(rows))
+        except ValueError:
+            pass
+
     return None
+
+
+#: 404 detail when a run's inline rows were not kept on its snapshot.
+_INLINE_ROWS_MISSING = (
+    "This run was created with inline rows (data_inline) that were not kept with "
+    "the run, so its diagnostics cannot be computed. Re-run it to render them."
+)
 
 
 @router.get("/runs/{run_id}/trials/{trial_id}/plots/{kind}")
@@ -308,11 +323,7 @@ def render_trial_plot(
     df = load_run_frame(run, db)
     if df is None:
         if snap.get("data_inline_rows"):
-            detail = (
-                "This run was created with inline rows (data_inline). "
-                "Plot rendering for inline-data runs is not yet supported — "
-                "re-run with a CSV upload or sklearn dataset to render diagnostics."
-            )
+            detail = _INLINE_ROWS_MISSING
         else:
             detail = (
                 "Could not load the holdout dataset referenced by the run "
@@ -412,18 +423,14 @@ def render_run_plot(
     pipeline = _load_pipeline_artifact(pipe_row.stored_path)
 
     # Recover the holdout frame from the run snapshot. Falls back across
-    # data_source_id → sklearn_dataset (data_inline isn't re-loadable yet).
+    # data_source_id → sklearn_dataset → data_inline.
     snap = run.snapshot or {}
     target = snap.get("target")
     df = load_run_frame(run, db)
     if df is None:
         # Be specific so the frontend can surface a useful empty state.
         if snap.get("data_inline_rows"):
-            detail = (
-                "This run was created with inline rows (data_inline). "
-                "Plot rendering for inline-data runs is not yet supported — "
-                "re-run with a CSV upload or sklearn dataset to render diagnostics."
-            )
+            detail = _INLINE_ROWS_MISSING
         else:
             detail = (
                 "Could not load the holdout dataset referenced by the run "
