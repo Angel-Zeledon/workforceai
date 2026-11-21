@@ -40,6 +40,7 @@ import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
+import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
 import { TrainingOverlay } from '@/components/TrainingOverlay';
 import { TrainingChip } from '@/components/TrainingChip';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
@@ -591,6 +592,11 @@ export function PipelineStudio() {
             .map((c) => c.name)
             .filter((n) => n !== target)}
           dateCandidates={likelyDateColumns(profile.data?.columns ?? [], target)}
+          groupColumns={groupColumnCandidates(
+            (profile.data?.columns ?? []).map((c) => c.name),
+            target,
+            steps,
+          )}
         />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">

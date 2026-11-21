@@ -317,6 +317,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         estimator: Any,
         *,
         fold: Any | None = None,
+        groups: Any | None = None,
         cross_validation: bool = True,
         fit_kwargs: dict | None = None,
         round: int = 4,
@@ -354,6 +355,8 @@ class TimeSeriesExperiment(SupervisedExperiment):
         )
 
         self._require_fitted()
+        if groups is not None:
+            self._resolve_cv(fold, groups)  # raises: forecasting folds follow time order
 
         import time as _time
 
@@ -407,7 +410,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         # ---- CV (when requested)
         y_train = self._fit_state["y_train"]
         x_train = self._fit_state.get("X_train")  # may be None for univariate
-        cv = self._resolve_cv(fold)
+        cv = self._resolve_cv(fold, groups)
         fit_kwargs = fit_kwargs or {}
         # sktime forecasters that need fh-in-fit get fh from CV.
         if "fh" not in fit_kwargs and cv is not None:
@@ -742,6 +745,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         include: list[Any] | None = None,
         exclude: list[str] | None = None,
         fold: Any | None = None,
+        groups: Any | None = None,
         cross_validation: bool = True,
         sort: str = "MASE",
         n_select: int = 1,
@@ -769,6 +773,8 @@ class TimeSeriesExperiment(SupervisedExperiment):
         from pycaret.logging.events import EventKind
 
         self._require_fitted()
+        if groups is not None:
+            self._resolve_cv(fold, groups)  # raises: forecasting folds follow time order
 
         import time as _time
 
@@ -890,6 +896,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         estimator: Any,
         *,
         fold: Any | None = None,
+        groups: Any | None = None,
         n_iter: int = 10,
         custom_grid: dict | None = None,
         optimize: str = "MASE",
@@ -1009,7 +1016,7 @@ class TimeSeriesExperiment(SupervisedExperiment):
         param_grid = {f"{actual_estimator_label}__{k}": v for k, v in param_grid.items()}
 
         # ---- fold + scoring
-        cv = self._resolve_cv(fold)
+        cv = self._resolve_cv(fold, groups)
         metrics_registry = self._build_ts_metric_registry()
         # Resolve the optimize metric (display name → container) — fall back to
         # ID-based lookup if user passed e.g. "mase".

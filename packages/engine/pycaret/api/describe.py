@@ -48,7 +48,7 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
 
     if task == TaskType.CLASSIFICATION:
         fold_default = "stratifiedkfold"
-        fold_choices = ["kfold", "stratifiedkfold", "groupkfold"]
+        fold_choices = ["kfold", "stratifiedkfold", "groupkfold", "stratifiedgroupkfold"]
     elif task == TaskType.REGRESSION:
         fold_default = "kfold"
         fold_choices = ["kfold", "groupkfold"]
@@ -200,7 +200,25 @@ def _common_setup_params(task: TaskType) -> list[ParameterCard]:
                 group="Cross-validation",
                 description=(
                     "How to split each fold. Stratified preserves class balance "
-                    "for classification; expanding/sliding are time-series safe."
+                    "for classification; group strategies keep every group in "
+                    "one fold (they need fold_groups); expanding/sliding are "
+                    "time-series safe."
+                ),
+            )
+        )
+    if is_supervised:
+        params.append(
+            ParameterCard(
+                name="fold_groups",
+                kind=ParameterKind.COLUMN,
+                default=None,
+                group="Cross-validation",
+                description=(
+                    "Column whose value identifies a group of related rows (a "
+                    "patient, a store, a user). Every group stays whole: in one "
+                    "CV fold and on one side of the train/test split, so scores "
+                    "don't leak between related rows. The column is not used as "
+                    "a feature. Needs a group fold_strategy."
                 ),
             )
         )

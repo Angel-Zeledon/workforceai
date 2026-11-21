@@ -16,6 +16,7 @@ from pycaret_server.runs.ensembles import (
     ensemble_options,
     resolve_ensemble,
     trial_ineligibility,
+    unreproducible_plan_params,
 )
 
 PROBA = frozenset({"lr", "rf", "nb"})
@@ -161,7 +162,6 @@ def test_options_payload() -> None:
     [
         ({"cross_validation": False}, "cross-validation turned off"),
         ({"probability_threshold": 0.3}, "custom probability threshold"),
-        ({"groups": "store_id"}, "group-aware folds"),
     ],
 )
 def test_runs_scored_in_ways_ensembles_cant_reproduce_are_rejected(
@@ -184,4 +184,8 @@ def test_fold_round_and_fit_kwargs_are_forwarded() -> None:
     }
     assert ensemble_cv_kwargs(pp) == {"fold": 3, "round": 2, "fit_kwargs": {"sample_weight": None}}
     assert ensemble_cv_kwargs({"round": True, "fit_kwargs": "x"}) == {}
+    # Per-call group labels are re-applied (the engine's blend / stack accept
+    # groups=), so a grouped run can still be combined.
+    assert ensemble_cv_kwargs({"groups": "store_id"}) == {"groups": "store_id"}
+    assert unreproducible_plan_params({"groups": "store_id"}) is None
     assert ensemble_cv_kwargs(None) == {}

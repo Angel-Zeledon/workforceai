@@ -117,6 +117,28 @@
     "tooShort": "Esta configuración necesita al menos {{needed}} filas; este conjunto de datos tiene {{rows}}. Reduce el horizonte o el número de particiones.",
     "minRows": "Esta configuración necesita al menos {{needed}} filas de historial."
   },
+  "validation": {
+    "title": "Validación cruzada",
+    "folds": "Folds de CV",
+    "foldsAboutAria": "Acerca de los folds de validación cruzada",
+    "foldsAbout": "En cuántas partes se dividen las filas de entrenamiento. Cada modelo se entrena con todas las partes menos una y se evalúa con la que queda fuera, una vez por parte, y se promedian las puntuaciones. Rango {{min}} a {{max}} (por defecto {{fallback}}). Más folds dan una puntuación más estable pero tardan proporcionalmente más; con una columna de grupo necesitas al menos tantos grupos como folds.",
+    "foldStrategy": "Estrategia de folds",
+    "foldStrategyAboutAria": "Acerca de la estrategia de folds",
+    "foldStrategyAbout": "Cómo se reparten las filas entre folds. Estratificada mantiene la proporción de cada clase en todos los folds (clasificación). K-fold reparte las filas al azar. Por grupos mantiene todas las filas de un grupo en un mismo fold, así el modelo siempre se evalúa con grupos que no vio. Estratificada por grupos hace eso y además equilibra las clases entre folds. Las estrategias por grupos necesitan una columna de grupo.",
+    "groupColumn": "Columna de grupo",
+    "groupColumnAboutAria": "Acerca de la columna de grupo",
+    "groupColumnAbout": "Elige una columna cuando varias filas pertenecen a lo mismo (un paciente, una tienda, un usuario) y el modelo debe funcionar con casos nuevos. Cada grupo queda entero: en un solo fold y en un solo lado de la división train/test, así las puntuaciones no se filtran entre filas relacionadas. La columna no se usa como variable, no puede ser el objetivo ni la puede usar un paso. Con columna de grupo, la proporción de holdout cuenta grupos, no filas. Ninguna: las filas se dividen de forma independiente.",
+    "noGroups": "Ninguna",
+    "groupNote": "Las filas con el mismo valor de {{column}} quedan juntas en cada división; {{column}} no se usa como variable.",
+    "needsGroupColumn": "Esta estrategia de folds necesita una columna de grupo. Elige una o una estrategia sin grupos.",
+    "needsGroupStrategy": "Una columna de grupo necesita una estrategia por grupos (Por grupos o Estratificada por grupos).",
+    "strategies": {
+      "stratifiedkfold": "K-fold estratificada",
+      "kfold": "K-fold",
+      "groupkfold": "K-fold por grupos",
+      "stratifiedgroupkfold": "K-fold estratificada por grupos"
+    }
+  },
   "stepper": {
     "aria": "Pasos del pipeline",
     "data": "Datos",
@@ -368,8 +390,11 @@
       "strategies": {
         "kfold": "K-fold",
         "stratifiedkfold": "Estratificada",
-        "groupkfold": "Por grupos"
-      }
+        "groupkfold": "Por grupos",
+        "stratifiedgroupkfold": "Estratificada por grupos"
+      },
+      "groupColumn": "Columna de grupo",
+      "groupColumnPlaceholder": "ninguna"
     },
     "others": {
       "title": "Otras opciones",

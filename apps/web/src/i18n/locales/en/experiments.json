@@ -117,6 +117,28 @@
     "tooShort": "These settings need at least {{needed}} rows; this dataset has {{rows}}. Lower the horizon or the number of folds.",
     "minRows": "These settings need at least {{needed}} rows of history."
   },
+  "validation": {
+    "title": "Cross-validation",
+    "folds": "CV folds",
+    "foldsAboutAria": "About cross-validation folds",
+    "foldsAbout": "How many parts the training rows are split into. Each model is trained on all parts but one and scored on the one left out, once per part, and the scores are averaged. Range {{min}} to {{max}} (default {{fallback}}). More folds give a steadier score but take proportionally longer; with a group column you need at least as many groups as folds.",
+    "foldStrategy": "Fold strategy",
+    "foldStrategyAboutAria": "About the fold strategy",
+    "foldStrategyAbout": "How rows are assigned to folds. Stratified keeps each class's share the same in every fold (classification). K-fold splits rows at random. Group keeps every row of a group in one fold, so the model is always scored on groups it never saw. Stratified group does that and also balances classes across folds. The group strategies need a group column.",
+    "groupColumn": "Group column",
+    "groupColumnAboutAria": "About the group column",
+    "groupColumnAbout": "Pick a column when several rows belong to the same thing (a patient, a store, a user) and the model must work on new ones. Every group then stays whole: in one CV fold and on one side of the train/test split, so scores don't leak between related rows. The column is not used as a feature, can't be the target and can't be used by a step. With a group column, the holdout share counts groups, not rows. None: rows are split independently.",
+    "noGroups": "None",
+    "groupNote": "Rows that share a value of {{column}} stay together in every split; {{column}} is not used as a feature.",
+    "needsGroupColumn": "This fold strategy needs a group column. Pick one, or choose a strategy without groups.",
+    "needsGroupStrategy": "A group column needs a group fold strategy (Group or Stratified group).",
+    "strategies": {
+      "stratifiedkfold": "Stratified k-fold",
+      "kfold": "K-fold",
+      "groupkfold": "Group k-fold",
+      "stratifiedgroupkfold": "Stratified group k-fold"
+    }
+  },
   "stepper": {
     "aria": "Pipeline steps",
     "data": "Data",
@@ -368,8 +390,11 @@
       "strategies": {
         "kfold": "K-fold",
         "stratifiedkfold": "Stratified",
-        "groupkfold": "Group"
-      }
+        "groupkfold": "Group",
+        "stratifiedgroupkfold": "Stratified group"
+      },
+      "groupColumn": "Group column",
+      "groupColumnPlaceholder": "none"
     },
     "others": {
       "title": "Other options",

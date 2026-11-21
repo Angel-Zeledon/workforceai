@@ -560,6 +560,7 @@ export function NewExperiment() {
             onChange={setParams}
             disabled={submit.isPending}
             rowCount={selectedDS ? getCfg(selectedDS).rows : undefined}
+            columns={cols?.filter((c) => c !== target)}
           />
         )}
       </Section>
