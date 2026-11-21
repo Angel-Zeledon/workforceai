@@ -57,6 +57,22 @@ MAX_PREDICT_ROWS = 1000
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 _TASKS = ("classification", "regression", "clustering", "anomaly", "time_series")
 
+#: API-key scope each tool needs (``write`` implies ``read`` and ``predict``).
+#: Advertised in each tool's ``_meta`` as ``mlflow.es/scope``; enforced by the API.
+TOOL_SCOPES = {
+    "list_projects": "read",
+    "list_datasets": "read",
+    "describe_dataset": "read",
+    "upload_dataset": "write",
+    "start_training_run": "write",
+    "get_run_status": "read",
+    "get_leaderboard": "read",
+    "register_model": "write",
+    "deploy_model": "write",
+    "predict": "predict",
+    "get_drift_report": "read",
+}
+
 # Parameter types with JSON-schema descriptions, shared across tools.
 WorkspaceId = Annotated[str, Field(description="Workspace id, from list_projects.")]
 ProjectId = Annotated[str, Field(description="Project id, from list_projects.")]
@@ -75,6 +91,10 @@ describe_dataset (check the target and suggested task) -> start_training_run
 -> get_run_status until it is 'succeeded' -> get_leaderboard ->
 register_model (best trial) -> deploy_model -> predict. get_drift_report reads
 monitoring for a deployment.
+
+Access follows the API key's scopes: read tools need 'read', predict needs
+'predict', and uploads, training, registering and deploying need 'write'.
+A 403 means the key lacks the scope; say so rather than retrying.
 
 start_training_run, register_model and deploy_model consume plan quota or
 expose an endpoint: call them first without confirm to get a preview, show it
@@ -281,7 +301,11 @@ def build_server(
 
     def tool(**options: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         def register(fn: Callable[..., Any]) -> Callable[..., Any]:
-            server.add_tool(_offload(fn), **options)
+            meta = {
+                **(options.pop("meta", None) or {}),
+                "mlflow.es/scope": TOOL_SCOPES[fn.__name__],
+            }
+            server.add_tool(_offload(fn), meta=meta, **options)
             return fn
 
         return register

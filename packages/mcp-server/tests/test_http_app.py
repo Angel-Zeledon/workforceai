@@ -59,11 +59,11 @@ def test_api_key_and_jwt_forwarded_per_request(mcp_http):
     assert resp.status_code == 200
     assert resp.json()["result"]["structuredContent"] == {"workspaces": []}
     first = route.calls.last.request.headers
-    assert first["x-pycaret-key"] == "pck_alice" and "authorization" not in first
+    assert first["x-api-key"] == "pck_alice" and "authorization" not in first
 
     _call(mcp_http, "eyJ.jwt.sig", "list_projects", {})
     second = route.calls.last.request.headers
-    assert second["authorization"] == "Bearer eyJ.jwt.sig" and "x-pycaret-key" not in second
+    assert second["authorization"] == "Bearer eyJ.jwt.sig" and "x-api-key" not in second
 
 
 @respx.mock

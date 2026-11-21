@@ -23,6 +23,9 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from mlflow_es import Client, PermissionDeniedError  # noqa: E402
 
 _FACTOR = float(os.environ.get("PYCARET_TEST_TIMEOUT_FACTOR", "1") or 1)
+# The server in this tree reads keys from the legacy header; the SDK default
+# (X-API-Key) needs the public-API branch. Both are accepted after it lands.
+_KEY_HEADER = "X-PyCaret-Key"
 
 
 @pytest.fixture
@@ -83,7 +86,9 @@ def test_full_flow_with_api_key(app_client: TestClient, tmp_path):
     assert key.token and key.token.startswith("pck_")
     read_key = session.auth.create_api_key("read-only", scopes=["read"])
 
-    client = Client("http://testserver", api_key=key.token, http_client=app_client)
+    client = Client(
+        "http://testserver", api_key=key.token, api_key_header=_KEY_HEADER, http_client=app_client
+    )
     assert client.auth.me().email == "owner@example.com"
 
     ws = client.workspaces.list()[0]
@@ -115,6 +120,8 @@ def test_full_flow_with_api_key(app_client: TestClient, tmp_path):
     assert best is not None and best.model_id == "lr" and best.has_artifact
     blob = client.runs.download_trial(run.id, best.id)
     assert isinstance(blob, bytes) and len(blob) > 100
+    saved = client.runs.download_trial(run.id, best.id, tmp_path / "model.pkl")
+    assert saved.read_bytes() == blob
 
     model = client.models.register(run.id, best.id, "toy-model")
     assert model.version == 1 and model.registered_model_id
@@ -124,13 +131,18 @@ def test_full_flow_with_api_key(app_client: TestClient, tmp_path):
 
     one = client.deployments.predict(dep.endpoint_slug, {"x1": 9, "x2": 3})
     many = client.deployments.predict(dep.endpoint_slug, [{"x1": 1, "x2": 3}, {"x1": 8, "x2": 1}])
-    assert len(one.predictions) == 1 and len(many.predictions) == 2
+    assert len(one.values) == 1 and len(many.values) == 2
 
     assert client.drift.list(dep.id) == []
     assert client.drift.latest(dep.id) is None
 
     # The SDK obeys the API's authz: a read-scoped key cannot write.
-    reader = Client("http://testserver", api_key=read_key.token, http_client=app_client)
+    reader = Client(
+        "http://testserver",
+        api_key=read_key.token,
+        api_key_header=_KEY_HEADER,
+        http_client=app_client,
+    )
     assert reader.workspaces.list()[0].id == ws.id
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

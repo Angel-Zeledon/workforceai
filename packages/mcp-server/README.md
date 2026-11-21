@@ -17,25 +17,30 @@ pip install mlflow-es-mcp          # or: uvx mlflow-es-mcp
 pip install ./packages/sdk-python ./packages/mcp-server
 ```
 
-Create an API key in the app under **Settings > API keys** (`pck_...`). Use a
-key with only the `read` scope if the assistant should not be able to train or
-deploy.
+Create an API key in the app under **Settings > API keys** (`pck_...`). Give
+the assistant the narrowest scope that does the job (see the Scope column
+below): a `read` key can explore and monitor, `read` + `predict` can also
+score, and only a `write` key can upload, train, register or deploy.
 
 ## Tools
 
-| Tool | What it does | Hints |
-|---|---|---|
-| `list_projects` | Workspaces and their projects | read-only |
-| `list_datasets` | Datasets in a workspace (rows, columns, trainable) | read-only |
-| `describe_dataset` | Profile: types, missing values, quality, leakage, suggested task | read-only |
-| `upload_dataset` | New dataset from a URL, inline CSV, or a local path (stdio only) | writes |
-| `start_training_run` | Experiment + compare run (task, target, models, fold strategy, setup options) | costly, `confirm` |
-| `get_run_status` | Run status and per-trial progress | read-only |
-| `get_leaderboard` | Ranked trials with CV metrics; best trial id | read-only |
-| `register_model` | Register a trial (best by default) as a model version | `confirm` |
-| `deploy_model` | Online endpoint for a registered pipeline | costly, `confirm` |
-| `predict` | Score rows (up to 1000) against an endpoint | logged |
-| `get_drift_report` | Latest drift report and score history for a deployment | read-only |
+| Tool | What it does | Hints | Scope |
+|---|---|---|---|
+| `list_projects` | Workspaces and their projects | read-only | `read` |
+| `list_datasets` | Datasets in a workspace (rows, columns, trainable) | read-only | `read` |
+| `describe_dataset` | Profile: types, missing values, quality, leakage, suggested task | read-only | `read` |
+| `upload_dataset` | New dataset from a URL, inline CSV, or a local path (stdio only) | writes | `write` |
+| `start_training_run` | Experiment + compare run (task, target, models, fold strategy, setup options) | costly, `confirm` | `write` |
+| `get_run_status` | Run status and per-trial progress | read-only | `read` |
+| `get_leaderboard` | Ranked trials with CV metrics; best trial id | read-only | `read` |
+| `register_model` | Register a trial (best by default) as a model version | `confirm` | `write` (preview: `read`) |
+| `deploy_model` | Online endpoint for a registered pipeline | costly, `confirm` | `write` (preview: `read`; `public` also needs the workspace admin role) |
+| `predict` | Score rows (up to 1000) against an endpoint | logged | `predict` (or `write`) |
+| `get_drift_report` | Latest drift report and score history for a deployment | read-only | `read` |
+
+Each tool also advertises its scope in `_meta` as `mlflow.es/scope`. The API
+enforces it; a missing scope comes back as a tool error quoting the API's
+403 message.
 
 Read-only tools carry `readOnlyHint: true`. Tools marked `confirm` do nothing
 unless called with `confirm: true`: without it they return a preview of what
@@ -142,7 +147,7 @@ leaderboard."*
 | `MLFLOW_ES_URL` | both | `https://app.mlflow.es` |
 | `MLFLOW_ES_API_KEY` | stdio | required |
 | `MLFLOW_ES_API_PREFIX` | both | `/api/v1` |
-| `MLFLOW_ES_API_KEY_HEADER` | both | `X-PyCaret-Key` |
+| `MLFLOW_ES_API_KEY_HEADER` | both | `X-API-Key` (`X-PyCaret-Key` for older servers) |
 | `MLFLOW_ES_MCP_ALLOWED_HOSTS` | HTTP | loopback only. Comma-separated `Host` values to accept (`name` or `name:*`); others get 421. Set it to your public host name behind a proxy. |
 | `MLFLOW_ES_MCP_ALLOWED_ORIGINS` | HTTP | loopback only. Browser `Origin`s to accept; others get 403. Requests without `Origin` (non-browser clients) are accepted. |
 

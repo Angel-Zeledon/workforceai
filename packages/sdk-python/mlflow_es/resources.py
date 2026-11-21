@@ -11,6 +11,7 @@ import io
 import os
 import tempfile
 import time
+import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
@@ -100,7 +101,10 @@ class Auth(_Resource):
     ) -> ApiKey:
         """Mint a key. ``token`` on the result is the only time the plaintext is shown.
 
-        ``scopes=["read"]`` makes a read-only key; omit for full rights.
+        Needs a session (``Client(token=...)`` / :meth:`Client.login`): an API
+        key cannot mint keys. Scopes: ``read``, ``predict`` (inference only),
+        ``write`` (implies read + predict), ``admin`` (superusers only);
+        omitted means read + write + predict.
         """
         body = {"name": name, "scopes": list(scopes) if scopes else None}
         if expires_in_days is not None:
@@ -449,6 +453,7 @@ class Runs(_Resource):
         plan_params: Mapping[str, Any] | None = None,
         sklearn_dataset: str | None = None,
         data_inline: Sequence[Mapping[str, Any]] | None = None,
+        idempotency_key: str | None = None,
     ) -> Run:
         """Queue a run (returns immediately with ``status='queued'``).
 
@@ -458,8 +463,13 @@ class Runs(_Resource):
             ``compare`` (many algorithms, ranked), ``create`` (one ``model_id``),
             ``search`` or ``setup`` (preprocessing only).
         plan_params
-            Plan options, e.g. ``{"include": ["lr", "rf"], "sort": "AUC",
-            "budget_time": 10}`` for ``compare``.
+            Plan options, e.g. ``{"include": ["lr", "rf"], "sort": "AUC"}``
+            for ``compare``.
+        idempotency_key
+            Sent as ``Idempotency-Key`` (a fresh UUID when omitted) and reused
+            on every retry, so a timeout or 5xx can never start a second run.
+            Pass your own (<= 255 chars) to make a job re-run safe, e.g. a
+            nightly schedule; the server remembers it for 24 h.
         """
         body: dict[str, Any] = {
             "plan": plan,
@@ -471,7 +481,8 @@ class Runs(_Resource):
             "data_inline": [dict(r) for r in data_inline] if data_inline else None,
         }
         path = f"/experiments/{experiment_id}/runs"
-        return Run.from_dict(self._http.json("POST", path, json=body))
+        headers = {"Idempotency-Key": idempotency_key or uuid.uuid4().hex}
+        return Run.from_dict(self._http.json("POST", path, json=body, headers=headers))
 
     def get(self, run_id: str) -> Run:
         return Run.from_dict(self._http.json("GET", f"/runs/{run_id}"))
@@ -700,16 +711,20 @@ class Deployments(_Resource):
         *,
         filename: str | None = None,
         ignore_extra_columns: bool = False,
+        idempotency_key: str | None = None,
     ) -> BatchJob:
         """Queue a batch prediction over a CSV / Excel / Parquet file.
 
-        ``deployment`` is the deployment id or its endpoint slug.
+        ``deployment`` is the deployment id or its endpoint slug. An
+        ``Idempotency-Key`` (fresh UUID unless given) makes retries safe; the
+        server binds it to deployment + file name + options, not contents.
         """
         files, _ = _file_factory(source, filename)
         body = self._http.json(
             "POST",
             f"/deployments/{deployment}/batch",
             params={"ignore_extra_columns": "true" if ignore_extra_columns else None},
+            headers={"Idempotency-Key": idempotency_key or uuid.uuid4().hex},
             files=files,
             timeout=300.0,
         )

@@ -42,7 +42,8 @@ def test_api_key_sent_in_configured_header(sleeps):
     route = respx.get(f"{BASE}/api/v1/workspaces").mock(return_value=httpx.Response(200, json=[]))
     _client(sleeps).workspaces.list()
     req = route.calls.last.request
-    assert req.headers["X-PyCaret-Key"] == "pck_test"
+    assert req.headers["X-API-Key"] == "pck_test"
+    assert "x-pycaret-key" not in req.headers
     assert "authorization" not in req.headers
     assert req.headers["user-agent"].startswith("mlflow-es-python/")
 
@@ -71,7 +72,7 @@ def test_env_configuration(monkeypatch):
     c = Client.from_env()
     assert c.base_url == "https://env.test"
     assert c._http.url("/x") == "https://env.test/api/v9/x"
-    assert c._http.headers["X-PyCaret-Key"] == "pck_env"
+    assert c._http.headers["X-API-Key"] == "pck_env"
 
 
 def test_missing_credentials(monkeypatch):
@@ -167,15 +168,19 @@ def test_5xx_get_retries_with_backoff_then_raises(sleeps):
 
 @respx.mock
 def test_5xx_post_not_retried_unless_503(sleeps):
-    route = respx.post(f"{BASE}/api/v1/experiments/e/runs").mock(return_value=httpx.Response(502))
+    # A POST without an Idempotency-Key (e.g. register / deploy / create workspace)
+    # may already have taken effect when a 5xx arrives: never resent.
+    route = respx.post(f"{BASE}/api/v1/pipelines/p/deployments").mock(
+        return_value=httpx.Response(502)
+    )
     with pytest.raises(ServerError):
-        _client(sleeps).runs.create("e", sklearn_dataset="iris")
+        _client(sleeps).deployments.create("p", "slug-v1")
     assert route.call_count == 1
 
-    route503 = respx.post(f"{BASE}/api/v1/experiments/e2/runs").mock(
-        side_effect=[httpx.Response(503), httpx.Response(202, json={"id": "r", "status": "queued"})]
+    route503 = respx.post(f"{BASE}/api/v1/workspaces").mock(
+        side_effect=[httpx.Response(503), httpx.Response(201, json={"id": "w", "name": "x"})]
     )
-    assert _client(sleeps).runs.create("e2", sklearn_dataset="iris").status == "queued"
+    assert _client(sleeps).workspaces.create("x").id == "w"
     assert route503.call_count == 2
 
 
@@ -204,4 +209,76 @@ def test_download_redirect_drops_credentials(sleeps, tmp_path):
     out = _client(sleeps).runs.download_trial("r", "t", tmp_path / "m.pkl")
     assert out.read_bytes() == b"PKL"
     sent = s3.calls.last.request.headers
-    assert "x-pycaret-key" not in sent and "authorization" not in sent
+    assert "x-api-key" not in sent and "authorization" not in sent
+
+
+@respx.mock
+def test_legacy_key_header_still_configurable(sleeps, monkeypatch):
+    monkeypatch.setenv("MLFLOW_ES_API_KEY_HEADER", "X-PyCaret-Key")
+    route = respx.get(f"{BASE}/api/v1/workspaces").mock(return_value=httpx.Response(200, json=[]))
+    _client(sleeps).workspaces.list()
+    assert route.calls.last.request.headers["X-PyCaret-Key"] == "pck_test"
+
+
+@respx.mock
+def test_create_run_sends_idempotency_key_and_reuses_it_on_retry(sleeps):
+    route = respx.post(f"{BASE}/api/v1/experiments/e/runs").mock(
+        side_effect=[
+            httpx.Response(502),
+            httpx.ReadTimeout("slow"),
+            httpx.Response(409, json={"detail": "request with this Idempotency-Key in progress"}),
+            httpx.Response(202, json={"id": "r1", "status": "queued"}),
+        ]
+    )
+    run = _client(sleeps, max_retries=3).runs.create("e", sklearn_dataset="iris")
+    assert run.id == "r1" and route.call_count == 4
+    keys = {c.request.headers["idempotency-key"] for c in route.calls}
+    assert len(keys) == 1 and len(keys.pop()) >= 32
+
+
+@respx.mock
+def test_explicit_idempotency_key_and_batch(sleeps, tmp_path):
+    runs = respx.post(f"{BASE}/api/v1/experiments/e/runs").mock(
+        return_value=httpx.Response(202, json={"id": "r1", "status": "queued"})
+    )
+    _client(sleeps).runs.create("e", sklearn_dataset="iris", idempotency_key="nightly-2026-11-21")
+    assert runs.calls.last.request.headers["idempotency-key"] == "nightly-2026-11-21"
+
+    f = tmp_path / "x.csv"
+    f.write_bytes(b"x\n1\n")
+    batch = respx.post(f"{BASE}/api/v1/deployments/m-v1/batch").mock(
+        side_effect=[
+            httpx.Response(504),
+            httpx.Response(202, json={"id": "b1", "status": "queued"}),
+        ]
+    )
+    assert _client(sleeps).deployments.batch_predict("m-v1", f).id == "b1"
+    assert len({c.request.headers["idempotency-key"] for c in batch.calls}) == 1
+
+
+@respx.mock
+def test_plain_post_without_idempotency_key_still_not_retried_on_409(sleeps):
+    route = respx.post(f"{BASE}/api/v1/workspaces").mock(
+        return_value=httpx.Response(409, json={"detail": "exists"})
+    )
+    with pytest.raises(ConflictError):
+        _client(sleeps).workspaces.create("x")
+    assert route.call_count == 1 and "idempotency-key" not in route.calls.last.request.headers
+
+
+@respx.mock
+def test_rate_limit_headers_are_exposed(sleeps):
+    respx.get(f"{BASE}/api/v1/workspaces").mock(
+        return_value=httpx.Response(
+            200,
+            json=[],
+            headers={
+                "X-RateLimit-Limit": "600",
+                "X-RateLimit-Remaining": "12",
+                "X-RateLimit-Reset": "7",
+            },
+        )
+    )
+    c = _client(sleeps)
+    c.workspaces.list()
+    assert c.rate_limit == {"limit": 600, "remaining": 12, "reset": 7.0}

@@ -181,6 +181,9 @@ def _build_mcp_app(settings: Settings, api_app: FastAPI) -> Any:
     config = ServerConfig(
         # Never dialled: the transport hands requests straight to api_app.
         base_url="http://pycaret-api.internal",
+        # The key header every API version accepts. After the public-API work
+        # (DEVAPI) lands, the preferred ``X-API-Key`` works too.
+        api_key_header="X-PyCaret-Key",
         transport_factory=in_process_transport_factory(api_app),
     )
     return create_http_app(

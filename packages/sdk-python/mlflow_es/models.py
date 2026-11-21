@@ -223,6 +223,18 @@ class Prediction(_Model):
     probabilities: list[list[float]] | None = None
     classes: list[Any] | None = None
 
+    @property
+    def values(self) -> list[Any]:
+        """One predicted value per row.
+
+        Deployments return ``[{"index", "prediction", "probabilities"?}, ...]``
+        while trial scoring returns bare values; this reads either.
+        """
+        return [
+            p.get("prediction") if isinstance(p, dict) and "prediction" in p else p
+            for p in self.predictions
+        ]
+
 
 @dataclass(frozen=True)
 class BatchJob(_Model):

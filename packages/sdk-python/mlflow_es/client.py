@@ -26,8 +26,9 @@ from mlflow_es.resources import (
 
 DEFAULT_BASE_URL = "https://app.mlflow.es"
 DEFAULT_API_PREFIX = "/api/v1"
-#: Header the API reads programmatic keys from today.
-DEFAULT_API_KEY_HEADER = "X-PyCaret-Key"
+#: Header the API reads programmatic keys from. ``X-PyCaret-Key`` is the
+#: legacy name, still accepted by the API and selectable via ``api_key_header``.
+DEFAULT_API_KEY_HEADER = "X-API-Key"
 
 ENV_URL = "MLFLOW_ES_URL"
 ENV_API_KEY = "MLFLOW_ES_API_KEY"
@@ -72,7 +73,8 @@ class Client:
         REST prefix, ``/api/v1`` by default (``$MLFLOW_ES_API_PREFIX``).
     api_key_header
         Header that carries ``api_key`` (``$MLFLOW_ES_API_KEY_HEADER``,
-        default ``X-PyCaret-Key``). Set to ``Authorization`` to send the key
+        default ``X-API-Key``; ``X-PyCaret-Key`` for older servers). Set to
+        ``Authorization`` to send the key
         as a bearer token.
     timeout
         Per-request timeout in seconds (uploads and profiles use 300 s).
@@ -185,6 +187,16 @@ class Client:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
+
+    @property
+    def rate_limit(self) -> dict[str, float | int] | None:
+        """Per-key quota from the last response's ``X-RateLimit-*`` headers.
+
+        ``{"limit", "remaining", "reset"}`` (``reset`` in seconds), or ``None``
+        before the first response that carried them (session tokens are not
+        rate limited per key).
+        """
+        return self._http.rate_limit
 
     def __repr__(self) -> str:
         return f"Client(base_url={self.base_url!r})"

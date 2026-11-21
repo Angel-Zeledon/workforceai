@@ -323,3 +323,18 @@ def test_download_trial_streams_to_disk_and_cleans_up_on_error(client, tmp_path)
     with pytest.raises(NotFoundError):
         client.runs.download_trial("r", "gone", tmp_path / "gone.pkl")
     assert not (tmp_path / "gone.pkl").exists()
+
+
+def test_prediction_values_flatten_row_objects():
+    from mlflow_es import Prediction
+
+    p = Prediction.from_dict(
+        {
+            "predictions": [
+                {"index": 0, "prediction": "yes", "probabilities": {"yes": 0.9}},
+                {"index": 1, "prediction": "no"},
+            ]
+        }
+    )
+    assert p.values == ["yes", "no"]
+    assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]

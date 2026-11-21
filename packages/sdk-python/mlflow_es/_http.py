@@ -14,6 +14,10 @@ Retry policy
 * Connection failures that happen before the request is sent (connect errors,
   connect timeouts) are retried for every method; read timeouts only for
   idempotent methods.
+* A request that carries an ``Idempotency-Key`` header (the SDK adds one to
+  run creation and batch prediction) is replayed safely by the server, so
+  it is retried like an idempotent method, and also on ``409`` (the
+  server's "same key still in progress" answer).
 * ``Retry-After`` (seconds or an HTTP date) wins over the exponential backoff.
   A hint longer than ``max_retry_wait`` is not slept on: the
   :class:`~mlflow_es.errors.RateLimitError` is raised so the caller decides.
@@ -153,6 +157,8 @@ class HTTPTransport:
         self._client = http_client or httpx.Client(timeout=timeout, follow_redirects=False)
         # Indirection so tests can assert on waits without sleeping.
         self.sleep: Callable[[float], None] = time.sleep
+        #: Last ``X-RateLimit-*`` values seen (see ``Client.rate_limit``).
+        self.rate_limit: dict[str, float | int] | None = None
 
     # ------------------------------------------------------------ plumbing
 
@@ -170,10 +176,25 @@ class HTTPTransport:
         base = min(self.max_backoff, self.backoff_factor * (2**attempt))
         return base + random.uniform(0, base * 0.25)
 
-    def _should_retry_status(self, method: str, status: int) -> bool:
+    def _should_retry_status(self, method: str, status: int, *, keyed: bool = False) -> bool:
         if status in _RETRY_ALWAYS:
             return True
-        return method in _IDEMPOTENT and status in _RETRY_IDEMPOTENT
+        if keyed and status == 409:
+            return True
+        return (method in _IDEMPOTENT or keyed) and status in _RETRY_IDEMPOTENT
+
+    def _record_rate_limit(self, response: httpx.Response) -> None:
+        h = response.headers
+        if "x-ratelimit-limit" not in h:
+            return
+        try:
+            self.rate_limit = {
+                "limit": int(h["x-ratelimit-limit"]),
+                "remaining": int(h.get("x-ratelimit-remaining", "0")),
+                "reset": float(h.get("x-ratelimit-reset", "0")),
+            }
+        except ValueError:
+            pass
 
     # ------------------------------------------------------------ requests
 
@@ -198,6 +219,8 @@ class HTTPTransport:
         url = self.url(path)
         merged_headers = {**self.headers, **(headers or {})}
         clean_params = {k: v for k, v in (params or {}).items() if v is not None}
+        keyed = any(k.lower() == "idempotency-key" for k in merged_headers)
+        replay_safe = method in _IDEMPOTENT or keyed
         attempt = 0
         while True:
             built = files() if files is not None else None
@@ -227,24 +250,25 @@ class HTTPTransport:
                 raise cls(f"could not connect to {self.base_url}: {exc}") from exc
             except httpx.TimeoutException as exc:
                 _close_files(built)
-                if method in _IDEMPOTENT and attempt < self.max_retries:
+                if replay_safe and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise APITimeoutError(f"{method} {url} timed out: {exc}") from exc
             except httpx.TransportError as exc:
                 _close_files(built)
-                if method in _IDEMPOTENT and attempt < self.max_retries:
+                if replay_safe and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise APIConnectionError(f"{method} {url} failed: {exc}") from exc
 
             _close_files(built)
+            self._record_rate_limit(response)
             if response.is_success or response.is_redirect:
                 return response
             if attempt < self.max_retries and self._should_retry_status(
-                method, response.status_code
+                method, response.status_code, keyed=keyed
             ):
                 hint = parse_retry_after(response.headers.get("retry-after"))
                 if hint is not None and hint > self.max_retry_wait:

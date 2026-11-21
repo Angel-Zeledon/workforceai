@@ -20,8 +20,14 @@ pip install ./packages/sdk-python
 ## Authenticate
 
 Create an API key in the app under **Settings > API keys** (`pck_...`). It is
-shown once. A key with only the `read` scope can list and predict but not
-create anything.
+shown once. Scopes: `read` (list and inspect), `predict` (inference only),
+`write` (implies read + predict), `admin` (superusers only, for `/admin/*`);
+no scopes means read + write + predict. Keys can list and revoke keys but
+not mint them: `client.auth.create_api_key` needs a session
+(`Client.login`).
+
+The REST reference is served by your server at `/api/docs` (OpenAPI at
+`/api/v1/openapi.json`).
 
 ```python
 from mlflow_es import Client
@@ -38,7 +44,7 @@ client = Client.login("me@example.com", "password")         # short-lived sessio
 | API key | `api_key` | `MLFLOW_ES_API_KEY` | none |
 | Session token (JWT) | `token` | `MLFLOW_ES_TOKEN` | none |
 | API prefix | `api_prefix` | `MLFLOW_ES_API_PREFIX` | `/api/v1` |
-| Key header | `api_key_header` | `MLFLOW_ES_API_KEY_HEADER` | `X-PyCaret-Key` (`Authorization` sends the key as `Bearer`) |
+| Key header | `api_key_header` | `MLFLOW_ES_API_KEY_HEADER` | `X-API-Key` (`X-PyCaret-Key` for older servers; `Authorization` sends the key as `Bearer`) |
 | Timeout (s) | `timeout` | | `30` (uploads and profiles: `300`) |
 | Retries | `max_retries` | | `3` |
 
@@ -69,8 +75,9 @@ with Client.from_env() as client:
     model = client.models.register(run.id, best.id, name="churn")   # new version each time
     dep = client.deployments.create(model.pipeline_id, "churn-v1")
 
-    print(client.deployments.predict(dep.endpoint_slug, {"tenure": 3, "plan": "basic"}).predictions)
-    print(client.deployments.predict(dep.endpoint_slug, [{"tenure": 1}, {"tenure": 40}]).predictions)
+    pred = client.deployments.predict(dep.endpoint_slug, {"tenure": 3, "plan": "basic"})
+    print(pred.values)          # one value per row; pred.predictions has the full objects
+    print(client.deployments.predict(dep.endpoint_slug, [{"tenure": 1}, {"tenure": 40}]).values)
 ```
 
 ## More
@@ -83,7 +90,8 @@ run = client.runs.create(exp.id, plan="compare", data_source_id=ds.id,
                          plan_params={"include": ["lr", "ridge"], "sort": "R2"})
 run = client.runs.wait(run.id, timeout=1800, on_poll=lambda r: print(r.status))
 
-# Artifacts (joblib pickle; only unpickle files from a server you trust)
+# Artifacts (joblib pickle; only unpickle files from a server you trust).
+# With a path the file is streamed to disk, never held in memory.
 client.runs.download_trial(run.id, best.id, "model.pkl")
 
 # Batch scoring
@@ -124,7 +132,17 @@ All exceptions derive from `mlflow_es.MlflowEsError`:
 
 Retries use exponential backoff with jitter and honour `Retry-After`. 429 and
 503 are retried for every method; 500 / 502 / 504 and read timeouts only for
-GET / PUT / DELETE, so a POST that may have created a run is never sent twice.
+GET / PUT / DELETE and for the two POSTs the SDK sends with an
+`Idempotency-Key`: `runs.create` and `deployments.batch_predict`. The key is
+one UUID per call, reused on every retry, so the server replays the first
+result instead of starting a second run (a `409` "same key in progress" is
+retried too). Pass `idempotency_key=` yourself to make a scheduled job safe
+to re-run within 24 h. Other POSTs (register, deploy, upload) are never
+resent after a 5xx.
+
+API keys are rate limited per key (600 requests per minute by default).
+`client.rate_limit` holds the last `X-RateLimit-*` values:
+`{"limit": 600, "remaining": 598, "reset": 41.0}`.
 
 ## Testing your code
 

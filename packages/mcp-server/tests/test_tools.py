@@ -57,6 +57,10 @@ def test_tool_catalogue_and_annotations():
         assert "confirm" in tools[name].input_schema["properties"]
         assert tools[name].annotations.idempotent_hint is False
     assert tools["start_training_run"].meta["mlflow.es/costly"] is True
+    scopes = {name: t.meta["mlflow.es/scope"] for name, t in tools.items()}
+    assert {n for n, sc in scopes.items() if sc == "read"} == READ_ONLY
+    assert scopes["predict"] == "predict"
+    assert {n for n, sc in scopes.items() if sc == "write"} == REQUIRES_CONFIRM | {"upload_dataset"}
 
 
 @respx.mock
@@ -71,7 +75,7 @@ def test_list_projects_uses_stdio_key():
     assert out["workspaces"][0]["projects"] == [
         {"project_id": "p1", "name": "Churn", "role": "owner"}
     ]
-    assert ws.calls.last.request.headers["x-pycaret-key"] == "pck_stdio"
+    assert ws.calls.last.request.headers["x-api-key"] == "pck_stdio"
 
 
 @respx.mock
