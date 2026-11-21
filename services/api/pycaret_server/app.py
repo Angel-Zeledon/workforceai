@@ -156,30 +156,52 @@ async def _lifespan(app: FastAPI):
         shutdown_scheduler()
 
 
-def _build_mcp_app(settings: Settings) -> Any:
-    """The Streamable HTTP MCP app for the optional ``/mcp`` mount.
+def _split_csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
 
-    Lives in the separate ``mlflow-es-mcp`` package and talks to this API over
-    HTTP with the caller's own bearer key, so mounting it changes nothing in
-    this process's auth: every tool call is an ordinary REST request.
+
+def _build_mcp_app(settings: Settings, api_app: FastAPI) -> Any:
+    """The Streamable HTTP MCP app for the optional ``/mcp`` route.
+
+    Lives in the separate ``mlflow-es-mcp`` package and acts only through
+    ordinary REST requests carrying the caller's own bearer key, so it
+    changes nothing in this process's auth. Those requests are dispatched in
+    process into ``api_app`` with the MCP caller's peer address and proxy
+    headers, not over loopback, so per-IP rate limits and the audit log see
+    the real client.
     """
     try:
         from mlflow_es_mcp.http_app import create_http_app
+        from mlflow_es_mcp.inprocess import in_process_transport_factory
         from mlflow_es_mcp.server import ServerConfig
     except ImportError as exc:  # pragma: no cover - depends on the image
         raise RuntimeError(
             "PYCARET_MCP_ENABLED=true needs the mlflow-es-mcp package installed"
         ) from exc
-    return create_http_app(ServerConfig(base_url=settings.mcp_api_url), path="/mcp")
+    config = ServerConfig(
+        # Never dialled: the transport hands requests straight to api_app.
+        base_url="http://pycaret-api.internal",
+        transport_factory=in_process_transport_factory(api_app),
+    )
+    return create_http_app(
+        config,
+        path="/mcp",
+        allowed_hosts=_split_csv(settings.mcp_allowed_hosts),
+        allowed_origins=_split_csv(settings.mcp_allowed_origins),
+    )
 
 
-def _lifespan_with(sub_app: Any) -> Any:
-    """``_lifespan`` plus a mounted sub-app's own lifespan (``Mount`` skips it)."""
+def _lifespan_with(holder: list[Any]) -> Any:
+    """``_lifespan`` plus the MCP app's own lifespan (a parent never runs it).
+
+    ``holder`` is filled after the FastAPI app exists, because the MCP app
+    needs that app to dispatch into.
+    """
     from mlflow_es_mcp.http_app import lifespan as sub_lifespan
 
     @asynccontextmanager
     async def combined(app: FastAPI):
-        async with _lifespan(app), sub_lifespan(sub_app):
+        async with _lifespan(app), sub_lifespan(holder[0]):
             yield
 
     return combined
@@ -188,7 +210,7 @@ def _lifespan_with(sub_app: Any) -> Any:
 def create_app() -> FastAPI:
     """Build and return a configured FastAPI application."""
     settings = get_settings()
-    mcp_app = _build_mcp_app(settings) if settings.mcp_enabled else None
+    mcp_holder: list[Any] = []
 
     app = FastAPI(
         title=settings.app_name,
@@ -200,7 +222,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
-        lifespan=_lifespan if mcp_app is None else _lifespan_with(mcp_app),
+        lifespan=_lifespan_with(mcp_holder) if settings.mcp_enabled else _lifespan,
     )
 
     # CORS for the React UI dev server. In prod, set PYCARET_CORS_ORIGINS.
@@ -286,7 +308,9 @@ def create_app() -> FastAPI:
     # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
     # plain route rather than Mount, so the exact URL /mcp answers instead of
     # 307-redirecting to /mcp/ (not every MCP client re-POSTs on a redirect).
-    if mcp_app is not None:
+    if settings.mcp_enabled:
+        mcp_app = _build_mcp_app(settings, app)
+        mcp_holder.append(mcp_app)
         app.router.add_route("/mcp", mcp_app, include_in_schema=False)
 
     # Health + version endpoints at root.

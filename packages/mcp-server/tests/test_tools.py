@@ -85,6 +85,20 @@ def test_costly_tools_preview_without_confirm():
         )
     )
     assert out["status"] == "preview" and out["would_start"]["fold_strategy"] == "kfold"
+    assert respx.calls.call_count == 0  # training preview reaches nothing
+
+
+@respx.mock
+def test_deploy_preview_reads_pipeline_and_slug_but_writes_nothing():
+    respx.get(f"{API}/pipelines/pi").mock(
+        return_value=httpx.Response(
+            200, json={"id": "pi", "workspace_id": "w1", "name": "churn", "version": 3}
+        )
+    )
+    respx.get(f"{API}/workspaces/w1/deployments").mock(
+        return_value=httpx.Response(200, json=[{"id": "d0", "endpoint_slug": "taken-v1"}])
+    )
+    server = build_server(CFG)
     out = payload(
         call(
             server,
@@ -93,7 +107,35 @@ def test_costly_tools_preview_without_confirm():
         )
     )
     assert out["status"] == "preview" and "unauthenticated" in out["warning"]
-    assert respx.calls.call_count == 0  # nothing reached the API
+    assert out["would_deploy"]["model"] == {"name": "churn", "version": 3}
+    assert out["would_deploy"]["slug_available"] is True
+    taken = payload(
+        call(server, "deploy_model", {"pipeline_id": "pi", "endpoint_slug": "taken-v1"})
+    )
+    assert taken["would_deploy"]["slug_available"] is False
+    assert all(c.request.method == "GET" for c in respx.calls)
+
+
+@respx.mock
+def test_deploy_preview_unknown_pipeline_is_an_error():
+    respx.get(f"{API}/pipelines/nope").mock(
+        return_value=httpx.Response(404, json={"detail": "pipeline not found"})
+    )
+    result = call(
+        build_server(CFG), "deploy_model", {"pipeline_id": "nope", "endpoint_slug": "x-v1"}
+    )
+    assert result.is_error and "pipeline not found" in result.content[0].text
+
+
+@respx.mock
+def test_server_errors_are_not_echoed_to_the_model():
+    respx.get(f"{API}/workspaces").mock(
+        return_value=httpx.Response(500, text="Traceback (most recent call last): secret path")
+    )
+    result = call(build_server(CFG), "list_projects")
+    assert result.is_error
+    text = result.content[0].text
+    assert "Traceback" not in text and "secret" not in text and "500" in text
 
 
 @respx.mock

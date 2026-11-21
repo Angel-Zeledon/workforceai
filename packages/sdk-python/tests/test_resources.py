@@ -273,3 +273,53 @@ def test_pycaret_client_shim_warns_and_aliases():
         mod = importlib.import_module("pycaret_client")
     assert any(issubclass(w.category, DeprecationWarning) for w in caught)
     assert issubclass(mod.ControlPlane, Client)
+
+
+@respx.mock
+def test_upload_from_url_spooled_file_is_uploaded_then_deleted(client, tmp_path):
+    spooled = tmp_path / "spool.download"
+    spooled.write_bytes(b"a\n1\n")
+
+    def fetch(url, max_bytes, timeout):
+        return spooled, "remote.csv"
+
+    route = respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+        return_value=httpx.Response(201, json={"id": "d5"})
+    )
+    client.datasets.upload_from_url("w1", "https://x/remote.csv", fetch=fetch)
+    body = route.calls.last.request.content
+    assert b'filename="remote.csv"' in body and b"a\n1\n" in body
+    assert not spooled.exists()
+
+
+@respx.mock
+def test_fetch_url_checks_content_length_and_spools(tmp_path):
+    from mlflow_es.resources import fetch_url
+
+    respx.get("https://files.test/big.csv").mock(
+        return_value=httpx.Response(200, headers={"Content-Length": "500"}, content=b"x" * 500)
+    )
+    with pytest.raises(ValueError, match="exceeds"):
+        fetch_url("https://files.test/big.csv", 100, 5.0)
+    respx.get("https://files.test/ok.csv").mock(return_value=httpx.Response(200, content=b"a\n"))
+    path, name = fetch_url("https://files.test/ok.csv", 100, 5.0)
+    assert name == "ok.csv" and path.read_bytes() == b"a\n"
+    path.unlink()
+
+
+@respx.mock
+def test_download_trial_streams_to_disk_and_cleans_up_on_error(client, tmp_path):
+    respx.get(f"{API}/runs/r/trials/t/download").mock(
+        return_value=httpx.Response(200, content=b"P" * 300_000)
+    )
+    out = client.runs.download_trial("r", "t", tmp_path / "m.pkl")
+    assert out.stat().st_size == 300_000
+
+    from mlflow_es import NotFoundError
+
+    respx.get(f"{API}/runs/r/trials/gone/download").mock(
+        return_value=httpx.Response(404, json={"detail": "trial not found"})
+    )
+    with pytest.raises(NotFoundError):
+        client.runs.download_trial("r", "gone", tmp_path / "gone.pkl")
+    assert not (tmp_path / "gone.pkl").exists()

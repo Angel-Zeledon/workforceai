@@ -20,6 +20,7 @@ nothing, so the human approving the tool call sees the consequence first.
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 from collections.abc import Callable, Iterator
@@ -27,11 +28,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 
+import anyio.to_thread
 import httpx
+from anyio.lowlevel import RunVar
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from mlflow_es import Client, MlflowEsError
+from mlflow_es import Client, MlflowEsError, ServerError
 from mlflow_es.client import (
     DEFAULT_API_KEY_HEADER,
     DEFAULT_API_PREFIX,
@@ -88,6 +91,10 @@ class ServerConfig:
     api_key: str | None = None
     timeout: float = 60.0
     extra_client_kwargs: dict[str, Any] = field(default_factory=dict)
+    #: ``ctx -> httpx transport`` for every tool call. Set when the server is
+    #: embedded in the API (:func:`mlflow_es_mcp.inprocess.in_process_transport_factory`)
+    #: so REST calls are dispatched in process with the caller's address.
+    transport_factory: Callable[[Any], httpx.BaseTransport] | None = None
 
     @classmethod
     def from_env(cls) -> ServerConfig:
@@ -111,9 +118,14 @@ def bearer_from_headers(headers: Any) -> str | None:
     return credential.strip()
 
 
-def client_for_credential(config: ServerConfig, credential: str) -> Client:
+def client_for_credential(
+    config: ServerConfig, credential: str, *, http_client: httpx.Client | None = None
+) -> Client:
     """SDK client for a caller-supplied credential (API key or session JWT)."""
     is_key = credential.startswith(API_KEY_PREFIX)
+    kwargs = dict(config.extra_client_kwargs)
+    if http_client is not None:
+        kwargs["http_client"] = http_client
     return Client(
         config.base_url,
         api_key=credential if is_key else "",
@@ -121,13 +133,49 @@ def client_for_credential(config: ServerConfig, credential: str) -> Client:
         api_prefix=config.api_prefix,
         api_key_header=config.api_key_header,
         timeout=config.timeout,
-        **config.extra_client_kwargs,
+        **kwargs,
     )
 
 
+#: Concurrent tool calls per event loop. Tools run in their own thread pool
+#: (not anyio's default one): when embedded in the API, a tool thread waits on
+#: an in-process REST call whose sync route needs a default-pool thread, so
+#: sharing one pool could starve it under load.
+TOOL_CONCURRENCY = 16
+_tool_limiter: RunVar[anyio.CapacityLimiter] = RunVar("mlflow_es_mcp_tool_limiter")
+
+
+def _limiter() -> anyio.CapacityLimiter:
+    try:
+        return _tool_limiter.get()
+    except LookupError:
+        limiter = anyio.CapacityLimiter(TOOL_CONCURRENCY)
+        _tool_limiter.set(limiter)
+        return limiter
+
+
+def _offload(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Run a sync tool in the dedicated pool; keeps its signature for the schema."""
+
+    @functools.wraps(fn)
+    async def run(*args: Any, **kwargs: Any) -> Any:
+        return await anyio.to_thread.run_sync(
+            functools.partial(fn, *args, **kwargs), limiter=_limiter()
+        )
+
+    return run
+
+
 def _fail(exc: MlflowEsError) -> ToolError:
-    # The API's own message (e.g. "only a workspace admin can make a
-    # deployment public") is the most useful thing to hand the model.
+    # A 4xx detail (e.g. "only a workspace admin can make a deployment
+    # public") is the most useful thing to hand the model. A 5xx body is not
+    # the caller's business (it may carry internals), so only its status and
+    # request id are passed on.
+    if isinstance(exc, ServerError):
+        rid = f" (request id {exc.request_id})" if exc.request_id else ""
+        return ToolError(
+            f"the platform returned HTTP {exc.status_code} (server error){rid}; try again later"
+        )
     return ToolError(str(exc))
 
 
@@ -216,19 +264,33 @@ def build_server(
             credential = cfg.api_key
             if not credential:
                 raise ToolError(f"set {ENV_API_KEY} to an mlflow.es API key")
-        client = client_for_credential(cfg, credential)
+        http_client = (
+            httpx.Client(transport=cfg.transport_factory(ctx), timeout=cfg.timeout)
+            if cfg.transport_factory is not None
+            else None
+        )
+        client = client_for_credential(cfg, credential, http_client=http_client)
         try:
             yield client
         except MlflowEsError as exc:
             raise _fail(exc) from exc
         finally:
             client.close()
+            if http_client is not None:
+                http_client.close()
+
+    def tool(**options: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        def register(fn: Callable[..., Any]) -> Callable[..., Any]:
+            server.add_tool(_offload(fn), **options)
+            return fn
+
+        return register
 
     read_only = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
     # ------------------------------------------------------------ discovery
 
-    @server.tool(
+    @tool(
         title="List workspaces and projects",
         annotations=read_only,
     )
@@ -259,7 +321,7 @@ def build_server(
                 ]
             }
 
-    @server.tool(title="List datasets", annotations=read_only)
+    @tool(title="List datasets", annotations=read_only)
     def list_datasets(ctx: Context, workspace_id: WorkspaceId) -> dict[str, Any]:
         """List the datasets registered in a workspace (id, name, kind, rows, columns).
 
@@ -282,7 +344,7 @@ def build_server(
                 ]
             }
 
-    @server.tool(title="Describe dataset", annotations=read_only)
+    @tool(title="Describe dataset", annotations=read_only)
     def describe_dataset(
         ctx: Context,
         dataset_id: DatasetId,
@@ -301,7 +363,7 @@ def build_server(
 
     # ------------------------------------------------------------ data in
 
-    @server.tool(
+    @tool(
         title="Upload dataset",
         annotations=ToolAnnotations(
             read_only_hint=False,
@@ -372,7 +434,7 @@ def build_server(
 
     # ------------------------------------------------------------ training
 
-    @server.tool(
+    @tool(
         title="Start training run (costly)",
         annotations=ToolAnnotations(
             read_only_hint=False,
@@ -457,7 +519,7 @@ def build_server(
                 "next": "poll get_run_status(run_id) until status is succeeded or failed",
             }
 
-    @server.tool(title="Get run status", annotations=read_only)
+    @tool(title="Get run status", annotations=read_only)
     def get_run_status(ctx: Context, run_id: RunId) -> dict[str, Any]:
         """Status of a training run (queued, running, succeeded, failed, cancelled)
         with per-trial progress counts and the error text if it failed."""
@@ -477,7 +539,7 @@ def build_server(
                 "error": run.error,
             }
 
-    @server.tool(title="Get leaderboard", annotations=read_only)
+    @tool(title="Get leaderboard", annotations=read_only)
     def get_leaderboard(
         ctx: Context,
         run_id: RunId,
@@ -500,7 +562,7 @@ def build_server(
 
     # ------------------------------------------------------------ registry + serving
 
-    @server.tool(
+    @tool(
         title="Register model",
         annotations=ToolAnnotations(
             read_only_hint=False,
@@ -546,7 +608,7 @@ def build_server(
                 "registered_model_version_id": model.registered_model_version_id,
             }
 
-    @server.tool(
+    @tool(
         title="Deploy model (costly)",
         annotations=ToolAnnotations(
             read_only_hint=False,
@@ -575,20 +637,28 @@ def build_server(
         unique. auth_mode 'public' makes the endpoint callable without credentials
         (workspace admins only). Without confirm=true only a preview is returned.
         """
-        if not confirm:
-            return {
-                "status": "preview",
-                "would_deploy": {
-                    "pipeline_id": pipeline_id,
-                    "endpoint_slug": endpoint_slug,
-                    "auth_mode": auth_mode,
-                },
-                "warning": "public endpoints accept unauthenticated requests"
-                if auth_mode == "public"
-                else None,
-                "next": "call again with confirm=true to deploy",
-            }
         with sdk(ctx) as c:
+            if not confirm:
+                # Reads only, so the preview is truthful: the pipeline exists
+                # and the slug is not already used in its workspace.
+                pipe = c.models.get_pipeline(pipeline_id)
+                taken = {d.endpoint_slug for d in c.deployments.list(pipe.workspace_id)}
+                return {
+                    "status": "preview",
+                    "would_deploy": {
+                        "pipeline_id": pipeline_id,
+                        "model": {"name": pipe.name, "version": pipe.version},
+                        "endpoint_slug": endpoint_slug,
+                        "slug_available": endpoint_slug not in taken,
+                        "auth_mode": auth_mode,
+                    },
+                    "warning": "public endpoints accept unauthenticated requests"
+                    if auth_mode == "public"
+                    else None,
+                    "note": "slugs are unique across the platform; one used in another "
+                    "workspace is only detected on deploy",
+                    "next": "call again with confirm=true to deploy",
+                }
             dep = c.deployments.create(pipeline_id, endpoint_slug, auth_mode=auth_mode)
             return {
                 "status": dep.status,
@@ -598,7 +668,7 @@ def build_server(
                 "predict_path": f"{cfg.api_prefix}/deployments/{dep.endpoint_slug}/predict",
             }
 
-    @server.tool(
+    @tool(
         title="Predict",
         annotations=ToolAnnotations(
             read_only_hint=False,
@@ -632,7 +702,7 @@ def build_server(
                 "request_id": pred.request_id,
             }
 
-    @server.tool(title="Get drift report", annotations=read_only)
+    @tool(title="Get drift report", annotations=read_only)
     def get_drift_report(
         ctx: Context,
         deployment_id: Annotated[str, Field(description="Deployment id, from deploy_model.")],

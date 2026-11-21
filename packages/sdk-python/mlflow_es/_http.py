@@ -22,10 +22,12 @@ Retry policy
 from __future__ import annotations
 
 import email.utils
+import os
 import random
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -84,6 +86,15 @@ def raise_for_response(response: httpx.Response) -> None:
     if cls is RateLimitError:
         kwargs["retry_after"] = parse_retry_after(response.headers.get("retry-after"))
     raise cls(response.status_code, _error_detail(response), **kwargs)
+
+
+def _close_files(files: Mapping[str, Any] | None) -> None:
+    """Close handles a ``files`` factory opened (Windows cannot delete open files)."""
+    for value in (files or {}).values():
+        handle = value[1] if isinstance(value, tuple) and len(value) > 1 else value
+        close = getattr(handle, "close", None)
+        if callable(close):
+            close()
 
 
 class HTTPTransport:
@@ -189,6 +200,7 @@ class HTTPTransport:
         clean_params = {k: v for k, v in (params or {}).items() if v is not None}
         attempt = 0
         while True:
+            built = files() if files is not None else None
             try:
                 response = self._client.request(
                     method,
@@ -196,12 +208,13 @@ class HTTPTransport:
                     params=clean_params or None,
                     json=json,
                     data=data,
-                    files=files() if files is not None else None,
+                    files=built,
                     headers=merged_headers,
                     timeout=timeout if timeout is not None else self.timeout,
                     follow_redirects=False,
                 )
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                _close_files(built)
                 if attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
@@ -213,18 +226,21 @@ class HTTPTransport:
                 )
                 raise cls(f"could not connect to {self.base_url}: {exc}") from exc
             except httpx.TimeoutException as exc:
+                _close_files(built)
                 if method in _IDEMPOTENT and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise APITimeoutError(f"{method} {url} timed out: {exc}") from exc
             except httpx.TransportError as exc:
+                _close_files(built)
                 if method in _IDEMPOTENT and attempt < self.max_retries:
                     self.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise APIConnectionError(f"{method} {url} failed: {exc}") from exc
 
+            _close_files(built)
             if response.is_success or response.is_redirect:
                 return response
             if attempt < self.max_retries and self._should_retry_status(
@@ -256,6 +272,61 @@ class HTTPTransport:
             hops += 1
         raise_for_response(response)
         return response
+
+    def download_to(
+        self,
+        path: str,
+        target: str | os.PathLike[str],
+        *,
+        params: Mapping[str, Any] | None = None,
+        chunk_size: int = 1024 * 1024,
+    ) -> Path:
+        """Stream a binary GET to ``target`` without holding it in memory.
+
+        Redirect hops are followed *without* credentials, as in
+        :meth:`download`. The body lands in ``<target>.part`` first and is
+        renamed on success, so a failed download never leaves a truncated
+        file at ``target``. Not retried: a partially streamed body cannot be
+        resumed safely.
+        """
+        dest = Path(target)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        clean = {k: v for k, v in (params or {}).items() if v is not None}
+        request = self._client.build_request(
+            "GET", self.url(path), params=clean or None, headers=self.headers, timeout=self.timeout
+        )
+        try:
+            response = self._client.send(request, stream=True, follow_redirects=False)
+        except httpx.TimeoutException as exc:
+            raise APITimeoutError(f"GET {request.url} timed out: {exc}") from exc
+        except httpx.TransportError as exc:
+            raise APIConnectionError(f"GET {request.url} failed: {exc}") from exc
+        part = dest.with_name(dest.name + ".part")
+        try:
+            hops = 0
+            while response.is_redirect and hops < 5:
+                location = response.headers.get("location")
+                if not location:
+                    break
+                bare = self._client.build_request(
+                    "GET", str(response.url.join(location)), timeout=self.timeout
+                )
+                response.close()
+                response = self._client.send(bare, stream=True, follow_redirects=False)
+                hops += 1
+            if not response.is_success:
+                response.read()
+                raise_for_response(response)
+            with part.open("wb") as out:
+                for chunk in response.iter_bytes(chunk_size):
+                    out.write(chunk)
+            part.replace(dest)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        finally:
+            response.close()
+        return dest
 
     def json(self, method: str, path: str, **kwargs: Any) -> Any:
         """``request`` + decode the JSON body (``None`` for 204 / empty)."""

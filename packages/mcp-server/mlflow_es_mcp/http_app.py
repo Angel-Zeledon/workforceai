@@ -34,6 +34,9 @@ from mlflow_es_mcp.server import ServerConfig, bearer_from_headers, build_server
 ENV_ALLOWED_HOSTS = "MLFLOW_ES_MCP_ALLOWED_HOSTS"
 ENV_ALLOWED_ORIGINS = "MLFLOW_ES_MCP_ALLOWED_ORIGINS"
 
+LOOPBACK_HOSTS = ("127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*", "[::1]", "[::1]:*")
+LOOPBACK_ORIGINS = ("http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*")
+
 
 class BearerRequired:
     """Reject requests without a bearer credential before MCP parses them.
@@ -98,19 +101,21 @@ def create_http_app(
         Route of the MCP endpoint inside this app (keep the parent's route path
         when embedding).
     allowed_hosts, allowed_origins
-        Enable DNS-rebinding protection for these ``Host`` / ``Origin``
-        values (``MLFLOW_ES_MCP_ALLOWED_HOSTS`` / ``..._ORIGINS``,
-        comma-separated). Off when unset: every request already needs a
-        bearer credential a rebinding page cannot know.
+        ``Host`` / ``Origin`` values accepted in addition to loopback
+        (``MLFLOW_ES_MCP_ALLOWED_HOSTS`` / ``..._ORIGINS``, comma-separated;
+        ``name:*`` matches any port). Validation is always on: a request whose
+        ``Host`` is not listed gets 421 and a browser ``Origin`` that is not
+        listed gets 403. Requests without ``Origin`` (every non-browser MCP
+        client) are accepted. Behind a proxy, list the public host name.
     """
     hosts = list(allowed_hosts) if allowed_hosts is not None else _csv_env(ENV_ALLOWED_HOSTS)
     origins = (
         list(allowed_origins) if allowed_origins is not None else _csv_env(ENV_ALLOWED_ORIGINS)
     )
     security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=bool(hosts),
-        allowed_hosts=hosts,
-        allowed_origins=origins,
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[*LOOPBACK_HOSTS, *hosts],
+        allowed_origins=[*LOOPBACK_ORIGINS, *origins],
     )
     server = build_server(config, mode="http", **server_kwargs)
     app = server.streamable_http_app(
@@ -118,8 +123,8 @@ def create_http_app(
         stateless_http=True,
         json_response=True,
         transport_security=security,
-        # Anything but a loopback name, so the SDK does not silently switch
-        # on localhost-only host checks behind a reverse proxy.
+        # Ignored once transport_security is given; kept non-loopback so the
+        # SDK never substitutes its own localhost-only policy.
         host="0.0.0.0",
     )
     app.add_middleware(BearerRequired)

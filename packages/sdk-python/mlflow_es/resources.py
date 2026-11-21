@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import os
+import tempfile
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
@@ -295,22 +296,28 @@ class Datasets(_Resource):
         description: str | None = None,
         max_bytes: int = 200 * 1024 * 1024,
         timeout: float = 120.0,
-        fetch: Callable[[str, int, float], tuple[bytes, str]] | None = None,
+        fetch: Callable[[str, int, float], tuple[bytes | Path, str]] | None = None,
     ) -> Dataset:
         """Download a file from ``url`` on *this* machine, then upload it.
 
-        The download is made without the platform credentials. ``fetch`` lets
-        a caller substitute a hardened fetcher (the MCP server uses one that
-        refuses private addresses).
+        The download is made without the platform credentials and spooled to
+        a temporary file (never held in memory). ``fetch`` lets a caller
+        substitute a hardened fetcher (the MCP server uses one that refuses
+        private addresses); when it returns a :class:`~pathlib.Path`, that
+        file is deleted after the upload.
         """
         content, fname = (fetch or fetch_url)(url, max_bytes, timeout)
-        return self.upload(
-            workspace_id,
-            content,
-            name=name,
-            description=description,
-            filename=fname,
-        )
+        try:
+            return self.upload(
+                workspace_id,
+                content,
+                name=name,
+                description=description,
+                filename=fname,
+            )
+        finally:
+            if isinstance(content, Path):
+                content.unlink(missing_ok=True)
 
     def profile(
         self,
@@ -329,22 +336,36 @@ class Datasets(_Resource):
         return DatasetProfile.from_dict(body)
 
 
-def fetch_url(url: str, max_bytes: int, timeout: float) -> tuple[bytes, str]:
-    """GET ``url`` (http/https only) with a size cap. Returns ``(bytes, filename)``."""
+def fetch_url(url: str, max_bytes: int, timeout: float) -> tuple[Path, str]:
+    """GET ``url`` (http/https only) into a temporary file, with a size cap.
+
+    Returns ``(path, filename)``; the caller deletes ``path``. A declared
+    ``Content-Length`` above the cap fails before the body is read.
+    """
     parsed = httpx.URL(url)
     if parsed.scheme not in ("http", "https"):
         raise ValueError("only http:// and https:// URLs can be uploaded")
-    chunks: list[bytes] = []
-    total = 0
-    with httpx.stream("GET", url, timeout=timeout, follow_redirects=True) as resp:
-        resp.raise_for_status()
-        for chunk in resp.iter_bytes():
-            total += len(chunk)
-            if total > max_bytes:
+    fd, raw = tempfile.mkstemp(prefix="mlflow-es-", suffix=".download")
+    path = Path(raw)
+    try:
+        with (
+            open(fd, "wb") as out,
+            httpx.stream("GET", url, timeout=timeout, follow_redirects=True) as resp,
+        ):
+            resp.raise_for_status()
+            declared = resp.headers.get("content-length")
+            if declared and declared.isdigit() and int(declared) > max_bytes:
                 raise ValueError(f"download exceeds {max_bytes} bytes")
-            chunks.append(chunk)
-    fname = Path(parsed.path).name or "download.csv"
-    return b"".join(chunks), fname
+            total = 0
+            for chunk in resp.iter_bytes(64 * 1024):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError(f"download exceeds {max_bytes} bytes")
+                out.write(chunk)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path, Path(parsed.path).name or "download.csv"
 
 
 # ---------------------------------------------------------------- training
@@ -538,11 +559,14 @@ class Runs(_Resource):
     ) -> bytes | Path:
         """Download the fitted pipeline (joblib pickle).
 
-        Returns the bytes, or writes them to ``path`` and returns that path.
-        Only unpickle artifacts from a server you trust.
+        Returns the bytes, or streams them to ``path`` (never fully in
+        memory) and returns that path. Only unpickle artifacts from a server
+        you trust.
         """
-        resp = self._http.download(f"/runs/{run_id}/trials/{trial_id}/download")
-        return _write_or_return(resp.content, path)
+        route = f"/runs/{run_id}/trials/{trial_id}/download"
+        if path is not None:
+            return self._http.download_to(route, path)
+        return self._http.download(route).content
 
 
 def _rows(rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -552,15 +576,6 @@ def _rows(rows: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> list[dict[st
     if not out:
         raise ValueError("rows must not be empty")
     return out
-
-
-def _write_or_return(content: bytes, path: str | os.PathLike[str] | None) -> bytes | Path:
-    if path is None:
-        return content
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(content)
-    return target
 
 
 # ---------------------------------------------------------------- registry
@@ -725,8 +740,10 @@ class Deployments(_Resource):
     def download_batch(
         self, batch_id: str, path: str | os.PathLike[str] | None = None
     ) -> bytes | Path:
-        resp = self._http.download(f"/batch-jobs/{batch_id}/download")
-        return _write_or_return(resp.content, path)
+        route = f"/batch-jobs/{batch_id}/download"
+        if path is not None:
+            return self._http.download_to(route, path)
+        return self._http.download(route).content
 
     def prediction_logs(self, deployment_id: str) -> list[dict[str, Any]]:
         return list(

@@ -41,20 +41,8 @@ def _make_client(tmp_path, monkeypatch, *, enabled: bool) -> TestClient:
 
 @pytest.fixture
 def enabled(tmp_path, monkeypatch) -> Generator[TestClient]:
-    client = _make_client(tmp_path, monkeypatch, enabled=True)
-    # The mounted server reaches the API over HTTP; route that loopback call
-    # through this same in-process app instead of a socket.
-    import mlflow_es_mcp.server as mcp_server
-
-    real = mcp_server.client_for_credential
-
-    def in_process(config, credential):
-        config.extra_client_kwargs = {"http_client": client, "max_retries": 0}
-        config.base_url = "http://testserver"
-        return real(config, credential)
-
-    monkeypatch.setattr(mcp_server, "client_for_credential", in_process)
-    with client:
+    monkeypatch.setenv("PYCARET_MCP_ALLOWED_HOSTS", "testserver")
+    with _make_client(tmp_path, monkeypatch, enabled=True) as client:
         yield client
 
 
@@ -104,3 +92,38 @@ def test_mounted_mcp_obeys_rest_auth(enabled: TestClient):
     bad = _rpc(enabled, "tools/call", {"name": "list_projects", "arguments": {}}, "pck_forged")
     assert bad.json()["result"]["isError"] is True
     assert "invalid API key" in bad.json()["result"]["content"][0]["text"]
+
+    # Inner REST calls are dispatched in process with the MCP caller's own
+    # address, so the audit log (and per-IP limits) see the real client
+    # ("testclient" under TestClient), never loopback.
+    upload = _rpc(
+        enabled,
+        "tools/call",
+        {
+            "name": "upload_dataset",
+            "arguments": {
+                "workspace_id": workspaces[0]["workspace_id"],
+                "name": "t",
+                "csv_text": "a,b\n1,2\n",
+            },
+        },
+        key,
+    ).json()
+    assert upload["result"]["isError"] is False, upload
+    from sqlalchemy import select
+
+    from pycaret_server.db import AuditLog
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.path.like("%/data-sources/upload"))).all()
+    assert [r.ip_address for r in rows] == ["testclient"]
+
+
+def test_unlisted_host_is_rejected(enabled: TestClient):
+    resp = enabled.post(
+        "/mcp",
+        headers={"Accept": ACCEPT, "Authorization": "Bearer pck_x", "Host": "evil.example"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+    )
+    assert resp.status_code == 421

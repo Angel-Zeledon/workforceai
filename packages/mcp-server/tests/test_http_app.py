@@ -20,7 +20,10 @@ ACCEPT = "application/json, text/event-stream"
 
 @pytest.fixture
 def mcp_http() -> Generator[TestClient]:
-    app = create_http_app(ServerConfig(base_url=BASE, extra_client_kwargs={"max_retries": 0}))
+    app = create_http_app(
+        ServerConfig(base_url=BASE, extra_client_kwargs={"max_retries": 0}),
+        allowed_hosts=["testserver"],
+    )
     with TestClient(app) as client:
         yield client
 
@@ -90,3 +93,32 @@ def test_cli_stdio_requires_key(monkeypatch, capsys):
     monkeypatch.delenv("MLFLOW_ES_API_KEY", raising=False)
     assert main(["--transport", "stdio"]) == 2
     assert "MLFLOW_ES_API_KEY" in capsys.readouterr().err
+
+
+def test_host_and_origin_validated_by_default():
+    # No allowlist configured: only loopback Host values are accepted.
+    app = create_http_app(ServerConfig(base_url=BASE))
+    with TestClient(app) as client:
+        resp = _call(client, "pck_x", "list_projects", {})
+        assert resp.status_code == 421
+    app = create_http_app(
+        ServerConfig(base_url=BASE),
+        allowed_hosts=["mcp.example.com"],
+        allowed_origins=["https://app.example.com"],
+    )
+    with TestClient(app, base_url="http://mcp.example.com") as client:
+        headers = {"Accept": ACCEPT, "Authorization": "Bearer pck_x", "Origin": "https://evil.test"}
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        assert client.post("/mcp", headers=headers, json=body).status_code == 403
+        headers["Origin"] = "https://app.example.com"
+        assert client.post("/mcp", headers=headers, json=body).status_code == 200
+        del headers["Origin"]  # non-browser clients send none
+        assert client.post("/mcp", headers=headers, json=body).status_code == 200
+
+
+def test_localhost_is_allowed_without_configuration():
+    app = create_http_app(ServerConfig(base_url=BASE))
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        headers = {"Accept": ACCEPT, "Authorization": "Bearer pck_x"}
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        assert client.post("/mcp", headers=headers, json=body).status_code == 200

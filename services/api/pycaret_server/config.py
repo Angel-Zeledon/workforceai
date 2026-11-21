@@ -355,13 +355,16 @@ class Settings(BaseSettings):
 
     # --- Remote MCP endpoint (optional, off by default) ---
     # When on, the Streamable HTTP MCP server (package ``mlflow-es-mcp``) is
-    # mounted at /mcp. It holds no credentials: each request's bearer API key
-    # is forwarded to this API over ``mcp_api_url``, so it gets exactly the
-    # REST authorization. Needs ``mlflow-es-mcp`` installed in the image.
+    # served at /mcp. It holds no credentials: each request's bearer API key
+    # is forwarded with every REST call, dispatched in process into this app
+    # with the MCP caller's address, so authorization, per-IP rate limits and
+    # the audit log behave as for a direct REST call. Needs ``mlflow-es-mcp``
+    # installed in the image.
     mcp_enabled: bool = False
-    # Where the mounted MCP server reaches this API (loopback by default; the
-    # API image listens on 8020).
-    mcp_api_url: str = "http://127.0.0.1:8020"
+    # Host / Origin values the /mcp endpoint accepts besides loopback
+    # (comma-separated; ``name:*`` matches any port). Others get 421 / 403.
+    mcp_allowed_hosts: str = ""
+    mcp_allowed_origins: str = ""
     # Password-reset rate limits (Task 37 limiter): per IP and per email on the
     # request route, per IP on the confirm route.
     rate_limit_reset_ip: int = Field(5, ge=0)
