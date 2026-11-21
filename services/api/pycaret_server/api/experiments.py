@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.comments import delete_comments_for_experiment
+from pycaret_server.api.cv_settings import check_group_settings
 from pycaret_server.api.project_access import require_experiment_role, require_project_role
 from pycaret_server.api.schemas import ExperimentCreate, ExperimentResponse, RunStats
 from pycaret_server.auth import CurrentUser
@@ -133,6 +134,12 @@ def create_experiment(
             status.HTTP_400_BAD_REQUEST,
             f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
         ) from e
+
+    # Group-aware CV settings go straight to the engine; reject the ones it
+    # would refuse at fit time (time series, target as the group column, ...).
+    check_group_settings(
+        payload.task, dict(payload.setup_params), where="setup_params", target=payload.target
+    )
 
     if (
         db.scalar(
