@@ -1,0 +1,49 @@
+[project]
+name = "mlflow-es-mcp"
+version = "0.1.0a0"
+description = "Model Context Protocol server for the mlflow.es platform: train, register, deploy and query models from any MCP client."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "PyCaret developers" }]
+requires-python = ">=3.11"
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+# Built on the SDK so every tool call is an ordinary authenticated REST call:
+# the MCP server holds no privileges of its own.
+dependencies = [
+  "mlflow-es",
+  "mcp>=2.3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.3", "respx>=0.21"]
+
+[project.scripts]
+mlflow-es-mcp = "mlflow_es_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://app.mlflow.es"
+Repository = "https://github.com/pycaret/pycaret"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mlflow_es_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+# Shared rules from the workspace root, but lint against the 3.11 floor this
+# client library supports (the root targets 3.13, whose syntax 3.11 rejects).
+extend = "../../pyproject.toml"
+target-version = "py311"
