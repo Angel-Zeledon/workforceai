@@ -15,6 +15,7 @@ import ssl
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from pycaret_server.config import get_settings
 
@@ -97,7 +98,10 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
     try:
         msg = EmailMessage()
         msg["Subject"] = " ".join(subject.split())[:200]
-        msg["From"] = settings.smtp_from or settings.smtp_username or "pycaret@localhost"
+        sender = settings.smtp_from or settings.smtp_username or "mlflow@localhost"
+        if "<" not in sender and settings.smtp_from_name:
+            sender = formataddr((settings.smtp_from_name, sender))
+        msg["From"] = sender
         msg["To"] = to
         msg.set_content(text)
         msg.add_alternative(html_body, subtype="html")
@@ -163,7 +167,7 @@ def render_html(*, heading: str, paragraphs: list[str], cta: tuple[str, str] | N
         '<div style="height:6px;background:linear-gradient(135deg,#2563eb,#06b6d4);"></div>'
         '<div style="padding:28px;">'
         '<p style="margin:0 0 20px;font-size:13px;font-weight:600;color:#71717a;">'
-        "PyCaret Studio</p>"
+        "mlflow</p>"
         f'<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#09090b;">'
         f"{html.escape(heading)}</h1>"
         f"{body}{button}"
@@ -173,8 +177,8 @@ def render_html(*, heading: str, paragraphs: list[str], cta: tuple[str, str] | N
 
 def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
     """Return ``(subject, text, html)`` for the reset email."""
-    subject = "Reset your PyCaret Studio password"
-    intro = "We received a request to reset the password for your PyCaret Studio account."
+    subject = "Reset your mlflow password"
+    intro = "We received a request to reset the password for your mlflow account."
     expiry = f"This link works once and expires in {ttl_minutes} minutes."
     ignore = "If you did not ask for this, you can ignore this email; your password stays the same."
     text = f"{intro}\n\nReset your password: {link}\n\n{expiry}\n{ignore}\n"

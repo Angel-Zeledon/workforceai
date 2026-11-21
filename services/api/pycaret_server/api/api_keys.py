@@ -6,16 +6,16 @@ Routes under ``/api/v1/auth/api-keys``:
   GET    /auth/api-keys         list this user's active keys (no plaintext)
   DELETE /auth/api-keys/{id}    revoke a key
 
-Keys belong to the issuing user. ``scopes`` is ``None`` (full rights),
-``["read"]`` (GET / HEAD / OPTIONS only) or includes ``"write"``; it is
-enforced in ``auth.deps`` (AU-4). Workspace-bound keys are refused until
+Keys belong to the issuing user and are sent in the ``X-API-Key`` header
+(legacy alias ``X-PyCaret-Key``). ``scopes`` is any subset of ``read``,
+``write`` (implies ``read`` + ``predict``), ``predict`` (deployment inference
+only) and ``admin`` (installation-admin routes; superusers only); ``None``
+means ``read`` + ``write`` + ``predict``. The route -> scope table and its
+enforcement live in ``auth.scopes``. Minting a key needs an interactive
+session (``POST`` is session-only), so a leaked key cannot outlive its
+revocation by minting a successor. Workspace-bound keys are refused until
 binding is enforced. Revocation sets ``revoked_at`` (soft delete — audit
 trail preserved).
-
-Current auth stack (JWT) remains the primary credential. API keys are the
-fallback for CI pipelines + scripts that can't do the login/refresh dance.
-Middleware that accepts `X-PyCaret-Key` for programmatic traffic is a
-session-20 concern; this session just ships the CRUD surface.
 """
 
 from __future__ import annotations
@@ -31,10 +31,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
-from pycaret_server.auth.deps import API_KEY_SCOPES
+from pycaret_server.auth.scopes import API_KEY_SCOPES
 from pycaret_server.db import ApiKey, get_db
 
-router = APIRouter(tags=["auth"])
+router = APIRouter(tags=["api-keys"])
 
 # Keys are 32 bytes of randomness url-safe-b64-encoded. That's ~43 chars
 # plus the 4-char prefix = 47 chars. Recognisable `pck_` prefix so leaked
@@ -133,6 +133,11 @@ def create_api_key(
     db: Annotated[Session, Depends(get_db)],
 ) -> ApiKeyCreateResponse:
     """Mint a new API key. The plaintext is returned **once** in the response."""
+    if payload.scopes and "admin" in payload.scopes and not user.is_superuser:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "scope 'admin' can only be granted by a platform superuser",
+        )
     plaintext, prefix, token_hash = _mint_token()
     expires_at = (
         datetime.now(UTC) + timedelta(days=payload.expires_in_days)

@@ -1,0 +1,380 @@
+"""Public OpenAPI document and docs pages of the mlflow REST API.
+
+The schema FastAPI generates from the routers is post-processed here, in one
+place, so routers stay untouched: product title + description, tag
+descriptions, the two auth schemes, the shared ``Error`` schema with the
+standard 401 / 403 / 404 / 422 / 429 responses, rate-limit and idempotency
+headers, and request / response examples for the endpoints the quickstart
+uses.
+
+Docs are served under ``/api/`` (``/api/docs``, ``/api/redoc``,
+``/api/v1/openapi.json``) because the web container's nginx proxies only
+``/api/`` to the API, which makes them reachable on the production host with
+no ingress change; the historical root paths (``/docs``, ``/redoc``,
+``/openapi.json``) stay as aliases. Every docs route is a public ``GET`` that
+renders the schema only: no secrets, no settings, no data.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from pycaret_server.auth.deps import API_KEY_HEADER
+
+OPENAPI_URL = "/api/v1/openapi.json"
+DOCS_URL = "/api/docs"
+REDOC_URL = "/api/redoc"
+
+API_TITLE = "mlflow API"
+
+API_DESCRIPTION = f"""
+REST API of [mlflow](https://app.mlflow.es): upload data, train and compare
+models, deploy them and get predictions, from any language.
+
+## Base URL and versioning
+
+Every endpoint lives under **`/api/v1`** (for the hosted service:
+`https://app.mlflow.es/api/v1`). Within `v1`, changes are additive only: new
+endpoints, new optional request fields and new response fields may appear, so
+clients must ignore unknown fields. Removing or renaming a field or endpoint,
+or changing its meaning, ships as `/api/v2`, with `v1` kept running alongside
+for at least 6 months after the announcement. Endpoints marked *deprecated*
+in this document keep working until the next major version.
+
+## Authentication
+
+Create a key in the app under **Account > API keys** (`/account/api-keys`)
+and send it in the `{API_KEY_HEADER}` header (an older header name, listed as
+`LegacyApiKeyAuth` below, is still accepted). The web app uses short-lived
+`Authorization: Bearer` tokens; if both are sent, the bearer token wins.
+
+A key acts as the user who created it and sees exactly the workspaces and
+projects that user can see, with the same roles. Its **scopes** narrow that
+further:
+
+| Scope | Grants |
+|---|---|
+| `read` | every `GET` endpoint |
+| `write` | everything `read` and `predict` grant, plus every create / update / delete |
+| `predict` | deployment inference only: `POST /deployments/{{slug}}/predict`, `POST /inference/{{workspace_id}}/{{model}}/predict`, batch jobs and the deployment's input schema |
+| `admin` | installation-admin endpoints (`/admin/*`); platform administrators only |
+
+A key created without scopes has `read` + `write` + `predict`. Creating keys,
+changing the password, deleting the account and billing checkout need an
+interactive session and refuse API keys.
+
+## Errors
+
+Every error is JSON with a `detail` field: a human-readable string, or for
+request validation errors (`422`) a list of `{{loc, msg, type}}` objects.
+`401` means the credential is missing, invalid, expired or revoked; `403` that
+it is valid but lacks the scope or role; `404` that the resource does not
+exist *or is not visible to you* (ids of other tenants are never confirmed).
+
+## Rate limits
+
+Requests made with an API key are limited per key (600 per minute by
+default). Every API-key response carries `X-RateLimit-Limit`,
+`X-RateLimit-Remaining` and `X-RateLimit-Reset` (seconds until a slot frees
+up); a `429` adds `Retry-After` (seconds).
+
+## Idempotency
+
+`POST /experiments/{{id}}/runs` and `POST /deployments/{{ref}}/batch` accept an
+`Idempotency-Key` header (any unique string up to 255 characters, e.g. a
+UUID). Retrying with the same key within 24 hours returns the resource the
+first call created, with `Idempotent-Replayed: true`, instead of creating a
+second one. Reusing a key with a different request is a `422`.
+
+## Pagination
+
+Most list endpoints return the whole collection as a JSON array. Endpoints
+that can grow without bound (audit logs, alerts, prediction logs, retrain
+decisions, comments) take `limit` and `offset` query parameters; the ones that
+return an object report the `total` next to `items`.
+""".strip()
+
+TAGS: list[dict[str, str]] = [
+    {"name": "auth", "description": "Sign-in, the current user and account settings."},
+    {"name": "api-keys", "description": "Create, list and revoke personal API keys."},
+    {"name": "workspaces", "description": "Workspaces: the tenancy boundary."},
+    {"name": "workspace-members", "description": "Who belongs to a workspace, and their role."},
+    {"name": "projects", "description": "Projects group experiments inside a workspace."},
+    {"name": "project-members", "description": "Per-project roles."},
+    {"name": "experiments", "description": "Experiments: a task, a target and its runs."},
+    {"name": "runs", "description": "Train models: submit a run, follow it, read the leaderboard."},
+    {"name": "trials", "description": "One trained model of a run."},
+    {"name": "data-sources", "description": "Upload files or register datasets to train on."},
+    {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
+    {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
+    {"name": "deployments", "description": "Serve models and get real-time predictions."},
+    {"name": "batch-predictions", "description": "Score whole files against a deployment."},
+    {"name": "external-deployments", "description": "Monitor models served outside mlflow."},
+    {"name": "registry", "description": "Registered models and their versions."},
+    {"name": "monitoring", "description": "Deployment metrics and alert rules."},
+    {"name": "drift", "description": "Data-drift reports."},
+    {"name": "drift-alerts", "description": "Drift thresholds and alerts."},
+    {"name": "retraining", "description": "Guarded scheduled retraining."},
+    {"name": "pipeline-specs", "description": "Visual pipeline definitions."},
+    {"name": "pipeline-steps", "description": "Catalog of pipeline steps."},
+    {"name": "pipeline-templates", "description": "Reusable pipeline templates."},
+    {"name": "recommendations", "description": "Rule-based data and pipeline recommendations."},
+    {"name": "ensembles", "description": "Blend and stack trained models."},
+    {"name": "analyses", "description": "Statistical analyses."},
+    {"name": "plots", "description": "Model and dataset plots."},
+    {"name": "describe", "description": "Available models, metrics and setup parameters."},
+    {"name": "experiment-templates", "description": "Saved experiment configurations."},
+    {"name": "use-case-templates", "description": "Ready-made use-case templates."},
+    {"name": "model-library", "description": "Workspace model allow-list."},
+    {"name": "schedules", "description": "Scheduled jobs."},
+    {"name": "webhooks", "description": "Outgoing event webhooks."},
+    {"name": "notebooks", "description": "Hosted notebooks and their sessions."},
+    {"name": "llm", "description": "Advisory AI consultations (never act on their own)."},
+    {"name": "comments", "description": "Comments on experiments, runs and pipelines."},
+    {"name": "governance", "description": "Approval workflows."},
+    {"name": "git", "description": "Git repository integration."},
+    {"name": "billing", "description": "Plans and usage."},
+    {"name": "audit-logs", "description": "Audit trail of changes."},
+    {"name": "setup", "description": "First-run setup of a self-hosted install."},
+    {"name": "admin", "description": "Installation administration (admin scope)."},
+    {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
+    {"name": "admin-queues", "description": "Queues and workers (admin scope)."},
+    {"name": "meta", "description": "Health and version."},
+]
+
+_ERROR_SCHEMA: dict[str, Any] = {
+    "title": "Error",
+    "type": "object",
+    "required": ["detail"],
+    "properties": {
+        "detail": {
+            "description": "What went wrong: a message, or a list of validation errors.",
+            "anyOf": [
+                {"type": "string"},
+                {"type": "array", "items": {"$ref": "#/components/schemas/ValidationError"}},
+            ],
+        }
+    },
+    "example": {"detail": "this API key lacks the required scope ('write')"},
+}
+
+_VALIDATION_ERROR_SCHEMA: dict[str, Any] = {
+    "title": "ValidationError",
+    "type": "object",
+    "required": ["loc", "msg", "type"],
+    "properties": {
+        "loc": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "integer"}]}},
+        "msg": {"type": "string"},
+        "type": {"type": "string"},
+    },
+}
+
+_RATE_HEADERS: dict[str, Any] = {
+    "X-RateLimit-Limit": {
+        "description": "Requests allowed per window for this API key.",
+        "schema": {"type": "integer"},
+    },
+    "X-RateLimit-Remaining": {
+        "description": "Requests left in the current window.",
+        "schema": {"type": "integer"},
+    },
+    "X-RateLimit-Reset": {
+        "description": "Seconds until a request slot frees up.",
+        "schema": {"type": "integer"},
+    },
+}
+
+
+def _error(description: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "description": description,
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}},
+        **extra,
+    }
+
+
+_STANDARD_ERRORS: dict[str, dict[str, Any]] = {
+    "401": _error("Missing, invalid, expired or revoked credential."),
+    "403": _error("Valid credential without the required scope or role."),
+    "404": _error("Not found, or not visible to the caller."),
+    "429": _error(
+        "Rate limit exceeded.",
+        headers={
+            "Retry-After": {"description": "Seconds to wait.", "schema": {"type": "integer"}},
+            **_RATE_HEADERS,
+        },
+    ),
+}
+
+_IDEMPOTENCY_PARAM_DESCRIPTION = (
+    "Unique key (e.g. a UUID) that makes retries safe: a repeat within 24 h "
+    "returns the resource the first call created instead of creating another."
+)
+
+# (method, path) -> {"request": example, "response": example, "status": code}
+_EXAMPLES: dict[tuple[str, str], dict[str, Any]] = {
+    ("post", "/api/v1/experiments/{experiment_id}/runs"): {
+        "request": {
+            "plan": "compare",
+            "data_source_id": "0b6d8f0e-2c1a-4d1e-9a51-3f2a7f1c9e10",
+            "target": "churned",
+            "plan_params": {"n_select": 3},
+        },
+        "response": {
+            "id": "7f3c1d2e-9b8a-4c6d-8e5f-1a2b3c4d5e6f",
+            "experiment_id": "c2a4e6f8-1b3d-4f5a-8c7e-9d0b1a2c3e4f",
+            "status": "queued",
+        },
+        "status": "202",
+    },
+    ("get", "/api/v1/runs/{run_id}/trials"): {
+        "description": "The leaderboard: trials sorted by `rank` (best first) once the run ends.",
+        "response": {
+            "run_id": "7f3c1d2e-9b8a-4c6d-8e5f-1a2b3c4d5e6f",
+            "items": [
+                {
+                    "id": "a1b2c3d4-0000-4000-8000-000000000001",
+                    "model_id": "lightgbm",
+                    "name": "Light Gradient Boosting Machine",
+                    "rank": 1,
+                    "is_best": True,
+                    "status": "succeeded",
+                    "metrics": {"AUC": 0.912, "Accuracy": 0.874, "F1": 0.701},
+                },
+                {
+                    "id": "a1b2c3d4-0000-4000-8000-000000000002",
+                    "model_id": "lr",
+                    "name": "Logistic Regression",
+                    "rank": 2,
+                    "is_best": False,
+                    "status": "succeeded",
+                    "metrics": {"AUC": 0.887, "Accuracy": 0.861, "F1": 0.664},
+                },
+            ],
+        },
+        "status": "200",
+    },
+    ("post", "/api/v1/deployments/{endpoint_slug}/predict"): {
+        "request": {"rows": [{"tenure": 12, "plan": "pro", "monthly_spend": 49.0}]},
+        "response": {
+            "deployment_id": "5e6f7a8b-1c2d-4e3f-9a0b-1c2d3e4f5a6b",
+            "endpoint_slug": "churn-prod",
+            "predictions": [{"index": 0, "prediction": 1, "probabilities": {"0": 0.17, "1": 0.83}}],
+            "latency_ms": 14.2,
+            "request_id": "f0e1d2c3-b4a5-4697-8877-665544332211",
+        },
+        "status": "200",
+    },
+    ("post", "/api/v1/workspaces/{workspace_id}/data-sources/upload"): {
+        "description": (
+            "Multipart form: `file` (the CSV), `name` and optional `description`.\n\n"
+            "```bash\ncurl -X POST $BASE/api/v1/workspaces/$WS/data-sources/upload \\\n"
+            f'  -H "{API_KEY_HEADER}: $MLFLOW_API_KEY" \\\n'
+            '  -F file=@churn.csv -F name="Churn 2026"\n```'
+        ),
+        "response": {
+            "id": "0b6d8f0e-2c1a-4d1e-9a51-3f2a7f1c9e10",
+            "workspace_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+            "name": "Churn 2026",
+            "kind": "csv_upload",
+            "description": None,
+        },
+        "status": "201",
+    },
+}
+
+_IDEMPOTENT_OPERATIONS = {
+    ("post", "/api/v1/experiments/{experiment_id}/runs"),
+    ("post", "/api/v1/deployments/{deployment_ref}/batch"),
+}
+
+
+def _secured(op: dict[str, Any]) -> bool:
+    return any("BearerAuth" in req or "ApiKeyAuth" in req for req in op.get("security", []) or [])
+
+
+def _decorate(schema: dict[str, Any]) -> dict[str, Any]:
+    components = schema.setdefault("components", {})
+    schemas = components.setdefault("schemas", {})
+    schemas["Error"] = _ERROR_SCHEMA
+    schemas.setdefault("ValidationError", _VALIDATION_ERROR_SCHEMA)
+    if "HTTPValidationError" in schemas:
+        schemas["HTTPValidationError"] = {"$ref": "#/components/schemas/Error"}
+
+    for path, item in schema.get("paths", {}).items():
+        for method, op in item.items():
+            if not isinstance(op, dict):
+                continue
+            responses = op.setdefault("responses", {})
+            if "422" in responses:
+                responses["422"] = _error("Request validation failed.")
+            if _secured(op):
+                # Only the current names: the legacy header is documented in
+                # the components (and accepted), not offered per operation.
+                op["security"] = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
+                for code, resp in _STANDARD_ERRORS.items():
+                    responses.setdefault(code, resp)
+                for code, resp in responses.items():
+                    if code.startswith("2"):
+                        resp.setdefault("headers", {}).update(_RATE_HEADERS)
+            example = _EXAMPLES.get((method, path))
+            if example:
+                if "description" in example:
+                    op["description"] = (
+                        op.get("description", "") + "\n\n" + example["description"]
+                    ).strip()
+                if "request" in example:
+                    body = op.get("requestBody", {}).get("content", {}).get("application/json")
+                    if body is not None:
+                        body["example"] = example["request"]
+                resp = responses.setdefault(example["status"], {"description": "Success"})
+                content = resp.setdefault("content", {}).setdefault("application/json", {})
+                content["example"] = example["response"]
+            if (method, path) in _IDEMPOTENT_OPERATIONS:
+                for param in op.get("parameters", []):
+                    if param.get("name") == "Idempotency-Key":
+                        param["description"] = _IDEMPOTENCY_PARAM_DESCRIPTION
+    return schema
+
+
+def install_openapi(app: FastAPI) -> None:
+    """Replace ``app.openapi`` with the decorated schema and add the docs routes."""
+
+    def custom_openapi() -> dict[str, Any]:
+        if app.openapi_schema is None:
+            schema = get_openapi(
+                title=API_TITLE,
+                version=app.version,
+                description=API_DESCRIPTION,
+                routes=app.routes,
+                tags=TAGS,
+                servers=[{"url": "/", "description": "This server"}],
+            )
+            app.openapi_schema = _decorate(schema)
+        return app.openapi_schema
+
+    app.openapi = custom_openapi  # type: ignore[method-assign]
+
+    def _swagger() -> HTMLResponse:
+        return get_swagger_ui_html(openapi_url=OPENAPI_URL, title=f"{API_TITLE} - docs")
+
+    def _redoc() -> HTMLResponse:
+        return get_redoc_html(openapi_url=OPENAPI_URL, title=f"{API_TITLE} - reference")
+
+    def _spec() -> JSONResponse:
+        return JSONResponse(app.openapi())
+
+    for path, endpoint in (
+        (OPENAPI_URL, _spec),
+        ("/openapi.json", _spec),
+        (DOCS_URL, _swagger),
+        ("/docs", _swagger),
+        (REDOC_URL, _redoc),
+        ("/redoc", _redoc),
+    ):
+        app.add_api_route(path, endpoint, methods=["GET"], include_in_schema=False)

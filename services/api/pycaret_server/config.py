@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     )
 
     # --- app identity ---
-    app_name: str = "PyCaret Server"
+    app_name: str = "mlflow"
     environment: Environment = Field(default="dev", description="dev | staging | prod")
     debug: bool = False
 
@@ -342,6 +342,8 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
+    # Display name put in front of ``smtp_from`` when that has none.
+    smtp_from_name: str = "mlflow"
     # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
     smtp_ssl: bool = False
     # Studio v2 account email (password reset + notifications) is enabled
@@ -361,6 +363,12 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # Public API: requests per API key per window (every route; sessions are
+    # not counted). Responses carry X-RateLimit-* headers. 0 disables.
+    rate_limit_api_key: int = Field(600, ge=0)
+    rate_limit_api_key_window_seconds: int = Field(60, ge=1)
+    # How long an ``Idempotency-Key`` is remembered (seconds).
+    idempotency_ttl_seconds: int = Field(86400, ge=60)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing

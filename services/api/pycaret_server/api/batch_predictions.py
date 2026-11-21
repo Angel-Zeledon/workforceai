@@ -19,16 +19,27 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server import batch_predictions as svc
+from pycaret_server import idempotency
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
-from pycaret_server.db import BatchPrediction, Deployment, Job, get_db
+from pycaret_server.db import BatchPrediction, Deployment, Job, User, get_db
 
 router = APIRouter(tags=["batch-predictions"])
 
@@ -102,7 +113,10 @@ async def create_batch_job(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     file: Annotated[UploadFile, File(...)],
+    request: Request,
+    response: Response,
     ignore_extra_columns: bool = False,
+    idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
 ) -> dict:
     """Upload a CSV / Excel / Parquet file and queue a batch prediction.
 
@@ -110,9 +124,38 @@ async def create_batch_job(
     missing columns always fail it; unexpected columns fail it too unless
     ``ignore_extra_columns=true`` (they are then passed through to the
     output untouched). Poll ``GET /batch-jobs/{id}``.
+
+    An ``Idempotency-Key`` header makes retries safe: a repeat with the same
+    key, deployment, file name and options returns the job the first call
+    queued (``Idempotent-Replayed: true``). File contents are not compared.
     """
     d = _get_deployment(db, deployment_ref)
     require_workspace_writer(user, db, d.workspace_id)
+    idem = idempotency.begin(
+        request,
+        user_id=user.id,
+        route=f"batch:{d.id}",
+        key=idempotency_key,
+        fingerprint=[file.filename, ignore_extra_columns],
+    )
+    if idem.replay_id is not None:
+        replayed = db.get(BatchPrediction, idem.replay_id)
+        if replayed is not None:
+            response.headers[idempotency.REPLAYED_HEADER] = "true"
+            return _serialise(replayed)
+    try:
+        b = await _queue_batch_job(db, d, user, file, ignore_extra_columns)
+    except BaseException:
+        idem.release()
+        raise
+    idem.complete(b.id)
+    return _serialise(b)
+
+
+async def _queue_batch_job(
+    db: Session, d: Deployment, user: User, file: UploadFile, ignore_extra_columns: bool
+) -> BatchPrediction:
+    """Stage the upload, create the Job + BatchPrediction rows and submit."""
     if d.status != "active":
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
@@ -163,7 +206,7 @@ async def create_batch_job(
     db.commit()
     db.refresh(b)
     svc.submit(b.id, job.id)
-    return _serialise(b)
+    return b
 
 
 @router.get("/deployments/{deployment_ref}/batch-jobs")
