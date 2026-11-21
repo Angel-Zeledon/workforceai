@@ -6,7 +6,7 @@ const sections: LegalSection[] = [
     title: 'Acceptance of terms',
     body: (
       <p>
-        These Terms of Use govern your access to and use of this PyCaret Studio
+        These Terms of Use govern your access to and use of this mlflow
         instance, operated by [Operator name] (the Operator). By creating an
         account or using the service you agree to these terms. If you do not
         agree, do not use the service.

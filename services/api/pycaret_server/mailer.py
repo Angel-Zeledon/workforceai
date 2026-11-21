@@ -107,7 +107,7 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
         msg = EmailMessage()
         msg["Subject"] = " ".join(subject.split())[:200]
         msg["From"] = _from_header(
-            settings.smtp_from or settings.smtp_username or "pycaret@localhost"
+            settings.smtp_from or settings.smtp_username or "mlflow@localhost"
         )
         msg["To"] = to
         msg.set_content(text)
@@ -155,7 +155,7 @@ def render_html(
     heading: str,
     paragraphs: list[str],
     cta: tuple[str, str] | None = None,
-    brand: str = "PyCaret Studio",
+    brand: str = _BRAND,
 ) -> str:
     """Studio v2 card layout: gradient bar, white card, blue primary button."""
     body = "".join(
@@ -193,8 +193,8 @@ def render_html(
 
 def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
     """Return ``(subject, text, html)`` for the reset email."""
-    subject = "Reset your PyCaret Studio password"
-    intro = "We received a request to reset the password for your PyCaret Studio account."
+    subject = "Reset your mlflow password"
+    intro = "We received a request to reset the password for your mlflow account."
     expiry = f"This link works once and expires in {ttl_minutes} minutes."
     ignore = "If you did not ask for this, you can ignore this email; your password stays the same."
     text = f"{intro}\n\nReset your password: {link}\n\n{expiry}\n{ignore}\n"
@@ -207,7 +207,7 @@ def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
 
 
 def notification_message(
-    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in Studio"
+    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in mlflow"
 ) -> tuple[str, str]:
     """Return ``(text, html)`` for a notification email."""
     footer = "You can change these emails under Account settings > Notifications."

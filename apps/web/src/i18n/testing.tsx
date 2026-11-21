@@ -30,7 +30,7 @@ export function pseudo(english: string): string {
 }
 
 /** Brand / product names that are never translated. */
-export const UNTRANSLATABLE = [APP_NAME, 'PyCaret Studio', 'PyCaret'];
+export const UNTRANSLATABLE = [APP_NAME, 'mlflow', 'PyCaret Studio', 'PyCaret'];
 
 function pseudoize(node: unknown): unknown {
   if (typeof node === 'string') return pseudo(node);
