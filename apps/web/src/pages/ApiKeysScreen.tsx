@@ -183,67 +183,67 @@ export function ApiKeysScreen() {
           {keys.data && keys.data.length > 0 && (
             <div className="card p-0 overflow-hidden">
               <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-white text-ink-500 dark:bg-ink-900">
-                  <tr>
-                    <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
-                    <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paginate(keys.data, page).map((k) => (
-                    <tr
-                      key={k.id}
-                      className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40"
-                    >
-                      <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">{k.name}</td>
-                      <td className="px-4 py-2 font-mono text-xs text-ink-500">
-                        {k.prefix}…
-                      </td>
-                      <td
-                        className={`px-4 py-2 ${
-                          isActive(k)
-                            ? 'text-success-700 dark:text-success-400'
-                            : 'text-ink-500'
-                        }`}
-                      >
-                        {k.revoked_at
-                          ? t('apiKeys.statusRevoked')
-                          : isActive(k)
-                            ? t('apiKeys.statusActive')
-                            : t('apiKeys.statusExpired')}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-ink-500">
-                        {formatDate(k.expires_at, 'date')}
-                      </td>
-                      <td className="px-4 py-2 text-xs text-ink-500">
-                        {formatDate(k.created_at, 'date')}
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        {!k.revoked_at && (
-                          <button
-                            className="btn-ghost text-xs"
-                            onClick={() => {
-                              if (
-                                window.confirm(t('apiKeys.revokeConfirm', { name: k.name }))
-                              ) {
-                                revoke.mutate(k.id);
-                              }
-                            }}
-                            disabled={revoke.isPending}
-                          >
-                            {t('apiKeys.revoke')}
-                          </button>
-                        )}
-                      </td>
+                <table className="w-full text-sm">
+                  <thead className="bg-white text-ink-500 dark:bg-ink-900">
+                    <tr>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {paginate(keys.data, page).map((k) => (
+                      <tr
+                        key={k.id}
+                        className="border-t border-ink-200 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40"
+                      >
+                        <td className="px-4 py-2 font-medium text-ink-900 dark:text-ink-50">{k.name}</td>
+                        <td className="px-4 py-2 font-mono text-xs text-ink-500">
+                          {k.prefix}…
+                        </td>
+                        <td
+                          className={`px-4 py-2 ${
+                            isActive(k)
+                              ? 'text-success-700 dark:text-success-400'
+                              : 'text-ink-500'
+                          }`}
+                        >
+                          {k.revoked_at
+                            ? t('apiKeys.statusRevoked')
+                            : isActive(k)
+                              ? t('apiKeys.statusActive')
+                              : t('apiKeys.statusExpired')}
+                        </td>
+                        <td className="px-4 py-2 text-xs text-ink-500">
+                          {formatDate(k.expires_at, 'date')}
+                        </td>
+                        <td className="px-4 py-2 text-xs text-ink-500">
+                          {formatDate(k.created_at, 'date')}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          {!k.revoked_at && (
+                            <button
+                              className="btn-ghost text-xs"
+                              onClick={() => {
+                                if (
+                                  window.confirm(t('apiKeys.revokeConfirm', { name: k.name }))
+                                ) {
+                                  revoke.mutate(k.id);
+                                }
+                              }}
+                              disabled={revoke.isPending}
+                            >
+                              {t('apiKeys.revoke')}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
