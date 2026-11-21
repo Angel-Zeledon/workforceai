@@ -648,3 +648,30 @@ def test_redis_partial_enqueue_falls_back_only_for_the_rest(monkeypatch):
     dispatch._enqueue_or_submit(jobs, SimpleNamespace(runs_backend="redis", redis_url="x"))
     assert enqueued == ["j0", "j1"]
     assert submitted == ["j2", "j3"]
+
+
+def test_reset_orchestrator_does_not_deadlock_with_in_flight_worker():
+    """A worker calling get_orchestrator() mid-shutdown must not block the reset."""
+    import threading
+    import time
+
+    from pycaret_server.runs import orchestrator as orch_mod
+
+    orch_mod.reset_orchestrator()
+    orch = orch_mod.get_orchestrator()
+    started = threading.Event()
+    got = []
+
+    def _job(_job_id):
+        started.set()
+        time.sleep(1.0)  # let reset_orchestrator start joining us first
+        # What execute_trial_job does while training: needs the singleton lock.
+        got.append(orch_mod.get_orchestrator())
+
+    orch.submit_job("j1", _job)
+    assert started.wait(10)
+    t = threading.Thread(target=orch_mod.reset_orchestrator, daemon=True)
+    t.start()
+    t.join(15)
+    assert not t.is_alive(), "reset_orchestrator deadlocked against an in-flight worker"
+    orch_mod.reset_orchestrator()
