@@ -6,7 +6,7 @@ compose project (through `/opt/mlflow-es/dc.sh`); other tenants are never touche
 
 ## Checks
 - HTTPS 200: app `/healthz`, `/readyz`, `/api/docs`, landing `/`
-- all mlflow-es containers running and healthy
+- all mlflow-es containers running and healthy (cleanly exited one-shots like migrate are ignored)
 - disk usage of `/` and the docker data dir (warn 80%, crit 90%)
 - newest `backups/db-*.dump` younger than 26h and non-empty
 - TLS cert expiry > 14 days for `app.mlflow.es` and `mlflow.es`

@@ -94,13 +94,15 @@ http_check landing "$SITE_URL/"
 http_check api_docs "$APP_URL$DOCS_PATH"
 
 # containers (this compose project only)
-PS=$("$DC" ps -a --format '{{.Service}}|{{.State}}|{{.Health}}' 2>/dev/null </dev/null) || PS=""
+PS=$("$DC" ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null </dev/null) || PS=""
 if [ -z "$PS" ]; then
   set_fail containers CRIT "cannot list mlflow-es containers"
 else
   BAD=""
-  while IFS='|' read -r svc st hl; do
+  while IFS='|' read -r svc st hl xc; do
     [ -z "$svc" ] && continue
+    # one-shot jobs (e.g. migrate) that exited cleanly are fine
+    [ "$st" = exited ] && [ "$xc" = 0 ] && [ -z "$hl" ] && continue
     if [ "$st" != running ] || { [ -n "$hl" ] && [ "$hl" != healthy ]; }; then BAD="$BAD $svc($st${hl:+/$hl})"; fi
   done <<<"$PS"
   if [ -n "$BAD" ]; then set_fail containers CRIT "not running+healthy:$BAD"; else set_ok containers; fi
