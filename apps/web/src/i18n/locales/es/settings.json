@@ -289,6 +289,21 @@
       "status": {
         "paid": "Pagado"
       }
+    },
+    "plans": {
+      "free": "Gratis",
+      "pro": "Pro",
+      "team": "Equipo"
+    },
+    "status": {
+      "active": "activa",
+      "trialing": "en prueba",
+      "past_due": "pago vencido",
+      "unpaid": "sin pagar",
+      "canceled": "cancelada",
+      "incomplete": "incompleta",
+      "incomplete_expired": "caducada",
+      "paused": "en pausa"
     }
   },
   "planLimitNotice": {

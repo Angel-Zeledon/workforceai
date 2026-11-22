@@ -166,6 +166,8 @@ export const workspacesApi = {
   get: (id: string) => api.get<Workspace>(`/workspaces/${id}`).then((r) => r.data),
   create: (body: { name: string; description?: string }) =>
     api.post<Workspace>('/workspaces', body).then((r) => r.data),
+  update: (id: string, body: { name?: string; description?: string | null }) =>
+    api.patch<Workspace>(`/workspaces/${id}`, body).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/workspaces/${id}`).then((r) => r.data),
 };
 
@@ -184,6 +186,14 @@ export const projectsApi = {
   ) =>
     api
       .post<Project>(`/workspaces/${workspace_id}/projects`, body)
+      .then((r) => r.data),
+  update: (
+    workspace_id: string,
+    project_id: string,
+    body: { name?: string; description?: string | null },
+  ) =>
+    api
+      .patch<Project>(`/workspaces/${workspace_id}/projects/${project_id}`, body)
       .then((r) => r.data),
   remove: (workspace_id: string, project_id: string) =>
     api

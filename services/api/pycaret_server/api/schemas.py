@@ -195,6 +195,13 @@ class WorkspaceCreate(BaseModel):
     description: str | None = None
 
 
+class WorkspaceUpdate(BaseModel):
+    """Partial workspace update; omitted fields are left untouched."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    description: str | None = None
+
+
 class WorkspaceResponse(BaseModel):
     id: str
     name: str
@@ -210,6 +217,13 @@ class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
+
+
+class ProjectUpdate(BaseModel):
+    """Partial project update; omitted fields are left untouched."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    description: str | None = None
 
 
 class ProjectResponse(BaseModel):

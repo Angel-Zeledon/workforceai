@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse
+from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Workspace, WorkspaceMember, get_db
 from pycaret_server.errors import ApiError
@@ -39,12 +39,13 @@ def list_workspaces(
 ) -> list[WorkspaceResponse]:
     """List workspaces the current user has access to."""
     if user.is_superuser:
-        q = select(Workspace)
+        q = select(Workspace).order_by(Workspace.created_at.desc(), Workspace.id)
     else:
         q = (
             select(Workspace)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
             .where(WorkspaceMember.user_id == user.id)
+            .order_by(Workspace.created_at.desc(), Workspace.id)
         )
     return [_serialize(w) for w in db.scalars(q).all()]
 
@@ -56,15 +57,9 @@ def create_workspace(
     db: Annotated[Session, Depends(get_db)],
 ) -> WorkspaceResponse:
     """Create a new workspace. The creator becomes its admin automatically."""
-    if db.scalar(select(Workspace).where(Workspace.name == payload.name)) is not None:
-        raise ApiError(
-            status.HTTP_409_CONFLICT,
-            "workspace_name_already_exists",
-            f"workspace {payload.name!r} already exists",
-            name=payload.name,
-        )
+    name = _free_workspace_name(db, user.id, payload.name)
     ws = Workspace(
-        name=payload.name,
+        name=name,
         description=payload.description,
         created_by=user.id,
     )
@@ -89,6 +84,28 @@ def get_workspace(
     return _serialize(ws)
 
 
+@router.patch("/{workspace_id}", response_model=WorkspaceResponse)
+def update_workspace(
+    workspace_id: str,
+    payload: WorkspaceUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> WorkspaceResponse:
+    """Rename a workspace and/or change its description (workspace admins)."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
+    _require_admin(user, db, ws.id)
+    fields = payload.model_fields_set
+    if "name" in fields and payload.name is not None and payload.name != ws.name:
+        ws.name = _free_workspace_name(db, user.id, payload.name, exclude_id=ws.id)
+    if "description" in fields:
+        ws.description = payload.description
+    db.commit()
+    db.refresh(ws)
+    return _serialize(ws)
+
+
 @router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workspace(
     workspace_id: str,
@@ -106,6 +123,41 @@ def delete_workspace(
 
 
 # ---------------------------------------------------------------- helpers
+
+
+def _free_workspace_name(
+    db: Session, user_id: str, requested: str, *, exclude_id: str | None = None
+) -> str:
+    """Return a storable name for ``requested``.
+
+    The database keeps workspace names globally unique, but a name that is only
+    taken by *someone else's* workspace must not fail (and must not reveal that
+    the workspace exists), so it gets a `` (2)``, `` (3)`` suffix. A name the
+    caller already uses for another of their own workspaces is a real
+    duplicate and raises 409.
+    """
+    own = (
+        select(Workspace.id)
+        .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
+        .where(WorkspaceMember.user_id == user_id)
+    )
+    others = select(Workspace.id)
+    if exclude_id is not None:
+        others = others.where(Workspace.id != exclude_id)
+    if db.scalar(others.where(Workspace.name == requested, Workspace.id.in_(own))) is not None:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "workspace_name_already_exists",
+            f"workspace {requested!r} already exists",
+            name=requested,
+        )
+    name = requested
+    n = 1
+    while db.scalar(others.where(Workspace.name == name)) is not None:
+        n += 1
+        tag = f" ({n})"
+        name = f"{requested[: 128 - len(tag)]}{tag}"
+    return name
 
 
 def _require_access(user, db: Session, workspace_id: str) -> WorkspaceMember | None:

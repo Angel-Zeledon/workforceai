@@ -253,5 +253,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Tu rol en el espacio de trabajo es de solo lectura: puedes ver esto, pero no cambiarlo."
+  },
+  "typedConfirm": {
+    "label": "Escribe «{{name}}» para confirmar"
   }
 }

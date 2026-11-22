@@ -289,6 +289,21 @@
       "status": {
         "paid": "Paid"
       }
+    },
+    "plans": {
+      "free": "Free",
+      "pro": "Pro",
+      "team": "Team"
+    },
+    "status": {
+      "active": "active",
+      "trialing": "trial",
+      "past_due": "payment overdue",
+      "unpaid": "unpaid",
+      "canceled": "canceled",
+      "incomplete": "incomplete",
+      "incomplete_expired": "expired",
+      "paused": "paused"
     }
   },
   "planLimitNotice": {

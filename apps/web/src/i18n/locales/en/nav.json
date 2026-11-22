@@ -27,10 +27,18 @@
     "newProject": "New project",
     "workspaces": "Workspaces",
     "noWorkspaces": "No workspaces yet.",
-    "allWorkspaces": "All workspaces"
+    "allWorkspaces": "All workspaces",
+    "loadError": "Couldn't load the list."
   },
   "palette": {
-    "project": "Project"
+    "project": "Project",
+    "newProject": "New project",
+    "actions": "Action",
+    "themeDark": "Switch to dark theme",
+    "themeLight": "Switch to light theme",
+    "languageEs": "Cambiar a español",
+    "languageEn": "Switch to English",
+    "signOut": "Sign out"
   },
   "items": {
     "workspaces": "Workspaces"

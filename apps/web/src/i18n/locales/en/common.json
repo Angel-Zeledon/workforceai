@@ -253,5 +253,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Your workspace role is read-only, so you can view this but not change it."
+  },
+  "typedConfirm": {
+    "label": "Type \"{{name}}\" to confirm"
   }
 }

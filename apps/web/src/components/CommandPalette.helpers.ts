@@ -19,22 +19,22 @@ export interface Command {
 
 /** Extra search words per route (English; matched, never shown). */
 const KEYWORDS: Record<string, string> = {
-  'workspace.data': 'datasets data sources upload files',
-  'workspace.models': 'registry register promote rollback versions',
-  'workspace.deployments': 'endpoints serving',
-  'workspace.useCases': 'templates gallery examples',
-  'project.pipelines': 'pipeline studio train',
-  'project.quickTrain': 'wizard experiment new train quick',
-  'project.runs': 'runs experiments leaderboard results',
+  'workspace.data': 'datasets data sources upload files datos conjuntos de datos fuentes subir archivos',
+  'workspace.models': 'registry register promote rollback versions registro registrar promover revertir versiones modelos',
+  'workspace.deployments': 'endpoints serving drift monitoring despliegues servicio produccion deriva',
+  'workspace.useCases': 'templates gallery examples plantillas galeria ejemplos casos de uso',
+  'project.pipelines': 'pipeline studio train transformaciones entrenar',
+  'project.quickTrain': 'wizard experiment new train quick asistente experimento nuevo entrenamiento rapido',
+  'project.runs': 'runs experiments leaderboard results ejecuciones experimentos clasificacion resultados',
 };
 
 const SETTINGS_KEYWORDS: Record<string, string> = {
-  connections: 'postgres s3 database backend credentials secrets password',
-  integrations: 'llm ai provider keys assistant webhooks git github gitlab yaml repository',
-  automation: 'schedules cron retrain',
-  usage: 'billing usage plan limits',
-  members: 'people invite roles',
-  templates: 'templates',
+  connections: 'postgres s3 database backend credentials secrets password base de datos credenciales secretos contrasena claves',
+  integrations: 'llm ai provider keys assistant webhooks git github gitlab yaml repository proveedor claves asistente repositorio integraciones',
+  automation: 'schedules cron retrain programaciones automatizacion reentrenar',
+  usage: 'billing usage plan limits facturacion uso plan limites',
+  members: 'people invite roles miembros personas invitar roles equipo',
+  templates: 'templates plantillas',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */
@@ -123,9 +123,9 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
     push({ id: `${routeId}#${tab}`, label, hint, to: `${base}${base.includes('?') ? '&' : '?'}tab=${tab}`, keywords: kw });
   };
   if (wsId) {
-    tabbed('workspace.models', 'approvals', crumb('approvals'), crumb('models'), 'gate sign off promote governance');
-    tabbed('workspace.models', 'lineage', crumb('lineage'), crumb('models'), 'provenance graph dag');
-    tabbed('workspace.deployments', 'health', crumb('health'), crumb('deployments'), 'monitoring alerts latency drift data quality');
+    tabbed('workspace.models', 'approvals', crumb('approvals'), crumb('models'), 'gate sign off promote governance aprobaciones aprobar gobierno');
+    tabbed('workspace.models', 'lineage', crumb('lineage'), crumb('models'), 'provenance graph dag linaje trazabilidad grafo');
+    tabbed('workspace.deployments', 'health', crumb('health'), crumb('deployments'), 'monitoring alerts latency drift data quality monitoreo alertas latencia deriva calidad de datos salud');
     for (const section of SETTINGS_SECTIONS) {
       if (section === 'general') continue;
       push({
@@ -137,10 +137,10 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
       });
     }
   }
-  push({ id: 'account.apiKeys', label: crumb('apiKeys'), hint: crumb('account'), to: '/account?tab=api-keys', keywords: 'token credential' });
+  push({ id: 'account.apiKeys', label: crumb('apiKeys'), hint: crumb('account'), to: '/account?tab=api-keys', keywords: 'token credential claves api clave credencial' });
   if (ctx.isSuperuser) {
-    push({ id: 'admin.audit', label: crumb('auditLog'), hint: crumb('platformAdmin'), to: '/admin/users?tab=audit', keywords: 'audit log events' });
-    push({ id: 'admin.queues', label: crumb('queues'), hint: crumb('platformAdmin'), to: '/admin/users?tab=queues', keywords: 'worker gpu cpu depth' });
+    push({ id: 'admin.audit', label: crumb('auditLog'), hint: crumb('platformAdmin'), to: '/admin/users?tab=audit', keywords: 'audit log events auditoria registro eventos' });
+    push({ id: 'admin.queues', label: crumb('queues'), hint: crumb('platformAdmin'), to: '/admin/users?tab=queues', keywords: 'worker gpu cpu depth colas trabajadores profundidad' });
   }
 
   // 3. Jump to another project of this workspace.
@@ -151,8 +151,58 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
       label: p.name,
       hint: t('palette.project'),
       to: `/workspaces/${wsId}/projects/${p.id}`,
-      keywords: 'project open switch',
+      keywords: 'project open switch proyecto abrir cambiar',
     });
   }
+  return out;
+}
+
+/** What the action commands need (kept out of the pure route-based builder above). */
+export interface PaletteActions {
+  wsId?: string;
+  /** False for read-only workspace roles: "New project" is then left out. */
+  canWrite: boolean;
+  theme: 'light' | 'dark' | 'system';
+  language: 'en' | 'es';
+  signOut: () => void;
+  setTheme: (theme: 'light' | 'dark') => void;
+  setLanguage: (lng: 'en' | 'es') => void;
+}
+
+/** Commands that do something instead of navigating: new project, theme, language, sign out. */
+export function buildActionCommands(a: PaletteActions, t: TFunction<'nav'>): Command[] {
+  const out: Command[] = [];
+  if (a.wsId && a.canWrite) {
+    out.push({
+      id: 'action.newProject',
+      label: t('palette.newProject'),
+      hint: t('palette.actions'),
+      to: `/workspaces/${a.wsId}?new=project`,
+      keywords: 'create add nuevo proyecto crear anadir',
+    });
+  }
+  const nextTheme = a.theme === 'dark' ? 'light' : 'dark';
+  out.push({
+    id: 'action.theme',
+    label: nextTheme === 'dark' ? t('palette.themeDark') : t('palette.themeLight'),
+    hint: t('palette.actions'),
+    action: () => a.setTheme(nextTheme),
+    keywords: 'theme appearance dark light tema apariencia oscuro claro modo',
+  });
+  const nextLang = a.language === 'es' ? 'en' : 'es';
+  out.push({
+    id: 'action.language',
+    label: nextLang === 'es' ? t('palette.languageEs') : t('palette.languageEn'),
+    hint: t('palette.actions'),
+    action: () => a.setLanguage(nextLang),
+    keywords: 'language idioma english spanish ingles espanol',
+  });
+  out.push({
+    id: 'action.signOut',
+    label: t('palette.signOut'),
+    hint: t('palette.actions'),
+    action: a.signOut,
+    keywords: 'logout log out exit cerrar sesion salir',
+  });
   return out;
 }
