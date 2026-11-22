@@ -97,7 +97,7 @@ mlflow first keeps part of your data aside as a **hold-out** set (by default 70 
 - The **leaderboard scores are cross-validated averages**, so they are exposed to the selection effect described above, and more so after you tune or pick the winner among many models.
 - The **plots** of a model candidate (confusion matrix, ROC curve, residuals and others) and the sample row on the Predict tab come from the hold-out rows, which no model trained on. So the hold-out is where you check the leaderboard's promise. The model page's **Validation** tab can also show the fold-by-fold scores, so you can see the spread behind an average.
 
-Tuning inside mlflow uses the same training part, so the hold-out stays untouched by the search. As a rule, tune as little as is useful, look at the hold-out once you have chosen a final candidate, and do not keep tuning after looking at it: that turns the hold-out into just another validation set. See [Cross-validation and group folds](/docs/modeling/cross-validation/) for the split settings.
+Tuning inside mlflow uses the same training part, so the hold-out stays untouched by the search. As a rule, tune as little as is useful, look at the hold-out once you have chosen a final candidate, and do not keep tuning after looking at it: that turns the hold-out into just another validation set. See [Cross-validation and group folds](https://mlflow.es/docs/modeling/cross-validation/) for the split settings.
 
 ## Common mistakes
 

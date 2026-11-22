@@ -1,5 +1,5 @@
 ---
-sourceHash: "391d3c6464fb"
+sourceHash: "5af34cecd2f1"
 title: "Análisis de componentes principales (PCA)"
 description: "Comprime variables correlacionadas en unas cuantas direcciones que conservan la mayor parte de la varianza."
 status: complete
@@ -111,7 +111,7 @@ Ahora imagina los mismos datos con la Variable 2 medida en milésimas (todos los
 
 ## Cómo lo hace mlflow
 
-El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](/docs/modeling/preprocessing/).
+El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/).
 
 Elige cuántos componentes usar con validación cruzada: entrena con algunos valores de n_components y compara los puntajes, en lugar de confiar solo en un umbral como "95% de la varianza".
 

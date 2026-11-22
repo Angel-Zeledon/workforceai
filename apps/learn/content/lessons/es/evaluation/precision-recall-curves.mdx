@@ -1,5 +1,5 @@
 ---
-sourceHash: "35d2c93648d0"
+sourceHash: "1eb78822337f"
 title: "Curvas de precisión-exhaustividad y umbrales"
 description: "Elige un punto de operación cuando los positivos son raros: lee la curva precisión-exhaustividad, compárala con ROC y elige un umbral según el costo de cada error."
 status: complete
@@ -101,7 +101,7 @@ El mejor F1 está en 0.7, pero el costo más bajo está en 0.3. No es una contra
 
 ## Cómo lo hace mlflow
 
-La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene dos gráficos para esta lección: **Precisión–Exhaustividad** y **Barrido de umbral**. El barrido de umbral dibuja precisión, exhaustividad, F1 y exactitud para 19 umbrales de 0.05 a 0.95, calculados sobre las filas de holdout. Úsalo para leer el umbral que se ajusta a tus costos. Las ejecuciones multiclase no tienen barrido de umbral. Consulta [Clasificación](/docs/tasks/classification/) para las métricas y gráficos disponibles por tarea.
+La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene dos gráficos para esta lección: **Precisión–Exhaustividad** y **Barrido de umbral**. El barrido de umbral dibuja precisión, exhaustividad, F1 y exactitud para 19 umbrales de 0.05 a 0.95, calculados sobre las filas de holdout. Úsalo para leer el umbral que se ajusta a tus costos. Las ejecuciones multiclase no tienen barrido de umbral. Consulta [Clasificación](https://mlflow.es/es/docs/tasks/classification/) para las métricas y gráficos disponibles por tarea.
 
 ## Errores comunes
 

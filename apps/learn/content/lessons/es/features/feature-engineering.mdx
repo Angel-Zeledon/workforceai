@@ -1,5 +1,5 @@
 ---
-sourceHash: "274e53b241b3"
+sourceHash: "723061d813b6"
 title: "Crear variables"
 description: "Partes de una fecha, codificaciones cíclicas, razones, interacciones y variables de texto."
 status: complete
@@ -111,7 +111,7 @@ Ahora mide la distancia en línea recta entre los puntos. Horas 23 y 0: <M tex="
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, el catálogo agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana. **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos del catálogo por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](/docs/modeling/preprocessing/) en la documentación.
+En Pipeline Studio, el catálogo agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana. **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos del catálogo por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/) en la documentación.
 
 ## Errores comunes
 
