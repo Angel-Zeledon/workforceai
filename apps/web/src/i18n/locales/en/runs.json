@@ -55,6 +55,8 @@
     "viewLog": "View run log",
     "backToAlgorithms": "Back to algorithms",
     "lostContact": "Lost contact with the server — retrying…",
+    "cancel": "Cancel training",
+    "progressAria": "Training progress",
     "background": "Run in background"
   },
   "leaderboard": {

@@ -7,7 +7,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
+import { runsApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { Dialog } from '@/components/Dialog';
+import { Button } from '@/components/ui/Button';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { useRunProgress } from '@/hooks/useRunProgress';
 import { formatInteger } from '@/i18n/format';
@@ -35,6 +40,12 @@ export function TrainingOverlay({
   const { t } = useTranslation('runs');
   const nav = useNavigate();
   const p = useRunProgress(runId);
+  const qc = useQueryClient();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => runsApi.cancel(runId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['runs', runId] }),
+  });
 
   const navigated = useRef(false);
   useEffect(() => {
@@ -149,6 +160,7 @@ export function TrainingOverlay({
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
+              aria-label={t('trainingOverlay.progressAria')}
               aria-valuenow={Math.round(pct)}
               className="mt-4 h-1 overflow-hidden rounded-full bg-ink-200 dark:bg-ink-800"
             >
@@ -160,12 +172,54 @@ export function TrainingOverlay({
                 }}
               />
             </div>
-            <button type="button" className="btn-ghost mt-4 text-xs" onClick={onBackground}>
-              {t('trainingOverlay.background')}
-            </button>
+            {cancel.error && (
+              <p role="alert" className="error mt-3 break-words text-left text-xs">
+                {errorMessage(cancel.error)}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button type="button" className="btn-ghost text-xs" onClick={onBackground}>
+                {t('trainingOverlay.background')}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost text-xs text-danger-700 dark:text-danger-400"
+                disabled={cancel.isPending}
+                onClick={() => setConfirmCancel(true)}
+              >
+                {cancel.isPending ? t('runDetail.cancelling') : t('trainingOverlay.cancel')}
+              </button>
+            </div>
           </>
         )}
       </div>
+      {confirmCancel && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setConfirmCancel(false)}
+          title={t('runPage.cancelTitle')}
+          footer={
+            <>
+              <Button onClick={() => setConfirmCancel(false)}>
+                {t('actions.cancel', { ns: 'common' })}
+              </Button>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  setConfirmCancel(false);
+                  cancel.mutate();
+                }}
+              >
+                {t('runPage.cancelRun')}
+              </button>
+            </>
+          }
+        >
+          {t('runPage.cancelBody')}
+        </Dialog>
+      )}
     </div>
   );
 }

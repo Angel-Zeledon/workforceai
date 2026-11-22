@@ -55,6 +55,8 @@
     "viewLog": "Ver el registro de la ejecución",
     "backToAlgorithms": "Volver a los algoritmos",
     "lostContact": "Se perdió la conexión con el servidor; reintentando…",
+    "cancel": "Cancelar entrenamiento",
+    "progressAria": "Progreso del entrenamiento",
     "background": "Ejecutar en segundo plano"
   },
   "leaderboard": {
