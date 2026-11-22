@@ -283,6 +283,13 @@
     "pipelinesEmptyTitle": "No pipelines yet",
     "pipelinesEmptyBody": "Build a pipeline from your data.",
     "pipelineMeta_one": "v{{version}} · {{count}} step",
-    "pipelineMeta_other": "v{{version}} · {{count}} steps"
+    "pipelineMeta_other": "v{{version}} · {{count}} steps",
+    "status": {
+      "succeeded": "Succeeded",
+      "running": "Running",
+      "queued": "Queued",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
   }
 }
