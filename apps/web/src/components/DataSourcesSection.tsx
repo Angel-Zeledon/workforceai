@@ -108,6 +108,7 @@ export function DataSourcesSection({ workspaceId }: DataSourcesSectionProps) {
           icon={Database}
           title={t('sources.emptyTitle')}
           description={t('sources.emptyBody')}
+          nextStep={{ label: t('sources.emptyNextStep'), to: `/workspaces/${workspaceId}` }}
           action={
             canWrite ? { label: t('sources.addData'), onClick: () => setAddOpen(true) } : undefined
           }

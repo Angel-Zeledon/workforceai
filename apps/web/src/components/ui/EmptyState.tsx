@@ -1,4 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { Button } from './Button';
@@ -12,6 +14,12 @@ export interface EmptyStateAction {
   disabled?: boolean;
 }
 
+export interface EmptyStateNextStep {
+  label: string;
+  to?: string;
+  onClick?: () => void;
+}
+
 export interface EmptyStateProps {
   /** lucide icon component shown in the badge. */
   icon: ComponentType<{ className?: string }>;
@@ -20,6 +28,12 @@ export interface EmptyStateProps {
   description: ReactNode;
   /** The single primary action. */
   action?: EmptyStateAction;
+  /**
+   * Where the normal flow (data -> pipeline -> train -> compare -> deploy ->
+   * monitor) continues after this page has content. Shown as a quiet
+   * "Next step" link under the primary action.
+   */
+  nextStep?: EmptyStateNextStep;
   className?: string;
 }
 
@@ -29,8 +43,10 @@ export function EmptyState({
   title,
   description,
   action,
+  nextStep,
   className = '',
 }: EmptyStateProps) {
+  const { t } = useTranslation('common');
   return (
     <div
       data-testid="empty-state"
@@ -63,6 +79,29 @@ export function EmptyState({
             </Button>
           )}
         </div>
+      ) : null}
+      {nextStep ? (
+        <p data-testid="empty-state-next-step" className="mt-3 text-xs text-ink-500">
+          <span>{t('emptyState.nextStep')}</span>{' '}
+          {nextStep.to ? (
+            <Link
+              to={nextStep.to}
+              className="inline-flex items-center gap-1 font-medium text-accent-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:text-accent-400"
+            >
+              {nextStep.label}
+              <ArrowRight className="h-3 w-3" aria-hidden />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={nextStep.onClick}
+              className="inline-flex items-center gap-1 font-medium text-accent-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 dark:text-accent-400"
+            >
+              {nextStep.label}
+              <ArrowRight className="h-3 w-3" aria-hidden />
+            </button>
+          )}
+        </p>
       ) : null}
     </div>
   );

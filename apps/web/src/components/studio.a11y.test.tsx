@@ -3,7 +3,7 @@
  * setup) accessibility fixes: no nested interactive controls on step blocks,
  * named form controls, focusable switches, and the stepper's completed state.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -84,6 +84,9 @@ const SCHEMA = {
 } as unknown as SetupParamSchema;
 
 describe('ExperimentConfigForm', () => {
+  // The cross-validation / seed / GPU block lives behind <AdvancedSection>.
+  beforeEach(() => window.localStorage.setItem('mlflow.advanced.experiment-config', '1'));
+
   it('names every control', () => {
     render(<ExperimentConfigForm schema={SCHEMA} values={{}} onChange={() => {}} />);
     expect(screen.getByRole('slider', { name: 'Training share' })).toHaveAttribute('aria-valuetext', 'Train 70%, test 30%');

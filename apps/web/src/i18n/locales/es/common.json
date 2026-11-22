@@ -1,4 +1,10 @@
 {
+  "advanced": {
+    "title": "Opciones avanzadas"
+  },
+  "emptyState": {
+    "nextStep": "Siguiente paso:"
+  },
   "actions": {
     "add": "Agregar",
     "apply": "Aplicar",

@@ -351,6 +351,7 @@
     }
   },
   "configForm": {
+    "advancedHint": "Validación cruzada, semilla, GPU",
     "split": {
       "title": "División entrenamiento / prueba",
       "train": "Entrenamiento {{pct}}",

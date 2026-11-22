@@ -18,6 +18,7 @@
  * params we care about instead of the generic input-per-kind fallback.
  */
 
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CvFoldStrategy, SetupParam, SetupParamSchema } from '@/api/types';
@@ -146,120 +147,122 @@ export function ExperimentConfigForm({
         </div>
       </SubSection>
 
-      {/* ── CV / reproducibility / compute ──────────────────────── */}
-      <SubSection
-        title={t('configForm.cv.title')}
-        hint={t('configForm.cv.hint')}
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Field label={t('configForm.cv.folds')} hint={byName.get('fold')?.description}>
-            {() => (
-              <FoldStepper
-                value={valueOr('fold', 10)}
-                onChange={(n) => setOne('fold', n)}
-                min={byName.get('fold')?.minimum ?? 2}
-                max={Math.min(byName.get('fold')?.maximum ?? 20, 20)}
-                disabled={disabled}
-              />
-            )}
-          </Field>
-
-          <Field label={t('configForm.cv.foldStrategy')} hint={byName.get('fold_strategy')?.description}>
-            {() => (
-              <Segmented
-                options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
-                  value: c,
-                  label: c in FOLD_STRATEGY_KEY
-                    ? t(FOLD_STRATEGY_KEY[c as keyof typeof FOLD_STRATEGY_KEY])
-                    : c,
-                }))}
-                value={valueOr('fold_strategy', 'stratifiedkfold')}
-                onChange={(v) => setOne('fold_strategy', v)}
-                disabled={disabled}
-              />
-            )}
-          </Field>
-
-          {byName.has('fold_groups') && (
-            <Field label={t('configForm.cv.groupColumn')}>
-              {(labelId) => (
-                <GroupColumnPicker
-                  labelId={labelId}
-                  columns={columns}
-                  value={(values.fold_groups as string | null | undefined) ?? ''}
+      <AdvancedSection formId="experiment-config" hint={t('configForm.advancedHint')}>
+        {/* ── CV / reproducibility / compute ──────────────────────── */}
+        <SubSection
+          title={t('configForm.cv.title')}
+          hint={t('configForm.cv.hint')}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label={t('configForm.cv.folds')} hint={byName.get('fold')?.description}>
+              {() => (
+                <FoldStepper
+                  value={valueOr('fold', 10)}
+                  onChange={(n) => setOne('fold', n)}
+                  min={byName.get('fold')?.minimum ?? 2}
+                  max={Math.min(byName.get('fold')?.maximum ?? 20, 20)}
                   disabled={disabled}
-                  onChange={(column) => {
-                    // Keep fold_strategy consistent with the group column
-                    // (same rule as the Studio's cross-validation card).
-                    const next = withGroupColumn(
-                      resolveValidation(
-                        {
-                          fold_strategy: valueOr<CvFoldStrategy | undefined>(
-                            'fold_strategy',
-                            undefined,
-                          ),
-                        },
-                        schema.task,
-                      ),
-                      column,
-                      schema.task,
-                    );
-                    onChange({
-                      ...values,
-                      fold_strategy: next.fold_strategy,
-                      fold_groups: next.fold_groups ?? null,
-                    });
-                  }}
                 />
               )}
             </Field>
-          )}
 
-          <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
-            {(labelId) => (
-              <SeedInput
-                labelId={labelId}
-                value={(values.session_id as number | null | undefined) ?? null}
-                onChange={(v) => setOne('session_id', v)}
-                disabled={disabled}
-              />
+            <Field label={t('configForm.cv.foldStrategy')} hint={byName.get('fold_strategy')?.description}>
+              {() => (
+                <Segmented
+                  options={(byName.get('fold_strategy')?.choices ?? []).map((c) => ({
+                    value: c,
+                    label: c in FOLD_STRATEGY_KEY
+                      ? t(FOLD_STRATEGY_KEY[c as keyof typeof FOLD_STRATEGY_KEY])
+                      : c,
+                  }))}
+                  value={valueOr('fold_strategy', 'stratifiedkfold')}
+                  onChange={(v) => setOne('fold_strategy', v)}
+                  disabled={disabled}
+                />
+              )}
+            </Field>
+
+            {byName.has('fold_groups') && (
+              <Field label={t('configForm.cv.groupColumn')}>
+                {(labelId) => (
+                  <GroupColumnPicker
+                    labelId={labelId}
+                    columns={columns}
+                    value={(values.fold_groups as string | null | undefined) ?? ''}
+                    disabled={disabled}
+                    onChange={(column) => {
+                      // Keep fold_strategy consistent with the group column
+                      // (same rule as the Studio's cross-validation card).
+                      const next = withGroupColumn(
+                        resolveValidation(
+                          {
+                            fold_strategy: valueOr<CvFoldStrategy | undefined>(
+                              'fold_strategy',
+                              undefined,
+                            ),
+                          },
+                          schema.task,
+                        ),
+                        column,
+                        schema.task,
+                      );
+                      onChange({
+                        ...values,
+                        fold_strategy: next.fold_strategy,
+                        fold_groups: next.fold_groups ?? null,
+                      });
+                    }}
+                  />
+                )}
+              </Field>
             )}
-          </Field>
 
-          <Field label={t('configForm.cv.useGpu')} hint={byName.get('use_gpu')?.description}>
-            {(labelId) => (
-              <ToggleRow
-                labelId={labelId}
-                checked={valueOr('use_gpu', false)}
-                onChange={(b) => setOne('use_gpu', b)}
-                disabled={disabled}
-                labelOn={t('configForm.cv.gpuOn')}
-                labelOff={t('configForm.cv.gpuOff')}
-              />
-            )}
-          </Field>
-        </div>
-      </SubSection>
+            <Field label={t('configForm.cv.seed')} hint={byName.get('session_id')?.description}>
+              {(labelId) => (
+                <SeedInput
+                  labelId={labelId}
+                  value={(values.session_id as number | null | undefined) ?? null}
+                  onChange={(v) => setOne('session_id', v)}
+                  disabled={disabled}
+                />
+              )}
+            </Field>
 
-      {/* ── Future-proofing: any engine params we don't hand-render ── */}
-      {others.length > 0 && (
-        <SubSection
-          title={t('configForm.others.title')}
-          hint={t('configForm.others.hint')}
-        >
-          <div className="space-y-2">
-            {others.map((p) => (
-              <GenericFallback
-                key={p.name}
-                param={p}
-                value={values[p.name] ?? p.default}
-                onChange={(v) => setOne(p.name, v)}
-                disabled={disabled}
-              />
-            ))}
+            <Field label={t('configForm.cv.useGpu')} hint={byName.get('use_gpu')?.description}>
+              {(labelId) => (
+                <ToggleRow
+                  labelId={labelId}
+                  checked={valueOr('use_gpu', false)}
+                  onChange={(b) => setOne('use_gpu', b)}
+                  disabled={disabled}
+                  labelOn={t('configForm.cv.gpuOn')}
+                  labelOff={t('configForm.cv.gpuOff')}
+                />
+              )}
+            </Field>
           </div>
         </SubSection>
-      )}
+
+        {/* ── Future-proofing: any engine params we don't hand-render ── */}
+        {others.length > 0 && (
+          <SubSection
+            title={t('configForm.others.title')}
+            hint={t('configForm.others.hint')}
+          >
+            <div className="space-y-2">
+              {others.map((p) => (
+                <GenericFallback
+                  key={p.name}
+                  param={p}
+                  value={values[p.name] ?? p.default}
+                  onChange={(v) => setOne(p.name, v)}
+                  disabled={disabled}
+                />
+              ))}
+            </div>
+          </SubSection>
+        )}
+      </AdvancedSection>
     </div>
   );
 }
