@@ -1,0 +1,130 @@
+---
+sourceHash: "9582b05227e3"
+title: "Trabajar con las partes interesadas"
+description: "Acuerda la decisión que apoya un modelo, traduce las métricas a costos y comunica los resultados con honestidad."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Traducir una métrica a impacto de negocio"
+  - "Establecer expectativas sobre la incertidumbre"
+  - "Presentar resultados con una línea base y advertencias"
+prerequisites:
+  - "craft/problem-framing"
+docs:
+  - "guides/runs/read-a-run"
+  - "guides/ai-advisor"
+tryIt:
+  section: runs
+  label: "Abre una ejecución y su ficha del modelo"
+  steps:
+    - "Abre Ejecuciones y elige una ejecución terminada."
+    - "Abre el menú de opciones de la ejecución y elige Ficha del modelo."
+    - "Escribe tres oraciones sobre el resultado para alguien que nunca ha visto la pantalla: qué predice, qué tan bien lo hace y de qué hay que cuidarse."
+quiz:
+  - q: "Un modelo para aprobar préstamos deja pasar 30 impagos y rechaza por error 90 clientes buenos. Un impago no detectado cuesta 5,000 y un cliente rechazado por error cuesta 500. ¿Cuál es el costo total de los errores?"
+    options:
+      - "120 (30 más 90)"
+      - "195,000"
+      - "45,000"
+      - "150,000"
+    answer: 1
+    explain: "30 por 5,000 es 150,000 y 90 por 500 es 45,000. El total es 195,000. Los dos tipos de error tienen costos muy distintos, así que contar solo los errores oculta lo que importa."
+  - q: "Un modelo detecta 70 de 100 impagos en un conjunto de prueba. ¿Cuál es la forma más honesta de informarlo?"
+    options:
+      - "El modelo detecta el 70% de los impagos."
+      - "El modelo detecta cerca del 70% de los impagos, probablemente entre 61% y 79% dado el tamaño del conjunto de prueba, frente a 0% si se aprueba a todos."
+      - "El modelo detecta exactamente el 70% de los impagos en producción."
+      - "El modelo tiene 70% de exactitud."
+    answer: 1
+    explain: "Un resultado medido sobre 100 casos tiene incertidumbre, y un número significa poco sin una línea base. Da un rango y una comparación, y no prometas que la producción coincidirá exactamente con el conjunto de prueba."
+  - q: "¿Qué apertura es mejor para un resumen de una página para un tomador de decisiones no técnico?"
+    options:
+      - "El algoritmo y sus hiperparámetros"
+      - "La decisión que apoya el modelo, qué aporta para esa decisión frente a lo que se hace hoy, y el riesgo principal"
+      - "Una tabla con todas las métricas que calculó la plataforma"
+      - "Una lista de las columnas usadas"
+    answer: 1
+    explain: "Quien decide necesita saber qué hacer con el resultado. Empieza por la decisión, el beneficio frente al enfoque actual y la advertencia principal, y deja el detalle técnico para un anexo."
+---
+
+## Intuición
+
+Un modelo que nadie confía ni entiende no se usa, por bueno que sea su puntaje. Quienes deciden si lo usan normalmente no son científicos de datos. Les importan el dinero, el riesgo, los clientes y los plazos. Tu trabajo es traducir en ambos sentidos: de sus metas a un problema de predicción al inicio, y de un puntaje de vuelta a sus metas al final.
+
+Tres hábitos facilitan mucho esto:
+
+- **Habla de consecuencias, no de métricas.** «El AUC es 0.86» significa poco para la mayoría de las personas. «De cada 100 clientes a punto de irse, encontramos 60 y contactamos a 40 que se habrían quedado de todos modos» se puede usar para actuar.
+- **Siempre da una comparación.** Un número es bueno o malo solo frente a algo: el proceso actual, una regla simple o una línea base trivial.
+- **Sé honesto sobre la incertidumbre.** Un modelo se estima a partir de una muestra y cometerá errores. Decirlo desde el principio genera más confianza que una sorpresa después.
+
+## Visualízalo
+
+Distintos errores cuestan montos distintos. Una **matriz de costos** lo hace explícito: las filas muestran lo que realmente pasó, las columnas lo que dijo el modelo, y cada celda contiene lo que cuesta ese resultado.
+
+<Figure caption="Una matriz de costos para un modelo de préstamos. Los dos tipos de error no son iguales: en esta ilustración, un impago no detectado cuesta diez veces más que una falsa alarma.">
+<CostMatrix labels={{ actual: "Lo que realmente pasó", predicted: "Lo que dijo el modelo", yes: "Impago", no: "Pagó", tp: "Alarma correcta: préstamo rechazado, pérdida evitada", fp: "Falsa alarma: cliente bueno rechazado, margen perdido", fn: "Impago no detectado: préstamo perdido", tn: "Correcto: préstamo pagado" }} />
+</Figure>
+
+Acuerda estos números con el responsable del negocio **antes** de ajustar el modelo. Toma cinco minutos y cambia cuál modelo es el mejor.
+
+## La matemática
+
+Con una matriz de costos, el costo total de un modelo es simplemente la cantidad de cada error multiplicada por su costo:
+
+<MathBlock tex="\text{costo} = n_{FP}\, c_{FP} + n_{FN}\, c_{FN}" />
+
+Aquí <M tex="n_{FP}" /> es el número de falsas alarmas, <M tex="n_{FN}" /> el número de casos no detectados, y <M tex="c_{FP}" /> y <M tex="c_{FN}" /> lo que cuesta cada uno. Se asume que las predicciones correctas no tienen costo adicional.
+
+Cuando un modelo devuelve una probabilidad <M tex="\hat{p}" /> (y las probabilidades están bien calibradas), la regla que minimiza el costo es activar la alarma siempre que:
+
+<MathBlock tex="\hat{p} > \frac{c_{FP}}{c_{FP} + c_{FN}}" />
+
+Así que la matriz de costos fija el **umbral**. No siempre es 0.5.
+
+Para expresar la incertidumbre sobre una tasa medida en <M tex="n" /> casos, un intervalo aproximado del 95% es:
+
+<MathBlock tex="\hat{r} \pm 1.96\sqrt{\frac{\hat{r}\,(1-\hat{r})}{n}}" />
+
+donde <M tex="\hat{r}" /> es la tasa medida. Es solo una aproximación, pero basta para evitar que alguien lea una diferencia de dos puntos en 100 casos como algo significativo.
+
+## Ejemplo resuelto
+
+Un prestamista recibe 1,000 solicitudes. En los datos pasados, 100 terminaron en impago. Costos ilustrativos: un impago no detectado (aprobar un préstamo que se pierde) cuesta 5,000; una falsa alarma (rechazar a un buen cliente) cuesta 500 de margen perdido.
+
+Tres opciones, cada una con su costo total:
+
+| Opción | Impagos no detectados | Falsas alarmas | Costo |
+|---|---|---|---|
+| Aprobar a todos | 100 | 0 | <M tex="100 \times 5{,}000 = 500{,}000" /> |
+| Rechazar a todos | 0 | 900 | <M tex="900 \times 500 = 450{,}000" /> |
+| El modelo | 30 | 90 | <M tex="30 \times 5{,}000 + 90 \times 500 = 195{,}000" /> |
+
+El modelo encuentra 70 de los 100 impagos (una sensibilidad de 70%), y de las 160 solicitudes que marca, 70 son impagos reales (una precisión de <M tex="70/160 = 43.75\%" />). Frente a aprobar a todos, ahorra <M tex="500{,}000 - 195{,}000 = 305{,}000" />.
+
+El umbral para una probabilidad calibrada es <M tex="500 / (500 + 5{,}000) = 0.091" />, cerca del 9%. Rechaza cuando la probabilidad de impago supere el 9%, no el 50%: un impago no detectado es tan peor que una falsa alarma que vale la pena rechazar muchos casos limítrofes.
+
+**Incertidumbre.** La sensibilidad de 70% se midió sobre 100 impagos. Error estándar: <M tex="\sqrt{0.7 \times 0.3 / 100} = 0.046" />, así que el intervalo del 95% es aproximadamente <M tex="0.70 \pm 0.09" />, de 61% a 79%. Un resumen de una página puede decir: «El modelo habría detectado unos 70 de cada 100 impagos (probablemente entre 61 y 79), mientras que aprobar a todos no detecta ninguno. Ahorro estimado frente a aprobar a todos: unos 305,000 por cada 1,000 solicitudes, con base en las cifras de costo acordadas con Riesgo. Advertencia principal: se probó con solicitudes pasadas, y el comportamiento de los solicitantes puede cambiar».
+
+Todos los números de este ejemplo son ilustrativos.
+
+## Cómo lo hace mlflow
+
+Varias pantallas ayudan a preparar lo que vas a decir.
+
+- **Ejecuciones, Ranking**: los modelos ordenados de una ejecución, incluido un modelo de referencia **Línea base** en las ejecuciones de comparación para clasificación y regresión. El pie del ranking indica por qué métrica está ordenado.
+- **Ficha del modelo**: abre una ejecución, usa el menú de opciones y elige **Ficha del modelo** para ver el resumen de métricas y los gráficos de diagnóstico del modelo. Los gráficos son buen material para una presentación porque muestran dónde ocurren los errores.
+- **Exportar ficha del modelo**: en la página de un modelo entrenado, el menú de opciones puede descargar una ficha del modelo en Markdown con métricas, parámetros y la estructura del pipeline, que es un buen anexo para un informe escrito.
+- **Explicación con IA**: en una ejecución, la tarjeta **Explicación con IA** (botón **Explicar**) lee el ranking y sugiere próximos pasos. Es orientativa, así que revisa su razonamiento antes de repetirlo a otros. Necesita una clave de un proveedor de IA configurada en la configuración.
+
+La Ficha del modelo está disponible cuando la ejecución terminó con éxito. Necesita un pipeline guardado: si la ejecución todavía no se promovió, la página ofrece primero **Promover ejecución**.
+
+## Errores comunes
+
+- **Reportar solo la exactitud.** Con eventos raros, la exactitud es alta para un modelo que nunca activa una alarma. Informa lo que necesita la decisión: cuántos casos se encuentran, cuántas falsas alarmas hay y cuánto cuesta eso.
+- **Dar un número sin línea base.** «85%» no es ni bueno ni malo. Indica qué puntaje obtendría el proceso actual o una regla trivial.
+- **Prometer el puntaje de prueba para producción.** Los puntajes de prueba son estimaciones y el futuro puede ser distinto. Da un rango y di qué vas a monitorizar.
+- **Ocultar las advertencias.** Con qué datos se entrenó, para qué grupos funciona peor, qué no se ha probado. Ponlas en la misma página que el resultado, no en un anexo.
+- **Acordar el costo después de ver los resultados.** Si los costos se eligen cuando ya se conocen los puntajes, tenderán a favorecer al modelo. Acuérdalos primero.
+- **Enterrar la decisión bajo detalles técnicos.** Empieza por lo que el lector puede hacer con el resultado. Pon los algoritmos y la configuración al final, para quien los quiera.

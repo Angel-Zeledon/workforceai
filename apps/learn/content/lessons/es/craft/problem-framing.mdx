@@ -1,0 +1,129 @@
+---
+sourceHash: "ae9b2ff97d7f"
+title: "Plantear un problema para el aprendizaje automático"
+description: "Convierte una pregunta de negocio en un objetivo de predicción, una unidad de análisis y una métrica de éxito."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Definir un objetivo y la unidad de predicción"
+  - "Elegir un tipo de tarea a partir de la pregunta"
+  - "Escribir un criterio de éxito antes de modelar"
+prerequisites:
+  - "craft/what-is-machine-learning"
+docs:
+  - "concepts/workspaces-and-projects"
+  - "guides/pipelines/templates-and-wizard"
+tryIt:
+  section: pipelines
+  label: "Crea un pipeline y elige la tarea"
+  steps:
+    - "Abre Pipelines y elige Nuevo pipeline."
+    - "Dale un nombre al pipeline y luego elige la Tarea que corresponde a tu pregunta."
+    - "Elige una fuente de datos y la Columna objetivo. Verifica que la columna sea lo que quieres predecir, con un valor por fila."
+quiz:
+  - q: "Un minorista pregunta: «¿Qué clientes dejarán de comprarnos en los próximos 90 días?». ¿Cuál es una unidad de predicción y un objetivo sensatos?"
+    options:
+      - "Una compra; el monto de la compra"
+      - "Un cliente en una fecha de corte; si no compra nada en los 90 días siguientes"
+      - "Un producto; su calificación promedio"
+      - "Un mes; las ventas totales"
+    answer: 1
+    explain: "La pregunta trata de clientes y de un intervalo de tiempo, así que cada fila es un cliente en una fecha de corte, y el objetivo es un resultado de sí o no en los 90 días siguientes."
+  - q: "¿Qué tipo de tarea corresponde a «¿Cuántas unidades de este producto venderemos la próxima semana?»?"
+    options:
+      - "Clasificación"
+      - "Agrupamiento (clustering)"
+      - "Regresión o pronóstico de series temporales, porque la respuesta es un número"
+      - "Detección de anomalías"
+    answer: 2
+    explain: "La respuesta es una cantidad, así que es una predicción numérica. Si los datos son una serie ordenada en el tiempo y la pregunta trata de períodos futuros, el pronóstico de series temporales es la opción natural."
+  - q: "¿Por qué escribir el criterio de éxito antes de entrenar cualquier modelo?"
+    options:
+      - "Porque entrenar sale más barato después"
+      - "Para no poder ajustar el objetivo después de ver los resultados, y para que «suficientemente bueno» esté ligado a la decisión que apoya el modelo"
+      - "Porque las métricas no se pueden calcular después del entrenamiento"
+      - "Porque la plataforma lo exige"
+    answer: 1
+    explain: "Si eliges la métrica después de ver los puntajes, es fácil elegir la que mejor se ve. Un criterio ligado a la decisión (por ejemplo, la precisión de equilibrio) te dice si un modelo vale la pena usarlo."
+---
+
+## Intuición
+
+La mayoría de los proyectos fallidos de aprendizaje automático no fracasan por el algoritmo. Fracasan porque la pregunta nunca se convirtió en algo que un modelo pueda responder. «Reducir la deserción» es una meta. Un modelo necesita algo mucho más concreto: *qué fila, qué columna predecir y cómo sabremos que funcionó*.
+
+Piensa en un médico. «Hacer que el paciente esté más sano» es una meta. «Predecir qué pacientes serán readmitidos en 30 días para que una enfermera los llame» es un problema de predicción: nombra al paciente (la unidad), el resultado (readmisión en 30 días), el intervalo de tiempo y la acción que sigue. Plantear el problema es el trabajo de pasar de la primera frase a la segunda.
+
+Hay cinco cosas que deben quedar escritas antes de entrenar nada:
+
+1. **La decisión.** ¿Qué hará alguien de otra manera por causa de la predicción? Si nada cambia, el modelo no tiene valor.
+2. **La unidad de predicción.** ¿Qué representa una fila: un cliente, un pedido, un cliente en un trimestre dado?
+3. **El objetivo.** El resultado exacto, con su intervalo de tiempo, en una forma que puedas medir con datos pasados.
+4. **El tipo de tarea.** Clasificación, regresión, pronóstico, agrupamiento o detección de anomalías.
+5. **El criterio de éxito.** El resultado a partir del cual el modelo vale la pena usarlo, expresado en términos de la decisión.
+
+## Visualízalo
+
+<Figure caption="Las cinco cosas que hay que escribir antes de modelar. Cada paso precisa al anterior, y el último se juzga frente a la decisión, no frente a un puntaje aislado.">
+<ProblemFramingChain steps={[{ title: "Decisión", example: "¿Quién recibe una oferta de retención?" }, { title: "Unidad", example: "Un cliente por trimestre" }, { title: "Objetivo", example: "Se va en 90 días: sí o no" }, { title: "Tarea", example: "Clasificación" }, { title: "Éxito", example: "Valor neto mayor que no hacer nada" }]} />
+</Figure>
+
+Elegir el tipo de tarea suele ser mecánico una vez que el objetivo está claro:
+
+| El objetivo es... | Tarea | Ejemplo |
+|---|---|---|
+| Una de unas pocas categorías | Clasificación | ¿El cliente se va: sí o no? |
+| Un número | Regresión | ¿En cuánto se venderá esta casa? |
+| Un número para períodos futuros de una serie de tiempo | Pronóstico de series temporales | Ventas semanales de las próximas 8 semanas |
+| Desconocido para cualquier fila, y quieres grupos | Agrupamiento (clustering) | ¿Qué clientes se comportan de forma parecida? |
+| Desconocido, y quieres encontrar los casos raros | Detección de anomalías | ¿Qué pagos parecen inusuales? |
+
+## La matemática
+
+Plantear el problema convierte una meta vaga en algo que puedes calcular. La herramienta más útil es un **valor esperado** por acción. Supón que la acción cuesta <M tex="c" /> cada vez que la aplicas, y que cuando la aplicas a un caso que de otro modo habría salido mal, ayuda con probabilidad <M tex="p" /> y entonces vale <M tex="v" />. Actuar sobre un caso cuya probabilidad de salir mal es <M tex="q" /> tiene un valor neto esperado de:
+
+<MathBlock tex="\text{neto}(q) = q \cdot p \cdot v - c" />
+
+La acción vale la pena cuando esto es positivo, es decir, cuando:
+
+<MathBlock tex="q > \frac{c}{p \cdot v}" />
+
+El lado derecho es la **probabilidad de equilibrio**. Te dice qué tan bueno debe ser un modelo para ganar algo: un modelo cuyos casos marcados aciertan con menos frecuencia que la probabilidad de equilibrio pierde dinero, por alta que sea su exactitud. Este número es un criterio de éxito listo para usar, y puedes calcularlo antes de entrenar cualquier cosa.
+
+## Ejemplo resuelto
+
+Un negocio de suscripciones tiene 10,000 clientes. Cerca del 8% (800) se va en un trimestre dado. Una oferta de retención cuesta 20 por cliente contactado. Si un cliente que se iría recibe la oferta, hay un 30% de probabilidad de que se quede, y un cliente retenido vale 300. (Todos los números son ilustrativos.)
+
+**Planteamiento.**
+
+- Decisión: a quién se le hace la oferta este trimestre.
+- Unidad: un cliente al inicio de un trimestre.
+- Objetivo: «se fue durante el trimestre», sí o no. Tarea: clasificación.
+- Valor de la oferta por cada cliente que se iría: <M tex="0.3 \times 300 = 90" />.
+
+**Criterio de éxito.** Probabilidad de equilibrio: <M tex="20 / 90 = 22.2\%" />. El grupo marcado por el modelo debe contener más de cerca del 22% de clientes que realmente se irían, o la campaña pierde dinero.
+
+**No hacer nada y contactar a todos.**
+
+- No contactar a nadie: valor neto 0.
+- Contactar a los 10,000: ganancia <M tex="800 \times 90 = 72{,}000" />, costo <M tex="10{,}000 \times 20 = 200{,}000" />, neto <M tex="-128{,}000" />. La tasa base (8%) está muy por debajo del 22%, así que contactar a todos pierde dinero.
+
+**Un modelo que ayuda.** Supón que un modelo marca a los 1,000 clientes con mayor probabilidad de irse, y 400 de ellos realmente se irían (una tasa de acierto de 40%, por encima del 22.2%). Ganancia: <M tex="400 \times 90 = 36{,}000" />. Costo: <M tex="1{,}000 \times 20 = 20{,}000" />. Neto: <M tex="+16{,}000" />.
+
+Observa lo que se acordó antes de entrenar: la fila, el objetivo, la tarea y el número que hay que superar. Sin el criterio, «el modelo alcanza 92% de exactitud» suena impresionante, pero predecir que nadie se va ya obtiene 92% aquí.
+
+## Cómo lo hace mlflow
+
+En **Pipelines**, **Nuevo pipeline** pide las decisiones que acabas de plantear: un nombre, la **Tarea** (**Clasificación**, **Regresión**, **Clustering**, **Detección de anomalías** o **Pronóstico de series temporales**), una fuente de datos y, para las tareas supervisadas, la **Columna objetivo**. Hoy, la lista de fuentes de datos de ese diálogo muestra solo fuentes CSV, así que un archivo en otro formato debe estar primero disponible como CSV.
+
+Un proyecto contiene los datos, pipelines, ejecuciones y modelos de un problema, así que conviene crear un proyecto por pregunta. Si quieres un punto de partida ya armado, la página **Casos de uso** crea un proyecto, un conjunto de datos y un pipeline a partir de una plantilla. El **Asistente de entrenamiento rápido** en la página de Pipelines es un camino más corto cuando el planteamiento ya está claro.
+
+## Errores comunes
+
+- **Predecir algo que no puedes usar.** Un modelo que predice la deserción un día antes de que el cliente cancele, o un valor que solo se conoce después de tomar la decisión, no sirve. Verifica que la predicción llegue con suficiente antelación para la acción.
+- **Usar un objetivo que revela la respuesta.** Si el objetivo se define con información que solo está disponible más tarde (por ejemplo, «canceló, o lo contactó el equipo de retención»), el modelo aprende el proceso, no el comportamiento del cliente. Define el objetivo con hechos conocidos en la fecha de corte.
+- **Mezclar unidades.** Una fila por cliente y una fila por pedido son problemas distintos. Decide primero la unidad y luego asegúrate de que cada columna describa esa unidad en ese momento.
+- **Omitir el intervalo de tiempo.** «Se va» no tiene respuesta hasta que dices en cuánto tiempo. El intervalo cambia el objetivo, los datos que necesitas y el valor de actuar.
+- **Elegir la métrica después de ver los puntajes.** Te tentará elegir el número que mejor se vea. Fija el criterio de éxito primero, ligado a la decisión.
+- **Tratar el tipo de tarea como una elección libre.** Si el objetivo es una categoría, estás haciendo clasificación, aunque pudieras forzarlo a un número. Empieza por la pregunta y luego elige la tarea.

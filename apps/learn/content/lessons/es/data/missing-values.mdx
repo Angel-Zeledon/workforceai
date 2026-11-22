@@ -1,0 +1,126 @@
+---
+sourceHash: "bc18b0d6fd54"
+title: "Valores faltantes"
+description: "Por qué faltan valores (MCAR, MAR, MNAR) y qué significa eso para cómo los llenas."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Distinguir los tres mecanismos de ausencia"
+  - "Medir los faltantes por columna"
+  - "Decidir entre eliminar, imputar y marcar"
+prerequisites:
+  - "data/exploratory-data-analysis"
+docs:
+  - "guides/data/explore"
+  - "modeling/preprocessing"
+tryIt:
+  section: data
+  label: "Revisa la pestaña Faltantes"
+  steps:
+    - "Abre Datos, elige un conjunto de datos y selecciona Explorar."
+    - "Abre la pestaña Faltantes y lee Celdas faltantes, % faltante y Columnas con faltantes."
+    - "Mira la Tasa de faltantes por columna y elige la peor columna. Pregúntate: ¿es aleatoria, está relacionada con otra columna o con su propio valor?"
+quiz:
+  - q: "En una encuesta, las personas con ingresos muy altos son menos propensas a responder la pregunta de ingresos. ¿Qué mecanismo es este?"
+    options:
+      - "MCAR: faltante completamente al azar"
+      - "MAR: faltante al azar, dependiendo de otras columnas observadas"
+      - "MNAR: faltante no aleatorio, dependiendo del propio valor faltante"
+      - "Ninguno: los valores faltantes siempre son aleatorios"
+    answer: 2
+    explain: "La probabilidad de un hueco depende del valor que falta (el propio ingreso). Es el caso más difícil, porque los datos que tienes ya no representan los datos que perdiste."
+  - q: "Una columna tiene 60% de valores faltantes, y «faltante» suele significar «el cliente no tiene ese producto». ¿Cuál es un buen primer enfoque?"
+    options:
+      - "Eliminar todas las filas con un valor faltante"
+      - "Llenar los huecos con la media de la columna y no decir nada"
+      - "Agregar una columna indicadora «está faltante», y llenar el hueco con un valor neutral, porque el hecho de faltar lleva información"
+      - "Ignorarla; los modelos nunca se preocupan por los valores faltantes"
+    answer: 2
+    explain: "Cuando faltar tiene un significado, el hueco es información. Una bandera la conserva, y el valor de relleno permite que el modelo funcione. Eliminar el 60% de las filas descartaría la mayor parte de los datos."
+  - q: "Diez valores tienen una media de 53. Si faltan los tres más grandes y calculas la media de los siete restantes, ¿qué obtienes y por qué importa?"
+    options:
+      - "53; los valores faltantes nunca cambian una media"
+      - "Cerca de 35.7, una subestimación grande, porque los valores faltantes no fueron aleatorios"
+      - "Cerca de 70; la media siempre sube"
+      - "No se puede calcular"
+    answer: 1
+    explain: "Los siete valores más bajos suman 250, así que su media es 250/7 = 35.7. Cuando los valores faltan porque son grandes, los datos disponibles quedan sesgados hacia abajo. Eso es lo que vuelve peligroso al MNAR."
+---
+
+## Intuición
+
+Los datos reales tienen huecos. Un cliente deja en blanco un campo, un sensor se desconecta una hora, un registro de un sistema antiguo nunca tuvo ese campo. Antes de llenar un hueco, haz la pregunta más importante: **¿por qué está vacío?** La respuesta decide qué es seguro hacer.
+
+Piensa en una encuesta en un salón de clases sobre horas de estudio. Si se pierden algunos formularios en el correo, los huecos no tienen nada que ver con los estudiantes: los formularios restantes siguen siendo una muestra justa. Si los estudiantes que menos estudian omiten la pregunta por vergüenza, los formularios restantes describen a un grupo que estudia más que el grupo real. La cantidad de vacíos es la misma, pero el segundo caso es una trampa.
+
+Los estadísticos describen tres mecanismos:
+
+- **MCAR, faltante completamente al azar.** Que un valor falte no tiene relación con ningún dato, observado o no. Formularios perdidos, un fallo aleatorio de un sensor.
+- **MAR, faltante al azar.** La probabilidad de un hueco depende de **otras columnas que sí puedes ver**, pero no del valor oculto en sí, una vez que se tienen en cuenta esas columnas. Por ejemplo, los clientes mayores son más propensos a omitir el campo de «uso de la aplicación».
+- **MNAR, faltante no aleatorio.** La probabilidad de un hueco depende **del propio valor faltante**. Las personas con ingresos altos omiten el campo de ingresos; los pacientes muy enfermos faltan a sus citas.
+
+Los nombres son confusos, así que recuerda la prueba: *¿puedo explicar los huecos con las columnas que tengo?* Si son ruido aleatorio, es MCAR. Si otras columnas los explican, es MAR. Si solo el valor oculto podría explicarlos, es MNAR.
+
+## Visualízalo
+
+<Figure caption="Cada tabla tiene una columna Edad (siempre llena) y una columna Ingreso (algunas celdas faltan, dibujadas como cajas punteadas). En MCAR los huecos están dispersos. En MAR se agrupan donde la Edad es alta. En MNAR se agrupan donde el propio Ingreso es alto, algo que no puedes ver en los datos.">
+<MissingnessPatterns labels={{ mcar: "MCAR", mar: "MAR", mnar: "MNAR", mcarNote: "Los huecos son aleatorios", marNote: "Los huecos dependen de la Edad (visible)", mnarNote: "Los huecos dependen del propio Ingreso", age: "Edad", income: "Ingreso" }} />
+</Figure>
+
+MCAR y MAR a menudo pueden reconocerse en los datos: compara las demás columnas entre las filas con y sin huecos. MNAR no puede demostrarse solo con los datos, porque la evidencia es justamente lo que falta. Es algo que razonas a partir de cómo se recolectaron los datos.
+
+## La matemática
+
+Sea <M tex="M" /> un indicador de que un valor falta (1 si falta, 0 si se observó), sean <M tex="X_{obs}" /> las columnas observadas y <M tex="X_{mis}" /> los valores ocultos. Los tres mecanismos son tres afirmaciones sobre la probabilidad de un hueco:
+
+<MathBlock tex="\text{MCAR: } P(M \mid X_{obs}, X_{mis}) = P(M)" />
+<MathBlock tex="\text{MAR: } P(M \mid X_{obs}, X_{mis}) = P(M \mid X_{obs})" />
+<MathBlock tex="\text{MNAR: } P(M \mid X_{obs}, X_{mis}) \ \text{depende de } X_{mis}" />
+
+Bajo MCAR, las filas que conservas son un subconjunto aleatorio, así que los promedios calculados sobre ellas no están sesgados (solo son menos precisos). Bajo MAR, sí están sesgados, a menos que tengas en cuenta las columnas observadas, que es lo que hace una buena imputación. Bajo MNAR, ningún método que use solo los datos puede eliminar por completo el sesgo.
+
+Para **medir** la ausencia de una columna con <M tex="m" /> valores faltantes entre <M tex="n" /> filas, usa la tasa:
+
+<MathBlock tex="\text{tasa de faltantes} = \frac{m}{n}" />
+
+y calcúlala para cada columna, y también para las filas (¿cuántos valores falta cada fila?).
+
+## Ejemplo resuelto
+
+Diez ingresos ilustrativos (en miles): 20, 25, 30, 35, 40, 45, 55, 70, 90 y 120. La media verdadera es <M tex="530/10 = 53" />.
+
+**MCAR.** Tres valores desaparecen al azar: 25, 45 y 90. Los siete restantes suman <M tex="530 - 160 = 370" />, y su media es <M tex="370/7 = 52.9" />. Muy cercana a la verdad, y estaría cerca en promedio sobre muchos sorteos aleatorios.
+
+**MNAR.** Los tres ingresos más altos (70, 90 y 120) se niegan a responder. Los siete que quedan van de 20 a 55 y suman 250, así que la media es <M tex="250/7 = 35.7" />. Es una subestimación de 17.3, o 33%. Ninguna cantidad de filas adicionales del mismo tipo lo corregiría, porque las personas que faltan son sistemáticamente distintas.
+
+La misma cantidad de huecos produjo un resultado inofensivo en un caso y un sesgo grande en el otro. El conteo de valores faltantes es una pista para mirar más a fondo; no es el veredicto.
+
+**Qué hacer con los huecos.** Tres opciones, en orden de cuán a menudo son apropiadas:
+
+1. **Imputar y marcar.** Llena el hueco (con la mediana, el valor más común o una estimación de un modelo) y agrega una columna sí o no que indique que el valor faltaba. La bandera permite al modelo usar el hecho de faltar, que suele ser informativo, sobre todo bajo MAR y MNAR.
+2. **Eliminar la columna.** Cuando falta la mayor parte de una columna y no tiene un significado claro, puede hacer más daño que bien. Una regla práctica común es considerarlo cuando falta más de la mitad, pero deja que el contexto decida.
+3. **Eliminar las filas.** Razonable cuando solo se afectan algunas filas y los huecos parecen aleatorios. Peligroso en otro caso, porque las filas que quitas pueden ser distintas de las que conservas.
+
+Las estrategias para llenar se cubren en la lección sobre [imputación](/features/imputation/).
+
+## Cómo lo hace mlflow
+
+El perfil de datos tiene una pestaña **Faltantes**. Para abrirla, ve a **Datos**, elige un conjunto de datos y selecciona **Explorar**, luego abre **Faltantes**. Muestra:
+
+- **Celdas totales**, **Celdas faltantes**, **% faltante** y **Columnas con faltantes**.
+- **Tasa de faltantes por columna**, para que resalten las peores columnas.
+
+La pestaña **Resumen** lista las **Columnas con más faltantes**, y la pestaña **Columnas** muestra el conteo y el porcentaje de faltantes de cada columna; una columna expandida también muestra cuántas celdas están llenas. Un conjunto de datos sin huecos muestra «Sin valores faltantes en ninguna columna. Conjunto de datos limpio».
+
+El perfil te dice cuánto falta, no por qué. Para eso comparas las filas con huecos contra otras columnas, lo cual puedes hacer en un cuaderno o análisis. Para manejar los huecos, agrega un paso de **Imputación** a un pipeline; la página de documentación de preprocesamiento enumera los métodos disponibles.
+
+## Errores comunes
+
+- **Eliminar filas con cualquier hueco.** Con muchas columnas, casi cada fila tiene algún hueco, y puedes quedarte con un subconjunto pequeño e inusual. Mira primero la tasa por columna.
+- **Llenar con la media y seguir adelante.** La media es una mala suposición cuando los datos están sesgados, y un valor llenado parece un dato real. Agrega una columna de bandera cuando el faltar tiene significado.
+- **Tratar un código especial como un valor real.** Valores como -999, 0 o «N/A» suelen representar datos faltantes. Conviértelos en huecos reales, o distorsionarán los promedios y las distribuciones.
+- **Suponer que los huecos son aleatorios.** Pruébalo: compara otras columnas entre filas con y sin hueco. Si difieren, el mecanismo no es MCAR.
+- **Imputar antes de dividir.** Aprende los valores de relleno (una mediana, por ejemplo) solo de las filas de entrenamiento y aplícalos al resto, o filtrarás información del conjunto de prueba. Un pipeline lo hace por ti.
+- **Olvidar que los datos nuevos también tendrán huecos.** El modelo en producción encontrará valores faltantes. Asegúrate de que el paso de imputación sea parte del pipeline para que las predicciones no fallen ni cambien de significado.
