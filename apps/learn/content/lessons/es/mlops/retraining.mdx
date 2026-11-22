@@ -1,0 +1,117 @@
+---
+sourceHash: "a460c82bed9b"
+title: "Estrategias de reentrenamiento"
+description: "Reentrenamiento programado, disparado por deriva y con guardas, y cómo un margen campeón-retador evita publicar un modelo peor."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Comparar el reentrenamiento programado con el reentrenamiento disparado por deriva"
+  - "Usar un margen campeón-retador para decidir si se promueve un modelo nuevo"
+  - "Mantener cada decisión de reentrenamiento auditable y reversible"
+prerequisites:
+  - "mlops/drift"
+docs:
+  - "monitoring/retraining"
+  - "guides/settings/integrations-and-automation"
+tryIt:
+  section: deployments
+  label: "Configura un reentrenamiento con guardas"
+  steps:
+    - "Abre Despliegues, haz clic en un endpoint y abre la pestaña Monitorizar."
+    - "En Reentrenamiento programado, activa Reentrenar según una programación y elige una Frecuencia de reentrenamiento."
+    - "Elige la Métrica principal, un Tipo de margen (Absoluto o Relativo) y la Mejora requerida."
+    - "Guarda la programación, luego elige Ejecutar ahora y lee el Registro de decisiones."
+quiz:
+  - q: "¿Cuál es la principal debilidad de reentrenar con una programación fija y sin controles?"
+    options:
+      - "Siempre es demasiado lento"
+      - "Un modelo nuevo puede ser peor, y aun así reemplazaría al bueno"
+      - "No puede usar datos nuevos"
+      - "Necesita las etiquetas de antemano"
+    answer: 1
+    explain: "El reemplazo a ciegas cambia un modelo conocido por uno desconocido. Una guarda que compare al candidato con el modelo actual elimina ese riesgo."
+  - q: "El modelo actual tiene una exactitud de 0.842. Un candidato obtiene 0.851. La regla es un margen absoluto de 0.01. ¿Qué pasa?"
+    options:
+      - "Se promueve el candidato, porque 0.851 es mayor"
+      - "Se mantiene el modelo actual, porque la mejora de 0.009 está por debajo de 0.01"
+      - "Se sirven ambos modelos"
+      - "La regla no es válida"
+    answer: 1
+    explain: "El margen exige una mejora real, no solo un número más alto. 0.851 - 0.842 = 0.009, que no alcanza 0.01."
+  - q: "¿Por qué una decisión de reentrenamiento debe registrarse aunque el candidato no se promueva?"
+    options:
+      - "Los registros hacen más rápido al modelo"
+      - "Para explicar después por qué el modelo cambió o no, y para detectar un patrón de casi aciertos"
+      - "Porque los modelos no se pueden conservar sin un registro"
+      - "Solo importan los modelos promovidos"
+    answer: 1
+    explain: "Un registro de decisiones es la pista de auditoría. Muestra qué se comparó y por qué, y así se puede confiar en un proceso automático."
+---
+
+## Intuición
+
+Piensa en una tienda que repone sus estantes. Puede reponer cada lunes pase lo que pase (**programado**), o solo cuando un sensor indica que el estante casi está vacío (**disparado**). Ambas opciones pueden fallar: un calendario fijo gasta esfuerzo cuando nada cambió y reacciona tarde cuando algo sí cambió; un sensor puede dispararse por error.
+
+Los modelos tienen las mismas opciones.
+
+- **El reentrenamiento programado** vuelve a entrenar con datos frescos a intervalos fijos: diario, semanal, mensual. Es simple y predecible. Gasta cómputo aunque nada haya cambiado.
+- **El reentrenamiento disparado por deriva** vuelve a entrenar cuando el monitoreo indica que las entradas se movieron o que la exactitud bajó. Gasta cómputo solo cuando hace falta, pero depende de buenos umbrales y puede retrasarse ante un problema que las revisiones de deriva no detectan.
+- Las configuraciones **híbridas** reentrenan con un calendario lento y además reaccionan a alertas fuertes.
+
+Sea cual sea la opción, una regla pesa más que el disparador: **el modelo nuevo debe ganarse su lugar**. El modelo en producción es el **campeón**. El modelo recién entrenado es el **retador**. Un retador reemplaza al campeón solo si es mejor por un margen que tú elegiste de antemano. Si no, el campeón se queda. Reentrenar con datos más nuevos no garantiza un modelo mejor: un lote de datos malo, una falla del pipeline o simple azar pueden empeorar el nuevo.
+
+## Visualízalo
+
+<Figure caption="Reentrenamiento con guardas. Cada pasada termina en una entrada de registro, sea que el modelo nuevo se promueva o no.">
+<RetrainLoop />
+</Figure>
+
+## La matemática
+
+Compara el retador y el campeón con la misma métrica principal, <M tex="m" />. Para métricas en las que mayor es mejor (exactitud, AUC, F1, R cuadrado), la mejora es
+
+<MathBlock tex="\Delta = m_{\text{challenger}} - m_{\text{champion}}" />
+
+Para métricas de error en las que menor es mejor (MAE, RMSE, MAPE), el signo se invierte para que un número positivo siempre sea bueno:
+
+<MathBlock tex="\Delta = m_{\text{champion}} - m_{\text{challenger}}" />
+
+Promueve solo si <M tex="\Delta > 0" /> y <M tex="\Delta \ge \text{margin}" />. El margen es **absoluto** (en unidades de la métrica) o **relativo** (una proporción del valor del campeón):
+
+<MathBlock tex="\text{required} = \begin{cases} \delta & \text{absolute margin } \delta \\ \delta \cdot |m_{\text{champion}}| & \text{relative margin } \delta \end{cases}" />
+
+¿Por qué un margen? Cada métrica se mide sobre una muestra y tiene dispersión aleatoria. Si promueves ante cualquier pequeña ganancia, a menudo reemplazarás un modelo por otro que solo tuvo más suerte, y cada promoción tiene un costo: riesgo, revisión y una versión nueva que seguir.
+
+## Ejemplo resuelto
+
+**Mayor es mejor.** El campeón tiene una exactitud de 0.842.
+
+| Regla | Exactitud del retador | Mejora | Requerida | Decisión |
+|---|---|---|---|---|
+| Margen absoluto 0.01 | 0.851 | 0.009 | 0.0100 | Se mantiene el campeón |
+| Margen relativo 2% | 0.866 | 0.024 | 0.842 x 0.02 = 0.01684 | Promover |
+
+En la primera fila, 0.851 es mayor, pero 0.009 no alcanza 0.01. En la segunda, la mejora de 0.024 supera la requerida de 0.01684.
+
+**Menor es mejor.** El campeón tiene un RMSE de 12.4 y el retador de 11.9. La mejora es 12.4 - 11.9 = 0.5. Con un margen relativo de 3%, la mejora requerida es 12.4 x 0.03 = 0.372, así que el retador se promueve. Con un margen relativo de 5% la exigencia sería 0.62, y el campeón se quedaría.
+
+Tras una promoción, vigila la nueva versión. Si sus resultados en vivo decepcionan, vuelves a la versión anterior, que sigue guardada sin cambios.
+
+## Cómo lo hace mlflow
+
+- **Qué se reentrena.** La receta del pipeline del modelo desplegado, ejecutada de nuevo sobre la última versión de su conjunto de datos.
+- **Ajustes.** En la pestaña Monitorizar de un endpoint, Reentrenamiento programado tiene Reentrenar según una programación, Frecuencia de reentrenamiento, Métrica principal (Automática por defecto), Tipo de margen (Absoluto en unidades de la métrica, o Relativo como porcentaje del valor actual), Mejora requerida y un tiempo límite (Abandonar después de, en horas).
+- **Ejecutar ahora.** Inicia un reentrenamiento de inmediato, usando la misma guarda.
+- **Promoción.** Crea una nueva versión del pipeline, así que la anterior queda en Versiones para poder volver atrás. Si el despliegue está respaldado por el registro, también se crea una versión correspondiente en el registro.
+- **Registro de decisiones.** Cada decisión tiene un estado: Entrenando, Decidiendo, Promovido, Se mantuvo el actual, Falló u Omitido, con un motivo legible, las métricas comparadas y un enlace a la ejecución.
+- **Otras programaciones.** En Ajustes, Automatización lista las revisiones de deriva, los reentrenamientos y los trabajos por lotes como tareas programadas.
+
+## Errores comunes
+
+- **Promover ante cualquier mejora.** Las pequeñas ganancias suelen ser ruido. Define un margen acorde con la dispersión de tu métrica.
+- **Comparar con datos distintos.** El campeón y el retador deben puntuarse sobre los mismos datos de prueba reservados, o la comparación no tiene sentido.
+- **Reentrenar automáticamente con datos malos.** Un flujo de datos roto produce un modelo roto. Mantén la guarda y vigila la calidad de los datos del conjunto con el que reentrenas.
+- **Reentrenar con demasiada frecuencia.** Más reentrenamientos significan más versiones, más revisión y más oportunidades de un cambio dañino. Ajusta la frecuencia a qué tan rápido cambian de verdad tus datos.
+- **No tener forma de volver atrás.** Nunca sobrescribas el modelo anterior. Conserva la versión previa para que una reversión tome un solo paso.

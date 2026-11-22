@@ -1,0 +1,120 @@
+---
+sourceHash: "c5a3e2828dd7"
+title: "Reproducibilidad y versionado"
+description: "Versiona los datos, la receta, los ajustes y el modelo para que cualquier resultado pueda reconstruirse y explicarse."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Enumerar qué hay que versionar para reproducir un modelo"
+  - "Usar artefactos inmutables y linaje para rastrear una predicción hasta sus fuentes"
+  - "Reproducir un resultado pasado y explicar por qué una nueva ejecución puede diferir un poco"
+prerequisites:
+  - "craft/ml-workflow"
+docs:
+  - "guides/models/registry"
+  - "concepts/models-and-registry"
+tryIt:
+  section: models
+  label: "Sigue un modelo hasta sus fuentes con el linaje"
+  steps:
+    - "Abre Modelos y haz clic en un modelo registrado."
+    - "Lee la lista de Versiones: el estado (staging, producción o archivado) y la métrica principal de cada versión."
+    - "Elige Ver linaje en una versión."
+    - "Haz clic en un nodo para enfocarlo y lee las relaciones: qué datos y qué ejecución produjeron este modelo, y qué despliegue lo sirve."
+quiz:
+  - q: "Un colega dice: 'Reentrené con el mismo código y obtuve otra puntuación'. ¿Qué falta casi seguro en el registro?"
+    options:
+      - "El color del tema del editor"
+      - "La versión de los datos, la semilla aleatoria o un ajuste que cambió"
+      - "El nombre del endpoint"
+      - "El número de usuarios"
+    answer: 1
+    explain: "Los resultados dependen de los datos, del código o la receta, de los ajustes y del azar. Si alguno no está registrado, no puedes afirmar que la nueva ejecución es el mismo experimento."
+  - q: "¿Por qué las versiones de un modelo se tratan como inmutables?"
+    options:
+      - "Para ahorrar espacio en disco"
+      - "Para que un número de versión siempre signifique los mismos bytes, y una predicción pueda rastrearse hasta un modelo exacto"
+      - "Porque los archivos son de solo lectura por razones técnicas únicamente"
+      - "Para que los modelos no puedan desplegarse"
+    answer: 1
+    explain: "Si una versión pudiera cambiar después, su número ya no identificaría nada. Una versión fija respalda las auditorías y la reversión."
+  - q: "Ejecutar dos veces el mismo código de modelo con la misma semilla y los mismos datos debería dar:"
+    options:
+      - "Un resultado distinto cada vez"
+      - "El mismo resultado"
+      - "Un resultado que depende del clima"
+      - "Ningún resultado"
+    answer: 1
+    explain: "Una semilla fija fija las elecciones aleatorias (particiones, valores iniciales). Con los mismos datos, código y versiones de librerías, deberías obtener el mismo número."
+---
+
+## Intuición
+
+Un cocinero que escribe "un poco de sal, hornear hasta que esté listo" nunca hará dos veces el mismo pastel. Un panadero que anota el lote exacto de harina, los pesos, la temperatura del horno y el tiempo puede repetirlo el año que viene, y puede explicar por qué el pastel del mes pasado salió distinto.
+
+Un resultado de aprendizaje automático es un pastel con muchos ingredientes. **Reproducirlo** significa reconstruir el mismo modelo, o al menos obtener la misma puntuación, a partir de un registro. **Versionar** significa darle a cada ingrediente un número o una identidad para que el registro pueda apuntar a él.
+
+Cuatro tipos de ingrediente necesitan versión:
+
+1. **Datos.** Un conjunto de datos cambia cuando se agregan o corrigen filas. Indica la versión exacta que usaste.
+2. **Receta.** Los pasos que convierten los datos en un modelo: limpieza, variables, algoritmo, hiperparámetros. Cambiar un paso es una nueva versión de la receta.
+3. **Ajustes.** La semilla aleatoria, el número de particiones, la división entre entrenamiento y prueba. Deciden qué filas caen en cada lugar.
+4. **Entorno.** Las versiones de las librerías que ejecutaron el código. Una nueva versión de una librería puede cambiar los números un poco.
+
+El modelo terminado, más un registro de los cuatro ingredientes, forma un **linaje**: la cadena desde los datos crudos hasta la predicción que vio una persona. El linaje permite responder "¿qué datos entrenaron el modelo que aprobó este préstamo?" meses después.
+
+Dos principios hacen confiable el registro. **Artefactos inmutables**: una vez creada una versión de modelo, nunca cambia; una corrección es una versión nueva. **Vínculos registrados**: cada paso guarda qué entradas usó.
+
+## Visualízalo
+
+<Figure caption="Cada recuadro es un elemento versionado. Cada flecha es un vínculo registrado, así que puedes recorrer hacia atrás desde un endpoint hasta los datos que entrenaron su modelo.">
+<VersionChain />
+</Figure>
+
+## La matemática
+
+La reproducibilidad no necesita una fórmula, pero la aleatoriedad requiere cuidado. Muchos pasos son aleatorios: cómo se dividen las filas, qué filas ve un árbol, los pesos iniciales de una red neuronal. Un **generador pseudoaleatorio** produce una secuencia que parece aleatoria pero queda totalmente determinada por un número inicial, la **semilla**. Misma semilla, misma secuencia.
+
+Si una puntuación <M tex="S" /> depende de los datos <M tex="D" />, la receta <M tex="R" />, la semilla <M tex="s" /> y el entorno <M tex="E" />, entonces
+
+<MathBlock tex="S = f(D, R, s, E)" />
+
+Se reproduce <M tex="S" /> fijando los cuatro. Si fijas <M tex="D" />, <M tex="R" /> y <M tex="E" /> pero cambias <M tex="s" />, obtienes otro sorteo del mismo experimento. La dispersión de esos sorteos te dice cuánta diferencia en una puntuación se debe solo a la suerte.
+
+## Ejemplo resuelto
+
+Entrenamos un bosque aleatorio de 100 árboles sobre un conjunto público de cáncer de mama (569 filas, scikit-learn) con una división estratificada 80/20, de modo que 114 filas quedan reservadas. Repetimos el proceso para las semillas 1 a 5, usando la misma semilla para la división y para el modelo. Calculamos la exactitud sobre las 114 filas reservadas. Cada semilla se ejecutó dos veces.
+
+| Semilla | Exactitud, primera ejecución | Exactitud, segunda ejecución | Filas correctas de 114 |
+|---|---|---|---|
+| 1 | 0.9561 | 0.9561 | 109 |
+| 2 | 0.9737 | 0.9737 | 111 |
+| 3 | 0.9737 | 0.9737 | 111 |
+| 4 | 0.9825 | 0.9825 | 112 |
+| 5 | 0.9649 | 0.9649 | 110 |
+
+Dos lecciones salen de esta tabla.
+
+- **Misma semilla, mismo resultado.** En cada fila, las dos ejecuciones coinciden exactamente. Esto es reproducibilidad: con los datos, la receta y la semilla registrados, puedes reconstruir el número.
+- **Distintas semillas, distintos resultados.** Las puntuaciones van de 0.9561 a 0.9825, una dispersión de 2.6 puntos porcentuales, que son tres filas de 114. Un modelo que obtiene 0.9825 con la semilla 4 no es necesariamente mejor que uno que obtiene 0.9561 con la semilla 1. Cuando dos modelos difieren menos que esta dispersión, no puedes distinguirlos con una sola ejecución. Registra la semilla y compara usando validación cruzada o varias semillas.
+
+Ahora imagina que seis meses después alguien no puede reproducir una puntuación reportada de 0.8412 en un modelo de clientes. El registro muestra que el modelo se entrenó con la versión 2 del conjunto de datos, mientras que el reentrenamiento de hoy usó la versión 3 con 2,000 filas más. Esa es la explicación, encontrada en minutos porque la versión del conjunto de datos quedó registrada. (Este segundo caso es ilustrativo.)
+
+## Cómo lo hace mlflow
+
+- **Versiones de conjuntos de datos.** Un conjunto de datos conserva sus versiones, y un reentrenamiento usa la última versión de su fuente de datos y registra cuál fue.
+- **Versiones de pipeline.** Cada reentrenamiento o promoción crea una nueva versión del pipeline dentro de la misma familia. La pestaña Versiones de un endpoint las lista con su hash SHA-256, y las versiones antiguas siguen disponibles.
+- **Ajustes de la ejecución.** Una ejecución registra su contexto, incluidos Tarea, Objetivo, Conjunto de datos, Plan, Tamaño de entrenamiento, Particiones de validación cruzada y Semilla.
+- **Versiones del registro.** Los modelos registrados conservan versiones numeradas con un estado de staging, producción o archivado. Volver atrás cambia cuál versión es la actual sin modificar ninguna versión.
+- **Linaje.** La vista Linaje, bajo Modelos, muestra relaciones como un modelo entrenado sobre un conjunto de datos o un despliegue creado a partir de un modelo.
+- **Sacar un modelo.** Puedes descargar un modelo con sus requisitos y su esquema, así que el entorno también queda registrado.
+
+## Errores comunes
+
+- **No registrar la semilla.** Entonces un resultado nunca podrá reproducirse exactamente. Regístrala, y al comparar modelos no leas como reales diferencias menores que la dispersión entre semillas.
+- **Editar un conjunto de datos en su lugar.** Si el archivo cambia con el mismo nombre, los resultados antiguos dejan de coincidir. Crea una nueva versión.
+- **Sobrescribir el modelo de producción.** Un modelo que cambia bajo un nombre fijo no se puede auditar. Crea una versión nueva y conserva la anterior.
+- **Olvidar el entorno.** Una actualización de librerías puede cambiar los números. Guarda los requisitos junto al modelo.
+- **Creer que reproducible significa correcto.** Puedes reproducir a la perfección un modelo equivocado. La reproducibilidad hace que un resultado sea verificable; no lo hace correcto.
