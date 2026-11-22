@@ -1488,6 +1488,11 @@ def tune_trial(
     return {"action": "tune", "run_id": run_id, "source_trial_id": trial_id, "status": "queued"}
 
 
+#: Bounds of the Bagging / Boosting estimator count (mirrored by the web dialog).
+MIN_ESTIMATORS = 2
+MAX_ESTIMATORS = 200
+
+
 @router.post(
     "/runs/{run_id}/trials/{trial_id}/ensemble",
     status_code=status.HTTP_202_ACCEPTED,
@@ -1517,7 +1522,19 @@ def ensemble_trial(
         )
     action_params = {"method": method}
     if "n_estimators" in payload:
-        action_params["n_estimators"] = int(payload["n_estimators"])
+        try:
+            n_estimators = int(payload["n_estimators"])
+        except (TypeError, ValueError):
+            n_estimators = -1
+        if not MIN_ESTIMATORS <= n_estimators <= MAX_ESTIMATORS:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "n_estimators_out_of_range",
+                f"n_estimators must be a whole number between {MIN_ESTIMATORS} and {MAX_ESTIMATORS}.",
+                min=MIN_ESTIMATORS,
+                max=MAX_ESTIMATORS,
+            )
+        action_params["n_estimators"] = n_estimators
     if "fold" in payload:
         action_params["fold"] = payload["fold"]
     spec = _build_action_spec_from_trial(

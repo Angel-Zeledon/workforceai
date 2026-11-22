@@ -232,7 +232,8 @@
       "Boosting": "Boosting"
     },
     "methodHint": "Bagging reduces variance, Boosting reduces bias.",
-    "estimatorsHint": "Number of base estimators in the ensemble.",
+    "estimators": "Number of estimators",
+    "estimatorsHint": "Number of base estimators in the ensemble (between {{min}} and {{max}}).",
     "startBagging": "Start bagging",
     "startBoosting": "Start boosting",
     "noSources": "No trials with stored pipelines yet — can't blend / stack without the base models on disk.",

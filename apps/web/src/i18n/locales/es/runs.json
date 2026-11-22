@@ -232,7 +232,8 @@
       "Boosting": "Boosting"
     },
     "methodHint": "Bagging reduce la varianza; Boosting reduce el sesgo.",
-    "estimatorsHint": "Cantidad de estimadores base en el ensamble.",
+    "estimators": "Número de estimadores",
+    "estimatorsHint": "Cantidad de estimadores base en el ensamble (entre {{min}} y {{max}}).",
     "startBagging": "Iniciar bagging",
     "startBoosting": "Iniciar boosting",
     "noSources": "Todavía no hay pruebas con pipelines guardados; no se puede combinar ni apilar sin los modelos base en disco.",

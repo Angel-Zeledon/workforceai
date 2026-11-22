@@ -150,6 +150,15 @@ export function TuneDialog({
 
 // ─── Ensemble (Bagging / Boosting on a single trial) ─────────────
 
+export const MIN_ESTIMATORS = 2;
+export const MAX_ESTIMATORS = 200;
+
+/** Whole number inside [MIN_ESTIMATORS, MAX_ESTIMATORS]; junk falls back to the minimum. */
+export function clampEstimators(raw: number): number {
+  if (!Number.isFinite(raw)) return MIN_ESTIMATORS;
+  return Math.min(MAX_ESTIMATORS, Math.max(MIN_ESTIMATORS, Math.trunc(raw)));
+}
+
 export function EnsembleDialog({
   open,
   onClose,
@@ -222,20 +231,20 @@ export function EnsembleDialog({
           </div>
           <div>
             <label htmlFor={`${uid}-n`} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
-              n_estimators
+              {t('trialActions.estimators')}
             </label>
             <input
               id={`${uid}-n`}
               aria-describedby={`${uid}-n-hint`}
               type="number"
-              min={2}
-              max={200}
+              min={MIN_ESTIMATORS}
+              max={MAX_ESTIMATORS}
               className="input"
               value={n}
-              onChange={(e) => setN(Math.max(2, Number(e.target.value) || 2))}
+              onChange={(e) => setN(clampEstimators(Number(e.target.value)))}
             />
             <p id={`${uid}-n-hint`} className="text-[11px] text-ink-500 dark:text-ink-400 mt-1">
-              {t('trialActions.estimatorsHint')}
+              {t('trialActions.estimatorsHint', { min: MIN_ESTIMATORS, max: MAX_ESTIMATORS })}
             </p>
           </div>
         </div>

@@ -180,6 +180,7 @@
     "member_name_is_unreadable": "No se puede leer el elemento «{{name}}».",
     "member_not_found": "No se encontró al miembro.",
     "method_must_be_bagging_or_boosting": "El método debe ser «Bagging» o «Boosting».",
+    "n_estimators_out_of_range": "El número de estimadores debe ser un entero entre {{min}} y {{max}}.",
     "metric_value_required": "Faltan la métrica y el valor.",
     "min_role_role_on_this_project_required": "Necesitas el rol «{{min_role}}» en este proyecto.",
     "missing_credentials": "Faltan las credenciales de acceso.",
