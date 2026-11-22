@@ -23,21 +23,29 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     WebSocket,
     WebSocketDisconnect,
     status,
 )
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import (
     ProjectRole,
     require_experiment_role,
+    require_project_role,
     require_run_role,
 )
-from pycaret_server.api.schemas import EventResponse, RunCreate, RunResponse
+from pycaret_server.api.schemas import (
+    EventResponse,
+    ProjectRunItem,
+    ProjectRunListResponse,
+    RunCreate,
+    RunResponse,
+)
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import token_is_current
 from pycaret_server.auth.tokens import decode_token
@@ -47,6 +55,7 @@ from pycaret_server.db import (
     Experiment,
     Job,
     Pipeline,
+    PipelineSpec,
     Project,
     RegisteredModel,
     RegisteredModelVersion,
@@ -55,6 +64,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
+from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
@@ -231,6 +241,87 @@ def list_runs(
         select(Run).where(Run.experiment_id == experiment_id).order_by(Run.created_at.desc())
     ).all()
     return [_serialise_run(r, db) for r in rows]
+
+
+@router.get("/projects/{project_id}/runs", response_model=ProjectRunListResponse)
+def list_project_runs(
+    project_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    run_status: Annotated[str | None, Query(alias="status")] = None,
+    experiment_id: str | None = None,
+) -> ProjectRunListResponse:
+    """Paginated runs across every experiment of a project, newest first."""
+    require_project_role(db, user, project_id, "viewer")
+    cond = [Experiment.project_id == project_id]
+    if run_status:
+        cond.append(Run.status == run_status)
+    if experiment_id:
+        cond.append(Run.experiment_id == experiment_id)
+    base = select(Run).join(Experiment, Experiment.id == Run.experiment_id).where(*cond)
+    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = db.scalars(
+        base.order_by(Run.created_at.desc(), Run.id).limit(limit).offset(offset)
+    ).all()
+
+    exp_names = dict(
+        db.execute(
+            select(Experiment.id, Experiment.name).where(
+                Experiment.id.in_({r.experiment_id for r in rows})
+            )
+        ).all()
+    )
+    spec_ids = {r.pipeline_spec_id for r in rows if r.pipeline_spec_id}
+    spec_names: dict[str, str] = {}
+    if spec_ids:
+        spec_names = dict(
+            db.execute(
+                select(PipelineSpec.id, PipelineSpec.name).where(PipelineSpec.id.in_(spec_ids))
+            ).all()
+        )
+
+    def _rank_key(t: Trial) -> tuple[bool, int]:
+        return (not t.is_best, t.rank if t.rank is not None else 10**9)
+
+    best: dict[str, Trial] = {}
+    for t in db.scalars(select(Trial).where(Trial.run_id.in_([r.id for r in rows]))):
+        if t.status != "succeeded" and not t.is_best:
+            continue
+        cur = best.get(t.run_id)
+        if cur is None or _rank_key(t) < _rank_key(cur):
+            best[t.run_id] = t
+
+    items: list[ProjectRunItem] = []
+    for r in rows:
+        t = best.get(r.id)
+        metric: str | None = None
+        value: float | None = None
+        if t is not None:
+            metrics = dict(t.metrics or {})
+            metric = pick_primary_metric(None, metrics)
+            raw = metrics.get(metric) if metric else None
+            value = float(raw) if isinstance(raw, int | float) else None
+        items.append(
+            ProjectRunItem(
+                id=r.id,
+                experiment_id=r.experiment_id,
+                experiment_name=exp_names.get(r.experiment_id),
+                status=r.status,
+                pipeline_spec_id=r.pipeline_spec_id,
+                pipeline_name=spec_names.get(r.pipeline_spec_id) if r.pipeline_spec_id else None,
+                best_model_id=t.model_id if t else None,
+                best_model_name=(t.name or t.model_id) if t else None,
+                primary_metric=metric,
+                primary_metric_value=value,
+                started_at=r.started_at,
+                finished_at=r.finished_at,
+                duration_ms=r.duration_ms,
+                created_at=r.created_at,
+            )
+        )
+    return ProjectRunListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
 # ---------------------------------------------------------------- fetch + events

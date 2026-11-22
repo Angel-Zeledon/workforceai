@@ -650,5 +650,30 @@
     "noHistory": "No optimisation history was recorded for this trial.",
     "bestParams": "Best hyperparameters",
     "noBestParams": "Best params unavailable for this trial."
+  },
+  "projectRuns": {
+    "title": "Runs",
+    "subtitle": "Every training run across this project's pipelines.",
+    "train": "Train",
+    "filters": {
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "search": "Search runs",
+      "searchPlaceholder": "Pipeline or model"
+    },
+    "columns": {
+      "run": "Run",
+      "status": "Status",
+      "pipeline": "Pipeline",
+      "bestModel": "Best model",
+      "metric": "Metric",
+      "started": "Started"
+    },
+    "emptyTitle": "No runs yet",
+    "emptyBody": "Runs appear here once you train a pipeline. Open Pipelines and press Train to start your first one.",
+    "emptyCta": "Go to Pipelines",
+    "noMatch": "No runs match these filters.",
+    "error": "Could not load runs.",
+    "loading": "Loading runs"
   }
 }
