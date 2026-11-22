@@ -56,9 +56,9 @@ export function lessonMetadata(locale: Locale, slug: string): Metadata {
     openGraph: {
       type: 'article',
       url: `${LEARN_URL}${lessonHref(locale, slug)}`,
-      title: `${lesson.frontmatter.title} · mlflow learning`,
+      title: `${lesson.frontmatter.title} · Mlflow Learning`,
       description: lesson.frontmatter.description,
-      siteName: 'mlflow learning',
+      siteName: 'Mlflow Learning',
       locale: OG_LOCALE[locale],
     },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },

@@ -16,7 +16,7 @@ function languages(path: (l: Locale) => string): Record<string, string> {
 export function homeMetadata(locale: Locale): Metadata {
   const d = t(locale);
   return {
-    title: { absolute: `${d.heroTitle} · mlflow learning` },
+    title: { absolute: `${d.heroTitle} · Mlflow Learning` },
     description: d.heroBody,
     alternates: { canonical: homeHref(locale), languages: languages(homeHref) },
     openGraph: { url: `${LEARN_URL}${homeHref(locale)}`, title: d.heroTitle, description: d.heroBody, locale: OG_LOCALE[locale] },
@@ -81,7 +81,7 @@ export function moduleMetadata(locale: Locale, module: string): Metadata {
     title: m.title,
     description: m.description,
     alternates: { canonical: moduleHref(locale, module), languages: languages((l) => moduleHref(l, module)) },
-    openGraph: { url: `${LEARN_URL}${moduleHref(locale, module)}`, title: `${m.title} · mlflow learning`, description: m.description, locale: OG_LOCALE[locale] },
+    openGraph: { url: `${LEARN_URL}${moduleHref(locale, module)}`, title: `${m.title} · Mlflow Learning`, description: m.description, locale: OG_LOCALE[locale] },
   };
 }
 
