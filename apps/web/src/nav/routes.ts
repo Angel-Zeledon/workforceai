@@ -141,6 +141,7 @@ export const ROUTES: readonly RouteDef[] = [
 
   // ── global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
+  { id: 'global.workspacesList', path: '/workspaces', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
 
   // ── workspace level
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
@@ -185,7 +186,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'workspace.monitoring', path: `${W}/monitoring`, level: 'auto', section: 'deployments', title: 'app.pageTitles.monitoring', crumb: 'health', parent: 'workspace.deployments' },
   { id: 'workspace.drift', path: `${W}/drift`, level: 'auto', section: 'deployments', title: 'app.pageTitles.drift', crumb: 'drift', parent: 'workspace.deployments' },
 
-  // Settings hub (`/settings` lands with N2/N8; the old pages become its sections).
+  // Settings hub: /settings/:settingsTab = general, members, usage, connections, integrations, automation, templates.
   { id: 'workspace.settings', path: `${W}/settings`, level: 'workspace', section: 'settings', title: 'app.pageTitles.settings', crumb: 'settings' },
   { id: 'workspace.settingsSection', path: `${W}/settings/:settingsTab`, level: 'workspace', section: 'settings', title: 'app.pageTitles.settings', crumb: 'settings' },
   { id: 'workspace.admin', path: `${W}/admin`, level: 'workspace', section: 'settings', title: 'app.pageTitles.workspaceSettings', crumb: 'general', parent: 'workspace.settings' },
@@ -215,7 +216,6 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'project.pipelines',
   },
   { id: 'project.quickTrain', path: `${P}/experiments/new`, level: 'project', section: 'pipelines', title: 'app.pageTitles.newExperiment', crumb: 'quickTrain', parent: 'project.pipelines' },
-  // Project Runs list (`<Route>` lands with N2).
   { id: 'project.runs', path: `${P}/runs`, level: 'project', section: 'runs', title: 'app.pageTitles.runs', crumb: 'runs' },
   {
     id: 'project.experiment',
@@ -248,6 +248,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'account.apiKeys', path: '/account/api-keys', level: 'account', section: 'account', title: 'app.pageTitles.apiKeys', crumb: 'apiKeys', parent: 'account.profile' },
 
   // ── platform admin (superusers, user menu)
+  { id: 'admin.hub', path: '/admin', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
   { id: 'admin.users', path: '/admin/users', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
   { id: 'admin.audit', path: '/admin/audit', level: 'admin', section: 'admin', title: 'app.pageTitles.auditLog', crumb: 'auditLog' },
   { id: 'admin.queues', path: '/admin/queues', level: 'admin', section: 'admin', title: 'app.pageTitles.queues', crumb: 'queues' },

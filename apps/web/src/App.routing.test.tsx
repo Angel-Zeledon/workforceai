@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import axios, { AxiosError } from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '@/App';
 import { api } from '@/api/client';
@@ -72,11 +72,11 @@ vi.mock('@/pages/Workspaces', async () => {
     },
   };
 });
-vi.mock('@/pages/RunResults', async () => {
+vi.mock('@/pages/RunDetail', async () => {
   const { useLocation } = await import('react-router-dom');
   const { useEffect } = await import('react');
   return {
-    RunResults: () => {
+    RunDetail: () => {
       const loc = useLocation();
       useEffect(() => {
         mocks.runResultsEffect();
@@ -86,6 +86,24 @@ vi.mock('@/pages/RunResults', async () => {
     },
   };
 });
+
+vi.mock('@/pages/WorkspaceDetail', () => ({ WorkspaceDetail: () => <p>PAGE WorkspaceDetail</p> }));
+vi.mock('@/pages/ProjectRuns', () => ({ ProjectRuns: () => <p>PAGE ProjectRuns</p> }));
+vi.mock('@/pages/RegisteredModels', () => ({ RegisteredModels: () => <p>PAGE RegisteredModels</p> }));
+vi.mock('@/pages/Deployments', () => ({ Deployments: () => <p>PAGE Deployments</p> }));
+vi.mock('@/pages/AdminWorkspace', () => ({ AdminWorkspace: () => <p>PAGE AdminWorkspace</p> }));
+vi.mock('@/pages/WorkspaceMembers', () => ({ WorkspaceMembers: () => <p>PAGE WorkspaceMembers</p> }));
+vi.mock('@/pages/UsagePlan', () => ({ UsagePlan: () => <p>PAGE UsagePlan</p> }));
+vi.mock('@/pages/Connections', () => ({ Connections: () => <p>PAGE Connections</p> }));
+vi.mock('@/pages/Secrets', () => ({ Secrets: () => <p>PAGE Secrets</p> }));
+vi.mock('@/pages/LLMSettings', () => ({ LLMSettings: () => <p>PAGE LLMSettings</p> }));
+vi.mock('@/pages/AdminIntegrations', () => ({ AdminIntegrations: () => <p>PAGE AdminIntegrations</p> }));
+vi.mock('@/pages/Webhooks', () => ({ Webhooks: () => <p>PAGE Webhooks</p> }));
+vi.mock('@/pages/GitRepositories', () => ({ GitRepositories: () => <p>PAGE GitRepositories</p> }));
+vi.mock('@/pages/Schedules', () => ({ Schedules: () => <p>PAGE Schedules</p> }));
+vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <p>PAGE ExperimentTemplates</p> }));
+vi.mock('@/pages/AdminUsers', () => ({ AdminUsers: () => <p>PAGE AdminUsers</p> }));
+vi.mock('@/pages/AccountSettings', () => ({ AccountSettings: () => <p>PAGE AccountSettings</p> }));
 
 const pair = (a: string, r: string) => ({
   access_token: a,
@@ -98,12 +116,18 @@ const originalAdapter = api.defaults.adapter;
 
 type Entry = string | { pathname: string; state?: unknown };
 
+function LocationProbe() {
+  const l = useLocation();
+  return <output data-testid="loc">{`${l.pathname}${l.search}${l.hash}`}</output>;
+}
+
 function renderApp(entry: Entry | Entry[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const entries = Array.isArray(entry) ? entry : [entry];
   const utils = render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
+        <LocationProbe />
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -134,7 +158,7 @@ afterEach(() => {
 describe('signed-out users', () => {
   it('go to /login, never render the shell, and come back to the full URL after sign-in', async () => {
     mocks.login.mockResolvedValue(pair('A1', 'R1'));
-    renderApp('/runs/r1/results?tab=trials#best');
+    renderApp('/runs/r1?tab=trials#best');
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(mocks.protectedRenders).not.toHaveBeenCalled();
     expect(mocks.runResultsEffect).not.toHaveBeenCalled();
@@ -144,7 +168,7 @@ describe('signed-out users', () => {
     await user.type(screen.getByLabelText('Password'), 'secret-pass');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(
-      await screen.findByText('RUN RESULTS at /runs/r1/results?tab=trials#best'),
+      await screen.findByText('RUN RESULTS at /runs/r1?tab=trials#best'),
     ).toBeInTheDocument();
   });
 
@@ -153,12 +177,12 @@ describe('signed-out users', () => {
     useAuthStore.setState({ refreshToken: 'R1' });
     let resolve!: (v: unknown) => void;
     vi.spyOn(axios, 'post').mockReturnValue(new Promise((r) => (resolve = r)) as never);
-    renderApp('/runs/r1/results');
+    renderApp('/runs/r1');
     expect(await screen.findByText('Restoring session…')).toBeInTheDocument();
     expect(mocks.protectedRenders).not.toHaveBeenCalled();
     expect(mocks.runResultsEffect).not.toHaveBeenCalled();
     await act(async () => resolve({ data: pair('A2', 'R2') }));
-    expect(await screen.findByText('RUN RESULTS at /runs/r1/results')).toBeInTheDocument();
+    expect(await screen.findByText('RUN RESULTS at /runs/r1')).toBeInTheDocument();
   });
 
   it('wait for the setup status before anything renders', () => {
@@ -177,7 +201,7 @@ describe('first run', () => {
 
   it.each(['/', '/runs/r1', '/login', '/signup', '/no/such/page'])('%s goes to /setup', async (path) => {
     renderApp(path);
-    expect(await screen.findByRole('heading', { name: /welcome to pycaret/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /welcome to mlflow/i })).toBeInTheDocument();
   });
 
   it('legal pages stay readable', async () => {
@@ -201,8 +225,8 @@ describe('signed-in users on guest pages', () => {
 
   it('/login honours the return path', async () => {
     signedIn();
-    renderApp({ pathname: '/login', state: { from: '/runs/r9/results?x=1' } });
-    expect(await screen.findByText('RUN RESULTS at /runs/r9/results?x=1')).toBeInTheDocument();
+    renderApp({ pathname: '/login', state: { from: '/runs/r9?x=1' } });
+    expect(await screen.findByText('RUN RESULTS at /runs/r9?x=1')).toBeInTheDocument();
   });
 
   it('a stored session on /login is restored, then forwarded home', async () => {
@@ -248,8 +272,8 @@ describe('expired session', () => {
     serve401();
     vi.spyOn(axios, 'post').mockRejectedValue(http(401));
     mocks.login.mockResolvedValue(pair('A5', 'R5'));
-    renderApp('/runs/r1/results?tab=log');
-    expect(await screen.findByText('RUN RESULTS at /runs/r1/results?tab=log')).toBeInTheDocument();
+    renderApp('/runs/r1?tab=log');
+    expect(await screen.findByText('RUN RESULTS at /runs/r1?tab=log')).toBeInTheDocument();
 
     await act(async () => {
       await api.get('/probe').catch(() => undefined);
@@ -263,7 +287,7 @@ describe('expired session', () => {
     await user.type(screen.getByLabelText('Email'), 'a@b.co');
     await user.type(screen.getByLabelText('Password'), 'secret-pass');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('RUN RESULTS at /runs/r1/results?tab=log')).toBeInTheDocument();
+    expect(await screen.findByText('RUN RESULTS at /runs/r1?tab=log')).toBeInTheDocument();
     expect(screen.queryByText(/session expired/i)).toBeNull();
   });
 
@@ -271,12 +295,12 @@ describe('expired session', () => {
     signedIn();
     serve401();
     vi.spyOn(axios, 'post').mockRejectedValue(status ? http(status) : new Error('Network Error'));
-    renderApp('/runs/r1/results');
-    await screen.findByText('RUN RESULTS at /runs/r1/results');
+    renderApp('/runs/r1');
+    await screen.findByText('RUN RESULTS at /runs/r1');
     await act(async () => {
       await api.get('/probe').catch(() => undefined);
     });
-    expect(screen.getByText('RUN RESULTS at /runs/r1/results')).toBeInTheDocument();
+    expect(screen.getByText('RUN RESULTS at /runs/r1')).toBeInTheDocument();
     expect(useAuthStore.getState().refreshToken).toBe('R1');
     expect(localStorage.getItem(REFRESH_KEY)).toBe('R1');
   });
@@ -292,8 +316,8 @@ describe('sign-out', () => {
     localStorage.setItem('pycaret.cookieNotice.dismissed', '1');
     localStorage.setItem('unrelated.key', 'x');
     sessionStorage.setItem('draft', 'y');
-    const { qc } = renderApp('/runs/r1/results');
-    await screen.findByText('RUN RESULTS at /runs/r1/results');
+    const { qc } = renderApp('/runs/r1');
+    await screen.findByText('RUN RESULTS at /runs/r1');
     qc.setQueryData(['runs', 'r1'], { secret: true });
 
     await act(() => signOut());
@@ -323,8 +347,8 @@ describe('sign-out', () => {
 
   it('after an explicit sign-out, Back to a protected page does not loop', async () => {
     signedIn();
-    renderApp('/runs/r1/results');
-    await screen.findByText('RUN RESULTS at /runs/r1/results');
+    renderApp('/runs/r1');
+    await screen.findByText('RUN RESULTS at /runs/r1');
     await act(() => signOut());
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     // A second render pass stays put on /login (no redirect ping-pong).
@@ -336,8 +360,8 @@ describe('sign-out', () => {
 describe('cross-tab sign-out', () => {
   it('another tab removing the token signs this tab out and explains why', async () => {
     signedIn();
-    const { qc } = renderApp('/runs/r1/results?tab=a');
-    await screen.findByText('RUN RESULTS at /runs/r1/results?tab=a');
+    const { qc } = renderApp('/runs/r1?tab=a');
+    await screen.findByText('RUN RESULTS at /runs/r1?tab=a');
     qc.setQueryData(['runs', 'r1'], { secret: true });
 
     act(() => {
@@ -404,7 +428,7 @@ describe('unknown routes and crashes', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mocks.crash = true;
     signedIn();
-    renderApp('/runs/r1/results');
+    renderApp('/runs/r1');
     expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
     expect(screen.getByText('kaboom')).toBeInTheDocument();
@@ -420,8 +444,69 @@ describe('document title', () => {
 
   it('follows navigation', async () => {
     signedIn();
-    renderApp('/runs/r1/results');
+    renderApp('/runs/r1');
     await screen.findByText(/RUN RESULTS/);
-    expect(document.title).toBe(`Run results · ${APP_NAME}`);
+    expect(document.title).toBe(`Run · ${APP_NAME}`);
+  });
+});
+
+describe('navigation redesign routes', () => {
+  const cases: Array<[string, string, string]> = [
+    ['/workspaces/w1/home', '/workspaces/w1', 'PAGE WorkspaceDetail'],
+    ['/runs/r1/results', '/runs/r1?tab=leaderboard', 'RUN RESULTS'],
+    ['/runs/r1/results?x=1#h', '/runs/r1?x=1&tab=leaderboard#h', 'RUN RESULTS'],
+    ['/workspaces/w1/approvals', '/workspaces/w1/models?tab=approvals', 'PAGE RegisteredModels'],
+    ['/workspaces/w1/lineage', '/workspaces/w1/models?tab=lineage', 'PAGE RegisteredModels'],
+    ['/workspaces/w1/monitoring', '/workspaces/w1/deployments?tab=health', 'PAGE Deployments'],
+    ['/workspaces/w1/drift', '/workspaces/w1/deployments?tab=health', 'PAGE Deployments'],
+    ['/workspaces/w1/admin', '/workspaces/w1/settings', 'PAGE AdminWorkspace'],
+    ['/workspaces/w1/members', '/workspaces/w1/settings/members', 'PAGE WorkspaceMembers'],
+    ['/workspaces/w1/billing', '/workspaces/w1/settings/usage', 'PAGE UsagePlan'],
+    ['/workspaces/w1/connections', '/workspaces/w1/settings/connections', 'PAGE Connections'],
+    ['/workspaces/w1/secrets', '/workspaces/w1/settings/connections', 'PAGE Secrets'],
+    ['/workspaces/w1/llm', '/workspaces/w1/settings/integrations', 'PAGE LLMSettings'],
+    ['/workspaces/w1/admin/integrations', '/workspaces/w1/settings/integrations', 'PAGE AdminIntegrations'],
+    ['/workspaces/w1/webhooks', '/workspaces/w1/settings/integrations', 'PAGE Webhooks'],
+    ['/workspaces/w1/git', '/workspaces/w1/settings/integrations', 'PAGE GitRepositories'],
+    ['/workspaces/w1/schedules', '/workspaces/w1/settings/automation', 'PAGE Schedules'],
+    ['/workspaces/w1/templates', '/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
+    ['/admin', '/admin/users', 'PAGE AdminUsers'],
+    ['/account/profile', '/account', 'PAGE AccountSettings'],
+  ];
+
+  it.each(cases)('%s redirects to %s', async (from, to, marker) => {
+    signedIn();
+    renderApp(from);
+    expect(await screen.findByText(new RegExp(marker))).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent(to);
+  });
+
+  it.each([
+    ['/workspaces', 'HOME PAGE'],
+    ['/workspaces/w1/projects/p1/runs', 'PAGE ProjectRuns'],
+    ['/workspaces/w1/settings', 'PAGE AdminWorkspace'],
+    ['/workspaces/w1/settings/general', 'PAGE AdminWorkspace'],
+    ['/workspaces/w1/settings/members', 'PAGE WorkspaceMembers'],
+    ['/workspaces/w1/settings/usage', 'PAGE UsagePlan'],
+    ['/workspaces/w1/settings/connections', 'PAGE Secrets'],
+    ['/workspaces/w1/settings/integrations', 'PAGE Webhooks'],
+    ['/workspaces/w1/settings/automation', 'PAGE Schedules'],
+    ['/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
+    ['/workspaces/w1', 'PAGE WorkspaceDetail'],
+  ])('%s renders without redirecting', async (path, marker) => {
+    signedIn();
+    renderApp(path);
+    if (marker === 'PAGE ProjectRuns') {
+      await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(path));
+    } else {
+      expect(await screen.findByText(marker)).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('loc')).toHaveTextContent(path);
+  });
+
+  it('an unknown settings tab is a 404', async () => {
+    signedIn();
+    renderApp('/workspaces/w1/settings/nope');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 });
