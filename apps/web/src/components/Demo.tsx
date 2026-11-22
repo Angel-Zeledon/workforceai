@@ -16,26 +16,10 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Clock, Mail, PlayCircle, Sparkles } from 'lucide-react';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import type { DemoSession, User } from '@/api/types';
+import type { User } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
 import { SALES_MAILTO } from '@/config';
-
-/** `detail.code` of the 409 a network gets once it has used its demo. */
-export const DEMO_ALREADY_USED_CODE = 'demo_already_used';
-
-function errorDetail(err: unknown): { code?: string; message?: string } | null {
-  const detail = (err as { response?: { data?: { detail?: unknown } } } | null)?.response?.data
-    ?.detail;
-  return detail && typeof detail === 'object' ? (detail as { code?: string; message?: string }) : null;
-}
-
-/** Where a new demo lands: its seeded pipeline, else the project, else the workspace. */
-export function demoLandingPath(s: DemoSession): string {
-  const { workspace_id: ws, project_id: project, pipeline_spec_id: spec } = s.demo;
-  if (project && spec) return `/workspaces/${ws}/projects/${project}/pipeline-studio/${spec}`;
-  if (project) return `/workspaces/${ws}/projects/${project}`;
-  return `/workspaces/${ws}`;
-}
+import { DEMO_ALREADY_USED_CODE, demoLandingPath, errorDetail } from '@/components/Demo.helpers';
 
 /** Parse a server timestamp; a value without a zone is UTC. */
 function parseUtc(iso: string): number {

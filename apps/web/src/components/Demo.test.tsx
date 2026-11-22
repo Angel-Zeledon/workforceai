@@ -5,7 +5,8 @@ import axios from 'axios';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Login } from '@/pages/Login';
-import { DemoBanner, demoLandingPath } from '@/components/Demo';
+import { DemoBanner } from '@/components/Demo';
+import { demoLandingPath } from '@/components/Demo.helpers';
 import { REFRESH_KEY, useAuthStore } from '@/state/auth';
 import type { DemoSession, User } from '@/api/types';
 
