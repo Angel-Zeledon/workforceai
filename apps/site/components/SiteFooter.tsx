@@ -15,8 +15,8 @@ export function SiteFooter() {
   const links = [
     { href: `${localePrefix(locale)}/docs/`, label: d.docs },
     { href: `${LEARN_URL}${localePrefix(locale)}/`, label: d.learn },
-    { href: '/#pricing', label: d.pricing },
-    { href: '/#contact', label: d.contact },
+    { href: `${localePrefix(locale)}/#pricing`, label: d.pricing },
+    { href: `${localePrefix(locale)}/#contact`, label: d.contact },
     { href: SALES_URL, label: SALES_EMAIL },
     { href: LOGIN_URL, label: d.signIn },
     { href: `${APP_URL}/legal/terms`, label: d.terms },
