@@ -13,10 +13,12 @@
  *
  * Sticky summary card at the bottom shows a live preview of what will
  * happen + the primary "Create & run" action that submits both
- * experimentsApi.create AND runsApi.submit, then routes to /runs/:id.
+ * experimentsApi.create AND runsApi.submit, then routes to /runs/:id. The
+ * created experiment is remembered, so a failed submit (plan limit, 5xx)
+ * retries only the run instead of creating a second experiment.
  */
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -31,6 +33,9 @@ import {
 import { Sparkles } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Button } from '@/components/ui/Button';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
+import { i18n } from '@/i18n';
 import { ColumnPickerModal } from '@/components/ColumnPickerModal';
 import type { DataSource, TaskType } from '@/api/types';
 import { ExperimentConfigForm } from '@/components/ExperimentConfigForm';
@@ -114,19 +119,19 @@ function getCfg(d: DataSource): DataSourceConfig {
   return (d.config ?? {}) as DataSourceConfig;
 }
 
-/** Catalogue key explaining why the launch button is still disabled. */
-function canSubmitReason(
-  name: string,
-  needsTarget: boolean,
-  target: string,
-  dataSourceId: string,
-  schema: unknown,
-) {
-  if (!name.trim()) return 'newExperiment.launch.needName' as const;
-  if (!dataSourceId) return 'newExperiment.launch.needSource' as const;
-  if (needsTarget && !target.trim()) return 'newExperiment.launch.needTarget' as const;
-  if (!schema) return 'newExperiment.launch.loadingSchema' as const;
-  return 'newExperiment.launch.ready' as const;
+/** What is still missing before the launch button works (catalogue keys). */
+function missingFields(name: string, needsTarget: boolean, target: string, dataSourceId: string) {
+  const out: Array<'needName' | 'needSource' | 'needTarget'> = [];
+  if (!name.trim()) out.push('needName');
+  if (!dataSourceId) out.push('needSource');
+  if (needsTarget && !target.trim()) out.push('needTarget');
+  return out;
+}
+
+/** The server's reason as a sentence in the UI language when it sent a code we know. */
+function suggestionReason(sug: { reason: string; reason_code?: string | null }): string {
+  const key = `experiments:newExperiment.suggestion.reason.${sug.reason_code}`;
+  return sug.reason_code && i18n.exists(key) ? (i18n.t(key as 'experiments:newExperiment.suggestion.noTask') as string) : sug.reason;
 }
 
 function isKnownTask(task: string | null | undefined): task is TaskType {
@@ -144,6 +149,7 @@ export function NewExperiment() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { t } = useTranslation('experiments');
+  const { canEdit, loading: roleLoading } = useProjectAccess(projectId);
 
   const dataSources = useQuery({
     queryKey: ['data-sources', wsId],
@@ -155,6 +161,8 @@ export function NewExperiment() {
     () => (dataSources.data ?? []).filter((d) => d.kind === 'csv_upload'),
     [dataSources.data],
   );
+  // Training only reads CSV uploads (runs/dispatch.py); say so when others exist.
+  const hiddenSources = (dataSources.data?.length ?? 0) - csvs.length;
 
   // ── State
   const [name, setName] = useState('');
@@ -244,16 +252,31 @@ export function NewExperiment() {
     return applyDefaults(schema.data, params);
   }, [schema.data, params]);
 
-  // ── Submit: create experiment + start a run, in one go.
+  // ── Submit: create experiment + start a run, in one go. If the run is
+  // refused (plan limit, 5xx) the experiment already exists; keep it so the
+  // retry submits only the run instead of creating a duplicate.
+  const created = useRef<{ id: string; signature: string } | null>(null);
   const submit = useMutation({
     mutationFn: async () => {
       if (!schema.data) throw new Error(t('newExperiment.launch.schemaNotLoaded'));
-      const exp = await experimentsApi.create(projectId, {
+      const body = {
         name: name.trim(),
         task,
         target: needsTarget ? target.trim() || null : null,
         setup_params: stripDefaults(schema.data, seededParams),
-      });
+      };
+      const signature = JSON.stringify(body);
+      if (created.current && created.current.signature !== signature) {
+        // The form changed after the failed attempt: drop the leftover one.
+        const stale = created.current.id;
+        created.current = null;
+        await experimentsApi.remove(projectId, stale).catch(() => undefined);
+      }
+      if (!created.current) {
+        const made = await experimentsApi.create(projectId, body);
+        created.current = { id: made.id, signature };
+      }
+      const exp = created.current;
       // Running an experiment always means compare_models — the old "Run plan"
       // toggle (compare / setup / create / search) was redundant noise per
       // maintainer feedback (2026-05-15).
@@ -261,11 +284,12 @@ export function NewExperiment() {
         plan: 'compare',
         plan_params: undefined,
         data_source_id: dataSourceId || null,
-        target: needsTarget ? target.trim() || null : null,
+        target: body.target,
       });
       return { exp, run };
     },
     onSuccess: ({ run }) => {
+      created.current = null;
       qc.invalidateQueries({ queryKey: ['experiments', projectId] });
       nav(`/runs/${run.id}`, { replace: true });
     },
@@ -276,7 +300,9 @@ export function NewExperiment() {
     (!needsTarget || target.trim().length > 0) &&
     dataSourceId !== '' &&
     schema.data &&
+    canEdit &&
     !submit.isPending;
+  const missing = missingFields(name, needsTarget, target, dataSourceId);
 
   return (
     <div className="space-y-8">
@@ -382,7 +408,7 @@ export function NewExperiment() {
                 ) : (
                   <>{t('newExperiment.suggestion.noTask')} </>
                 )}
-                {suggestion.reason}
+                {suggestionReason(suggestion)}
               </p>
             )}
           </div>
@@ -417,6 +443,12 @@ export function NewExperiment() {
               {t('newExperiment.data.uploadCta')}
             </Link>
           </div>
+        )}
+
+        {hiddenSources > 0 && (
+          <p data-testid="hidden-sources" className="hint mb-3">
+            {t('newExperiment.data.hiddenSources', { count: hiddenSources })}
+          </p>
         )}
 
         {csvs.length > 0 && (
@@ -505,7 +537,12 @@ export function NewExperiment() {
         {schema.isLoading && (
           <p className="text-sm text-ink-500 dark:text-ink-400">{t('newExperiment.config.loading')}</p>
         )}
-        {schema.error && <p className="error">{errorMessage(schema.error)}</p>}
+        {schema.error && (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="error">{errorMessage(schema.error)}</p>
+            <Button onClick={() => void schema.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
+          </div>
+        )}
         {schema.data && (
           <ExperimentConfigForm
             schema={schema.data}
@@ -526,17 +563,17 @@ export function NewExperiment() {
               {t('newExperiment.launch.title')}
             </h2>
             <p className="mt-1 text-sm text-ink-300 dark:text-ink-600">
-              {!canSubmit
+              {!roleLoading && !canEdit
+                ? t('newExperiment.launch.viewerOnly')
+                : missing.length > 0
+                  ? t('newExperiment.launch.missing', {
+                      items: missing.map((k) => t(`newExperiment.launch.${k}Item`)).join(', '),
+                    })
+                  : !schema.data
+                    ? t('newExperiment.launch.loadingSchema')
+                    : null}
+              {canSubmit
                 ? t(
-                    canSubmitReason(
-                      name,
-                      needsTarget,
-                      target,
-                      dataSourceId,
-                      schema.data,
-                    ),
-                  )
-                : t(
                     needsTarget
                       ? selectedDS
                         ? 'newExperiment.launch.summaryTargetSource'
@@ -550,7 +587,8 @@ export function NewExperiment() {
                       target,
                       dataset: selectedDS?.name ?? '',
                     },
-                  )}
+                  )
+                : null}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">

@@ -2035,6 +2035,8 @@ export interface DatasetSuggestedTask {
   task: TaskType | null;
   target: string | null;
   reason: string;
+  /** Stable code for `reason` (`newExperiment.suggestion.reason.<code>` in the catalogue); absent on older servers. */
+  reason_code?: string | null;
 }
 
 // ──────────────────────────────────────────────────────────── plots

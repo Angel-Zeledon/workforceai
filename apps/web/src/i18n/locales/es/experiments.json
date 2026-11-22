@@ -276,7 +276,9 @@
       "cols_one": "{{count}} col.",
       "cols_other": "{{count}} cols.",
       "exploreTitle": "Abrir el panel de EDA",
-      "explore": "Explorar →"
+      "explore": "Explorar →",
+      "hiddenSources_one": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuente oculta).",
+      "hiddenSources_other": "Por ahora solo se pueden entrenar fuentes CSV ({{count}} fuentes ocultas)."
     },
     "config": {
       "title": "Configuración",
@@ -296,7 +298,12 @@
       "summaryTargetSource": "Se creará \"{{name}}\", un experimento de {{task}} que predice {{target}}, y luego se compararán modelos con {{dataset}}.",
       "submit": "Crear y ejecutar experimento",
       "submitting": "Creando…",
-      "schemaNotLoaded": "El esquema de setup aún no se ha cargado."
+      "schemaNotLoaded": "El esquema de setup aún no se ha cargado.",
+      "missing": "Falta: {{items}}.",
+      "needNameItem": "un nombre",
+      "needSourceItem": "una fuente de datos",
+      "needTargetItem": "la columna objetivo",
+      "viewerOnly": "Tu rol en este proyecto es de solo lectura, así que no puedes crear experimentos."
     }
   },
   "experimentDetail": {
