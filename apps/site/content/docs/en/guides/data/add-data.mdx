@@ -1,6 +1,6 @@
 ---
 title: "Add data"
-description: "Upload a CSV, Excel or Parquet file, or add a sample dataset to your workspace."
+description: "Upload a CSV, Excel, Parquet or JSON file, or add a sample dataset to your workspace."
 status: complete
 updated: "2026-11-22"
 lessons:
@@ -34,6 +34,10 @@ Drag a file onto the drop zone, or select **Choose file** and pick one from your
 
 mlflow checks the file type and size in your browser before it uploads anything. If the type is not supported or the file is too large, you see a message under the drop zone and nothing is sent.
 
+### Pick a sheet (Excel only)
+
+When you choose an `.xlsx` workbook, mlflow reads its sheets and shows a **Sheet** list with the number of rows and columns of each one. The first sheet that has data is selected. Pick another one if you need it. To use two sheets, upload the workbook twice and choose a different sheet each time.
+
 ### Name the data source
 
 The **Name** field is filled with the file name. Change it to something you will recognise later, for example `customers-2026-q3`.
@@ -53,9 +57,11 @@ After the upload, select **Explore** on the data source to read its profile. See
 | Format | Extensions | Notes |
 |---|---|---|
 | CSV | `.csv` | The first row holds the column names. |
-| Excel | `.xlsx`, `.xls` | mlflow reads the first sheet of the workbook. The names of all sheets are stored with the data source. |
+| Excel | `.xlsx` | You choose one sheet. The first row is the header, formulas are read as their last saved values and dates are parsed. Legacy `.xls` files are not supported: open the file in Excel and save it as `.xlsx`. |
 | Parquet | `.parquet` | Column types are kept as stored in the file. |
+| JSON | `.json`, `.jsonl` | A list of records (objects), or JSON Lines with one record per line. Nested objects become columns such as `address.city`. |
 
+Whatever the format, mlflow converts the data to a table when you upload it. Excel, Parquet and JSON data sources therefore behave exactly like a CSV one: you can explore them, see their versions, and use them in the quick wizard, in Pipeline Studio, in training, in batch predictions and as a drift reference. The original format is only recorded as information on the data source.
 Limits to keep in mind:
 
 - **File size.** The server accepts files up to 64 MB.
@@ -66,10 +72,6 @@ Limits to keep in mind:
 <Note title="Larger data">
 If your data is larger than 64 MB, keep it in a database and [connect it](/docs/guides/data/connections/) instead of uploading a file.
 </Note>
-
-<Warning title="Pipeline Studio lists only CSV data sources today">
-The **New pipeline** dialog in Pipeline Studio shows only data sources that came from CSV files. Excel and Parquet uploads are accepted and you can explore them, but they do not appear in that list yet. To build a pipeline from an Excel or Parquet file, save the data as CSV and upload the CSV.
-</Warning>
 
 ## Add a sample dataset
 
@@ -112,12 +114,15 @@ Put the date or the source in the name. Runs keep a link to the data source they
 
 | Message | Cause | What to do |
 |---|---|---|
-| `"file.txt" is not supported. Use .csv, .xlsx, .xls, .parquet.` | The extension is not supported | Export the data as CSV, Excel or Parquet |
+| `"file.txt" is not supported. Use .csv, .xlsx, .xls, .parquet, .json, .jsonl.` | The extension is not supported | Export the data as CSV, Excel, Parquet or JSON |
 | `"file.csv" is 80.0 MB; the server accepts files up to 64 MB.` | The file is over the size limit | Remove columns or rows you do not need, or connect a database |
 | `could not parse CSV: ...` | The file is not valid CSV, or it uses an unusual text encoding | Save the file again as CSV (UTF-8) from a spreadsheet tool and retry |
-| `could not parse Excel file: it is not an .xlsx or .xls workbook` | The content is not an Excel workbook, even if the name ends in `.xlsx` | Open and save the workbook again in Excel |
+| This workbook is password-protected | The Excel file is encrypted | Remove the password in Excel and upload again |
+| Legacy .xls files are not supported | The file is an old `.xls` workbook | Open it in Excel, save it as `.xlsx` and upload again |
+| We could not read this Excel file | The file is damaged, or the content is not an Excel workbook even if the name ends in `.xlsx` | Open and save the workbook again in Excel |
+| This workbook has no data | The chosen sheet has no header row or no data rows | Pick a sheet that has data |
+| We could not read this JSON file | The file is not a list of records or JSON Lines | Export the data as a list of objects |
 | `data source '...' already exists` | The name is already used in this workspace | Choose another name |
-| A message that Excel or Parquet support is not installed | The server was installed without that reader | Ask an administrator to install it. See [Install mlflow](/docs/self-hosting/install/) |
 | A plan limit notice | The workspace reached its plan limit for data sources, dataset size or storage | Delete data you no longer need, or ask a workspace owner about the plan |
 | `your workspace role is read-only` | You are a Viewer | Ask a workspace admin for a role that can write |
 

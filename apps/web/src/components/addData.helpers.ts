@@ -2,9 +2,9 @@ import type { TFunction } from 'i18next';
 import { errorMessage } from '@/api/client';
 import { formatFixed, formatInteger } from '@/i18n/format';
 
-export type UploadFormat = 'csv' | 'excel' | 'parquet';
+export type UploadFormat = 'csv' | 'excel' | 'parquet' | 'json';
 
-export const ACCEPTED_EXTENSIONS = ['.csv', '.xlsx', '.xls', '.parquet'];
+export const ACCEPTED_EXTENSIONS = ['.csv', '.xlsx', '.xls', '.parquet', '.json', '.jsonl'];
 
 /** Pick the upload format from a file name, or null when unsupported. */
 export function formatForFile(fileName: string): UploadFormat | null {
@@ -12,6 +12,7 @@ export function formatForFile(fileName: string): UploadFormat | null {
   if (lower.endsWith('.csv')) return 'csv';
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'excel';
   if (lower.endsWith('.parquet')) return 'parquet';
+  if (lower.endsWith('.json') || lower.endsWith('.jsonl')) return 'json';
   return null;
 }
 

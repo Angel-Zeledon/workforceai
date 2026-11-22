@@ -36,6 +36,7 @@ const ROUTES = {
   csv: dataSourcesApi.uploadCsv,
   excel: dataSourcesApi.uploadExcel,
   parquet: dataSourcesApi.uploadParquet,
+  json: dataSourcesApi.uploadJson,
 } as const;
 
 // -------------------------------------------------------------------- dialog
@@ -109,11 +110,13 @@ function UploadPanel({
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  const [sheet, setSheet] = useState('');
 
   const format = file ? formatForFile(file.name) : null;
 
   const choose = (f: File | null) => {
     setProgress(0);
+    setSheet('');
     if (!f) {
       setFile(null);
       return;
@@ -134,9 +137,30 @@ function UploadPanel({
     setName((prev) => prev || f.name);
   };
 
+  // A workbook can hold several sheets: list them so the user picks one.
+  const inspection = useQuery({
+    queryKey: ['excel-sheets', workspaceId, file?.name, file?.size, file?.lastModified],
+    queryFn: () => dataSourcesApi.inspectExcel(workspaceId, file as File),
+    enabled: !!file && format === 'excel',
+    retry: false,
+    staleTime: Infinity,
+  });
+  const sheets = inspection.data?.sheets ?? [];
+  const chosenSheet = sheet || inspection.data?.default_sheet || '';
+
   const upload = useMutation({
     mutationFn: () => {
       if (!file || !format) throw new Error(t('addData.pickFileFirst'));
+      if (format === 'excel') {
+        return dataSourcesApi.uploadExcel(
+          workspaceId,
+          file,
+          name.trim() || file.name,
+          undefined,
+          setProgress,
+          chosenSheet || undefined,
+        );
+      }
       return ROUTES[format](workspaceId, file, name.trim() || file.name, undefined, setProgress);
     },
     onSuccess: () => {
@@ -202,10 +226,32 @@ function UploadPanel({
         </Button>
       </div>
       {fileError && <p className="error">{fileError}</p>}
-      {format === 'excel' && (
-        <p className="text-xs text-ink-500">
-          {t('addData.excelFirstSheet')}
-        </p>
+      {format === 'excel' && inspection.isPending && (
+        <p className="text-xs text-ink-500">{t('addData.readingSheets')}</p>
+      )}
+      {format === 'excel' && inspection.error && (
+        <p className="error">{uploadErrorMessage(inspection.error, format, t)}</p>
+      )}
+      {format === 'excel' && sheets.length > 0 && (
+        <div>
+          <label className="field" htmlFor="add-data-sheet">
+            {t('addData.sheetLabel')}
+          </label>
+          <Select
+            id="add-data-sheet"
+            value={chosenSheet}
+            onChange={setSheet}
+            options={sheets.map((s) => ({
+              value: s.name,
+              label: t('addData.sheetOption', {
+                name: s.name,
+                rows: formatInteger(s.rows),
+                columns: formatInteger(s.columns),
+              }),
+            }))}
+          />
+          <p className="mt-1 text-xs text-ink-500">{t('addData.sheetHint')}</p>
+        </div>
       )}
 
       <div>
@@ -252,7 +298,7 @@ function UploadPanel({
         <Button variant="ghost" onClick={onCancel}>
           {t('actions.cancel', { ns: 'common' })}
         </Button>
-        <Button type="submit" variant="primary" disabled={!file || upload.isPending}>
+        <Button type="submit" variant="primary" disabled={!file || upload.isPending || (format === 'excel' && !!inspection.error)}>
           {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
         </Button>
       </div>

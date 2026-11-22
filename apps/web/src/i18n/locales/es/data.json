@@ -43,11 +43,10 @@
     "parquetMissing": "Este servidor no tiene instalado el soporte para Parquet. Pídele a un administrador que instale el extra parquet (pycaret-server[parquet]).",
     "pickFileFirst": "Primero elige un archivo.",
     "dropHint": "Arrastra un archivo aquí o elige uno de tu equipo.",
-    "formatsHint": "CSV, Excel (.xlsx, .xls) o Parquet.",
+    "formatsHint": "CSV, Excel (.xlsx), Parquet o JSON. Todo se guarda como tabla, así que todas las funciones se comportan igual.",
     "fileAria": "Archivo de datos",
     "chooseFile": "Elegir archivo",
     "chooseOther": "Elegir otro archivo",
-    "excelFirstSheet": "De los libros de Excel se lee la primera hoja.",
     "namePlaceholder": "mis-datos",
     "progressAria": "Progreso de la subida",
     "uploadingPercent": "Subiendo {{percent}}",
@@ -79,7 +78,11 @@
     "add": "Agregar fuente de datos",
     "adding": "Agregando…",
     "previewCount": "se muestran las primeras {{shown}}",
-    "previewCountTotal": "{{total}} filas en total · se muestran las primeras {{shown}}"
+    "previewCountTotal": "{{total}} filas en total · se muestran las primeras {{shown}}",
+    "readingSheets": "Leyendo las hojas del libro…",
+    "sheetLabel": "Hoja",
+    "sheetOption": "{{name}} ({{rows}} filas, {{columns}} columnas)",
+    "sheetHint": "La primera fila se usa como encabezado. Las fórmulas se leen con su último valor guardado."
   },
   "sources": {
     "title": "Fuentes de datos",
