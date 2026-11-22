@@ -1,0 +1,152 @@
+---
+sourceHash: "c128aba1905b"
+title: "Catálogo de algoritmos"
+description: "Cada algoritmo por tarea, con su identificador, familia y cuándo tiende a funcionar bien."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "algorithms/linear-regression"
+  - "algorithms/decision-trees"
+  - "algorithms/random-forests"
+  - "algorithms/gradient-boosting"
+---
+
+## Cómo leer el catálogo
+
+El bloque **Selección de modelos** de Pipeline Studio lista los algoritmos de la tarea del pipeline. La lista está agrupada por **familia** y tiene un cuadro de búsqueda; marca un algoritmo para añadirlo. Cada algoritmo seleccionado obtiene una tarjeta con modo **Automático** o **Manual** (consulta [Hiperparámetros y ajuste](/docs/modeling/hyperparameters/)).
+
+En las tablas siguientes, **Id** es el identificador corto que se usa en la API y el SDK, y **Nombre** es la etiqueta que ves en la aplicación. El consejo de la última columna es una orientación general sobre cómo se comporta cada tipo de algoritmo, no una promesa: prueba varios algoritmos y deja que el ranking decida.
+
+El catálogo lista los algoritmos que este servidor puede entrenar. Un algoritmo cuya librería opcional falta no se ofrece. Los envoltorios especiales (bagging, stacking, voting y calibración) no están en la lista; crea mezclas y apilados desde la página de la ejecución (consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/)).
+
+Familias que usa la aplicación: **Árboles y ensambles**, **Modelos lineales**, **Vecinos**, **Máquinas de vectores de soporte**, **Naive Bayes**, **Redes neuronales**, **Clustering**, **Detección de anomalías**, **Pronóstico** y **Otros**.
+
+## Clasificación
+
+| Id | Nombre | Familia | Tiende a funcionar bien cuando |
+|---|---|---|---|
+| `lr` | Logistic Regression | Modelos lineales | Quieres una línea base rápida y legible, con probabilidades. |
+| `ridge` | Ridge Classifier | Modelos lineales | Hay muchas columnas correlacionadas. |
+| `lda` | Linear Discriminant Analysis | Modelos lineales | Las clases tienen forma aproximada de campana y dispersión similar. |
+| `qda` | Quadratic Discriminant Analysis | Modelos lineales | Las clases difieren en dispersión; necesita suficientes filas por clase. |
+| `svm` | SVM - Linear Kernel | Modelos lineales | Muchas columnas y una frontera aproximadamente lineal. |
+| `rbfsvm` | SVM - Radial Kernel | Máquinas de vectores de soporte | Conjuntos pequeños con fronteras curvas; escala las columnas. |
+| `knn` | K Neighbors Classifier | Vecinos | Conjuntos pequeños; escala las columnas. |
+| `nb` | Naive Bayes | Naive Bayes | Línea base muy rápida; muchas columnas, pocas filas. |
+| `dt` | Decision Tree Classifier | Árboles y ensambles | Necesitas reglas que puedas leer; tiende a sobreajustar por sí solo. |
+| `rf` | Random Forest Classifier | Árboles y ensambles | Un valor predeterminado sólido para datos tabulares. |
+| `et` | Extra Trees Classifier | Árboles y ensambles | Similar a un bosque aleatorio, a menudo más rápido. |
+| `ada` | Ada Boost Classifier | Árboles y ensambles | Árboles pequeños potenciados uno tras otro. |
+| `gbc` | Gradient Boosting Classifier | Árboles y ensambles | Precisión en datos tabulares, con algo de ajuste. |
+| `mlp` | MLP Classifier | Redes neuronales | Conjuntos más grandes con interacciones complejas; escala las columnas. |
+| `gpc` | Gaussian Process Classifier | Otros | Conjuntos pequeños donde importa la incertidumbre; lento con los grandes. |
+| `dummy` | Dummy Classifier | Otros | Una referencia: predice sin aprender. |
+
+## Regresión
+
+| Id | Nombre | Familia | Tiende a funcionar bien cuando |
+|---|---|---|---|
+| `lr` | Linear Regression | Modelos lineales | Una línea base rápida y legible. |
+| `lasso` | Lasso Regression | Modelos lineales | Muchas columnas, de las cuales pocas son útiles. |
+| `ridge` | Ridge Regression | Modelos lineales | Hay muchas columnas correlacionadas. |
+| `en` | Elastic Net | Modelos lineales | Una mezcla del comportamiento de lasso y ridge. |
+| `lar` | Least Angle Regression | Modelos lineales | Muchas columnas, pocas filas. |
+| `llar` | Lasso Least Angle Regression | Modelos lineales | Igual, con contracción tipo lasso. |
+| `omp` | Orthogonal Matching Pursuit | Modelos lineales | Un modelo disperso con pocas columnas activas. |
+| `br` | Bayesian Ridge | Modelos lineales | Conjuntos pequeños y ruidosos. |
+| `ard` | Automatic Relevance Determination | Modelos lineales | Soluciones dispersas con una visión probabilística. |
+| `par` | Passive Aggressive Regressor | Modelos lineales | Conjuntos muy grandes, de estilo streaming. |
+| `ransac` | Random Sample Consensus | Modelos lineales | Datos con muchos valores atípicos. |
+| `tr` | TheilSen Regressor | Modelos lineales | Valores atípicos en conjuntos pequeños y medianos. |
+| `huber` | Huber Regressor | Modelos lineales | Pocos valores atípicos grandes. |
+| `kr` | Kernel Ridge | Otros | Relaciones no lineales suaves en conjuntos más pequeños. |
+| `svm` | Support Vector Regression | Máquinas de vectores de soporte | Conjuntos pequeños; escala las columnas. |
+| `knn` | K Neighbors Regressor | Vecinos | Conjuntos pequeños; escala las columnas. |
+| `dt` | Decision Tree Regressor | Árboles y ensambles | Reglas legibles; tiende a sobreajustar por sí solo. |
+| `rf` | Random Forest Regressor | Árboles y ensambles | Un valor predeterminado sólido para datos tabulares. |
+| `et` | Extra Trees Regressor | Árboles y ensambles | Como un bosque aleatorio, a menudo más rápido. |
+| `ada` | AdaBoost Regressor | Árboles y ensambles | Árboles pequeños potenciados uno tras otro. |
+| `gbr` | Gradient Boosting Regressor | Árboles y ensambles | Precisión en datos tabulares, con algo de ajuste. |
+| `mlp` | MLP Regressor | Redes neuronales | Conjuntos más grandes; escala las columnas. |
+| `dummy` | Dummy Regressor | Otros | Una referencia: predice el promedio. |
+
+## Clustering
+
+| Id | Nombre | Tiende a funcionar bien cuando |
+|---|---|---|
+| `kmeans` | K-Means Clustering | Grupos redondeados de tamaño similar; sabes cuántos son. |
+| `hclust` | Agglomerative Clustering | Quieres una jerarquía de grupos. |
+| `birch` | Birch Clustering | Conjuntos grandes. |
+| `sc` | Spectral Clustering | Grupos con formas curvas en conjuntos pequeños. |
+| `ap` | Affinity Propagation | No sabes cuántos grupos hay; conjuntos pequeños. |
+| `meanshift` | Mean Shift Clustering | Los grupos son regiones densas; el número se calcula por ti. |
+| `dbscan` | Density-Based Spatial Clustering | Formas extrañas y puntos de ruido. |
+| `optics` | OPTICS Clustering | Como DBSCAN, con grupos de densidad distinta. |
+| `kmodes` | K-Modes Clustering | Columnas categóricas. Necesita una librería opcional. |
+
+Los algoritmos que reciben un número de clusters usan 4 por defecto.
+
+## Detección de anomalías
+
+| Id | Nombre | Tiende a funcionar bien cuando |
+|---|---|---|
+| `iforest` | Isolation Forest | Una primera opción rápida con muchas columnas. |
+| `lof` | Local Outlier Factor | Las anomalías son inusuales frente a sus vecinos. |
+| `knn` | K-Nearest Neighbors Detector | Una puntuación simple basada en distancias. |
+| `svm` | One-class SVM detector | Conjuntos más pequeños con una región normal clara. |
+| `histogram` | Histogram-based Outlier Detection | Muy rápido; cada columna se trata por separado. |
+| `pca` | Principal Component Analysis | Las anomalías rompen las correlaciones habituales. |
+| `mcd` | Minimum Covariance Determinant | Datos con forma aproximada de campana. |
+| `abod` | Angle-base Outlier Detection | Muchas columnas. |
+| `cof` | Connectivity-Based Local Outlier | Las anomalías están cerca de cadenas de puntos. |
+| `cluster` | Clustering-Based Local Outlier | Datos con grupos claros. |
+| `sod` | Subspace Outlier Detection | Las anomalías solo se ven en algunas columnas. |
+| `sos` | Stochastic Outlier Selection | Conjuntos pequeños. |
+
+## Series temporales
+
+| Id | Nombre | Tiende a funcionar bien cuando |
+|---|---|---|
+| `naive` | Naive Forecaster | Una línea base: el último valor se repite. |
+| `grand_means` | Grand Means Forecaster | Una línea base: el promedio general se repite. |
+| `snaive` | Seasonal Naive Forecaster | Una línea base para series estacionales. |
+| `polytrend` | Polynomial Trend Forecaster | Una tendencia clara y poco más. |
+| `arima` | ARIMA | Series con autocorrelación. |
+| `auto_arima` | Auto ARIMA | ARIMA con selección automática del orden; más lento. |
+| `exp_smooth` | Exponential Smoothing | Tendencia y estacionalidad que cambian lentamente. |
+| `ets` | ETS | La misma familia con selección automática. |
+| `theta` | Theta Forecaster | Un método simple y sólido para muchas series de negocio. |
+| `stlf` | STLF | Series estacionales, usando una descomposición estacional. |
+| `croston` | Croston | Demanda intermitente con muchos ceros. |
+| `bats`, `tbats` | BATS, TBATS | Estacionalidad múltiple o compleja. Librerías opcionales. |
+| `prophet` | Prophet | Días festivos y tendencias cambiantes. Librería opcional. |
+| `<id>_cds_dt` | "&lt;Modelo&gt; w/ Cond. Deseasonalize & Detrending" | Usa modelos de regresión sobre una serie: Linear, Elastic Net, Ridge, Lasso, Lasso Least Angular Regressor, Bayesian Ridge, Huber, Orthogonal Matching Pursuit, K Neighbors, Decision Tree, Random Forest, Extra Trees, Gradient Boosting, AdaBoost, además de Extreme Gradient Boosting, Light Gradient Boosting y CatBoost cuando están instalados. |
+
+Los modelos estacionales como `snaive` y `stlf` solo aparecen cuando la serie tiene un periodo estacional mayor que 1.
+
+## Algoritmos opcionales
+
+Algunos algoritmos necesitan una librería que no siempre está instalada en un servidor:
+
+- Gradient boosting: `xgboost` (Extreme Gradient Boosting), `lightgbm` (Light Gradient Boosting Machine) y `catboost` (CatBoost), para clasificación, regresión y, envueltos, series temporales.
+- Aprendizaje profundo: `torch_mlp` (PyTorch MLP) y `keras_mlp` (Keras MLP), para clasificación y regresión.
+- `kmodes` para clustering, y `prophet`, `bats` y `tbats` para series temporales.
+- Todos los detectores de anomalías necesitan los componentes de anomalías, y todos los pronosticadores necesitan los componentes de series temporales.
+
+Un algoritmo cuya librería falta simplemente no aparece en la lista. Si lo necesitas, pide ayuda a la persona que administra tu servidor de mlflow. Para un servidor propio, consulta [Configuración](/docs/self-hosting/configuration/).
+
+## Biblioteca de modelos
+
+En **Configuración** > **General**, la sección **Biblioteca de modelos** muestra los algoritmos por tarea para el espacio de trabajo, con un **Model ID**, **Nombre**, un interruptor **Habilitado** y **Parámetros personalizados**. Los administradores del espacio de trabajo pueden cambiar los interruptores y seleccionar **Sincronizar desde el motor** para añadir los algoritmos que trajo una actualización del servidor.
+
+<Warning title="Solo visualización por ahora">
+Los interruptores **Habilitado** se guardan, pero el entrenamiento todavía no los consulta: un algoritmo deshabilitado puede seguir seleccionándose y entrenándose. La propia pantalla lo indica.
+</Warning>
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Hiperparámetros y ajuste" href="/docs/modeling/hyperparameters/">Parámetros automáticos y manuales, y métodos de búsqueda.</Card>
+<Card title="Pasos de preprocesamiento" href="/docs/modeling/preprocessing/">Prepara las columnas que necesita cada algoritmo.</Card>
+<Card title="Referencia de métricas" href="/docs/modeling/metrics/">Compara algoritmos en el ranking.</Card>
+</CardGrid>

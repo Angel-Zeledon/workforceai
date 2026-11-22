@@ -1,0 +1,82 @@
+---
+sourceHash: "841828af6bce"
+title: "Hiperparámetros y ajuste"
+description: "Parámetros automáticos y manuales, las ayudas emergentes, los rangos permitidos y los métodos de ajuste."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "tuning/hyperparameters"
+  - "tuning/search-strategies"
+  - "tuning/validation-overfitting"
+---
+
+Un hiperparámetro es una configuración de un algoritmo que eliges antes de entrenar, por ejemplo el número de árboles de un bosque. Los parámetros como los pesos de un modelo lineal son distintos: el algoritmo los aprende de los datos.
+
+## Automático o manual
+
+Cada algoritmo que seleccionas en el bloque **Selección de modelos** tiene una tarjeta con dos modos.
+
+- **Automático**: el algoritmo se entrena con sus valores predeterminados. La tarjeta dice "Usa los valores predeterminados del algoritmo".
+- **Manual**: la tarjeta muestra los parámetros del algoritmo para que los definas. Los parámetros de uso frecuente se muestran primero; el resto está en **Parámetros avanzados**. **Restablecer valores predeterminados** devuelve todo a su estado inicial.
+
+Los valores manuales se revisan al guardar el pipeline. Un nombre de parámetro desconocido, un valor fuera de las opciones permitidas o un valor de tipo incorrecto se rechaza con una explicación. Un rango numérico que aparece en la ayuda es una pista para la búsqueda, no un límite estricto.
+
+El mismo algoritmo solo se puede seleccionar una vez por pipeline. Para comparar dos configuraciones, duplica el pipeline y cambia los parámetros en la copia.
+
+## Cómo leer la ayuda de un parámetro
+
+Selecciona el icono de información junto a un parámetro para abrir su ayuda. Está escrita para personas que no conocen la teoría, y puede tener estas partes:
+
+| Parte | Qué te indica |
+|---|---|
+| **Qué es** | El significado del parámetro. |
+| **Rango** | Los valores permitidos, por ejemplo "Permitido: entero ≥ 1", y "Rango de búsqueda sugerido" cuando el ajuste lo busca. |
+| **Predeterminado** | El valor usado en modo Automático. |
+| **Efecto** | Qué ocurre al subir o bajar el valor, en términos de precisión con datos nuevos, velocidad y memoria. |
+| **Opciones** | Para un parámetro de elección única, qué hace cada opción. |
+| **Activado / Desactivado** | Para un interruptor, qué hace cada estado. |
+| **Nota** | "Solo se usa cuando ..." para un parámetro que aplica solo con otra configuración, como un solver concreto. |
+
+Por ejemplo, más árboles suelen hacer que las predicciones de un bosque sean más estables pero más lentas de entrenar, y una tasa de aprendizaje más alta hace que el boosting converja más rápido, pero puede pasarse de largo y sobreajustar. Un parámetro sin nota de efecto muestra solo su significado y su rango. Cuando el rango permitido no se puede describir por completo, la ayuda dice "u otras formas" en lugar de afirmar que la lista está completa.
+
+## Métodos de ajuste
+
+Debajo de cada tarjeta de algoritmo, la fila **Ajuste** busca en los rangos de parámetros propios del algoritmo después del entrenamiento y conserva la mejor combinación. Los parámetros que definiste manualmente se mantienen fijos y no se buscan.
+
+| Método | Cómo funciona | Configuración |
+|---|---|---|
+| **Ninguno** | Sin búsqueda. | |
+| **Búsqueda aleatoria** | Prueba un número fijo de combinaciones aleatorias. | **Iteraciones**: de 1 a 200, predeterminado 10. |
+| **Búsqueda en cuadrícula** | Prueba todas las combinaciones de la cuadrícula del algoritmo. | Se rechaza cuando hay más de 500 combinaciones. |
+| **Bayesiana** | Usa puntuaciones anteriores para elegir la siguiente combinación (método TPE). | **Pruebas**: de 1 a 200, predeterminado 20. **Tiempo límite (s)**: de 10 a 3600, predeterminado 600. |
+
+Todos los métodos también tienen **Folds de CV**: de 2 a 10, predeterminado 5. Cada combinación probada es un ajuste con validación cruzada, así que más iteraciones o pruebas tardan proporcionalmente más.
+
+En la búsqueda bayesiana, el tiempo límite es un límite de tiempo real. Cuando se agota, no empieza ninguna prueba nueva, la que está en curso termina y se conserva el mejor resultado hasta ese momento. La página de la prueba muestra cuántas pruebas se ejecutaron.
+
+## Límites
+
+- El ajuste está disponible solo para **clasificación y regresión**.
+- La búsqueda bayesiana necesita un componente opcional en el servidor. Cuando falta, la opción se deshabilita y un mensaje lo indica.
+- Si un algoritmo no tiene espacio de búsqueda, o si todos los parámetros buscables están definidos manualmente, el ajuste se deshabilita con un motivo breve ("Este algoritmo no tiene un espacio de búsqueda para ajustar." o "Todos los parámetros buscables están definidos manualmente.").
+- Si una búsqueda en cuadrícula superaría las 500 combinaciones, guardar el pipeline falla. Usa búsqueda aleatoria o fija más parámetros manualmente.
+- La métrica que optimiza el ajuste sigue la métrica de ranking configurada para la ejecución, o la predeterminada del algoritmo si no hay ninguna.
+
+También puedes ajustar un modelo después de entrenarlo. Abre la página del modelo en una ejecución y usa la acción **Ajustar**, elige las **Iteraciones de búsqueda** y una **Métrica a optimizar**, y selecciona **Iniciar ajuste**. El modelo ajustado aparece como una fila nueva en las pruebas de la ejecución. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+## Cuándo el ajuste no ayuda
+
+El ajuste saca un poco más de un modelo; rara vez rescata uno débil. Antes de ajustar, revisa primero estos puntos:
+
+- Los datos. Los valores faltantes, la fuga de datos y los tipos de columna incorrectos cuestan más que cualquier parámetro.
+- El algoritmo. Prueba varios en modo Automático y ajusta solo los dos mejores.
+- La diferencia de puntuación. Si las puntuaciones de validación cruzada están dentro del ruido entre sí (revisa la dispersión entre folds), el ajuste está eligiendo entre iguales y puede sobreajustar los folds de validación.
+- El sobreajuste. Un modelo ajustado que puntúa mucho mejor en validación cruzada que en el conjunto de prueba probablemente se ajusta a los folds, no al problema real.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Validación cruzada y folds por grupos" href="/docs/modeling/cross-validation/">Cómo se calculan las puntuaciones que guían el ajuste.</Card>
+<Card title="Catálogo de algoritmos" href="/docs/modeling/algorithms/">Elige los algoritmos a ajustar.</Card>
+<Card title="Mejorar un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta después de entrenar, mezcla y apila.</Card>
+</CardGrid>
