@@ -51,6 +51,8 @@ export interface AuthConfig {
   email_verification_required?: boolean;
   /** True when visitors may start a temporary demo (POST /auth/demo). */
   demo_enabled?: boolean;
+  /** True when "Continue with Google" is configured. */
+  google_enabled?: boolean;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */
