@@ -1,0 +1,113 @@
+---
+sourceHash: "2384ce169b0b"
+title: "Monitorear modelos en producción"
+description: "Vigila el servicio, las entradas y, cuando llegan las etiquetas verdaderas, la exactitud de un modelo desplegado."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Enumerar qué monitorear en un modelo desplegado y por qué"
+  - "Separar la salud del servicio de la salud del modelo"
+  - "Definir umbrales de alerta que eviten el ruido"
+prerequisites:
+  - "mlops/deployment"
+docs:
+  - "monitoring/drift-and-alerts"
+  - "monitoring/external-models"
+tryIt:
+  section: deployments
+  label: "Lee las métricas en vivo de un endpoint"
+  steps:
+    - "Abre Despliegues y haz clic en un endpoint."
+    - "En la pestaña Resumen, lee Predicciones, Errores, latencia p50 y latencia p95."
+    - "Abre la pestaña Monitorizar para ver las alertas de deriva y los umbrales del mismo endpoint."
+    - "Vuelve a la lista de Despliegues y abre la pestaña Salud para ver Reglas de alerta y Métricas del despliegue."
+quiz:
+  - q: "Un endpoint responde todas las solicitudes sin errores y rápido. ¿Eso demuestra que el modelo sigue siendo bueno?"
+    options:
+      - "Sí: sin errores significa predicciones correctas"
+      - "No: la salud del servicio indica que el sistema funciona, no que las predicciones sean correctas"
+      - "Sí, si la latencia es menor de 100 ms"
+      - "No, pero solo en modelos de regresión"
+    answer: 1
+    explain: "Un modelo puede devolver respuestas erróneas con total seguridad y con disponibilidad perfecta. La salud del modelo requiere controles de datos y, cuando existen, los resultados reales."
+  - q: "¿Por qué normalmente no se puede monitorear la exactitud en tiempo real?"
+    options:
+      - "La exactitud es demasiado costosa de calcular"
+      - "La verdad (la etiqueta) suele llegar días o meses después de la predicción"
+      - "Los modelos no guardan sus predicciones"
+      - "La exactitud solo existe para los datos de entrenamiento"
+    answer: 1
+    explain: "Un impago de préstamo o una cancelación solo se conocen más tarde. Mientras no lleguen las etiquetas, la deriva de las entradas es la alerta temprana que sí puedes calcular de inmediato."
+  - q: "¿Qué regla de alerta tiene menos probabilidad de causar fatiga de alertas?"
+    options:
+      - "Notificar cuando una sola solicitud tarda más de 100 ms"
+      - "Notificar cuando la latencia p95 se mantiene por encima de 500 ms durante una ventana de 10 minutos"
+      - "Notificar ante cada error"
+      - "Notificar cada minuto, haya o no cambios"
+    answer: 1
+    explain: "Un percentil sobre una ventana ignora los valores atípicos aislados y reacciona a problemas sostenidos. Las reglas que se disparan con eventos sueltos enseñan a la gente a ignorar las alertas."
+---
+
+## Intuición
+
+Un coche tiene un tablero, pero el tablero solo muestra una parte de la historia. El velocímetro indica que el motor funciona. No dice que la carretera cambió de asfalto a grava y que tus neumáticos no sirven para ella.
+
+Un modelo desplegado es igual. El monitoreo tiene tres capas, y cada una responde una pregunta distinta.
+
+1. **Salud del servicio: ¿el sistema está funcionando?** Solicitudes por minuto, tasa de errores y latencia. Llegan en segundos y son iguales que en cualquier servicio web.
+2. **Salud de los datos: ¿las entradas siguen pareciéndose a los datos de entrenamiento?** Si los clientes ahora se comportan de otra forma, el modelo ve filas para las que nunca fue entrenado. A esto se le llama **deriva**, y la siguiente lección la explica. Puedes revisarla en cuanto llegan las solicitudes, sin conocer las respuestas correctas.
+3. **Salud del modelo: ¿las predicciones siguen siendo correctas?** Esto requiere los **resultados reales** (etiquetas): si el cliente realmente se fue, si el préstamo realmente no se pagó. Las etiquetas suelen llegar semanas después, así que esta capa es la más lenta, pero la más honesta.
+
+Como las capas tienen velocidades distintas, una buena configuración usa las rápidas como alertas tempranas y las lentas como veredicto final.
+
+## Visualízalo
+
+<Figure caption="Tres capas de monitoreo. Cuanto más rápido llega la señal, menos dice sobre si las predicciones son correctas.">
+<MonitoringLayers />
+</Figure>
+
+## La matemática
+
+**La tasa de error** es la proporción de solicitudes que fallaron:
+
+<MathBlock tex="\text{error rate} = \frac{\text{failed requests}}{\text{all requests}}" />
+
+**Los percentiles** resumen la latencia. Con las latencias ordenadas de la menor a la mayor, <M tex="x_{(1)} \le \dots \le x_{(n)}" />, el p95 es un valor por debajo del cual se encuentran el 95% de las solicitudes. Importa porque unas pocas solicitudes muy lentas pueden arruinar la experiencia de los usuarios reales mientras la media todavía se ve bien.
+
+**Umbrales de alerta y ruido.** Una alerta que revisa una métrica una sola vez y se dispara al cruzar un límite se activará por azar siempre que la métrica sea ruidosa. Promediar sobre una ventana de <M tex="n" /> observaciones reduce la dispersión aleatoria aproximadamente en un factor de <M tex="\sqrt{n}" />. Una ventana de 10 minutos reacciona a cambios reales e ignora picos aislados. El precio es un retraso de hasta la duración de la ventana.
+
+## Ejemplo resuelto
+
+Un endpoint atendió 1,000 solicitudes en la última hora y 12 fallaron.
+
+<MathBlock tex="\text{error rate} = \frac{12}{1000} = 1.2\%" />
+
+Toma las latencias, en milisegundos, de las últimas 20 solicitudes (valores ilustrativos), ya ordenadas:
+
+42, 45, 47, 48, 50, 51, 52, 53, 55, 56, 58, 60, 61, 63, 66, 70, 78, 95, 140, 420
+
+- La media es 80.5 ms. Parece aceptable, pero oculta la cola.
+- El p50 es el valor en la posición 10 (contando desde 0): **58 ms**.
+- El p95 es el valor en la posición 19, el último: **420 ms**.
+
+La solicitud típica es rápida, pero 1 de cada 20 es más de siete veces más lenta. Una regla "notificar cuando la p95 supere 300 ms durante 10 minutos" lo detectaría. Una regla "notificar si alguna solicitud supera 100 ms" se dispararía dos veces solo en estas 20 solicitudes, y la gente pronto la silenciaría.
+
+Ahora la capa de datos. Supongamos que el modelo se entrenó con clientes cuya edad promedio era 41 y que las solicitudes de hoy promedian 29. Nada falló, la latencia es estable, pero las entradas se movieron. Solo una revisión de datos lo muestra. Esa es la tarea de la siguiente lección.
+
+## Cómo lo hace mlflow
+
+- **Métricas en vivo.** La pestaña Resumen de cada endpoint muestra Predicciones, Errores, latencia p50 y latencia p95. La latencia se mide sobre las últimas 100 predicciones.
+- **Lista de despliegues.** Las columnas Endpoint, Acceso, Predicciones, Errores, p50, p95 y Última predicción dan una vista de conjunto.
+- **Pestaña Monitorizar.** Contiene los umbrales de deriva, las alertas de deriva, los informes de deriva y el reentrenamiento programado del endpoint.
+- **Reglas de alerta.** La pestaña Salud de la página Despliegues te permite crear reglas sobre la latencia p95, la latencia p50, las solicitudes por minuto, la tasa de errores o la puntuación de deriva, sobre una ventana, y notificar por Slack, correo electrónico o webhook.
+- **Modelos servidos fuera.** Un modelo que ejecutas fuera de mlflow puede enviar sus predicciones y sus resultados reales a mlflow con el SDK de Python, y monitorearse de la misma forma, usando una clave de ingesta.
+
+## Errores comunes
+
+- **Vigilar solo la disponibilidad.** Un servicio sano puede servir un modelo degradado. Añade una revisión de datos y, cuando puedas, revisiones de resultados.
+- **Promediar la latencia.** La media oculta la cola lenta que sienten los usuarios. Usa p50 y p95.
+- **Alertar por eventos aislados.** Cada pico despierta a alguien y la confianza en las alertas cae. Usa una ventana y un umbral sostenido.
+- **Fijar umbrales una vez y no revisarlos.** El tráfico cambia. Revisa los límites cuando cambien el volumen o el modelo.
+- **Alertas sin responsable.** Una alerta de la que nadie se hace cargo es decoración. Decide quién la mira y qué hace primero.

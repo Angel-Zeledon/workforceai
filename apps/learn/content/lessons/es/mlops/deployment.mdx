@@ -1,0 +1,117 @@
+---
+sourceHash: "19c7a73572bf"
+title: "Desplegar un modelo"
+description: "Del pipeline entrenado a un endpoint de predicción: servicio por lotes frente a tiempo real, despliegues versionados y cómo volver a la versión anterior."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Elegir entre puntuación por lotes y servicio en tiempo real para un caso de uso dado"
+  - "Explicar por qué un despliegue apunta a una versión concreta y fija del modelo"
+  - "Planificar la vuelta atrás antes de necesitarla"
+prerequisites:
+  - "craft/ml-workflow"
+docs:
+  - "guides/deployments/deploy-and-test"
+  - "deploy/overview"
+tryIt:
+  section: deployments
+  label: "Despliega un modelo y envíale una predicción de prueba"
+  steps:
+    - "Abre Despliegues y elige Desplegar un modelo, o abre una ejecución y despliega su mejor candidato a modelo."
+    - "Elige un Slug del endpoint (letras minúsculas, dígitos y guiones) y un modo de acceso, y luego elige Desplegar."
+    - "Abre el endpoint, ve a la pestaña Probar y envía una fila en el cuadro Probar una predicción."
+    - "Abre la pestaña Versiones para ver qué versión está activa."
+quiz:
+  - q: "Un minorista quiere una puntuación para cada uno de sus 200,000 clientes una vez por semana, para elegir a quién le envía una oferta. ¿Qué estilo de servicio encaja mejor?"
+    options:
+      - "Servicio en tiempo real, una solicitud por cliente"
+      - "Puntuación por lotes de todo el archivo de clientes"
+      - "Reentrenar el modelo cada minuto"
+      - "Sin servicio: copiar el modelo a mano en una hoja de cálculo"
+    answer: 1
+    explain: "Nadie espera la respuesta, y todas las filas se conocen de antemano. Puntuar todo el archivo en un solo trabajo es más simple y más barato que mantener un endpoint siempre activo."
+  - q: "¿Por qué un despliegue de mlflow apunta a una versión concreta del modelo en lugar de a 'el último modelo'?"
+    options:
+      - "Para que las predicciones sean más lentas y más seguras"
+      - "Para saber qué está sirviendo, y que una reversión signifique apuntar de nuevo a una versión anterior y fija"
+      - "Porque no se pueden crear versiones nuevas"
+      - "Porque los endpoints no se pueden renombrar"
+    answer: 1
+    explain: "Si un endpoint siguiera un objetivo que se mueve, no podrías decir qué modelo produjo una predicción. Una versión fija da una respuesta clara y un camino simple de vuelta."
+  - q: "Después de que entra en producción una versión nueva, la tasa de errores sube bruscamente. ¿Cuál es el primer paso seguro y más rápido?"
+    options:
+      - "Reentrenar desde cero y esperar"
+      - "Borrar el endpoint"
+      - "Volver a la versión anterior y luego investigar"
+      - "Ignorarlo hasta la próxima revisión"
+    answer: 2
+    explain: "La reversión restaura un modelo que ya funcionaba y no requiere tiempo de entrenamiento. La causa se busca después, con el servicio ya restablecido."
+---
+
+## Intuición
+
+Un modelo entrenado en tu laptop es como una receta en un cuaderno. **Desplegarlo** es abrir el restaurante: otras personas y otros programas ya pueden hacer pedidos, y esperan que el plato sea siempre el mismo.
+
+Dos decisiones dan forma a casi cualquier despliegue.
+
+**¿Cómo se pedirán las predicciones?**
+
+- **Por lotes**: entregas un archivo completo y recibes otro de vuelta. Sirve cuando las filas se conocen de antemano y nadie está esperando, por ejemplo una puntuación semanal para cada cliente. Es simple y barato, porque no corre nada entre trabajos.
+- **En tiempo real**: otro programa envía una fila (o unas pocas) y necesita la respuesta en una fracción de segundo. Sirve cuando hay una persona o un proceso esperando, por ejemplo la aprobación de un pago con tarjeta. Necesita un servicio que esté siempre activo, y hay que vigilar su velocidad y sus errores.
+
+**¿Qué se sirve exactamente?** Un modelo desplegado debe ser algo fijo, con un nombre y un número de versión. Cuando quieras publicar un modelo mejor, creas una versión nueva y mueves el endpoint hacia ella. Nunca editas la anterior. Eso permite dos cosas: siempre puedes decir qué modelo produjo una predicción dada, y puedes volver atrás en segundos.
+
+## Visualízalo
+
+<Figure caption="Un endpoint es una dirección estable. Detrás hay una versión fija. Avanzar o retroceder significa apuntar el endpoint a otra versión.">
+<DeploymentVersions />
+</Figure>
+
+Tu aplicación solo conoce el nombre del endpoint. No le importa que la versión 3 haya reemplazado a la 2 el martes pasado, y no tiene que cambiar cuando vuelves a una versión anterior.
+
+## La matemática
+
+Un despliegue tiene poca álgebra, pero hay dos números que importan. El primero es la **latencia**, el tiempo de una solicitud. Los promedios ocultan problemas, así que reportamos **percentiles**. El p50 (la mediana) es el tiempo que supera la mitad de las solicitudes. El p95 es el tiempo que superan el 95% de las solicitudes. Para una lista ordenada de <M tex="n" /> latencias, toma el valor en la posición <M tex="\lfloor q\,n \rfloor" /> (contando desde 0), con <M tex="q = 0.5" /> para el p50 y <M tex="q = 0.95" /> para el p95.
+
+El segundo es el **rendimiento**, el número de filas puntuadas por segundo. En trabajos por lotes, el tiempo de ejecución es aproximadamente
+
+<MathBlock tex="\text{time} \approx \frac{\text{rows}}{\text{rows per second}}" />
+
+donde las filas por segundo dependen del modelo y de la máquina. Mídelo con una muestra antes de prometer una fecha límite.
+
+## Ejemplo resuelto
+
+Una empresa de telecomunicaciones tiene 120,000 clientes. El equipo de retención llama cada semana a los 5,000 que tienen más probabilidad de irse. El modelo y sus variables cambian como máximo una vez al mes.
+
+| Pregunta | Respuesta | Qué implica |
+|---|---|---|
+| ¿Quién espera la puntuación? | Nadie; el equipo lee una lista el lunes | Basta con un lote |
+| ¿Cuántas filas por trabajo? | 120,000 | Un solo archivo |
+| ¿Qué tan frescos deben ser los datos de entrada? | Hasta una semana de antigüedad | No hacen falta llamadas por solicitud |
+| Costo de un servicio siempre activo | Se paga toda la semana por un solo trabajo | El lote es más barato |
+
+Supongamos que una prueba con 1,000 filas muestra que el modelo puntúa 2,000 filas por segundo (un número ilustrativo; mide el tuyo). Entonces el archivo completo tarda unos 120,000 / 2,000 = 60 segundos, así que incluso una máquina muy pequeña cumple la fecha límite del lunes por la mañana.
+
+Ahora cambia el caso: la misma empresa quiere mostrar una oferta de retención a un cliente mientras está en la página de cancelación. Ahora alguien está esperando, las entradas incluyen lo que el cliente acaba de hacer, y la respuesta se necesita en mucho menos de un segundo. Eso requiere un endpoint en tiempo real y un presupuesto de latencia, por ejemplo "p95 por debajo de 200 ms".
+
+Por último, planifica la vuelta atrás. El equipo despliega la versión 3 un martes. Para el miércoles, la tasa de errores pasó de casi 0% a 4%. Como la versión 2 sigue guardada sin cambios, la reversión es una sola acción: apuntar el endpoint de nuevo a la versión 2. Sin reentrenar, sin esperar. Luego el equipo investiga la versión 3 con calma.
+
+## Cómo lo hace mlflow
+
+- **Endpoints y slugs.** Un despliegue tiene un slug de endpoint: entre 3 y 64 caracteres, letras minúsculas, dígitos y guiones. Los slugs deben ser únicos en la instalación.
+- **Modos de acceso.** Elige quién puede llamarlo: Miembros del espacio de trabajo, Clave de API o Público (cualquier usuario con sesión iniciada). Solo un administrador del espacio de trabajo puede elegir Público.
+- **Versiones.** Un despliegue se respalda en una versión de pipeline o de modelo registrado. La pestaña Versiones lista cada versión con su hash SHA-256 y te permite volver a una versión anterior de la misma familia. El endpoint recarga el modelo en la siguiente predicción.
+- **Ambos estilos de servicio.** La pestaña Probar tiene Probar una predicción (tiempo real, filas en JSON) y Predicción por lotes (sube un archivo CSV, Excel o Parquet y descarga el resultado).
+- **Tu propia infraestructura.** El kit de despliegue exporta un contenedor para Docker, AWS, Azure, Google Cloud o Kubernetes si prefieres servir el modelo en otro lugar.
+
+La guía de despliegue y pruebas, enlazada en la sección Leer de la documentación, recorre cada paso.
+
+## Errores comunes
+
+- **Usar tiempo real cuando bastaría con lotes.** Un servicio siempre activo añade costo, metas de latencia y modos de fallo. Pregunta quién está esperando antes de elegir.
+- **Desplegar un modelo sin una forma de volver atrás.** Si la única copia del modelo anterior desaparece, un mal lanzamiento se convierte en una caída del servicio. Conserva las versiones anteriores y conoce el paso de reversión antes de publicar.
+- **Probar solo con filas limpias.** Las solicitudes reales tienen valores faltantes y formatos raros. Envía unas cuantas filas desordenadas a la pestaña Probar antes de que llegue tráfico real.
+- **Hacer público un endpoint por defecto.** Un modelo puede filtrar información de sus datos de entrenamiento y consume cómputo. Usa el modo de acceso más restringido que funcione.
+- **Tratar el despliegue como la meta.** El mundo sigue cambiando después del lanzamiento. Planifica el monitoreo, que cubren las próximas lecciones, al mismo tiempo.
