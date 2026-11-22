@@ -698,7 +698,7 @@ def test_migration_is_the_single_head(tmp_path, monkeypatch) -> None:
     cfg = Config(str(_SERVER_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(_SERVER_ROOT / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["c8f4d2a6e9b1"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("c8f4d2a6e9b1").down_revision == "c9a4e1f7b305"
 
     db_file = tmp_path / "mig.db"

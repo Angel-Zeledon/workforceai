@@ -64,6 +64,8 @@ SKIP_PATH_PREFIXES = (
     "/api/v1/billing/stripe/webhook",
     # Sales leads live in sales_leads; never copy message bodies into the log.
     "/api/v1/public/contact",
+    # Learning-site accounts are not app users, and exam answers stay out of the log.
+    "/api/v1/academy",
     "/healthz",
     "/openapi.json",
     "/docs",

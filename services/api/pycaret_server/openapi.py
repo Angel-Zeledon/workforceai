@@ -146,6 +146,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "billing", "description": "Plans and usage."},
     {"name": "audit-logs", "description": "Audit trail of changes."},
     {"name": "Public", "description": "Unauthenticated endpoints used by the marketing site."},
+    {
+        "name": "Academy",
+        "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},

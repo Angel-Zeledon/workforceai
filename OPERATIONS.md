@@ -266,6 +266,36 @@ is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
 
 ---
 
+## Academy (learning.mlflow.es courses)
+
+Learner accounts, course progress, exams and certificates for the learning
+site live under `/api/v1/academy` (design:
+`docs/superpowers/specs/2026-11-22-academy-design.md`). Learners are not app
+users and get no access to the app.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PYCARET_ACADEMY_ENABLED` | `true` | `false` answers 404 on every academy route |
+| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mlflow.es` | base of magic links and of the verify link on certificates |
+| `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
+| `PYCARET_ACADEMY_LOGIN_TTL_MINUTES` | `30` | magic-link lifetime |
+| `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
+| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_MAIL_EMAIL` / `_VERIFY_IP` | `10` / `3` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_PUBLIC_IP` | `60` | certificate lookups per minute per IP |
+| `PYCARET_RATE_LIMIT_ACADEMY_WRITE` | `600` | progress / exam writes per hour per learner |
+
+Sign-up and sign-in need SMTP (they answer 503 without `PYCARET_SMTP_HOST`).
+Behind the proxy keep `PYCARET_TRUST_FORWARDED_FOR=true` so the per-IP limits
+see the client address. Deploy: run migrations (`d5a8e3c1f7b2`), then rebuild
+the `learn` image (it calls `https://app.mlflow.es/api/v1/academy` unless
+`NEXT_PUBLIC_ACADEMY_API` is set at build time).
+
+To revoke a certificate (it then verifies as "revoked"):
+
+```sql
+UPDATE academy_certificates SET revoked_at = now() WHERE code = 'MLF-XXXX-XXXX-XXXX';
+```
+
 ## Troubleshooting
 
 | Symptom                                                | Likely cause | Fix |

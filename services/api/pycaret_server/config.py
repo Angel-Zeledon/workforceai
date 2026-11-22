@@ -445,6 +445,26 @@ class Settings(BaseSettings):
     # Use-case template seeded into the demo workspace.
     demo_template: str = "churn-prediction"
 
+    # --- Academy (learning.mlflow.es courses; pycaret_server/api/academy.py) ---
+    # Learner accounts are separate from app users. Off = every academy route
+    # answers 404. Sign-up / sign-in need SMTP (503 without it).
+    academy_enabled: bool = True
+    # Base URL of the learning site: magic links and the verify link printed
+    # on certificates are built from it, never from the request.
+    academy_site_url: str = "https://learning.mlflow.es"
+    # Browsers on these origins may call /api/v1/academy/* (no credentials).
+    academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mlflow.es"])
+    academy_login_ttl_minutes: int = Field(30, ge=5, le=1440)
+    academy_session_ttl_days: int = Field(14, ge=1, le=90)
+    rate_limit_academy_auth_ip: int = Field(10, ge=0)
+    rate_limit_academy_mail_email: int = Field(3, ge=0)
+    rate_limit_academy_verify_ip: int = Field(20, ge=0)
+    rate_limit_academy_auth_window_seconds: int = Field(3600, ge=1)
+    rate_limit_academy_public_ip: int = Field(60, ge=0)
+    rate_limit_academy_public_window_seconds: int = Field(60, ge=1)
+    rate_limit_academy_write: int = Field(600, ge=0)
+    rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
+
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing
     # off (the self-hosted default) every workspace reports the unlimited
@@ -492,7 +512,7 @@ class Settings(BaseSettings):
         """
         return v.strip().lower() if isinstance(v, str) else v
 
-    @field_validator("public_base_url", mode="before")
+    @field_validator("public_base_url", "academy_site_url", mode="before")
     @classmethod
     def _validate_public_base_url(cls, v: object) -> object:
         """Require an absolute http(s) URL with no query or fragment."""

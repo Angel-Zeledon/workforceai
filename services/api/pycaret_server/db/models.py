@@ -1998,3 +1998,113 @@ class RetrainDecision(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+
+
+# -----------------------------------------------------------------------------
+# academy (learning.mlflow.es): learner accounts, progress, exams, certificates
+# -----------------------------------------------------------------------------
+# Learners are NOT users: they have no workspace, session or API key in the
+# app and their tokens are only accepted by /api/v1/academy routes.
+
+
+class AcademyLearner(UUIDMixin, TimestampMixin, Base):
+    """A learning-site account: name + verified email, no password."""
+
+    __tablename__ = "academy_learners"
+
+    email: Mapped[str] = mapped_column(String(256), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    locale: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademyLoginToken(UUIDMixin, TimestampMixin, Base):
+    """Single-use magic link. Only the SHA-256 is stored.
+
+    ``pending_name`` is the name typed at sign-up while the address was not
+    verified yet; it is applied only when this link is used, so a sign-up
+    with someone else's address cannot rename that person's account.
+    """
+
+    __tablename__ = "academy_login_tokens"
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    pending_name: Mapped[str | None] = mapped_column(String(120))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademySession(UUIDMixin, TimestampMixin, Base):
+    """Opaque bearer session of the learning site (hash only)."""
+
+    __tablename__ = "academy_sessions"
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademyProgress(UUIDMixin, TimestampMixin, Base):
+    """One completed course step (``step`` = ``"<module>/<step>"``)."""
+
+    __tablename__ = "academy_progress"
+    __table_args__ = (
+        UniqueConstraint("learner_id", "course_id", "step", name="uq_academy_progress_step"),
+    )
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    step: Mapped[str] = mapped_column(String(160), nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AcademyExamAttempt(UUIDMixin, TimestampMixin, Base):
+    """One exam attempt. ``plan`` (drawn question ids + option order) never leaves the server."""
+
+    __tablename__ = "academy_exam_attempts"
+    __table_args__ = (Index("ix_academy_attempts_learner_course", "learner_id", "course_id"),)
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    course_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    locale: Mapped[str] = mapped_column(String(8), nullable=False)
+    plan: Mapped[list] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score: Mapped[float | None] = mapped_column(Float)
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    result: Mapped[dict | None] = mapped_column(JSON)
+
+
+class AcademyCertificate(UUIDMixin, TimestampMixin, Base):
+    """A passed course: one per learner and course, publicly verifiable by ``code``."""
+
+    __tablename__ = "academy_certificates"
+    __table_args__ = (
+        UniqueConstraint("learner_id", "course_id", name="uq_academy_certificate_course"),
+    )
+
+    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    course_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    learner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt_id: Mapped[str | None] = mapped_column(String(36))
