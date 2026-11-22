@@ -54,8 +54,11 @@ def make_client(tmp_path, monkeypatch):
         monkeypatch.setenv("PYCARET_PUBLIC_BASE_URL", BASE)
         monkeypatch.delenv("PYCARET_SMTP_HOST", raising=False)
         monkeypatch.delenv("PYCARET_REQUIRE_EMAIL_VERIFICATION", raising=False)
-        monkeypatch.delenv("PYCARET_GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.delenv("PYCARET_GOOGLE_CLIENT_SECRET", raising=False)
+        for name in ("PYCARET_GOOGLE_CLIENT_ID", "PYCARET_GOOGLE_CLIENT_SECRET"):
+            # apply_env_aliases() writes these into os.environ; registering
+            # them here makes monkeypatch remove them again at teardown.
+            monkeypatch.setenv(name, "")
+            monkeypatch.delenv(name)
         if configured:
             # Through the MLFLOW_ alias mechanism, as in production.
             monkeypatch.setenv("MLFLOW_GOOGLE_CLIENT_ID", CLIENT_ID)
@@ -82,8 +85,6 @@ def make_client(tmp_path, monkeypatch):
         with TestClient(create_app()) as c:
             yield c
         get_settings.cache_clear()
-        monkeypatch.delenv("PYCARET_GOOGLE_CLIENT_ID", raising=False)
-        monkeypatch.delenv("PYCARET_GOOGLE_CLIENT_SECRET", raising=False)
 
     return _make
 
