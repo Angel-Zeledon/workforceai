@@ -4,9 +4,9 @@
  */
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Download, Trash2 } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -18,6 +18,9 @@ import { Dialog } from '@/components/Dialog';
 import { useAuthStore } from '@/state/auth';
 import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 
 const inputClass =
   'w-full rounded-[9px] border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 ' +
@@ -287,32 +290,37 @@ function DataCard() {
   );
 }
 
+function ProfilePanel() {
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <div className="space-y-4">
+        <ProfileCard />
+        <PasswordCard />
+      </div>
+      <div className="space-y-4">
+        <ThemeCard />
+        <LanguageCard />
+        <NotificationsCard />
+        <DataCard />
+      </div>
+    </div>
+  );
+}
+
+/** Tab ids (`?tab=`): `profile` (default) and `api-keys`. */
 export function AccountSettings() {
   const { t } = useTranslation('account');
+  const tab = useUrlTab({
+    tabs: [
+      { value: 'profile', label: t('tabs.profile') },
+      { value: 'api-keys', label: t('tabs.apiKeys') },
+    ],
+    'aria-label': t('tabs.label'),
+  });
   return (
     <div className="space-y-5">
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <div className="space-y-4">
-          <ProfileCard />
-          <PasswordCard />
-        </div>
-        <div className="space-y-4">
-          <ThemeCard />
-          <LanguageCard />
-          <NotificationsCard />
-          <Card header={t('apiKeys.header')}>
-            <Link
-              to="/account/api-keys"
-              className="inline-flex items-center gap-1 text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
-            >
-              {t('apiKeys.manage')}
-              <ChevronRight size={14} aria-hidden />
-            </Link>
-          </Card>
-          <DataCard />
-        </div>
-      </div>
+      <PageHeader title={t('title')} meta={t('subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
+      <div {...tab.panelProps}>{tab.value === 'api-keys' ? <ApiKeysPanel /> : <ProfilePanel />}</div>
     </div>
   );
 }

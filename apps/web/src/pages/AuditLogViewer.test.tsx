@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuditLogViewer } from './AuditLogViewer';
+import { AuditLogPanel } from './AuditLogViewer';
 import { useAuthStore } from '@/state/auth';
 
 const listAdminMock = vi.fn();
@@ -41,7 +41,7 @@ beforeEach(() => {
   });
 });
 
-describe('<AuditLogViewer>', () => {
+describe('<AuditLogPanel>', () => {
   it('lists rows + expands a row on click to show the scrubbed payload', async () => {
     listAdminMock.mockResolvedValue([
       {
@@ -61,7 +61,7 @@ describe('<AuditLogViewer>', () => {
       },
     ]);
 
-    render(wrap(<AuditLogViewer />));
+    render(wrap(<AuditLogPanel />));
     await waitFor(() => expect(listAdminMock).toHaveBeenCalled());
     expect(await screen.findByText('workspaces.create')).toBeInTheDocument();
 
@@ -90,7 +90,7 @@ describe('<AuditLogViewer>', () => {
       },
     ]);
     const user = userEvent.setup();
-    render(wrap(<AuditLogViewer />));
+    render(wrap(<AuditLogPanel />));
     const toggle = await screen.findByRole('button', { name: /Details for secrets\.delete/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     toggle.focus();
@@ -116,7 +116,7 @@ describe('<AuditLogViewer>', () => {
         created_at: new Date().toISOString(),
       },
     });
-    render(wrap(<AuditLogViewer />));
+    render(wrap(<AuditLogPanel />));
     expect(
       screen.getByText(/superuser privilege required/i),
     ).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('<AuditLogViewer>', () => {
   it('applies the filter form', async () => {
     listAdminMock.mockResolvedValue([]);
     const user = userEvent.setup();
-    render(wrap(<AuditLogViewer />));
+    render(wrap(<AuditLogPanel />));
     await waitFor(() => expect(listAdminMock).toHaveBeenCalled());
     await user.type(screen.getByLabelText(/^action/i), 'runs.create');
     await user.click(screen.getByRole('button', { name: /apply/i }));

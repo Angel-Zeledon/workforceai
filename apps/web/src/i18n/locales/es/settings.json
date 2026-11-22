@@ -173,7 +173,14 @@
     "statusActive": "activa",
     "statusExpired": "vencida",
     "revoke": "Revocar",
-    "revokeConfirm": "¿Revocar la clave \"{{name}}\"? Esta acción no se puede deshacer."
+    "revokeConfirm": "¿Revocar la clave \"{{name}}\"? Esta acción no se puede deshacer.",
+    "usageHint": "Envía la clave en la cabecera:",
+    "scopesLabel": "Alcances",
+    "scopesHint": "Deja todo sin marcar para una clave con acceso por defecto.",
+    "scope": {
+      "predict": "predict (llamar a modelos desplegados)",
+      "admin": "admin (administración de la plataforma)"
+    }
   },
   "usagePlan": {
     "title": "Uso y plan",

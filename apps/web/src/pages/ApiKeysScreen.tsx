@@ -1,5 +1,7 @@
 /**
- * /account/api-keys — personal API-key management.
+ * Account > API keys tab (`/account?tab=api-keys`) — personal API-key management.
+ * `<ApiKeysPanel />` is the tab body; `ApiKeysScreen` keeps the legacy
+ * `/account/api-keys` URL working by redirecting to the tab.
  *
  * Not workspace-scoped: keys are issued against the current user. A workspace
  * scope can be attached at creation time for fine-grained access control;
@@ -14,12 +16,12 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { apiKeysApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { ApiKeyCreateResponse } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { useAuthStore } from '@/state/auth';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate, formatInteger } from '@/i18n/format';
@@ -34,7 +36,16 @@ function isActive(k: {
   return true;
 }
 
+/** Scopes a key can be limited to. `admin` is only offered to superusers. */
+const KEY_SCOPES = ['predict', 'admin'] as const;
+
+/** Legacy URL: sends `/account/api-keys` to the Account tab. */
 export function ApiKeysScreen() {
+  return <Navigate replace to="/account?tab=api-keys" />;
+}
+
+export function ApiKeysPanel() {
+  const isSuperuser = useAuthStore((s) => !!s.user?.is_superuser);
   const { t } = useTranslation('settings');
   const qc = useQueryClient();
   const keys = useQuery({
@@ -44,6 +55,7 @@ export function ApiKeysScreen() {
 
   const [name, setName] = useState('');
   const [expiresInDays, setExpiresInDays] = useState<string>('');
+  const [scopes, setScopes] = useState<string[]>([]);
   // Holds the one-time plaintext after a successful create.
   const [justCreated, setJustCreated] = useState<ApiKeyCreateResponse | null>(null);
 
@@ -52,11 +64,13 @@ export function ApiKeysScreen() {
       apiKeysApi.create({
         name: name.trim(),
         expires_in_days: expiresInDays ? Number.parseInt(expiresInDays, 10) : null,
+        ...(scopes.length > 0 ? { scopes } : {}),
       }),
     onSuccess: (resp) => {
       setJustCreated(resp);
       setName('');
       setExpiresInDays('');
+      setScopes([]);
       qc.invalidateQueries({ queryKey: ['api-keys'] });
     },
   });
@@ -71,19 +85,7 @@ export function ApiKeysScreen() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={t('apiKeys.title')}
-        subtitle={t('apiKeys.subtitle')}
-        breadcrumb={
-          <nav className="text-xs text-ink-500 mb-2">
-            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-              {t('items.workspaces', { ns: 'nav' })}
-            </Link>
-            <span className="mx-1">/</span>
-            <span>{t('apiKeys.title')}</span>
-          </nav>
-        }
-      />
+      <p className="hint">{t('apiKeys.subtitle')}</p>
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-4">
@@ -98,6 +100,9 @@ export function ApiKeysScreen() {
                 <Trans t={t} i18nKey="apiKeys.createdBody" components={{ strong: <strong /> }} />
               </p>
               <CodeBox raw>{justCreated.token}</CodeBox>
+              <p className="hint">
+                {t('apiKeys.usageHint')} <code className="font-mono text-xs">X-API-Key: {'<key>'}</code>
+              </p>
               <div className="flex items-center justify-end gap-2">
                 <button
                   className="btn-secondary"
@@ -152,6 +157,24 @@ export function ApiKeysScreen() {
                   placeholder={t('apiKeys.expiryPlaceholder')}
                 />
               </div>
+              <fieldset>
+                <legend className="field">{t('apiKeys.scopesLabel')}</legend>
+                <div className="flex flex-wrap gap-4">
+                  {KEY_SCOPES.filter((sc) => sc !== 'admin' || isSuperuser).map((sc) => (
+                    <label key={sc} className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-300">
+                      <input
+                        type="checkbox"
+                        checked={scopes.includes(sc)}
+                        onChange={(e) =>
+                          setScopes((prev) => (e.target.checked ? [...prev, sc] : prev.filter((x) => x !== sc)))
+                        }
+                      />
+                      {t(`apiKeys.scope.${sc}`)}
+                    </label>
+                  ))}
+                </div>
+                <p className="hint mt-1">{t('apiKeys.scopesHint')}</p>
+              </fieldset>
               {create.error && <p className="error">{errorMessage(create.error)}</p>}
               <button
                 type="submit"

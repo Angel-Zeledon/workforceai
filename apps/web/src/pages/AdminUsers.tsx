@@ -1,5 +1,6 @@
 /**
- * /admin/users — superuser-only platform user management.
+ * Platform admin hub (`/admin/users`, superuser-only) with URL tabs
+ * `users` (default) / `audit` / `queues`; the Users panel lists every user.
  *
  * Lists every user with workspace count + active/superuser flags.
  * Toggle is_superuser / is_active inline.
@@ -13,11 +14,15 @@ import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { BackupRestoreCard } from '@/components/BackupRestoreCard';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { AuditLogPanel } from '@/pages/AuditLogViewer';
+import { QueuePanel } from '@/pages/QueueAdmin';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { EMPTY_VALUE, formatDate, formatInteger } from '@/i18n/format';
 
-export function AdminUsers() {
+function UsersPanel() {
   const { t } = useTranslation('admin');
   const me = useAuthStore((s) => s.user);
   const [rawPage, setPage] = useState(0);
@@ -36,17 +41,9 @@ export function AdminUsers() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
   });
 
-  if (!me?.is_superuser) {
-    return (
-      <div className="card">
-        <p className="error">{t('adminUsers.forbidden')}</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
-      <PageHeader title={t('adminUsers.title')} subtitle={t('adminUsers.subtitle')} />
+      <p className="hint">{t('adminUsers.subtitle')}</p>
 
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
@@ -135,6 +132,37 @@ export function AdminUsers() {
       {patch.error && (
         <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(patch.error)}</p>
       )}
+    </div>
+  );
+}
+
+/** Tab ids (`?tab=`): `users` (default), `audit`, `queues`. */
+export function AdminUsers() {
+  const { t } = useTranslation('admin');
+  const me = useAuthStore((s) => s.user);
+  const tab = useUrlTab({
+    tabs: [
+      { value: 'users', label: t('hub.tabs.users') },
+      { value: 'audit', label: t('hub.tabs.audit') },
+      { value: 'queues', label: t('hub.tabs.queues') },
+    ],
+    'aria-label': t('hub.tabs.label'),
+  });
+
+  if (!me?.is_superuser) {
+    return (
+      <div className="card">
+        <p className="error">{t('adminUsers.forbidden')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title={t('hub.title')} meta={t('hub.subtitle')} tabs={<Tabs {...tab.tabsProps} />} />
+      <div {...tab.panelProps}>
+        {tab.value === 'audit' ? <AuditLogPanel /> : tab.value === 'queues' ? <QueuePanel /> : <UsersPanel />}
+      </div>
     </div>
   );
 }

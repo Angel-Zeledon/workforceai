@@ -45,5 +45,10 @@
     "confirmDelete": "Delete account",
     "typeToConfirm": "Type {{email}} to confirm",
     "yourEmail": "your email"
+  },
+  "tabs": {
+    "profile": "Profile",
+    "apiKeys": "API keys",
+    "label": "Account sections"
   }
 }

@@ -177,5 +177,15 @@
       "cancelled": "cancelada",
       "succeeded": "exitosa"
     }
+  },
+  "hub": {
+    "title": "Administración de la plataforma",
+    "subtitle": "Usuarios, registro de auditoría y colas. Solo superusuarios.",
+    "tabs": {
+      "users": "Usuarios",
+      "audit": "Registro de auditoría",
+      "queues": "Colas y workers",
+      "label": "Secciones de administración"
+    }
   }
 }
