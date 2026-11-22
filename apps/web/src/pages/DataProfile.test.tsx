@@ -87,7 +87,7 @@ function renderPage() {
 }
 
 async function openQuality() {
-  await userEvent.click(await screen.findByRole('radio', { name: /^Quality/ }));
+  await userEvent.click(await screen.findByRole('tab', { name: /^Quality/ }));
 }
 
 describe('DataProfile quality signals', () => {
@@ -157,7 +157,7 @@ describe('DataProfile columns table', () => {
       baseProfile({ columns: [col('alpha', 0.1, 5), col('beta', 0.5, 9)] }),
     );
     renderPage();
-    await userEvent.click(await screen.findByRole('radio', { name: /^Columns/ }));
+    await userEvent.click(await screen.findByRole('tab', { name: /^Columns/ }));
     const names = () =>
       screen.getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
     expect(names()[0]).toContain('alpha');

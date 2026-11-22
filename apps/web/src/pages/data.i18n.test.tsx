@@ -312,7 +312,7 @@ describe('no raw literals', () => {
       wrapper: wrap('/workspaces/ws-1/datasets/ds-1', '/workspaces/:wsId/datasets/:dataSourceId'),
     });
     await screen.findByText(pseudo('Sample rows (1)'));
-    expect(screen.getByText('churn.csv')).toBeInTheDocument();
+    expect(screen.getAllByText('churn.csv')[0]).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
@@ -414,7 +414,7 @@ describe('no raw literals', () => {
     await screen.findByText('Acme');
     expectNoRawLiterals(document.body, { allow: DATA });
 
-    await user.click(screen.getByRole('radio', { name: pseudo('⟦Columns⟧ (3)') }));
+    await user.click(screen.getByRole('tab', { name: /Columns/ }));
     await user.click(screen.getByRole('button', { name: pseudo('Expand age') }));
     await screen.findByText(pseudo('Statistics'));
     expectNoRawLiterals(document.body, { allow: DATA });
@@ -422,20 +422,20 @@ describe('no raw literals', () => {
     await screen.findByText(pseudo('Top values'));
     expectNoRawLiterals(document.body, { allow: DATA });
 
-    await user.click(screen.getByRole('radio', { name: pseudo('⟦Correlations⟧ (2)') }));
+    await user.click(screen.getByRole('tab', { name: /Correlations/ }));
     await screen.findByText(pseudo('Pearson correlation'));
     expectNoRawLiterals(document.body, { allow: DATA });
 
-    await user.click(screen.getByRole('radio', { name: pseudo('Missing') }));
+    await user.click(screen.getByRole('tab', { name: /Missing/ }));
     await screen.findByText(pseudo('Missing rate by column'));
     expectNoRawLiterals(document.body, { allow: DATA });
 
-    await user.click(screen.getByRole('radio', { name: pseudo('⟦Quality⟧ (3)') }));
+    await user.click(screen.getByRole('tab', { name: /Quality/ }));
     await screen.findByTestId('quality-score');
     await screen.findByText(pseudo('Strongest associations with the target'));
     expectNoRawLiterals(document.body, { allow: [...DATA, 'C', 'a, a_copy'] });
 
-    await user.click(screen.getByRole('radio', { name: pseudo('Sample') }));
+    await user.click(screen.getByRole('tab', { name: /Sample/ }));
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
     expectNoRawLiterals(document.body, { allow: DATA });
   });
@@ -461,12 +461,12 @@ describe('no raw literals', () => {
       wrapper: wrap('/workspaces/ws-1/datasets/ds-1/profile', '/workspaces/:wsId/datasets/:dataSourceId/profile'),
     });
     await screen.findByText(pseudo('No quality issues detected. Dataset looks clean.'));
-    await user.click(screen.getByRole('radio', { name: pseudo('⟦Quality⟧ (0)') }));
+    await user.click(screen.getByRole('tab', { name: /Quality/ }));
     await screen.findByText(pseudo('No task suggested'));
     expectNoRawLiterals(document.body, { allow: [...DATA, 'C', 'No label found.'] });
-    await user.click(screen.getByRole('radio', { name: pseudo('Missing') }));
+    await user.click(screen.getByRole('tab', { name: /Missing/ }));
     await screen.findByText(pseudo('No missing values across any column. Clean dataset.'));
-    await user.click(screen.getByRole('radio', { name: pseudo('Sample') }));
+    await user.click(screen.getByRole('tab', { name: /Sample/ }));
     await screen.findByText(pseudo('No sample rows available.'));
     expectNoRawLiterals(document.body, { allow: DATA });
   });
