@@ -1,6 +1,9 @@
 /** Base URL of the mlflow web app (login, legal pages). */
 export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.mlflow.es').replace(/\/+$/, '');
 
+/** Learning site (ML theory lessons), linked from the docs and the header. */
+export const LEARN_URL = (process.env.NEXT_PUBLIC_LEARN_URL ?? 'https://learning.mlflow.es').replace(/\/+$/, '');
+
 /** Existing customers sign in here. There is no self-serve sign-up. */
 export const LOGIN_URL = `${APP_URL}/login`;
 

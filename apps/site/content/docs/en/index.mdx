@@ -1,0 +1,63 @@
+---
+title: "mlflow documentation"
+description: "Everything you need to build, deploy and monitor machine learning models with mlflow."
+status: draft
+updated: "2026-11-21"
+lessons:
+  - "craft/ml-workflow"
+  - "craft/what-is-machine-learning"
+---
+
+{/*
+WRITER BRIEF (batch D1): polish the copy and set status: complete. Keep it a short hub of cards.
+Read: docs/superpowers/specs/2026-11-21-navigation-design.md, apps/site/app/(home)/sections/Features.tsx
+*/}
+
+mlflow is a visual machine learning platform: connect a dataset, decide how every column is prepared, train the algorithms you choose, compare the results, and deploy and monitor the best model. These pages explain every screen and every API.
+
+## Start here
+
+<CardGrid>
+<Card title="Quickstart: your first model" href="/docs/getting-started/quickstart/">Train, compare and deploy a model on a sample dataset in about ten minutes.</Card>
+<Card title="What is mlflow" href="/docs/getting-started/what-is-mlflow/">The workflow, the building blocks and where mlflow runs.</Card>
+<Card title="Tour of the app" href="/docs/getting-started/tour/">Workspaces, projects, the sidebar and the workflow stepper.</Card>
+<Card title="Concepts" href="/docs/concepts/workspaces-and-projects/">Workspaces, data, pipelines, runs, models and deployments.</Card>
+</CardGrid>
+
+## Build models
+
+<CardGrid>
+<Card title="Add data" href="/docs/guides/data/add-data/">Upload files, use samples or connect a database.</Card>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Preprocessing steps and algorithms on a visual canvas.</Card>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Leaderboards, comparisons and plots.</Card>
+<Card title="Modeling reference" href="/docs/modeling/preprocessing/">Every step, algorithm, hyperparameter and metric.</Card>
+</CardGrid>
+
+## Ship and monitor
+
+<CardGrid>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Create an endpoint and send predictions.</Card>
+<Card title="Deploy anywhere" href="/docs/deploy/overview/">Docker, AWS, Azure, Google Cloud, Kubernetes, or a file.</Card>
+<Card title="Drift and alerts" href="/docs/monitoring/drift-and-alerts/">Know when the data your model sees changes.</Card>
+<Card title="Retraining" href="/docs/monitoring/retraining/">Retrain on new data and promote only a better model.</Card>
+</CardGrid>
+
+## For developers
+
+<CardGrid>
+<Card title="REST API" href="/docs/api/overview/">Base URL, the interactive reference and conventions.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Personal keys for scripts, CI and assistants.</Card>
+<Card title="Python SDK" href="/docs/sdk/python/">Drive mlflow from Python with mlflow-es.</Card>
+<Card title="MCP server" href="/docs/mcp/server/">Let AI assistants work with your models.</Card>
+</CardGrid>
+
+## Run mlflow yourself
+
+<CardGrid>
+<Card title="Install with Docker Compose" href="/docs/self-hosting/install/">The full platform on your own server.</Card>
+<Card title="Security overview" href="/docs/security/overview/">Authentication, secrets, network access and audit.</Card>
+</CardGrid>
+
+## Learn machine learning
+
+New to some of the ideas behind these screens? [learning.mlflow.es](https://learning.mlflow.es) explains machine learning theory and the craft of data science, lesson by lesson, with a link to the screen where you can practise each idea.

@@ -254,7 +254,7 @@
     "trustWarning": "Model files run code when loaded - only load files you trust."
   },
   "anywhere": {
-    "inHouseTitle": "Deploy on PyCaret",
+    "inHouseTitle": "Deploy on mlflow",
     "inHouseBody": "Serve this model from this server with a prediction endpoint, versioning and monitoring.",
     "inHousePromoteNote": "Serve this model from this server with a prediction endpoint, versioning and monitoring. Deploying promotes the model to a pipeline first.",
     "promoting": "Promoting...",

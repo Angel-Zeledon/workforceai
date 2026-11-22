@@ -1,9 +1,7 @@
 /**
- * Auto-generated `/robots.txt` for the static export.
- *
- * Allows everything; the only restriction we'd want is keeping crawlers
- * out of the API tree's internal anchors, but the JSON itself isn't
- * served as HTML so this is moot.
+ * `/robots.txt` for the static export. Everything is public; the search
+ * index JSON is not useful to crawlers. Unfinished stubs and untranslated
+ * fallbacks carry `noindex` in their own metadata.
  */
 import type { MetadataRoute } from 'next';
 
@@ -18,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
+        disallow: '/search/',
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
