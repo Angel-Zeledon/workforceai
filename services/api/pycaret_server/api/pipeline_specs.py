@@ -115,32 +115,27 @@ def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
     return out
 
 
-def _step_error_params(e: StepValidationError) -> tuple[str, str, dict[str, Any]]:
-    """(code, english message, params) for a step validation failure."""
+def _step_error(e: StepValidationError) -> HTTPException:
     if isinstance(e, StepDtypeError):
         accepted = ", ".join(e.accepted)
-        return (
+        return ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
             "step_step_id_cannot_run_on_column",
             f"step {e.step_id}: {e.step_type} cannot run on column {e.column!r} "
             f"(a {e.dtype} column); it accepts {accepted} columns",
-            {
-                "step_id": e.step_id,
-                "step_type": e.step_type,
-                "column": e.column,
-                "dtype": e.dtype,
-                "accepted": accepted,
-            },
+            step_id=e.step_id,
+            step_type=e.step_type,
+            column=e.column,
+            dtype=e.dtype,
+            accepted=accepted,
         )
-    return (
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_ENTITY,
         "step_step_id_message",
         f"step {e.step_id}: {e.message}",
-        {"step_id": e.step_id, "message_": e.message},
+        step_id=e.step_id,
+        message_=e.message,
     )
-
-
-def _step_error(e: StepValidationError) -> HTTPException:
-    code, message, params = _step_error_params(e)
-    return ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message, **params)
 
 
 def check_steps_on_kinds(
@@ -765,12 +760,12 @@ def validate_pipeline_spec(
         else:
             remaining = simulate_schema(steps, columns, column_dtypes=dtypes)
     except StepValidationError as e:
-        code, _msg, params = _step_error_params(e)
+        coded = _step_error(e)
         return PipelineSpecValidateResponse(
             valid=False,
             errors=[
                 PipelineSpecValidationError(
-                    step_id=e.step_id, message=e.message, code=code, params=params
+                    step_id=e.step_id, message=e.message, code=coded.code, params=coded.params
                 )
             ],
         )
