@@ -1,0 +1,327 @@
+{
+  "": {
+    "title": {
+      "en": "mlflow documentation"
+    }
+  },
+  "api/api-keys": {
+    "title": {
+      "en": "API keys and scopes"
+    }
+  },
+  "api/authentication": {
+    "title": {
+      "en": "Authentication"
+    }
+  },
+  "api/errors-and-rate-limits": {
+    "title": {
+      "en": "Errors and rate limits"
+    }
+  },
+  "api/overview": {
+    "title": {
+      "en": "REST API overview"
+    }
+  },
+  "api/pagination-and-idempotency": {
+    "title": {
+      "en": "Pagination and idempotency"
+    }
+  },
+  "api/webhooks": {
+    "title": {
+      "en": "Webhooks"
+    }
+  },
+  "concepts/data": {
+    "title": {
+      "en": "Data: datasets and sources"
+    }
+  },
+  "concepts/deployments-and-monitoring": {
+    "title": {
+      "en": "Deployments and monitoring"
+    }
+  },
+  "concepts/models-and-registry": {
+    "title": {
+      "en": "Models and the registry"
+    }
+  },
+  "concepts/pipelines": {
+    "title": {
+      "en": "Pipelines"
+    }
+  },
+  "concepts/roles-and-permissions": {
+    "title": {
+      "en": "Roles and permissions"
+    }
+  },
+  "concepts/runs-and-model-candidates": {
+    "title": {
+      "en": "Runs and model candidates"
+    }
+  },
+  "concepts/workspaces-and-projects": {
+    "title": {
+      "en": "Workspaces and projects"
+    }
+  },
+  "deploy/aws": {
+    "title": {
+      "en": "Deploy to AWS"
+    }
+  },
+  "deploy/azure": {
+    "title": {
+      "en": "Deploy to Azure"
+    }
+  },
+  "deploy/docker": {
+    "title": {
+      "en": "Deploy with Docker"
+    }
+  },
+  "deploy/download-model": {
+    "title": {
+      "en": "Download the model"
+    }
+  },
+  "deploy/gcp": {
+    "title": {
+      "en": "Deploy to Google Cloud"
+    }
+  },
+  "deploy/kubernetes": {
+    "title": {
+      "en": "Deploy to Kubernetes"
+    }
+  },
+  "deploy/overview": {
+    "title": {
+      "en": "Choose where to deploy"
+    }
+  },
+  "getting-started/quickstart": {
+    "title": {
+      "en": "Quickstart: your first model"
+    }
+  },
+  "getting-started/sign-in": {
+    "title": {
+      "en": "Sign in and your account"
+    }
+  },
+  "getting-started/tour": {
+    "title": {
+      "en": "Tour of the app"
+    }
+  },
+  "getting-started/what-is-mlflow": {
+    "title": {
+      "en": "What is mlflow"
+    }
+  },
+  "guides/account": {
+    "title": {
+      "en": "Your account"
+    }
+  },
+  "guides/ai-advisor": {
+    "title": {
+      "en": "The AI advisor"
+    }
+  },
+  "guides/data/add-data": {
+    "title": {
+      "en": "Add data"
+    }
+  },
+  "guides/data/connections": {
+    "title": {
+      "en": "Connect a database"
+    }
+  },
+  "guides/data/explore": {
+    "title": {
+      "en": "Explore a dataset"
+    }
+  },
+  "guides/deployments/batch-predictions": {
+    "title": {
+      "en": "Batch predictions"
+    }
+  },
+  "guides/deployments/deploy-and-test": {
+    "title": {
+      "en": "Deploy and test a model"
+    }
+  },
+  "guides/models/registry": {
+    "title": {
+      "en": "Register and manage models"
+    }
+  },
+  "guides/notebooks-and-analyses": {
+    "title": {
+      "en": "Notebooks and analyses"
+    }
+  },
+  "guides/pipelines/pipeline-studio": {
+    "title": {
+      "en": "Build a pipeline in Pipeline Studio"
+    }
+  },
+  "guides/pipelines/templates-and-wizard": {
+    "title": {
+      "en": "Use cases, templates and the quick wizard"
+    }
+  },
+  "guides/runs/improve-a-model": {
+    "title": {
+      "en": "Improve a model"
+    }
+  },
+  "guides/runs/read-a-run": {
+    "title": {
+      "en": "Read a run"
+    }
+  },
+  "guides/settings/integrations-and-automation": {
+    "title": {
+      "en": "Integrations and automation"
+    }
+  },
+  "guides/settings/workspace-settings": {
+    "title": {
+      "en": "Workspace settings"
+    }
+  },
+  "mcp/server": {
+    "title": {
+      "en": "MCP server for AI assistants"
+    }
+  },
+  "modeling/algorithms": {
+    "title": {
+      "en": "Algorithms catalog"
+    }
+  },
+  "modeling/cross-validation": {
+    "title": {
+      "en": "Cross-validation and group folds"
+    }
+  },
+  "modeling/hyperparameters": {
+    "title": {
+      "en": "Hyperparameters and tuning"
+    }
+  },
+  "modeling/metrics": {
+    "title": {
+      "en": "Metrics reference"
+    }
+  },
+  "modeling/preprocessing": {
+    "title": {
+      "en": "Preprocessing steps"
+    }
+  },
+  "monitoring/drift-and-alerts": {
+    "title": {
+      "en": "Drift and alerts"
+    }
+  },
+  "monitoring/external-models": {
+    "title": {
+      "en": "Monitor models deployed elsewhere"
+    }
+  },
+  "monitoring/retraining": {
+    "title": {
+      "en": "Retraining"
+    }
+  },
+  "resources/changelog": {
+    "title": {
+      "en": "Changelog"
+    }
+  },
+  "resources/faq": {
+    "title": {
+      "en": "FAQ"
+    }
+  },
+  "resources/glossary": {
+    "title": {
+      "en": "Glossary"
+    }
+  },
+  "sdk/python": {
+    "title": {
+      "en": "Python SDK"
+    }
+  },
+  "security/overview": {
+    "title": {
+      "en": "Security overview"
+    }
+  },
+  "self-hosting/backups-and-upgrades": {
+    "title": {
+      "en": "Backups and upgrades"
+    }
+  },
+  "self-hosting/configuration": {
+    "title": {
+      "en": "Configuration reference"
+    }
+  },
+  "self-hosting/domains-and-tls": {
+    "title": {
+      "en": "Domains, TLS and reverse proxies"
+    }
+  },
+  "self-hosting/install": {
+    "title": {
+      "en": "Install with Docker Compose"
+    }
+  },
+  "self-hosting/kubernetes": {
+    "title": {
+      "en": "Install on Kubernetes"
+    }
+  },
+  "self-hosting/platform-admin": {
+    "title": {
+      "en": "Platform administration"
+    }
+  },
+  "tasks/anomaly-detection": {
+    "title": {
+      "en": "Anomaly detection"
+    }
+  },
+  "tasks/classification": {
+    "title": {
+      "en": "Classification"
+    }
+  },
+  "tasks/clustering": {
+    "title": {
+      "en": "Clustering"
+    }
+  },
+  "tasks/regression": {
+    "title": {
+      "en": "Regression"
+    }
+  },
+  "tasks/time-series": {
+    "title": {
+      "en": "Time series forecasting"
+    }
+  }
+}
