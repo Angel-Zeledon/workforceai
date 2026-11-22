@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from pycaret_server.api.schemas import ProjectCreate, ProjectResponse
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Project, ProjectMember, Workspace, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/projects", tags=["projects"])
 
@@ -47,7 +48,7 @@ def list_projects(
     db: Annotated[Session, Depends(get_db)],
 ) -> list[ProjectResponse]:
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace_id)).all()
     roles = effective_roles(db, user, workspace_id, projects)
@@ -62,12 +63,16 @@ def create_project(
     db: Annotated[Session, Depends(get_db)],
 ) -> ProjectResponse:
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     member = _require_access(user, db, workspace_id)
     if member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
         # The creator becomes the project's owner, so a read-only workspace
         # role must not be able to mint projects for itself.
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot create projects")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_create_projects",
+            "your workspace role cannot create projects",
+        )
 
     if (
         db.scalar(
@@ -78,7 +83,12 @@ def create_project(
         )
         is not None
     ):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"project {payload.name!r} already exists")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "project_name_already_exists",
+            f"project {payload.name!r} already exists",
+            name=payload.name,
+        )
 
     p = Project(
         workspace_id=workspace_id,
@@ -104,7 +114,7 @@ def get_project(
 ) -> ProjectResponse:
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     require_project_role(db, user, p, "viewer")
     return _serialize(p, effective_role(db, user, p))
 
@@ -118,7 +128,7 @@ def delete_project(
 ) -> None:
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     require_project_role(db, user, p, "owner")
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 

@@ -63,7 +63,9 @@ def upgrade() -> None:
             nullable=True,
         ),
     )
-    op.create_index("ix_external_deployments_workspace_id", "external_deployments", ["workspace_id"])
+    op.create_index(
+        "ix_external_deployments_workspace_id", "external_deployments", ["workspace_id"]
+    )
     op.create_index("ix_external_deployments_trial_id", "external_deployments", ["trial_id"])
     op.create_index("ix_external_deployments_key_hash", "external_deployments", ["key_hash"])
     op.create_index("ix_external_deployments_created_by", "external_deployments", ["created_by"])

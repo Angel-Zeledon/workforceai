@@ -34,7 +34,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,6 +51,7 @@ from pycaret_server.db import (
     Trial,
     get_db,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 
 router = APIRouter(tags=["external-deployments"])
@@ -167,7 +168,11 @@ def _get_for_user(
 ) -> ExternalDeployment:
     ext = db.get(ExternalDeployment, ext_id)
     if ext is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "external deployment not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "external_deployment_not_found",
+            "external deployment not found",
+        )
     if write:
         require_workspace_writer(user, db, ext.workspace_id)
     else:
@@ -209,13 +214,19 @@ def create_external_deployment(
     """Register an externally hosted model and issue its ingestion key (once)."""
     require_workspace_writer(user, db, workspace_id)
     if payload.platform not in PLATFORMS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "platform_must_be_one_of_platforms",
             f"platform must be one of {', '.join(PLATFORMS)}",
+            platforms=", ".join(PLATFORMS),
         )
     trial = db.get(Trial, payload.trial_id)
     if trial is None or trial.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found in this workspace")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "trial_not_found_in_this_workspace",
+            "trial not found in this workspace",
+        )
     # Registering a project's model for external serving is a write on that project.
     require_trial_role(db, user, trial.id, "editor")
 
@@ -340,8 +351,9 @@ def _ingest_auth(
     expected = ext.key_hash if ext is not None and ext.key_hash else "0" * 64
     ok = hmac.compare_digest(supplied, expected)
     if ext is None or not x_pycaret_monitor_key or ext.key_hash is None or not ok:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_401_UNAUTHORIZED,
+            "invalid_or_revoked_monitor_key",
             "invalid or revoked monitor key",
             headers={"WWW-Authenticate": "MonitorKey"},
         )
@@ -360,16 +372,22 @@ async def _json_body(request: Request) -> Any:
     limit = get_settings().monitor_ingest_max_body_bytes
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise HTTPException(_TOO_LARGE, f"body exceeds {limit} bytes")
+        raise ApiError(
+            _TOO_LARGE, "body_exceeds_limit_bytes", f"body exceeds {limit} bytes", limit=limit
+        )
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
         if len(body) > limit:
-            raise HTTPException(_TOO_LARGE, f"body exceeds {limit} bytes")
+            raise ApiError(
+                _TOO_LARGE, "body_exceeds_limit_bytes", f"body exceeds {limit} bytes", limit=limit
+            )
     try:
         return json.loads(bytes(body))
     except (ValueError, UnicodeDecodeError):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "body must be valid JSON") from None
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "body_must_be_valid_json", "body must be valid JSON"
+        ) from None
 
 
 JsonBody = Annotated[Any, Depends(_json_body)]
@@ -378,17 +396,27 @@ JsonBody = Annotated[Any, Depends(_json_body)]
 def _records_from(body: Any) -> list[Any]:
     records = body.get("records") if isinstance(body, dict) else None
     if not isinstance(records, list) or not records:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "body must be {'records': [non-empty]}")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "body_must_be_records_non_empty",
+            "body must be {'records': [non-empty]}",
+        )
     if len(records) > MAX_RECORDS:
-        raise HTTPException(_TOO_LARGE, f"at most {MAX_RECORDS} records per request")
+        raise ApiError(
+            _TOO_LARGE,
+            "at_most_max_records_records_per_request",
+            f"at most {MAX_RECORDS} records per request",
+            max_records=MAX_RECORDS,
+        )
     return records
 
 
 def _rate_limit(ext: ExternalDeployment, n: int) -> None:
     wait = _bucket.take(ext.id, n, get_settings().monitor_ingest_records_per_minute)
     if wait > 0:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            "ingestion_rate_limit_exceeded",
             "ingestion rate limit exceeded",
             headers={"Retry-After": str(max(1, math.ceil(wait)))},
         )

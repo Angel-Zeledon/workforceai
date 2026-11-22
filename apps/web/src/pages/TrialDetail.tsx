@@ -2147,6 +2147,11 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
     | undefined;
   const info = params._tuning as TuningInfo | undefined;
   const summary = tuningSummary(info, t);
+  const fallback = (
+    params._tuning_fallback as
+      | { params?: { combinations: number | null; limit: number; n_iter: number } }
+      | undefined
+  )?.params;
   const optuna = info?.method === 'optuna';
   const step = optuna ? t('tuning.trial') : t('tuning.iteration');
   const failed = history?.state?.filter((s) => s === 'fail').length ?? 0;
@@ -2245,6 +2250,17 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
   return (
     <section>
       <h2 className="h-section mb-1">{t('tuning.title')}</h2>
+      {fallback && (
+        <p className="mb-2 text-xs text-amber-700 dark:text-amber-400" data-testid="grid-fallback-note">
+          {fallback.combinations != null
+            ? t('tuning.gridFallback', {
+                combinations: fallback.combinations,
+                limit: fallback.limit,
+                n_iter: fallback.n_iter,
+              })
+            : t('tuning.gridFallbackNoGrid', { n_iter: fallback.n_iter })}
+        </p>
+      )}
       {summary && (
         <p className="mb-3 text-xs text-ink-500 dark:text-ink-400">
           {summary}

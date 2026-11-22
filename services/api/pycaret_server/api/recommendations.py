@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pycaret.steps.recommender import recommend_steps
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -47,6 +47,7 @@ from pycaret_server.db import (
     RecommendationDismissal,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["recommendations"])
 
@@ -206,8 +207,9 @@ def dismiss_recommendation(
     """Dismiss one rule. Idempotent: dismissing it again changes nothing."""
     spec, data_source_id = _dismissal_scope(db, user, spec_id)
     if data_source_id is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "this_pipeline_has_no_dataset_so_it",
             "this pipeline has no dataset, so it has no recommendations to dismiss",
         )
     exists = db.scalar(

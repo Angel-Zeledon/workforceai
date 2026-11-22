@@ -26,7 +26,6 @@ from fastapi import (
     Depends,
     File,
     Header,
-    HTTPException,
     Request,
     Response,
     UploadFile,
@@ -42,6 +41,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import BatchPrediction, Deployment, Job, User, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["batch-predictions"])
 
@@ -90,7 +90,7 @@ def _get_deployment(db: Session, ref: str) -> Deployment:
         select(Deployment).where(Deployment.endpoint_slug == ref)
     )
     if d is None or d.status == "external":
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return d
 
 
@@ -101,9 +101,11 @@ async def _stage_upload(file: UploadFile, target: Path, max_bytes: int) -> int:
         while chunk := await file.read(1024 * 1024):
             total += len(chunk)
             if total > max_bytes:
-                raise HTTPException(
+                raise ApiError(
                     status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    "upload_exceeds_value_mb_cap",
                     f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+                    value=max_bytes // (1024 * 1024),
                 )
             f.write(chunk)
     return total
@@ -116,9 +118,11 @@ async def _hash_upload(file: UploadFile, max_bytes: int) -> str:
     while chunk := await file.read(1024 * 1024):
         total += len(chunk)
         if total > max_bytes:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                "upload_exceeds_value_mb_cap",
                 f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+                value=max_bytes // (1024 * 1024),
             )
         digest.update(chunk)
     await file.seek(0)
@@ -195,13 +199,17 @@ async def _queue_batch_job(
     extend an idempotency claim.
     """
     if d.status != "active":
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "deployment_status_is_status_cannot_serve",
+            f"deployment status is {d.status!r}; cannot serve",
+            status_=d.status,
         )
     fmt = svc.detect_format(file.filename)
     if fmt is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            "unsupported_file_type_upload_a_csv_xlsx",
             "unsupported file type; upload a .csv, .xlsx or .parquet file",
         )
 
@@ -213,7 +221,9 @@ async def _queue_batch_job(
         staged = Path(tmp) / f"input{suffix}"
         size = await _stage_upload(file, staged, get_settings().batch_max_upload_bytes)
         if size == 0:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "uploaded file is empty")
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, "uploaded_file_is_empty", "uploaded file is empty"
+            )
         with staged.open("rb") as fp:
             input_uri = get_object_store().put_file(
                 f"batch-predictions/{batch_id}/input{suffix}", fp
@@ -270,7 +280,7 @@ def list_batch_jobs(
 def _get_batch(db: Session, user, batch_id: str) -> BatchPrediction:
     b = db.get(BatchPrediction, batch_id)
     if b is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "batch job not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "batch_job_not_found", "batch job not found")
     _require_access(user, db, b.workspace_id)
     return b
 
@@ -292,15 +302,20 @@ def download_batch_result(
 ) -> Response:
     b = _get_batch(db, user, batch_id)
     if b.status != "succeeded" or not b.output_uri:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"batch job is {b.status!r}; no result file available"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "batch_job_is_status_no_result_file",
+            f"batch job is {b.status!r}; no result file available",
+            status_=b.status,
         )
     from pycaret_server.storage import get_object_store
 
     try:
         blob = get_object_store().get_bytes(b.output_uri)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "result file is missing") from exc
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "result_file_is_missing", "result file is missing"
+        ) from exc
     return Response(
         content=blob,
         media_type=svc.media_type_for(b.input_format),

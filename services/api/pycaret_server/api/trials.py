@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Experiment, Trial, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["trials"])
 
@@ -128,7 +129,11 @@ def get_trial_explain(
     """Explainability record: 200 with status ok/failed/skipped, 404 if none exists."""
     t = _trial_workspace(trial_id, user, db, "viewer")
     if not t.explain:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no explainability data for this trial")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "no_explainability_data_for_this_trial",
+            "no explainability data for this trial",
+        )
     return dict(t.explain)
 
 
@@ -144,12 +149,20 @@ def patch_trial_direct(
     if "name" in payload:
         name = payload["name"]
         if name is not None and not isinstance(name, str):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must be a string or null")
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "name_must_be_a_string_or_null",
+                "name must be a string or null",
+            )
         t.name = name if name else None
     if "notes" in payload:
         notes = payload["notes"]
         if notes is not None and not isinstance(notes, str):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "notes must be a string or null")
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "notes_must_be_a_string_or_null",
+                "notes must be a string or null",
+            )
         t.notes = notes if notes else None
     db.commit()
     db.refresh(t)
@@ -166,8 +179,9 @@ def delete_trial(
     ``fitted_pipeline_id`` — un-promote first."""
     t = _trial_workspace(trial_id, user, db, "editor")
     if t.fitted_pipeline_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "trial_is_promoted_to_a_pipeline_un",
             "trial is promoted to a Pipeline — un-promote it before deleting",
         )
     db.delete(t)

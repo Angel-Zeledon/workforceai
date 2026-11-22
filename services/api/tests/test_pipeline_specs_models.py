@@ -301,7 +301,7 @@ def _tuned(model_id: str, tuning: dict, **extra) -> dict:
         ("rf", {"method": "random", "folds": 1}, "folds"),
         ("rf", {"method": "random", "folds": 11}, "folds"),
         ("rf", {"method": "random", "extra": 1}, "unknown"),
-        ("rf", {"method": "grid"}, "combinations"),
+        ("rf", {"method": "grid", "strict_grid": True}, "combinations"),
     ],
 )
 def test_invalid_tuning_rejected(client, model_id, tuning, needle):
@@ -438,3 +438,39 @@ def test_tuning_with_no_search_space_is_not_recorded_as_tuned(client, monkeypatc
     assert trial.status == "succeeded", trial.error
     assert "_tuning" not in trial.params
     assert trial.params["_tuning_skipped"] == "no search space"
+
+
+def _oversize_grid_model() -> str:
+    from pycaret.api.catalogue import tuning_space
+    from pycaret.core.tasks import TaskType
+
+    from pycaret_server.tuning_limits import MAX_GRID_COMBINATIONS, grid_combinations
+
+    for model_id in ("rbfsvm", "rf", "et", "mlp"):
+        space = tuning_space(TaskType.CLASSIFICATION, model_id)
+        if space and grid_combinations(space["grid_sizes"]) > MAX_GRID_COMBINATIONS:
+            return model_id
+    pytest.skip("no bundled model has an oversize grid")
+
+
+def test_oversize_grid_is_saved_as_random_search(client):
+    model_id = _oversize_grid_model()
+    headers, pid = _bootstrap_and_project(client)
+    r = _create(client, headers, pid, _tuned(model_id, {"method": "grid", "folds": 3}))
+    assert r.status_code in (200, 201), r.text
+    tuning = r.json()["model_selection"]["models"][0]["tuning"]
+    assert tuning["method"] == "random"
+    assert tuning["fallback"]["from"] == "grid"
+    assert tuning["fallback"]["reason"] == "grid_too_large"
+
+
+def test_forced_grid_error_carries_code_and_params(client):
+    model_id = _oversize_grid_model()
+    headers, pid = _bootstrap_and_project(client)
+    r = _create(client, headers, pid, _tuned(model_id, {"method": "grid", "strict_grid": True}))
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["code"] == "tuning_grid_too_large"
+    assert body["params"]["limit"] == 500
+    assert body["params"]["combinations"] > 500
+    assert "combinations" in body["detail"]  # the English text stays for scripts

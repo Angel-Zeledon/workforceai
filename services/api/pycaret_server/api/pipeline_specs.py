@@ -49,6 +49,7 @@ from pycaret_server.api.schemas import (
 )
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
@@ -117,7 +118,13 @@ def _dtype_kind(dtype: str) -> str | None:
 
 
 def _step_error(e: StepValidationError) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"step {e.step_id}: {e.message}")
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_ENTITY,
+        "step_step_id_message",
+        f"step {e.step_id}: {e.message}",
+        step_id=e.step_id,
+        message_=e.message,
+    )
 
 
 def check_time_series_steps(
@@ -140,20 +147,23 @@ def check_time_series_steps(
     from pycaret_server.runs.time_series import TimeSeriesDataError, check_steps_avoid_date_column
 
     if not target:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "a_time_series_pipeline_needs_a_target",
             "a time_series pipeline needs a target column (the series to forecast)",
         )
     if date_column:
         if date_column == target:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "date_column_is_the_series_being_forecast",
                 f"{date_column!r} is the series being forecast; it cannot also be the date column",
+                date_column=date_column,
             )
         try:
             check_steps_avoid_date_column(steps, date_column)
         except TimeSeriesDataError as e:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
     if columns is None:
         referenced = [c for step in steps for c in step.get("columns") or []]
         columns = list(dict.fromkeys([target, *referenced]))
@@ -253,15 +263,21 @@ def validate_steps_on_dataset(
     """
     dataset = db.get(Dataset, dataset_id)
     if dataset is None or dataset.workspace_id != project.workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "dataset not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "dataset_not_found", "dataset not found")
     columns = list((dataset.schema_json or {}).get("columns") or [])
     names = [c["name"] for c in columns if "name" in c]
     if not names:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "dataset has no known schema")
-    if target_column and target_column not in names:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "dataset_has_no_known_schema",
+            "dataset has no known schema",
+        )
+    if target_column and target_column not in names:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "target_column_target_column_does_not_exist",
             f"target column {target_column!r} does not exist in the selected dataset",
+            target_column=target_column,
         )
     if not check_steps:
         return
@@ -314,9 +330,12 @@ def create_spec_family(
     try:
         parsed = TaskType(task)
     except ValueError as e:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_task_task_must_be_one_of",
             f"invalid task {task!r}; must be one of {[t.value for t in TaskType]}",
+            task=task,
+            value=[t.value for t in TaskType],
         ) from e
     validate_model_selection(task, model_selection)
     check_validation_columns(
@@ -397,13 +416,16 @@ def create_pipeline_spec(
         # A dangling id is tolerated (see tests), another workspace's dataset is not.
         dataset = db.get(Dataset, payload.dataset_id)
         if dataset is not None and dataset.workspace_id != project.workspace_id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "dataset not found")
+            raise ApiError(status.HTTP_404_NOT_FOUND, "dataset_not_found", "dataset not found")
     try:
         task = TaskType(payload.task)
     except ValueError as e:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_task_task_must_be_one_of",
             f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
+            task=payload.task,
+            value=[t.value for t in TaskType],
         ) from e
     validate_model_selection(payload.task, payload.model_selection)
     check_validation_columns(
@@ -442,8 +464,11 @@ def create_pipeline_spec(
         .limit(1)
     )
     if clash is not None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"a pipeline named {payload.name!r} already exists"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "a_pipeline_named_name_already_exists",
+            f"a pipeline named {payload.name!r} already exists",
+            name=payload.name,
         )
 
     # Reuse the existing Experiment-creation path as the backing container
@@ -820,7 +845,7 @@ def _check_time_series_data(
                 steps=list(spec.steps_json or []),
             )
         except TimeSeriesDataError as e:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
         rows = len(prepared)
         setup[TIME_INDEX_SETUP_KEY] = prepared.attrs.get("time_index")
     else:
@@ -831,11 +856,16 @@ def _check_time_series_data(
         return
     needed = min_rows_for_forecast(setup)
     if rows < needed:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "a_forecast_horizon_of_setup_with_setup2",
             f"a forecast horizon of {setup['fh']} with {setup['fold']} folds needs at least "
             f"{needed} rows; this dataset has {rows}. Lower the horizon or the "
             "number of folds.",
+            setup=setup["fh"],
+            setup2=setup["fold"],
+            needed=needed,
+            rows=rows,
         )
 
 

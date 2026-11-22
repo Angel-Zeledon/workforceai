@@ -31,7 +31,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -63,6 +63,7 @@ from pycaret_server.db import (
     Workspace,
     get_db,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.llm.consultations import (
     dataset_analysis,
     deployment_risk_review,
@@ -150,8 +151,10 @@ def _require_llm_caller(request: Request, user: User, db: Session, workspace_id:
     """
     member = _require_access(user, db, workspace_id)
     if not user.is_superuser and member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "your workspace role cannot run LLM consultations"
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_run_llm_consultations",
+            "your workspace role cannot run LLM consultations",
         )
     settings = _app_settings()
     enforce_limit(
@@ -177,7 +180,7 @@ def get_settings(
 ) -> LLMProviderSettingRead | None:
     """Return the currently-enabled LLM setting for the workspace, or null."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
     row = get_router().get_active_setting(db, workspace_id)
     return _serialise_setting(row) if row else None
@@ -207,19 +210,21 @@ def upsert_settings(
     retain the audit trail.
     """
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
 
     if payload.provider not in PROVIDERS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "provider_must_be_one_of_providers",
             f"provider must be one of {list(PROVIDERS)}",
+            providers=list(PROVIDERS),
         )
     base_url = (payload.base_url or "").strip() or None
     try:
         check_llm_base_url(base_url)
     except EgressBlockedError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
 
     # Disable any other enabled rows in this workspace.
     for other in db.scalars(
@@ -247,8 +252,9 @@ def upsert_settings(
         and row.api_key_encrypted
         and not _same_endpoint(row.base_url, base_url)
     ):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "changing_the_base_url_requires_entering_the",
             "Changing the base URL requires entering the API key again.",
         )
 
@@ -292,7 +298,7 @@ def clear_settings(
     so users can fully remove an API key without entering a replacement first.
     """
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
     rows = db.scalars(
         select(LLMProviderSetting).where(LLMProviderSetting.workspace_id == workspace_id)
@@ -314,13 +320,14 @@ def test_connection(
 ) -> TestConnectionResponse:
     """Verify the workspace's configured provider + API key actually work."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_llm_caller(request, user, db, workspace_id)
 
     row = get_router().get_active_setting(db, workspace_id)
     if row is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "no_llm_provider_configured_enabled_for_this",
             "no LLM provider configured + enabled for this workspace",
         )
     ok, err, latency = get_router().test_connection(row)
@@ -344,28 +351,37 @@ def analyze_dataset(
 ) -> LLMConsultationRead:
     """Run the dataset-consultant advisory for one ``csv_upload`` DataSource."""
     if db.get(Workspace, payload.workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_llm_caller(request, user, db, payload.workspace_id)
 
     ds = db.get(DataSource, payload.data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     if ds.workspace_id != payload.workspace_id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "workspace_id mismatch")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "workspace_id_mismatch", "workspace_id mismatch"
+        )
     if ds.kind != "csv_upload":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "only_csv_upload_data_sources_are_supported",
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
+            kind=ds.kind,
         )
     try:
         csv_bytes = read_upload_bytes(ds.config, workspace_id=ds.workspace_id, db=db)
     except DatasourceDriverError as exc:
-        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+        raise ApiError(status.HTTP_410_GONE, "gone", str(exc)) from exc
 
     try:
         system, user_prompt = dataset_analysis.build_prompt(csv_bytes, payload.task_type_hint)
     except Exception as exc:  # noqa: BLE001 — a corrupt CSV is a client problem
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "could_not_read_csv_exc",
+            f"could not read CSV: {exc}",
+            exc=exc,
+        ) from exc
 
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,
@@ -379,11 +395,11 @@ def analyze_dataset(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
         # Audit row was already persisted — surface the error to the caller but
         # don't 500, since the failure is in an *advisory* subsystem.
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -406,28 +422,37 @@ def design_experiment(
     the canonical `RunConfig` Pydantic model, MVP-1 exit criterion).
     """
     if db.get(Workspace, payload.workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_llm_caller(request, user, db, payload.workspace_id)
 
     ds = db.get(DataSource, payload.data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     if ds.workspace_id != payload.workspace_id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "workspace_id mismatch")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "workspace_id_mismatch", "workspace_id mismatch"
+        )
     if ds.kind != "csv_upload":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "only_csv_upload_data_sources_are_supported",
             f"only csv_upload data sources are supported (got {ds.kind!r}).",
+            kind=ds.kind,
         )
     try:
         csv_bytes = read_upload_bytes(ds.config, workspace_id=ds.workspace_id, db=db)
     except DatasourceDriverError as exc:
-        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+        raise ApiError(status.HTTP_410_GONE, "gone", str(exc)) from exc
 
     try:
         system, user_prompt = experiment_design.build_prompt(csv_bytes, payload.goal)
     except Exception as exc:  # noqa: BLE001 — a corrupt CSV is a client problem
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not read CSV: {exc}") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "could_not_read_csv_exc",
+            f"could not read CSV: {exc}",
+            exc=exc,
+        ) from exc
 
     ctx = ConsultationContext(
         workspace_id=payload.workspace_id,
@@ -441,9 +466,9 @@ def design_experiment(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -471,9 +496,11 @@ def explain_run(
     _require_llm_caller(request, user, db, workspace_id)
 
     if run.status not in ("succeeded", "failed", "cancelled"):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "run_is_in_state_status_wait_for",
             f"run is in state {run.status!r}; wait for a terminal state before explaining.",
+            status_=run.status,
         )
 
     # Pull the run's event stream for context. Bounded to the first + last 50
@@ -516,9 +543,9 @@ def explain_run(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -544,10 +571,12 @@ def debug_run(
     _require_llm_caller(request, user, db, workspace_id)
 
     if run.status != "failed":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "debug_is_for_failed_runs_only_run",
             f"debug is for failed runs only; run is {run.status!r}. "
             "Use /llm/explain-run for succeeded runs.",
+            status_=run.status,
         )
 
     events = [
@@ -583,9 +612,9 @@ def debug_run(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -622,7 +651,7 @@ def review_deployment(
     """
     pipeline = db.get(Pipeline, payload.pipeline_id)
     if pipeline is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_llm_caller(request, user, db, pipeline.workspace_id)
 
     # The prompt carries the origin run's snapshot and leaderboard: the
@@ -663,9 +692,9 @@ def review_deployment(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -688,10 +717,14 @@ def analyze_drift(
     """
     report = db.get(DriftReport, payload.drift_report_id)
     if report is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "drift report not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "drift_report_not_found", "drift report not found"
+        )
     dep = db.get(Deployment, report.deployment_id)
     if dep is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "owning deployment missing")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "owning_deployment_missing", "owning deployment missing"
+        )
     _require_llm_caller(request, user, db, dep.workspace_id)
 
     pipeline = db.get(Pipeline, dep.pipeline_id) if dep.pipeline_id else None
@@ -760,9 +793,9 @@ def analyze_drift(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+        raise ApiError(status.HTTP_502_BAD_GATEWAY, "upstream_error", str(exc)) from exc
     return _serialise_consultation(row)
 
 
@@ -772,7 +805,11 @@ _EDIT_ROLES = ADMIN_ROLES | frozenset({"ml_engineer", "data_scientist", "member"
 def _require_editor(user: User, db: Session, workspace_id: str) -> None:
     member = _require_access(user, db, workspace_id)
     if not user.is_superuser and (member is None or member.role not in _EDIT_ROLES):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot edit pipelines")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_edit_pipelines",
+            "your workspace role cannot edit pipelines",
+        )
 
 
 @router.post("/llm/suggest-pipeline", response_model=LLMConsultationRead)
@@ -802,14 +839,17 @@ def suggest_pipeline(
     spec, exp, proj = require_spec_role(db, user, payload.pipeline_spec_id, "editor")
     _require_llm_caller(request, user, db, proj.workspace_id)
     if exp.task == "time_series":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "the_pipeline_assistant_does_not_support_time",
             "The pipeline assistant does not support time_series tasks yet",
         )
     data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
     if not data_source_id:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "this pipeline has no data source to profile"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "this_pipeline_has_no_data_source_to",
+            "this pipeline has no data source to profile",
         )
 
     profile = data_sources.dataset_profile(data_source_id, user, db, target_column=exp.target or "")
@@ -837,7 +877,7 @@ def suggest_pipeline(
     try:
         _advice, row = get_router().consult(db, ctx)
     except NoLLMConfigured as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except ConsultationFailed as exc:
         return _serialise_consultation(exc.row)
     return _serialise_consultation(row)
@@ -862,19 +902,24 @@ def record_decision(
         select(LLMConsultation).where(LLMConsultation.id == consultation_id).with_for_update()
     )
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "consultation not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "consultation_not_found", "consultation not found"
+        )
     if row.project_id:
         require_project_role(db, user, row.project_id, "editor", not_found="consultation not found")
     else:
         _require_editor(user, db, row.workspace_id)
     if row.type != "pipeline_recommendation" or row.error:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "only_a_successful_pipeline_suggestion_can_be",
             "only a successful pipeline suggestion can be accepted or rejected",
         )
     if (row.response_json or {}).get("decision"):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "a decision was already recorded for this suggestion"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "a_decision_was_already_recorded_for_this",
+            "a decision was already recorded for this suggestion",
         )
     body = dict(row.response_json or {})
     body["decision"] = {
@@ -900,7 +945,7 @@ def list_consultations(
 ) -> list[LLMConsultationRead]:
     """Recent consultations for a workspace (newest first)."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
     stmt = select(LLMConsultation).where(LLMConsultation.workspace_id == workspace_id)
     visible = visible_project_ids(db, user, workspace_id)
@@ -923,7 +968,9 @@ def get_consultation(
 ) -> LLMConsultationRead:
     row = db.get(LLMConsultation, consultation_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "consultation not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "consultation_not_found", "consultation not found"
+        )
     _require_access(user, db, row.workspace_id)
     if row.project_id:
         require_project_role(db, user, row.project_id, "viewer", not_found="consultation not found")

@@ -83,7 +83,10 @@
       "timeout": "Timeout (s)",
       "timeoutAboutAria": "About the tuning timeout",
       "timeoutAbout": "Wall-clock limit for the search, in seconds ({{min}} to {{max}}, default {{default}}). When it runs out, no new trial starts; the one in progress finishes and the best result so far is kept. The trial page shows how many trials ran.",
-      "folds": "CV folds"
+      "folds": "CV folds",
+      "gridSize": "Grid search will try {{count}} combinations.",
+      "gridTooBig": "Grid search would try {{count}} combinations, more than the limit of {{max}}. If you keep it, the server will run a random search of {{trials}} trials instead.",
+      "useRandom": "Use random search ({{trials}} trials)"
     },
     "step": {
       "selected_one": "{{count}} algorithm selected",

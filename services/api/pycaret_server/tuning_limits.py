@@ -19,6 +19,10 @@ DEFAULT_TUNING_FOLDS = 5
 MIN_TUNING_ITER, MAX_TUNING_ITER = 1, 200
 MIN_TUNING_FOLDS, MAX_TUNING_FOLDS = 2, 10
 
+#: Random-search iterations a refused oversize grid falls back to: the grid
+#: limit, capped at the largest ``n_iter`` a random search may ask for.
+GRID_FALLBACK_ITER = min(MAX_GRID_COMBINATIONS, MAX_TUNING_ITER)
+
 #: Bayesian (optuna / TPE) search: trial budget and wall-clock timeout (seconds).
 DEFAULT_TUNING_TRIALS = 20
 MIN_TUNING_TRIALS, MAX_TUNING_TRIALS = 1, 200
@@ -32,6 +36,14 @@ OPTUNA_MISSING = (
 )
 
 
+def grid_combinations(grid_sizes: dict[str, int]) -> int:
+    """Combinations an exhaustive grid over ``grid_sizes`` would try."""
+    size = 1
+    for n in grid_sizes.values():
+        size *= max(n, 1)
+    return size
+
+
 def optuna_available() -> bool:
     """Whether this process can run Bayesian (optuna) tuning."""
     return importlib.util.find_spec("optuna") is not None
@@ -41,6 +53,7 @@ def tuning_limits() -> dict[str, Any]:
     """The limits and defaults the UI needs to render the tuning controls."""
     return {
         "max_grid_combinations": MAX_GRID_COMBINATIONS,
+        "grid_fallback_iter": GRID_FALLBACK_ITER,
         "n_iter": {"default": DEFAULT_TUNING_ITER, "min": MIN_TUNING_ITER, "max": MAX_TUNING_ITER},
         "folds": {
             "default": DEFAULT_TUNING_FOLDS,

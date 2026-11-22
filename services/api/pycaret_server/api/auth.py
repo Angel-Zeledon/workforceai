@@ -64,6 +64,7 @@ from pycaret_server.db import (
 from pycaret_server.db import (
     Session as UserSession,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import (
     check_limit,
     client_ip,
@@ -123,7 +124,11 @@ def _create_personal_workspace(
             name = f"{_personal_workspace_name(db, display_name, email)} {secrets.token_hex(2)}"
             continue
         return workspace
-    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "could not allocate a workspace")
+    raise ApiError(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "could_not_allocate_a_workspace",
+        "could not allocate a workspace",
+    )
 
 
 _SIGNUP_PENDING = (
@@ -174,9 +179,13 @@ def signup(
     """
     settings = get_settings()
     if not settings.allow_public_signup:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "public sign-up is disabled")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "public_sign_up_is_disabled", "public sign-up is disabled"
+        )
     if not payload.accept_terms:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "terms must be accepted")
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "terms_must_be_accepted", "terms must be accepted"
+        )
 
     email = str(payload.email).lower()
     verify = email_verification.verification_required()
@@ -191,7 +200,11 @@ def signup(
     # One generic message regardless of how the existing address was cased.
     # Without verification this 409 confirms the address is registered
     # (security audit AU-6, accepted by owner ruling for that mode).
-    conflict = HTTPException(status.HTTP_409_CONFLICT, "an account with this email already exists")
+    conflict = ApiError(
+        status.HTTP_409_CONFLICT,
+        "an_account_with_this_email_already_exists",
+        "an account with this email already exists",
+    )
     if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
         if verify:
             hash_password(payload.password)  # same bcrypt cost as the new-account path
@@ -284,8 +297,9 @@ def login(
     check_limit(request, "login:pair-failures", pair, pair_cap, fail_window)
     under_attack = peek_limit(request, "login:email-failures", email, global_cap, fail_window)
     if under_attack and peek_limit(request, "login:pair-failures", pair, 1, fail_window):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            "too_many_requests_try_again_later",
             "too many requests, try again later",
             headers={"Retry-After": str(under_attack)},
         )
@@ -293,7 +307,7 @@ def login(
     def _fail() -> HTTPException:
         record_hit(request, "login:pair-failures", pair, max(pair_cap, 1), fail_window)
         record_hit(request, "login:email-failures", email, global_cap, fail_window)
-        return HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+        return ApiError(status.HTTP_401_UNAUTHORIZED, "invalid_credentials", "invalid credentials")
 
     user = db.scalar(select(User).where(User.email == str(payload.email).lower()))
     if user is None or user.password_hash is None:
@@ -302,7 +316,7 @@ def login(
     if not verify_password(payload.password, user.password_hash):
         raise _fail()
     if not user.is_active:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "user inactive")
+        raise ApiError(status.HTTP_403_FORBIDDEN, "user_inactive", "user inactive")
     if demo.is_expired(user):
         raise demo.expired_error()
 
@@ -447,11 +461,13 @@ def refresh(
     if session is not None and session.revoked_at is not None:
         _refresh_reuse_detected(db, session, now)
     if session is None or session.revoked_at is not None or expires <= now_naive_safe:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid refresh token")
+        raise ApiError(
+            status.HTTP_401_UNAUTHORIZED, "invalid_refresh_token", "invalid refresh token"
+        )
 
     user = db.get(User, session.user_id)
     if user is None or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "user not found")
+        raise ApiError(status.HTTP_401_UNAUTHORIZED, "user_not_found", "user not found")
 
     # Rotate — invalidate the old row and mint a fresh one. ``rotated_at``
     # marks the token as exchanged, which is what reuse detection looks for.
@@ -539,8 +555,10 @@ def verify_email(
     with a spent link get the same 400 as any invalid link.
     """
     if not email_verification.consume(db, user, payload.token):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "this verification link is invalid or expired"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "this_verification_link_is_invalid_or_expired",
+            "this verification link is invalid or expired",
         )
     db.commit()
     return {"verified": True}
@@ -566,7 +584,11 @@ def resend_verification(
     """
     settings = get_settings()
     if not mailer.email_enabled():
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "email is not configured")
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "email_is_not_configured",
+            "email is not configured",
+        )
     enforce_limit(
         request,
         "verify-mail:email",
@@ -617,10 +639,15 @@ def change_password(
     if user.password_hash is None or not verify_password(
         payload.current_password, user.password_hash
     ):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "current password is incorrect")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "current_password_is_incorrect",
+            "current password is incorrect",
+        )
     if verify_password(payload.new_password, user.password_hash):
-        raise HTTPException(
+        raise ApiError(
             422,
+            "new_password_must_differ_from_the_current",
             "new password must differ from the current password",
         )
     user.password_hash = hash_password(payload.new_password)
@@ -748,7 +775,9 @@ def delete_me(
     reference it by foreign key stay valid.
     """
     if payload.confirm_email.strip().lower() != user.email.lower():
-        raise HTTPException(422, "confirmation email does not match")
+        raise ApiError(
+            422, "confirmation_email_does_not_match", "confirmation email does not match"
+        )
 
     blocking: list[str] = []
     sole: list[Workspace] = []
@@ -770,10 +799,12 @@ def delete_me(
             blocking.append(ws.name)
     if blocking:
         names = ", ".join(sorted(blocking))
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "you_are_the_only_admin_of_names",
             f"You are the only admin of {names}, which has other members. "
             "Promote another admin or remove the other members first.",
+            names=names,
         )
 
     if user.is_superuser:
@@ -783,8 +814,9 @@ def delete_me(
             .where(User.is_superuser.is_(True), User.is_active.is_(True), User.id != user.id)
         )
         if not other_superusers:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_409_CONFLICT,
+                "you_are_the_last_active_superuser_promote",
                 "You are the last active superuser. Promote another superuser first.",
             )
 
@@ -890,7 +922,11 @@ def forgot_password(
     """
     settings = get_settings()
     if not mailer.email_enabled():
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "email is not configured")
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "email_is_not_configured",
+            "email is not configured",
+        )
     email = normalize_email(str(payload.email))
     enforce_limit(
         request,
@@ -921,7 +957,11 @@ def reset_password(
     The token is consumed with one conditional UPDATE, so two concurrent
     requests with the same token cannot both succeed.
     """
-    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, "this reset link is invalid or expired")
+    invalid = ApiError(
+        status.HTTP_400_BAD_REQUEST,
+        "this_reset_link_is_invalid_or_expired",
+        "this reset link is invalid or expired",
+    )
     now = datetime.now(UTC)
     token_hash = _hash_reset_token(payload.token)
     claimed = db.execute(

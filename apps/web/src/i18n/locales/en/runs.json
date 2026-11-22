@@ -692,7 +692,9 @@
     "hoverBestIteration": "best by iteration %{x}<br>%{y:.4f}",
     "noHistory": "No optimisation history was recorded for this trial.",
     "bestParams": "Best hyperparameters",
-    "noBestParams": "Best params unavailable for this trial."
+    "noBestParams": "Best params unavailable for this trial.",
+    "gridFallback": "The grid was too large ({{combinations}} combinations, limit {{limit}}), so a random search of {{n_iter}} trials ran instead.",
+    "gridFallbackNoGrid": "This algorithm has no discrete grid, so a random search of {{n_iter}} trials ran instead."
   },
   "projectRuns": {
     "title": "Runs",

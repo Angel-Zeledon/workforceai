@@ -14,7 +14,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 from starlette.responses import PlainTextResponse
@@ -22,6 +22,7 @@ from starlette.responses import PlainTextResponse
 from pycaret_server import mailer
 from pycaret_server.config import get_settings
 from pycaret_server.db import SalesLead, get_db, get_session
+from pycaret_server.errors import ApiError
 from pycaret_server.ratelimit import client_ip, enforce_limit
 
 log = logging.getLogger(__name__)
@@ -164,8 +165,10 @@ def contact_sales(
         # Bot: look like success, store and send nothing.
         return ContactResponse()
     if body.submitted_at - body.started_at < settings.contact_min_fill_seconds * 1000:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "that was too fast; please check the form and try again"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "that_was_too_fast_please_check_the",
+            "that was too fast; please check the form and try again",
         )
 
     lead = SalesLead(

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import ExperimentTemplate, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["experiment-templates"])
 
@@ -121,7 +122,7 @@ def get_template(
 ) -> TemplateRead:
     row = db.get(ExperimentTemplate, template_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "template_not_found", "template not found")
     _require_access(user, db, row.workspace_id)
     return _serialise(row)
 
@@ -135,7 +136,7 @@ def patch_template(
 ) -> TemplateRead:
     row = db.get(ExperimentTemplate, template_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "template_not_found", "template not found")
     _require_admin(user, db, row.workspace_id)
     if payload.name is not None:
         row.name = payload.name
@@ -161,7 +162,7 @@ def delete_template(
 ) -> None:
     row = db.get(ExperimentTemplate, template_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "template_not_found", "template not found")
     _require_admin(user, db, row.workspace_id)
     db.delete(row)
     db.commit()

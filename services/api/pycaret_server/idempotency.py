@@ -36,6 +36,7 @@ from typing import Any, Protocol
 from fastapi import HTTPException, Request, status
 
 from pycaret_server.config import get_settings
+from pycaret_server.errors import ApiError
 
 logger = logging.getLogger(__name__)
 
@@ -155,10 +156,12 @@ def _store(request: Request) -> _Store:
 
 
 def _unavailable() -> HTTPException:
-    return HTTPException(
+    return ApiError(
         status.HTTP_503_SERVICE_UNAVAILABLE,
+        "header_store_unavailable_retry_later",
         f"{HEADER} store unavailable; retry later",
         headers={"Retry-After": "5"},
+        header=HEADER,
     )
 
 
@@ -224,9 +227,12 @@ def begin(
         return Idempotency()
     key = key.strip()
     if not key or len(key) > _MAX_KEY_LEN:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "header_must_be_1_max_key_len",
             f"{HEADER} must be 1-{_MAX_KEY_LEN} characters",
+            header=HEADER,
+            max_key_len=_MAX_KEY_LEN,
         )
     fp = hashlib.sha256(json.dumps(fingerprint, sort_keys=True, default=str).encode()).hexdigest()
     settings = get_settings()
@@ -253,15 +259,19 @@ def begin(
         return handle
     row = json.loads(existing)
     if row.get("fp") != fp:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "header_was_already_used_with_a_different",
             f"{HEADER} was already used with a different request",
+            header=HEADER,
         )
     if row.get("id") == _PENDING:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "a_request_with_this_header_is_still",
             f"a request with this {HEADER} is still being processed; retry shortly",
             headers={"Retry-After": "2"},
+            header=HEADER,
         )
     handle.replay_id = row["id"]
     return handle

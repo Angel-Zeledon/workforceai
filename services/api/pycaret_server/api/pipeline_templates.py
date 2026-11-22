@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pycaret.core.tasks import TaskType
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from pycaret_server.api.schemas import (
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import PipelineTemplate, Project, Workspace, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["pipeline-templates"])
 
@@ -54,7 +55,7 @@ def _workspace(
 ) -> Workspace:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     if write:
         require_workspace_writer(user, db, ws.id)
     else:
@@ -66,9 +67,12 @@ def _check_supported_task(task: str) -> None:
     try:
         TaskType(task)
     except ValueError as e:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_task_task_must_be_one_of",
             f"invalid task {task!r}; must be one of {[t.value for t in TaskType]}",
+            task=task,
+            value=[t.value for t in TaskType],
         ) from e
 
 
@@ -77,7 +81,9 @@ def _template(
 ) -> PipelineTemplate:
     t = db.get(PipelineTemplate, template_id)
     if t is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline template not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "pipeline_template_not_found", "pipeline template not found"
+        )
     if write:
         require_workspace_writer(user, db, t.workspace_id)
     else:
@@ -197,7 +203,7 @@ def create_pipeline_from_template(
     t = _template(db, template_id, user)
     project = db.get(Project, payload.project_id)
     if project is None or project.workspace_id != t.workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     # Creates a pipeline (and its backing experiment) inside the project.
     require_project_role(db, user, project, "editor")
     task = payload.task or t.task
@@ -206,9 +212,11 @@ def create_pipeline_from_template(
         and task in (TaskType.CLASSIFICATION.value, TaskType.REGRESSION.value)
         and not (payload.target_column or "").strip()
     ):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "target_column_is_required_for_task_when",
             f"target_column is required for {task} when a dataset is given",
+            task=task,
         )
     spec = create_spec_family(
         db,

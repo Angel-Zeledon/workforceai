@@ -49,7 +49,6 @@ from fastapi import (
     Depends,
     File,
     Form,
-    HTTPException,
     UploadFile,
     status,
 )
@@ -62,6 +61,7 @@ from pycaret_server.api.admin import _require_superuser
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import Base, User, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["admin-backup"])
 _log = logging.getLogger("pycaret_server.api.backup")
@@ -138,8 +138,9 @@ def restore_backup(
     _require_superuser(user)
 
     if _has_real_data(db) and not confirm:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "database_has_existing_data_pass_confirm_true",
             "database has existing data; pass confirm=true to overwrite",
         )
 
@@ -148,7 +149,7 @@ def restore_backup(
     src = file.file
     src.seek(0, io.SEEK_END)
     if src.tell() == 0:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "empty upload")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "empty_upload", "empty upload")
     src.seek(0)
 
     settings = get_settings()
@@ -161,8 +162,10 @@ def restore_backup(
     try:
         tf = tarfile.open(fileobj=src, mode="r:gz")  # noqa: SIM115 - closed below
     except (tarfile.TarError, OSError, EOFError) as exc:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "upload is not a gzip-compressed tar archive"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "upload_is_not_a_gzip_compressed_tar",
+            "upload is not a gzip-compressed tar archive",
         ) from exc
     try:
         with tf:
@@ -179,8 +182,10 @@ def restore_backup(
             _extract_artifacts(tf, plan.artifacts, staging)
     except (tarfile.TarError, OSError, EOFError) as exc:
         shutil.rmtree(staging, ignore_errors=True)
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "the archive could not be read; nothing was changed"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "the_archive_could_not_be_read_nothing",
+            "the archive could not be read; nothing was changed",
         ) from exc
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
@@ -201,16 +206,20 @@ def restore_backup(
                 stuck,
                 previous,
             )
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "restore_failed_and_the_artifact_rollback_was",
                 "restore failed and the artifact rollback was incomplete: the database "
                 f"was rolled back, but {len(stuck)} artifact item(s) could not be put "
                 f"back. The pre-restore files are kept in {previous.name} inside the "
                 "artifact directory (deleted after 24 hours); see the server log.",
+                stuck=len(stuck),
+                name=previous.name,
             ) from exc
         _log.exception("restore failed; database and artifacts were left unchanged")
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "restore_failed_while_loading_the_backup_the",
             "restore failed while loading the backup; the database and artifacts "
             "were left unchanged",
         ) from exc
@@ -300,8 +309,10 @@ class _Plan:
     artifact_bytes: int = 0
 
 
-def _bad(detail: str) -> HTTPException:
-    return HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid backup archive: {detail}")
+def _bad(code: str, detail: str, **params: object) -> ApiError:
+    return ApiError(
+        status.HTTP_400_BAD_REQUEST, code, f"invalid backup archive: {detail}", **params
+    )
 
 
 def _member_parts(name: str) -> list[str]:
@@ -311,15 +322,15 @@ def _member_parts(name: str) -> list[str]:
     separators or drive markers, so they could climb out of the target.
     """
     if not name or name.startswith("/") or any(c in name for c in ("\\", ":", "\x00")):
-        raise _bad(f"unsafe member name {name[:120]!r}")
+        raise _bad("unsafe_member_name_name", f"unsafe member name {name[:120]!r}", name=name[:120])
     parts = name.rstrip("/").split("/")
     if any(p in ("", ".", "..") for p in parts):
-        raise _bad(f"unsafe member name {name[:120]!r}")
+        raise _bad("unsafe_member_name_name", f"unsafe member name {name[:120]!r}", name=name[:120])
     return parts
 
 
-def _too_large(detail: str) -> HTTPException:
-    return HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail)
+def _too_large(code: str, detail: str, **params: object) -> ApiError:
+    return ApiError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, code, detail, **params)
 
 
 def _validate_archive(
@@ -343,43 +354,68 @@ def _validate_archive(
         count += 1
         if count > max_members:
             raise _too_large(
+                "backup_archive_has_more_than_max_members",
                 f"backup archive has more than {max_members:,} members "
-                "(PYCARET_RESTORE_MAX_MEMBERS)"
+                "(PYCARET_RESTORE_MAX_MEMBERS)",
+                max_members=max_members,
             )
         parts = _member_parts(member.name)
         if member.isdir():
             if parts[0] != _ARTIFACTS:
-                raise _bad(f"unexpected directory {member.name[:120]!r}")
+                raise _bad(
+                    "unexpected_directory_name",
+                    f"unexpected directory {member.name[:120]!r}",
+                    name=member.name[:120],
+                )
             continue
         if not member.isreg():
-            raise _bad(f"{member.name[:120]!r} is a link or special file")
+            raise _bad(
+                "name_is_a_link_or_special_file",
+                f"{member.name[:120]!r} is a link or special file",
+                name=member.name[:120],
+            )
         # Case-folded, so two names that collide on a case-insensitive
         # filesystem are refused as well.
         key = "/".join(parts).casefold()
         if key in seen:
-            raise _bad(f"duplicate member {member.name[:120]!r}")
+            raise _bad(
+                "duplicate_member_name",
+                f"duplicate member {member.name[:120]!r}",
+                name=member.name[:120],
+            )
         seen.add(key)
         if member.size < 0:
-            raise _bad(f"bad size for {member.name[:120]!r}")
+            raise _bad(
+                "bad_size_for_name", f"bad size for {member.name[:120]!r}", name=member.name[:120]
+            )
         total += member.size
         if total > max_bytes:
             raise _too_large(
+                "backup_archive_expands_past_the_max_bytes",
                 f"backup archive expands past the {max_bytes:,}-byte restore limit "
-                "(PYCARET_RESTORE_MAX_BYTES)"
+                "(PYCARET_RESTORE_MAX_BYTES)",
+                max_bytes=max_bytes,
             )
         if parts == [_DB_MEMBER]:
             if member.size > max_database_bytes:
                 raise _too_large(
+                    "database_json_is_size_bytes_more_than",
                     f"database.json is {member.size:,} bytes, more than the "
-                    f"{max_database_bytes:,}-byte limit (PYCARET_RESTORE_MAX_DATABASE_BYTES)"
+                    f"{max_database_bytes:,}-byte limit (PYCARET_RESTORE_MAX_DATABASE_BYTES)",
+                    size=member.size,
+                    max_database_bytes=max_database_bytes,
                 )
             database = member
         elif parts[0] == _ARTIFACTS and len(parts) > 1:
             artifacts.append((member, PurePosixPath(*parts[1:])))
         else:
-            raise _bad(f"unexpected member {member.name[:120]!r}")
+            raise _bad(
+                "unexpected_member_name",
+                f"unexpected member {member.name[:120]!r}",
+                name=member.name[:120],
+            )
     if database is None:
-        raise _bad("database.json is missing")
+        raise _bad("database_json_is_missing", "database.json is missing")
     return _Plan(
         database=database,
         artifacts=artifacts,
@@ -390,31 +426,47 @@ def _validate_archive(
 def _read_dump(tf: tarfile.TarFile, member: tarfile.TarInfo) -> Any:
     f = tf.extractfile(member)
     if f is None:
-        raise _bad("database.json is unreadable")
+        raise _bad("database_json_is_unreadable", "database.json is unreadable")
     try:
         return json.loads(f.read().decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
-        raise _bad("database.json is not valid JSON") from exc
+        raise _bad("database_json_is_not_valid_json", "database.json is not valid JSON") from exc
 
 
 def _validate_dump(dump: Any) -> None:
     """``{table: [row, ...]}`` with known tables and known columns only."""
     if not isinstance(dump, dict):
-        raise _bad("database.json must map table names to row lists")
+        raise _bad(
+            "database_json_must_map_table_names_to",
+            "database.json must map table names to row lists",
+        )
     tables = Base.metadata.tables
     for name, rows in dump.items():
         if name in _SKIP_TABLES:
             continue
         table = tables.get(name)
         if table is None:
-            raise _bad(f"unknown table {str(name)[:120]!r} in database.json")
+            raise _bad(
+                "unknown_table_name_in_database_json",
+                f"unknown table {str(name)[:120]!r} in database.json",
+                name=str(name)[:120],
+            )
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
-            raise _bad(f"table {name!r} must be a list of row objects")
+            raise _bad(
+                "table_name_must_be_a_list_of",
+                f"table {name!r} must be a list of row objects",
+                name=name,
+            )
         columns = set(table.c.keys())
         for r in rows:
             unknown = set(r) - columns
             if unknown:
-                raise _bad(f"unknown column(s) {sorted(unknown)[:5]} in table {name!r}")
+                raise _bad(
+                    "unknown_column_s_unknown_in_table_name",
+                    f"unknown column(s) {sorted(unknown)[:5]} in table {name!r}",
+                    unknown=sorted(unknown)[:5],
+                    name=name,
+                )
 
 
 def _check_free_space(artifact_dir: Path, needed: int) -> None:
@@ -424,9 +476,12 @@ def _check_free_space(artifact_dir: Path, needed: int) -> None:
         probe = probe.parent
     free = shutil.disk_usage(probe).free
     if needed > free:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_507_INSUFFICIENT_STORAGE,
+            "restoring_needs_needed_bytes_of_free_disk",
             f"restoring needs {needed:,} bytes of free disk space; {free:,} are available",
+            needed=needed,
+            free=free,
         )
 
 
@@ -439,20 +494,36 @@ def _extract_artifacts(
     for member, rel in members:
         target = (staging / Path(*rel.parts)).resolve()
         if target == root or not target.is_relative_to(root):
-            raise _bad(f"member {member.name[:120]!r} escapes the artifact dir")
+            raise _bad(
+                "member_name_escapes_the_artifact_dir",
+                f"member {member.name[:120]!r} escapes the artifact dir",
+                name=member.name[:120],
+            )
         src = tf.extractfile(member)
         if src is None:
-            raise _bad(f"member {member.name[:120]!r} is unreadable")
+            raise _bad(
+                "member_name_is_unreadable",
+                f"member {member.name[:120]!r} is unreadable",
+                name=member.name[:120],
+            )
         target.parent.mkdir(parents=True, exist_ok=True)
         written = 0
         with target.open("wb") as out:
             while chunk := src.read(1024 * 1024):
                 written += len(chunk)
                 if written > member.size:
-                    raise _bad(f"member {member.name[:120]!r} is larger than declared")
+                    raise _bad(
+                        "member_name_is_larger_than_declared",
+                        f"member {member.name[:120]!r} is larger than declared",
+                        name=member.name[:120],
+                    )
                 out.write(chunk)
         if written != member.size:
-            raise _bad(f"member {member.name[:120]!r} is truncated")
+            raise _bad(
+                "member_name_is_truncated",
+                f"member {member.name[:120]!r} is truncated",
+                name=member.name[:120],
+            )
 
 
 class _ArtifactSwap:

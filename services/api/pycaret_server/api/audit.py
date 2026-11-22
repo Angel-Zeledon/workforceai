@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ from pycaret_server.api.workspaces import _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import require_admin as superuser_required
 from pycaret_server.db import AuditLog, Workspace, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["audit-logs"])
 
@@ -147,7 +148,7 @@ def list_audit_logs_for_workspace(
 ) -> list[AuditLogRead]:
     """Workspace-scoped audit log, workspace admin or superuser."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
 
     stmt = select(AuditLog).where(AuditLog.workspace_id == workspace_id)

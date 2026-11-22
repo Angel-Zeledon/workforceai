@@ -30,7 +30,7 @@ import logging
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Deployment, DriftReport, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["drift"])
 
@@ -133,12 +134,13 @@ def create_drift_report(
     """Record a drift snapshot for a Deployment."""
     dep = db.get(Deployment, deployment_id)
     if dep is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, dep.workspace_id)
 
     if payload.window_end < payload.window_start:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "window_end_must_be_window_start",
             "window_end must be >= window_start",
         )
 
@@ -182,7 +184,7 @@ def list_drift_reports(
     """List drift reports for a deployment (newest first)."""
     dep = db.get(Deployment, deployment_id)
     if dep is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, dep.workspace_id)
 
     rows = db.scalars(
@@ -203,9 +205,13 @@ def get_drift_report(
     """Single drift report — includes the full feature / prediction JSON."""
     row = db.get(DriftReport, report_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "drift report not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "drift_report_not_found", "drift report not found"
+        )
     dep = db.get(Deployment, row.deployment_id)
     if dep is None:  # deployment removed but report still here; fall back to deny
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "owning deployment missing")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "owning_deployment_missing", "owning deployment missing"
+        )
     _require_access(user, db, dep.workspace_id)
     return _serialise(row)

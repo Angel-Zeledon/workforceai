@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Analysis, DataSource, Project, Run, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["analyses"])
 
@@ -62,7 +63,7 @@ def _analysis_access(analysis_id: str, user, db: Session, min_role: ProjectRole)
     """Analysis by id, checked against its project's role."""
     a = db.get(Analysis, analysis_id)
     if a is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "analysis not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "analysis_not_found", "analysis not found")
     require_project_role(db, user, a.project_id, min_role, not_found="analysis not found")
     return a
 
@@ -80,15 +81,16 @@ def _resolve_df(
     if inline_csv:
         return pd.read_csv(io.StringIO(inline_csv))
     if not data_source_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "either_inline_csv_or_data_source_id",
             "either inline_csv or data_source_id is required",
         )
     from pycaret_server.datasources import get_driver
 
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     # The id comes from the request body: the caller must belong to its workspace,
     # and re-running a database source's SQL needs the SQL-running role.
     from pycaret_server.api.connections import SQL_SOURCE_KINDS, _require_sql_role
@@ -105,10 +107,11 @@ def _resolve_df(
     try:
         return driver.read_full(config=config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
             safe_driver_error(exc, "read the data source"),
         ) from exc
 
@@ -156,11 +159,14 @@ def create_analysis(
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name + kind required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     if kind not in list_kinds():
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_analysis_kind_kind_available_list_kinds",
             f"unknown analysis kind {kind!r}; available: {list_kinds()}",
+            kind=kind,
+            list_kinds=list_kinds(),
         )
     a = Analysis(
         workspace_id=p.workspace_id,
@@ -251,11 +257,14 @@ def run_persisted_analysis(
     try:
         result = run_analysis(a.kind, df, params)
     except AnalysisProcedureError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "analysis_failed_name_exc",
             f"analysis failed: {type(exc).__name__}: {exc}",
+            name__=type(exc).__name__,
+            exc=exc,
         ) from exc
     finished = datetime.now(UTC)
 
@@ -303,15 +312,18 @@ def run_transient_analysis(
     """
     kind = payload.get("kind")
     if kind not in list_kinds():
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_analysis_kind_kind_available_list_kinds",
             f"unknown analysis kind {kind!r}; available: {list_kinds()}",
+            kind=kind,
+            list_kinds=list_kinds(),
         )
     df = _resolve_df(db, payload.get("data_source_id"), payload.get("inline_csv"), user)
     try:
         result = run_analysis(kind, df, dict(payload.get("params") or {}))
     except AnalysisProcedureError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     return {"kind": kind, "result": result.to_dict()}
 
 

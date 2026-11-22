@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -52,6 +52,7 @@ from pycaret_server.drift_monitor import (
     logs_since_live,
     min_logs_for_check,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.scheduler import schedule_job
 
 router = APIRouter(tags=["drift-alerts"])
@@ -101,7 +102,7 @@ class DriftSettingsUpdate(BaseModel):
 def _deployment(db: Session, deployment_id: str) -> Deployment:
     dep = db.get(Deployment, deployment_id)
     if dep is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return dep
 
 
@@ -288,9 +289,11 @@ def _list_alerts(
 ) -> dict:
     if status_filter:
         if status_filter not in _ALERT_STATUSES:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "status_must_be_one_of_alert_statuses",
                 f"status must be one of {sorted(_ALERT_STATUSES)}",
+                alert_statuses=sorted(_ALERT_STATUSES),
             )
         where = [*where, DriftAlert.status == status_filter]
     total = db.scalar(select(func.count()).select_from(DriftAlert).where(*where)) or 0
@@ -359,12 +362,18 @@ def acknowledge_alert(
 ) -> dict:
     alert = db.get(DriftAlert, alert_id)
     if alert is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "drift alert not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "drift_alert_not_found", "drift alert not found")
     member = _require_access(user, db, alert.workspace_id)
     if member is not None and member.role in _READ_ONLY_ROLES:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "read-only role cannot acknowledge alerts")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "read_only_role_cannot_acknowledge_alerts",
+            "read-only role cannot acknowledge alerts",
+        )
     if alert.status == "resolved":
-        raise HTTPException(status.HTTP_409_CONFLICT, "alert is already resolved")
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "alert_is_already_resolved", "alert is already resolved"
+        )
     if alert.status == "open":
         alert.status = "acknowledged"
         alert.acknowledged_at = datetime.now(UTC)

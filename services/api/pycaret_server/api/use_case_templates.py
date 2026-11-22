@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from pycaret_server.api.sample_data import (
 from pycaret_server.api.workspaces import ADMIN_ROLES, _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Workspace, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.use_case_templates import TEMPLATES, UseCaseTemplate, get_template
 
 router = APIRouter(tags=["use-case-templates"])
@@ -91,22 +92,25 @@ def use_use_case_template(
     """
     template = get_template(template_id)
     if template is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "template not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "template_not_found", "template not found")
     # Membership first, so non-members cannot probe which workspace ids exist.
     member = _require_access(user, db, workspace_id)
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     if not user.is_superuser and (member is None or member.role not in _WRITE_ROLES):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_create_projects_or",
             "your workspace role cannot create projects or pipelines",
         )
 
     sample = {s.name: s for s in _read_catalog()}.get(template.sample_dataset)
     if sample is None or not sample.available:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_410_GONE,
+            "sample_dataset_sample_dataset_for_this_template",
             f"sample dataset {template.sample_dataset!r} for this template is not available",
+            sample_dataset=template.sample_dataset,
         )
 
     for attempt in range(2):
@@ -131,7 +135,8 @@ def use_use_case_template(
             db.rollback()
             if attempt == 1:
                 break
-    raise HTTPException(
+    raise ApiError(
         status.HTTP_409_CONFLICT,
+        "another_request_is_creating_this_template_s",
         "another request is creating this template's project right now; try again",
     )

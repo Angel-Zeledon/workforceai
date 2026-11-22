@@ -164,11 +164,15 @@ def test_describe_model_sends_the_tuning_limits(client):
     assert r.status_code == 200, r.text
     assert r.json()["tuning_limits"] == {
         "max_grid_combinations": tl.MAX_GRID_COMBINATIONS,
+        "grid_fallback_iter": min(tl.MAX_GRID_COMBINATIONS, 200),
         "n_iter": {"default": tl.DEFAULT_TUNING_ITER, "min": 1, "max": 200},
         "folds": {"default": tl.DEFAULT_TUNING_FOLDS, "min": 2, "max": 10},
         "n_trials": {"default": tl.DEFAULT_TUNING_TRIALS, "min": 1, "max": 200},
         "timeout_s": {"default": tl.DEFAULT_TUNING_TIMEOUT_S, "min": 10, "max": 3600},
     }
+    # The same discrete option counts the server multiplies for its grid check.
+    grid = r.json()["tuning_grid"]["sizes"]
+    assert grid and all(isinstance(n, int) and n >= 1 for n in grid.values())
     # One source for the grid cap: the engine's default.
     assert tl.MAX_GRID_COMBINATIONS == DEFAULT_MAX_GRID_SIZE == 500
 

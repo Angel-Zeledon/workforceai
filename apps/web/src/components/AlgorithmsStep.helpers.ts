@@ -1,3 +1,4 @@
+import { localizeError, parseApiError } from '@/api/errors';
 import type {
   ForecastSettings,
   ModelCard,
@@ -131,9 +132,18 @@ export function parseTrainError(err: unknown): TrainError | null {
   if (!err) return null;
   const e = err as { response?: { data?: { detail?: unknown } }; message?: string };
   const detail = e.response?.data?.detail;
-  const message = typeof detail === 'string' ? detail : (e.message ?? String(err));
-  const m = /model '([^']+)'(?: parameter '([^']+)')?/.exec(message);
-  return { message, modelId: m?.[1] ?? null, param: m?.[2] ?? null };
+  const raw = typeof detail === 'string' ? detail : (e.message ?? String(err));
+  const parsed = parseApiError(err);
+  const pm = parsed.params.model_id;
+  const pp = parsed.params.param;
+  const m = /model '([^']+)'(?: parameter '([^']+)')?/.exec(raw);
+  const localized = localizeError(err);
+  return {
+    // Known codes read in the interface language; anything else keeps the server text.
+    message: localized.known ? localized.message : raw,
+    modelId: typeof pm === 'string' ? pm : (m?.[1] ?? null),
+    param: typeof pp === 'string' ? pp : (m?.[2] ?? null),
+  };
 }
 
 export type TuningDisabledKey =

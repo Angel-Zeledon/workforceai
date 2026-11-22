@@ -59,9 +59,10 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Any
 
-from fastapi import HTTPException, Request, status
+from fastapi import Request, status
 
 from pycaret_server.config import Settings, get_settings
+from pycaret_server.errors import ApiError
 
 logger = logging.getLogger(__name__)
 
@@ -337,8 +338,9 @@ def enforce_limit(request: Request, scope: str, subject: str, limit: int, window
         return
     retry = get_rate_limiter(request).hit(f"{scope}:{subject}", limit, window)
     if retry:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            "too_many_requests_try_again_later",
             "too many requests, try again later",
             headers={"Retry-After": str(retry)},
         )
@@ -359,8 +361,9 @@ def check_limit(request: Request, scope: str, subject: str, limit: int, window: 
     """Raise 429 when ``subject`` already has ``limit`` hits in ``window``; records nothing."""
     retry = peek_limit(request, scope, subject, limit, window)
     if retry:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            "too_many_requests_try_again_later",
             "too many requests, try again later",
             headers={"Retry-After": str(retry)},
         )
@@ -414,8 +417,9 @@ def enforce_api_key_limit(request: Request, key_id: str) -> None:
     headers = _rate_limit_headers(state)
     request.state.rate_limit_headers = headers
     if not state.allowed:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_429_TOO_MANY_REQUESTS,
+            "api_key_rate_limit_exceeded_retry_after",
             "API key rate limit exceeded, retry after the Retry-After delay",
             headers={**headers, "Retry-After": str(state.reset_after)},
         )

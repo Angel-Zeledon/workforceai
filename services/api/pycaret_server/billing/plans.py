@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -37,6 +37,7 @@ from pycaret_server.db import (
     Workspace,
     WorkspaceMember,
 )
+from pycaret_server.errors import ApiError
 
 SELF_HOSTED = "self_hosted"
 PAID_PLANS: tuple[str, ...] = ("pro", "team")
@@ -67,23 +68,30 @@ ACTIVE_TRIAL_STATES = ("queued", "running")
 ACTION_JOB_KIND = "trial_action"
 
 
-class PlanLimitExceeded(HTTPException):
+class PlanLimitExceeded(ApiError):
     """402 with the structured ``plan_limit`` detail the web app renders."""
 
     def __init__(
         self, *, limit: LimitKey, current: int | None, max_: int | None, plan: str
     ) -> None:
         self.limit = limit
+        message = _message(limit, current, max_, plan)
         super().__init__(
             status.HTTP_402_PAYMENT_REQUIRED,
-            detail={
+            "plan_limit",
+            message,
+            legacy_detail={
                 "code": "plan_limit",
                 "limit": limit,
                 "current": current,
                 "max": max_,
                 "plan": plan,
-                "message": _message(limit, current, max_, plan),
+                "message": message,
             },
+            limit=limit,
+            current=current,
+            max=max_,
+            plan=plan,
         )
 
 

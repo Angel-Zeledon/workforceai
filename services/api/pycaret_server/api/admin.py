@@ -16,13 +16,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import User, WorkspaceMember, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["admin"])
 
@@ -44,8 +45,10 @@ class UserAdminPatch(BaseModel):
 
 def _require_superuser(user: User) -> None:
     if not user.is_superuser:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "this endpoint requires a platform superuser"
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "this_endpoint_requires_a_platform_superuser",
+            "this endpoint requires a platform superuser",
         )
 
 
@@ -111,7 +114,7 @@ def patch_user(
     _require_superuser(user)
     target = db.get(User, user_id)
     if target is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "user_not_found", "user not found")
 
     if payload.is_superuser is False and target.is_superuser:
         remaining = db.scalar(
@@ -120,13 +123,16 @@ def patch_user(
             )
         )
         if (remaining or 0) == 0:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_409_CONFLICT,
+                "cannot_demote_the_last_active_superuser",
                 "cannot demote the last active superuser",
             )
 
     if payload.is_active is False and target.id == user.id:
-        raise HTTPException(status.HTTP_409_CONFLICT, "cannot deactivate yourself")
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "cannot_deactivate_yourself", "cannot deactivate yourself"
+        )
 
     if payload.is_superuser is not None:
         target.is_superuser = payload.is_superuser

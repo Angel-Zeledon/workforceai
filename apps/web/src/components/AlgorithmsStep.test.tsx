@@ -27,6 +27,7 @@ function card(id: string, name: string, family: string, hyper: ModelParameterCar
     family,
     tuning_limits: {
       max_grid_combinations: 500,
+      grid_fallback_iter: 200,
       n_iter: { default: 10, min: 1, max: 200 },
       folds: { default: 5, min: 2, max: 10 },
       n_trials: { default: 20, min: 1, max: 200 },

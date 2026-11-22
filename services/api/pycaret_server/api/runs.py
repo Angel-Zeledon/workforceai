@@ -67,6 +67,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
@@ -443,7 +444,7 @@ def _trial_access(
     r = _run_access(run_id, user, db, min_role)
     t = db.get(Trial, trial_id)
     if t is None or t.run_id != run_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "trial_not_found", "trial not found")
     return r, t
 
 
@@ -798,8 +799,9 @@ def download_trial(
 
     _, t = _trial_access(run_id, trial_id, user, db, "viewer")
     if not t.stored_path:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "trial_has_no_stored_pipeline_older_runs",
             "trial has no stored pipeline (older runs predate trial-level artifacts)",
         )
     store = get_object_store()
@@ -815,8 +817,9 @@ def download_trial(
         try:
             fp = store.open(stored_uri)
         except Exception as exc:  # noqa: BLE001 — driver-specific "no such key"
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_410_GONE,
+                "trial_pipeline_object_no_longer_exists_in",
                 "trial pipeline object no longer exists in the object store",
             ) from exc
         return StreamingResponse(
@@ -835,7 +838,11 @@ def download_trial(
     else:
         p = Path(stored_uri)
     if not p.is_file():
-        raise HTTPException(status.HTTP_410_GONE, "trial pipeline file no longer exists on disk")
+        raise ApiError(
+            status.HTTP_410_GONE,
+            "trial_pipeline_file_no_longer_exists_on",
+            "trial pipeline file no longer exists on disk",
+        )
     return FileResponse(
         path=str(p),
         media_type="application/octet-stream",
@@ -934,9 +941,12 @@ def export_trial(
     )
 
     if export_format not in _EXPORT_FORMATS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_export_format_export_format_must_be",
             f"unknown export_format {export_format!r}; must be one of {_EXPORT_FORMATS}",
+            export_format=export_format,
+            export_formats=_EXPORT_FORMATS,
         )
 
     r, t = _trial_access(run_id, trial_id, user, db, "viewer")
@@ -944,14 +954,18 @@ def export_trial(
         from pycaret_server.exports.kit import KIT_TARGETS
 
         if target not in KIT_TARGETS:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "format_kit_requires_target_one_of_kit",
                 f"format=kit requires ?target= one of {KIT_TARGETS}; got {target!r}",
+                kit_targets=KIT_TARGETS,
+                target=target,
             )
 
     if not t.stored_path:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "trial_has_no_stored_pipeline_older_runs",
             "trial has no stored pipeline (older runs predate trial-level artifacts)",
         )
 
@@ -967,7 +981,9 @@ def export_trial(
         try:
             content = notebook.render(ctx)
         except ExportDependencyError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
+            ) from exc
     elif export_format == "joblib":
         from pycaret_server.exports import joblib_export
 
@@ -986,7 +1002,9 @@ def export_trial(
         try:
             content = onnx_export.render(ctx)
         except OnnxNotSupportedError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)
+            ) from exc
     elif export_format == "mlflow":
         from pycaret_server.exports import mlflow_export
 
@@ -1037,24 +1055,28 @@ def promote_trial(
     """
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if t.is_baseline:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "the_baseline_trial_is_a_reference_model",
             "the baseline trial is a reference model and cannot be promoted",
         )
     if t.status != "succeeded":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_status_is_status_only_succeeded_trials",
             f"trial status is {t.status!r}; only succeeded trials can be promoted",
+            status_=t.status,
         )
     if not t.stored_path or not t.sha256:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
 
     name = payload.get("name")
     if not name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
 
     # ── Pipeline (legacy artifact pointer used by predict / rollback)
     prior = db.scalar(
@@ -1215,8 +1237,9 @@ def unpromote_trial(
     if pipe is not None:
         in_use = db.scalar(select(Deployment).where(Deployment.pipeline_id == pipe_id))
         if in_use is not None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_409_CONFLICT,
+                "pipeline_has_active_deployments_delete_those_fir",
                 "pipeline has active deployments — delete those first, then withdraw the promotion",
             )
 
@@ -1229,8 +1252,9 @@ def unpromote_trial(
             select(Deployment).where(Deployment.registered_model_version_id == rmv.id)
         )
         if in_use_rmv is not None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_409_CONFLICT,
+                "registered_model_version_has_active_deployments",
                 "registered model version has active deployments — delete "
                 "those first, then withdraw the promotion",
             )
@@ -1280,17 +1304,20 @@ def _spec_data_fields_from_run(run: Run, db: Session) -> dict:
     elif snap.get("data_source_id"):
         ds = db.get(DataSource, snap["data_source_id"])
         if ds is None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "data_source_referenced_by_this_run_no",
                 "data source referenced by this run no longer exists — cannot "
                 "tune or ensemble without the original dataset",
             )
         cfg = ds.config or {}
         path = cfg.get("path") or cfg.get("stored_path")
         if not path:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "data_source_id_has_no_on_disk",
                 f"data source {ds.id!r} has no on-disk path",
+                id=ds.id,
             )
         out["data_source_path"] = str(path)
     # A path from a snapshot or a row is only used for this run's own
@@ -1300,8 +1327,9 @@ def _spec_data_fields_from_run(run: Run, db: Session) -> dict:
         from pycaret_server.datasources.uploads import authorize_upload
 
         if not authorize_upload(out["data_source_path"], _workspace_id_for_run(run, db), db=db):
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "the_dataset_of_this_run_could_not",
                 "the dataset of this run could not be read; upload it again",
             )
     return out
@@ -1322,10 +1350,18 @@ def _experiment_setup(run: Run, db: Session) -> dict:
 def _workspace_id_for_run(run: Run, db: Session) -> str:
     exp = db.get(Experiment, run.experiment_id)
     if exp is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment row missing for run")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "experiment_row_missing_for_run",
+            "experiment row missing for run",
+        )
     proj = db.get(Project, exp.project_id)
     if proj is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project row missing for experiment")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "project_row_missing_for_experiment",
+            "project row missing for experiment",
+        )
     return proj.workspace_id
 
 
@@ -1361,8 +1397,9 @@ def _build_action_spec_from_trial(
 ) -> TrialActionSpec:
     stored = _trial_stored_path(trial)
     if not stored:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_has_no_stored_pipeline_cannot_use",
             "trial has no stored pipeline — cannot use as source",
         )
     snap = run.snapshot or {}
@@ -1438,9 +1475,11 @@ def tune_trial(
     """
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if r.status != "succeeded":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "run_status_is_status_only_succeeded_runs_2",
             f"run status is {r.status!r}; only succeeded runs can be tuned against",
+            status_=r.status,
         )
     action_params = {k: payload[k] for k in ("n_iter", "optimize", "fold", "round") if k in payload}
     spec = _build_action_spec_from_trial(r, t, action="tune", action_params=action_params, db=db)
@@ -1463,14 +1502,17 @@ def ensemble_trial(
     """Bag or Boost a single trial. Body: ``{method, n_estimators}``."""
     r, t = _trial_access(run_id, trial_id, user, db, "editor")
     if r.status != "succeeded":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "run_status_is_status",
             f"run status is {r.status!r}",
+            status_=r.status,
         )
     method = payload.get("method", "Bagging")
     if method not in ("Bagging", "Boosting"):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "method_must_be_bagging_or_boosting",
             "method must be 'Bagging' or 'Boosting'",
         )
     action_params = {"method": method}
@@ -1515,7 +1557,11 @@ def patch_trial(
     if "notes" in payload:
         notes = payload["notes"]
         if notes is not None and not isinstance(notes, str):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "notes must be a string or null")
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "notes_must_be_a_string_or_null",
+                "notes must be a string or null",
+            )
         t.notes = notes if notes else None
     db.commit()
     db.refresh(t)
@@ -1543,14 +1589,19 @@ def predict_trial(
     _r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
 
     rows = payload.get("rows")
     if not isinstance(rows, list) or not rows:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "rows must be a non-empty list of dicts")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "rows_must_be_a_non_empty_list",
+            "rows must be a non-empty list of dicts",
+        )
 
     try:
         import joblib
@@ -1559,17 +1610,21 @@ def predict_trial(
         pipe = joblib.load(_uri_to_local_path(stored))
         frame = pd.DataFrame.from_records(rows)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "could_not_coerce_rows_to_dataframe_exc",
             f"could not coerce rows to DataFrame: {exc}",
+            exc=exc,
         ) from exc
 
     try:
         preds = pipe.predict(frame)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "pipeline_predict_failed_exc",
             f"pipeline.predict failed: {exc}",
+            exc=exc,
         ) from exc
 
     out: dict = {"predictions": [_jsonable(v) for v in list(preds)]}
@@ -1632,16 +1687,18 @@ def trial_cv(
     r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
     task = _resolve_run_task(r)
     snap = r.snapshot or {}
     df = load_run_frame(r, db)
     if df is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "could_not_load_the_holdout_dataset_to",
             "could not load the holdout dataset to score",
         )
     target = snap.get("target")
@@ -1653,8 +1710,10 @@ def trial_cv(
         except Exception:  # noqa: BLE001
             pass
     if not target or target not in df.columns:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "run snapshot is missing the target column"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "run_snapshot_is_missing_the_target_column_2",
+            "run snapshot is missing the target column",
         )
 
     try:
@@ -1664,9 +1723,11 @@ def trial_cv(
 
         pipe = joblib.load(_uri_to_local_path(stored))
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "could_not_reload_pipeline_exc",
             f"could not reload pipeline: {exc}",
+            exc=exc,
         ) from exc
 
     y = df[target]
@@ -1679,15 +1740,22 @@ def trial_cv(
         scoring = ["r2", "neg_mean_absolute_error", "neg_root_mean_squared_error"]
         cv = KFold(n_splits=folds, shuffle=True, random_state=seed)
     else:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "per_fold_cv_not_supported_for_task",
             f"per-fold CV not supported for task {task!r}",
+            task=task,
         )
 
     try:
         result = cross_validate(pipe, X, y, cv=cv, scoring=scoring, n_jobs=1)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"cross_validate failed: {exc}") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "cross_validate_failed_exc",
+            f"cross_validate failed: {exc}",
+            exc=exc,
+        ) from exc
 
     folds_out = []
     for i in range(folds):
@@ -1752,16 +1820,18 @@ def trial_cohorts(
     r, t = _trial_access(run_id, trial_id, user, db, "viewer")
     stored = _trial_stored_path(t)
     if not stored:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "trial_has_no_stored_pipeline_artifact",
             "trial has no stored pipeline artifact",
         )
     task = _resolve_run_task(r)
     snap = r.snapshot or {}
     df = load_run_frame(r, db)
     if df is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "could_not_load_the_holdout_dataset",
             "could not load the holdout dataset",
         )
     target = snap.get("target")
@@ -1773,8 +1843,10 @@ def trial_cohorts(
         except Exception:  # noqa: BLE001
             pass
     if not target or target not in df.columns:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "run snapshot is missing the target column"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "run_snapshot_is_missing_the_target_column_2",
+            "run snapshot is missing the target column",
         )
 
     available = [c for c in df.columns if c != target]
@@ -1787,9 +1859,18 @@ def trial_cohorts(
             "available_columns": available,
         }
     if column == target:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cohort column cannot be the target")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "cohort_column_cannot_be_the_target",
+            "cohort column cannot be the target",
+        )
     if column not in df.columns:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"unknown column {column!r}")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "unknown_column_column",
+            f"unknown column {column!r}",
+            column=column,
+        )
 
     try:
         import joblib
@@ -1798,9 +1879,11 @@ def trial_cohorts(
 
         pipe = joblib.load(_uri_to_local_path(stored))
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "could_not_reload_pipeline_exc",
             f"could not reload pipeline: {exc}",
+            exc=exc,
         ) from exc
 
     # Re-derive the holdout using the snapshot's session_id so we score the

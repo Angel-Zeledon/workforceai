@@ -22,13 +22,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import ProjectRole, require_project_role
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Notebook, NotebookSession, Project, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.notebooks import get_notebook_manager
 
 router = APIRouter(tags=["notebooks"])
@@ -81,7 +82,7 @@ def _notebook_access(notebook_id: str, user, db: Session, min_role: ProjectRole)
     """Notebook by id, checked against its project's role."""
     n = db.get(Notebook, notebook_id)
     if n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "notebook_not_found", "notebook not found")
     require_project_role(db, user, n.project_id, min_role, not_found="notebook not found")
     return n
 
@@ -91,7 +92,7 @@ def _session_access(session_id: str, user, db: Session, min_role: ProjectRole) -
     s = db.get(NotebookSession, session_id)
     n = db.get(Notebook, s.notebook_id) if s is not None else None
     if s is None or n is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "session_not_found", "session not found")
     require_project_role(db, user, n.project_id, min_role, not_found="session not found")
     return s
 
@@ -128,7 +129,7 @@ def create_notebook(
     p = _project_access(project_id, user, db, "editor")
     name = payload.get("name")
     if not name or not isinstance(name, str):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_required", "name required")
     n = Notebook(
         workspace_id=p.workspace_id,
         project_id=project_id,
@@ -292,9 +293,11 @@ def start_session(
         s.status = "failed"
         s.error = f"{type(exc).__name__}: {exc}"
         db.commit()
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "failed_to_start_session_error",
             f"failed to start session: {s.error}",
+            error=s.error,
         ) from exc
 
     now = datetime.now(UTC)
@@ -337,7 +340,7 @@ def heartbeat(
 ) -> dict:
     s = db.get(NotebookSession, session_id)
     if s is None or s.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "session not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "session_not_found", "session not found")
     s.last_active_at = datetime.now(UTC)
     db.commit()
     return {"ok": True, "last_active_at": s.last_active_at.isoformat()}
@@ -408,16 +411,20 @@ def get_notebook_content(
     try:
         blob = store.get_bytes(n.object_uri)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_502_BAD_GATEWAY,
+            "could_not_fetch_notebook_bytes_exc",
             f"could not fetch notebook bytes: {exc}",
+            exc=exc,
         ) from exc
     try:
         content = json.loads(blob.decode("utf-8"))
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "notebook_bytes_are_not_valid_json_exc",
             f"notebook bytes are not valid JSON: {exc}",
+            exc=exc,
         ) from exc
     return {
         "notebook_id": notebook_id,
@@ -451,18 +458,26 @@ def save_notebook_content(
     n = _notebook_access(notebook_id, user, db, "editor")
     content = payload.get("content")
     if not isinstance(content, dict):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "content must be a JSON object")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "content_must_be_a_json_object",
+            "content must be a JSON object",
+        )
     # Light-weight ipynb shape check: nbformat + cells.
     if "nbformat" not in content or "cells" not in content:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "content_must_be_an_ipynb_nbformat_cells",
             "content must be an .ipynb (nbformat + cells required)",
         )
     try:
         blob = json.dumps(content).encode("utf-8")
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, f"content not JSON-serialisable: {exc}"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "content_not_json_serialisable_exc",
+            f"content not JSON-serialisable: {exc}",
+            exc=exc,
         ) from exc
 
     from pycaret_server.storage import get_object_store
@@ -471,8 +486,11 @@ def save_notebook_content(
     try:
         uri = store.put_bytes(f"notebooks/{notebook_id}.ipynb", blob)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, f"could not write notebook: {exc}"
+        raise ApiError(
+            status.HTTP_502_BAD_GATEWAY,
+            "could_not_write_notebook_exc",
+            f"could not write notebook: {exc}",
+            exc=exc,
         ) from exc
     n.object_uri = uri
     n.last_modified_at = datetime.now(UTC)
