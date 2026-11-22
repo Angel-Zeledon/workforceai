@@ -1,0 +1,155 @@
+---
+sourceHash: "d38078554df7"
+title: "Crear un pipeline en Pipeline Studio"
+description: "Crea un pipeline, agrega pasos de preprocesamiento en el lienzo, elige algoritmos y entrena."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "features/scaling"
+  - "features/encoding"
+  - "features/imputation"
+  - "evaluation/cross-validation"
+---
+
+Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Pipeline Studio es donde lo construyes de forma visual. Arrastras pasos a un lienzo, compruebas que la receta es válida y entrenas. Cada entrenamiento inicia una [ejecución](/docs/guides/runs/read-a-run/).
+
+Los pipelines se guardan en versiones. Cada vez que guardas, mlflow crea la siguiente versión y nada se sobrescribe, así que siempre puedes volver a una receta anterior.
+
+<Note>
+Necesitas el rol de Editor en el proyecto para crear o cambiar un pipeline. Los lectores pueden abrir los pipelines y leerlos.
+</Note>
+
+## Crea un pipeline
+
+<Steps>
+
+### Abre Pipelines
+
+Abre un proyecto y selecciona **Pipelines** en la barra lateral. La página lista los pipelines del proyecto, con su número de pasos, su tarea y su última versión (`v1`, `v2`).
+
+### Selecciona Nuevo
+
+Selecciona **Nuevo** y luego **Nuevo pipeline**. La otra opción, **Asistente de entrenamiento rápido**, se explica en [Casos de uso, plantillas y el asistente rápido](/docs/guides/pipelines/templates-and-wizard/).
+
+### Completa el diálogo
+
+- **Nombre**: por ejemplo `receta de abandono de clientes`.
+- **Tarea**: **Clasificación**, **Regresión**, **Clustering**, **Detección de anomalías** o **Pronóstico de series temporales**.
+- **Conjunto de datos**: elige una fuente de datos del espacio de trabajo.
+- **Variable objetivo**: la columna que el modelo debe predecir. La clasificación y la regresión la necesitan. Para el pronóstico de series temporales es la serie que se va a pronosticar; una única columna de fecha se convierte en el índice temporal. El clustering y la detección de anomalías no necesitan variable objetivo.
+
+Selecciona **Crear pipeline**. Se abre el editor.
+
+</Steps>
+
+<Warning title="Por ahora solo aparecen fuentes de datos CSV">
+La lista **Conjunto de datos** muestra las fuentes de datos que vienen de archivos CSV. Si ves **Todavía no hay fuentes de datos CSV en este espacio de trabajo; sube una primero**, [sube un CSV](/docs/guides/data/add-data/). Por ahora, los archivos Excel y Parquet no se pueden usar aquí.
+</Warning>
+
+## El lienzo
+
+El editor tiene tres áreas:
+
+- A la izquierda, el **catálogo de pasos**: cada paso de preprocesamiento disponible en tu servidor, agrupado por categoría (**Estructural**, **Imputación**, **Escalado**, **Codificación**, **Dimensionalidad**, **Selección de variables**, **Valores atípicos**, **Fecha y hora**, **Texto**). Usa **Buscar pasos** para encontrar uno.
+- En el centro, el **lienzo**: tu conjunto de datos arriba (nombre, filas y columnas), luego los pasos en orden, después el bloque **Selección de modelos** y el **Resultado**.
+- A la derecha, el **panel de configuración** del bloque seleccionado.
+
+<Screenshot src="/docs/img/pipeline-studio-canvas.png" alt="Pipeline Studio con el catálogo de pasos, un lienzo con tres pasos y el panel de configuración" />
+
+El encabezado muestra la versión que estás editando. Si el pipeline tiene varias versiones, el selector de versión te permite abrir una anterior. La etiqueta **cambios sin guardar** aparece cuando tienes ediciones que todavía no se guardaron.
+
+## Agrega y configura pasos
+
+<Steps>
+
+### Agrega un paso
+
+Arrastra un paso desde el catálogo al lienzo, o selecciona el botón **Agregar** de su fila. Un paso que necesita un componente opcional que no está instalado en tu servidor permanece en la lista, con la etiqueta **Requiere el extra ...**, pero no puedes agregarlo.
+
+### Elige sus columnas
+
+Selecciona el paso en el lienzo. En **Columnas**, elige a qué columnas se aplica, o selecciona **Seleccionar todas las compatibles** para tomar cada columna de un tipo adecuado. Si un paso apunta a un tipo de columna que tu selección no contiene, el panel te lo advierte.
+
+### Define sus parámetros
+
+En **Parámetros**, ajusta las opciones del paso. Los parámetros obligatorios están marcados. Deja un parámetro sin tocar para usar su valor predeterminado.
+
+### Ordena y administra
+
+Los pasos se ejecutan de arriba hacia abajo. Cada bloque tiene controles para **Subir**, **Bajar**, **Duplicar** y **Desactivar** (un bloque desactivado permanece en el lienzo, marcado como **desactivado**, pero no se ejecuta). El orden importa: por ejemplo, completa los valores faltantes antes de escalar.
+
+</Steps>
+
+Para entender las ideas detrás de los pasos comunes, lee las lecciones sobre [imputación](https://learning.mlflow.es/features/imputation/), [escalado](https://learning.mlflow.es/features/scaling/) y [codificación](https://learning.mlflow.es/features/encoding/).
+
+### Pipelines de series temporales
+
+En un pipeline de series temporales, un paso sobre la columna objetivo cambia la serie en sí, y mlflow deshace el cambio en los pronósticos. Solo se permiten allí los escaladores, las transformaciones de potencia y las transformaciones logarítmicas. Los pasos sobre otras columnas preparan las entradas adicionales. La columna de fecha ordena la serie, así que ningún paso puede usarla.
+
+## Recomendaciones y el asistente
+
+Encima del lienzo, dos paneles pueden ayudarte a elegir pasos.
+
+**Recomendaciones** son reglas calculadas a partir de tus datos. No son un modelo entrenado y no se envía nada a un servicio de IA. Por ejemplo, las reglas pueden sugerir eliminar una columna constante, escalar una columna asimétrica o imputar una columna con valores faltantes. Cada recomendación se explica con los nombres de las columnas y los números que la activaron. Para cada una puedes:
+
+- **Aceptar** para agregar el paso al lienzo.
+- **Editar columnas** para ajustar primero las columnas.
+- **Descartar** para ocultarla. Los descartes se guardan para ti, por pipeline y conjunto de datos. Selecciona **Mostrar descartadas** para verlos de nuevo.
+
+El **Asistente de pipeline** aparece solo cuando un administrador configuró un proveedor de IA para el espacio de trabajo (consulta [El asesor de IA](/docs/guides/ai-advisor/)). Selecciona **Sugerir un pipeline** y el asistente propone pasos y algoritmos. Ves la propuesta como una lista de lo que se **Agregado**, **Quitado** y **Sin cambios**, y nada cambia hasta que selecciones **Aceptar**. La propuesta se compara primero con el catálogo real, y los pasos inventados se descartan. **Rechazar** la descarta. Después de aceptar, guarda para conservar el resultado como una nueva versión.
+
+El asistente envía un resumen del perfil de datos al proveedor de IA de tu espacio de trabajo: nombres de columnas, tipos, valores faltantes y estadísticas generales. No envía filas ni valores individuales. Selecciona el icono de información junto al título para leer exactamente lo que se envía.
+
+## Validar
+
+Selecciona **Validar**. mlflow guarda tus cambios si hace falta y comprueba la receta contra el conjunto de datos real. Verás uno de dos resultados:
+
+- **Válido: quedan N columnas después de este pipeline.** La receta funciona, y N es el número de columnas que recibirá el modelo.
+- **Se encontraron N errores: revisa los bloques marcados abajo.** Los bloques marcados indican el problema, por ejemplo una columna que un paso anterior ya eliminó.
+
+Valida cuantas veces quieras. No entrena nada.
+
+## Elige algoritmos
+
+Selecciona el bloque **Selección de modelos**. Se abre la página **Algoritmos**. Un pequeño indicador en la parte superior muestra las etapas: **Datos**, **Transformaciones**, **Algoritmos** y **Resultados**.
+
+- A la izquierda, la lista de algoritmos para la tarea del pipeline, agrupados por familia, con un cuadro de búsqueda. Selecciona los que quieras comparar.
+- A la derecha, una tarjeta por cada algoritmo seleccionado. Cada tarjeta tiene un modo: **Automático** (parámetros predeterminados) o **Manual** (defines los parámetros en **Parámetros avanzados**). **Restablecer valores predeterminados** vuelve atrás.
+- Cada tarjeta también puede tener **Ajuste**: **Ninguno**, **Búsqueda aleatoria**, **Búsqueda en cuadrícula** o **Bayesiano**. El ajuste busca los hiperparámetros del algoritmo después del entrenamiento. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+Elige varios algoritmos. El objetivo de una ejecución es compararlos en igualdad de condiciones.
+
+### Configuración de validación cruzada
+
+Para clasificación y regresión, la tarjeta **Validación cruzada** define cómo se puntúan los modelos:
+
+- **Folds de CV**: en cuántas partes se divide el conjunto de entrenamiento. El rango va de 2 a 20 y el valor predeterminado es 10. Más folds dan una puntuación más estable y tardan más.
+- **Estrategia de folds**: **K-fold estratificada** (mantiene la proporción de cada clase igual en cada fold; solo clasificación), **K-fold**, **K-fold por grupos** o **K-fold estratificada por grupos**.
+- **Columna de grupo**: elige una cuando varias filas pertenecen al mismo paciente, tienda o cliente, para que todas las filas de un grupo queden juntas. Las estrategias por grupos la necesitan. La columna de grupo no se usa como variable.
+
+Los pipelines de series temporales tienen en cambio configuración de pronóstico, porque sus folds siguen el orden temporal. Para la teoría, lee [validación cruzada](https://learning.mlflow.es/evaluation/cross-validation/).
+
+## Entrena
+
+Selecciona **Entrenar N algoritmos** al final de la página Algoritmos. La pantalla **Entrenando** muestra **Algoritmo i de N** y una estimación del tiempo restante. Puedes esperar, o seleccionar **Ejecutar en segundo plano** y seguir trabajando. Cuando termina el entrenamiento, se abre la ejecución con su ranking. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+
+Si el entrenamiento falla, la pantalla muestra **El entrenamiento falló** con dos acciones: **Ver el registro de la ejecución** y **Volver a los algoritmos**.
+
+<Note title="Ejecutar y Entrenar">
+El botón **Ejecutar** del encabezado del editor ejecuta la selección guardada y te deja en el lienzo; la ejecución aparece al final, en **Ejecuciones**. **Entrenar** abre la pantalla de entrenamiento y luego la ejecución. Está deshabilitado hasta que elijas al menos un algoritmo (**Primero elige al menos un algoritmo**).
+</Note>
+
+## Versiones
+
+- **Guardar** crea la siguiente versión. La nueva versión se abre de inmediato.
+- El selector de versión del encabezado lista todas las versiones del pipeline. Una ejecución siempre conserva la versión que usó, así que editar después nunca cambia una ejecución pasada.
+- En la lista de pipelines puedes **Duplicar** un pipeline (una copia independiente con su propio historial, opcionalmente en otro conjunto de datos), **Guardar como plantilla** (pasos y algoritmos sin conjunto de datos) y eliminarlo. Eliminar un pipeline no elimina sus ejecuciones.
+- **Comentarios** abre un hilo de discusión por pipeline, compartido por todas las versiones.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Sigue el entrenamiento y compara los candidatos.</Card>
+<Card title="Plantillas y el asistente rápido" href="/docs/guides/pipelines/templates-and-wizard/">Empieza desde una plantilla en lugar de un lienzo vacío.</Card>
+<Card title="Mejorar un modelo" href="/docs/guides/runs/improve-a-model/">Ajusta, combina y apila los mejores candidatos.</Card>
+</CardGrid>
