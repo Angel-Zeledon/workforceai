@@ -1,45 +1,84 @@
 ---
 title: "Roles and permissions"
 description: "Workspace roles, project roles, private projects and what each role can do."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "responsible-ml/privacy"
 ---
 
-{/*
-WRITER BRIEF (batch D1). Delete this comment when the page is done and set status: complete.
-Purpose: Workspace roles, project roles, private projects and what each role can do.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- services/api/pycaret_server/api/workspaces.py (ADMIN_ROLES, VALID_ROLES)
-- services/api/pycaret_server/api/project_access.py
-- services/api/pycaret_server/api/project_members.py
-- services/api/pycaret_server/api/members.py
-- services/api/pycaret_server/config.py (project_default_role)
-- services/api/pycaret_server/auth/scopes.py
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Access in mlflow has two layers. A **workspace role** says what you can do across a workspace. A **project role** says what you can do inside one project. Your effective role on a project is decided from both, and it is always the same in the app, the API, the SDK and the MCP server.
 
 ## Workspace roles
 
-{/* TODO */}
+A workspace administrator gives each member a role on **Settings** > **Members**. The workspace has these roles:
+
+| Role | What it means |
+|---|---|
+| **Owner** | Administrator. Can manage members and owns every project. |
+| **Admin** | The same as Owner. |
+| **Project admin** | The same as Owner. |
+| **ML engineer** | Builds and ships models: can create projects, datasets, pipelines, runs, deployments and registry entries, and can run queries against connections. |
+| **Data scientist** | The same permissions as ML engineer. |
+| **Member** | The same permissions as ML engineer. |
+| **Viewer** | Read-only. |
+| **Service account** | Read-only. Intended for automation that only reads. |
+
+Owner, Admin and Project admin are the administrator roles: they can invite people, change roles, and change anything in every project. ML engineer, Data scientist and Member currently carry the same permissions; the names let you describe people's jobs.
+
+<Note>
+In this version the invite and role-change calls of the members API accept only `admin` and `member`, so the other roles in the list can be refused when you try to assign them. The permission rules below already apply to all eight roles.
+</Note>
+
+Every workspace keeps at least one administrator: the last one cannot be removed or demoted. A platform administrator (see the **Platform admin** page) can open every workspace.
+
+To add someone, they must already have an account. Enter their **Email**, choose a **Role** and select **Invite**. On the hosted service, your plan limits the number of members.
 
 ## Project roles
 
-{/* TODO */}
+Inside a project there are three roles:
+
+| Role | What it allows |
+|---|---|
+| **Viewer** | Read everything in the project, including comments. |
+| **Editor** | Also create, run, edit and comment: build pipelines, train, promote models. |
+| **Owner** | Also manage the project's roles and delete the project. |
+
+A project owner opens **Members and access** in the project header to give someone an explicit role, change it, or remove it so that they return to the default.
 
 ## How your effective role is decided
 
-{/* TODO */}
+mlflow looks at the first rule that applies:
+
+1. **Administrators** (workspace Owner, Admin or Project admin, and platform administrators) are **Owner** on every project.
+2. **Not a member of the workspace**: no access. The project does not appear for you at all.
+3. **An explicit project role** given to you is used.
+4. Otherwise you get the project's **default role**: **Editor** unless the server is configured otherwise.
+
+Workspace **Viewer** and **Service account** members are capped at **Viewer** on every project, whatever role a project owner gives them. A workspace administrator makes someone read-only; a project owner cannot undo that, and trying to grant more is refused.
+
+Reading needs Viewer, changing needs Editor, and managing roles needs Owner. Some things sit at the workspace level rather than in a project, such as datasets, secrets, deployments and the registry. For those, mlflow checks only your workspace role: anyone who is not read-only can create them.
 
 ## Private projects
 
-{/* TODO */}
+The server setting for the default project role can be set so that projects are private. Then a workspace member who has no explicit role on a project cannot see it: only workspace administrators and people with a role can open it. The project page shows a note, "Projects are private on this instance", and **Members and access** lists who has access.
+
+With the default of Editor, every workspace member can open every project.
 
 ## Read-only roles
 
-{/* TODO */}
+If your role is read-only on a project, the app hides actions that would fail. For example, the project **Overview** shows a **Read-only** badge and omits the primary button when the next step needs edit rights. Viewers can open runs, leaderboards, plots, models and deployments, but they cannot train, edit or deploy.
 
 ## API keys act as their owner
 
-{/* TODO */}
+An API key never has more access than the person who created it. Their workspace and project roles apply to every call, and a key made by a read-only member can only read. On top of that, a key has scopes: **read**, **write**, **predict** and, for platform administrators, **admin**. A key that is limited to **predict** can only call deployed models. See [API keys and scopes](/docs/api/api-keys/).
+
+Some actions never accept an API key, such as creating keys, changing your password and deleting your account. You must be signed in to do them.
+
+## Next steps
+
+<CardGrid>
+<Card title="Workspaces and projects" href="/docs/concepts/workspaces-and-projects/">How the two levels are organised.</Card>
+<Card title="Workspace settings" href="/docs/guides/settings/workspace-settings/">Invite people and manage a workspace.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Credentials and what they allow.</Card>
+</CardGrid>
