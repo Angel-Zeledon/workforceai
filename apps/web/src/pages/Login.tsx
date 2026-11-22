@@ -11,6 +11,7 @@ import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { DemoEnded, DemoStart } from '@/components/Demo';
 import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
+import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 
 /** Split-layout shell shared by Login and Signup. */
@@ -131,11 +132,9 @@ export function Login() {
           <label className="field" htmlFor="password">
             {t('fields.password', { ns: 'common' })}
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
-            className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
