@@ -30,6 +30,8 @@ export function localizeHref(href: string, locale: Locale): string {
 
 const en = {
   learn: 'Learn',
+  courses: 'Courses',
+  signIn: 'Sign in',
   curriculum: 'Curriculum',
   docs: 'Docs',
   openApp: 'Open mlflow',
@@ -75,6 +77,8 @@ export type Dict = typeof en;
 
 const es: Dict = {
   learn: 'Aprende',
+  courses: 'Cursos',
+  signIn: 'Iniciar sesión',
   curriculum: 'Temario',
   docs: 'Documentación',
   openApp: 'Abrir mlflow',

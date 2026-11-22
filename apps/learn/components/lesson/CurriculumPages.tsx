@@ -2,9 +2,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, GraduationCap } from 'lucide-react';
 
 import { LessonList, LessonSidebar, ModuleProgress } from '@/components/lesson/ProgressWidgets';
+import { ta } from '@/lib/academy-i18n';
+import { catalogHref } from '@/lib/course-links';
 import { getModule, getModules, homeHref, moduleHref, MODULES } from '@/lib/curriculum';
 import { LOCALES, OG_LOCALE, t, type Locale } from '@/lib/i18n';
 import { LEARN_URL } from '@/lib/urls';
@@ -28,6 +30,7 @@ export function HomePage({ locale }: { locale: Locale }) {
   const modules = getModules(locale);
   const first = modules[0]?.lessons[0];
   const lessonCount = modules.reduce((n, m) => n + m.lessons.length, 0);
+  const a = ta(locale);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <section className="max-w-3xl">
@@ -49,7 +52,21 @@ export function HomePage({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Link
+        href={catalogHref(locale)}
+        className="group mt-10 flex items-start gap-4 rounded-[14px] border border-accent-200 bg-accent-50/50 p-5 transition-colors hover:border-accent-300 sm:items-center"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-accent-600 shadow-sm">
+          <GraduationCap className="h-5 w-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-ink-900">{a.coursesTitle}</span>
+          <span className="mt-0.5 block text-sm leading-6 text-ink-600">{a.coursesLead}</span>
+        </span>
+        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-ink-400 group-hover:text-accent-600 sm:mt-0" aria-hidden />
+      </Link>
+
+      <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {modules.map((m, i) => (
           <li key={m.slug} className="flex flex-col rounded-[14px] border border-line bg-surface p-5">
             <span className="text-xs font-medium text-accent-700">
