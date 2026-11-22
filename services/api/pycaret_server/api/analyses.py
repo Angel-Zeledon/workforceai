@@ -68,6 +68,12 @@ def _analysis_access(analysis_id: str, user, db: Session, min_role: ProjectRole)
     return a
 
 
+def _procedure_error(exc: AnalysisProcedureError) -> ApiError:
+    """A procedure's refusal as a 400 carrying its own code + params."""
+    code = exc.code
+    return ApiError(status.HTTP_400_BAD_REQUEST, code, str(exc), **exc.params)
+
+
 def _resolve_df(
     db: Session, data_source_id: str | None, inline_csv: str | None, user: Any
 ) -> pd.DataFrame:
@@ -257,7 +263,7 @@ def run_persisted_analysis(
     try:
         result = run_analysis(a.kind, df, params)
     except AnalysisProcedureError as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise _procedure_error(exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -323,7 +329,15 @@ def run_transient_analysis(
     try:
         result = run_analysis(kind, df, dict(payload.get("params") or {}))
     except AnalysisProcedureError as exc:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
+        raise _procedure_error(exc) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "analysis_failed_name_exc",
+            f"analysis failed: {type(exc).__name__}: {exc}",
+            name__=type(exc).__name__,
+            exc=exc,
+        ) from exc
     return {"kind": kind, "result": result.to_dict()}
 
 

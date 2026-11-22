@@ -9,7 +9,13 @@ from typing import Any
 class AnalysisProcedureError(RuntimeError):
     """Raised when a procedure can't compute (missing column, empty
     group, singular matrix, …). The API layer converts this to a
-    400 with the message body."""
+    400 carrying ``code`` + ``params`` (so the web can translate it) and
+    the English message."""
+
+    def __init__(self, code: str, message: str, **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 @dataclass
@@ -33,6 +39,11 @@ class AnalysisResult:
     table: list[dict[str, Any]] = field(default_factory=list)
     # Plain-English interpretation rendered above the table.
     interpretation: str = ""
+    # Language-neutral form of the interpretation: a stable code plus the
+    # numbers it mentions. The web translates these; ``interpretation`` stays
+    # as the English fallback.
+    interpretation_code: str | None = None
+    interpretation_params: dict[str, Any] = field(default_factory=dict)
     # Plotly figure dict (data + layout).
     figure: dict[str, Any] | None = None
     # Free-form per-procedure extras (e.g. diagnostic test results).
@@ -48,6 +59,11 @@ class AnalysisResult:
             "ci_high": _safe_float(self.ci_high),
             "table": self.table,
             "interpretation": self.interpretation,
+            "interpretation_code": self.interpretation_code,
+            "interpretation_params": {
+                k: (_safe_float(v) if isinstance(v, float) else v)
+                for k, v in self.interpretation_params.items()
+            },
             "figure": self.figure,
             "extra": self.extra,
         }

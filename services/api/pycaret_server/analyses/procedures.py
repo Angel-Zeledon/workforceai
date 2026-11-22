@@ -32,14 +32,22 @@ from pycaret_server.analyses.base import (
 
 def _require_column(df: pd.DataFrame, col: str, role: str) -> pd.Series:
     if col not in df.columns:
-        raise AnalysisProcedureError(f"{role} column {col!r} not found in data")
+        raise AnalysisProcedureError(
+            "analysis_column_not_found",
+            f"{role} column {col!r} not found in data",
+            column=col,
+        )
     return df[col]
 
 
 def _coerce_numeric(s: pd.Series, col: str) -> pd.Series:
     out = pd.to_numeric(s, errors="coerce").dropna()
     if out.empty:
-        raise AnalysisProcedureError(f"column {col!r} has no numeric values after coercion")
+        raise AnalysisProcedureError(
+            "analysis_column_not_numeric",
+            f"column {col!r} has no numeric values after coercion",
+            column=col,
+        )
     return out
 
 
@@ -100,7 +108,9 @@ def run_ttest(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     groups = list(grp.dropna().unique())
     if len(groups) != 2:
         raise AnalysisProcedureError(
-            f"grouping column must have exactly 2 levels, got {len(groups)}"
+            "analysis_two_levels_required",
+            f"grouping column must have exactly 2 levels, got {len(groups)}",
+            count=len(groups),
         )
     a = _coerce_numeric(msr[grp == groups[0]], measure_col)
     b = _coerce_numeric(msr[grp == groups[1]], measure_col)
@@ -132,10 +142,15 @@ def run_ttest(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
                 "std": float(b.std(ddof=1)),
             },
         ],
-        interpretation=_interpret_pvalue(res.pvalue, alpha)
-        + f" Mean difference = {diff:.4g} (Cohen's d = {d:.3g})."
-        if d is not None
-        else "",
+        interpretation=(
+            _interpret_pvalue(res.pvalue, alpha)
+            + (f" Mean difference = {diff:.4g} (Cohen's d = {d:.3g})." if d is not None else "")
+        ),
+        **(
+            _code("ttest", res.pvalue, alpha, diff=float(diff), d=float(d))
+            if d is not None
+            else _code("significance", res.pvalue, alpha)
+        ),
         figure=_bar_figure(
             [str(groups[0]), str(groups[1])],
             [float(a.mean()), float(b.mean())],
@@ -171,6 +186,7 @@ def run_paired_ttest(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
             {"column": b_col, "n": int(len(b)), "mean": float(b.mean())},
         ],
         interpretation=_interpret_pvalue(res.pvalue) + f" Paired mean diff = {diff:.4g}.",
+        **_code("paired_ttest", res.pvalue, diff=float(diff)),
         figure=_bar_figure([a_col, b_col], [float(a.mean()), float(b.mean())], "mean"),
     )
 
@@ -185,7 +201,11 @@ def run_mannwhitney(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     msr = _require_column(df, measure_col, "measure")
     levels = list(grp.dropna().unique())
     if len(levels) != 2:
-        raise AnalysisProcedureError("Mann-Whitney needs exactly 2 levels")
+        raise AnalysisProcedureError(
+            "analysis_two_levels_required",
+            f"Mann-Whitney needs exactly 2 levels, got {len(levels)}",
+            count=len(levels),
+        )
     a = _coerce_numeric(msr[grp == levels[0]], measure_col)
     b = _coerce_numeric(msr[grp == levels[1]], measure_col)
     res = stats.mannwhitneyu(a, b, alternative="two-sided")
@@ -202,6 +222,7 @@ def run_mannwhitney(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             {"group": str(levels[1]), "n": int(n2), "median": float(b.median())},
         ],
         interpretation=_interpret_pvalue(res.pvalue),
+        **_code("significance", res.pvalue),
         figure=_bar_figure(
             [str(levels[0]), str(levels[1])],
             [float(a.median()), float(b.median())],
@@ -223,7 +244,11 @@ def run_anova_oneway(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
     msr = _require_column(df, measure_col, "measure")
     groups = [_coerce_numeric(msr[grp == lvl], measure_col) for lvl in grp.dropna().unique()]
     if len(groups) < 2:
-        raise AnalysisProcedureError("ANOVA needs at least 2 groups")
+        raise AnalysisProcedureError(
+            "analysis_groups_required",
+            f"ANOVA needs at least 2 groups, got {len(groups)}",
+            count=len(groups),
+        )
     res = stats.f_oneway(*groups)
     # Omega² = (SS_between - df_between * MS_within) / (SS_total + MS_within).
     grand = pd.concat(groups)
@@ -255,6 +280,7 @@ def run_anova_oneway(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
         ],
         interpretation=_interpret_pvalue(res.pvalue)
         + f" Between-group SS = {ss_between:.4g}, within = {ss_within:.4g}.",
+        **_code("anova", res.pvalue, ss_between=ss_between, ss_within=ss_within),
         figure=_bar_figure(
             [str(lvl) for lvl in levels],
             [float(g.mean()) for g in groups],
@@ -282,6 +308,7 @@ def run_kruskal(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             for lvl, g in zip(levels, groups, strict=False)
         ],
         interpretation=_interpret_pvalue(res.pvalue),
+        **_code("significance", res.pvalue),
         figure=_bar_figure(
             [str(lvl) for lvl in levels],
             [float(g.median()) for g in groups],
@@ -316,6 +343,7 @@ def run_chi2(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             for idx, row in table.iterrows()
         ],
         interpretation=_interpret_pvalue(p) + f" dof = {dof}.",
+        **_code("chi2", p, dof=int(dof)),
         figure=_bar_figure(
             [str(idx) for idx in table.index],
             [int(table.loc[idx].sum()) for idx in table.index],
@@ -344,7 +372,9 @@ def run_ols(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     response = params["response"]
     predictors: list[str] = list(params.get("predictors") or [])
     if not predictors:
-        raise AnalysisProcedureError("predictors list must be non-empty")
+        raise AnalysisProcedureError(
+            "analysis_predictors_required", "predictors list must be non-empty"
+        )
     add_intercept = bool(params.get("add_intercept", True))
 
     y = _coerce_numeric(_require_column(df, response, "response"), response)
@@ -419,6 +449,14 @@ def run_ols(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             f"Durbin-Watson = {dw:.3g}."
         ),
         figure=fig,
+        **_code(
+            "ols",
+            model.f_pvalue,
+            r2=float(model.rsquared),
+            r2_adj=float(model.rsquared_adj),
+            f=float(model.fvalue),
+            dw=dw,
+        ),
         extra={
             "rsquared": float(model.rsquared),
             "rsquared_adj": float(model.rsquared_adj),
@@ -484,6 +522,7 @@ def run_kaplan_meier(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
             p_value=None,
             table=rows,
             interpretation="Survival curves by group; median rows in the table.",
+            interpretation_code="km_groups",
             figure=figure,
         )
     kmf.fit(t, e)
@@ -503,6 +542,7 @@ def run_kaplan_meier(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult
             }
         ],
         interpretation="Non-parametric survival curve.",
+        interpretation_code="km_single",
         figure=_line_figure(
             [float(x) for x in sf.index],
             [float(v) for v in sf.iloc[:, 0]],
@@ -522,7 +562,11 @@ def run_logrank(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
     df = df.dropna(subset=[time_col, event_col, group_col])
     levels = list(df[group_col].unique())
     if len(levels) != 2:
-        raise AnalysisProcedureError("log-rank needs exactly 2 groups")
+        raise AnalysisProcedureError(
+            "analysis_two_levels_required",
+            f"log-rank needs exactly 2 groups, got {len(levels)}",
+            count=len(levels),
+        )
     a = df[df[group_col] == levels[0]]
     b = df[df[group_col] == levels[1]]
     res = logrank_test(
@@ -539,6 +583,7 @@ def run_logrank(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             {"group": str(levels[1]), "n": int(len(b)), "events": int(b[event_col].sum())},
         ],
         interpretation=_interpret_pvalue(res.p_value),
+        **_code("significance", res.p_value),
         figure=None,
     )
 
@@ -585,6 +630,11 @@ def run_cox_ph(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             f"Log-likelihood = {cph.log_likelihood_:.4g}."
         ),
         figure=None,
+        interpretation_code="cox",
+        interpretation_params={
+            "concordance": float(cph.concordance_index_),
+            "log_likelihood": float(cph.log_likelihood_),
+        },
         extra={"concordance": float(cph.concordance_index_)},
     )
 
@@ -650,6 +700,12 @@ def run_arima(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
                 "margin": {"l": 60, "r": 20, "t": 20, "b": 50},
             },
         },
+        interpretation_code="arima",
+        interpretation_params={
+            "order": ", ".join(str(int(o)) for o in order),
+            "aic": float(model.aic),
+            "bic": float(model.bic),
+        },
         extra={"aic": float(model.aic), "bic": float(model.bic)},
     )
 
@@ -664,7 +720,8 @@ def run_prophet(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
         from prophet import Prophet  # type: ignore[import-not-found]
     except ImportError as exc:  # noqa: BLE001
         raise AnalysisProcedureError(
-            "prophet not installed; pip install pycaret-server[prophet]"
+            "analysis_prophet_missing",
+            "prophet not installed; pip install pycaret-server[prophet]",
         ) from exc
 
     date_col = params["date_column"]
@@ -692,6 +749,8 @@ def run_prophet(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
             for row in fc_tail.itertuples()
         ],
         interpretation=f"Prophet {horizon}-day forecast.",
+        interpretation_code="prophet",
+        interpretation_params={"horizon": horizon},
         figure={
             "data": [
                 {
@@ -716,6 +775,25 @@ def run_prophet(df: pd.DataFrame, params: dict[str, Any]) -> AnalysisResult:
 
 
 # ─────────────────────────────────────────── interpretation helper
+
+
+def _verdict(p: float | None, alpha: float) -> str:
+    """``reject`` / ``fail`` / ``na``: the language-neutral reading of a p-value."""
+    if p is None or (isinstance(p, float) and (p != p or p == float("inf"))):
+        return "na"
+    return "reject" if p < alpha else "fail"
+
+
+def _code(code: str, p: float | None, alpha: float = 0.05, **params: float) -> dict[str, Any]:
+    """Keyword args for :class:`AnalysisResult`: a code the web translates plus its numbers.
+
+    ``interpretation`` keeps the English prose for API/SDK consumers; the web
+    renders ``interpretation_code`` + ``interpretation_params`` in its own language.
+    """
+    out: dict[str, Any] = {"verdict": _verdict(p, alpha), "alpha": alpha, **params}
+    if p is not None and p == p and p != float("inf"):
+        out["p"] = float(p)
+    return {"interpretation_code": code, "interpretation_params": out}
 
 
 def _interpret_pvalue(p: float, alpha: float = 0.05) -> str:
