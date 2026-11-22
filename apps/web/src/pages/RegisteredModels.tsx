@@ -131,6 +131,7 @@ export function RegisteredModels() {
                 icon={Boxes}
                 title={t('registeredModels.emptyTitle')}
                 description={t('registeredModels.emptyBody')}
+                nextStep={{ label: t('registeredModels.emptyNextStep'), to: `/workspaces/${wsId}` }}
                 action={
                   canWrite
                     ? { label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }

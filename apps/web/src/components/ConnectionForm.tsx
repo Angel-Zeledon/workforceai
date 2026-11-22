@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
+import { AdvancedSection } from './ui/AdvancedSection';
 import {
   KIND_SCHEMAS,
   kindUsesSecret,
@@ -98,15 +99,21 @@ export function ConnectionFields({
       )}
       {kindUsesSecret(kind) && (
         <>
-          <div>
-            <span className="field">{t('connectionForm.credentialsLabel')}</span>
-            <Select
-              aria-label={t('connectionForm.credentialsLabel')}
-              value={secretId}
-              onChange={onSecretIdChange}
-              options={secretOptions}
-            />
-          </div>
+          <AdvancedSection
+            formId="connection"
+            title={t('connectionForm.advancedTitle')}
+            hint={t('connectionForm.advancedHint')}
+          >
+            <div>
+              <span className="field">{t('connectionForm.credentialsLabel')}</span>
+              <Select
+                aria-label={t('connectionForm.credentialsLabel')}
+                value={secretId}
+                onChange={onSecretIdChange}
+                options={secretOptions}
+              />
+            </div>
+          </AdvancedSection>
           {!secretId && (
             <div>
               <label className="field" htmlFor="connection-password">

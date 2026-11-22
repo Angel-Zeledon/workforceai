@@ -45,6 +45,8 @@
     }
   },
   "connectionForm": {
+    "advancedTitle": "Usar un secreto guardado",
+    "advancedHint": "en lugar de escribir una contraseña",
     "experimental": "Experimental",
     "experimentalHint": "Implementado, pero aún no verificado con el servicio real",
     "credentialsLabel": "Credenciales",
@@ -105,6 +107,7 @@
     }
   },
   "llmSettings": {
+    "advancedHint": "URL base personalizada",
     "title": "Configuración del proveedor de LLM",
     "subtitle": "Qué LLM responde las consultas sobre conjuntos de datos y experimentos. Solo asesora: el motor determinista ejecuta lo que tú apruebas.",
     "breadcrumb": "LLM",

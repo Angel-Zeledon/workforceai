@@ -15,6 +15,7 @@ import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Dialog } from './Dialog';
+import { AdvancedSection } from './ui/AdvancedSection';
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
@@ -124,23 +125,25 @@ export function DeployFromPipelineDialog({
             />
           </p>
         </div>
-        <div>
-          <label htmlFor={authId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
-            {t('fromPipeline.authLabel')}
-          </label>
-          <select
-            id={authId}
-            className="input"
-            value={authMode}
-            onChange={(e) =>
-              setAuthMode(e.target.value as 'workspace' | 'api-key' | 'public')
-            }
-          >
-            <option value="workspace">{t('fromPipeline.authWorkspace')}</option>
-            <option value="api-key">{t('fromPipeline.authApiKey')}</option>
-            {isAdmin && <option value="public">{t('fromPipeline.authPublic')}</option>}
-          </select>
-        </div>
+        <AdvancedSection formId="deploy" hint={t('fromPipeline.advancedHint')}>
+          <div>
+            <label htmlFor={authId} className="block text-xs text-ink-500 dark:text-ink-400 mb-1">
+              {t('fromPipeline.authLabel')}
+            </label>
+            <select
+              id={authId}
+              className="input"
+              value={authMode}
+              onChange={(e) =>
+                setAuthMode(e.target.value as 'workspace' | 'api-key' | 'public')
+              }
+            >
+              <option value="workspace">{t('fromPipeline.authWorkspace')}</option>
+              <option value="api-key">{t('fromPipeline.authApiKey')}</option>
+              {isAdmin && <option value="public">{t('fromPipeline.authPublic')}</option>}
+            </select>
+          </div>
+        </AdvancedSection>
         {deploy.error && (
           <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">
             {errorMessage(deploy.error)}

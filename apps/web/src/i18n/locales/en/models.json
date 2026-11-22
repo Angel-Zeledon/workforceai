@@ -5,6 +5,7 @@
     "newModel": "New model",
     "emptyTitle": "No registered models yet",
     "emptyBody": "Register a model to version it, track governance, and deploy it.",
+    "emptyNextStep": "Register the best model of a run",
     "currentVersion": "Current version",
     "open": "Open →",
     "newDialogTitle": "New registered model",

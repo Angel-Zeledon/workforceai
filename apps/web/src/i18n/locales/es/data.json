@@ -90,6 +90,7 @@
     "loading": "Cargando fuentes de datos…",
     "emptyTitle": "Aún no hay fuentes de datos",
     "emptyBody": "Sube un archivo CSV, Excel o Parquet, o conecta una base de datos. Luego, los experimentos pueden usarlo desde el selector de fuentes de datos.",
+    "emptyNextStep": "Crear un pipeline con ellos",
     "exploreModalHint": "Abrir el análisis exploratorio interactivo",
     "rows_one": "{{n}} fila",
     "rows_other": "{{n}} filas",

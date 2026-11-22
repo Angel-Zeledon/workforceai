@@ -77,6 +77,7 @@ export function Deployments() {
           icon={Rocket}
           title={t('deployments.emptyTitle')}
           description={t('deployments.emptyBody')}
+          nextStep={{ label: t('deployments.emptyNextStep'), to: `/workspaces/${wsId}/monitoring` }}
           action={{ label: t('deployments.emptyAction'), to: `/workspaces/${wsId}/models` }}
         />
       )}

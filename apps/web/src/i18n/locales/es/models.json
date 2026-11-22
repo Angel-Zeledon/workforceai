@@ -5,6 +5,7 @@
     "newModel": "Nuevo modelo",
     "emptyTitle": "Todavía no hay modelos registrados",
     "emptyBody": "Registra un modelo para versionarlo, controlar su gobernanza y desplegarlo.",
+    "emptyNextStep": "Registrar el mejor modelo de una ejecución",
     "currentVersion": "Versión actual",
     "open": "Abrir →",
     "newDialogTitle": "Nuevo modelo registrado",

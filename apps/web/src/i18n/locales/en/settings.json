@@ -45,6 +45,8 @@
     }
   },
   "connectionForm": {
+    "advancedTitle": "Use a saved secret",
+    "advancedHint": "instead of typing a password",
     "experimental": "Experimental",
     "experimentalHint": "Implemented but not yet verified against the real service",
     "credentialsLabel": "Credentials",
@@ -105,6 +107,7 @@
     }
   },
   "llmSettings": {
+    "advancedHint": "Custom base URL",
     "title": "LLM provider settings",
     "subtitle": "Which LLM answers dataset and experiment consultations. Advisory only: the deterministic engine executes what you approve.",
     "breadcrumb": "LLM",

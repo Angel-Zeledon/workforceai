@@ -18,6 +18,7 @@
     "subtitle": "Endpoints de predicción en vivo. Abre uno para probarlo, procesar un archivo por lotes o vigilar la deriva.",
     "emptyTitle": "Todavía no hay despliegues",
     "emptyBody": "Despliega una versión de un modelo registrado para obtener un endpoint de predicción en vivo.",
+    "emptyNextStep": "Monitorizar su salud",
     "emptyAction": "Abrir el registro de modelos",
     "listAria": "Despliegues",
     "rowPredictions_one": "{{formatted}} predicción",
@@ -67,6 +68,7 @@
     "pipelineId": "ID del pipeline"
   },
   "fromPipeline": {
+    "advancedHint": "Control de acceso",
     "title": "Desplegar {{name}}",
     "titleFallback": "Desplegar pipeline",
     "description": "Crea un endpoint de servicio, accesible por su slug, respaldado por este pipeline.",

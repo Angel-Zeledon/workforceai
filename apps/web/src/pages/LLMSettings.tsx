@@ -26,6 +26,7 @@ import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
 
 type ProviderChoice = {
@@ -323,25 +324,27 @@ export function LLMSettings() {
             </div>
           )}
 
-          <div>
-            <label className="field" htmlFor="baseurl">
-              {t('llmSettings.baseUrlLabel')}
-            </label>
-            <input
-              id="baseurl"
-              className="input"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder={t('llmSettings.baseUrlPlaceholder')}
-            />
-            <p className="hint mt-1">
-              <Trans
-                t={t}
-                i18nKey="llmSettings.baseUrlHint"
-                components={{ strong: <strong />, code: <code className="font-mono" /> }}
+          <AdvancedSection formId="llm-settings" hint={t('llmSettings.advancedHint')}>
+            <div>
+              <label className="field" htmlFor="baseurl">
+                {t('llmSettings.baseUrlLabel')}
+              </label>
+              <input
+                id="baseurl"
+                className="input"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder={t('llmSettings.baseUrlPlaceholder')}
               />
-            </p>
-          </div>
+              <p className="hint mt-1">
+                <Trans
+                  t={t}
+                  i18nKey="llmSettings.baseUrlHint"
+                  components={{ strong: <strong />, code: <code className="font-mono" /> }}
+                />
+              </p>
+            </div>
+          </AdvancedSection>
 
           <label className="flex items-center gap-2 cursor-pointer">
             <input
