@@ -1,0 +1,116 @@
+---
+sourceHash: "28fe6dde6fb9"
+title: "Métricas de regresión: MAE, RMSE, R2 y MAPE"
+description: "Qué premia y qué castiga cada una de MAE, RMSE, R2 y MAPE, cómo calcularlas a mano y cómo elegir la que coincida con el costo de una predicción equivocada."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Calcular MAE, RMSE, R2 y MAPE"
+  - "Explicar por qué RMSE castiga los errores grandes"
+  - "Evitar las trampas de MAPE cerca de cero"
+prerequisites:
+  - "supervised/regression-basics"
+docs:
+  - "modeling/metrics"
+  - "tasks/regression"
+tryIt:
+  section: runs
+  label: "Ordena un ranking de regresión"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución de regresión terminada."
+    - "En el ranking, haz clic en el encabezado de la columna RMSE para ordenar por ella, y luego en el encabezado de MAE."
+    - "Revisa si el mismo modelo sigue arriba. Si el orden cambia, las dos métricas no coinciden en cuánto importa un error grande."
+    - "Abre un modelo candidato y lee su métrica principal: indica si un valor más bajo o más alto es mejor."
+quiz:
+  - q: "Dos modelos tienen el mismo MAE. El modelo A comete muchos errores pequeños. El modelo B comete unos pocos errores muy grandes y muchos diminutos. ¿Cuál tiene el RMSE más alto?"
+    options:
+      - "RMSE no se puede comparar con MAE"
+      - "Modelo A"
+      - "Modelo B"
+      - "Tienen el mismo RMSE"
+    answer: 2
+    explain: "RMSE eleva al cuadrado cada error antes de promediar, así que los errores grandes pesan mucho más. Para el mismo error absoluto promedio, el modelo con algunos errores grandes tiene el RMSE mayor."
+  - q: "Un modelo predice precios de casas y obtiene R2 = 0.00 con datos de validación. ¿Qué significa?"
+    options:
+      - "El modelo no es mejor que predecir siempre el precio promedio"
+      - "El modelo es peor que adivinar al azar"
+      - "Todos los errores son cero"
+      - "El modelo es perfecto"
+    answer: 0
+    explain: "R2 compara el modelo con una línea base que siempre predice la media del objetivo. R2 = 0 significa el mismo error cuadrado que esa línea base. R2 = 1 es perfecto, y R2 puede incluso ser negativo."
+  - q: "¿Por qué MAPE es una mala elección cuando algunos valores reales están cerca de cero?"
+    options:
+      - "Siempre es mayor que RMSE"
+      - "MAPE no se puede calcular para números positivos"
+      - "Divide cada error entre el valor real, así que los valores reales pequeños producen porcentajes enormes"
+      - "Ignora el signo del error"
+    answer: 2
+    explain: "Un valor real de 2 predicho como 12 es un error de 500%, aunque la diferencia sea solo 10 unidades. Unas cuantas filas así pueden dominar el promedio."
+---
+
+## Intuición
+
+Un modelo de regresión predice un número, así que cada predicción se equivoca por alguna cantidad. Una métrica convierte la lista de errores en un solo puntaje. Las distintas métricas responden preguntas distintas sobre la misma lista.
+
+Piensa en una empresa de entregas que estima cuántos minutos tomará cada viaje. **MAE** pregunta: “En promedio, ¿cuántos minutos nos equivocamos?” Cada minuto de error cuenta igual. **RMSE** hace la misma pregunta, pero reacciona con fuerza ante los errores grandes: un viaje que se retrasa 60 minutos duele mucho más que seis viajes que se retrasan 10 minutos. **R2** pregunta: “¿Cuánto mejor somos que una suposición perezosa que siempre dice la duración promedio?” **MAPE** pregunta: “¿En qué porcentaje nos equivocamos?”, lo que ayuda cuando un error de 5 minutos en un viaje de 10 minutos es peor que un error de 5 minutos en un viaje de 3 horas.
+
+Ninguna es la mejor en general. La correcta depende de lo que te cuesta una predicción equivocada.
+
+## Visualízalo
+
+La diferencia clave entre MAE y RMSE es cómo crece la penalización con el tamaño de un solo error.
+
+<Figure caption="Un error de tamaño 4 cuesta 4 con el error absoluto, pero 16 con el error cuadrático. RMSE es la raíz cuadrada del error cuadrático promedio.">
+<ErrorPenalty />
+</Figure>
+
+El error absoluto crece en línea recta. El error cuadrático crece como un cuenco: los errores pequeños casi desaparecen, y los grandes dominan.
+
+## La matemática
+
+Sea <M tex="y_i" /> el valor real, <M tex="\hat{y}_i" /> la predicción y <M tex="n" /> el número de filas. Entonces:
+
+<MathBlock tex="\text{MAE} = \frac{1}{n}\sum_{i=1}^{n} |y_i - \hat{y}_i| \qquad \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} (y_i - \hat{y}_i)^2}" />
+
+<MathBlock tex="R^2 = 1 - \frac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2} \qquad \text{MAPE} = \frac{1}{n}\sum_{i=1}^{n} \left|\frac{y_i - \hat{y}_i}{y_i}\right|" />
+
+Aquí <M tex="\bar{y}" /> es la media de los valores reales. MSE es RMSE antes de la raíz cuadrada. De esto se desprenden algunos hechos:
+
+- RMSE es siempre al menos tan grande como MAE. Son iguales solo cuando todos los errores tienen el mismo tamaño. Mientras mayor sea la diferencia, más desiguales son los errores.
+- MAE y RMSE están en la unidad del objetivo (euros, minutos). MSE está en unidades al cuadrado, por eso se prefiere RMSE.
+- En R2, la suma de arriba es lo que el modelo se equivoca y la de abajo es lo que se equivoca la línea base que solo predice la media. R2 = 1 es perfecto, R2 = 0 iguala a la línea base, y R2 menor que 0 es peor que la línea base.
+- MAPE es una fracción (multiplica por 100 para obtener porcentaje). No está definido cuando un valor real es 0.
+
+## Ejemplo resuelto
+
+Cinco casas, precios en miles. Los números son inventados para facilitar la aritmética.
+
+| Casa | Real | Predicho | Error (predicho menos real) |
+|---|---|---|---|
+| 1 | 200 | 210 | +10 |
+| 2 | 250 | 240 | -10 |
+| 3 | 300 | 310 | +10 |
+| 4 | 350 | 330 | -20 |
+| 5 | 400 | 450 | +50 |
+
+- **MAE** = (10 + 10 + 10 + 20 + 50) / 5 = 100 / 5 = **20**.
+- **MSE** = (100 + 100 + 100 + 400 + 2500) / 5 = 3200 / 5 = 640, así que **RMSE** = sqrt(640) = **25.3**.
+- **R2**: la media real del precio es 300, así que la suma de errores de la línea base es 100² + 50² + 0 + 50² + 100² = 25,000. R2 = 1 - 3200 / 25,000 = **0.872**.
+- **MAPE** = (0.05 + 0.04 + 0.033 + 0.057 + 0.125) / 5 = 0.305 / 5 = **6.1%**.
+
+La casa 5 por sí sola aporta 2500 de los 3200 del error cuadrático. Si su error fuera solo +10, MAE sería 12 y RMSE sería 12.6: casi iguales. La brecha entre MAE (20) y RMSE (25.3) en la tabla es la señal de que una predicción está muy lejos. Revisa esa fila antes de confiar en el promedio.
+
+## Cómo lo hace mlflow
+
+Para las ejecuciones de regresión, el ranking muestra **MAE**, **MSE**, **RMSE**, **R2**, **RMSLE** y **MAPE** para cada modelo. En todas, un valor más bajo es mejor, excepto en **R2**, donde un valor más alto es mejor; el ranking y la página del modelo indican qué dirección aplica a la métrica que miras. Haz clic en el encabezado de una columna para ordenar por ella. Los puntajes del ranking son promedios de validación cruzada. Consulta la [referencia de métricas](/docs/modeling/metrics/) en la documentación para ver la lista completa.
+
+## Errores comunes
+
+- **Juzgar un número sin línea base.** Un RMSE de 25 no significa nada hasta que sepas la dispersión del objetivo. Compara con el modelo base en el ranking, o mira R2.
+- **Usar RMSE cuando los valores atípicos son ruido.** Unas cuantas filas corruptas pueden dominarlo, y terminas ajustando el modelo para perseguir datos malos. Revisa primero los errores más grandes y considera MAE.
+- **Usar MAE cuando los errores grandes son costosos.** Un modelo con desastres poco frecuentes parece tan bueno como uno estable. Elige RMSE cuando un error grande es mucho peor que varios pequeños.
+- **Usar MAPE con ceros o valores pequeños.** El porcentaje explota o no está definido. Usa MAE, u otro error sin escala, para objetivos que tocan cero.
+- **Leer R2 como exactitud.** Un R2 de 0.9 puede seguir significando errores inaceptables en euros, y un R2 bajo puede estar bien cuando el objetivo es ruidoso. Siempre traduce el error a la unidad que te importa.
+- **Comparar métricas entre objetivos distintos.** El RMSE de precios y el RMSE de precios en logaritmo no son comparables. Compara modelos sobre el mismo objetivo.

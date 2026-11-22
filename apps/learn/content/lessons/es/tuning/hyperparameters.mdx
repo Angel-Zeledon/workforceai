@@ -1,0 +1,98 @@
+---
+sourceHash: "70439acf1aae"
+title: "Parámetros e hiperparámetros"
+description: "Distingue lo que aprende un modelo de lo que tú eliges, ve cómo un hiperparámetro cambia los números aprendidos y entiende por qué la configuración predeterminada es una buena primera línea base."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Distinguir parámetros aprendidos de hiperparámetros"
+  - "Leer el tooltip de un hiperparámetro"
+  - "Explicar por qué los valores predeterminados son una línea base sólida"
+prerequisites:
+  - "supervised/overfitting-bias-variance"
+docs:
+  - "modeling/hyperparameters"
+tryIt:
+  section: pipelines
+  label: "Cambia un algoritmo a Manual"
+  steps:
+    - "Abre Pipelines, abre un pipeline y ve a su bloque Selección de modelos."
+    - "Expande una tarjeta de algoritmo y cámbiala de Automático a Manual."
+    - "Abre Parámetros avanzados y pasa el cursor sobre el ícono de ayuda de un hiperparámetro para leer qué hace y qué pasa al subirlo o bajarlo."
+    - "Usa Restablecer valores predeterminados para volver atrás. Entrena una vez con los valores predeterminados antes de cambiar nada, para tener una línea base."
+quiz:
+  - q: "¿Cuál de estos es un hiperparámetro y no un parámetro aprendido?"
+    options:
+      - "La profundidad máxima de un árbol de decisión, definida antes del entrenamiento"
+      - "El umbral de división dentro de un árbol ya entrenado"
+      - "Los pesos de un modelo lineal entrenado"
+      - "La pendiente de una recta ajustada"
+    answer: 0
+    explain: "Un hiperparámetro se elige antes del entrenamiento y controla cómo aprende el modelo. Las pendientes, los pesos y los umbrales de división se encuentran al entrenar, así que son parámetros."
+  - q: "¿Por qué tu primera ejecución debería usar la configuración predeterminada de un algoritmo?"
+    options:
+      - "Los valores predeterminados entrenan más rápido que cualquier otra configuración"
+      - "Los valores predeterminados siempre son óptimos"
+      - "Dan una línea base sensata, así que después puedes saber si el ajuste realmente ayudó"
+      - "Cambiar la configuración no está permitido"
+    answer: 2
+    explain: "Los valores predeterminados se eligen para funcionar razonablemente bien en muchos conjuntos de datos. Rara vez son óptimos, pero te dan un número que superar, y suelen estar cerca de lo mejor que se puede lograr."
+  - q: "Subes la fuerza de regularización y el error de entrenamiento sube. ¿Cuál es la explicación más probable?"
+    options:
+      - "El modelo ahora está más restringido, lo que normalmente sube el error de entrenamiento pero puede reducir el sobreajuste"
+      - "Los datos cambiaron"
+      - "La regularización solo afecta la velocidad"
+      - "El modelo se rompió"
+    answer: 0
+    explain: "La regularización limita qué tan de cerca puede seguir el modelo a las filas de entrenamiento. El error de entrenamiento normalmente sube; lo que importa es si el error de validación mejora."
+---
+
+## Intuición
+
+Piensa en hornear pan. Los ingredientes que mides antes de hornear son tus decisiones: cuánta harina, qué tan caliente el horno, cuánto tiempo. La textura que queda al final es el resultado de lo que pasa durante el horneado. Puedes cambiar lo primero, pero no puedes fijar directamente lo segundo.
+
+Un modelo de machine learning funciona igual. Los **parámetros** son los números que el modelo encuentra por sí mismo durante el entrenamiento: la pendiente de una recta, los pesos de una red, los umbrales de las divisiones de un árbol. Los **hiperparámetros** son los ajustes que eliges antes de que empiece el entrenamiento, y controlan cómo se entrena: qué tan profundo puede crecer un árbol, cuántos vecinos mirar, qué tan fuerte penalizar la complejidad. El modelo nunca aprende sus propios hiperparámetros. Los fijas tú, o una búsqueda prueba muchos valores y se queda con el mejor.
+
+Los hiperparámetros importan porque deciden dónde se ubica el modelo entre el subajuste y el sobreajuste. Un árbol de profundidad 1 es demasiado simple; uno de profundidad 30 memoriza las filas de entrenamiento. El punto ideal depende de los datos.
+
+## Visualízalo
+
+<Figure caption="Tú eliges los hiperparámetros, el entrenamiento convierte los datos en un modelo, y los parámetros del modelo son lo que aprendió.">
+<ParametersVsHyperparameters />
+</Figure>
+
+## La matemática
+
+El entrenamiento encuentra los parámetros <M tex="\theta" /> que minimizan una pérdida sobre los datos de entrenamiento, con el hiperparámetro <M tex="\lambda" /> fijado de antemano:
+
+<MathBlock tex="\hat{\theta}(\lambda) = \arg\min_{\theta}\; \sum_{i=1}^{n} \ell\big(y_i, f_\theta(x_i)\big) + \lambda \,\Omega(\theta)" />
+
+Aquí <M tex="\ell" /> es el error de una fila, <M tex="f_\theta" /> es el modelo, y <M tex="\Omega(\theta)" /> mide qué tan complejos son los parámetros (por ejemplo, la suma de los pesos al cuadrado). El hiperparámetro <M tex="\lambda" /> fija cuánto se penaliza la complejidad. Distintos valores de <M tex="\lambda" /> producen distintos <M tex="\hat{\theta}" /> aprendidos, así que los parámetros aprendidos dependen de los hiperparámetros que elegiste.
+
+No puedes elegir <M tex="\lambda" /> minimizando la pérdida de entrenamiento: el menor error de entrenamiento casi siempre está en <M tex="\lambda = 0" />. Lo eliges comparando puntajes de validación, como en la lección de validación cruzada.
+
+## Ejemplo resuelto
+
+Ajusta una recta <M tex="\hat{y} = a + b x" /> a tres puntos: (1, 2), (2, 4) y (3, 5). La media de x es 2 y la media de y es 11/3 = 3.667. La dispersión de x es <M tex="S_{xx} = (1-2)^2 + 0 + (3-2)^2 = 2" /> y la co-dispersión es <M tex="S_{xy} = (-1)(2 - 3.667) + 0 + (1)(5 - 3.667) = 1.667 + 1.333 = 3" />.
+
+**Sin regularización** (<M tex="\lambda = 0" />), la mejor pendiente es <M tex="b = S_{xy} / S_{xx} = 3/2 = 1.5" /> y la ordenada al origen es <M tex="a = 3.667 - 1.5 \times 2 = 0.667" />. Los parámetros aprendidos son a = 0.667 y b = 1.5. El error cuadrático de entrenamiento es 0.167.
+
+**Con una penalización ridge** sobre la pendiente, la mejor pendiente pasa a ser <M tex="b = S_{xy} / (S_{xx} + \lambda)" />. Con <M tex="\lambda = 2" />: b = 3 / 4 = 0.75, y a = 3.667 - 0.75 × 2 = 2.167. Los parámetros aprendidos cambiaron, aunque los datos no. El error cuadrático de entrenamiento subió a 1.29, porque la recta ahora es más plana y sigue los puntos con menos precisión.
+
+Ningún valor de <M tex="\lambda" /> es “correcto” por sí mismo. Con tres puntos la penalización solo perjudica, pero con datos ruidosos y muchas variables, una recta más plana suele funcionar mejor con filas nuevas. Solo un puntaje de validación puede decirlo, por eso los hiperparámetros se ajustan con validación cruzada.
+
+## Cómo lo hace mlflow
+
+En Pipeline Studio, cada algoritmo del bloque **Selección de modelos** es una tarjeta con dos modos. **Automático** usa los valores predeterminados del algoritmo (“Usa los valores predeterminados del algoritmo”). **Manual** te permite fijar los parámetros tú mismo, y **Parámetros avanzados** lista los menos comunes. **Restablecer valores predeterminados** vuelve al punto de partida.
+
+Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mlflow que busque mejores valores. Consulta [Hiperparámetros](/docs/modeling/hyperparameters/) en la documentación.
+
+## Errores comunes
+
+- **Ajustar antes de tener una línea base.** Sin el resultado con valores predeterminados no sabes si el ajuste ayudó. Entrena una vez con los predeterminados, anota el puntaje y luego cambia la configuración.
+- **Cambiar muchos hiperparámetros a la vez.** No puedes saber cuál cambio hizo la diferencia. Cambia uno, o usa una búsqueda (la siguiente lección).
+- **Elegir por el puntaje de entrenamiento.** Más complejidad siempre baja el error de entrenamiento. Compara puntajes con validación cruzada.
+- **Confundir los términos.** “Tasa de aprendizaje” y “número de árboles” son hiperparámetros; “pesos” son parámetros. Confundirlos vuelve confusa la documentación y los tooltips.
+- **Esperar que el ajuste rescate datos débiles.** Los valores predeterminados suelen estar cerca de lo mejor que puede dar un modelo. Las mejoras grandes suelen venir de mejores variables y datos más limpios.

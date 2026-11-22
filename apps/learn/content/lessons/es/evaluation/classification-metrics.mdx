@@ -1,0 +1,109 @@
+---
+sourceHash: "f163ead7571e"
+title: "Métricas de clasificación: exactitud, precisión, exhaustividad y F1"
+description: "La exactitud es solo el comienzo. Aprende qué miden la precisión, la exhaustividad y F1, cómo calcularlas a partir de conteos y cómo elegir según el costo de cada tipo de error."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Calcular exactitud, precisión, exhaustividad y F1"
+  - "Elegir una métrica según el costo de cada error"
+  - "Leer los promedios macro y ponderado"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/metrics"
+  - "tasks/classification"
+tryIt:
+  section: runs
+  label: "Ordena un ranking de clasificación"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución de clasificación terminada."
+    - "En el ranking, ordena por Accuracy y anota el modelo de arriba."
+    - "Ahora ordena por Recall y luego por F1. ¿Cambia el modelo de arriba?"
+    - "Si cambia, pregúntate qué tipo de error es más caro en tu problema y ordena por esa métrica."
+quiz:
+  - q: "Una enfermedad afecta a 1 de cada 100 pacientes. ¿Qué exactitud y qué exhaustividad tiene un modelo que predice “sano” para todos?"
+    options:
+      - "Exactitud 99%, exhaustividad 99%"
+      - "Exactitud 1%, exhaustividad 100%"
+      - "Exactitud 50%, exhaustividad 50%"
+      - "Exactitud 99%, exhaustividad 0%"
+    answer: 3
+    explain: "Acierta para los 99 pacientes sanos y se pierde a todos los enfermos. La exactitud es 99%, pero la exhaustividad (la proporción de enfermos encontrados) es 0. Por eso la exactitud sola engaña en clases raras."
+  - q: "Un filtro de spam casi nunca debe mandar un correo real a la carpeta de spam. ¿Qué métrica debes proteger?"
+    options:
+      - "La exhaustividad de la clase spam"
+      - "La precisión de la clase spam"
+      - "La exactitud"
+      - "El tiempo de entrenamiento"
+    answer: 1
+    explain: "La precisión es la proporción de correos marcados que realmente son spam. Una precisión alta significa que pocos correos reales se marcan por error. La exhaustividad importaría más si el problema fuera el spam que se escapa."
+  - q: "En un problema de tres clases, el F1 macro es 0.80 y el F1 ponderado es 0.92. ¿Qué sugiere la diferencia?"
+    options:
+      - "Las métricas se calcularon con datos distintos"
+      - "El F1 ponderado nunca puede superar al F1 macro"
+      - "El modelo es perfecto"
+      - "Una clase pequeña tiene un F1 bajo que el promedio ponderado oculta"
+    answer: 3
+    explain: "El macro promedia las clases por igual, así que una clase pequeña débil lo baja. El ponderado promedia según el tamaño de cada clase, así que las clases grandes bien predichas dominan."
+---
+
+## Intuición
+
+La exactitud responde una sola pregunta: “¿Qué proporción de predicciones fueron correctas?” Es fácil de entender y a menudo engañosa. Si 99 de cada 100 clientes no cancelan, un modelo que siempre dice “no cancelará” tiene 99% de exactitud y no sirve para nada.
+
+La solución es hacer preguntas separadas sobre los dos tipos de error. Imagina una alarma de humo. Puede fallar de dos maneras: suena cuando no hay fuego (una falsa alarma) o se queda en silencio durante un incendio (una omisión). La **precisión** pregunta: “Cuando la alarma suena, ¿qué tan seguido hay realmente fuego?” La **exhaustividad** (*recall*) pregunta: “De todos los incendios reales, ¿cuántos detectó la alarma?” Una alarma muy nerviosa tiene exhaustividad alta y precisión baja. Una muy cautelosa es lo contrario. **F1** es un solo número que solo es alto cuando la precisión y la exhaustividad son razonablemente altas.
+
+Cuál te importa depende de lo que cuesta cada error. Dejar pasar un fraude cuesta dinero; bloquear a un buen cliente cuesta confianza. Eliges la métrica según ese equilibrio, no por costumbre.
+
+## Visualízalo
+
+Todas estas métricas se construyen a partir de cuatro conteos: verdaderos positivos (VP), falsos negativos (FN), falsos positivos (FP) y verdaderos negativos (VN). La tabla de esos conteos es la matriz de confusión. Las filas son la clase real y las columnas la clase predicha.
+
+<Figure caption="Un filtro de spam sobre 200 correos (40 son spam). La fila con borde contiene todo el spam real: la exhaustividad se lee a lo largo de ella, 30 de 40.">
+<ConfusionMatrix highlightRow={0} />
+</Figure>
+
+## La matemática
+
+Con la clase positiva como la que quieres encontrar:
+
+<MathBlock tex="\text{accuracy} = \frac{TP + TN}{TP + TN + FP + FN} \qquad \text{precision} = \frac{TP}{TP + FP} \qquad \text{recall} = \frac{TP}{TP + FN}" />
+
+<MathBlock tex="F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}} = \frac{2\,TP}{2\,TP + FP + FN}" />
+
+F1 es la media armónica de la precisión y la exhaustividad. Una media armónica se acerca al valor más pequeño, así que no puedes obtener un F1 alto siendo excelente en una y descuidando la otra.
+
+Para más de dos clases, calcula la métrica de cada clase (tratándola como “positiva” y todas las demás como “negativas”) y luego promedia:
+
+- **Promedio macro**: la media simple entre clases. Cada clase cuenta igual, así que una clase pequeña débil se nota.
+- **Promedio ponderado**: la media ponderada por cuántas filas reales tiene cada clase. Sigue el desempeño general, pero puede ocultar una clase pequeña.
+
+## Ejemplo resuelto
+
+Un filtro de spam revisa 200 correos, 40 de ellos son spam. Marca 35 correos: 30 son spam y 5 no lo son. Entonces VP = 30, FP = 5, FN = 40 - 30 = 10 y VN = 200 - 30 - 5 - 10 = 155.
+
+- Exactitud = (30 + 155) / 200 = **0.925**.
+- Precisión = 30 / 35 = **0.857**: cuando dice spam, acierta el 86% de las veces.
+- Exhaustividad = 30 / 40 = **0.75**: atrapa tres cuartas partes del spam.
+- F1 = 2 × 30 / (60 + 5 + 10) = 60 / 75 = **0.80**.
+
+Compáralo con un filtro perezoso que nunca marca nada: exactitud = 160 / 200 = 0.80, exhaustividad = 0. La exactitud por sí sola hace que el filtro real parezca solo un poco mejor.
+
+Ahora puntúa la clase “no spam” de la misma forma. Su precisión es 155 / 165 = 0.939, su exhaustividad 155 / 160 = 0.969 y su F1 = 310 / 325 = 0.954. El **F1 macro** es (0.80 + 0.954) / 2 = **0.877**. El **F1 ponderado** es (40 × 0.80 + 160 × 0.954) / 200 = **0.923**. El valor ponderado es más alto porque la clase mayoritaria, fácil de predecir, tiene cuatro veces más peso.
+
+## Cómo lo hace mlflow
+
+Para las ejecuciones de clasificación, el ranking muestra **Accuracy**, **AUC**, **Recall**, **Prec.**, **F1**, **Kappa** y **MCC**. Con dos clases, Recall, Prec. y F1 miden la clase positiva (la segunda clase en orden alfabético). Con más de dos clases son promedios **ponderados**, y AUC se calcula una clase contra el resto y luego se pondera. En todas, un valor más alto es mejor. Haz clic en el encabezado de una columna para ordenar por ella. Consulta la [referencia de métricas](/docs/modeling/metrics/) para las definiciones.
+
+Kappa y MCC son resúmenes de un solo número que corrigen el acuerdo por azar y siguen siendo informativos cuando las clases están desbalanceadas.
+
+## Errores comunes
+
+- **Confiar en la exactitud con datos desbalanceados.** La clase mayoritaria oculta el fallo en la clase rara. Mira la exhaustividad y la precisión de la clase que te importa, o el F1.
+- **Optimizar F1 cuando los costos no son iguales.** F1 trata la precisión y la exhaustividad como igual de importantes. Decide cuál error es más caro y ordena por esa métrica, o mueve el umbral (ver la lección de precisión-exhaustividad).
+- **Leer los promedios ponderados como calidad por clase.** Una clase pequeña débil desaparece en ellos. Revisa también los promedios macro y la matriz de confusión.
+- **No saber qué clase es la positiva.** La precisión y la exhaustividad de la otra clase son números distintos. Verifica a qué clase se refiere cada puntaje.
+- **Comparar puntajes de particiones de datos distintas.** Un conjunto de prueba con otra mezcla de clases cambia la precisión. Compara modelos sobre las mismas particiones.

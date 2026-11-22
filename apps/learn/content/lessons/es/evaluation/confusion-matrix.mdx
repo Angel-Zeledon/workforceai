@@ -1,0 +1,106 @@
+---
+sourceHash: "13d35195e740"
+title: "La matriz de confusión"
+description: "Cuenta cada tipo de acierto y error en una sola tabla, deriva de ella la precisión y la exhaustividad, y lee dónde un modelo multiclase confunde una clase con otra."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Leer verdaderos y falsos positivos y negativos"
+  - "Derivar la precisión y la exhaustividad de la matriz"
+  - "Leer una matriz de confusión multiclase"
+prerequisites:
+  - "evaluation/classification-metrics"
+docs:
+  - "guides/runs/read-a-run"
+tryIt:
+  section: runs
+  label: "Abre el gráfico de matriz de confusión"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución de clasificación terminada y haz clic en un modelo candidato."
+    - "Abre la pestaña Gráficos y elige Matriz de confusión."
+    - "Busca el número más grande que no esté en la diagonal. Son las dos clases que el modelo más confunde."
+    - "Calcula la exhaustividad de una clase (su celda diagonal dividida entre el total de su fila) y compárala con el ranking."
+quiz:
+  - q: "En una matriz de confusión con las clases reales como filas y las predichas como columnas, ¿dónde lees la exhaustividad de una clase?"
+    options:
+      - "A lo largo de su fila"
+      - "Solo en la diagonal"
+      - "En la esquina inferior derecha"
+      - "Hacia abajo en su columna"
+    answer: 0
+    explain: "Una fila reúne todas las filas cuya clase real es esa clase. La exhaustividad es la celda diagonal dividida entre el total de la fila: cuántos de los miembros reales se encontraron."
+  - q: "Una celda fuera de la diagonal tiene 12 en la fila “Perro” y la columna “Gato”. ¿Qué significa?"
+    options:
+      - "El modelo tiene 12 clases"
+      - "12 gatos se predijeron como perros"
+      - "12 perros se predijeron como gatos"
+      - "Se encontraron 12 perros y 12 gatos"
+    answer: 2
+    explain: "La fila es la clase real y la columna es la predicción. Así que el modelo dijo “Gato” para 12 animales que en realidad son perros."
+  - q: "Para una clase, la precisión es mucho menor que la exhaustividad. ¿Qué dice eso del modelo?"
+    options:
+      - "Predice la clase con demasiada frecuencia: muchas de sus predicciones de esa clase son incorrectas"
+      - "La clase no tiene miembros"
+      - "La matriz se construyó con datos de entrenamiento"
+      - "Pierde muchos miembros reales de la clase"
+    answer: 0
+    explain: "La precisión se lee en una columna: de todo lo que se predijo como esa clase, cuánto es correcto. Precisión baja con exhaustividad alta significa que el modelo encuentra la clase, pero también la predice para filas de otras clases."
+---
+
+## Intuición
+
+Una sola puntuación oculta qué tipo de errores comete un modelo. Imagina a un profesor que le pone a la clase una sola calificación de “81 por ciento”. No te dice qué estudiantes tuvieron problemas con qué temas. Una tabla de corrección que indica, para cada respuesta real, lo que el alumno escribió en su lugar, te dice mucho más.
+
+La **matriz de confusión** es esa tabla para un clasificador. Tiene una fila por cada clase real y una columna por cada clase predicha. Cada celda cuenta cuántas filas tienen esa clase real y recibieron esa predicción. Los aciertos están en la diagonal. Todo lo que está fuera de la diagonal es un error, y su posición te dice cuál: la fila indica lo que realmente era, la columna indica lo que el modelo afirmó.
+
+## Visualízalo
+
+Con dos clases hay cuatro celdas, y cada una tiene un nombre. Si llamas “positiva” a la clase que quieres encontrar, los nombres son verdadero positivo (VP), falso negativo (FN), falso positivo (FP) y verdadero negativo (VN). La primera palabra indica si el modelo acertó; la segunda, lo que predijo.
+
+Con más clases la idea es la misma, solo que más grande. Aquí hay un ejemplo de tres clases con 100 imágenes.
+
+<Figure caption="Matriz de confusión para 100 fotos de animales. El borde sólido es la fila de Perro (la exhaustividad se lee a lo largo de ella). El borde punteado es la columna de Perro (la precisión se lee hacia abajo).">
+<ConfusionMatrix matrix={[[42, 6, 2], [5, 22, 3], [1, 2, 17]]} labels={['Gato', 'Perro', 'Ave']} highlightRow={1} highlightCol={1} />
+</Figure>
+
+## La matemática
+
+Para una clase <M tex="c" />, sea <M tex="n_{ij}" /> la celda de la fila <M tex="i" /> (clase real) y la columna <M tex="j" /> (clase predicha). Entonces:
+
+<MathBlock tex="\text{recall}_c = \frac{n_{cc}}{\sum_j n_{cj}} \qquad \text{precision}_c = \frac{n_{cc}}{\sum_i n_{ic}} \qquad \text{accuracy} = \frac{\sum_c n_{cc}}{\sum_{i,j} n_{ij}}" />
+
+En palabras: la exhaustividad es la celda diagonal dividida entre su total de **fila**, la precisión es la celda diagonal dividida entre su total de **columna**, y la exactitud es la suma de la diagonal dividida entre todo. En el caso de dos clases, el total de la fila de la clase positiva es VP + FN y el de su columna es VP + FP, lo que da las fórmulas de la lección anterior.
+
+## Ejemplo resuelto
+
+Toma la matriz de la figura. Las filas son la clase real y las columnas la predicción:
+
+| Real \ Predicho | Gato | Perro | Ave | Total de fila |
+|---|---|---|---|---|
+| Gato | 42 | 6 | 2 | 50 |
+| Perro | 5 | 22 | 3 | 30 |
+| Ave | 1 | 2 | 17 | 20 |
+| Total de columna | 48 | 30 | 22 | 100 |
+
+- **Exactitud** = (42 + 22 + 17) / 100 = **0.81**.
+- **Exhaustividad**: Gato 42 / 50 = 0.84, Perro 22 / 30 = 0.733, Ave 17 / 20 = 0.85.
+- **Precisión**: Gato 42 / 48 = 0.875, Perro 22 / 30 = 0.733, Ave 17 / 22 = 0.773.
+- **F1** (usando 2 × diagonal / (total de fila + total de columna)): Gato 84 / 98 = 0.857, Perro 44 / 60 = 0.733, Ave 34 / 42 = 0.810.
+
+El F1 macro es el promedio simple, (0.857 + 0.733 + 0.810) / 3 = **0.80**. El F1 ponderado pondera por los totales de fila: (50 × 0.857 + 30 × 0.733 + 20 × 0.810) / 100 = **0.81**.
+
+¿Qué dice la matriz que los puntajes no dicen? Perro es la clase débil en ambos sentidos. El modelo pierde 8 perros reales (5 llamados gatos y 3 llamados aves), y otros 8 animales se etiquetan mal como perros (6 gatos y 2 aves). La celda fuera de la diagonal más grande son 6 gatos predichos como perros, así que lo primero que conviene revisar es qué hace que gatos y perros se parezcan en tus variables. Ese es un paso mucho más útil que “mejorar la exactitud”.
+
+## Cómo lo hace mlflow
+
+En la página de un modelo candidato, la pestaña **Gráficos** ofrece **Matriz de confusión** para las ejecuciones de clasificación. Se calcula sobre las filas de holdout, que el modelo nunca usó para entrenar, y muestra los conteos como un mapa de calor con la clase real en el eje vertical y la clase predicha en el horizontal. Pasa el cursor sobre una celda para ver la clase real, la predicha y el conteo. Ten en cuenta que las clases aparecen en orden alfabético, así que revisa las etiquetas de los ejes para saber cuál es la clase “positiva”. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/) para los demás gráficos.
+
+## Errores comunes
+
+- **Leer filas y columnas al revés.** Algunas herramientas ponen la clase real en las columnas. Revisa siempre los títulos de los ejes antes de calcular la precisión o la exhaustividad.
+- **Juzgar por conteos absolutos cuando las clases tienen tamaños muy distintos.** Una clase grande siempre tiene números más grandes. Divide entre el total de la fila para comparar la exhaustividad entre clases.
+- **Mirar solo la diagonal.** Una diagonal alta puede ocultar una clase con mala exhaustividad. Revisa cada fila.
+- **Construir la matriz con filas de entrenamiento.** El modelo ya las vio, así que la matriz se ve demasiado limpia. Usa filas de holdout o predicciones de validación cruzada.
+- **Ignorar qué errores importan.** Diez falsos negativos y diez falsos positivos rara vez cuestan lo mismo. Di qué celda quieres reducir antes de ajustar el modelo.
