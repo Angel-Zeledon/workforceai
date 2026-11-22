@@ -19,7 +19,7 @@ from pycaret_server.api.project_access import (
     effective_roles,
     require_project_role,
 )
-from pycaret_server.api.schemas import ProjectCreate, ProjectResponse
+from pycaret_server.api.schemas import ProjectCreate, ProjectResponse, ProjectUpdate
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Project, ProjectMember, Workspace, get_db
@@ -50,7 +50,11 @@ def list_projects(
     if db.get(Workspace, workspace_id) is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
-    projects = db.scalars(select(Project).where(Project.workspace_id == workspace_id)).all()
+    projects = db.scalars(
+        select(Project)
+        .where(Project.workspace_id == workspace_id)
+        .order_by(Project.created_at.desc(), Project.id)
+    ).all()
     roles = effective_roles(db, user, workspace_id, projects)
     return [_serialize(p, roles[p.id]) for p in projects if roles[p.id] is not None]
 
@@ -116,6 +120,43 @@ def get_project(
     if p is None or p.workspace_id != workspace_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     require_project_role(db, user, p, "viewer")
+    return _serialize(p, effective_role(db, user, p))
+
+
+@router.patch("/{project_id}", response_model=ProjectResponse)
+def update_project(
+    workspace_id: str,
+    project_id: str,
+    payload: ProjectUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> ProjectResponse:
+    """Rename a project and/or change its description (project owners)."""
+    p = db.get(Project, project_id)
+    if p is None or p.workspace_id != workspace_id:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
+    require_project_role(db, user, p, "owner")
+    fields = payload.model_fields_set
+    if "name" in fields and payload.name is not None and payload.name != p.name:
+        taken = db.scalar(
+            select(Project.id).where(
+                Project.workspace_id == workspace_id,
+                Project.name == payload.name,
+                Project.id != p.id,
+            )
+        )
+        if taken is not None:
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "project_name_already_exists",
+                f"project {payload.name!r} already exists",
+                name=payload.name,
+            )
+        p.name = payload.name
+    if "description" in fields:
+        p.description = payload.description
+    db.commit()
+    db.refresh(p)
     return _serialize(p, effective_role(db, user, p))
 
 
