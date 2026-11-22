@@ -46,6 +46,8 @@ vi.mock('@/api/endpoints', () => ({
   plotsApi: { forRun: api.plotForRun, registry: api.plotRegistry },
   pipelinesApi: { list: api.pipelines },
   projectMembersApi: { access: api.access },
+  workspacesApi: { get: () => Promise.resolve({ id: 'w1', name: 'Studio demo' }) },
+  projectsApi: { get: () => Promise.resolve({ id: 'p1', name: 'Juice demo', tags: [] }) },
 }));
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 // Owned by other groups (or covered by the component test file).
@@ -58,12 +60,10 @@ vi.mock('@/components/PipelineDiagram', () => ({ PipelineDiagram: () => null }))
 vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => null }));
 vi.mock('@/components/TrialsCard', () => ({ TrialsCard: () => null }));
 vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
+vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }));
 
 import { RunDetail } from './RunDetail';
-import { RunResults } from './RunResults';
-import { TrialCompare } from './TrialCompare';
 import { ModelCard } from './ModelCard';
-import { ForecastWorkbench } from './ForecastWorkbench';
 
 function at(path: string, route: string, element: ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -116,7 +116,9 @@ const trialRow = (id: string, over: Record<string, unknown> = {}) => ({
 });
 
 /** Durations, sizes and dates rendered by the shared formatters. */
-const FORMATTED = [/\d[\d.,]*\s?(ms|s|B|KB|MB)/, /\d+m \d+s/, /[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/];
+/** Names the registry breadcrumb loads (workspace, project). */
+const TRAIL = ['Studio demo', 'Juice demo'];
+const FORMATTED = [...TRAIL, /\d[\d.,]*\s?(ms|s|B|KB|MB)/, /\d+m \d+s/, /[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M/];
 
 class FakeResizeObserver {
   observe() {}
@@ -153,18 +155,17 @@ afterEach(() => {
 });
 
 describe('no raw literals: run pages', () => {
-  it('run detail, results and snapshot tabs', async () => {
+  it('run page header, leaderboard (with promoted versions) and log tabs', async () => {
+    api.trials.mockResolvedValue({ run_id: 'r1', items: [] });
     at('/runs/r1', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('succeeded'));
-    expectNoRawLiterals(document.body, { allow: ['r1', ...FORMATTED] });
-    await userEvent.click(screen.getByRole('tab', { name: new RegExp(pseudo('Request snapshot').replace(/[[\]]/g, '\\$&')) }));
+    await screen.findByText(/No trial from this run has been promoted yet/);
+    expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
+    await userEvent.click(screen.getByRole('tab', { name: pseudo('Log') }));
     await screen.findByText(pseudo('Frozen copy of every parameter the engine received when this run was submitted. Use it to reproduce the result.'));
     expectNoRawLiterals(document.body, {
-      allow: ['r1', 'task', 'regression', 'fold', '5', ...FORMATTED],
+      allow: ['r1', 'House prices', 'task', 'regression', 'fold', '5', ...FORMATTED],
     });
-    await userEvent.click(screen.getByRole('tab', { name: new RegExp(pseudo('Promoted versions').replace(/[[\]]/g, '\\$&')) }));
-    await screen.findByText(/No trial from this run has been promoted yet/);
-    expectNoRawLiterals(document.body, { allow: ['r1', ...FORMATTED] });
   });
 
   it('run results with a best model, a failed trial and ensemble picks', async () => {
@@ -183,7 +184,7 @@ describe('no raw literals: run pages', () => {
         }),
       ],
     });
-    at('/runs/r1/results', '/runs/:runId/results', <RunResults />);
+    at('/runs/r1', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Best model'));
     await screen.findByText(pseudo('Select 2 to 10 models to blend or stack them into a new model.'));
     await userEvent.click(screen.getByRole('button', { name: pseudo('Show error') }));
@@ -205,7 +206,7 @@ describe('no raw literals: run pages', () => {
   it('run results while training is in progress', async () => {
     api.get.mockResolvedValue({ ...RUN, status: 'running', finished_at: null });
     api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('ridge', { status: 'running', metrics: {} })] });
-    at('/runs/r1/results', '/runs/:runId/results', <RunResults />);
+    at('/runs/r1?tab=leaderboard', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Training is still in progress.'));
     expectNoRawLiterals(document.body, { allow: ['House prices', 'ridge', ...FORMATTED] });
   });
@@ -223,18 +224,21 @@ describe('no raw literals: run pages', () => {
       }),
     );
     api.trialPlot.mockResolvedValue({ figure: { data: [], layout: {} } });
-    at('/runs/r1/compare?a=a&b=b', '/runs/:runId/compare', <TrialCompare />);
+    api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('a'), trialRow('b')] });
+    at('/runs/r1?tab=compare&a=a&b=b', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Rank #1 · Best'));
-    expectNoRawLiterals(document.body, { allow: ['ridge', 'lasso', 'a', 'b', 'RMSE', 'r1'] });
-    await userEvent.click(screen.getByRole('tab', { name: new RegExp(pseudo('Diagnostics').replace(/[[\]]/g, '\\$&')) }));
+    const allow = ['ridge', 'lasso', 'a', 'b', 'RMSE', 'r1', 'House prices', ...FORMATTED];
+    expectNoRawLiterals(document.body, { allow });
+    await userEvent.click(screen.getByRole('radio', { name: pseudo('Diagnostics') }));
     expect(await screen.findAllByTestId('plotly-figure')).toHaveLength(4);
-    expectNoRawLiterals(document.body, { allow: ['ridge', 'lasso', 'a', 'b', 'r1'] });
+    expectNoRawLiterals(document.body, { allow });
   });
 
-  it('trial compare without the query params', async () => {
-    at('/runs/r1/compare', '/runs/:runId/compare', <TrialCompare />);
-    await screen.findByText('?a=<trialId>&b=<trialId>');
-    expectNoRawLiterals(document.body, { allow: ['?a=<trialId>&b=<trialId>'] });
+  it('trial compare with fewer than two trained models', async () => {
+    api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('a')] });
+    at('/runs/r1?tab=compare', '/runs/:runId', <RunDetail />);
+    await screen.findByText(pseudo('Compare needs two trained models in this run.'));
+    expectNoRawLiterals(document.body, { allow: ['r1', 'House prices', ...FORMATTED] });
   });
 
   it('model card with plots, and its not-promoted state with the promote dialog', async () => {
@@ -254,12 +258,14 @@ describe('no raw literals: run pages', () => {
   it('forecast workbench', async () => {
     api.get.mockResolvedValue({ ...RUN, snapshot: { task: 'time_series' } });
     api.plotForRun.mockResolvedValue({ figure: { data: [], layout: {} } });
-    at('/runs/r1/forecast', '/runs/:runId/forecast', <ForecastWorkbench />);
+    api.trials.mockResolvedValue({ run_id: 'r1', items: [] });
+    at('/runs/r1?tab=forecast', '/runs/:runId', <RunDetail />);
     await screen.findByText(pseudo('Diagnostics for the time-series model.'));
-    expectNoRawLiterals();
-    await userEvent.click(screen.getByRole('tab', { name: pseudo('ACF / PACF') }));
+    const allow = ['r1', 'House prices', ...FORMATTED];
+    expectNoRawLiterals(document.body, { allow });
+    await userEvent.click(screen.getByRole('radio', { name: pseudo('ACF / PACF') }));
     await screen.findByText(pseudo('Partial autocorrelation'));
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow });
   });
 });
 
@@ -268,7 +274,7 @@ describe('Spanish', () => {
     await act(() => setLanguage('en'));
   });
 
-  it('renders the results page in Spanish', async () => {
+  it('renders the run page in Spanish', async () => {
     api.trials.mockResolvedValue({ run_id: 'r1', items: [trialRow('ridge')] });
     await act(() => setLanguage('es'));
     expect(i18n.language).toBe('es');
@@ -276,14 +282,15 @@ describe('Spanish', () => {
     const { render } = await import('@testing-library/react');
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={['/runs/r1/results']}>
+        <MemoryRouter initialEntries={['/runs/r1']}>
           <Routes>
-            <Route path="/runs/:runId/results" element={<RunResults />} />
+            <Route path="/runs/:runId" element={<RunDetail />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Mejor modelo')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Todos los modelos/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Ranking/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desplegar el mejor modelo' })).toBeInTheDocument();
   });
 });
