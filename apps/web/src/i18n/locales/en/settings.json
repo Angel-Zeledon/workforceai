@@ -179,7 +179,7 @@
     "revokeConfirm": "Revoke key \"{{name}}\"? This cannot be undone.",
     "usageHint": "Send the key in the header:",
     "scopesLabel": "Scopes",
-    "scopesHint": "Read and write cover everything except deployment calls and admin; the default is read + write + predict.",
+    "scopesHint": "Pick at least one. Read views data; write also changes things (includes read and predict); predict only calls deployed models.",
     "scopesColumn": "Scopes",
     "lastUsedColumn": "Last used",
     "neverUsed": "Never",
@@ -188,6 +188,14 @@
       "write": "write (create and change things; includes read and predict)",
       "predict": "predict (call deployed models)",
       "admin": "admin (platform administration, superusers only)"
+    },
+    "scopesRequired": "Choose at least one permission.",
+    "neverExpires": "Never",
+    "scopeShort": {
+      "read": "read",
+      "write": "write",
+      "predict": "predict",
+      "admin": "admin"
     }
   },
   "usagePlan": {

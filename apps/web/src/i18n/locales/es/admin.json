@@ -90,7 +90,15 @@
     "colSuperuser": "Superusuario",
     "you": "(tú)",
     "cantDeactivateSelf": "No puedes desactivarte a ti mismo",
-    "toggleActive": "Activar o desactivar"
+    "toggleActive": "Activar o desactivar",
+    "cantDemoteSelf": "No puedes quitarte tu propio acceso de superusuario; pídeselo a otro superusuario",
+    "toggleSuperuser": "Alternar superusuario",
+    "confirmPromote": "¿Convertir a {{email}} en superusuario? Tendrá control total de la instalación.",
+    "confirmDemote": "¿Quitar el acceso de superusuario a {{email}}?",
+    "confirmDeactivate": "¿Desactivar a {{email}}? Ya no podrá iniciar sesión.",
+    "confirmActivate": "¿Reactivar a {{email}}?",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar"
   },
   "backupRestore": {
     "title": "Copia de seguridad y restauración",
@@ -102,7 +110,14 @@
     "downloaded": "Copia de seguridad descargada.",
     "restoreConfirm": "¿Restaurar desde \"{{name}}\"?\n\nEsto BORRA la base de datos y el directorio de artefactos actuales y los reemplaza.",
     "restored_one": "Se restauró {{count}} fila en {{tables}} tablas. Recarga para actualizar el estado de la interfaz.",
-    "restored_other": "Se restauraron {{count}} filas en {{tables}} tablas. Recarga para actualizar el estado de la interfaz."
+    "restored_other": "Se restauraron {{count}} filas en {{tables}} tablas. Recarga para actualizar el estado de la interfaz.",
+    "restoreTitle": "¿Restaurar esta copia?",
+    "restoreTypeToConfirm": "Escribe {{word}} para confirmar.",
+    "restoreWord": "RESTAURAR",
+    "restoreGo": "Restaurar y borrar datos",
+    "cancel": "Cancelar",
+    "reloadHint": "Restauración completada. Recarga la página e inicia sesión de nuevo.",
+    "reload": "Recargar"
   },
   "auditLog": {
     "title": "Registro de auditoría",
@@ -187,5 +202,10 @@
       "queues": "Colas y workers",
       "label": "Secciones de administración"
     }
+  },
+  "wsAudit": {
+    "title": "Registro de auditoría",
+    "subtitle": "Cada cambio hecho en este espacio de trabajo, con quién lo hizo y cuándo.",
+    "forbidden": "Solo los administradores del espacio de trabajo pueden ver el registro de auditoría."
   }
 }
