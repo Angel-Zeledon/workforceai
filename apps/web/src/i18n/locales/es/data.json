@@ -105,7 +105,16 @@
     "deleteAria": "Eliminar {{name}}",
     "deleteTitle": "Eliminar fuente de datos",
     "deleteBody": "¿Eliminar \"{{name}}\"? Los archivos subidos se borran del disco; las tablas de bases de datos no se modifican.",
-    "deleting": "Eliminando…"
+    "deleting": "Eliminando…",
+    "inUseTitle": "Esta fuente de datos todavía se usa",
+    "inUseExperiments_one": "La usa {{count}} experimento",
+    "inUseExperiments_other": "La usan {{count}} experimentos",
+    "inUseAnalyses_one": "La usa {{count}} análisis",
+    "inUseAnalyses_other": "La usan {{count}} análisis",
+    "inUseSchedules_one": "Depende de ella {{count}} programación de reentrenamiento",
+    "inUseSchedules_other": "Dependen de ella {{count}} programaciones de reentrenamiento",
+    "inUseConsequence": "Se conservan, pero sin datos: su próxima ejecución fallará hasta que elijas otra fuente de datos.",
+    "usageUnknown": "No se pudo comprobar si algo todavía usa esta fuente de datos."
   },
   "kinds": {
     "numeric": "numérica",

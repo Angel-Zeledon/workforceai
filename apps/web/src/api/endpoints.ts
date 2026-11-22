@@ -1775,6 +1775,13 @@ export const dataSourcesApi = {
       .then((r) => r.data),
   get: (id: string) => api.get<DataSource>(`/data-sources/${id}`).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/data-sources/${id}`).then((r) => r.data),
+  /** What still points at this source (experiments, analyses, retrain schedules). */
+  usage: (id: string) =>
+    api
+      .get<{ experiments: number; analyses: number; schedules: number }>(
+        `/data-sources/${id}/usage`,
+      )
+      .then((r) => r.data),
   /**
    * CSV upload — multipart/form-data. Returns the new DataSource row.
    * Axios sets the Content-Type + boundary automatically when we pass FormData.

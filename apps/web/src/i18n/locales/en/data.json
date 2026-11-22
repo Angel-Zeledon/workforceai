@@ -105,7 +105,16 @@
     "deleteAria": "Delete {{name}}",
     "deleteTitle": "Delete data source",
     "deleteBody": "Delete \"{{name}}\"? Uploaded files are removed from disk; database tables are not touched.",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "inUseTitle": "This data source is still in use",
+    "inUseExperiments_one": "{{count}} experiment uses it",
+    "inUseExperiments_other": "{{count}} experiments use it",
+    "inUseAnalyses_one": "{{count}} analysis uses it",
+    "inUseAnalyses_other": "{{count}} analyses use it",
+    "inUseSchedules_one": "{{count}} retraining schedule depends on it",
+    "inUseSchedules_other": "{{count}} retraining schedules depend on it",
+    "inUseConsequence": "They will stay, but without data: their next run will fail until you pick another data source.",
+    "usageUnknown": "Could not check whether anything still uses this data source."
   },
   "kinds": {
     "numeric": "numeric",
