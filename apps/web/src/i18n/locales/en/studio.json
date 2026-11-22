@@ -120,7 +120,8 @@
       "compose": "Composite",
       "passthrough": "Passthrough",
       "other": "Step"
-    }
+    },
+    "pipeline": "Pipeline"
   },
   "tasks": {
     "classification": "classification",
