@@ -11,6 +11,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar
 
+import numpy as np
+from sklearn.utils.validation import check_is_fitted
+
 from pycaret.api.cards import ParameterCard, StepCard
 
 STEP_REGISTRY: dict[str, type[TransformStep]] = {}
@@ -113,6 +116,34 @@ class TransformStep(ABC):
             requires_extra=cls.requires_extra,
             available=cls.is_available(),
         )
+
+
+class InputNamesMixin:
+    """Remembers the column names a custom step transformer was fitted on.
+
+    The compiler runs every step under ``set_output(transform="pandas")``,
+    and sklearn names a transformer's output by calling
+    ``get_feature_names_out()`` with *no* arguments. A transformer that can
+    only name its output from ``input_features`` answers ``[]`` there and the
+    whole fit fails with ``Length mismatch: Expected axis has N elements,
+    new values have 0 elements``. Call :meth:`_remember_input_names` in
+    ``fit`` and build ``get_feature_names_out`` on :meth:`_input_names`.
+    """
+
+    def _remember_input_names(self, X: Any) -> None:  # noqa: N803
+        if hasattr(X, "columns"):
+            names = list(X.columns)
+        else:
+            shape = np.shape(X)
+            names = [f"x{i}" for i in range(shape[1] if len(shape) > 1 else 1)]
+        self.feature_names_in_ = np.asarray(names, dtype=object)
+        self.n_features_in_ = len(names)
+
+    def _input_names(self, input_features: Any = None) -> list[Any]:
+        if input_features is not None:
+            return list(input_features)
+        check_is_fitted(self, "feature_names_in_")
+        return list(self.feature_names_in_)
 
 
 def register_step(step_cls: type[TransformStep]) -> type[TransformStep]:
