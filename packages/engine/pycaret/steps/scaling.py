@@ -17,7 +17,7 @@ from sklearn.preprocessing import (
 )
 
 from pycaret.api.cards import ParameterCard, ParameterKind
-from pycaret.steps.base import TransformStep, register_step
+from pycaret.steps.base import InputNamesMixin, TransformStep, register_step
 
 
 def _numeric_scaling_step(step_id: str, name: str, description: str, cls):
@@ -100,8 +100,9 @@ class PowerTransformerStep(TransformStep):
         return PowerTransformer(method=params.get("method", "yeo-johnson"))
 
 
-class _Log1pTransformer(BaseEstimator, TransformerMixin):
+class _Log1pTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):  # noqa: N803
+        self._remember_input_names(X)
         return self
 
     def transform(self, X):  # noqa: N803
@@ -113,7 +114,7 @@ class _Log1pTransformer(BaseEstimator, TransformerMixin):
         return np.expm1(np.asarray(X, dtype=float))
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step

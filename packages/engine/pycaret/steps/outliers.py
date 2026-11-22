@@ -8,14 +8,15 @@ import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from pycaret.api.cards import ParameterCard, ParameterKind
-from pycaret.steps.base import TransformStep, register_step
+from pycaret.steps.base import InputNamesMixin, TransformStep, register_step
 
 
-class _WinsorizationTransformer(BaseEstimator, TransformerMixin):
+class _WinsorizationTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def __init__(self, limits: float = 0.05) -> None:
         self.limits = limits
 
     def fit(self, X: Any, y: Any = None) -> _WinsorizationTransformer:  # noqa: N803
+        self._remember_input_names(X)
         df = pd.DataFrame(X)
         self.lower_ = df.quantile(self.limits)
         self.upper_ = df.quantile(1 - self.limits)
@@ -26,7 +27,7 @@ class _WinsorizationTransformer(BaseEstimator, TransformerMixin):
         return df.clip(lower=self.lower_, upper=self.upper_, axis=1)
 
     def get_feature_names_out(self, input_features: Any = None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step
@@ -51,7 +52,7 @@ class WinsorizationStep(TransformStep):
         return _WinsorizationTransformer(limits=float(params.get("limits", 0.05)))
 
 
-class _OutlierTreatmentTransformer(BaseEstimator, TransformerMixin):
+class _OutlierTreatmentTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     """IQR-based outlier treatment. ``method='clip'`` clips to the IQR
     fence; ``method='remove'`` is intentionally NOT supported here — row
     removal can't be expressed inside a ``ColumnTransformer`` step (it
@@ -61,6 +62,7 @@ class _OutlierTreatmentTransformer(BaseEstimator, TransformerMixin):
     """
 
     def fit(self, X: Any, y: Any = None) -> _OutlierTreatmentTransformer:  # noqa: N803
+        self._remember_input_names(X)
         df = pd.DataFrame(X)
         q1 = df.quantile(0.25)
         q3 = df.quantile(0.75)
@@ -74,7 +76,7 @@ class _OutlierTreatmentTransformer(BaseEstimator, TransformerMixin):
         return df.clip(lower=self.lower_, upper=self.upper_, axis=1)
 
     def get_feature_names_out(self, input_features: Any = None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step
