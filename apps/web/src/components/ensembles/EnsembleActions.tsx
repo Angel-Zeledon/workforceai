@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { Blend, Layers, X } from 'lucide-react';
+import { Blend, GitCompare, Layers, X } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { EnsembleKind, EnsembleOptions } from '@/api/types';
@@ -28,11 +28,14 @@ export function EnsembleActionBar({
   onBlend,
   onStack,
   onClear,
+  onCompare,
 }: {
   count: number;
   onBlend: () => void;
   onStack: () => void;
   onClear: () => void;
+  /** Set when exactly two models are picked: opens the run's Compare tab. */
+  onCompare?: () => void;
 }) {
   const { t } = useTranslation('runs');
   return (
@@ -54,6 +57,11 @@ export function EnsembleActionBar({
         <Button variant="ghost" icon={X} onClick={onClear}>
           {t('ensembles.clear')}
         </Button>
+        {onCompare && (
+          <Button icon={GitCompare} onClick={onCompare}>
+            {t('runPage.compareSelected')}
+          </Button>
+        )}
         <Button icon={Layers} onClick={onStack}>
           {t('ensembles.stack')}
         </Button>

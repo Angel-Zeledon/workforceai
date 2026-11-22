@@ -88,7 +88,6 @@ vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => <div>plotly-fi
 
 import { DeploymentDetail } from './DeploymentDetail';
 import { ExperimentDetail } from './ExperimentDetail';
-import { TrialCompare } from './TrialCompare';
 
 function renderAt(el: ReactElement, path: string, route: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -141,14 +140,4 @@ describe('tabbed pages render each tab', () => {
     expect(await screen.findByText('iris-sample')).toBeInTheDocument();
   });
 
-  it('TrialCompare: Metrics, Pipeline structure, Diagnostics', async () => {
-    const user = userEvent.setup();
-    renderAt(<TrialCompare />, '/runs/r1/compare?a=ta&b=tb', '/runs/:runId/compare');
-    expect(await screen.findByText('R2')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /pipeline structure/i }));
-    expect(screen.getAllByText('pipeline-diagram')).toHaveLength(2);
-    expect(screen.queryByText('R2')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /diagnostics/i }));
-    expect(screen.getAllByText('plotly-figure').length).toBeGreaterThan(0);
-  });
 });

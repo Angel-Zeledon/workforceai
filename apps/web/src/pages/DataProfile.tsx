@@ -20,14 +20,15 @@
 import { Fragment, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import { useTranslation } from 'react-i18next';
-import { dataSourcesApi, workspacesApi } from '@/api/endpoints';
+import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { useUrlTab } from '@/nav/useUrlTab';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Card } from '@/components/ui/Card';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
 import { warningKindLabel } from '@/components/dataQuality.helpers';
@@ -96,24 +97,16 @@ const SEVERITY_STYLE: Record<string, string> = {
 // ─── Page ───────────────────────────────────────────────────────
 
 export function DataProfile() {
-  const { wsId = '', dataSourceId = '' } = useParams<{
+  const { dataSourceId = '' } = useParams<{
     wsId: string;
     dataSourceId: string;
   }>();
-  const [tab, setTab] = useState<Tab>('overview');
   const { t } = useTranslation('data');
 
   const ds = useQuery({
-    queryKey: ['datasets', dataSourceId],
+    queryKey: ['data-source', dataSourceId],
     queryFn: () => dataSourcesApi.get(dataSourceId),
     enabled: !!dataSourceId,
-  });
-
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-    staleTime: 5 * 60 * 1000,
   });
 
   const profile = useQuery({
@@ -124,52 +117,30 @@ export function DataProfile() {
     retry: false,
   });
 
-  const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'overview', label: t('profile.tabs.overview') },
-    { id: 'columns', label: t('profile.tabs.columns'), count: profile.data?.columns.length },
-    {
-      id: 'correlations',
-      label: t('profile.tabs.correlations'),
-      count: profile.data?.correlations?.columns.length,
-    },
-    { id: 'missing', label: t('profile.tabs.missing') },
-    { id: 'quality', label: t('profile.tabs.quality'), count: profile.data?.warnings.length },
-    { id: 'sample', label: t('profile.tabs.sample') },
-  ];
+  const urlTab = useUrlTab<Tab>({
+    tabs: [
+      { value: 'overview', label: t('profile.tabs.overview') },
+      { value: 'columns', label: t('profile.tabs.columns'), badge: profile.data?.columns.length },
+      {
+        value: 'correlations',
+        label: t('profile.tabs.correlations'),
+        badge: profile.data?.correlations?.columns.length,
+      },
+      { value: 'missing', label: t('profile.tabs.missing') },
+      { value: 'quality', label: t('profile.tabs.quality'), badge: profile.data?.warnings.length },
+      { value: 'sample', label: t('profile.tabs.sample') },
+    ],
+    'aria-label': t('profile.sectionsAria'),
+  });
+  const tab = urlTab.value;
 
   return (
     <div className="space-y-8">
-      <header>
-        <BackButton />
-        <nav className="text-xs text-ink-500 mb-2 flex items-center flex-wrap gap-y-0.5">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            {t('profile.breadcrumbWorkspaces')}
-          </Link>
-          {wsId && (
-            <>
-              <span className="mx-1.5 text-ink-300">/</span>
-              <Link
-                to={`/workspaces/${wsId}`}
-                className="hover:text-ink-900 dark:hover:text-ink-50"
-              >
-                {ws.data?.name ?? wsId.slice(0, 8)}
-              </Link>
-            </>
-          )}
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300">{t('profile.title')}</span>
-        </nav>
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="h-page">{ds.data?.name ?? t('profile.title')}</h1>
-            {ds.data?.description && (
-              <p className="mt-1 text-sm text-ink-500" data-i18n-ignore>
-                {ds.data.description}
-              </p>
-            )}
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title={ds.data?.name ?? t('profile.title')}
+        meta={ds.data?.description ? <span data-i18n-ignore>{ds.data.description}</span> : undefined}
+        tabs={profile.data ? <Tabs {...urlTab.tabsProps} /> : undefined}
+      />
 
       {profile.isPending && (
         <Card>
@@ -187,27 +158,14 @@ export function DataProfile() {
           <KpiStrip profile={profile.data} />
 
           <section>
-            <div className="mb-6 overflow-x-auto">
-              <SegmentedControl
-                aria-label={t('profile.sectionsAria')}
-                value={tab}
-                onChange={setTab}
-                options={tabs.map((tt) => ({
-                  value: tt.id,
-                  label:
-                    typeof tt.count === 'number'
-                      ? t('profile.tabWithCount', { label: tt.label, n: formatInteger(tt.count) })
-                      : tt.label,
-                }))}
-              />
-            </div>
-
-            {tab === 'overview' && <OverviewTab profile={profile.data} onSeeColumns={() => setTab('columns')} />}
+            <div {...urlTab.panelProps}>
+            {tab === 'overview' && <OverviewTab profile={profile.data} onSeeColumns={() => urlTab.setValue('columns')} />}
             {tab === 'columns' && <ColumnsTab profile={profile.data} />}
             {tab === 'correlations' && <CorrelationsTab profile={profile.data} />}
             {tab === 'missing' && <MissingTab profile={profile.data} />}
             {tab === 'quality' && <QualityTab profile={profile.data} />}
             {tab === 'sample' && <SampleTab profile={profile.data} />}
+            </div>
           </section>
         </>
       )}

@@ -1,12 +1,13 @@
 /**
- * Results screen for a training run: best-model highlight, sortable
- * leaderboard (metrics, training time, model size) and failed-trial errors.
+ * The run's Leaderboard tab (`/runs/:runId`, the default tab once a run is
+ * done): best-model highlight, sortable leaderboard (metrics, training time,
+ * model size), failed-trial errors and Blend / Stack / Compare picks.
+ * Its data comes from `useRunResults()`, shared with the run header.
  */
 
 import { Fragment, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
@@ -15,18 +16,15 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
-  FileText,
   Info,
   Loader2,
-  RotateCcw,
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import type { EnsembleKind, TaskType } from '@/api/types';
+import { runsApi } from '@/api/endpoints';
+import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
-import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
 import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Button } from '@/components/ui/Button';
@@ -37,17 +35,12 @@ import {
   formatDuration,
   formatMetric,
   isLowerBetter,
-  pickBest,
-  resolveRanking,
-  sortByServerRank,
   sortTrials,
   type ResultTrial,
 } from './runResults.helpers';
-import { PageHeader } from '@/components/ui/PageHeader';
+import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { Tabs } from '@/components/ui/Tabs';
-import { formatDateTime } from '@/i18n/format';
 
 /** A metric name, or '__time' / '__size' for the built-in columns. */
 type SortKey = string;
@@ -124,94 +117,30 @@ function PickBox({
 const MAX_BEST_METRICS = 5;
 const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
 
+/** Old `/runs/:runId/results` URL: the leaderboard is a tab of the run page now. */
 export function RunResults() {
-  const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
+  return <Navigate replace to={`/runs/${runId}?tab=leaderboard`} />;
+}
+
+export function RunLeaderboard({
+  data,
+  onCompare,
+}: {
+  data: RunResultsData;
+  /** Opens the Compare tab for two picked models. */
+  onCompare?: (a: string, b: string) => void;
+}) {
+  const { t } = useTranslation('runs');
   const navigate = useNavigate();
-
-  const run = useQuery({ queryKey: ['runs', runId], queryFn: () => runsApi.get(runId) });
-  const trials = useQuery({
-    queryKey: ['runs', runId, 'trials'],
-    queryFn: () => runsApi.trials(runId),
-    refetchInterval: (q) =>
-      q.state.data?.items.some((t) => t.status === 'running' || t.status === 'queued')
-        ? 4000
-        : false,
-  });
-  const experiment = useQuery({
-    queryKey: ['experiments', run.data?.project_id, run.data?.experiment_id],
-    queryFn: () => experimentsApi.get(run.data!.project_id!, run.data!.experiment_id),
-    enabled: !!run.data?.project_id,
-  });
-
-  const specId = run.data?.pipeline_spec_id ?? null;
-  const spec = useQuery({
-    queryKey: ['pipeline-specs', specId],
-    queryFn: () => pipelineSpecsApi.get(specId!),
-    enabled: !!specId,
-  });
-
-  const snap = (run.data?.snapshot ?? {}) as {
-    task?: TaskType;
-    sklearn_dataset?: string;
-    plan_params?: Record<string, unknown> | null;
-    setup_params?: {
-      fh?: number;
-      fold?: number;
-      fold_strategy?: string;
-      _time_index?: string;
-    } | null;
-  };
-  const planParams = snap.plan_params ?? null;
-  const task = (snap.task ?? experiment.data?.task) as TaskType | undefined;
-  const models = useQuery({
-    queryKey: ['describe', 'models', task],
-    queryFn: () => describeApi.models(task!),
-    enabled: !!task,
-    staleTime: 10 * 60 * 1000,
-  });
-  const metricCards = useQuery({
-    queryKey: ['describe', 'metrics', task],
-    queryFn: () => describeApi.metrics(task!),
-    enabled: !!task,
-    staleTime: 10 * 60 * 1000,
-  });
-  const cards = metricCards.data;
-
-  const nameOf = (t: ResultTrial) =>
-    t.name ?? (models.data ?? []).find((m) => m.id === t.model_id)?.name ?? t.model_id;
-
-  const items = useMemo(() => (trials.data?.items ?? []) as ResultTrial[], [trials.data]);
-  const metricKeys = useMemo(() => {
-    const keys: string[] = [];
-    for (const t of items)
-      for (const k of Object.keys(t.metrics)) if (!keys.includes(k)) keys.push(k);
-    return keys;
-  }, [items]);
-  const specSort = spec.data?.model_selection?.sort;
-  const ranking = useMemo(
-    () => resolveRanking({ keys: metricKeys, trials: items, task, specSort, planParams }),
-    [metricKeys, items, task, specSort, planParams],
-  );
-  const primary = ranking.metric;
-  const byServerRank = ranking.source === 'server-rank';
+  const { runId, run, trials, snap, task, cards, nameOf, items, metricKeys, primary, byServerRank, best, ranked } =
+    data;
 
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const contenders = useMemo(() => items.filter((t) => !t.is_baseline), [items]);
-  const best = byServerRank
-    ? (sortByServerRank(contenders).find((t) => t.status === 'succeeded' && t.rank != null) ?? null)
-    : primary
-      ? pickBest(contenders, primary, isLowerBetter(primary, cards))
-      : null;
-
   const rows = useMemo(() => {
-    if (!sort) {
-      if (byServerRank) return sortByServerRank(items);
-      if (!primary) return items;
-      return sortTrials(items, primary, isLowerBetter(primary, cards));
-    }
+    if (!sort) return ranked;
     if (sort.key === '__time' || sort.key === '__size') {
       const f = sort.key === '__time' ? 'duration_ms' : 'size_bytes';
       return items.slice().sort((a, b) => {
@@ -222,7 +151,7 @@ export function RunResults() {
       });
     }
     return sortTrials(items, sort.key, isLowerBetter(sort.key, cards), sort.desc);
-  }, [items, sort, primary, byServerRank, cards]);
+  }, [items, sort, ranked, cards]);
 
   // Blend / Stack: which choices the server offers, and the picked members.
   const ensembleOptions = useQuery({
@@ -246,7 +175,6 @@ export function RunResults() {
   const togglePicked = (id: string) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const [resultsTab, setResultsTab] = useState<'models' | 'deploy'>('models');
   const [pageRaw, setModelsPage] = useState(0);
   const modelsPage = clampPage(pageRaw, rows.length);
 
@@ -268,24 +196,16 @@ export function RunResults() {
       return next;
     });
 
-  if (run.isLoading || trials.isLoading) {
-    return <p className="p-6 text-sm text-ink-500 dark:text-ink-400">{t('runResults.loading')}</p>;
-  }
-  if (run.isError || !run.data) {
-    return (
-      <div className="space-y-3 p-6">
-        <p className="text-sm text-red-600">{t('runResults.runError')}</p>
-        <Button onClick={() => void run.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
-      </div>
-    );
+  if (!run.data) return null;
+  if (trials.isLoading) {
+    return <p className="py-6 text-sm text-ink-500 dark:text-ink-400">{t('runResults.loading')}</p>;
   }
 
   const r = run.data;
   const failedCount = items.filter((t) => t.status === 'failed').length;
-  const trainAgainPath =
-    r.workspace_id && r.project_id && r.pipeline_spec_id
-      ? `/workspaces/${r.workspace_id}/projects/${r.project_id}/pipeline-studio/${r.pipeline_spec_id}`
-      : null;
+  // Two picked models open the Compare tab (Blend / Stack need the same picks).
+  const comparePair =
+    onCompare && members.length === 2 ? ([members[0]!.id, members[1]!.id] as const) : null;
 
   const sortIcon = (k: SortKey) =>
     sort?.key === k ? (
@@ -298,34 +218,6 @@ export function RunResults() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={experiment.data?.name ?? t('runResults.title')}
-        subtitle={[
-          task ? t(`taskType.${task}`, { defaultValue: task }) : null,
-          snap.sklearn_dataset ??
-            (experiment.data?.target
-              ? t('runResults.target', { target: experiment.data.target })
-              : null),
-          task === 'time_series' ? forecastSummary(snap.setup_params, t) : null,
-          r.started_at ? t('runResults.started', { date: formatDateTime(r.started_at) }) : null,
-          r.finished_at ? t('runResults.finished', { date: formatDateTime(r.finished_at) }) : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        actions={
-          <>
-            <Button icon={FileText} onClick={() => navigate(`/runs/${runId}`)}>
-              {t('runResults.runLog')}
-            </Button>
-            {trainAgainPath && (
-              <Button variant="primary" icon={RotateCcw} onClick={() => navigate(trainAgainPath)}>
-                {t('runResults.trainAgain')}
-              </Button>
-            )}
-          </>
-        }
-      />
-
       {task === 'time_series' && snap.setup_params?._time_index === 'row_order' && (
         <p
           data-testid="no-date-notice"
@@ -417,17 +309,7 @@ export function RunResults() {
         </Card>
       )}
 
-      <Tabs
-        tabs={[
-          { value: 'models', label: t('runResults.allModels'), badge: items.length },
-          { value: 'deploy', label: t('runResults.deployTab') },
-        ]}
-        value={resultsTab}
-        onChange={setResultsTab}
-        aria-label={t('runResults.sectionsAria')}
-      >
-        {resultsTab === 'models' ? (
-          <div className="space-y-3">
+      <div className="space-y-3">
         {ens && ens.trials.filter((t) => t.eligible).length >= ens.min_members ? (
           <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
             {t('runResults.pickHint', { min: ens.min_members, max: ens.max_members })}
@@ -589,6 +471,7 @@ export function RunResults() {
             onBlend={() => setEnsembleKind('blend')}
             onStack={() => setEnsembleKind('stack')}
             onClear={() => setPicked([])}
+            onCompare={comparePair ? () => onCompare?.(comparePair[0], comparePair[1]) : undefined}
           />
         )}
         {ens && ensembleKind && (
@@ -606,32 +489,7 @@ export function RunResults() {
             }}
           />
         )}
-          </div>
-        ) : (
-          <DeployExportPanel
-            runId={runId}
-            workspaceId={r.workspace_id}
-            trials={items}
-            defaultTrialId={best?.id}
-          />
-        )}
-      </Tabs>
+      </div>
     </div>
   );
-}
-
-/** "Horizon 12 · 3 expanding folds" from the run's recorded setup params. */
-function forecastSummary(
-  setup: { fh?: number; fold?: number; fold_strategy?: string } | null | undefined,
-  t: TFunction<'runs'>,
-): string | null {
-  if (setup?.fh == null) return null;
-  if (setup.fold == null) return t('runResults.horizon', { fh: setup.fh });
-  return setup.fold_strategy
-    ? t('runResults.horizonFoldsKind', {
-        fh: setup.fh,
-        count: setup.fold,
-        strategy: setup.fold_strategy,
-      })
-    : t('runResults.horizonFolds', { fh: setup.fh, count: setup.fold });
 }
