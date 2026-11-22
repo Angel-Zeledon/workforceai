@@ -1,8 +1,8 @@
 ---
 title: "Preprocessing steps"
 description: "Every preprocessing step in Pipeline Studio: what it does, its parameters and when to use it."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "features/scaling"
   - "features/encoding"
@@ -12,50 +12,122 @@ lessons:
   - "features/feature-selection"
 ---
 
-{/*
-WRITER BRIEF (batch D4). Delete this comment when the page is done and set status: complete.
-Purpose: Every preprocessing step in Pipeline Studio: what it does, its parameters and when to use it.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- services/api/pycaret_server/api/pipeline_steps.py
-- packages/engine/pycaret/steps/
-- packages/engine/pycaret/steps/recommender.py
-- apps/web/src/components/StepCatalogPanel.tsx
-- apps/web/src/i18n/locales/en/studio.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Preprocessing steps prepare the columns before the model sees them. In Pipeline Studio, the **Step catalog** panel lists every step, grouped by category, with a search box. Add a step by dragging it onto the canvas or selecting its **+** button, then choose the **Columns** it applies to and set its **Parameters**.
+
+Steps run in order, from the first to the last. They are fitted on training rows only, and the same fitted steps are applied to every row the model scores later, including rows sent to a deployed endpoint. Select **Validate** to check the chain; a valid pipeline reports how many columns remain.
+
+A step that needs an optional component the server does not have stays listed with a badge such as "Needs text extra" and cannot be added.
 
 ## Structural
 
-{/* TODO */}
+| Step | What it does |
+|---|---|
+| **Drop columns** | Removes the selected columns. |
+| **Rename columns** | Renames columns from an old name to a new name mapping. |
+| **Change data type** | Casts columns to **dtype**: `str`, `float`, `int`, `category` or `bool`. |
+
+Drop identifiers (a unique value per row), constant columns and anything that would not exist at prediction time.
 
 ## Imputation
 
-{/* TODO */}
+**Imputation** fills missing values in numeric or categorical columns. The **strategy** is `mean` (the default), `median`, `most_frequent` or `constant`; with `constant`, set **fill_value**. Use the median for skewed numbers and `most_frequent` for categories. Create one step per strategy and choose different columns for each.
 
 ## Scaling and transforms
 
-{/* TODO */}
+| Step | What it does | Typical use |
+|---|---|---|
+| **Standard Scaler** | Zero mean, unit variance. | Linear models, neural networks, K-Means. |
+| **Min-Max Scaler** | Scales to the range 0 to 1. | Algorithms that expect bounded inputs. |
+| **Robust Scaler** | Uses the median and the interquartile range. | Columns with outliers. |
+| **MaxAbs Scaler** | Divides by the maximum absolute value. | Data with many zeros. |
+| **Normalizer** | Scales each row to unit length. | Row-wise similarity. |
+| **Quantile Transformer** | Maps values to a uniform distribution. | Strongly non-normal columns. |
+| **Power Transformer** | Makes a column more bell-shaped. **method**: `yeo-johnson` (default, accepts negatives) or `box-cox` (strictly positive values only). | Skewed columns. |
+| **Log Transform** | Applies log(1 + x); needs values above -1. | Long right tails such as prices. |
+
+Tree-based algorithms (decision trees, forests, boosting) are insensitive to scaling. Distance-based and gradient-based algorithms are not.
 
 ## Encoding
 
-{/* TODO */}
+Encoding turns categories into numbers.
+
+| Step | What it does | When to use it |
+|---|---|---|
+| **One-Hot Encoding** | One 0/1 column per category. Unseen categories become all zeros. | Few categories (about 10 or fewer). |
+| **Ordinal Encoding** | Integer codes in the order categories are first seen. Unseen categories get -1. | Tree-based models, or truly ordered categories. |
+| **Label Encoding** | Same behavior as Ordinal Encoding, under its more familiar name. | As above. |
+| **Frequency Encoding** | Replaces each category by its share of training rows. | Many categories. |
+| **Target Encoding** | Replaces each category by a smoothed mean of the target. **smoothing** (default 10) pulls rare categories toward the overall mean. | Many categories, supervised tasks. |
+| **Binary Encoding** | Integer code written in binary bits, so far fewer columns than one-hot. | Many categories with columns to spare. |
+
+<Warning title="Target encoding and leakage">
+Target Encoding uses the target to build features. mlflow fits it on training rows only, but a high smoothing value is safer for rare categories, and it is not available for time series.
+</Warning>
 
 ## Outliers
 
-{/* TODO */}
+| Step | What it does |
+|---|---|
+| **Winsorization** | Clips values below the lower quantile and above the upper quantile. **limits** (default 0.05, range 0 to 0.5) is the share cut at each end. |
+| **Outlier Treatment** | Clips values outside the 1.5 × IQR fence. The only **method** is `clip`. |
+
+These steps clip values; they never delete rows. For tasks that support it, row removal is a separate engine option and is not part of the step catalog.
 
 ## Date and time
 
-{/* TODO */}
+| Step | What it does |
+|---|---|
+| **Date Extraction** | Creates columns from a datetime column. **parts**: year, month, day, dayofweek (the defaults), hour and quarter. |
+| **Cyclical Variables** | Encodes a periodic integer (month, hour) as a sine and cosine pair. **period** is the cycle length: 12 for month, 24 for hour, 7 for day of week. |
+
+Use cyclical encoding so that December and January are neighbors.
 
 ## Text
 
-{/* TODO */}
+| Step | What it does |
+|---|---|
+| **TF-IDF** | Weighted word counts. **max_features** (default 200). |
+| **Bag of Words** | Raw word counts. **max_features** (default 200). |
+| **SVD text features (LSA)** | Compresses TF-IDF into dense columns. **n_components** (default 50). Captures word co-occurrence, not meaning. |
+| **Sentence embeddings** | Semantic vectors from a pretrained model that runs on CPU. Parameters: **model_name**, **revision**, **batch_size** (default 32) and **normalize** (default on). Needs the optional text component on the server. |
+
+Text steps are not available for time series.
 
 ## Dimensionality and feature selection
 
-{/* TODO */}
+| Step | What it does |
+|---|---|
+| **PCA** | Projects numeric columns onto **n_components** principal components (default 2). Original columns are replaced. |
+| **Low-Variance Removal** | Drops numeric columns whose variance is at or below **threshold** (default 0). |
+| **Correlation Removal** | Drops one column of each pair whose absolute correlation exceeds **threshold** (default 0.95). |
+| **Feature Selection** | Keeps features whose importance, measured by an Extra Trees model, is above the median. |
+
+## Recommendations
+
+The **Recommendations** panel proposes steps from rules applied to the dataset profile. No model is trained and nothing is sent to an AI provider. The rules are:
+
+- constant columns and ID-like columns: drop them;
+- numeric columns with missing values: median imputation; categorical ones: most-frequent imputation;
+- categorical columns with 10 or fewer categories: one-hot encoding; with more than 20: frequency encoding;
+- numeric columns where more than 5 percent of rows are outliers: robust scaler; approximately normal columns: standard scaler;
+- pairs with absolute correlation above 0.95: correlation removal;
+- 100 or more columns: PCA.
+
+Each recommendation shows its reasoning. Select **Accept** to add it, **Edit columns** to change its columns, or **Dismiss** to hide it. The separate **Pipeline assistant** can suggest a full pipeline using your workspace's AI provider.
 
 ## Time series rules
 
-{/* TODO */}
+A forecasting pipeline has two kinds of columns, and a step may touch only one kind.
+
+- **Target series**: only **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Power Transformer** and **Log Transform**. They are undone on the forecasts.
+- **Other columns** (exogenous inputs): any step except **Target Encoding**, **Feature Selection** and the text steps, which need the target as a label or produce text features. **Normalizer** and **Quantile Transformer** work on exogenous columns only.
+
+A step cannot mix the target with other columns, and no step may use the date column.
+
+## Next steps
+
+<CardGrid>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Use the canvas, validate and train.</Card>
+<Card title="Algorithms catalog" href="/docs/modeling/algorithms/">Which algorithms need scaling and which do not.</Card>
+<Card title="Time series forecasting" href="/docs/tasks/time-series/">Target transforms and forecast settings.</Card>
+</CardGrid>
