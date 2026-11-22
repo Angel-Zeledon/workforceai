@@ -1,0 +1,340 @@
+"""Endpoint mapping, typed models, pagination and wait helpers (mocked HTTP)."""
+
+from __future__ import annotations
+
+import json
+import warnings
+
+import httpx
+import pytest
+import respx
+
+from mlflow_es import Client, Dataset, RunFailedError, WaitTimeoutError
+
+BASE = "https://api.test"
+API = f"{BASE}/api/v1"
+
+
+@pytest.fixture
+def client() -> Client:
+    c = Client(BASE, api_key="pck_test")
+    c._http.sleep = lambda s: None
+    return c
+
+
+@respx.mock
+def test_projects_and_unknown_fields_survive(client):
+    respx.get(f"{API}/workspaces/w1/projects").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "p1", "workspace_id": "w1", "name": "Churn", "brand_new": 1}]
+        )
+    )
+    (p,) = client.projects.list("w1")
+    assert p.name == "Churn" and p.raw["brand_new"] == 1 and p.to_dict()["id"] == "p1"
+
+
+@respx.mock
+def test_pagination_follows_cursor_and_next_url(client):
+    route = respx.get(f"{API}/workspaces/w1/data-sources").mock(
+        side_effect=[
+            httpx.Response(200, json={"items": [{"id": "d1"}], "next_cursor": "c2"}),
+            httpx.Response(200, json={"items": [{"id": "d2"}], "next": f"{API}/page3"}),
+        ]
+    )
+    respx.get(f"{API}/page3").mock(return_value=httpx.Response(200, json={"items": [{"id": "d3"}]}))
+    ids = [d.id for d in client.datasets.iter("w1", page_size=1)]
+    assert ids == ["d1", "d2", "d3"]
+    assert route.calls[0].request.url.params["limit"] == "1"
+    assert route.calls[1].request.url.params["cursor"] == "c2"
+
+
+@respx.mock
+def test_upload_csv_path_multipart(client, tmp_path):
+    f = tmp_path / "churn.csv"
+    f.write_bytes(b"a,b\n1,2\n")
+    route = respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+        return_value=httpx.Response(
+            201,
+            json={"id": "d1", "name": "churn", "kind": "csv_upload", "config": {"rows": 1}},
+        )
+    )
+    ds = client.datasets.upload("w1", f)
+    assert isinstance(ds, Dataset) and ds.rows == 1
+    body = route.calls.last.request.content
+    assert b'name="name"\r\n\r\nchurn' in body
+    assert b'filename="churn.csv"' in body and b"a,b\n1,2" in body
+    assert b"Content-Type: text/csv" in body
+
+
+@respx.mock
+def test_upload_parquet_routes_by_extension(client, tmp_path):
+    f = tmp_path / "x.parquet"
+    f.write_bytes(b"PAR1")
+    route = respx.post(f"{API}/workspaces/w1/data-sources/upload-parquet").mock(
+        return_value=httpx.Response(201, json={"id": "d2", "kind": "parquet_upload"})
+    )
+    assert client.datasets.upload("w1", f, name="x").kind == "parquet_upload"
+    assert route.called
+
+
+@respx.mock
+def test_upload_dataframe_like(client):
+    class FakeFrame:
+        def to_csv(self, index: bool) -> str:
+            assert index is False
+            return "x\n1\n"
+
+    route = respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+        return_value=httpx.Response(201, json={"id": "d3"})
+    )
+    client.datasets.upload("w1", FakeFrame(), name="frame")
+    assert b'filename="dataframe.csv"' in route.calls.last.request.content
+
+
+@respx.mock
+def test_upload_from_url_uses_fetcher_without_credentials(client):
+    seen = {}
+
+    def fetch(url, max_bytes, timeout):
+        seen["url"] = url
+        return b"a\n1\n", "remote.csv"
+
+    respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+        return_value=httpx.Response(201, json={"id": "d4", "name": "remote"})
+    )
+    assert client.datasets.upload_from_url("w1", "https://x/remote.csv", fetch=fetch).id == "d4"
+    assert seen["url"] == "https://x/remote.csv"
+
+
+@respx.mock
+def test_profile_passes_target(client):
+    route = respx.get(f"{API}/data-sources/d1/profile").mock(
+        return_value=httpx.Response(200, json={"shape": {"rows": 3}, "suggested_task": "x"})
+    )
+    prof = client.datasets.profile("d1", target_column="y")
+    assert prof.shape == {"rows": 3}
+    assert route.calls.last.request.url.params["target_column"] == "y"
+    assert "sample_rows" not in route.calls.last.request.url.params
+
+
+@respx.mock
+def test_train_creates_experiment_with_fold_strategy_then_run(client):
+    exp = respx.post(f"{API}/projects/p1/experiments").mock(
+        return_value=httpx.Response(201, json={"id": "e1", "task": "classification"})
+    )
+    run = respx.post(f"{API}/experiments/e1/runs").mock(
+        return_value=httpx.Response(202, json={"id": "r1", "status": "queued"})
+    )
+    r = client.train(
+        "p1", "d1", "churned", fold_strategy="stratifiedkfold", fold=3, models=["lr", "rf"]
+    )
+    assert r.id == "r1" and r.status == "queued"
+    exp_body = json.loads(exp.calls.last.request.content)
+    assert exp_body["setup_params"] == {"fold_strategy": "stratifiedkfold", "fold": 3}
+    assert exp_body["data_source_id"] == "d1" and exp_body["target"] == "churned"
+    run_body = json.loads(run.calls.last.request.content)
+    assert run_body["plan"] == "compare"
+    assert run_body["plan_params"] == {"include": ["lr", "rf"]}
+    assert run_body["data_source_id"] == "d1"
+
+
+def test_bad_fold_strategy_rejected_locally(client):
+    with pytest.raises(ValueError):
+        client.experiments.create("p", "n", task="classification", fold_strategy="loo")
+
+
+@respx.mock
+def test_wait_backs_off_until_terminal(client):
+    sleeps: list[float] = []
+    client._http.sleep = sleeps.append
+    respx.get(f"{API}/runs/r1").mock(
+        side_effect=[
+            httpx.Response(200, json={"id": "r1", "status": "queued"}),
+            httpx.Response(200, json={"id": "r1", "status": "running"}),
+            httpx.Response(200, json={"id": "r1", "status": "succeeded"}),
+        ]
+    )
+    run = client.runs.wait("r1", poll_interval=1.0, backoff=2.0)
+    assert run.succeeded and sleeps == [1.0, 2.0]
+
+
+@respx.mock
+def test_wait_raises_on_failure_and_timeout(client):
+    respx.get(f"{API}/runs/bad").mock(
+        return_value=httpx.Response(200, json={"id": "bad", "status": "failed", "error": "boom"})
+    )
+    with pytest.raises(RunFailedError) as info:
+        client.runs.wait("bad")
+    assert info.value.run.error == "boom"
+    assert client.runs.wait("bad", raise_on_failure=False).status == "failed"
+
+    respx.get(f"{API}/runs/slow").mock(
+        return_value=httpx.Response(200, json={"id": "slow", "status": "running"})
+    )
+    with pytest.raises(WaitTimeoutError):
+        client.runs.wait("slow", timeout=0)
+
+
+@respx.mock
+def test_leaderboard_and_best_trial(client):
+    respx.get(f"{API}/runs/r1/trials").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "run_id": "r1",
+                "items": [
+                    {"id": "t0", "model_id": "dummy", "status": "succeeded", "is_baseline": True},
+                    {"id": "t2", "model_id": "rf", "rank": 2, "status": "succeeded"},
+                    {
+                        "id": "t1",
+                        "model_id": "lr",
+                        "rank": 1,
+                        "status": "succeeded",
+                        "is_best": True,
+                    },
+                    {"id": "t3", "model_id": "svm", "status": "failed"},
+                ],
+            },
+        )
+    )
+    board = client.runs.leaderboard("r1")
+    assert [t.id for t in board] == ["t1", "t2"]
+    assert client.runs.best_trial("r1").model_id == "lr"
+
+
+@respx.mock
+def test_register_deploy_predict_and_drift(client):
+    reg = respx.post(f"{API}/runs/r1/trials/t1/promote").mock(
+        return_value=httpx.Response(
+            201, json={"id": "pipe1", "name": "churn", "version": 1, "registered_model_id": "m1"}
+        )
+    )
+    model = client.models.register("r1", "t1", "churn", notes="first")
+    assert model.pipeline_id == "pipe1" and model.version == 1
+    assert json.loads(reg.calls.last.request.content)["notes"] == "first"
+
+    respx.post(f"{API}/pipelines/pipe1/deployments").mock(
+        return_value=httpx.Response(
+            201, json={"id": "dep1", "endpoint_slug": "churn-v1", "status": "active"}
+        )
+    )
+    dep = client.deployments.create(model.pipeline_id, "churn-v1")
+    assert dep.status == "active"
+
+    pred = respx.post(f"{API}/deployments/churn-v1/predict").mock(
+        return_value=httpx.Response(200, json={"predictions": [1], "latency_ms": 3.2})
+    )
+    assert client.deployments.predict("churn-v1", {"x": 1}).predictions == [1]
+    assert json.loads(pred.calls.last.request.content) == {"rows": [{"x": 1}]}
+    client.deployments.predict("churn-v1", [{"x": 1}, {"x": 2}])
+    assert len(json.loads(pred.calls.last.request.content)["rows"]) == 2
+    with pytest.raises(ValueError):
+        client.deployments.predict("churn-v1", [])
+
+    respx.get(f"{API}/deployments/dep1/drift-reports").mock(
+        return_value=httpx.Response(
+            200, json=[{"id": "dr1", "deployment_id": "dep1", "drift_score": 0.3}]
+        )
+    )
+    latest = client.drift.latest("dep1")
+    assert latest is not None and latest.drift_score == 0.3
+
+
+@respx.mock
+def test_batch_predict_and_wait(client, tmp_path):
+    f = tmp_path / "rows.csv"
+    f.write_text("x\n1\n")
+    route = respx.post(f"{API}/deployments/churn-v1/batch").mock(
+        return_value=httpx.Response(202, json={"id": "b1", "status": "queued"})
+    )
+    job = client.deployments.batch_predict("churn-v1", f, ignore_extra_columns=True)
+    assert job.id == "b1"
+    assert route.calls.last.request.url.params["ignore_extra_columns"] == "true"
+    respx.get(f"{API}/batch-jobs/b1").mock(
+        side_effect=[
+            httpx.Response(200, json={"id": "b1", "status": "running"}),
+            httpx.Response(200, json={"id": "b1", "status": "succeeded"}),
+        ]
+    )
+    assert client.deployments.wait_batch("b1").status == "succeeded"
+    respx.get(f"{API}/batch-jobs/b1/download").mock(
+        return_value=httpx.Response(200, content=b"x,prediction\n1,0\n")
+    )
+    assert client.deployments.download_batch("b1").startswith(b"x,prediction")
+
+
+def test_pycaret_client_shim_warns_and_aliases():
+    import importlib
+    import sys
+
+    sys.modules.pop("pycaret_client", None)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        mod = importlib.import_module("pycaret_client")
+    assert any(issubclass(w.category, DeprecationWarning) for w in caught)
+    assert issubclass(mod.ControlPlane, Client)
+
+
+@respx.mock
+def test_upload_from_url_spooled_file_is_uploaded_then_deleted(client, tmp_path):
+    spooled = tmp_path / "spool.download"
+    spooled.write_bytes(b"a\n1\n")
+
+    def fetch(url, max_bytes, timeout):
+        return spooled, "remote.csv"
+
+    route = respx.post(f"{API}/workspaces/w1/data-sources/upload").mock(
+        return_value=httpx.Response(201, json={"id": "d5"})
+    )
+    client.datasets.upload_from_url("w1", "https://x/remote.csv", fetch=fetch)
+    body = route.calls.last.request.content
+    assert b'filename="remote.csv"' in body and b"a\n1\n" in body
+    assert not spooled.exists()
+
+
+@respx.mock
+def test_fetch_url_checks_content_length_and_spools(tmp_path):
+    from mlflow_es.resources import fetch_url
+
+    respx.get("https://files.test/big.csv").mock(
+        return_value=httpx.Response(200, headers={"Content-Length": "500"}, content=b"x" * 500)
+    )
+    with pytest.raises(ValueError, match="exceeds"):
+        fetch_url("https://files.test/big.csv", 100, 5.0)
+    respx.get("https://files.test/ok.csv").mock(return_value=httpx.Response(200, content=b"a\n"))
+    path, name = fetch_url("https://files.test/ok.csv", 100, 5.0)
+    assert name == "ok.csv" and path.read_bytes() == b"a\n"
+    path.unlink()
+
+
+@respx.mock
+def test_download_trial_streams_to_disk_and_cleans_up_on_error(client, tmp_path):
+    respx.get(f"{API}/runs/r/trials/t/download").mock(
+        return_value=httpx.Response(200, content=b"P" * 300_000)
+    )
+    out = client.runs.download_trial("r", "t", tmp_path / "m.pkl")
+    assert out.stat().st_size == 300_000
+
+    from mlflow_es import NotFoundError
+
+    respx.get(f"{API}/runs/r/trials/gone/download").mock(
+        return_value=httpx.Response(404, json={"detail": "trial not found"})
+    )
+    with pytest.raises(NotFoundError):
+        client.runs.download_trial("r", "gone", tmp_path / "gone.pkl")
+    assert not (tmp_path / "gone.pkl").exists()
+
+
+def test_prediction_values_flatten_row_objects():
+    from mlflow_es import Prediction
+
+    p = Prediction.from_dict(
+        {
+            "predictions": [
+                {"index": 0, "prediction": "yes", "probabilities": {"yes": 0.9}},
+                {"index": 1, "prediction": "no"},
+            ]
+        }
+    )
+    assert p.values == ["yes", "no"]
+    assert Prediction.from_dict({"predictions": [1, 0]}).values == [1, 0]

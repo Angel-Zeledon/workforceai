@@ -16,12 +16,16 @@ members = [
   "packages/engine",
   "services/api",
   "packages/sdk-python/monitor",
+  "packages/sdk-python",
+  "packages/mcp-server",
 ]
 
 [tool.uv.sources]
 pycaret = { workspace = true }
 pycaret-server = { workspace = true }
 pycaret-monitor = { workspace = true }
+mlflow-es = { workspace = true }
+mlflow-es-mcp = { workspace = true }
 # CPU-only torch for this repo's own environment and CI. PyPI's default `torch`
 # wheel is CPU-only on Windows/macOS but CUDA-bundled on Linux (~2.5 GB of
 # `nvidia-*` transitive packages). Pinning the index here keeps `uv sync

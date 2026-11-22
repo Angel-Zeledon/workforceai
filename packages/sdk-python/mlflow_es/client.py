@@ -1,0 +1,266 @@
+"""The :class:`Client` entry point."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+import httpx
+
+from mlflow_es._http import HTTPTransport
+from mlflow_es._version import __version__
+from mlflow_es.errors import ConfigurationError
+from mlflow_es.models import Run
+from mlflow_es.resources import (
+    Auth,
+    Datasets,
+    Deployments,
+    Drift,
+    Experiments,
+    Models,
+    Projects,
+    Runs,
+    Workspaces,
+)
+
+DEFAULT_BASE_URL = "https://app.mlflow.es"
+DEFAULT_API_PREFIX = "/api/v1"
+#: Header the API reads programmatic keys from. ``X-PyCaret-Key`` is the
+#: legacy name, still accepted by the API and selectable via ``api_key_header``.
+DEFAULT_API_KEY_HEADER = "X-API-Key"
+
+ENV_URL = "MLFLOW_ES_URL"
+ENV_API_KEY = "MLFLOW_ES_API_KEY"
+ENV_TOKEN = "MLFLOW_ES_TOKEN"
+ENV_API_PREFIX = "MLFLOW_ES_API_PREFIX"
+ENV_API_KEY_HEADER = "MLFLOW_ES_API_KEY_HEADER"
+
+
+def auth_headers(*, api_key: str | None, token: str | None, api_key_header: str) -> dict[str, str]:
+    """Headers that carry the credential.
+
+    A bearer ``token`` (session JWT) goes in ``Authorization``. An ``api_key``
+    goes in ``api_key_header``; when that header is ``Authorization`` the key is
+    sent as ``Bearer <key>``, which is how a future API that accepts keys as
+    bearer tokens would be addressed without an SDK release.
+    """
+    headers: dict[str, str] = {}
+    if api_key:
+        if api_key_header.lower() == "authorization":
+            headers["Authorization"] = f"Bearer {api_key}"
+        else:
+            headers[api_key_header] = api_key
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+class Client:
+    """Synchronous client for the mlflow.es REST API.
+
+    Parameters
+    ----------
+    base_url
+        Server origin. Defaults to ``$MLFLOW_ES_URL`` or ``https://app.mlflow.es``.
+    api_key
+        Personal API key (``pck_...``), created under *Settings -> API keys*.
+        Defaults to ``$MLFLOW_ES_API_KEY``.
+    token
+        Session access token (JWT) instead of a key; see :meth:`login`.
+        Defaults to ``$MLFLOW_ES_TOKEN``.
+    api_prefix
+        REST prefix, ``/api/v1`` by default (``$MLFLOW_ES_API_PREFIX``).
+    api_key_header
+        Header that carries ``api_key`` (``$MLFLOW_ES_API_KEY_HEADER``,
+        default ``X-API-Key``; ``X-PyCaret-Key`` for older servers). Set to
+        ``Authorization`` to send the key
+        as a bearer token.
+    timeout
+        Per-request timeout in seconds (uploads and profiles use 300 s).
+    max_retries
+        Retries on 429 / transient 5xx / connection errors; see
+        :mod:`mlflow_es._http` for exactly which requests are retried.
+    http_client
+        An :class:`httpx.Client` to send requests through (proxies, custom CA,
+        or a Starlette ``TestClient`` to talk to an in-process app).
+
+    Examples
+    --------
+    >>> from mlflow_es import Client
+    >>> client = Client(api_key="pck_...")            # doctest: +SKIP
+    >>> ws = client.workspaces.list()[0]               # doctest: +SKIP
+    """
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        *,
+        api_key: str | None = None,
+        token: str | None = None,
+        api_prefix: str | None = None,
+        api_key_header: str | None = None,
+        timeout: float | httpx.Timeout = 30.0,
+        max_retries: int = 3,
+        backoff_factor: float = 0.5,
+        max_backoff: float = 30.0,
+        max_retry_wait: float = 60.0,
+        http_client: httpx.Client | None = None,
+        user_agent: str | None = None,
+        require_auth: bool = True,
+    ) -> None:
+        env = os.environ
+        self.base_url = (base_url or env.get(ENV_URL) or DEFAULT_BASE_URL).rstrip("/")
+        api_key = api_key if api_key is not None else env.get(ENV_API_KEY)
+        token = token if token is not None else env.get(ENV_TOKEN)
+        if require_auth and not (api_key or token):
+            raise ConfigurationError(
+                f"no credentials: pass api_key= or token=, or set {ENV_API_KEY}"
+            )
+        self.api_key_header = (
+            api_key_header or env.get(ENV_API_KEY_HEADER) or DEFAULT_API_KEY_HEADER
+        )
+        headers = {
+            "User-Agent": user_agent or f"mlflow-es-python/{__version__}",
+            "Accept": "application/json",
+            **auth_headers(api_key=api_key, token=token, api_key_header=self.api_key_header),
+        }
+        self._http = HTTPTransport(
+            self.base_url,
+            api_prefix=api_prefix or env.get(ENV_API_PREFIX) or DEFAULT_API_PREFIX,
+            headers=headers,
+            timeout=timeout,
+            max_retries=max_retries,
+            backoff_factor=backoff_factor,
+            max_backoff=max_backoff,
+            max_retry_wait=max_retry_wait,
+            http_client=http_client,
+        )
+        self.auth = Auth(self._http)
+        self.workspaces = Workspaces(self._http)
+        self.projects = Projects(self._http)
+        self.datasets = Datasets(self._http)
+        self.experiments = Experiments(self._http)
+        self.runs = Runs(self._http)
+        self.models = Models(self._http)
+        self.deployments = Deployments(self._http)
+        self.drift = Drift(self._http)
+
+    # ------------------------------------------------------------ construction
+
+    @classmethod
+    def from_env(cls, **overrides: Any) -> Client:
+        """Build from ``MLFLOW_ES_*`` environment variables (overrides win)."""
+        return cls(**overrides)
+
+    @classmethod
+    def login(
+        cls,
+        email: str,
+        password: str,
+        *,
+        base_url: str | None = None,
+        **kwargs: Any,
+    ) -> Client:
+        """Exchange email + password for a session token.
+
+        Interactive convenience only: session tokens expire within the hour.
+        Use an API key for anything unattended.
+        """
+        anon = cls(base_url, require_auth=False, api_key="", token="", **kwargs)
+        try:
+            pair = anon._http.json(
+                "POST", "/auth/login", json={"email": email, "password": password}
+            )
+        finally:
+            anon.close()
+        return cls(base_url, token=pair["access_token"], api_key="", **kwargs)
+
+    # ------------------------------------------------------------ lifecycle
+
+    def close(self) -> None:
+        """Release pooled connections (not a caller-supplied ``http_client``)."""
+        self._http.close()
+
+    def __enter__(self) -> Client:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    @property
+    def rate_limit(self) -> dict[str, float | int] | None:
+        """Per-key quota from the last response's ``X-RateLimit-*`` headers.
+
+        ``{"limit", "remaining", "reset"}`` (``reset`` in seconds), or ``None``
+        before the first response that carried them (session tokens are not
+        rate limited per key).
+        """
+        return self._http.rate_limit
+
+    def __repr__(self) -> str:
+        return f"Client(base_url={self.base_url!r})"
+
+    # ------------------------------------------------------------ escape hatch
+
+    def request(self, method: str, path: str, **kwargs: Any) -> Any:
+        """Call any endpoint (path relative to the API prefix) with the same
+        auth, retries and error classification; returns decoded JSON."""
+        return self._http.json(method, path, **kwargs)
+
+    # ------------------------------------------------------------ workflows
+
+    def train(
+        self,
+        project_id: str,
+        dataset_id: str,
+        target: str | None,
+        *,
+        task: str = "classification",
+        name: str | None = None,
+        plan: str = "compare",
+        model_id: str | None = None,
+        models: Sequence[str] | None = None,
+        sort: str | None = None,
+        fold_strategy: str | None = None,
+        fold: int | None = None,
+        session_id: int | None = None,
+        setup_params: Mapping[str, Any] | None = None,
+        plan_params: Mapping[str, Any] | None = None,
+        wait: bool = False,
+        timeout: float = 3600.0,
+    ) -> Run:
+        """Create an experiment over ``dataset_id`` and start a training run.
+
+        One call for the common path; use ``experiments.create`` +
+        ``runs.create`` for full control. ``models`` restricts ``compare`` to
+        those algorithm ids (``["lr", "rf", "lightgbm"]``).
+        """
+        exp = self.experiments.create(
+            project_id,
+            name or f"{task} on {dataset_id[:8]}",
+            task=task,
+            target=target,
+            data_source_id=dataset_id,
+            setup_params=setup_params,
+            fold_strategy=fold_strategy,
+            fold=fold,
+            session_id=session_id,
+        )
+        params: dict[str, Any] = {}
+        if models:
+            params["include"] = list(models)
+        if sort:
+            params["sort"] = sort
+        params.update(plan_params or {})
+        run = self.runs.create(
+            exp.id,
+            plan=plan,
+            data_source_id=dataset_id,
+            target=target,
+            model_id=model_id,
+            plan_params=params,
+        )
+        if wait:
+            run = self.runs.wait(run.id, timeout=timeout)
+        return run

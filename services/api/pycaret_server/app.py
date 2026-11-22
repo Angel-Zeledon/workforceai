@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,7 +66,7 @@ from pycaret_server.api import (
     workspaces,
 )
 from pycaret_server.audit import AuditLogMiddleware
-from pycaret_server.config import get_settings, warn_on_weak_secrets
+from pycaret_server.config import Settings, get_settings, warn_on_weak_secrets
 from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
@@ -172,9 +173,64 @@ async def _lifespan(app: FastAPI):
         shutdown_scheduler()
 
 
+def _split_csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def _build_mcp_app(settings: Settings, api_app: FastAPI) -> Any:
+    """The Streamable HTTP MCP app for the optional ``/mcp`` route.
+
+    Lives in the separate ``mlflow-es-mcp`` package and acts only through
+    ordinary REST requests carrying the caller's own bearer key, so it
+    changes nothing in this process's auth. Those requests are dispatched in
+    process into ``api_app`` with the MCP caller's peer address and proxy
+    headers, not over loopback, so per-IP rate limits and the audit log see
+    the real client.
+    """
+    try:
+        from mlflow_es_mcp.http_app import create_http_app
+        from mlflow_es_mcp.inprocess import in_process_transport_factory
+        from mlflow_es_mcp.server import ServerConfig
+    except ImportError as exc:  # pragma: no cover - depends on the image
+        raise RuntimeError(
+            "PYCARET_MCP_ENABLED=true needs the mlflow-es-mcp package installed"
+        ) from exc
+    config = ServerConfig(
+        # Never dialled: the transport hands requests straight to api_app.
+        base_url="http://pycaret-api.internal",
+        # The key header every API version accepts. After the public-API work
+        # (DEVAPI) lands, the preferred ``X-API-Key`` works too.
+        api_key_header="X-PyCaret-Key",
+        transport_factory=in_process_transport_factory(api_app),
+    )
+    return create_http_app(
+        config,
+        path="/mcp",
+        allowed_hosts=_split_csv(settings.mcp_allowed_hosts),
+        allowed_origins=_split_csv(settings.mcp_allowed_origins),
+    )
+
+
+def _lifespan_with(holder: list[Any]) -> Any:
+    """``_lifespan`` plus the MCP app's own lifespan (a parent never runs it).
+
+    ``holder`` is filled after the FastAPI app exists, because the MCP app
+    needs that app to dispatch into.
+    """
+    from mlflow_es_mcp.http_app import lifespan as sub_lifespan
+
+    @asynccontextmanager
+    async def combined(app: FastAPI):
+        async with _lifespan(app), sub_lifespan(holder[0]):
+            yield
+
+    return combined
+
+
 def create_app() -> FastAPI:
     """Build and return a configured FastAPI application."""
     settings = get_settings()
+    mcp_holder: list[Any] = []
 
     app = FastAPI(
         title=API_TITLE,
@@ -185,7 +241,7 @@ def create_app() -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
-        lifespan=_lifespan,
+        lifespan=_lifespan_with(mcp_holder) if settings.mcp_enabled else _lifespan,
     )
 
     # CORS for the React UI dev server. In prod, set PYCARET_CORS_ORIGINS.
@@ -269,6 +325,14 @@ def create_app() -> FastAPI:
         billing.router,
     ):
         app.include_router(router, prefix="/api/v1")
+
+    # Optional remote MCP endpoint (PYCARET_MCP_ENABLED); off by default. A
+    # plain route rather than Mount, so the exact URL /mcp answers instead of
+    # 307-redirecting to /mcp/ (not every MCP client re-POSTs on a redirect).
+    if settings.mcp_enabled:
+        mcp_app = _build_mcp_app(settings, app)
+        mcp_holder.append(mcp_app)
+        app.router.add_route("/mcp", mcp_app, include_in_schema=False)
 
     # Health + version endpoints at root.
     @app.get("/", tags=["meta"])
