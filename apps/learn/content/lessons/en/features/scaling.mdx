@@ -1,8 +1,8 @@
 ---
 title: "Scaling and normalization"
-description: "Why distance- and gradient-based models need features on comparable scales."
-status: stub
-updated: "2026-11-21"
+description: "Put numeric features on comparable ranges so distance- and gradient-based models are not dominated by large units."
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -17,33 +17,104 @@ tryIt:
   section: pipelines
   label: "Add a scaler step"
   steps:
-    - "Pipelines > pipeline > Catalog > Scaling"
-quiz: []
+    - "Open Pipelines and pick a pipeline."
+    - "In the step catalog, open the Scaling category and add Standard Scaler."
+    - "Train a distance-based algorithm such as k-nearest neighbours with and without the step."
+    - "Compare the two runs on the leaderboard."
+quiz:
+  - q: "Which algorithm is most affected by features measured in very different units?"
+    options:
+      - "A decision tree"
+      - "k-nearest neighbours"
+      - "A random forest"
+      - "A gradient boosted tree"
+    answer: 1
+    explain: "k-nearest neighbours uses distances, so a feature in the tens of thousands overwhelms one between 0 and 1. Trees split one feature at a time and do not care about units."
+  - q: "A column has a few extreme outliers. Which scaler is the least distorted by them?"
+    options:
+      - "Standard scaler"
+      - "Min-max scaler"
+      - "Robust scaler"
+      - "None of them is affected"
+    answer: 2
+    explain: "The robust scaler uses the median and the interquartile range, which barely move when a few extreme values are present. Standard scaling uses the mean and standard deviation, and min-max uses the extremes themselves."
+  - q: "Where must the scaler's mean and standard deviation be computed?"
+    options:
+      - "On the whole dataset"
+      - "On the training rows only, then reused unchanged on validation and test rows"
+      - "Separately on each dataset"
+      - "On the test rows"
+    answer: 1
+    explain: "Statistics from the test rows would leak information into training. Learn them from training rows, then apply the same numbers to every other row."
 ---
-
-{/*
-WRITER BRIEF (batch L2). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow steps: standard_scaler, minmax_scaler, robust_scaler, maxabs_scaler.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Suppose you describe houses with two numbers: the area in square metres (around 100) and the price in euros (around 300,000). Ask a program which of two houses is "closer" to a third one. The price differs by thousands, the area by tens, so price decides everything and area is ignored. Not because price matters more, but because its unit produces bigger numbers.
+
+**Scaling** rewrites numeric columns onto comparable ranges so that no feature dominates just because of its unit. It matters for:
+
+- **Distance-based models**: k-nearest neighbours, clustering, support vector machines.
+- **Models trained by gradient descent**, such as neural networks and, with regularization, linear and logistic regression: scale affects both the speed of training and how strongly each feature is penalized.
+- **Dimensionality reduction** such as PCA, which looks for directions of large variance.
+
+It does not matter for decision trees, random forests and gradient boosting, which compare a feature to a threshold, one feature at a time. Scaling them is harmless but unnecessary.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="The same five incomes (20, 30, 40, 50 and 100 thousand) on four number lines. The outlier, in black, is the largest in every row. The robust scaler keeps the other four values widely spaced; min-max squeezes them near 0.">
+<ScalingNumberLines />
+</Figure>
+
+Standard and min-max scaling are both pulled by the single value 100. The robust scaler anchors on the middle of the data instead.
 
 ## The math
 
-{/* TODO */}
+For a column with values <M tex="x" />, four common scalers (each is learned from the training rows):
+
+**Standard** (z-score): subtract the mean <M tex="\mu" />, divide by the standard deviation <M tex="\sigma" />. The result has mean 0 and standard deviation 1.
+
+<MathBlock tex="x' = \frac{x - \mu}{\sigma}" />
+
+**Min-max**: map the smallest value to 0 and the largest to 1.
+
+<MathBlock tex="x' = \frac{x - x_{\min}}{x_{\max} - x_{\min}}" />
+
+**Robust**: subtract the median, divide by the interquartile range <M tex="\text{IQR} = Q_3 - Q_1" />.
+
+<MathBlock tex="x' = \frac{x - \text{median}}{Q_3 - Q_1}" />
+
+**Max-abs**: divide by the largest absolute value, so the result lies in <M tex="[-1, 1]" /> and zeros stay zeros (useful for sparse data).
+
+<MathBlock tex="x' = \frac{x}{\max |x|}" />
+
+Scaling is a linear map: it never changes the order of the values or the shape of the distribution. If a variable is skewed, scaling will not fix that; see [Transformations](/features/transformations/).
 
 ## Worked example
 
-{/* TODO */}
+Incomes in thousands: 20, 30, 40, 50, 100. (Computed with scikit-learn's scalers.)
+
+- **Standard**: mean 48, population standard deviation 27.86. The values become -1.01, -0.65, -0.29, 0.07, 1.87.
+- **Min-max**: minimum 20, maximum 100. The values become 0, 0.125, 0.25, 0.375, 1.
+- **Robust**: median 40, quartiles 30 and 50 so IQR 20. The values become -1, -0.5, 0, 0.5, 3.
+
+Notice how the outlier affects each. With min-max, the four ordinary incomes are all below 0.4. With the robust scaler they are spread from -1 to 0.5, and the outlier is visibly far away, at 3.
+
+Now the effect on distance. Take two people: (age 30, income 50,000) and (age 40, income 52,000). Unscaled, their distance is <M tex="\sqrt{10^2 + 2000^2} \approx 2000.02" />: the 10-year age gap is invisible. Scale each column to 0-1 using plausible ranges (age 20 to 60, income 20,000 to 100,000): the age difference becomes 10/40 = 0.25 and the income difference 2000/80000 = 0.025, so the distance is about 0.25. Now age drives the result, as a person would expect.
+
+## How mlflow does it
+
+In Pipeline Studio, the **Scaling** category of the step catalog includes **Standard Scaler**, **Min-Max Scaler**, **Robust Scaler**, **MaxAbs Scaler**, **Normalizer** (scales each row to unit norm) and **Quantile Transformer**; the **Power Transformer** and **Log Transform** are in the same category (see the next lesson).
+
+- **Recommendations.** The rule-based recommender suggests **Robust Scaler** for numeric columns where more than 5% of the rows are outliers, and **Standard Scaler** for columns that look roughly normal (skewness within 0.5 and excess kurtosis within 1). Each recommendation names the numbers behind it.
+- **Fitted inside each fold.** The scaler learns its statistics from the training rows of each fold, so the contamination described in [Data leakage](/data/data-leakage/) cannot happen.
+- **Quick train wizard.** The **Normalize** toggle applies a z-score scaling to the numeric features.
+- **Time series.** Scalers can also transform the target series of a forecasting pipeline; the change is undone on the forecasts.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Scaling before splitting.** The mean and standard deviation then include the test rows. Use a pipeline step.
+- **Scaling tree models and expecting a gain.** It costs nothing but changes almost nothing. Spend the effort elsewhere.
+- **Scaling one-hot columns.** They are already 0 or 1. Scaling them rarely helps and can make coefficients harder to read.
+- **Using min-max with outliers.** One extreme value squeezes everything else into a narrow band. Use the robust scaler, or deal with the outlier first (see [Outliers](/data/outliers/)).
+- **Applying a different scaler to new data.** Predictions must use the numbers learned at training time. Never refit the scaler on the data you are predicting; mlflow keeps the fitted step inside the model so this is automatic.
