@@ -1,7 +1,7 @@
 """Backfill explicit scopes on API keys that stored none.
 
 Revision ID: d1e5a7c93b24
-Revises: c8f4d2a6e9b1
+Revises: d4e8a2c6f1b3
 Create Date: 2026-11-22 14:00:00.000000+00:00
 
 A key with NULL / empty ``scopes`` used to mean full read + write + predict.
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 
 
 revision = "d1e5a7c93b24"
-down_revision = "c8f4d2a6e9b1"
+down_revision = "d4e8a2c6f1b3"
 branch_labels = None
 depends_on = None
 
