@@ -108,7 +108,16 @@
     "deleteAria": "Eliminar {{name}}",
     "deleteTitle": "Eliminar fuente de datos",
     "deleteBody": "¿Eliminar \"{{name}}\"? Los archivos subidos se borran del disco; las tablas de bases de datos no se modifican.",
-    "deleting": "Eliminando…"
+    "deleting": "Eliminando…",
+    "inUseTitle": "Esta fuente de datos todavía se usa",
+    "inUseExperiments_one": "La usa {{count}} experimento",
+    "inUseExperiments_other": "La usan {{count}} experimentos",
+    "inUseAnalyses_one": "La usa {{count}} análisis",
+    "inUseAnalyses_other": "La usan {{count}} análisis",
+    "inUseSchedules_one": "Depende de ella {{count}} programación de reentrenamiento",
+    "inUseSchedules_other": "Dependen de ella {{count}} programaciones de reentrenamiento",
+    "inUseConsequence": "Se conservan, pero sin datos: su próxima ejecución fallará hasta que elijas otra fuente de datos.",
+    "usageUnknown": "No se pudo comprobar si algo todavía usa esta fuente de datos."
   },
   "kinds": {
     "numeric": "numérica",
@@ -190,7 +199,34 @@
     "balanceRatio": "{{ratio}}:1 mayoritaria / minoritaria",
     "moreClasses_one": "+ {{n}} clase más",
     "moreClasses_other": "+ {{n}} clases más",
-    "noTarget": "Este conjunto de datos no tiene una variable objetivo registrada, así que la fuga y el balance de clases no se evalúan y quedan fuera del puntaje en lugar de contarse como correctos."
+    "noTarget": "Este conjunto de datos no tiene una variable objetivo registrada, así que la fuga y el balance de clases no se evalúan y quedan fuera del puntaje en lugar de contarse como correctos.",
+    "explanation": "puntuación = 100 × (1 − Σ peso × penalización / Σ peso) sobre los componentes listados. Los componentes sin evidencia (fuga de datos y balance de clases sin un objetivo conocido) se excluyen en lugar de contarse como perfectos.",
+    "measure": {
+      "pearson": "|r de Pearson|",
+      "nmi": "información mutua normalizada"
+    },
+    "detail": {
+      "missing": "{{pct}}% de las celdas están vacías (penalización completa al {{floor}}%).",
+      "duplicateRows": "{{count}} de {{rows}} filas son duplicados exactos (penalización completa al {{floor}}%).",
+      "duplicateColumns": "{{count}} de {{cols}} columnas duplican otra columna.",
+      "uninformativeColumns": "{{count}} de {{cols}} columnas son constantes o parecen identificadores.",
+      "outliers": "{{count}} de {{numeric}} columnas numéricas tienen más de {{threshold_pct}}% de valores atípicos por IQR.",
+      "highCorrelation": "{{count}} de {{pairs}} pares de columnas numéricas son casi duplicados por correlación.",
+      "leakage": "{{count}} columna(s) se asocian con el objetivo lo bastante como para sugerir fuga de datos.",
+      "leakageNone": "Ninguna columna se asocia con el objetivo lo bastante como para sugerir fuga de datos.",
+      "classBalance": "La proporción entre clase mayoritaria y minoritaria es {{ratio}}:1 (penalización completa a {{floor}}:1)."
+    },
+    "reason": {
+      "noTarget": "Este conjunto de datos no tiene columna objetivo, así que no se puede entrenar nada supervisado. El clustering agrupa las {{rows}} filas por similitud; cambia a detección de anomalías si la pregunta es qué filas son inusuales. Elige una columna objetivo para obtener una sugerencia de clasificación o regresión.",
+      "constantTarget": "{{target}} tiene un único valor en las {{rows}} filas, así que no hay nada que predecir con ella. Elige otra columna objetivo.",
+      "timeSeries": "El conjunto de datos es una columna de fecha ({{datetime}}) y una serie numérica ({{target}}) en {{rows}} filas: una sola magnitud indexada por tiempo, que es un problema de pronóstico y no uno transversal.",
+      "labelBinary": "{{target}} es {{dtype}} (no numérica) con {{unique}} valores distintos en {{rows}} filas: una etiqueta, no una cantidad, así que es clasificación binaria.",
+      "labelMulticlass": "{{target}} es {{dtype}} (no numérica) con {{unique}} valores distintos en {{rows}} filas: una etiqueta, no una cantidad, así que es clasificación de {{unique}} clases.",
+      "discreteBinary": "{{target}} tiene {{unique}} valores enteros distintos en {{rows}} filas (hasta {{max_discrete}} cuenta como discreto). Codifica categorías, así que es clasificación binaria.",
+      "discreteMulticlass": "{{target}} tiene {{unique}} valores enteros distintos en {{rows}} filas (hasta {{max_discrete}} cuenta como discreto). Codifica categorías, así que es clasificación de {{unique}} clases.",
+      "continuous": "{{target}} es {{dtype}} con {{unique}} valores distintos en {{rows}} filas: una cantidad continua, así que es regresión.",
+      "fallback": "{{target}} es {{dtype}} ({{kind}}), que no es ni una etiqueta ni una cantidad que este perfilador reconozca. La regresión es la opción por defecto; cámbiala si la columna es en realidad una etiqueta."
+    }
   },
   "samples": {
     "title": "Conjuntos de datos de ejemplo",
@@ -234,7 +270,10 @@
     "missing": "faltantes",
     "possibleLeakage": "posible fuga",
     "classImbalance": "desbalance de clases",
-    "rareClass": "clase poco frecuente"
+    "rareClass": "clase poco frecuente",
+    "duplicateColumns": "columnas duplicadas",
+    "highCorrelation": "correlación alta",
+    "outliers": "valores atípicos"
   },
   "explore": {
     "description": "Exploración interactiva: análisis exploratorio en una sola llamada sobre la versión más reciente.",
@@ -402,5 +441,20 @@
     "histogramAria_one": "Histograma de {{column}}: {{count}} intervalo de {{min}} a {{max}}; el intervalo más alto tiene {{peak}} filas.",
     "histogramAria_other": "Histograma de {{column}}: {{count}} intervalos de {{min}} a {{max}}; el intervalo más alto tiene {{peak}} filas.",
     "correlationAria": "Mapa de calor de correlación de Pearson con {{n}} columnas. Los pares más fuertes aparecen debajo del gráfico."
+  },
+  "warningText": {
+    "constant": "La columna es constante. Elimínala antes de entrenar.",
+    "idLike": "Cada fila tiene un valor único. Parece una columna de identificador.",
+    "highCardinality": "Cardinalidad alta ({{unique}} valores únicos).",
+    "missing": "{{pct}}% de valores vacíos.",
+    "duplicates_one": "{{count}} fila duplicada.",
+    "duplicates_other": "{{count}} filas duplicadas.",
+    "duplicateColumns": "{{columns}} tienen valores idénticos en todas las filas. {{drop}} no aportan información y duplican el peso de {{keep}} en cualquier modelo basado en distancias o regularizado. Deja solo una.",
+    "possibleLeakage_certain": "Esta columna casi con seguridad es una fuga de datos: puntúa {{strength}} frente al objetivo {{target}} ({{measure}}, {{rows}} filas). Una columna tan ligada a la etiqueta suele derivarse de ella o registrarse después, así que el modelo se verá excelente en validación y fallará con datos nuevos. Elimínala salvo que se conozca en el momento de predecir.",
+    "possibleLeakage_suspicious": "Esta columna puntúa {{strength}} frente al objetivo {{target}} ({{measure}}, {{rows}} filas), algo sospechosamente fuerte para una variable genuina. Una columna tan ligada a la etiqueta suele derivarse de ella o registrarse después; en ese caso el modelo se verá excelente en validación y fallará con datos nuevos. Confirma que se conoce en el momento de predecir; si no, elimínala.",
+    "classImbalance": "El objetivo {{target}} está desbalanceado {{ratio}}:1. {{majority}} tiene {{majority_count}} filas ({{majority_pct}}%) frente a {{minority}} con {{minority_count}} filas ({{minority_pct}}%). Un modelo que siempre prediga {{majority}} ya alcanza {{majority_pct}}% de exactitud, así que usa F1, exactitud balanceada o ROC AUC para juzgar esta ejecución y estratifica la división entrenamiento/prueba para que ambas clases aparezcan en las dos mitades.",
+    "rareClass": "El objetivo {{target}} tiene {{count}} clase(s) con menos de {{min_rows}} filas: {{names}}. Una clase así no puede aparecer a la vez en entrenamiento y en prueba, por lo que la validación cruzada fallará o la descartará sin avisar. Únela a una clase vecina o consigue más filas.",
+    "highCorrelation": "{{a}} y {{b}} tienen r de Pearson = {{r}} (umbral {{threshold}}), por lo que aportan casi la misma información. Conservar ambas infla su influencia conjunta y vuelve inestables los coeficientes de los modelos lineales; elimina una.",
+    "outliers": "{{count}} de {{rows}} valores ({{pct}}%) quedan fuera de 1,5×IQR, por encima del umbral de {{threshold_pct}}%. La media y la desviación estándar se desplazan por esas filas, así que conviene un escalador robusto en lugar de uno estándar, y comprobar que son mediciones reales y no errores de captura."
   }
 }

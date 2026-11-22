@@ -59,7 +59,7 @@ import {
   formatNumber,
   formatPercent,
 } from '@/i18n/format';
-import { kindLabelKey, kindShortKey, warningKindLabel } from './dataQuality.helpers';
+import { kindLabelKey, kindShortKey, warningKindLabel, warningText } from './dataQuality.helpers';
 
 export interface DatasetExploreModalProps {
   dataSourceId: string;
@@ -578,7 +578,7 @@ function OverviewTab({
                         </code>
                       )}
                     </div>
-                    <p data-i18n-ignore>{w.message}</p>
+                    <p>{warningText(w, t)}</p>
                     </button>
                   ) : (
                     <div className={`text-xs rounded-md border px-3 py-2 ${tone}`}>
@@ -592,7 +592,7 @@ function OverviewTab({
                         </code>
                       )}
                     </div>
-                    <p data-i18n-ignore>{w.message}</p>
+                    <p>{warningText(w, t)}</p>
                     </div>
                   )}
                 </li>
@@ -842,8 +842,7 @@ function WarningsStrip({
             className={`text-[11px] px-2 py-0.5 rounded ${tone} ${
               w.column ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'
             }`}
-            title={w.message}
-            data-i18n-ignore
+            title={warningText(w, t)}
           >
             {w.column
               ? t('explore.warningChip', { column: w.column, kind: warningKindLabel(w.kind, t) })

@@ -5,6 +5,12 @@
     "newButton": "New connection",
     "emptyTitle": "No connections",
     "emptyBody": "Register a Postgres or S3 backend so DataSources can target it.",
+    "deleteTitle": "Delete connection",
+    "deleting": "Deleting…",
+    "deleteInUse_one": "{{count}} data source uses this connection. It will stay, but will stop working:",
+    "deleteInUse_other": "{{count}} data sources use this connection. They will stay, but will stop working:",
+    "deleteInUseMore_one": "and {{count}} more",
+    "deleteInUseMore_other": "and {{count}} more",
     "deleteConfirm": "Delete connection \"{{name}}\"? DataSources pointing at it stay but won't resolve.",
     "statusOk": "ok",
     "statusError": "error",
@@ -21,6 +27,7 @@
       "timeout": "The connection timed out. Check the host and port, and any firewall between this server and the database.",
       "database_not_found": "The database was not found. Check the database name.",
       "permission_denied": "Signed in, but this user is not allowed to use the database.",
+      "invalid_config": "The connection settings are not valid. Check the fields and try again.",
       "unknown": "Could not connect. See the server log for details."
     },
     "browse": {
@@ -34,6 +41,7 @@
       "nameLabel": "DataSource name",
       "descriptionLabel": "Description (optional)",
       "registered": "Registered as <strong>{{name}}</strong>. It now appears in the data-sources picker.",
+      "viewDatasets": "View in Datasets",
       "submit": "Register as DataSource",
       "submitting": "Registering…"
     },

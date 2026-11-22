@@ -5,6 +5,12 @@
     "newButton": "Nueva conexión",
     "emptyTitle": "No hay conexiones",
     "emptyBody": "Registra un backend de Postgres o S3 para que las fuentes de datos puedan usarlo.",
+    "deleteTitle": "Eliminar conexión",
+    "deleting": "Eliminando…",
+    "deleteInUse_one": "{{count}} fuente de datos usa esta conexión. Se conservará, pero dejará de funcionar:",
+    "deleteInUse_other": "{{count}} fuentes de datos usan esta conexión. Se conservarán, pero dejarán de funcionar:",
+    "deleteInUseMore_one": "y {{count}} más",
+    "deleteInUseMore_other": "y {{count}} más",
     "deleteConfirm": "¿Eliminar la conexión \"{{name}}\"? Las fuentes de datos que apuntan a ella se conservan, pero dejarán de resolverse.",
     "statusOk": "ok",
     "statusError": "error",
@@ -21,6 +27,7 @@
       "timeout": "Se agotó el tiempo de conexión. Revisa el host y el puerto, y cualquier firewall entre este servidor y la base de datos.",
       "database_not_found": "No se encontró la base de datos. Revisa el nombre de la base de datos.",
       "permission_denied": "La sesión se inició, pero este usuario no tiene permiso para usar la base de datos.",
+      "invalid_config": "La configuración de la conexión no es válida. Revisa los campos e inténtalo de nuevo.",
       "unknown": "No se pudo conectar. Consulta el registro del servidor para más detalles."
     },
     "browse": {
@@ -34,6 +41,7 @@
       "nameLabel": "Nombre de la fuente de datos",
       "descriptionLabel": "Descripción (opcional)",
       "registered": "Registrada como <strong>{{name}}</strong>. Ya aparece en el selector de fuentes de datos.",
+      "viewDatasets": "Ver en Conjuntos de datos",
       "submit": "Registrar como fuente de datos",
       "submitting": "Registrando…"
     },

@@ -640,7 +640,7 @@ export const connectionsApi = {
       .then((r) => r.data),
   test: (workspace_id: string, connection_id: string) =>
     api
-      .post<{ ok: boolean; error: string | null }>(
+      .post<{ ok: boolean; error: string | null; error_code?: string | null }>(
         `/workspaces/${workspace_id}/connections/${connection_id}/test`,
       )
       .then((r) => r.data),
@@ -1809,6 +1809,13 @@ export const dataSourcesApi = {
       .then((r) => r.data),
   get: (id: string) => api.get<DataSource>(`/data-sources/${id}`).then((r) => r.data),
   remove: (id: string) => api.delete<void>(`/data-sources/${id}`).then((r) => r.data),
+  /** What still points at this source (experiments, analyses, retrain schedules). */
+  usage: (id: string) =>
+    api
+      .get<{ experiments: number; analyses: number; schedules: number }>(
+        `/data-sources/${id}/usage`,
+      )
+      .then((r) => r.data),
   /**
    * CSV upload — multipart/form-data. Returns the new DataSource row.
    * Axios sets the Content-Type + boundary automatically when we pass FormData.
@@ -2021,6 +2028,8 @@ export interface DatasetProfile {
     severity: 'info' | 'warn' | 'error';
     column: string | null;
     message: string;
+    /** Values for the localised sentence (`data:warningText.<kind>`). */
+    params?: Record<string, unknown>;
   }>;
   sample: Array<Record<string, unknown>>;
   /** Resolved supervised target, when one is known. */
@@ -2041,6 +2050,8 @@ export interface DatasetLeakageScore {
   strength: number;
   /** Name of the statistic used (e.g. "normalised mutual information"). */
   measure: string;
+  /** `pearson` or `nmi`; maps to `data:quality.measure.*`. */
+  measure_code?: string;
 }
 
 /** Cost-cap metadata: tells the UI when leakage scoring saw only a subset. */
@@ -2077,6 +2088,8 @@ export interface DatasetQualityComponent {
   /** 0-1; 1 is the full penalty. */
   penalty: number;
   detail: string;
+  /** Values for `data:quality.detail.<name>`. */
+  params?: Record<string, unknown>;
 }
 
 export interface DatasetQuality {
@@ -2092,6 +2105,9 @@ export interface DatasetSuggestedTask {
   task: TaskType | null;
   target: string | null;
   reason: string;
+  /** Stable code for `data:quality.reason.*`; `reason` is the English fallback. */
+  reason_code?: string;
+  params?: Record<string, unknown>;
 }
 
 // ──────────────────────────────────────────────────────────── plots
