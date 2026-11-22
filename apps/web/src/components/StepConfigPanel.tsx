@@ -1,7 +1,6 @@
 /**
  * Side panel for configuring the selected block: a param form generated
- * from `StepCard.param_schema` (same widget-per-`kind` principle as
- * `DynamicForm.tsx`, via `StepParamInput`) plus a column-scope picker —
+ * from `StepCard.param_schema` (widget-per-`kind`, via `StepParamInput`) plus a column-scope picker —
  * which columns this step instance applies to, sourced from the
  * dataset's known columns and hinted (not hard-blocked; see design doc
  * §2.4) by `applicable_dtypes`.

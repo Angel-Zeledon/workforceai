@@ -1,7 +1,7 @@
 /**
  * Right-side drawer for the live engine event log.
  *
- * Replaces the inline EventStream block on RunDetail with a slide-out
+ * Replaced the inline event stream block on the run page with a slide-out
  * panel modeled after how DataRobot / H2O surface activity logs:
  *
  *   - Anchors to the right edge.

@@ -9,7 +9,7 @@
  *      with column auto-detection of target
  *   3. Target column — populated from selected data source columns
  *   4. Run plan — Compare / Create / Setup with sensible defaults
- *   5. Advanced configuration — collapsible DynamicForm
+ *   5. Advanced configuration — collapsible ExperimentConfigForm
  *
  * Sticky summary card at the bottom shows a live preview of what will
  * happen + the primary "Create & run" action that submits both

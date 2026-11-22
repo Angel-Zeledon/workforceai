@@ -1,7 +1,7 @@
 /**
  * Experiment configuration form — schema-aware but opinionated.
  *
- * Replaces the generic DynamicForm + "Run plan" duo on /new-experiment with
+ * Replaced the generic form + "Run plan" duo on /new-experiment with
  * a curated, visual layout. Maintainer (Moez, 2026-05-15) feedback:
  *
  *   - "Run plan" was redundant: experiments always compare models. The
@@ -831,7 +831,7 @@ function GenericFallback({
   disabled?: boolean;
 }) {
   // Minimal renderer — only types we expect to encounter for future engine
-  // additions. For richer rendering reach for DynamicForm.
+  // additions. Add a branch here for new parameter kinds.
   if (param.kind === 'bool') {
     return (
       <div className="flex items-center justify-between gap-3 px-3 py-2 rounded border border-ink-200 dark:border-ink-800">
