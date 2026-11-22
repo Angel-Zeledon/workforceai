@@ -1,12 +1,12 @@
 ---
 title: "Why ensembles work"
-description: "Averaging models that make different mistakes reduces error."
-status: stub
-updated: "2026-11-21"
+description: "Averaging models that make different mistakes reduces error, and the size of the gain depends on how different those mistakes are."
+status: complete
+updated: "2026-11-22"
 level: intermediate
 minutes: 10
 objectives:
-  - "Explain error reduction from diverse models"
+  - "Explain error reduction from combining diverse models"
   - "Tell variance reduction from bias reduction"
   - "Know when an ensemble is not worth it"
 prerequisites:
@@ -17,33 +17,103 @@ tryIt:
   section: runs
   label: "Select candidates for an ensemble"
   steps:
-    - "Runs > run > Leaderboard > select 2+ models"
-quiz: []
+    - "Open Runs and open a finished classification or regression run."
+    - "On the leaderboard, tick two or more models that use different algorithms."
+    - "Look at the ensemble bar that appears: it offers Blend, Stack and Combine."
+    - "Do not start it yet: first note each model's score, so you can compare the ensemble against its members later."
+quiz:
+  - q: "Five models each have variance 1 and their errors are almost perfectly correlated (correlation 0.9). What does averaging them do?"
+    options:
+      - "Cuts the variance to about one fifth"
+      - "Barely changes the variance, because the models make the same mistakes"
+      - "Removes all bias"
+      - "Doubles the variance"
+    answer: 1
+    explain: "With correlation 0.9 and five models the variance of the average is 0.9 + 0.1/5 = 0.92. Averaging only helps when the errors are different."
+  - q: "Which statement about ensembles is correct?"
+    options:
+      - "Averaging models always lowers bias"
+      - "Averaging models mainly lowers variance; lowering bias needs models that correct each other, as in boosting"
+      - "An ensemble of ten identical models is better than one model"
+      - "Ensembles remove irreducible noise"
+    answer: 1
+    explain: "The average of many models that each have the same bias keeps that bias. Variance is what shrinks. Boosting is the family that attacks bias."
+  - q: "When is an ensemble least likely to be worth its extra cost?"
+    options:
+      - "When one simple model already scores within noise of the best ensemble"
+      - "When the single models overfit"
+      - "When the models come from different algorithm families"
+      - "When the dataset is noisy"
+    answer: 0
+    explain: "An ensemble costs more to train, store and serve. If its gain is smaller than the fold-to-fold spread, a single simpler model is the better choice."
 ---
-
-{/*
-WRITER BRIEF (batch L6). Delete this comment when the lesson is done and set status: complete.
-Notes: Diagram: several noisy fits averaging to a smooth one.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Ask one friend to guess how many sweets are in a jar and the answer may be far off. Ask fifty friends and average the guesses, and the result is usually much closer. Some guesses are too high and some too low; when you average them, many of those errors cancel.
+
+An **ensemble** does the same with models. You train several models and combine their predictions into one. The trick is in the word "different". If all your friends look at the jar from the same spot and copy each other, averaging adds nothing. The gain comes from models whose mistakes are not the same mistakes.
+
+Two kinds of error matter here, from the [bias-variance lesson](/supervised/overfitting-bias-variance/):
+
+- **Variance** is how much a model changes when the training sample changes. Averaging many models trained on different samples smooths that out. This is the idea behind bagging.
+- **Bias** is a systematic miss. Averaging models that all share the same bias keeps the bias. To lower bias you need models that build on each other and fix what the earlier ones missed. This is the idea behind boosting.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="Five individual fits (grey) wobble around the true pattern (dashed). Their average (blue) stays much closer to it.">
+<EnsembleAveraging />
+</Figure>
+
+Each grey curve is a flexible model that followed the noise in its own training sample, in its own way. The wobbles point in different directions, so they largely cancel in the average. If every grey curve had the same wobble, the blue line would have it too.
 
 ## The math
 
-{/* TODO */}
+Suppose each of <M tex="M" /> models makes a prediction with variance <M tex="\sigma^2" />, and the predictions of any two models have correlation <M tex="\rho" />. The variance of the average prediction is:
+
+<MathBlock tex="\operatorname{Var}\!\left(\frac{1}{M}\sum_{m=1}^{M}\hat{f}_m\right) = \rho\,\sigma^2 + \frac{1-\rho}{M}\,\sigma^2" />
+
+Read the two terms:
+
+- <M tex="\frac{1-\rho}{M}\sigma^2" /> shrinks as you add models. This is the part an ensemble can remove.
+- <M tex="\rho\,\sigma^2" /> does not depend on <M tex="M" />. It is the floor. The more correlated the models, the higher it is.
+
+So there are two levers: add models, and make them less alike. After a handful of models the second lever matters more, because the first term is already small.
+
+The average has the same bias as the typical member, since <M tex="\mathbb{E}\big[\tfrac{1}{M}\sum_m \hat{f}_m\big]" /> is the average of the members' expected predictions. That is why averaging attacks variance and not bias.
+
+For classification by majority vote the same idea appears as a probability. If each of an odd number of independent classifiers is correct with probability <M tex="p > 0.5" />, the vote is correct more often than any single one.
 
 ## Worked example
 
-{/* TODO */}
+Take five models with variance <M tex="\sigma^2 = 1" /> (the unit is arbitrary), and compare three levels of correlation. The numbers are computed from the formula above, with <M tex="M = 5" />:
+
+| Correlation between models | Variance of the average |
+|---|---|
+| 0 (independent) | 0 + 1 / 5 = 0.20 |
+| 0.3 | 0.30 + 0.7 / 5 = 0.44 |
+| 0.9 (near copies) | 0.90 + 0.1 / 5 = 0.92 |
+
+Five independent models cut the variance by a factor of five. Five models that mostly agree cut it by only 8%. That is why a blend of a linear model, a tree model and a nearest-neighbour model often beats five copies of the same tree model with different seeds.
+
+A voting example makes the same point. Five independent classifiers, each right 70% of the time, vote. The majority is right when at least three are right:
+
+<MathBlock tex="P = \binom{5}{3}0.7^3 0.3^2 + \binom{5}{4}0.7^4 0.3 + 0.7^5 = 0.3087 + 0.3602 + 0.1681 = 0.837" />
+
+An accuracy of 83.7% from five 70% models. Real classifiers are never fully independent, so the real gain is smaller, but the direction holds. If the five models are correlated, the number falls toward 70%.
+
+## How mlflow does it
+
+- On a finished run, you can select two to ten succeeded models on the leaderboard and combine them as a **Blend** or a **Stack**. The ensemble trains as a new model in the same run, so it appears next to its members and you can compare scores directly.
+- On a single model's page, **Improve** then **Ensemble** wraps that one model in **Bagging** or **Boosting**. The hint on the screen says it briefly: bagging reduces variance, boosting reduces bias.
+- Ensembles are available for classification and regression runs.
+
+See Improve a model for the screens.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Averaging near-identical models.** Five gradient boosting models with slightly different settings are highly correlated, so the gain is small. Mix algorithm families instead.
+- **Expecting an ensemble to fix underfitting.** If every member is too simple, the average is too simple. Add model flexibility or better features first.
+- **Adding weak members.** One model that is far worse than the rest can drag a plain average down. Combine models that are all competitive on the leaderboard.
+- **Ignoring the cost.** An ensemble of ten models is ten times as large to store and slower to serve. Check that the gain exceeds the fold-to-fold spread of the score before paying for it.
+- **Judging the ensemble on data its members saw.** Compare the ensemble and its members on the same cross-validated or hold-out data, never on training rows.

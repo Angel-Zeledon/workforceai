@@ -1,13 +1,13 @@
 ---
 title: "Blending and stacking"
-description: "Combine different models by voting, averaging or training a meta-model."
-status: stub
-updated: "2026-11-21"
+description: "Combine different models by voting, averaging, or by training a meta-model on their out-of-fold predictions."
+status: complete
+updated: "2026-11-22"
 level: advanced
 minutes: 14
 objectives:
-  - "Blend with soft, hard or average voting"
-  - "Stack with a meta-learner trained out of fold"
+  - "Blend models with soft, hard or average voting"
+  - "Stack models with a meta-learner trained on out-of-fold predictions"
   - "Avoid stacking leakage"
 prerequisites:
   - "ensembles/why-ensembles-work"
@@ -18,33 +18,105 @@ tryIt:
   section: runs
   label: "Blend or stack from the leaderboard"
   steps:
-    - "Runs > run > Leaderboard > select > Combine"
-quiz: []
+    - "Open Runs and open a finished classification run."
+    - "On the leaderboard, select three models from different algorithm families."
+    - "Click Blend, keep the Auto method and click Start blending."
+    - "Select the same models again, click Stack, keep the default Meta-learner and click Start stacking, then compare the three scores."
+quiz:
+  - q: "Three classifiers output the probability of class 1: 0.55, 0.55 and 0.05. What do hard voting and soft voting predict, with a 0.5 threshold?"
+    options:
+      - "Both predict class 1"
+      - "Hard voting predicts class 1 (two votes); soft voting predicts class 0 (average 0.38)"
+      - "Hard voting predicts class 0; soft voting predicts class 1"
+      - "Both predict class 0"
+    answer: 1
+    explain: "Two of three models are above 0.5, so the majority vote is class 1. The mean probability is (0.55 + 0.55 + 0.05) / 3 = 0.383, below 0.5, so soft voting says class 0."
+  - q: "Why must a stacking meta-learner be trained on out-of-fold predictions?"
+    options:
+      - "Because out-of-fold predictions are faster to compute"
+      - "Because predictions on rows a base model was trained on are too good, so the meta-learner would learn to over-trust that model"
+      - "Because the meta-learner cannot use cross-validation"
+      - "Because the base models are deleted after training"
+    answer: 1
+    explain: "A base model's predictions on its own training rows are optimistic. The meta-learner would trust the most overfitted model. Out-of-fold predictions come from models that did not see those rows."
+  - q: "You stack five models and the meta-learner is a deep random forest on a small leaderboard. What is the main risk?"
+    options:
+      - "The ensemble cannot be saved"
+      - "The meta-learner overfits the few columns of base predictions, so a simple linear meta-learner is usually safer"
+      - "Random forests cannot take probabilities"
+      - "There is no risk"
+    answer: 1
+    explain: "The meta-learner has few inputs and a limited number of rows to learn from. A flexible meta-model can memorise them. Linear models usually meta-learn best."
 ---
-
-{/*
-WRITER BRIEF (batch L6). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow: Blend/Stack 2-10 members; meta-learners lr, rf, dt (clf) and lr, ridge, rf (reg).
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+A single model has blind spots. A linear model misses curves, a tree misses smooth trends, a nearest-neighbour model struggles when there are many irrelevant columns. Models from different families tend to make different mistakes, and that is exactly what an ensemble needs.
+
+There are two common ways to combine them:
+
+- **Blending** (voting): let the models vote, or average their numbers. Simple, with nothing new to train.
+- **Stacking**: train a second model, the **meta-learner**, whose inputs are the predictions of the first-level models. It learns how much to trust each one, and in which situations.
+
+A committee analogy: blending is a show of hands where every expert counts the same. Stacking is a chairperson who has watched the experts over many past decisions and knows that the cardiologist is reliable for heart questions and unreliable for the rest.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="Left: a blend combines the base models' outputs directly. Right: a stack feeds out-of-fold predictions of the same base models to a meta-learner, which produces the final prediction.">
+<StackingFlow />
+</Figure>
+
+The dashed box on the right is the important part. The meta-learner never sees predictions that a base model made on rows it had been trained on.
 
 ## The math
 
-{/* TODO */}
+**Blending, classification.** For models <M tex="m = 1, \dots, M" /> with predicted probabilities <M tex="p_m(x)" /> of the positive class:
+
+- **Soft voting** averages the probabilities: <M tex="\bar{p}(x) = \frac{1}{M}\sum_m p_m(x)" />, and predicts the positive class if <M tex="\bar{p} > 0.5" />.
+- **Hard voting** counts votes: each model predicts the class with probability above 0.5, and the majority wins.
+
+Soft voting needs models that output probabilities. **Blending, regression** is plain averaging of the predictions.
+
+**Stacking.** Split the training rows into <M tex="K" /> folds. For each fold, train every base model on the other <M tex="K-1" /> folds and predict the held-out fold. Collected over all folds, each row gets one out-of-fold prediction from each base model: a matrix with one column per model. The meta-learner <M tex="g" /> is fitted on that matrix:
+
+<MathBlock tex="\hat{y}(x) = g\big(\hat{f}_1(x), \dots, \hat{f}_M(x)\big)" />
+
+At prediction time, the base models are refitted on all the training rows and their outputs go into <M tex="g" />.
+
+**Why out of fold.** On its own training rows, a flexible base model is nearly perfect. Fitting the meta-learner on those predictions would teach it that this model is nearly always right, and it would then fail on new rows. This is a form of [leakage](/data/data-leakage/).
 
 ## Worked example
 
-{/* TODO */}
+**Blending.** Take three classifiers and two rows:
+
+| Row | Model 1 | Model 2 | Model 3 | Hard vote | Soft mean | Soft prediction |
+|---|---|---|---|---|---|---|
+| A | 0.80 | 0.40 | 0.60 | 1 | 0.600 | 1 |
+| B | 0.55 | 0.55 | 0.05 | 1 | 0.383 | 0 |
+
+Row A: both methods say class 1. Row B: two models lean slightly positive and one is very sure of negative. Hard voting counts two votes for class 1. Soft voting keeps the confidence of model 3 and ends at 0.383, so it says class 0. When models are well calibrated, soft voting uses more information.
+
+**Stacking, one prediction.** Suppose the meta-learner is a logistic regression with these illustrative coefficients: intercept -1.2, and weights 2.0, 0.5 and 1.5 for the three models. For row A (0.80, 0.40, 0.60):
+
+<MathBlock tex="z = -1.2 + 2.0(0.80) + 0.5(0.40) + 1.5(0.60) = 1.5, \qquad p = \frac{1}{1 + e^{-1.5}} = 0.818" />
+
+The meta-learner trusts model 1 most (weight 2.0) and model 2 least (0.5). With row B (0.55, 0.55, 0.05): z = -1.2 + 1.1 + 0.275 + 0.075 = 0.25, so p = 0.562, class 1. The stack weighs the models unevenly, so it can differ from a plain blend. The weights are made up to show the arithmetic; in a real run the meta-learner learns them from the out-of-fold matrix.
+
+## How mlflow does it
+
+- On a finished run, select **2 to 10** models on the leaderboard. An action bar offers **Stack**, **Blend** and **Combine…**. The ensemble trains as a **new model in the same run**, with the same data split and cross-validation folds as its members, so the scores are comparable. Blends and stacks cannot be nested.
+- **Blend, classification.** The **Voting method** is **Auto** (soft if every selected model supports probabilities, otherwise hard), **Soft** or **Hard**. Soft is blocked with a message when a selected model has no class probabilities.
+- **Blend, regression.** Averaging.
+- **Stack.** Pick a **Meta-learner**. For classification: Logistic Regression (default), Random Forest, Decision Tree. For regression: Linear Regression (default), Ridge Regression, Random Forest. The screen notes that linear models usually meta-learn best and tree-based meta-learners can overfit on small leaderboards.
+- Blend and stack are available for classification and regression runs. If the ensemble fails, the run stays finished and only that model shows the error.
+- The ensemble's model page compares its score with each member's, so you can see whether it beat the best base model.
+
+See Improve a model.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Stacking on in-sample predictions.** Always use out-of-fold predictions for the meta-learner. Using fitted-model predictions on training rows makes the stack over-trust overfitted members.
+- **A flexible meta-learner on few inputs.** Start with the linear default. Switch to a forest only with plenty of rows, and check it on held-out data.
+- **Blending models of one family.** Ten gradient boosting variants are close to identical. Choose diverse members.
+- **Not comparing with the best single model.** If the ensemble does not beat the best member by more than the fold-to-fold spread, keep the single model.
+- **Ignoring serving cost.** A stack contains every base model plus the meta-learner. Prediction time is the sum of all of them.

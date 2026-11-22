@@ -1,8 +1,8 @@
 ---
 title: "Dimensionality reduction for exploration"
-description: "PCA, t-SNE and UMAP to see high-dimensional data, and why pictures can mislead."
-status: stub
-updated: "2026-11-21"
+description: "PCA, t-SNE and UMAP to look at high-dimensional data in two dimensions, and why such pictures can mislead."
+status: complete
+updated: "2026-11-22"
 level: advanced
 minutes: 10
 objectives:
@@ -17,33 +17,99 @@ tryIt:
   section: pipelines
   label: "Add a PCA step and compare"
   steps:
-    - "Pipelines > pipeline > Catalog > PCA"
-quiz: []
+    - "Open Pipelines and open a pipeline with several numeric columns."
+    - "In the step catalog, open the Dimensionality group and click Add PCA."
+    - "Set n_components, run the pipeline, and compare its score with a run of the same pipeline without PCA."
+    - "On a clustering run, open the 2-D embedding plot and compare what you see with the cluster sizes."
+quiz:
+  - q: "What is the main difference between PCA and t-SNE?"
+    options:
+      - "PCA is a linear projection that keeps global distances; t-SNE is non-linear and mainly preserves local neighbourhoods"
+      - "PCA needs labels; t-SNE does not"
+      - "PCA always gives better pictures"
+      - "t-SNE is deterministic and PCA is random"
+    answer: 0
+    explain: "PCA projects onto directions of largest variance, so distances along those directions remain meaningful. t-SNE reshapes the space to keep near neighbours near, and gives up global distances."
+  - q: "In a t-SNE picture, two clusters appear far apart and one looks much larger than the other. What can you conclude?"
+    options:
+      - "They are far apart in the original data and the larger one has more spread"
+      - "Very little about distance or size; only that points inside a cluster are neighbours"
+      - "The clusters are definitely correct"
+      - "The data has two features"
+    answer: 1
+    explain: "t-SNE does not preserve distances between clusters or their sizes. The picture also changes with the perplexity setting and the random seed."
+  - q: "You keep the first two principal components, which explain 87.5% of the variance. You use them as features for a model. Which statement is correct?"
+    options:
+      - "You lose all information"
+      - "You lose 12.5% of the variance, and the components are mixtures of the original columns that are harder to explain"
+      - "The model will certainly be more accurate"
+      - "PCA also removed the target"
+    answer: 1
+    explain: "PCA compresses the data and loses the remaining variance. The new columns are linear combinations of the old ones, which makes the model less interpretable."
 ---
-
-{/*
-WRITER BRIEF (batch L6). Delete this comment when the lesson is done and set status: complete.
-Notes: Contrast with features/pca (modeling use) - this lesson is about exploration.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+You cannot draw a table with 30 columns. Yet you want to see whether the rows form groups, whether there are strange rows, and how different classes sit relative to each other. **Dimensionality reduction** squeezes the columns into two or three new ones so that the structure you care about survives.
+
+Think of a shadow. A 3D object projected onto a wall gives a flat shadow. Turn the object and the shadow changes; from some angles you see its shape, from others you see a blob. A good projection is like choosing the angle that shows the most.
+
+There are two families:
+
+- **Linear** methods such as **PCA** (principal component analysis) rotate the data and keep the directions with the most variance. Fast, deterministic and easy to explain.
+- **Non-linear** methods such as **t-SNE** and **UMAP** bend space so that rows that are neighbours in many dimensions stay neighbours in two. They show clusters that a straight projection blurs, at a price: they distort distances.
+
+This lesson is about *looking*. For using PCA to make features for a model, see [the PCA lesson](/features/pca/).
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="The same three groups seen two ways. Left: a linear projection keeps relative positions, with some overlap. Right: a non-linear embedding makes tidy islands, but the gaps between islands and their sizes are not reliable. Illustrative data.">
+<EmbeddingComparison />
+</Figure>
+
+The right-hand picture is easier to like, and that is the danger. It looks cleaner than the data is.
 
 ## The math
 
-{/* TODO */}
+**PCA.** Centre the data and compute its covariance matrix. Its eigenvectors <M tex="w_1, w_2, \dots" /> are the principal directions and its eigenvalues <M tex="\lambda_1 \ge \lambda_2 \ge \dots" /> are the variance along each. The new coordinates of a row <M tex="x" /> are:
+
+<MathBlock tex="z_k = w_k^{\top}(x - \mu)" />
+
+The share of variance kept by the first <M tex="k" /> components is:
+
+<MathBlock tex="\frac{\lambda_1 + \dots + \lambda_k}{\lambda_1 + \dots + \lambda_p}" />
+
+**t-SNE.** In the original space, define a probability <M tex="p_{ij}" /> that rows <M tex="i" /> and <M tex="j" /> are neighbours, using a Gaussian whose width is set by the **perplexity** (roughly, how many neighbours each row considers). In the 2D map, define <M tex="q_{ij}" /> with a heavy-tailed Student-t curve. Then move the 2D points to minimise the mismatch:
+
+<MathBlock tex="\mathrm{KL}(P \,\Vert\, Q) = \sum_{i \ne j} p_{ij}\ln\frac{p_{ij}}{q_{ij}}" />
+
+This cost punishes pulling real neighbours apart much more than putting non-neighbours close, which keeps local structure and loses global layout. UMAP uses a related idea with a different cost; it is usually faster and keeps more of the global structure, but the same warnings apply.
 
 ## Worked example
 
-{/* TODO */}
+**PCA variance kept.** A dataset has four numeric columns. After centring, the covariance eigenvalues are 5.0, 2.0, 0.5 and 0.5 (illustrative numbers). The total is 8.
+
+| Components kept | Variance explained |
+|---|---|
+| 1 | 5 / 8 = 62.5% |
+| 2 | 7 / 8 = 87.5% |
+| 3 | 7.5 / 8 = 93.75% |
+
+Two components keep 87.5%, so a 2D plot is a reasonable summary here. If the first two kept only 30%, the plot would hide most of the structure, and a clean-looking picture would be misleading.
+
+**What not to read in t-SNE.** Run t-SNE on the same data with perplexity 5 and again with perplexity 50. Typically you will see different numbers of islands, different distances between them, and, with another random seed, a different layout. The stable information is "these rows are near each other". The unstable information is "this island is large" or "these two islands are close".
+
+## How mlflow does it
+
+- **PCA as a pipeline step.** The catalog's **Dimensionality** group has a **PCA** step with an `n_components` setting (default 2). It is fitted inside the pipeline, on the training rows only. See the preprocessing reference.
+- **2-D embedding plot.** For a clustering model, the **2-D embedding** plot projects the rows to two dimensions and colours them by cluster. It uses PCA by default, which is fast and deterministic. The engine can also compute t-SNE, and UMAP when that library is installed. Large datasets are sampled for the picture.
+- Using PCA as a feature step changes the model's inputs; using the embedding plot changes nothing about the model. They are different tools.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Reading distances between clusters in t-SNE or UMAP.** Only local neighbourhoods are meaningful. Do not say "cluster A is closer to B than to C" from these plots.
+- **Running t-SNE once.** Try several perplexities and seeds. If the structure appears every time, it is more likely real.
+- **Treating a 2D separation as proof.** Clusters can look separate in 2D and overlap in the full space, or the other way around. Back it up with a metric such as the [silhouette](/unsupervised/evaluating-clusters/) computed in the full space.
+- **Using PCA on unscaled columns.** The column with the largest variance dominates the first component. Scale first.
+- **Using an embedding as a model feature without care.** t-SNE has no clean way to transform new rows consistently. Use PCA (or another transformer you can fit and reapply) for features.
+- **Forgetting interpretability.** A principal component is a mixture of columns. If you need to explain the model, check the loadings or skip PCA.
