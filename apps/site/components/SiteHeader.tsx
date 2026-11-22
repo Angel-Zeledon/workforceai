@@ -11,7 +11,7 @@ import { ArrowRight } from 'lucide-react';
 
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Wordmark } from '@/components/Wordmark';
-import { LEARN_URL, LOGIN_URL, SALES_URL } from '@/lib/app-url';
+import { LEARN_URL, LOGIN_URL } from '@/lib/app-url';
 import { localeFromPath, localePrefix, t } from '@/lib/i18n';
 
 export function SiteHeader() {
@@ -24,6 +24,7 @@ export function SiteHeader() {
     { href: '/#features', label: d.features },
     { href: '/#pricing', label: d.pricing },
     { href: '/#faq', label: d.faq },
+    { href: '/#contact', label: d.contact },
   ];
   const linkCls = 'text-ink-600 transition-colors hover:text-ink-900';
   return (
@@ -63,7 +64,7 @@ export function SiteHeader() {
             {d.signIn}
           </a>
           <a
-            href={SALES_URL}
+            href="/#contact"
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-accent-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
           >
             {d.contactSales}

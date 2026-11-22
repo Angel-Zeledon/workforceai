@@ -7,7 +7,7 @@ The marketing landing page at mlflow.es plus the product docs (`/docs`,
 
 ```
 app/page.tsx                 landing: composes the sections
-app/(home)/sections/         Hero, ProductPreview, Features, Pricing, Faq
+app/(home)/sections/         Hero, ProductPreview, Features, Pricing, Contact, Faq
 app/docs/, app/es/docs/      docs routes (thin wrappers around components/docs/DocsPage)
 app/search/[file]/route.ts   static search index /search/docs-<locale>.json
 content/docs/<locale>/       one MDX file per page and locale (en is the source)

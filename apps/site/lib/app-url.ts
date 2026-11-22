@@ -11,5 +11,8 @@ export const LOGIN_URL = `${APP_URL}/login`;
 export const SALES_EMAIL = 'sales@mlflow.es';
 export const SALES_URL = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('mlflow license inquiry')}`;
 
+/** Public sales contact form endpoint (build-time constant). */
+export const CONTACT_ENDPOINT = `${APP_URL}/api/v1/public/contact`;
+
 /** Platform license price in USD. */
 export const LICENSE_PRICE = '$20,000';

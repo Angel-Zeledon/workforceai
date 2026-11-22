@@ -51,6 +51,7 @@ from pycaret_server.api import (
     plots,
     project_members,
     projects,
+    public_contact,
     queue_admin,
     recommendations,
     registry,
@@ -261,6 +262,9 @@ def create_app() -> FastAPI:
     app.add_middleware(IngestBodyLimitMiddleware)
     # X-RateLimit-* on API-key responses (state set by the API-key auth path).
     app.add_middleware(RateLimitHeadersMiddleware)
+    # Outermost: landing origins may call the public contact form (that path
+    # only); its preflight is answered before the global CORS policy.
+    app.add_middleware(public_contact.ContactCorsMiddleware)
 
     # Mount all /api/v1/* routers.
     for router in (
@@ -323,6 +327,8 @@ def create_app() -> FastAPI:
         ensembles.router,
         # Studio v2 Task 28 — plans, usage and optional Stripe billing.
         billing.router,
+        # Public (unauthenticated) sales contact form for the landing page.
+        public_contact.router,
     ):
         app.include_router(router, prefix="/api/v1")
 
