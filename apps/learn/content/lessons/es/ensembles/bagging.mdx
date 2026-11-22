@@ -1,0 +1,115 @@
+---
+sourceHash: "2971133b499c"
+title: "Bagging"
+description: "Entrena el mismo tipo de modelo con muchas muestras bootstrap de los datos y promedia los resultados para reducir la varianza."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Describir el muestreo bootstrap"
+  - "Explicar por qué el bagging reduce la varianza"
+  - "Relacionar el bagging con los bosques aleatorios"
+prerequisites:
+  - "ensembles/why-ensembles-work"
+docs:
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Aplica bagging a un candidato de modelo"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución terminada y luego un candidato de modelo, por ejemplo un árbol de decisión."
+    - "Haz clic en Mejorar y luego en Ensamblar."
+    - "Elige Bagging, deja la cantidad predeterminada de estimadores base y haz clic en Iniciar bagging."
+    - "Cuando el nuevo modelo aparezca en la ejecución, compara su puntaje de validación cruzada con el puntaje del árbol individual."
+quiz:
+  - q: "Una muestra bootstrap de n filas se extrae de n filas de entrenamiento. ¿Cómo se extrae?"
+    options:
+      - "Sin reemplazo, así que cada fila aparece exactamente una vez"
+      - "Con reemplazo, así que algunas filas aparecen varias veces y otras no aparecen"
+      - "Solo de las filas que el modelo predijo mal"
+      - "Dividiendo las filas en n particiones iguales"
+    answer: 1
+    explain: "Muestrear con reemplazo da a cada muestra bootstrap una mezcla distinta de filas. En promedio, aparece cerca del 63% de las filas distintas en una muestra."
+  - q: "¿Qué modelo se beneficia más del bagging?"
+    options:
+      - "Un modelo muy simple con sesgo alto, como una recta sobre datos curvos"
+      - "Un árbol de decisión profundo, que es flexible y cambia mucho con la muestra de entrenamiento"
+      - "Un modelo que siempre predice la media"
+      - "Un modelo entrenado con una sola fila"
+    answer: 1
+    explain: "El bagging reduce la varianza. Un árbol profundo tiene varianza alta y sesgo bajo, así que promediar muchos árboles ayuda mucho. Promediar modelos de sesgo alto mantiene su sesgo."
+  - q: "¿Qué agrega un bosque aleatorio al bagging simple de árboles de decisión?"
+    options:
+      - "Entrena los árboles uno después de otro"
+      - "En cada división, cada árbol considera solo un subconjunto aleatorio de las variables, lo que hace que los árboles se parezcan menos entre sí"
+      - "Usa el conjunto de validación para entrenar"
+      - "Elimina el paso bootstrap"
+    answer: 1
+    explain: "Los subconjuntos aleatorios de variables decorrelacionan los árboles, lo que reduce el término de correlación en la varianza del promedio."
+---
+
+## Intuición
+
+Imagina que pides a un panel de expertos que estimen el precio de una casa, pero cada experto ha visto un puñado aleatorio distinto de ventas pasadas. Cada uno está un poco sesgado por su puñado, así que sus estimaciones se dispersan. Toma el promedio y la dispersión se reduce.
+
+**Bagging** viene de **b**ootstrap **agg**regat**ing**, es decir, agregación bootstrap. Construye ese panel a partir de un solo conjunto de datos en tres pasos:
+
+1. Extrae muchas **muestras bootstrap**: muestras aleatorias de las filas de entrenamiento, tomadas *con reemplazo*, cada una del mismo tamaño que el original.
+2. Entrena un modelo del mismo tipo con cada muestra.
+3. Combina: promedia las predicciones en regresión, o toma el voto mayoritario (o promedia las probabilidades) en clasificación.
+
+Como cada modelo vio una muestra distinta, cada uno sobreajusta a su manera. El promedio no sigue los accidentes de ningún modelo en particular. El bagging funciona mejor con modelos flexibles de varianza alta, y la opción clásica es un árbol de decisión profundo.
+
+## Visualízalo
+
+<Figure caption="Tres muestras bootstrap extraídas de ocho filas de entrenamiento. Los números de fila se repiten dentro de una muestra y algunas filas faltan. Se entrena un modelo por muestra y sus salidas se combinan.">
+<BootstrapBagging dataLabel="Filas de entrenamiento" sampleLabel="Muestra bootstrap" modelLabel="Modelo" resultLabel="Promedio o voto" />
+</Figure>
+
+Mira la muestra 1: filas 3, 1 y 3 otra vez, 7, 5, 8, 1 y 2. Las filas 4 y 6 nunca aparecen. Esas filas excluidas se llaman **out-of-bag** para ese modelo. Cada modelo puede evaluarse con sus propias filas out-of-bag, lo que da una estimación de validación sin necesidad de un conjunto de prueba aparte.
+
+## La matemática
+
+Al extraer <M tex="n" /> filas con reemplazo de <M tex="n" />, la probabilidad de que una fila dada *nunca* se extraiga es:
+
+<MathBlock tex="\left(1 - \frac{1}{n}\right)^{n} \;\longrightarrow\; e^{-1} \approx 0.368 \quad (n \to \infty)" />
+
+Así, una muestra bootstrap contiene cerca del 63.2% de las filas distintas, y cerca del 36.8% queda out-of-bag.
+
+Entrena <M tex="B" /> modelos <M tex="\hat{f}_1, \dots, \hat{f}_B" /> y promédialos:
+
+<MathBlock tex="\hat{f}_{\text{bag}}(x) = \frac{1}{B}\sum_{b=1}^{B}\hat{f}_b(x)" />
+
+De la [lección anterior](/ensembles/why-ensembles-work/), la varianza de este promedio es <M tex="\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2" />, donde <M tex="\sigma^2" /> es la varianza de un modelo y <M tex="\rho" /> la correlación entre dos modelos. Agregar más modelos (un <M tex="B" /> mayor) solo reduce el segundo término. Por sí solo, el bagging no sobreajusta: un <M tex="B" /> más grande no lo empeora, simplemente deja de ayudar cuando el primer término ya domina.
+
+El bagging conserva el sesgo de un solo modelo (en la práctica, uno un poco mayor, porque cada modelo ve menos filas distintas).
+
+Un **bosque aleatorio** es bagging de árboles de decisión con una idea adicional: en cada división, un árbol solo puede mirar un subconjunto aleatorio de las variables. Así los árboles se parecen menos entre sí (<M tex="\rho" /> menor), y el promedio mejora todavía más.
+
+## Ejemplo resuelto
+
+Toma una tarea de regresión con ocho filas. Cinco árboles bagged predicen cada uno el precio de una casa nueva, en miles:
+
+| Árbol | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Predicción | 310 | 350 | 280 | 330 | 300 |
+
+La predicción bagged es el promedio: (310 + 350 + 280 + 330 + 300) / 5 = 1,570 / 5 = **314**. Los árboles individuales difieren hasta en 70 (de 280 a 350). Su promedio es mucho más estable que cualquiera de ellos, y si reentrenaras con otra muestra, el promedio se movería mucho menos que un solo árbol.
+
+La proporción esperada de filas out-of-bag en un conjunto pequeño también es fácil de calcular. Con <M tex="n = 8" /> filas, una fila nunca se extrae con probabilidad <M tex="(7/8)^8 = 0.344" />. Así que una muestra típica tiene unas 8 x (1 - 0.344) = 5.25 filas distintas, y 2.75 filas out-of-bag. Eso coincide con el diagrama, donde la muestra 1 tiene seis filas distintas.
+
+## Cómo lo hace mlflow
+
+- El bagging está disponible sobre un candidato de modelo. Abre el modelo, haz clic en **Mejorar**, luego en **Ensamblar**, elige **Bagging**, fija la cantidad de estimadores base y haz clic en **Iniciar bagging**.
+- El resultado es un modelo nuevo en la misma ejecución, así que puedes compararlo en el ranking con el modelo que envuelve.
+- La pantalla recuerda el balance: «Bagging reduce la varianza; Boosting reduce el sesgo.»
+- El bosque aleatorio también está en el catálogo de algoritmos como modelo propio. Consulta Mejorar un modelo.
+
+## Errores comunes
+
+- **Hacer bagging de un modelo de sesgo alto.** Promediar muchos ajustes de línea recta da una línea recta. Haz bagging de modelos flexibles, como árboles profundos.
+- **Pensar que más estimadores causan sobreajuste.** No lo hacen; solo cuestan tiempo y memoria. Detente cuando el puntaje de validación cruzada deje de cambiar.
+- **Esperar una gran mejora de un modelo estable.** Los modelos que casi no cambian entre muestras (una regresión lineal regularizada) tienen poca varianza que eliminar.
+- **Hacer bagging de datos ordenados en el tiempo con bootstrap simple.** El remuestreo mezclado rompe el orden de una serie. Usa métodos que respeten el tiempo para pronósticos.
+- **Olvidar que el modelo crece.** Una bolsa de 100 árboles es 100 veces más grande que un solo árbol. Eso afecta el almacenamiento y el tiempo de predicción al desplegar.

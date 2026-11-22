@@ -1,0 +1,123 @@
+---
+sourceHash: "97fa5c97f6ff"
+title: "Evaluación de clústeres"
+description: "Silueta, codo y conocimiento del dominio: cómo juzgar clústeres cuando no hay una respuesta correcta con qué comparar."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Leer puntajes y gráficos de silueta"
+  - "Usar el método del codo con cuidado"
+  - "Validar clústeres con conocimiento del dominio"
+prerequisites:
+  - "unsupervised/clustering"
+docs:
+  - "tasks/clustering"
+  - "modeling/metrics"
+tryIt:
+  section: runs
+  label: "Abre el gráfico de silueta"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución de clustering terminada, por ejemplo la del caso de uso Customer segmentation."
+    - "Abre un candidato de modelo y ve a Gráficos."
+    - "Abre Curva del codo, luego Puntaje de silueta y luego Silueta por clúster."
+    - "Revisa Tamaño de los clústeres: los clústeres muy pequeños merecen una mirada más cercana."
+quiz:
+  - q: "Una fila tiene a = 2 (distancia media a su propio clúster) y b = 6 (distancia media al clúster distinto más cercano). ¿Cuál es su silueta?"
+    options:
+      - "0.33"
+      - "0.67"
+      - "-0.67"
+      - "4"
+    answer: 1
+    explain: "s = (b - a) / máx(a, b) = (6 - 2) / 6 = 0.667. Cercano a 1 significa que la fila está bien dentro de su clúster."
+  - q: "Un valor de silueta cercano a cero en muchas filas significa:"
+    options:
+      - "Las filas están entre dos clústeres, así que la frontera no es clara"
+      - "Los clústeres son perfectos"
+      - "El modelo no se entrenó"
+      - "Las filas son valores atípicos de todo el conjunto de datos"
+    answer: 0
+    explain: "Cerca de cero, la fila está tan cerca de otro clúster como del propio. Los valores negativos sugieren que puede estar en el clúster equivocado."
+  - q: "¿Por qué el codo de una curva de suma de cuadrados dentro de los clústeres no es prueba del número correcto de clústeres?"
+    options:
+      - "Porque la curva siempre sube"
+      - "Porque la curva normalmente baja de forma suave, sin un quiebre claro, y un quiebre puede reflejar la escala de los datos en lugar de grupos reales"
+      - "Porque el codo solo funciona con clustering jerárquico"
+      - "Porque el codo se calcula con etiquetas"
+    answer: 1
+    explain: "La suma de cuadrados siempre baja a medida que k crece. Muchos conjuntos de datos no muestran un codo marcado, así que úsalo como pista junto con la silueta y, sobre todo, con la utilidad."
+---
+
+## Intuición
+
+En aprendizaje supervisado comparas predicciones con la verdad. En clustering no hay verdad con qué comparar. Dos analistas pueden agrupar los mismos clientes en tres grupos o en cinco, y ambos pueden ser razonables. Así que «evaluar» clústeres significa hacerse tres preguntas:
+
+1. **¿Los grupos son compactos y separados?** Las filas de un clúster deben estar cerca unas de otras y lejos de otros clústeres. Eso es lo que miden la silueta y el codo.
+2. **¿Son estables?** Si vuelves a ejecutar con otra semilla o con una muestra algo distinta, ¿aparecen grupos parecidos?
+3. **¿Son útiles?** ¿Alguien puede describir cada grupo y actuar de forma distinta con él? Es la pregunta más importante, y ninguna fórmula la responde.
+
+## Visualízalo
+
+<Figure caption="La silueta de una fila (el punto marcado) compara a, su distancia media a su propio clúster (líneas sólidas), con b, su distancia media al clúster distinto más cercano (líneas punteadas).">
+<SilhouetteIllustration aLabel="a: distancia media a su clúster" bLabel="b: distancia media al clúster más cercano" formulaLabel="s = (b - a) / máx(a, b)" ownLabel="Clúster propio" otherLabel="Clúster más cercano" />
+</Figure>
+
+Cuando las líneas punteadas son mucho más largas que las sólidas, la fila claramente pertenece donde está. Si tienen casi la misma longitud, la fila está en una frontera.
+
+## La matemática
+
+Para cada fila <M tex="i" />, sea <M tex="a_i" /> la distancia media a las demás filas de su propio clúster y <M tex="b_i" /> la menor distancia media a las filas de cualquier otro clúster. La **silueta** de la fila es:
+
+<MathBlock tex="s_i = \frac{b_i - a_i}{\max(a_i, b_i)} \in [-1, 1]" />
+
+Cerca de 1: bien dentro de su clúster. Cerca de 0: en una frontera. Negativa: probablemente más cerca de otro clúster. El puntaje de un clustering es el promedio de <M tex="s_i" /> sobre todas las filas.
+
+El **método del codo** grafica la suma de cuadrados dentro de los clústeres <M tex="J(k)" /> contra el número de clústeres <M tex="k" />. Siempre disminuye a medida que <M tex="k" /> crece (con <M tex="k = n" /> vale cero). Buscas un quiebre a partir del cual agregar clústeres aporta poco.
+
+Otros dos puntajes aparecen en el ranking: **Calinski-Harabasz** (razón entre la dispersión entre clústeres y la dispersión dentro de ellos; más alto es mejor) y **Davies-Bouldin** (similitud promedio de cada clúster con su vecino más parecido; más bajo es mejor).
+
+## Ejemplo resuelto
+
+Usa los seis valores de la [lección de clustering](/unsupervised/clustering/): 1, 2, 4, 9, 10, 12.
+
+**Codo.** La suma de cuadrados dentro de los clústeres para cada <M tex="k" /> (calculada a mano, con la mejor agrupación en cada caso):
+
+| k | Suma de cuadrados dentro de los clústeres |
+|---|---|
+| 1 | 105.33 |
+| 2 | 9.33 |
+| 3 | 5.17 |
+
+Pasar de 1 a 2 clústeres elimina 96 de los 105; pasar de 2 a 3 elimina solo 4. El quiebre está en <M tex="k = 2" />. En datos reales, el quiebre rara vez es tan claro.
+
+**Silueta para k = 2**, con los clústeres {1, 2, 4} y {9, 10, 12}:
+
+| Valor | a | b | Silueta |
+|---|---|---|---|
+| 1 | 2.00 | 9.33 | 0.786 |
+| 2 | 1.50 | 8.33 | 0.820 |
+| 4 | 2.50 | 6.33 | 0.605 |
+| 9 | 2.00 | 6.67 | 0.700 |
+| 10 | 1.50 | 7.67 | 0.804 |
+| 12 | 2.50 | 9.67 | 0.741 |
+
+La silueta media es 0.743. El valor más bajo, 0.605, corresponde a 4, el punto más cercano al otro clúster. Eso es lo que esperas: es el punto de frontera.
+
+## Cómo lo hace mlflow
+
+- Las ejecuciones de clustering reportan **Silueta**, **Calinski-Harabasz** y **Davies-Bouldin** (para este último, más bajo es mejor). Homogeneity, Rand index y Completeness también están en el catálogo de métricas; comparan contra etiquetas conocidas, así que solo tienen sentido si tienes etiquetas para verificar.
+- Gráficos de un candidato de modelo: **Curva del codo**, **Puntaje de silueta** (el puntaje a través de distintas cantidades de clústeres), **Silueta por clúster**, **Tamaño de los clústeres** y una **Proyección 2D** coloreada por clúster.
+- Las filas nunca se puntúan contra un objetivo en clustering, así que no hay configuración de validación cruzada para ello.
+
+Consulta la página de la tarea Clustering y la referencia de métricas.
+
+## Errores comunes
+
+- **Elegir el número de clústeres a partir de un solo número.** Combina el codo, la silueta y una revisión de alguien que conozca los datos.
+- **Comparar la silueta entre escalados distintos.** El puntaje depende de la distancia, así que compara solo ejecuciones preparadas de la misma forma.
+- **Confiar en la imagen 2D.** Una proyección puede hacer que los clústeres se vean separados o fusionados cuando no lo están. Consulta [Reducción de dimensionalidad](/unsupervised/dimensionality-reduction/).
+- **Ignorar los clústeres diminutos.** Un clúster de tres filas puede ser valores atípicos, no un segmento. Revisa los tamaños de los clústeres.
+- **Nunca probar la estabilidad.** Vuelve a ejecutar con otra semilla. Si los grupos cambian mucho, la estructura es débil.
+- **Quedarse en las métricas.** Un modelo con menor silueta, pero que el negocio puede aprovechar, vale más que un puntaje más alto que nadie puede usar.

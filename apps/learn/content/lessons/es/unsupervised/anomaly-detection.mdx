@@ -1,0 +1,118 @@
+---
+sourceHash: "71222a74b130"
+title: "Detección de anomalías"
+description: "Encuentra filas raras e inusuales sin etiquetas: bosques de aislamiento, local outlier factor y cómo fijar la proporción esperada de anomalías."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Explicar cómo el bosque de aislamiento y el local outlier factor puntúan filas inusuales"
+  - "Fijar una tasa de contaminación (contamination)"
+  - "Evaluar anomalías sin etiquetas"
+prerequisites:
+  - "unsupervised/clustering"
+docs:
+  - "tasks/anomaly-detection"
+tryIt:
+  section: pipelines
+  label: "Crea un pipeline de detección de anomalías"
+  steps:
+    - "Abre Pipeline Studio y crea un pipeline nuevo."
+    - "Elige la tarea Detección de anomalías y un conjunto de datos sin columna objetivo."
+    - "Agrega Isolation Forest (iforest) y Local Outlier Factor (lof) en el bloque Selección de modelos y ejecuta el pipeline."
+    - "Abre el mejor candidato de modelo y revisa la Distribución de puntajes de anomalía y el Mapa de anomalías."
+quiz:
+  - q: "En un bosque de aislamiento, ¿por qué las filas inusuales reciben un puntaje de anomalía alto?"
+    options:
+      - "Porque están lejos de la media en todas las columnas"
+      - "Porque los cortes aleatorios las separan de las demás en muy pocos pasos"
+      - "Porque tienen valores faltantes"
+      - "Porque aparecen muchas veces"
+    answer: 1
+    explain: "Una fila en una región dispersa queda aislada de las demás con pocas divisiones aleatorias, así que su longitud de camino promedio es corta y su puntaje es alto."
+  - q: "Fijas contamination en 0.02 con 1,000 filas. ¿Cuántas filas se marcarán como anomalías?"
+    options:
+      - "Unas 2"
+      - "Unas 20"
+      - "Unas 200"
+      - "Ninguna, hasta que se den etiquetas"
+    answer: 1
+    explain: "Contamination es la proporción esperada de anomalías. El umbral sobre el puntaje se fija de modo que cerca del 2% de 1,000 filas, es decir 20, se marquen."
+  - q: "No tienes etiquetas. ¿Cuál es la forma más sensata de verificar las detecciones de anomalías?"
+    options:
+      - "Calcular la exactitud"
+      - "Revisar con alguien que conozca los datos las filas de mayor puntaje y comprobar si son problemas reales"
+      - "Suponer que todas las filas marcadas son errores y eliminarlas"
+      - "Subir contamination hasta que no se marque nada"
+    answer: 1
+    explain: "Sin etiquetas no hay exactitud. Revisa las filas mejor clasificadas con un experto del dominio y ajusta el umbral a la capacidad que tengas para investigarlas."
+---
+
+## Intuición
+
+Un cajero de banco que ha visto miles de transacciones nota enseguida la que sale de lo normal: un monto inusual, en un lugar inusual, a una hora inusual. Nadie la etiquetó como fraude; simplemente no se parecía al resto.
+
+La **detección de anomalías** (también llamada detección de valores atípicos) automatiza eso. El algoritmo aprende cómo se ven las filas normales y asigna a cada fila un **puntaje de anomalía**: cuanto más alto, más extraña es la fila. Es **no supervisada**: no necesitas ejemplos de anomalías, lo cual es útil porque son raras y a menudo nuevas. Usos típicos: fraude, sensores defectuosos, errores de captura de datos y comportamientos inusuales en registros.
+
+Dos ideas simples impulsan la mayoría de los detectores:
+
+- **Aislamiento.** Las filas inusuales son fáciles de separar del resto. Corta los datos con líneas aleatorias y una fila extraña queda sola tras pocos cortes, mientras que una fila dentro de una multitud necesita muchos.
+- **Densidad local.** Una fila es inusual si vive en una zona mucho más dispersa que sus vecinas. Es la idea del **local outlier factor (LOF)**: compara la densidad de una fila con la densidad alrededor de sus vecinos más cercanos, así que puede encontrar una fila que es ordinaria globalmente pero rara en su vecindario.
+
+## Visualízalo
+
+<Figure caption="Cortes aleatorios (líneas punteadas) aíslan la fila inusual (contorno oscuro) tras dos cortes. Una fila dentro del grupo denso necesitaría muchos más cortes.">
+<IsolationPath outlierLabel="Fila inusual: aislada en 2 cortes" normalLabel="Fila típica: necesita muchos cortes" cutLabel="Corte aleatorio" />
+</Figure>
+
+Un bosque de aislamiento repite esto con muchos árboles aleatorios y promedia cuántos cortes necesitó cada fila. Un camino promedio corto significa un puntaje de anomalía alto.
+
+## La matemática
+
+**Bosque de aislamiento.** Sea <M tex="h(x)" /> el número de cortes necesarios para aislar la fila <M tex="x" /> en un árbol aleatorio, y <M tex="E[h(x)]" /> su promedio sobre los árboles. Con una muestra de <M tex="n" /> filas por árbol, la longitud de normalización es <M tex="c(n) = 2H(n-1) - 2(n-1)/n" />, donde <M tex="H" /> es el número armónico (aproximadamente un logaritmo). El puntaje es:
+
+<MathBlock tex="s(x, n) = 2^{-E[h(x)]/c(n)}" />
+
+Un puntaje cercano a 1 significa caminos muy cortos (anomalía). Cercano a 0.5 significa un camino promedio. Por debajo de 0.5, la fila está en lo profundo de los datos.
+
+**Local outlier factor.** Sea <M tex="\operatorname{lrd}(x)" /> la densidad de alcance local de <M tex="x" />, aproximadamente el inverso de la distancia promedio a sus vecinos más cercanos. Entonces:
+
+<MathBlock tex="\operatorname{LOF}(x) = \frac{\text{mean of } \operatorname{lrd}(\text{neighbours of } x)}{\operatorname{lrd}(x)}" />
+
+Un valor cercano a 1 significa que la fila es tan densa como sus vecinos. Un valor bien por encima de 1 significa que es mucho más dispersa.
+
+**Contamination** es la proporción esperada de anomalías. Los detectores convierten los puntajes en etiquetas de sí o no eligiendo el umbral de modo que esa proporción de filas quede marcada.
+
+## Ejemplo resuelto
+
+**Puntaje de aislamiento.** Para <M tex="n = 256" /> filas por árbol, <M tex="c(256) \approx 10.25" />. Entonces:
+
+| Cortes promedio E[h] | Puntaje |
+|---|---|
+| 3 | 2 elevado a (-3 / 10.25) = 0.82 |
+| 8 | 0.58 |
+| 10.25 | 0.50 |
+| 12 | 0.44 |
+
+Una fila aislada en 3 cortes obtiene 0.82, claramente anómala. Una fila que necesita 12 cortes obtiene 0.44, ordinaria.
+
+**LOF.** Los vecinos más cercanos de una fila están en promedio a 4 unidades, así que su densidad es cerca de 1/4 = 0.25. Sus vecinos tienen a su vez vecinos a unas 1 unidad, así que su densidad es cerca de 1. LOF = 1 / 0.25 = **4**: la fila es cuatro veces más dispersa que su entorno.
+
+**Contamination.** Con 1,000 filas y contamination 0.02, el umbral marca las 20 filas con puntaje más alto. Si fijas 0.10 obtienes 100 filas marcadas, incluidas muchas ordinarias. El ajuste no cambia los puntajes, solo dónde se traza la línea.
+
+## Cómo lo hace mlflow
+
+- Crea un pipeline con la tarea **Detección de anomalías**. El catálogo incluye isolation forest (`iforest`), local outlier factor (`lof`), detector de k vecinos más cercanos (`knn`), one-class SVM (`svm`), basado en PCA (`pca`), minimum covariance determinant (`mcd`), basado en ángulos (`abod`), basado en conectividad (`cof`), basado en histogramas (`histogram`), de subespacios (`sod`), stochastic outlier selection (`sos`) y basado en clustering (`cluster`).
+- Muchos detectores exponen un ajuste de **contamination**, descrito en la app como la proporción de valores atípicos en el conjunto de datos.
+- Gráficos de un modelo de anomalías: **Distribución de puntajes de anomalía** y **Mapa de anomalías**. La distribución de puntajes ayuda a elegir un umbral: una brecha clara entre una cola baja y larga y unos pocos puntajes altos indica un corte evidente.
+- No hay objetivo en esta tarea, así que no hay una métrica tipo exactitud. Consulta la página de la tarea Detección de anomalías.
+
+## Errores comunes
+
+- **Tratar contamination como un dato conocido.** Es una suposición. Empieza con un número que tu equipo pueda revisar, y mira la distribución de puntajes antes de fijarlo.
+- **Borrar automáticamente las filas marcadas.** Una anomalía es inusual, no necesariamente incorrecta. Puede ser tu cliente más valioso. Revisa antes de eliminar.
+- **No escalar.** Los detectores basados en distancia (LOF, kNN) están dominados por las columnas de escala grande. Escala primero.
+- **Esperar que un solo detector encuentre toda clase de rarezas.** El bosque de aislamiento encuentra valores atípicos globales; LOF encuentra los locales. Compara dos o más.
+- **Evaluar con exactitud sobre unos pocos casos conocidos.** Con anomalías raras, la exactitud no significa nada. Usa la precisión de las filas mejor clasificadas, revisadas por un experto.
+- **Entrenar con datos llenos de anomalías.** Si los datos «normales» están contaminados, el detector aprende las anomalías como normales.
