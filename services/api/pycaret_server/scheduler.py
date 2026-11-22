@@ -449,3 +449,39 @@ def schedule_demo_purge() -> None:
         max_instances=1,
         coalesce=True,
     )
+
+
+#: APScheduler id of the built-in ONVO subscription sync.
+ONVO_SYNC_JOB_ID = "system:onvo-sync"
+
+
+def run_onvo_sync() -> None:
+    """Re-read live ONVO subscriptions (``pycaret_server.billing.onvo.sweep``)."""
+    from pycaret_server.billing.onvo import sweep
+
+    try:
+        sweep()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("onvo sync failed")
+
+
+def schedule_onvo_sync() -> None:
+    """Run :func:`run_onvo_sync` every ``PYCARET_ONVO_SYNC_INTERVAL_MINUTES``.
+
+    Only while ONVO is configured. ONVO webhooks are hints, so this is what
+    applies renewals and dashboard cancellations if a delivery is lost; it is
+    idempotent (states are keyed by ONVO's ``updatedAt``).
+    """
+    from pycaret_server.config import get_settings
+
+    settings = get_settings()
+    if not settings.onvo_enabled:
+        return
+    get_scheduler().add_job(
+        run_onvo_sync,
+        IntervalTrigger(minutes=settings.onvo_sync_interval_minutes),
+        id=ONVO_SYNC_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )

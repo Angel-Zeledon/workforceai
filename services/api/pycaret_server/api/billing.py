@@ -1,20 +1,27 @@
-"""Usage & plan, Stripe Checkout / Customer Portal, and the Stripe webhook.
+"""Usage & plan, Stripe and ONVO Pay checkout, and the provider webhooks.
 
 Routes:
 
-  GET  /workspaces/{id}/billing            plan, limits and real usage (members)
-  POST /workspaces/{id}/billing/checkout   start an upgrade (owners / admins)
-  POST /workspaces/{id}/billing/portal     manage the subscription (owners / admins)
-  POST /billing/stripe/webhook             signed Stripe events (no auth)
+  GET  /workspaces/{id}/billing                plan, limits and real usage (members)
+  GET  /workspaces/{id}/billing/payments       payments received (owners / admins)
+  POST /workspaces/{id}/billing/checkout       Stripe Checkout (owners / admins)
+  POST /workspaces/{id}/billing/portal         Stripe Customer Portal (owners / admins)
+  POST /workspaces/{id}/billing/onvo/checkout  ONVO payment frame ids (owners / admins)
+  POST /workspaces/{id}/billing/onvo/confirm   re-read the paid ONVO subscription
+  POST /workspaces/{id}/billing/onvo/cancel    end (or resume) at period end
+  POST /billing/stripe/webhook                 signed Stripe events (no auth)
+  POST /billing/onvo/webhook                   ONVO events, X-Webhook-Secret (no auth)
 
-With billing off (no Stripe secrets) the workspace reports the unlimited
-``self_hosted`` plan, ``plans`` is empty and the write routes answer 404.
-Stripe keys and webhook secrets are never returned or logged.
+With billing off (no Stripe secrets and no ONVO keys) the workspace reports
+the unlimited ``self_hosted`` plan, ``plans`` is empty and the write routes
+answer 404; each provider's routes answer 404 while that provider is off.
+Secret keys and webhook secrets are never returned or logged.
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -25,11 +32,13 @@ from starlette.concurrency import run_in_threadpool
 
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing import onvo as onvo_mod
+from pycaret_server.billing import onvo_api
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
 from pycaret_server.config import get_settings
-from pycaret_server.db import Workspace, get_db
+from pycaret_server.db import BillingPayment, User, Workspace, get_db
 
 _log = logging.getLogger(__name__)
 
@@ -38,6 +47,8 @@ router = APIRouter(tags=["billing"])
 # Workspace roles that may change the plan. Narrower than ADMIN_ROLES on
 # purpose: a ``project_admin`` runs projects, not the subscription.
 BILLING_ROLES = frozenset({"owner", "admin"})
+
+Provider = Literal["stripe", "onvo"]
 
 
 class UsageItem(BaseModel):
@@ -64,6 +75,8 @@ class PlanOption(BaseModel):
     limits: PlanLimitsRead
     is_current: bool
     purchasable: bool
+    # Providers that can sell this plan on this server.
+    providers: list[Provider]
 
 
 class BillingOverview(BaseModel):
@@ -79,6 +92,55 @@ class BillingOverview(BaseModel):
     artifact_bytes: int
     dataset_bytes: int
     plans: list[PlanOption]
+    # Payment providers configured on this server.
+    providers: list[Provider]
+    # Provider of the workspace's live subscription, if any.
+    subscription_provider: Provider | None
+    # ONVO subscriptions are managed here (ONVO has no customer portal).
+    period_end: datetime | None
+    cancel_at_period_end: bool
+    onvo_mode: Literal["test", "live"] | None
+
+
+class PaymentRead(BaseModel):
+    id: str
+    provider: str
+    plan: str
+    plan_label: str
+    status: str
+    amount_minor: int | None
+    currency: str | None
+    paid_at: datetime
+    period_end: datetime | None
+
+
+class OnvoCheckoutResponse(BaseModel):
+    provider: Literal["onvo"] = "onvo"
+    plan: Literal["pro", "team"]
+    # Everything ONVO's widget needs, nothing more. The publishable key is
+    # public by design: it can only pay a subscription this server created.
+    public_key: str
+    subscription_id: str
+    customer_id: str
+    sdk_url: str
+    mode: Literal["test", "live"]
+
+
+class OnvoConfirmRequest(BaseModel):
+    subscription_id: str
+
+
+class OnvoCancelRequest(BaseModel):
+    # True: end at the end of the paid period. False: keep renewing (undo).
+    cancel_at_period_end: bool
+
+
+class OnvoSyncResponse(BaseModel):
+    outcome: str
+    plan: str
+    plan_status: str | None
+    cancel_at_period_end: bool
+    period_end: datetime | None
 
 
 class CheckoutRequest(BaseModel):
@@ -104,10 +166,26 @@ def _workspace(db: Session, user, workspace_id: str) -> Workspace:
     return ws
 
 
-def _require_billing_manager(db: Session, user, workspace_id: str) -> Workspace:
+def _enabled_providers() -> list[Provider]:
+    s = get_settings()
+    out: list[Provider] = []
+    if s.stripe_enabled:
+        out.append("stripe")
+    if s.onvo_enabled:
+        out.append("onvo")
+    return out
+
+
+def _require_billing_manager(
+    db: Session, user, workspace_id: str, provider: Provider | None = None
+) -> Workspace:
     ws = _workspace(db, user, workspace_id)
     if not get_settings().billing_enabled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "billing is not enabled on this server")
+    if provider is not None and provider not in _enabled_providers():
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"{provider} payments are not enabled on this server"
+        )
     if not _can_manage(user, db, ws.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace owner or admin required")
     return ws
@@ -126,6 +204,25 @@ def _price_label(plan: str) -> str | None:
 def _price_id(plan: str) -> str | None:
     s = get_settings()
     return {"pro": s.stripe_price_id_pro, "team": s.stripe_price_id_team}.get(plan)
+
+
+def _plan_providers(plan: str) -> list[Provider]:
+    """Providers that can sell ``plan``: enabled and with a price for it."""
+    enabled = _enabled_providers()
+    out: list[Provider] = []
+    if "stripe" in enabled and _price_id(plan):
+        out.append("stripe")
+    if "onvo" in enabled and onvo_mod.price_for_plan(plan):
+        out.append("onvo")
+    return out
+
+
+def _subscription_provider(ws: Workspace) -> Provider | None:
+    if ws.stripe_subscription_id:
+        return "stripe"
+    if onvo_mod.has_live_subscription(ws):
+        return "onvo"
+    return None
 
 
 def _web_base_url() -> str:
@@ -197,9 +294,12 @@ def get_billing(
                     price_label=_price_label(pid),
                     limits=_limits_read(pid),  # type: ignore[arg-type]
                     is_current=pid == plan,
-                    purchasable=pid in plan_mod.PAID_PLANS and bool(_price_id(pid)),
+                    purchasable=pid in plan_mod.PAID_PLANS and bool(_plan_providers(pid)),
+                    providers=_plan_providers(pid) if pid in plan_mod.PAID_PLANS else [],
                 )
             )
+    sub_provider = _subscription_provider(ws) if settings.billing_enabled else None
+    onvo_live = sub_provider == "onvo"
     return BillingOverview(
         workspace_id=ws.id,
         plan=plan,
@@ -207,12 +307,17 @@ def get_billing(
         plan_status=ws.plan_status if settings.billing_enabled else None,
         billing_enabled=settings.billing_enabled,
         can_manage=settings.billing_enabled and _can_manage(user, db, ws.id),
-        has_subscription=settings.billing_enabled and bool(ws.stripe_subscription_id),
+        has_subscription=sub_provider is not None,
         limits=_limits_read(plan),
         usage=items,
         artifact_bytes=usage.artifact_bytes,
         dataset_bytes=usage.dataset_bytes,
         plans=options,
+        providers=_enabled_providers(),
+        subscription_provider=sub_provider,
+        period_end=onvo_mod.aware(ws.onvo_period_end) if onvo_live else None,
+        cancel_at_period_end=bool(onvo_live and ws.onvo_cancel_at_period_end),
+        onvo_mode=settings.onvo_mode if settings.onvo_enabled else None,
     )
 
 
@@ -251,8 +356,8 @@ def start_checkout(
     The plan only picks which configured Price to sell; the workspace's plan
     changes when Stripe's signed webhook reports the paid subscription.
     """
-    ws = _require_billing_manager(db, user, workspace_id)
-    if ws.stripe_subscription_id:
+    ws = _require_billing_manager(db, user, workspace_id, "stripe")
+    if ws.stripe_subscription_id or onvo_mod.has_live_subscription(ws):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "this workspace already has a subscription; change it from Manage billing",
@@ -278,7 +383,7 @@ def open_portal(
     db: Annotated[Session, Depends(get_db)],
 ) -> RedirectResponse:
     """Open the Stripe Customer Portal (invoices, payment method, cancel)."""
-    ws = _require_billing_manager(db, user, workspace_id)
+    ws = _require_billing_manager(db, user, workspace_id, "stripe")
     if not ws.stripe_customer_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "this workspace has no billing account yet")
     url = gateway.create_portal_session(
@@ -293,7 +398,7 @@ async def stripe_webhook(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Receive a Stripe event. Unauthenticated: the signature is the auth."""
-    if not get_settings().billing_enabled:
+    if not get_settings().stripe_enabled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "billing is not enabled on this server")
     payload = await _read_capped_body(request, get_settings().billing_webhook_max_body_bytes)
     try:
@@ -331,3 +436,234 @@ async def _read_capped_body(request: Request, limit: int) -> bytes:
             raise too_large
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+# ---------------------------------------------------------------- ONVO Pay
+
+
+def _onvo_unavailable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_502_BAD_GATEWAY,
+        "ONVO could not be reached. Nothing was charged; try again.",
+    )
+
+
+def _ensure_onvo_customer(db: Session, ws: Workspace, user: User) -> str:
+    """Create the workspace's ONVO customer once; a stored one always wins."""
+    customer_id = onvo_api.create_customer(
+        name=ws.name, email=getattr(user, "email", None), workspace_id=ws.id
+    )
+    locked = db.scalar(
+        select(Workspace)
+        .where(Workspace.id == ws.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+    if not locked.onvo_customer_id:
+        locked.onvo_customer_id = customer_id
+    stored = str(locked.onvo_customer_id)
+    db.commit()
+    return stored
+
+
+def _reusable_pending(db: Session, ws: Workspace, price_id: str) -> str | None:
+    """The pending subscription a second click should pay, if still valid.
+
+    ONVO is asked first: one that is no longer ``incomplete`` (it may have
+    been paid meanwhile) is applied, and a new one is only opened if the
+    workspace is still not subscribed.
+    """
+    sub_id = ws.onvo_subscription_id
+    opened = onvo_mod.aware(ws.onvo_checkout_created_at)
+    if not sub_id or ws.onvo_subscription_status != "incomplete" or opened is None:
+        return None
+    if datetime.now(UTC) - opened > onvo_mod.PENDING_REUSE:
+        return None
+    current = onvo_api.normalize_subscription(onvo_api.get_subscription(sub_id))
+    if current["status"] == "incomplete" and current["price_id"] == price_id:
+        return sub_id
+    if current["status"] != "incomplete":
+        onvo_mod.sync_subscription(db, ws, sub_id, "checkout")
+        db.refresh(ws)
+    return None
+
+
+@router.post(
+    "/workspaces/{workspace_id}/billing/onvo/checkout", response_model=OnvoCheckoutResponse
+)
+def start_onvo_checkout(
+    workspace_id: str,
+    payload: CheckoutRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> OnvoCheckoutResponse:
+    """Open an ``incomplete`` ONVO subscription for ONVO's payment frame.
+
+    Nothing is granted here: the plan changes when the subscription read
+    back from ONVO is active (confirm, webhook or the periodic sync).
+    """
+    ws = _require_billing_manager(db, user, workspace_id, "onvo")
+    if ws.stripe_subscription_id or onvo_mod.has_live_subscription(ws):
+        raise HTTPException(status.HTTP_409_CONFLICT, "this workspace already has a subscription")
+    price_id = onvo_mod.price_for_plan(payload.plan)
+    if not price_id:
+        raise gateway.BillingUnavailable(f"no ONVO price configured for the {payload.plan} plan")
+    settings = get_settings()
+    try:
+        sub_id = _reusable_pending(db, ws, price_id)
+        if onvo_mod.has_live_subscription(ws):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "this workspace already has a subscription"
+            )
+        customer_id = ws.onvo_customer_id or _ensure_onvo_customer(db, ws, user)
+        if not sub_id:
+            created = onvo_api.create_subscription(
+                workspace_id=ws.id, customer_id=customer_id, price_id=price_id
+            )
+            sub_id = str(created["id"])
+            ws = db.get(Workspace, ws.id) or ws
+            ws.onvo_subscription_id = sub_id
+            ws.onvo_subscription_status = "incomplete"
+            ws.onvo_subscription_updated_at = None
+            ws.onvo_period_end = None
+            ws.onvo_cancel_at_period_end = False
+            ws.onvo_checkout_created_at = datetime.now(UTC)
+            db.commit()
+    except onvo_api.OnvoError as exc:
+        raise _onvo_unavailable() from exc
+    return OnvoCheckoutResponse(
+        plan=payload.plan,
+        public_key=(settings.onvo_publishable_key or "").strip(),
+        subscription_id=sub_id,
+        customer_id=customer_id,
+        sdk_url=onvo_api.SDK_URL,
+        mode=settings.onvo_mode,
+    )
+
+
+def _sync_response(ws: Workspace, outcome: str) -> OnvoSyncResponse:
+    return OnvoSyncResponse(
+        outcome=outcome,
+        plan=plan_mod.effective_plan(ws),
+        plan_status=ws.plan_status,
+        cancel_at_period_end=bool(ws.onvo_cancel_at_period_end),
+        period_end=onvo_mod.aware(ws.onvo_period_end),
+    )
+
+
+@router.post("/workspaces/{workspace_id}/billing/onvo/confirm", response_model=OnvoSyncResponse)
+def confirm_onvo(
+    workspace_id: str,
+    payload: OnvoConfirmRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> OnvoSyncResponse:
+    """The payer is back from ONVO's frame: read the subscription and apply it.
+
+    The browser's word that it paid is never the evidence; the status ONVO
+    answers is. Only the workspace's own subscription can be confirmed.
+    """
+    ws = _require_billing_manager(db, user, workspace_id, "onvo")
+    if payload.subscription_id != ws.onvo_subscription_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "this workspace has no such subscription")
+    try:
+        outcome = onvo_mod.sync_subscription(db, ws, payload.subscription_id, "confirm")
+    except onvo_api.OnvoError as exc:
+        raise _onvo_unavailable() from exc
+    db.refresh(ws)
+    return _sync_response(ws, outcome)
+
+
+@router.post("/workspaces/{workspace_id}/billing/onvo/cancel", response_model=OnvoSyncResponse)
+def cancel_onvo(
+    workspace_id: str,
+    payload: OnvoCancelRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> OnvoSyncResponse:
+    """End the ONVO subscription at the end of the paid period, or undo that.
+
+    ONVO has no customer portal, so this is it. Never an immediate
+    cancellation; the plan follows what ONVO then says.
+    """
+    ws = _require_billing_manager(db, user, workspace_id, "onvo")
+    if not onvo_mod.has_live_subscription(ws):
+        raise HTTPException(status.HTTP_409_CONFLICT, "this workspace has no ONVO subscription")
+    sub_id = str(ws.onvo_subscription_id)
+    trigger = "cancel" if payload.cancel_at_period_end else "resume"
+    try:
+        onvo_api.set_cancel_at_period_end(sub_id, payload.cancel_at_period_end)
+        outcome = onvo_mod.sync_subscription(db, ws, sub_id, trigger)
+    except onvo_api.OnvoError as exc:
+        raise _onvo_unavailable() from exc
+    db.refresh(ws)
+    return _sync_response(ws, outcome)
+
+
+@router.get("/workspaces/{workspace_id}/billing/payments", response_model=list[PaymentRead])
+def list_payments(
+    workspace_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> list[PaymentRead]:
+    """Payments a provider confirmed for this workspace, newest first."""
+    ws = _workspace(db, user, workspace_id)
+    if not _can_manage(user, db, ws.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace owner or admin required")
+    rows = db.scalars(
+        select(BillingPayment)
+        .where(BillingPayment.workspace_id == ws.id)
+        .order_by(BillingPayment.paid_at.desc())
+        .limit(200)
+    ).all()
+    return [
+        PaymentRead(
+            id=r.id,
+            provider=r.provider,
+            plan=r.plan,
+            plan_label=plan_mod.PLAN_LABELS.get(r.plan, r.plan),
+            status=r.status,
+            amount_minor=r.amount_minor,
+            currency=r.currency,
+            paid_at=onvo_mod.aware(r.paid_at) or r.paid_at,
+            period_end=onvo_mod.aware(r.period_end),
+        )
+        for r in rows
+    ]
+
+
+@router.post("/billing/onvo/webhook")
+async def onvo_webhook(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Receive an ONVO event. Unauthenticated: ``X-Webhook-Secret`` is the auth.
+
+    The event only says which subscription to re-read from ONVO's API; its
+    body is never applied as such.
+    """
+    settings = get_settings()
+    if not settings.onvo_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ONVO payments are not enabled")
+    secret = settings.onvo_webhook_secret
+    if secret is None or not secret.get_secret_value().strip():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "ONVO webhook secret is not configured"
+        )
+    payload = await _read_capped_body(request, settings.billing_webhook_max_body_bytes)
+    try:
+        onvo_mod.verify_secret(request.headers.get("x-webhook-secret"))
+    except onvo_mod.InvalidWebhook as exc:
+        _log.warning("billing: rejected ONVO webhook delivery (%s)", exc)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid webhook secret") from exc
+    try:
+        processed, outcome = await run_in_threadpool(onvo_mod.handle_webhook, db, payload)
+    except onvo_mod.InvalidWebhook as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except onvo_api.OnvoError as exc:
+        # 5xx so ONVO retries; the periodic sync catches up meanwhile.
+        _log.error("billing: could not read ONVO for a webhook (%s)", exc.kind)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "ONVO could not be reached") from exc
+    return {"received": True, "duplicate": not processed, "outcome": outcome}

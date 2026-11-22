@@ -84,6 +84,7 @@ from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.scheduler import (
     register_jobs_from_db,
     schedule_demo_purge,
+    schedule_onvo_sync,
     shutdown_scheduler,
 )
 from pycaret_server.serving import reset_registry
@@ -150,6 +151,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("demo purge scheduling failed")
+    try:
+        schedule_onvo_sync()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("onvo sync scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging
