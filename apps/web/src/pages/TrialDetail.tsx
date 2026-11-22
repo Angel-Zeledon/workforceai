@@ -1587,7 +1587,7 @@ function CompareDialog({
           {others.map((x) => (
             <li key={x.id}>
               <Link
-                to={`/runs/${runId}/compare?a=${currentTrialId}&b=${x.id}`}
+                to={`/runs/${runId}?tab=compare&a=${currentTrialId}&b=${x.id}`}
                 onClick={onClose}
                 className="flex items-center justify-between gap-3 py-2 px-1 hover:bg-ink-50 dark:hover:bg-ink-950/40 rounded"
               >

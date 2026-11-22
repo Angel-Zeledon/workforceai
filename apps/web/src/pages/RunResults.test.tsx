@@ -345,7 +345,8 @@ describe('<RunLeaderboard> ensembles', () => {
     await screen.findByText(/select 2 to 10 models/i);
     await userEvent.click(box('lr'));
     await userEvent.click(box('ridge'));
-    await userEvent.click(within(bar()!).getByRole('button', { name: /^blend$/i }));
+    await userEvent.click(within(bar()!).getByRole('button', { name: /^combine/i }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: /combine models/i })).getByRole('button', { name: /blend models/i }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('radio', { name: /soft voting/i })).toHaveAttribute(
@@ -383,7 +384,8 @@ describe('<RunLeaderboard> ensembles', () => {
     await screen.findByText(/select 2 to 10 models/i);
     await userEvent.click(box('lr'));
     await userEvent.click(box('nb'));
-    await userEvent.click(within(bar()!).getByRole('button', { name: /^stack$/i }));
+    await userEvent.click(within(bar()!).getByRole('button', { name: /^combine/i }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: /combine models/i })).getByRole('button', { name: /stack models/i }));
 
     const dialog = await screen.findByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText('Meta-learner'), 'rf');

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, FolderKanban, Plus, Sparkles } from 'lucide-react';
 import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
@@ -42,7 +42,7 @@ export function nextStepFor(experiments: Experiment[] | undefined): NextStepKind
 
 export function WorkspaceDetail() {
   const { t } = useTranslation('workspaces');
-  // Routed as `/workspaces/:id` and (until N2 redirects it) `/workspaces/:wsId/home`.
+  // Routed as `/workspaces/:id` and (the old `/workspaces/:wsId/home` redirects here).
   const params = useParams<{ id: string; wsId: string }>();
   const id = params.id ?? params.wsId ?? '';
 
@@ -57,6 +57,17 @@ export function WorkspaceDetail() {
     enabled: !!id,
   });
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  // The shell's "New project" link lands here with `?new=project`: open the
+  // dialog once, then drop the param so a reload or Back does not reopen it.
+  const [search, setSearch] = useSearchParams();
+  const wantsNew = search.get('new') === 'project';
+  useEffect(() => {
+    if (!wantsNew) return;
+    setNewProjectOpen(true);
+    const next = new URLSearchParams(search);
+    next.delete('new');
+    setSearch(next, { replace: true });
+  }, [wantsNew, search, setSearch]);
   const [pageRaw, setPage] = useState(0);
 
   const projectCount = projects.data?.length ?? 0;

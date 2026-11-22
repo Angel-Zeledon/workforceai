@@ -119,7 +119,7 @@
     "failed_one": "({{n}} falló)",
     "failed_other": "({{n}} fallaron)",
     "remaining": "Quedan ~{{duration}}",
-    "footer": "El ranking aparece abajo en cuanto termine la ejecución. Abre el panel del registro de eventos para ver los detalles de cada modelo en vivo; la ejecución sigue en el servidor aunque cierres esta pestaña."
+    "footer": "El ranking aparece en la pestaña Ranking en cuanto termine la ejecución. Abre el panel del registro de eventos para ver los detalles de cada modelo en vivo; la ejecución sigue en el servidor aunque cierres esta pestaña."
   },
   "liveStatus": {
     "open": "en vivo",
@@ -170,6 +170,11 @@
     "clear": "Limpiar",
     "stack": "Apilar",
     "blend": "Combinar",
+    "combine": "Ensamblar…",
+    "combineTitle": "Ensamblar modelos",
+    "combineDescription": "Elige cómo ensamblar los modelos seleccionados en uno nuevo.",
+    "combineBlendBody": "Los modelos votan o promedian sus predicciones.",
+    "combineStackBody": "Un metamodelo se entrena con sus predicciones.",
     "blendTitle": "Combinar modelos",
     "blendDescription": "Combina los modelos seleccionados en uno que vota o promedia sus predicciones. Se entrena como un modelo nuevo en esta ejecución.",
     "blendSubmit": "Iniciar combinación",
@@ -325,6 +330,9 @@
     "eventLog": "Registro de eventos",
     "openEventLog": "Abrir registro de eventos",
     "modelCard": "Ficha del modelo",
+    "registerBest": "Registrar el mejor modelo",
+    "registerTitle": "Registrar el mejor modelo",
+    "registerSubmit": "Registrar",
     "downloadBest": "Descargar el mejor modelo",
     "cancelRun": "Cancelar ejecución",
     "cancelTitle": "¿Cancelar esta ejecución?",

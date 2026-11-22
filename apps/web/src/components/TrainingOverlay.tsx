@@ -40,7 +40,7 @@ export function TrainingOverlay({
   useEffect(() => {
     if (p.status === 'succeeded' && !navigated.current) {
       navigated.current = true;
-      nav(`/runs/${runId}/results`, { replace: true });
+      nav(`/runs/${runId}?tab=leaderboard`, { replace: true });
     }
   }, [p.status, runId, nav]);
 

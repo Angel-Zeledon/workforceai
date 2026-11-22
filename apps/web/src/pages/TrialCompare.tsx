@@ -14,7 +14,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -34,15 +34,6 @@ const SIDE_BY_SIDE_PLOTS: Record<string, string[]> = {
   clustering: ['silhouette_plot'],
   anomaly: ['score_distribution'],
 };
-
-/** Old `/runs/:runId/compare?a=&b=` URL: Compare is a tab of the run page now. */
-export function TrialCompare() {
-  const { runId = '' } = useParams<{ runId: string }>();
-  const [params] = useSearchParams();
-  const next = new URLSearchParams(params);
-  next.set('tab', 'compare');
-  return <Navigate replace to={`/runs/${runId}?${next.toString()}`} />;
-}
 
 type View = 'metrics' | 'pipeline' | 'diagnostics';
 

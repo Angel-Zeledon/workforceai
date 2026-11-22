@@ -167,8 +167,8 @@ export function ProjectDetail() {
     data: dataHref,
     pipeline: studioHref,
     train: trainHref,
-    compare: model?.bestRun ? `/runs/${model.bestRun.id}/results` : undefined,
-    deploy: model?.bestRun ? `/runs/${model.bestRun.id}/results` : undefined,
+    compare: model?.bestRun ? `/runs/${model.bestRun.id}?tab=leaderboard` : undefined,
+    deploy: model?.bestRun ? `/runs/${model.bestRun.id}?tab=leaderboard` : undefined,
     monitor: model?.deployment ? `/deployments/${model.deployment.id}` : undefined,
   };
 
@@ -196,7 +196,7 @@ export function ProjectDetail() {
       case 'deploy':
         primary =
           model.bestRun && edit
-            ? { label: t('flow.primary.deploy'), icon: ArrowRight, to: `/runs/${model.bestRun.id}/results` }
+            ? { label: t('flow.primary.deploy'), icon: ArrowRight, to: `/runs/${model.bestRun.id}?tab=leaderboard` }
             : undefined;
         break;
       case 'monitor':

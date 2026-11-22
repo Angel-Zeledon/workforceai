@@ -1,7 +1,7 @@
 /**
  * Platform admin > Audit tab (`/admin/users?tab=audit`) — installation-wide audit
- * log viewer, superuser only. `AuditLogViewer` keeps the legacy `/admin/audit` URL
- * working by redirecting to the tab.
+ * log viewer, superuser only. The old `/admin/audit` URL
+ * redirects to the tab (see App.tsx).
  *
  * A simple table with action / method / path / status / user / workspace
  * columns plus a filter bar (action + target_type + limit). The
@@ -15,7 +15,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -25,11 +24,6 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
-
-/** Legacy URL: sends `/admin/audit` to the Platform admin tab. */
-export function AuditLogViewer() {
-  return <Navigate replace to="/admin/users?tab=audit" />;
-}
 
 export function AuditLogPanel() {
   const me = useAuthStore((s) => s.user);

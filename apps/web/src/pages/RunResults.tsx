@@ -6,7 +6,7 @@
  */
 
 import { Fragment, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,7 @@ import { runsApi } from '@/api/endpoints';
 import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
-import { EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
+import { CombineDialog, EnsembleActionBar, EnsembleDialog } from '@/components/ensembles/EnsembleActions';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -117,12 +117,6 @@ function PickBox({
 const MAX_BEST_METRICS = 5;
 const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
 
-/** Old `/runs/:runId/results` URL: the leaderboard is a tab of the run page now. */
-export function RunResults() {
-  const { runId = '' } = useParams<{ runId: string }>();
-  return <Navigate replace to={`/runs/${runId}?tab=leaderboard`} />;
-}
-
 export function RunLeaderboard({
   data,
   onCompare,
@@ -168,6 +162,7 @@ export function RunLeaderboard({
   );
   const [picked, setPicked] = useState<string[]>([]);
   const [ensembleKind, setEnsembleKind] = useState<EnsembleKind | null>(null);
+  const [combineOpen, setCombineOpen] = useState(false);
   // Only keep picks that are (still) eligible, in leaderboard order.
   const members = items
     .filter((t) => picked.includes(t.id) && eligibility.get(t.id)?.eligible)
@@ -468,10 +463,19 @@ export function RunLeaderboard({
         {ens && members.length >= ens.min_members && (
           <EnsembleActionBar
             count={members.length}
-            onBlend={() => setEnsembleKind('blend')}
-            onStack={() => setEnsembleKind('stack')}
+            onCombine={() => setCombineOpen(true)}
             onClear={() => setPicked([])}
             onCompare={comparePair ? () => onCompare?.(comparePair[0], comparePair[1]) : undefined}
+          />
+        )}
+        {ens && (
+          <CombineDialog
+            open={combineOpen}
+            onClose={() => setCombineOpen(false)}
+            onChoose={(kind) => {
+              setCombineOpen(false);
+              setEnsembleKind(kind);
+            }}
           />
         )}
         {ens && ensembleKind && (

@@ -12,7 +12,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { Workspaces } from '@/pages/Workspaces';
 import { WorkspaceDetail } from '@/pages/WorkspaceDetail';
-import { WorkspaceHome } from '@/pages/WorkspaceHome';
 import { ProjectDetail } from '@/pages/ProjectDetail';
 import { UseCaseTemplates } from '@/pages/UseCaseTemplates';
 import { Notebooks } from '@/pages/Notebooks';
@@ -205,8 +204,14 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Team space'] });
   });
 
-  it('workspace home alias renders the merged projects page with next steps and the checklist', async () => {
-    renderPseudo(...at('/workspaces/w1/home', '/workspaces/:wsId/home', <WorkspaceHome />));
+  it('?new=project opens the new-project dialog once and drops the param', async () => {
+    renderPseudo(...at('/workspaces/w1?new=project', '/workspaces/:id', <WorkspaceDetail />));
+    expect(await screen.findByText(pseudo('Create project'))).toBeInTheDocument();
+    await screen.findByText('Churn');
+  });
+
+  it('the old /home URL renders the merged projects page with next steps and the checklist', async () => {
+    renderPseudo(...at('/workspaces/w1/home', '/workspaces/:wsId/home', <WorkspaceDetail />));
     await screen.findByText('Churn');
     await screen.findByText(pseudo('1 of 4 complete'));
     // Mocked experiments include a running run -> in progress (both cards share them).

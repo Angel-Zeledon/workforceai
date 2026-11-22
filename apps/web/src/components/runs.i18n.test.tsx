@@ -414,7 +414,7 @@ describe('no raw literals: trials and ensembles', () => {
   it('ensemble bar and blend dialog with a soft-voting blocker', async () => {
     renderPseudo(
       <>
-        <EnsembleActionBar count={2} onBlend={() => {}} onStack={() => {}} onClear={() => {}} />
+        <EnsembleActionBar count={2} onCombine={() => {}} onClear={() => {}} />
         <EnsembleDialog
           open
           kind="blend"

@@ -25,14 +25,13 @@ import {
 
 export function EnsembleActionBar({
   count,
-  onBlend,
-  onStack,
+  onCombine,
   onClear,
   onCompare,
 }: {
   count: number;
-  onBlend: () => void;
-  onStack: () => void;
+  /** Opens the Blend / Stack chooser (`CombineDialog`). */
+  onCombine: () => void;
   onClear: () => void;
   /** Set when exactly two models are picked: opens the run's Compare tab. */
   onCompare?: () => void;
@@ -62,14 +61,55 @@ export function EnsembleActionBar({
             {t('runPage.compareSelected')}
           </Button>
         )}
-        <Button icon={Layers} onClick={onStack}>
-          {t('ensembles.stack')}
-        </Button>
-        <Button variant="primary" icon={Blend} onClick={onBlend}>
-          {t('ensembles.blend')}
+        <Button variant="primary" icon={Blend} onClick={onCombine}>
+          {t('ensembles.combine')}
         </Button>
       </div>
     </div>
+  );
+}
+
+/** "Combine...": one entry point that lets the user pick Blend or Stack. */
+export function CombineDialog({
+  open,
+  onClose,
+  onChoose,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onChoose: (kind: EnsembleKind) => void;
+}) {
+  const { t } = useTranslation('runs');
+  const choices = [
+    { kind: 'blend', icon: Blend, title: 'ensembles.blendTitle', body: 'ensembles.combineBlendBody' },
+    { kind: 'stack', icon: Layers, title: 'ensembles.stackTitle', body: 'ensembles.combineStackBody' },
+  ] as const;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('ensembles.combineTitle')}
+      description={t('ensembles.combineDescription')}
+      size="sm"
+    >
+      <ul className="space-y-2">
+        {choices.map(({ kind, icon: Icon, title, body }) => (
+          <li key={kind}>
+            <button
+              type="button"
+              onClick={() => onChoose(kind)}
+              className="flex w-full items-start gap-3 rounded-[10px] border border-ink-200 p-3 text-left hover:bg-ink-50 dark:border-ink-700 dark:hover:bg-ink-800"
+            >
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" aria-hidden />
+              <span>
+                <span className="block text-[13px] font-semibold text-ink-900 dark:text-ink-50">{t(title)}</span>
+                <span className="block text-[12px] text-ink-500 dark:text-ink-400">{t(body)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
   );
 }
 

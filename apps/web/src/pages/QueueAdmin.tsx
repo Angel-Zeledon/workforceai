@@ -9,7 +9,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router-dom';
 import { queueAdminApi } from '@/api/endpoints';
 import { EMPTY_VALUE, formatInteger, formatRelativeTime } from '@/i18n/format';
 
@@ -18,11 +17,6 @@ function ageLabel(iso: string | null): string {
   // Clamp future timestamps (clock skew) to "now", as the old label did.
   const ts = Math.min(Date.now(), new Date(iso).getTime());
   return formatRelativeTime(ts);
-}
-
-/** Legacy URL: sends `/admin/queues` to the Platform admin tab. */
-export function QueueAdmin() {
-  return <Navigate replace to="/admin/users?tab=queues" />;
 }
 
 export function QueuePanel() {

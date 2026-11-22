@@ -694,7 +694,7 @@ function AccountLinks({
           <UserCog size={iconSize} aria-hidden />
           {t('userMenu.account')}
         </Link>
-        <Link to="/account/api-keys" onClick={onClose} className={row}>
+        <Link to="/account?tab=api-keys" onClick={onClose} className={row}>
           <Key size={iconSize} aria-hidden />
           {t('userMenu.apiKeys')}
         </Link>
