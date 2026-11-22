@@ -30,11 +30,12 @@ from __future__ import annotations
 import weakref
 from typing import Any
 
-from fastapi import HTTPException, Request, status
+from fastapi import Request, status
 from sqlalchemy import event
 from sqlalchemy.orm.attributes import set_committed_value
 
 from pycaret_server.db import User
+from pycaret_server.errors import ApiError
 
 #: The scope vocabulary accepted when minting a key.
 API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin"})
@@ -141,8 +142,8 @@ def required_scopes(method: str, path: str, route: Any = None) -> frozenset[str]
     return frozenset({"read"}) if method in _SAFE_METHODS else frozenset({"write"})
 
 
-def _forbidden(detail: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+def _forbidden(code: str, detail: str, **params: object) -> ApiError:
+    return ApiError(status.HTTP_403_FORBIDDEN, code, detail, **params)
 
 
 def enforce_key_scopes(request: Request, key_scopes: list[str] | None) -> None:
@@ -151,10 +152,17 @@ def enforce_key_scopes(request: Request, key_scopes: list[str] | None) -> None:
     path = getattr(route, "path", None) or request.url.path
     needed = required_scopes(request.method, path, route)
     if SESSION_ONLY in needed:
-        raise _forbidden("this endpoint needs an interactive session; API keys are not accepted")
+        raise _forbidden(
+            "this_endpoint_needs_an_interactive_session_api",
+            "this endpoint needs an interactive session; API keys are not accepted",
+        )
     if not needed & granted_scopes(key_scopes):
         wanted = " or ".join(f"'{s}'" for s in sorted(needed))
-        raise _forbidden(f"this API key lacks the required scope ({wanted})")
+        raise _forbidden(
+            "this_api_key_lacks_the_required_scope",
+            f"this API key lacks the required scope ({wanted})",
+            wanted=wanted,
+        )
 
 
 def apply_api_key_policy(request: Request, user: Any, key: Any) -> None:

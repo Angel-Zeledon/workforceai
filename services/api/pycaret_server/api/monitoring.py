@@ -22,7 +22,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import AlertRule, Deployment, MetricPoint, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["monitoring"])
 
@@ -89,16 +90,22 @@ def create_rule(
     require_workspace_writer(user, db, workspace_id)
     for key in ("name", "metric", "comparator", "threshold", "destination_kind"):
         if key not in payload:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{key} is required")
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, "key_is_required", f"{key} is required", key=key
+            )
     if payload["comparator"] not in _VALID_COMPARATORS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "comparator_must_be_one_of_valid_comparators",
             f"comparator must be one of {sorted(_VALID_COMPARATORS)}",
+            valid_comparators=sorted(_VALID_COMPARATORS),
         )
     if payload["destination_kind"] not in _VALID_DESTINATIONS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "destination_kind_must_be_one_of_valid",
             f"destination_kind must be one of {sorted(_VALID_DESTINATIONS)}",
+            valid_destinations=sorted(_VALID_DESTINATIONS),
         )
     r = AlertRule(
         workspace_id=workspace_id,
@@ -128,7 +135,7 @@ def patch_rule(
 ) -> dict:
     r = db.get(AlertRule, rule_id)
     if r is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "rule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "rule_not_found", "rule not found")
     require_workspace_writer(user, db, r.workspace_id)
     if "enabled" in payload:
         r.enabled = bool(payload["enabled"])
@@ -153,7 +160,7 @@ def delete_rule(
 ) -> None:
     r = db.get(AlertRule, rule_id)
     if r is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "rule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "rule_not_found", "rule not found")
     require_workspace_writer(user, db, r.workspace_id)
     db.delete(r)
     db.commit()
@@ -179,7 +186,7 @@ def read_metrics(
     """
     d = db.get(Deployment, deployment_id)
     if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, d.workspace_id)
     cutoff = datetime.now(UTC) - timedelta(seconds=max(60, int(since_seconds)))
     q = (
@@ -228,19 +235,23 @@ def ingest_metric(
     """
     d = db.get(Deployment, deployment_id)
     if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, d.workspace_id)
     metric = payload.get("metric")
     value = payload.get("value")
     if not metric or value is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "metric + value required")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "metric_value_required", "metric + value required"
+        )
     ts = payload.get("ts")
     ts_bucket: datetime
     if ts:
         try:
             ts_bucket = datetime.fromisoformat(ts.replace("Z", "+00:00"))
         except Exception:  # noqa: BLE001
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"invalid ts {ts!r}") from None
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, "invalid_ts_ts", f"invalid ts {ts!r}", ts=ts
+            ) from None
     else:
         ts_bucket = datetime.now(UTC).replace(microsecond=0, second=0)
     p = MetricPoint(

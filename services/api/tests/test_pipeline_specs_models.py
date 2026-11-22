@@ -301,7 +301,7 @@ def _tuned(model_id: str, tuning: dict, **extra) -> dict:
         ("rf", {"method": "random", "folds": 1}, "folds"),
         ("rf", {"method": "random", "folds": 11}, "folds"),
         ("rf", {"method": "random", "extra": 1}, "unknown"),
-        ("rf", {"method": "grid"}, "combinations"),
+        ("rf", {"method": "grid", "strict_grid": True}, "combinations"),
     ],
 )
 def test_invalid_tuning_rejected(client, model_id, tuning, needle):

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import User, Workspace, WorkspaceMember, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(
     prefix="/workspaces/{workspace_id}/members",
@@ -108,7 +109,7 @@ def list_members(
 ) -> list[MemberRead]:
     """List members + roles. Any workspace member can read this."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
 
     rows = db.execute(
@@ -133,18 +134,22 @@ def invite_member(
     an email-invite flow that creates a pending-account row.
     """
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
 
     target = db.scalar(select(User).where(User.email == payload.email))
     if target is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "no_user_with_email_email_ask_them",
             f"no user with email {payload.email!r}; ask them to sign up first "
             "(email invites arrive in V2).",
+            email=payload.email,
         )
     if not target.is_active:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "target user is deactivated")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "target_user_is_deactivated", "target user is deactivated"
+        )
 
     existing = db.scalar(
         select(WorkspaceMember).where(
@@ -153,14 +158,21 @@ def invite_member(
         )
     )
     if existing is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "user is already a member of this workspace")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "user_is_already_a_member_of_this",
+            "user is already a member of this workspace",
+        )
 
     from pycaret_server.api.workspaces import VALID_ROLES
 
     if payload.role not in VALID_ROLES:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_role_role_valid_valid_roles",
             f"invalid role {payload.role!r}; valid: {sorted(VALID_ROLES)}",
+            role=payload.role,
+            valid_roles=sorted(VALID_ROLES),
         )
 
     from pycaret_server.billing.plans import check_member_invite
@@ -188,7 +200,7 @@ def change_role(
 ) -> MemberRead:
     """Change a member's role. Last-admin protection applies."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
 
     m = db.scalar(
@@ -198,21 +210,25 @@ def change_role(
         )
     )
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "member not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "member_not_found", "member not found")
 
     from pycaret_server.api.workspaces import ADMIN_ROLES, VALID_ROLES
 
     if payload.role not in VALID_ROLES:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_role_role_valid_valid_roles",
             f"invalid role {payload.role!r}; valid: {sorted(VALID_ROLES)}",
+            role=payload.role,
+            valid_roles=sorted(VALID_ROLES),
         )
 
     # Last-admin guard: refuse if this change drops the admin-class count to 0.
     is_demotion = m.role in ADMIN_ROLES and payload.role not in ADMIN_ROLES
     if is_demotion and _admin_count(db, workspace_id) <= 1:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "cannot_demote_the_last_admin_of_this",
             "cannot demote the last admin of this workspace",
         )
 
@@ -221,7 +237,9 @@ def change_role(
     db.refresh(m)
     target = db.get(User, user_id)
     if target is None:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "user disappeared")
+        raise ApiError(
+            status.HTTP_500_INTERNAL_SERVER_ERROR, "user_disappeared", "user disappeared"
+        )
     return _serialise(m, target)
 
 
@@ -234,7 +252,7 @@ def remove_member(
 ) -> None:
     """Remove a member. Last-admin protection applies."""
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, workspace_id)
 
     m = db.scalar(
@@ -244,13 +262,14 @@ def remove_member(
         )
     )
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "member not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "member_not_found", "member not found")
 
     from pycaret_server.api.workspaces import ADMIN_ROLES
 
     if m.role in ADMIN_ROLES and _admin_count(db, workspace_id) <= 1:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "cannot_remove_the_last_admin_of_this",
             "cannot remove the last admin of this workspace",
         )
 

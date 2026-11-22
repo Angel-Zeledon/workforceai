@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.crypto import encrypt as _encrypt_secret
 from pycaret_server.db import WebhookSubscription, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["webhooks"])
 
@@ -94,9 +95,12 @@ def _serialise(row: WebhookSubscription) -> WebhookRead:
 def _validate_events(events: list[str]) -> None:
     invalid = [e for e in events if e not in VALID_EVENT_TYPES]
     if invalid:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_event_types_invalid_valid_valid_event",
             f"unknown event types: {invalid}; valid: {sorted(VALID_EVENT_TYPES)}",
+            invalid=invalid,
+            valid_event_types=sorted(VALID_EVENT_TYPES),
         )
 
 
@@ -127,7 +131,11 @@ def create_webhook(
 ) -> WebhookRead:
     _require_admin(user, db, workspace_id)
     if not payload.event_types:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "event_types must be non-empty")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "event_types_must_be_non_empty",
+            "event_types must be non-empty",
+        )
     _validate_events(payload.event_types)
 
     row = WebhookSubscription(
@@ -153,7 +161,7 @@ def get_webhook(
 ) -> WebhookRead:
     row = db.get(WebhookSubscription, webhook_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "webhook not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "webhook_not_found", "webhook not found")
     _require_access(user, db, row.workspace_id)
     return _serialise(row)
 
@@ -167,7 +175,7 @@ def patch_webhook(
 ) -> WebhookRead:
     row = db.get(WebhookSubscription, webhook_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "webhook not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "webhook_not_found", "webhook not found")
     _require_admin(user, db, row.workspace_id)
 
     if payload.url is not None:
@@ -195,7 +203,7 @@ def delete_webhook(
 ) -> None:
     row = db.get(WebhookSubscription, webhook_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "webhook not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "webhook_not_found", "webhook not found")
     _require_admin(user, db, row.workspace_id)
     db.delete(row)
     db.commit()
@@ -210,7 +218,7 @@ def test_webhook(
     """Fire a synthetic ``run.succeeded`` event to this subscription only."""
     row = db.get(WebhookSubscription, webhook_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "webhook not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "webhook_not_found", "webhook not found")
     _require_admin(user, db, row.workspace_id)
 
     # Build a single-target event by limiting filters to this row's id.

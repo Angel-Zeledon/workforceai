@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,6 +30,7 @@ from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
 from pycaret_server.config import get_settings
 from pycaret_server.db import Workspace, get_db
+from pycaret_server.errors import ApiError
 
 _log = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ def _can_manage(user, db: Session, workspace_id: str) -> bool:
 def _workspace(db: Session, user, workspace_id: str) -> Workspace:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, ws.id)
     return ws
 
@@ -107,9 +108,17 @@ def _workspace(db: Session, user, workspace_id: str) -> Workspace:
 def _require_billing_manager(db: Session, user, workspace_id: str) -> Workspace:
     ws = _workspace(db, user, workspace_id)
     if not get_settings().billing_enabled:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "billing is not enabled on this server")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "billing_is_not_enabled_on_this_server",
+            "billing is not enabled on this server",
+        )
     if not _can_manage(user, db, ws.id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace owner or admin required")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "workspace_owner_or_admin_required",
+            "workspace owner or admin required",
+        )
     return ws
 
 
@@ -231,7 +240,7 @@ def _ensure_customer(db: Session, ws: Workspace) -> str:
         .execution_options(populate_existing=True)
     )
     if locked is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     if not locked.stripe_customer_id:
         locked.stripe_customer_id = customer_id
     stored = locked.stripe_customer_id
@@ -253,8 +262,9 @@ def start_checkout(
     """
     ws = _require_billing_manager(db, user, workspace_id)
     if ws.stripe_subscription_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "this_workspace_already_has_a_subscription_change",
             "this workspace already has a subscription; change it from Manage billing",
         )
     price_id = _price_id(payload.plan)
@@ -280,7 +290,11 @@ def open_portal(
     """Open the Stripe Customer Portal (invoices, payment method, cancel)."""
     ws = _require_billing_manager(db, user, workspace_id)
     if not ws.stripe_customer_id:
-        raise HTTPException(status.HTTP_409_CONFLICT, "this workspace has no billing account yet")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "this_workspace_has_no_billing_account_yet",
+            "this workspace has no billing account yet",
+        )
     url = gateway.create_portal_session(
         customer_id=ws.stripe_customer_id, return_url=_billing_page_url(ws.id)
     )
@@ -294,18 +308,24 @@ async def stripe_webhook(
 ) -> dict:
     """Receive a Stripe event. Unauthenticated: the signature is the auth."""
     if not get_settings().billing_enabled:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "billing is not enabled on this server")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "billing_is_not_enabled_on_this_server",
+            "billing is not enabled on this server",
+        )
     payload = await _read_capped_body(request, get_settings().billing_webhook_max_body_bytes)
     try:
         event = gateway.verify_event(payload, request.headers.get("stripe-signature"))
     except gateway.InvalidSignature as exc:
         _log.warning("billing: rejected webhook delivery (%s)", exc)
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid signature") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "invalid_signature", "invalid signature"
+        ) from exc
     try:
         # Sync DB work and the Stripe re-fetch stay off the event loop.
         applied = await run_in_threadpool(apply_event, db, event)
     except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(exc)) from exc
     except Exception as exc:
         # 500 makes Stripe retry; a permanent cause (missing subscription,
         # key without Subscriptions read access) would retry for days, so
@@ -319,7 +339,9 @@ async def stripe_webhook(
 
 async def _read_capped_body(request: Request, limit: int) -> bytes:
     """Read the body, refusing anything over ``limit`` bytes with 413."""
-    too_large = HTTPException(413, f"body exceeds {limit} bytes")
+    too_large = ApiError(
+        413, "body_exceeds_limit_bytes", f"body exceeds {limit} bytes", limit=limit
+    )
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
         raise too_large

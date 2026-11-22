@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -36,6 +36,7 @@ from pycaret_server.api.workspaces import ADMIN_ROLES
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing.plans import check_member_invite
 from pycaret_server.db import Project, ProjectMember, User, WorkspaceMember, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["project-members"])
 
@@ -123,7 +124,7 @@ def _one(db: Session, project: Project, user_id: str) -> ProjectMemberRead:
     for item in _members(db, project):
         if item.user_id == user_id:
             return item
-    raise HTTPException(status.HTTP_404_NOT_FOUND, "member not found")
+    raise ApiError(status.HTTP_404_NOT_FOUND, "member_not_found", "member not found")
 
 
 def _target_member(
@@ -136,18 +137,25 @@ def _target_member(
         )
     )
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not a member of this workspace")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "not_a_member_of_this_workspace",
+            "not a member of this workspace",
+        )
     target = db.get(User, user_id)
     if m.role in ADMIN_ROLES or (target is not None and target.is_superuser):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "workspace_admins_are_owners_of_every_project",
             "workspace admins are owners of every project; change their workspace role instead",
         )
     if role is not None and role != "viewer" and m.role in READ_ONLY_WORKSPACE_ROLES:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "a_workspace_role_is_read_only_and",
             f"a workspace {m.role} is read-only and can only be a project viewer; "
             "ask a workspace admin to change their workspace role first",
+            role=m.role,
         )
     return m
 
@@ -200,7 +208,11 @@ def grant_project_role(
     p = require_project_role(db, user, project_id, "owner")
     _target_member(db, p, payload.user_id, payload.role)
     if _explicit(db, p.id, payload.user_id) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "user already has a role on this project")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "user_already_has_a_role_on_this",
+            "user already has a role on this project",
+        )
     # Grants go to existing workspace members, so this only refuses while
     # the workspace is over its seat cap (e.g. after a downgrade).
     check_member_invite(db, p.workspace_id, adding=0)
@@ -210,8 +222,10 @@ def grant_project_role(
     except IntegrityError as exc:
         # A concurrent grant won the race on ``uq_project_member``.
         db.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "user already has a role on this project"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "user_already_has_a_role_on_this",
+            "user already has a role on this project",
         ) from exc
     return _one(db, p, payload.user_id)
 
@@ -228,7 +242,11 @@ def change_project_role(
     _target_member(db, p, user_id, payload.role)
     row = _explicit(db, p.id, user_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user has no role on this project")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "user_has_no_role_on_this_project",
+            "user has no role on this project",
+        )
     row.role = payload.role
     db.commit()
     return _one(db, p, user_id)
@@ -245,6 +263,10 @@ def remove_project_role(
     p = require_project_role(db, user, project_id, "owner")
     row = _explicit(db, p.id, user_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user has no role on this project")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND,
+            "user_has_no_role_on_this_project",
+            "user has no role on this project",
+        )
     db.delete(row)
     db.commit()

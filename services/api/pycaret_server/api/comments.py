@@ -21,7 +21,7 @@ import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
@@ -47,6 +47,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["comments"])
 
@@ -102,7 +103,11 @@ class CommentList(BaseModel):
 def _clean_body(body: str) -> str:
     text = body.strip()
     if not text:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "comment cannot be empty")
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "comment_cannot_be_empty",
+            "comment cannot be empty",
+        )
     return text
 
 
@@ -326,7 +331,7 @@ def create_run_comment(
 def _comment(db: Session, user: Any, comment_id: str) -> tuple[Comment, Project]:
     c = db.get(Comment, comment_id)
     if c is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "comment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "comment_not_found", "comment not found")
     p = require_project_role(db, user, c.project_id, "viewer", not_found="comment not found")
     return c, p
 
@@ -341,7 +346,11 @@ def edit_comment(
     """Only the author may edit, and only while they can still comment."""
     c, p = _comment(db, user, comment_id)
     if c.author_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the author can edit a comment")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "only_the_author_can_edit_a_comment",
+            "only the author can edit a comment",
+        )
     require_project_role(db, user, p, COMMENT_MIN_ROLE, not_found="comment not found")
     text = _clean_body(payload.body)
     c.body = text
@@ -361,8 +370,10 @@ def delete_comment(
     """The author, or a workspace admin (moderation), may delete."""
     c, p = _comment(db, user, comment_id)
     if c.author_id != user.id and not is_workspace_admin(db, user, p.workspace_id):
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "only the author or a workspace admin can delete a comment"
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "only_the_author_or_a_workspace_admin",
+            "only the author or a workspace admin can delete a comment",
         )
     db.delete(c)
     db.commit()

@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from pycaret_server.db import (
     Trial,
     get_db,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.retraining import (
     DEFAULT_TIMEOUT_HOURS,
     current_model_metrics,
@@ -75,7 +76,7 @@ class RetrainSettingsUpdate(BaseModel):
 def _deployment(db: Session, deployment_id: str) -> Deployment:
     dep = db.get(Deployment, deployment_id)
     if dep is None or dep.status == "external":
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return dep
 
 
@@ -205,16 +206,21 @@ def put_retrain_settings(
                 else "the deployed model reports no metrics; the engine's metrics are"
             )
         if known and spec["primary_metric"] not in known:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "unknown_primary_metric_spec_source_known",
                 f"unknown primary_metric {spec['primary_metric']!r}; {source} {sorted(known)}",
+                spec=spec["primary_metric"],
+                source=source,
+                known=sorted(known),
             )
     if (
         spec["pipeline_spec_id"]
         and resolve_pipeline_spec(db, dep, spec["pipeline_spec_id"]) is None
     ):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "pipeline_spec_id_is_not_a_live",
             "pipeline_spec_id is not a live pipeline in this workspace",
         )
 

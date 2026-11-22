@@ -38,7 +38,6 @@ from fastapi import (
     Depends,
     File,
     Form,
-    HTTPException,
     UploadFile,
     status,
 )
@@ -70,6 +69,7 @@ from pycaret_server.datasources.uploads import (
     upload_uri,
 )
 from pycaret_server.db import DataSource, Workspace, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["data-sources"])
 _log = logging.getLogger(__name__)
@@ -149,7 +149,7 @@ def list_data_sources(
 ) -> list[dict]:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     membership = _require_access(user, db, ws.id)
     rows = db.scalars(
         select(DataSource)
@@ -254,9 +254,11 @@ async def _stream_upload_to_disk(
                     break
                 total += len(chunk)
                 if total > max_bytes:
-                    raise HTTPException(
+                    raise ApiError(
                         status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        "upload_exceeds_value_mb_cap",
                         f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+                        value=max_bytes // (1024 * 1024),
                     )
                 hasher.update(chunk)
                 f.write(chunk)
@@ -276,7 +278,12 @@ def _check_name_available(db: Session, workspace_id: str, name: str) -> None:
         )
         is not None
     ):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"data source {name!r} already exists")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "data_source_name_already_exists",
+            f"data source {name!r} already exists",
+            name=name,
+        )
 
 
 # ------------------------------------------------------------------- upload CSV
@@ -303,7 +310,7 @@ async def upload_csv(
     """
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
@@ -320,9 +327,16 @@ async def upload_csv(
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
         except DecompressedTooLarge as exc:
-            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
+            raise ApiError(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
+            ) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"could not parse CSV: {exc}") from exc
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "could_not_parse_csv_exc",
+                f"could not parse CSV: {exc}",
+                exc=exc,
+            ) from exc
 
         uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
 
@@ -374,7 +388,7 @@ async def upload_excel(
     """
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
@@ -390,8 +404,9 @@ async def upload_excel(
         with received.open("rb") as fh:
             suffix = sniff_excel_suffix(fh.read(8))
         if suffix is None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "could_not_parse_excel_file_it_is",
                 "could not parse Excel file: it is not an .xlsx or .xls workbook",
             )
         target = received.rename(staging / f"{file_id}{suffix}")
@@ -400,10 +415,15 @@ async def upload_excel(
         try:
             sheet_names, columns = await run_in_threadpool(_excel_summary, target, sheet_name, cap)
         except DecompressedTooLarge as exc:
-            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
+            raise ApiError(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
+            ) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"could not parse Excel file: {exc}"
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "could_not_parse_excel_file_exc",
+                f"could not parse Excel file: {exc}",
+                exc=exc,
             ) from exc
 
         uri = _store_upload(upload_key(workspace_id, file_id, suffix), target)
@@ -450,7 +470,7 @@ async def upload_parquet(
     (``pyarrow``)."""
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
     _check_name_available(db, workspace_id, name)
     check_dataset_count(db, workspace_id)
@@ -467,10 +487,15 @@ async def upload_parquet(
         try:
             columns, rows_est = await run_in_threadpool(_parquet_summary, target, cap)
         except DecompressedTooLarge as exc:
-            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
+            raise ApiError(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
+            ) from exc
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, f"could not parse Parquet file: {exc}"
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "could_not_parse_parquet_file_exc",
+                f"could not parse Parquet file: {exc}",
+                exc=exc,
             ) from exc
 
         uri = _store_upload(upload_key(workspace_id, file_id, ".parquet"), target)
@@ -520,18 +545,20 @@ def register_connector(
     """
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, ws.id)
 
     name = payload.get("name")
     kind = payload.get("kind")
     if not name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     allowed = _registrable_kinds()
     if kind not in allowed:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "kind_must_be_one_of_allowed_use",
             f"kind must be one of {sorted(allowed)}; use /upload for file uploads",
+            allowed=sorted(allowed),
         )
     if (
         db.scalar(
@@ -541,7 +568,12 @@ def register_connector(
         )
         is not None
     ):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"data source {name!r} already exists")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "data_source_name_already_exists",
+            f"data source {name!r} already exists",
+            name=name,
+        )
     check_dataset_count(db, workspace_id)
 
     ds = DataSource(
@@ -574,7 +606,7 @@ def get_data_source(
 ) -> dict:
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     membership = _require_access(user, db, ds.workspace_id)
     return _serialise(ds, reveal_headers=_can_edit_config(user, membership))
 
@@ -629,7 +661,7 @@ def dataset_profile(
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     _require_profile_access(user, db, ds)
     sample_rows = max(1, min(sample_rows, 50))
     cfg = ds.config or {}
@@ -652,8 +684,9 @@ def dataset_profile(
     if ds.kind == "csv_upload":
         stamp = upload_stamp(cfg, workspace_id=ds.workspace_id, db=db)
         if stamp is None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_410_GONE,
+                "uploaded_file_no_longer_exists_in_storage",
                 "uploaded file no longer exists in storage",
             )
         with _PROFILE_CACHE_LOCK:
@@ -670,8 +703,9 @@ def dataset_profile(
         except Exception as exc:  # noqa: BLE001
             # The detail can carry paths or bucket names (DC-7): log it only.
             _log.warning("profile of data source %s could not read CSV: %s", data_source_id, exc)
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "could_not_read_the_uploaded_csv_check",
                 "could not read the uploaded CSV; check the file or upload it again",
             ) from exc
 
@@ -696,28 +730,33 @@ def dataset_profile(
     try:
         driver = get_driver(ds.kind)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "no_driver_registered_for_data_source_kind",
             f"no driver registered for data source kind {ds.kind!r}",
+            kind=ds.kind,
         ) from exc
     read_config, secret_value = resolve_datasource_read(db, ds)
     try:
         df = driver.read_full(config=read_config, secret_value=secret_value)
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
     except DatasourceDriverError as exc:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_502_BAD_GATEWAY,
+            "upstream_error",
             safe_driver_error(exc, f"read the {ds.kind} source"),
         ) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
             safe_driver_error(exc, "read the data source"),
         ) from exc
     if df is None or getattr(df, "empty", False):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "data_source_returned_no_rows_nothing_to",
             "data source returned no rows — nothing to profile",
         )
 
@@ -1055,7 +1094,7 @@ def delete_data_source(
 ) -> None:
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     require_workspace_writer(user, db, ds.workspace_id)
 
     # Clean up the uploaded object if any — every upload kind stashes its

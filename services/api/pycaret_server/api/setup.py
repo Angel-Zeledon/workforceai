@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,7 @@ from pycaret_server.db import (
     WorkspaceMember,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -74,9 +75,10 @@ def bootstrap(
     settings = get_settings()
 
     if db.query(User).first() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="instance already bootstrapped",
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "instance_already_bootstrapped",
+            "instance already bootstrapped",
         )
 
     user = User(
@@ -135,7 +137,8 @@ def me(
     # placeholder — proper wiring in /auth/me; kept here as a stub for the
     # first-run flow where there's no auth yet but we want an endpoint to
     # echo the just-bootstrapped admin. Wire once /auth router exists.
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="use /api/v1/auth/me with an access token",
+    raise ApiError(
+        status.HTTP_501_NOT_IMPLEMENTED,
+        "use_api_v1_auth_me_with_an",
+        "use /api/v1/auth/me with an access token",
     )

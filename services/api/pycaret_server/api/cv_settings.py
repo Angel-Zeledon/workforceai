@@ -21,8 +21,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException
 from pycaret.core.tasks import TaskType
+
+from pycaret_server.errors import ApiError
 
 VALIDATION_KEYS = ("fold", "fold_strategy", "fold_groups")
 GROUP_FOLD_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
@@ -36,8 +37,8 @@ _TS_GROUPS = (
 )
 
 
-def _unprocessable(detail: str) -> HTTPException:
-    return HTTPException(422, detail)
+def _unprocessable(code: str, detail: str, **params: object) -> ApiError:
+    return ApiError(422, code, detail, **params)
 
 
 def _task(task: str) -> TaskType | None:
@@ -76,43 +77,70 @@ def check_group_settings(
         return
     parsed = _task(task)
     if parsed == TaskType.TIME_SERIES:
-        raise _unprocessable(f"{where}: {_TS_GROUPS}")
+        raise _unprocessable(
+            "where_ts_groups", f"{where}: {_TS_GROUPS}", where=where, TS_GROUPS=_TS_GROUPS
+        )
     if parsed not in _STRATEGIES:
         raise _unprocessable(
-            f"{where}: group-aware cross-validation only applies to classification and regression"
+            "where_group_aware_cross_validation_only_applies",
+            f"{where}: group-aware cross-validation only applies to classification and regression",
+            where=where,
         )
     if strategy == "stratifiedgroupkfold" and parsed != TaskType.CLASSIFICATION:
         raise _unprocessable(
+            "where_fold_strategy_stratifiedgroupkfold_is_only",
             f"{where}: fold_strategy 'stratifiedgroupkfold' is only for classification; "
-            "use 'groupkfold'"
+            "use 'groupkfold'",
+            where=where,
         )
     if groups is None:
         raise _unprocessable(
+            "where_fold_strategy_strategy_needs_fold_groups",
             f"{where}: fold_strategy {strategy!r} needs fold_groups, the column that says "
-            "which group each row belongs to"
+            "which group each row belongs to",
+            where=where,
+            strategy=strategy,
         )
     if not isinstance(groups, str) or not groups.strip():
-        raise _unprocessable(f"{where}: fold_groups must be a column name")
+        raise _unprocessable(
+            "where_fold_groups_must_be_a_column",
+            f"{where}: fold_groups must be a column name",
+            where=where,
+        )
     if not is_group:
         choices = " or ".join(repr(s) for s in GROUP_FOLD_STRATEGIES if s in _STRATEGIES[parsed])
         raise _unprocessable(
+            "where_fold_groups_is_set_but_fold",
             f"{where}: fold_groups is set but fold_strategy {strategy!r} ignores groups; "
-            f"use {choices}"
+            f"use {choices}",
+            where=where,
+            strategy=strategy,
+            choices=choices,
         )
     if target is not None and groups == target:
         raise _unprocessable(
+            "where_fold_groups_groups_is_the_target",
             f"{where}: fold_groups {groups!r} is the target column; pick the column that "
-            "identifies each row's group"
+            "identifies each row's group",
+            where=where,
+            groups=groups,
         )
     if columns is not None and groups not in columns:
         raise _unprocessable(
-            f"{where}: fold_groups column {groups!r} does not exist in the dataset"
+            "where_fold_groups_column_groups_does_not",
+            f"{where}: fold_groups column {groups!r} does not exist in the dataset",
+            where=where,
+            groups=groups,
         )
     for step in steps or []:
         if step.get("enabled", True) and groups in (step.get("columns") or []):
             raise _unprocessable(
+                "where_column_groups_is_the_group_column",
                 f"{where}: column {groups!r} is the group column, so pipeline step "
-                f"{step.get('id')!r} can't use it (it is removed from the features)"
+                f"{step.get('id')!r} can't use it (it is removed from the features)",
+                where=where,
+                groups=groups,
+                get=step.get("id"),
             )
 
 
@@ -126,23 +154,42 @@ def validate_validation_block(task: str, block: Any) -> None:
     parsed = _task(task)
     if parsed == TaskType.TIME_SERIES:
         raise _unprocessable(
-            f"{where} does not apply to time series; set the folds under model_selection.forecast"
+            "where_does_not_apply_to_time_series",
+            f"{where} does not apply to time series; set the folds under model_selection.forecast",
+            where=where,
         )
     if parsed not in _STRATEGIES:
-        raise _unprocessable(f"{where} only applies to classification and regression tasks")
+        raise _unprocessable(
+            "where_only_applies_to_classification_and_regress",
+            f"{where} only applies to classification and regression tasks",
+            where=where,
+        )
     if not isinstance(block, dict):
-        raise _unprocessable(f"{where} must be an object")
+        raise _unprocessable("where_must_be_an_object", f"{where} must be an object", where=where)
     unknown = set(block) - set(VALIDATION_KEYS)
     if unknown:
-        raise _unprocessable(f"{where}: unknown keys {sorted(unknown)}")
+        raise _unprocessable(
+            "where_unknown_keys_unknown",
+            f"{where}: unknown keys {sorted(unknown)}",
+            where=where,
+            unknown=sorted(unknown),
+        )
     if "fold" in block and not _int_in(block["fold"], MIN_CV_FOLDS, MAX_CV_FOLDS):
         raise _unprocessable(
-            f"{where}: fold must be an integer from {MIN_CV_FOLDS} to {MAX_CV_FOLDS}"
+            "where_fold_must_be_an_integer_from",
+            f"{where}: fold must be an integer from {MIN_CV_FOLDS} to {MAX_CV_FOLDS}",
+            where=where,
+            min_cv_folds=MIN_CV_FOLDS,
+            max_cv_folds=MAX_CV_FOLDS,
         )
     strategy = block.get("fold_strategy")
     if strategy is not None and strategy not in _STRATEGIES[parsed]:
         raise _unprocessable(
-            f"{where}: fold_strategy must be one of {list(_STRATEGIES[parsed])} for {task}"
+            "where_fold_strategy_must_be_one_of",
+            f"{where}: fold_strategy must be one of {list(_STRATEGIES[parsed])} for {task}",
+            where=where,
+            value=list(_STRATEGIES[parsed]),
+            task=task,
         )
     check_group_settings(task, block, where=where)
 

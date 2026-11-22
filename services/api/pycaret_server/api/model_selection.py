@@ -11,17 +11,18 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from fastapi import HTTPException
 from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.api.catalogue import model_card, tuning_space
 from pycaret.core.tasks import TaskType
 
 from pycaret_server.api.cv_settings import validate_validation_block
+from pycaret_server.errors import ApiError
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
     DEFAULT_TUNING_TIMEOUT_S,
     DEFAULT_TUNING_TRIALS,
+    GRID_FALLBACK_ITER,
     MAX_GRID_COMBINATIONS,
     MAX_TUNING_FOLDS,
     MAX_TUNING_ITER,
@@ -31,7 +32,7 @@ from pycaret_server.tuning_limits import (
     MIN_TUNING_ITER,
     MIN_TUNING_TIMEOUT_S,
     MIN_TUNING_TRIALS,
-    OPTUNA_MISSING,
+    grid_combinations,
     optuna_available,
 )
 
@@ -53,12 +54,12 @@ MIN_FH, MAX_FH = 1, 500
 MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS = 2, 10
 FOLD_STRATEGIES = ("expanding", "sliding")
 _TUNING_METHODS = ("none", "random", "grid", "optuna")
-_TUNING_KEYS = {"method", "n_iter", "folds", "n_trials", "timeout"}
+_TUNING_KEYS = {"method", "n_iter", "folds", "n_trials", "timeout", "strict_grid", "fallback"}
 _TUNING_TASKS = (TaskType.CLASSIFICATION, TaskType.REGRESSION)
 
 
-def _unprocessable(detail: str) -> HTTPException:
-    return HTTPException(422, detail)
+def _unprocessable(code: str, detail: str, **params: object) -> ApiError:
+    return ApiError(422, code, detail, **params)
 
 
 def _is_number(value: Any) -> bool:
@@ -82,19 +83,43 @@ def _check_value(model_id: str, card: ParameterCard, value: Any) -> None:
     # kind disagrees with it (e.g. max_features="sqrt" typed as float).
     if _same_value(value, card.default) and type(value) is type(card.default):
         return
-    where = f"model {model_id!r} parameter {card.name!r}"
     kind = card.kind
     if kind == ParameterKind.ENUM:
         if not any(_same_value(value, c) for c in card.choices or []):
-            raise _unprocessable(f"{where}: {value!r} is not one of {list(card.choices or [])}")
+            raise _unprocessable(
+                "param_value_not_allowed",
+                f"model {model_id!r} parameter {card.name!r}: {value!r} is not one of {list(card.choices or [])}",
+                model_id=model_id,
+                param=card.name,
+                value=value,
+                value2=list(card.choices or []),
+            )
     elif kind == ParameterKind.INT:
         if not isinstance(value, int) or isinstance(value, bool):
-            raise _unprocessable(f"{where}: expected an integer, got {value!r}")
+            raise _unprocessable(
+                "param_expected_integer",
+                f"model {model_id!r} parameter {card.name!r}: expected an integer, got {value!r}",
+                model_id=model_id,
+                param=card.name,
+                value=value,
+            )
     elif kind == ParameterKind.FLOAT:
         if not _is_number(value) or (isinstance(value, float) and not math.isfinite(value)):
-            raise _unprocessable(f"{where}: expected a number, got {value!r}")
+            raise _unprocessable(
+                "param_expected_number",
+                f"model {model_id!r} parameter {card.name!r}: expected a number, got {value!r}",
+                model_id=model_id,
+                param=card.name,
+                value=value,
+            )
     elif kind == ParameterKind.BOOL and not isinstance(value, bool):
-        raise _unprocessable(f"{where}: expected a boolean, got {value!r}")
+        raise _unprocessable(
+            "param_expected_boolean",
+            f"model {model_id!r} parameter {card.name!r}: expected a boolean, got {value!r}",
+            model_id=model_id,
+            param=card.name,
+            value=value,
+        )
 
 
 def _int_in(value: Any, low: int, high: int) -> bool:
@@ -119,6 +144,8 @@ def normalise_tuning(tuning: Any) -> dict[str, Any]:
         out["folds"] = t.get("folds", DEFAULT_TUNING_FOLDS)
     if method == "random":
         out["n_iter"] = t.get("n_iter", DEFAULT_TUNING_ITER)
+        if isinstance(t.get("fallback"), dict):
+            out["fallback"] = t["fallback"]
     if method == "optuna":
         out["n_trials"] = t.get("n_trials", DEFAULT_TUNING_TRIALS)
         out["timeout"] = t.get("timeout", DEFAULT_TUNING_TIMEOUT_S)
@@ -127,84 +154,179 @@ def normalise_tuning(tuning: Any) -> dict[str, Any]:
 
 def _validate_tuning(task_type: TaskType, model_id: str, tuning: Any, fixed: set[str]) -> None:
     """Raise 422 for a malformed or unsatisfiable per-model ``tuning`` block."""
-    where = f"model {model_id!r} tuning"
     if not isinstance(tuning, dict):
-        raise _unprocessable(f"{where} must be an object")
+        raise _unprocessable(
+            "tuning_must_be_object",
+            f"model {model_id!r} tuning must be an object",
+            model_id=model_id,
+        )
     method = tuning.get("method", "none")
     if method not in _TUNING_METHODS:
-        raise _unprocessable(f"{where}: method must be one of {list(_TUNING_METHODS)}")
+        raise _unprocessable(
+            "tuning_method_invalid",
+            f"model {model_id!r} tuning: method must be one of {list(_TUNING_METHODS)}",
+            model_id=model_id,
+            tuning_methods=list(_TUNING_METHODS),
+        )
     unknown = set(tuning) - _TUNING_KEYS
     if unknown:
-        raise _unprocessable(f"{where}: unknown keys {sorted(unknown)}")
+        raise _unprocessable(
+            "tuning_unknown_keys",
+            f"model {model_id!r} tuning: unknown keys {sorted(unknown)}",
+            model_id=model_id,
+            unknown=sorted(unknown),
+        )
     if "n_iter" in tuning and not _int_in(tuning["n_iter"], MIN_TUNING_ITER, MAX_TUNING_ITER):
         raise _unprocessable(
-            f"{where}: n_iter must be an integer from {MIN_TUNING_ITER} to {MAX_TUNING_ITER}"
+            "tuning_n_iter_range",
+            f"model {model_id!r} tuning: n_iter must be an integer from {MIN_TUNING_ITER} to {MAX_TUNING_ITER}",
+            model_id=model_id,
+            min_tuning_iter=MIN_TUNING_ITER,
+            max_tuning_iter=MAX_TUNING_ITER,
         )
     if "folds" in tuning and not _int_in(tuning["folds"], MIN_TUNING_FOLDS, MAX_TUNING_FOLDS):
         raise _unprocessable(
-            f"{where}: folds must be an integer from {MIN_TUNING_FOLDS} to {MAX_TUNING_FOLDS}"
+            "tuning_folds_range",
+            f"model {model_id!r} tuning: folds must be an integer from {MIN_TUNING_FOLDS} to {MAX_TUNING_FOLDS}",
+            model_id=model_id,
+            min_tuning_folds=MIN_TUNING_FOLDS,
+            max_tuning_folds=MAX_TUNING_FOLDS,
         )
     if "n_trials" in tuning and not _int_in(
         tuning["n_trials"], MIN_TUNING_TRIALS, MAX_TUNING_TRIALS
     ):
         raise _unprocessable(
-            f"{where}: n_trials must be an integer from {MIN_TUNING_TRIALS} to {MAX_TUNING_TRIALS}"
+            "tuning_n_trials_range",
+            f"model {model_id!r} tuning: n_trials must be an integer from {MIN_TUNING_TRIALS} to {MAX_TUNING_TRIALS}",
+            model_id=model_id,
+            min_tuning_trials=MIN_TUNING_TRIALS,
+            max_tuning_trials=MAX_TUNING_TRIALS,
         )
     if "timeout" in tuning and not _int_in(
         tuning["timeout"], MIN_TUNING_TIMEOUT_S, MAX_TUNING_TIMEOUT_S
     ):
         raise _unprocessable(
-            f"{where}: timeout must be a whole number of seconds from "
-            f"{MIN_TUNING_TIMEOUT_S} to {MAX_TUNING_TIMEOUT_S}"
+            "tuning_timeout_range",
+            f"model {model_id!r} tuning: timeout must be a whole number of seconds from "
+            f"{MIN_TUNING_TIMEOUT_S} to {MAX_TUNING_TIMEOUT_S}",
+            model_id=model_id,
+            min_tuning_timeout_s=MIN_TUNING_TIMEOUT_S,
+            max_tuning_timeout_s=MAX_TUNING_TIMEOUT_S,
         )
     if method == "none":
         return
     if method == "optuna" and not optuna_available():
-        raise _unprocessable(f"{where}: {OPTUNA_MISSING}")
+        raise _unprocessable(
+            "tuning_optuna_missing",
+            # Same wording as OPTUNA_MISSING (the worker's message), spelled out
+            # so the error-code scan can read the template.
+            f"model {model_id!r} tuning: Bayesian search needs optuna, which is not installed on "
+            "this server (install pycaret-server[tuning])",
+            model_id=model_id,
+        )
     if task_type not in _TUNING_TASKS:
-        raise _unprocessable(f"{where}: tuning is only available for classification and regression")
+        raise _unprocessable(
+            "tuning_task_unsupported",
+            f"model {model_id!r} tuning: tuning is only available for classification and regression",
+            model_id=model_id,
+        )
     space = tuning_space(task_type, model_id, fixed)
     if space is None or not space["params"]:
+        if fixed:
+            raise _unprocessable(
+                "tuning_no_search_space_after_manual",
+                f"model {model_id!r} tuning: {model_id!r} has no search space "
+                "left after your manual parameters",
+                model_id=model_id,
+            )
         raise _unprocessable(
-            f"{where}: {model_id!r} has no search space"
-            + (" left after your manual parameters" if fixed else "")
+            "tuning_no_search_space",
+            f"model {model_id!r} tuning: {model_id!r} has no search space",
+            model_id=model_id,
         )
     if method == "grid":
         grid = space["grid_sizes"]
-        size = 1
-        for n in grid.values():
-            size *= max(n, 1)
-        if not grid:
-            raise _unprocessable(
-                f"{where}: grid search has no discrete grid for {model_id!r}; use random search"
-            )
-        if size > MAX_GRID_COMBINATIONS:
-            raise _unprocessable(
-                f"{where}: grid search would try {size} combinations "
-                f"(limit {MAX_GRID_COMBINATIONS}); use random search or fix more parameters manually"
-            )
+        size = grid_combinations(grid)
+        if not grid or size > MAX_GRID_COMBINATIONS:
+            if tuning.get("strict_grid") is True:
+                # The user insisted on an exhaustive grid: refuse it, as before.
+                if not grid:
+                    raise _unprocessable(
+                        "tuning_grid_not_discrete",
+                        f"model {model_id!r} tuning: grid search has no discrete grid for {model_id!r}; "
+                        "use random search",
+                        model_id=model_id,
+                    )
+                raise _unprocessable(
+                    "tuning_grid_too_large",
+                    f"model {model_id!r} tuning: grid search would try {size} combinations "
+                    f"(limit {MAX_GRID_COMBINATIONS}); use random search or fix more "
+                    "parameters manually",
+                    model_id=model_id,
+                    combinations=size,
+                    limit=MAX_GRID_COMBINATIONS,
+                )
+            # Not insisted on: run a random search of the same budget instead
+            # of failing. The rewrite is stored with the spec and the trial
+            # notes it (``_tuning_fallback``); ``fallback`` says why.
+            for key in ("n_trials", "timeout", "strict_grid"):
+                tuning.pop(key, None)
+            tuning["method"] = "random"
+            tuning["n_iter"] = GRID_FALLBACK_ITER
+            tuning["fallback"] = {
+                "from": "grid",
+                "reason": "grid_too_large" if grid else "grid_not_discrete",
+                "combinations": size if grid else None,
+                "limit": MAX_GRID_COMBINATIONS,
+                "n_iter": GRID_FALLBACK_ITER,
+            }
 
 
 def _validate_forecast(task: str, forecast: Any) -> None:
     """Raise 422 for a malformed ``forecast`` block, or one on a non-forecasting task."""
     if task != TaskType.TIME_SERIES.value:
-        raise _unprocessable("model_selection.forecast only applies to time_series tasks")
+        raise _unprocessable(
+            "model_selection_forecast_only_applies_to_time",
+            "model_selection.forecast only applies to time_series tasks",
+        )
     if not isinstance(forecast, dict):
-        raise _unprocessable("model_selection.forecast must be an object")
+        raise _unprocessable(
+            "model_selection_forecast_must_be_an_object",
+            "model_selection.forecast must be an object",
+        )
     unknown = set(forecast) - set(FORECAST_KEYS)
     if unknown:
-        raise _unprocessable(f"model_selection.forecast: unknown keys {sorted(unknown)}")
+        raise _unprocessable(
+            "model_selection_forecast_unknown_keys_unknown",
+            f"model_selection.forecast: unknown keys {sorted(unknown)}",
+            unknown=sorted(unknown),
+        )
     if "fh" in forecast and not _int_in(forecast["fh"], MIN_FH, MAX_FH):
-        raise _unprocessable(f"forecast horizon (fh) must be an integer from {MIN_FH} to {MAX_FH}")
+        raise _unprocessable(
+            "forecast_horizon_fh_must_be_an_integer",
+            f"forecast horizon (fh) must be an integer from {MIN_FH} to {MAX_FH}",
+            min_fh=MIN_FH,
+            max_fh=MAX_FH,
+        )
     if "fold" in forecast and not _int_in(forecast["fold"], MIN_FORECAST_FOLDS, MAX_FORECAST_FOLDS):
         raise _unprocessable(
-            f"fold must be an integer from {MIN_FORECAST_FOLDS} to {MAX_FORECAST_FOLDS}"
+            "fold_must_be_an_integer_from_min",
+            f"fold must be an integer from {MIN_FORECAST_FOLDS} to {MAX_FORECAST_FOLDS}",
+            min_forecast_folds=MIN_FORECAST_FOLDS,
+            max_forecast_folds=MAX_FORECAST_FOLDS,
         )
     if "fold_strategy" in forecast and forecast["fold_strategy"] not in FOLD_STRATEGIES:
-        raise _unprocessable(f"fold_strategy must be one of {list(FOLD_STRATEGIES)}")
+        raise _unprocessable(
+            "fold_strategy_must_be_one_of_fold",
+            f"fold_strategy must be one of {list(FOLD_STRATEGIES)}",
+            fold_strategies=list(FOLD_STRATEGIES),
+        )
     date_column = forecast.get("date_column")
     if date_column is not None and (not isinstance(date_column, str) or not date_column.strip()):
-        raise _unprocessable("date_column must be a column name (or omitted to detect it)")
+        raise _unprocessable(
+            "date_column_must_be_a_column_name",
+            "date_column must be a column name (or omitted to detect it)",
+        )
 
 
 def forecast_setup_params(task: str, selection: dict[str, Any] | None) -> dict[str, Any]:
@@ -249,7 +371,9 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
     if not models:
         return
     if not isinstance(models, list):
-        raise _unprocessable("model_selection.models must be a list")
+        raise _unprocessable(
+            "model_selection_models_must_be_a_list", "model_selection.models must be a list"
+        )
     try:
         task_type = TaskType(task)
     except ValueError:
@@ -257,30 +381,61 @@ def validate_model_selection(task: str, selection: dict[str, Any] | None) -> Non
     seen: set[str] = set()
     for i, entry in enumerate(models):
         if not isinstance(entry, dict):
-            raise _unprocessable(f"model_selection.models[{i}] must be an object")
+            raise _unprocessable(
+                "model_selection_models_i_must_be_an",
+                f"model_selection.models[{i}] must be an object",
+                i=i,
+            )
         model_id = entry.get("id")
         if not isinstance(model_id, str) or not model_id:
-            raise _unprocessable(f"model_selection.models[{i}].id must be a non-empty string")
+            raise _unprocessable(
+                "model_selection_models_i_id_must_be",
+                f"model_selection.models[{i}].id must be a non-empty string",
+                i=i,
+            )
         if model_id in seen:
-            raise _unprocessable(f"model {model_id!r} is listed more than once")
+            raise _unprocessable(
+                "model_model_id_is_listed_more_than",
+                f"model {model_id!r} is listed more than once",
+                model_id=model_id,
+            )
         seen.add(model_id)
         mode = entry.get("mode", "auto")
         if mode not in _MODES:
-            raise _unprocessable(f"model {model_id!r}: mode must be one of {list(_MODES)}")
+            raise _unprocessable(
+                "model_model_id_mode_must_be_one",
+                f"model {model_id!r}: mode must be one of {list(_MODES)}",
+                model_id=model_id,
+                modes=list(_MODES),
+            )
         params = entry.get("params", {})
         if params is None:
             params = {}
         if not isinstance(params, dict):
-            raise _unprocessable(f"model {model_id!r}: params must be an object")
+            raise _unprocessable(
+                "model_model_id_params_must_be_an",
+                f"model {model_id!r}: params must be an object",
+                model_id=model_id,
+            )
         card = model_card(task_type, model_id)
         if card is None:
-            raise _unprocessable(f"unknown model {model_id!r} for task {task!r}")
+            raise _unprocessable(
+                "unknown_model_model_id_for_task_task",
+                f"unknown model {model_id!r} for task {task!r}",
+                model_id=model_id,
+                task=task,
+            )
         if mode == "manual":
             by_name = {p.name: p for p in card.hyperparameters}
             for name, value in params.items():
                 param = by_name.get(name)
                 if param is None:
-                    raise _unprocessable(f"model {model_id!r} has no parameter {name!r}")
+                    raise _unprocessable(
+                        "model_model_id_has_no_parameter_name",
+                        f"model {model_id!r} has no parameter {name!r}",
+                        model_id=model_id,
+                        name=name,
+                    )
                 _check_value(model_id, param, value)
         if entry.get("tuning") is not None:
             fixed = set(params) if mode == "manual" else set()

@@ -1272,6 +1272,8 @@ def execute_trial_job(job_id: str) -> None:
                         "fixed_params": tune_kwargs["fixed_params"],
                         "best_params": _jsonable_dict(tune_result.best_params),
                     }
+                    if isinstance(tuning.get("fallback"), dict):
+                        tuned_info["fallback"] = tuning["fallback"]
                     if tuning["method"] == "optuna":
                         search = tune_result.search
                         tuned_info["n_iter"] = None
@@ -1302,6 +1304,13 @@ def execute_trial_job(job_id: str) -> None:
             trial_params = dict(artifact["params"] or {})
             if tuning_skipped is not None:
                 trial_params["_tuning_skipped"] = tuning_skipped
+            if isinstance(tuning.get("fallback"), dict):
+                # The submitted grid was too big, so a random search ran; the
+                # web renders this as a localised note from code + params.
+                trial_params["_tuning_fallback"] = {
+                    "code": "tuning_grid_fallback_random",
+                    "params": tuning["fallback"],
+                }
             if tuned_info is not None:
                 trial_params["_tuning"] = tuned_info
                 # Same keys the follow-on tune action writes, so the existing

@@ -40,6 +40,7 @@ from pycaret_server.db import (
     WorkspaceMember,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["governance"])
 
@@ -65,17 +66,31 @@ def requested_approvals(raw: Any) -> int:
     if raw is None or raw == "":
         return 1
     if isinstance(raw, bool):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "required_approvals_must_be_an_integer",
+            "required_approvals must be an integer",
+        )
     try:
         value = int(raw)
     except (TypeError, ValueError) as exc:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer"
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "required_approvals_must_be_an_integer",
+            "required_approvals must be an integer",
         ) from exc
     if value != raw and not (isinstance(raw, str) and raw.strip().isdigit()):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be an integer")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "required_approvals_must_be_an_integer",
+            "required_approvals must be an integer",
+        )
     if value < 1:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "required_approvals must be at least 1")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "required_approvals_must_be_at_least_1",
+            "required_approvals must be at least 1",
+        )
     return value
 
 
@@ -128,7 +143,9 @@ def promotion_target(db: Session, workspace_id: str, version_id: str | None):
     v = db.get(RegisteredModelVersion, version_id) if version_id else None
     m = db.get(RegisteredModel, v.registered_model_id) if v is not None else None
     if v is None or m is None or m.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "target version not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "target_version_not_found", "target version not found"
+        )
     return v, m
 
 
@@ -183,8 +200,9 @@ def open_approval(
     target_kind = payload.get("target_kind")
     action = payload.get("action")
     if not target_kind or not action:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "target_kind_action_required",
             "target_kind + action required",
         )
     required = requested_approvals(payload.get("required_approvals"))
@@ -211,7 +229,7 @@ def open_approval(
 def _approval_access(approval_id: str, user, db: Session) -> ApprovalWorkflow:
     w = db.get(ApprovalWorkflow, approval_id)
     if w is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "approval not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "approval_not_found", "approval not found")
     # Signing, rejecting and executing are writes: read-only roles only list.
     require_workspace_writer(user, db, w.workspace_id)
     return w
@@ -234,25 +252,31 @@ def approve(
     """
     w = _approval_access(approval_id, user, db)
     if w.status not in ("pending",):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "approval_is_status_can_t_approve",
             f"approval is {w.status!r}, can't approve",
+            status_=w.status,
         )
     is_promotion = (w.target_kind, w.action) == PROMOTE_ACTION
     if is_promotion:
         if not is_workspace_admin(db, user, w.workspace_id):
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_403_FORBIDDEN,
+                "only_a_workspace_admin_can_approve_a",
                 "only a workspace admin can approve a promotion to production",
             )
         if user.id == w.requested_by and not _sole_admin(db, user, w.workspace_id):
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_403_FORBIDDEN,
+                "you_cannot_approve_your_own_promotion_request",
                 "you cannot approve your own promotion request",
             )
     existing = list(w.approvals or [])
     if any((a or {}).get("user_id") == user.id for a in existing):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "user has already approved")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "user_has_already_approved", "user has already approved"
+        )
     existing.append(
         {
             "user_id": user.id,
@@ -280,9 +304,11 @@ def reject(
 ) -> dict:
     w = _approval_access(approval_id, user, db)
     if w.status not in ("pending", "approved"):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "approval_is_status_can_t_reject",
             f"approval is {w.status!r}, can't reject",
+            status_=w.status,
         )
     w.status = "rejected"
     existing = list(w.approvals or [])
@@ -314,15 +340,18 @@ def execute(
     """
     w = _approval_access(approval_id, user, db)
     if w.status != "approved":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "approval_is_status_must_be_approved_first",
             f"approval is {w.status!r}, must be ``approved`` first",
+            status_=w.status,
         )
     if (w.target_kind, w.action) == PROMOTE_ACTION and not promotion_is_approved(db, w):
         # Rows approved under the old rules (auto-signed requester) or whose
         # signer has since lost the admin role do not pass.
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "this_promotion_needs_an_approval_from_a",
             "this promotion needs an approval from a workspace admin other than the requester",
         )
     try:
@@ -330,9 +359,12 @@ def execute(
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "action_failed_name_exc",
             f"action failed: {type(exc).__name__}: {exc}",
+            name__=type(exc).__name__,
+            exc=exc,
         ) from exc
     w.status = "executed"
     db.commit()
@@ -366,7 +398,10 @@ def _dispatch_action(db: Session, w: ApprovalWorkflow, executor_user_id: str) ->
         v.promoted_at = datetime.now(UTC)
         m.current_version_id = v.id
         return
-    raise HTTPException(
+    raise ApiError(
         status.HTTP_400_BAD_REQUEST,
+        "no_handler_for_target_kind_target_kind",
         f"no handler for (target_kind={w.target_kind!r}, action={w.action!r})",
+        target_kind=w.target_kind,
+        action=w.action,
     )

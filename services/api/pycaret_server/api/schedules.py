@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Deployment, Experiment, Project, ScheduledJob, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.scheduler import schedule_job, unschedule_job
 
 router = APIRouter(tags=["schedules"])
@@ -109,48 +110,64 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
     if kind == "drift_monitor":
         d = db.get(Deployment, target_id)
         if d is None or d.workspace_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "deployment_target_id_not_in_workspace_workspace",
                 f"deployment {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
     elif kind == "retrain":
         e = db.get(Experiment, target_id)
         if e is None:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "experiment_target_id_not_found",
                 f"experiment {target_id!r} not found",
+                target_id=target_id,
             )
         proj = db.get(Project, e.project_id)
         if proj is None or proj.workspace_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "experiment_target_id_not_in_workspace_workspace",
                 f"experiment {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
     elif kind == "drift_check":
         # ``target_id`` is the workspace id itself — drift_check
         # evaluates every rule in the workspace.
         if target_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "drift_check_target_id_must_equal_workspace",
                 "drift_check target_id must equal workspace_id",
             )
     elif kind == "batch_predict":
         d = db.get(Deployment, target_id)
         if d is None or d.workspace_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "deployment_target_id_not_in_workspace_workspace",
                 f"deployment {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
     elif kind == "deployment_retrain":
         d = db.get(Deployment, target_id)
         if d is None or d.workspace_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "deployment_target_id_not_in_workspace_workspace",
                 f"deployment {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
         if d.status == "external":
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "external_deployments_cannot_be_retrained_and_pro",
                 "external deployments cannot be retrained and promoted from Studio",
             )
     elif kind == "dataset_refresh":
@@ -158,26 +175,47 @@ def _validate_target(db: Session, kind: str, target_id: str, workspace_id: str) 
 
         ds = db.get(DataSource, target_id)
         if ds is None or ds.workspace_id != workspace_id:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "data_source_target_id_not_in_workspace",
                 f"data source {target_id!r} not in workspace {workspace_id!r}",
+                target_id=target_id,
+                workspace_id=workspace_id,
             )
     else:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_kind_kind_must_be_one_of",
             f"unknown kind {kind!r}; must be one of {sorted(_VALID_KINDS)}",
+            kind=kind,
+            valid_kinds=sorted(_VALID_KINDS),
         )
 
 
 def _positive_number(value: Any, field: str) -> float:
     if isinstance(value, bool):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "field_must_be_a_number",
+            f"{field} must be a number",
+            field=field,
+        )
     try:
         n = float(value)
     except (TypeError, ValueError) as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be a number") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "field_must_be_a_number",
+            f"{field} must be a number",
+            field=field,
+        ) from exc
     if not n > 0 or n == float("inf"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field} must be greater than 0")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "field_must_be_greater_than_0",
+            f"{field} must be greater than 0",
+            field=field,
+        )
     return n
 
 
@@ -191,8 +229,10 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
         overrides = spec.get("feature_thresholds")
         if overrides is not None:
             if not isinstance(overrides, dict):
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "spec.feature_thresholds must be an object"
+                raise ApiError(
+                    status.HTTP_400_BAD_REQUEST,
+                    "spec_feature_thresholds_must_be_an_object",
+                    "spec.feature_thresholds must be an object",
                 )
             for name, value in overrides.items():
                 _positive_number(value, f"spec.feature_thresholds.{name}")
@@ -200,31 +240,40 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
             if key in spec:
                 value = spec[key]
                 if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                    raise HTTPException(
-                        status.HTTP_400_BAD_REQUEST, f"spec.{key} must be an integer >= 1"
+                    raise ApiError(
+                        status.HTTP_400_BAD_REQUEST,
+                        "spec_key_must_be_an_integer_1",
+                        f"spec.{key} must be an integer >= 1",
+                        key=key,
                     )
         _check_window_sizes(spec)
         if "resolve_ratio" in spec:
             ratio = _positive_number(spec["resolve_ratio"], "spec.resolve_ratio")
             if ratio > 1:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "spec.resolve_ratio must be in (0, 1]"
+                raise ApiError(
+                    status.HTTP_400_BAD_REQUEST,
+                    "spec_resolve_ratio_must_be_in_0",
+                    "spec.resolve_ratio must be in (0, 1]",
                 )
     elif kind == "deployment_retrain":
         if "margin" in spec:
             margin = spec["margin"]
             if isinstance(margin, bool) or not isinstance(margin, (int, float)) or margin < 0:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "spec.margin must be a number >= 0"
+                raise ApiError(
+                    status.HTTP_400_BAD_REQUEST,
+                    "spec_margin_must_be_a_number_0",
+                    "spec.margin must be a number >= 0",
                 )
         if spec.get("margin_type", "absolute") not in ("absolute", "relative"):
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "spec_margin_type_must_be_absolute_or",
                 "spec.margin_type must be 'absolute' or 'relative'",
             )
         if spec.get("margin_type") == "relative" and float(spec.get("margin") or 0) > 1:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "a_relative_spec_margin_is_a_fraction",
                 "a relative spec.margin is a fraction of the current value (0.05 = 5%); "
                 "it must be <= 1",
             )
@@ -232,7 +281,12 @@ def validate_spec(kind: str, spec: dict[str, Any] | None) -> None:
             _positive_number(spec["timeout_hours"], "spec.timeout_hours")
         for key in ("primary_metric", "pipeline_spec_id"):
             if spec.get(key) is not None and not isinstance(spec[key], str):
-                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"spec.{key} must be a string")
+                raise ApiError(
+                    status.HTTP_400_BAD_REQUEST,
+                    "spec_key_must_be_a_string",
+                    f"spec.{key} must be a string",
+                    key=key,
+                )
 
 
 def _check_window_sizes(spec: dict[str, Any]) -> None:
@@ -246,40 +300,53 @@ def _check_window_sizes(spec: dict[str, Any]) -> None:
     cfg = drift_config(spec)
     for key, size in (("reference_rows", cfg.reference_rows), ("window_rows", cfg.window_rows)):
         if cfg.min_samples > size:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "spec_min_samples_min_samples_cannot_exceed",
                 f"spec.min_samples ({cfg.min_samples}) cannot exceed spec.{key} ({size}): "
                 f"a window of {size} one-row predictions holds at most {size} values per "
                 f"feature, so no feature would ever be scored. Raise {key} or lower "
                 "min_samples.",
+                min_samples=cfg.min_samples,
+                key=key,
+                size=size,
+                size2=size,
+                size3=size,
+                key2=key,
             )
 
 
 def _validate_schedule(schedule: dict[str, Any]) -> None:
     if not isinstance(schedule, dict):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "schedule must be an object")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "schedule_must_be_an_object", "schedule must be an object"
+        )
     if "interval_seconds" in schedule:
         try:
             n = int(schedule["interval_seconds"])
         except (TypeError, ValueError) as exc:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "schedule_interval_seconds_must_be_an_integer",
                 "schedule.interval_seconds must be an integer",
             ) from exc
         if n < 30:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "schedule_interval_seconds_must_be_30",
                 "schedule.interval_seconds must be >= 30",
             )
     elif "cron" in schedule:
         if not isinstance(schedule["cron"], str) or not schedule["cron"].strip():
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "schedule_cron_must_be_a_non_empty",
                 "schedule.cron must be a non-empty crontab string",
             )
     else:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "schedule_must_contain_interval_seconds_or_cron",
             "schedule must contain interval_seconds or cron",
         )
 
@@ -311,9 +378,12 @@ def create_schedule(
 ) -> ScheduleRead:
     _require_admin(user, db, workspace_id)
     if payload.kind not in _VALID_KINDS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_kind_kind_must_be_one_of",
             f"unknown kind {payload.kind!r}; must be one of {sorted(_VALID_KINDS)}",
+            kind=payload.kind,
+            valid_kinds=sorted(_VALID_KINDS),
         )
     _validate_target(db, payload.kind, payload.target_id, workspace_id)
     _validate_schedule(payload.schedule)
@@ -328,9 +398,12 @@ def create_schedule(
             )
         )
         if dup:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_409_CONFLICT,
+                "deployment_already_has_a_kind_schedule_dup",
                 f"deployment already has a {payload.kind} schedule ({dup}); update it instead",
+                kind=payload.kind,
+                dup=dup,
             )
 
     row = ScheduledJob(
@@ -358,7 +431,7 @@ def get_schedule(
 ) -> ScheduleRead:
     row = db.get(ScheduledJob, job_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "schedule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "schedule_not_found", "schedule not found")
     _require_access(user, db, row.workspace_id)
     return _serialise(row)
 
@@ -372,7 +445,7 @@ def patch_schedule(
 ) -> ScheduleRead:
     row = db.get(ScheduledJob, job_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "schedule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "schedule_not_found", "schedule not found")
     _require_admin(user, db, row.workspace_id)
 
     if payload.schedule is not None:
@@ -398,7 +471,7 @@ def delete_schedule(
 ) -> None:
     row = db.get(ScheduledJob, job_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "schedule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "schedule_not_found", "schedule not found")
     _require_admin(user, db, row.workspace_id)
     unschedule_job(row.id)
     db.delete(row)
@@ -416,13 +489,15 @@ def run_schedule_now(
 
     row = db.get(ScheduledJob, job_id)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "schedule not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "schedule_not_found", "schedule not found")
     _require_admin(user, db, row.workspace_id)
     handler = JOB_HANDLERS.get(row.kind)
     if handler is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "no_handler_registered_for_kind_kind",
             f"no handler registered for kind={row.kind!r}",
+            kind=row.kind,
         )
     handler(job_id=job_id)
     db.refresh(row)

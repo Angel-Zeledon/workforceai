@@ -29,7 +29,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Literal
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -45,6 +45,7 @@ from pycaret_server.db import (
     User,
     WorkspaceMember,
 )
+from pycaret_server.errors import ApiError
 
 ProjectRole = Literal["viewer", "editor", "owner"]
 PROJECT_ROLES: tuple[str, ...] = ("viewer", "editor", "owner")
@@ -67,7 +68,11 @@ def require_workspace_writer(user: Any, db: Session, workspace_id: str) -> Works
     """
     m = _require_access(user, db, workspace_id)
     if m is not None and m.role in READ_ONLY_WORKSPACE_ROLES:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role is read-only")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_is_read_only",
+            "your workspace role is read-only",
+        )
     return m
 
 
@@ -182,9 +187,14 @@ def visible_project_ids(db: Session, user: Any, workspace_id: str) -> set[str] |
 def _check(db: Session, user: Any, project: Project, min_role: str, not_found: str) -> str:
     role = effective_role(db, user, project)
     if role is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, not_found)
+        raise ApiError(status.HTTP_404_NOT_FOUND, "not_found", not_found)
     if not role_at_least(role, min_role):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{min_role} role on this project required")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "min_role_role_on_this_project_required",
+            f"{min_role} role on this project required",
+            min_role=min_role,
+        )
     return role
 
 
@@ -203,7 +213,7 @@ def require_project_role(
     """
     p = db.get(Project, project) if isinstance(project, str) else project
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, not_found)
+        raise ApiError(status.HTTP_404_NOT_FOUND, "not_found", not_found)
     _check(db, user, p, min_role, not_found)
     return p
 
@@ -215,7 +225,7 @@ def require_experiment_role(
     e = db.get(Experiment, experiment_id)
     p = db.get(Project, e.project_id) if e is not None else None
     if e is None or p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "experiment_not_found", "experiment not found")
     _check(db, user, p, min_role, "experiment not found")
     return e, p
 
@@ -228,7 +238,7 @@ def require_run_role(
     e = db.get(Experiment, r.experiment_id) if r is not None else None
     p = db.get(Project, e.project_id) if e is not None else None
     if r is None or e is None or p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "run_not_found", "run not found")
     _check(db, user, p, min_role, "run not found")
     return r, e, p
 
@@ -241,7 +251,7 @@ def require_trial_role(db: Session, user: Any, trial_id: str, min_role: ProjectR
     """
     t = db.get(Trial, trial_id)
     if t is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "trial_not_found", "trial not found")
     experiment_id = t.experiment_id
     if t.run_id:
         r = db.get(Run, t.run_id)
@@ -256,9 +266,14 @@ def require_trial_role(db: Session, user: Any, trial_id: str, min_role: ProjectR
         return t
     role = _default_role(m.role) if m is not None else None
     if role is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "trial not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "trial_not_found", "trial not found")
     if not role_at_least(role, min_role):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{min_role} role on this project required")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "min_role_role_on_this_project_required",
+            f"{min_role} role on this project required",
+            min_role=min_role,
+        )
     return t
 
 
@@ -273,11 +288,15 @@ def require_spec_role(
     """Pipeline spec by id (live unless ``include_deleted``), checked on its project."""
     spec = db.get(PipelineSpec, spec_id)
     if spec is None or (spec.deleted_at is not None and not include_deleted):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "pipeline_spec_not_found", "pipeline spec not found"
+        )
     e = db.get(Experiment, spec.experiment_id)
     p = db.get(Project, e.project_id) if e is not None else None
     if e is None or p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline spec not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "pipeline_spec_not_found", "pipeline spec not found"
+        )
     _check(db, user, p, min_role, "pipeline spec not found")
     return spec, e, p
 

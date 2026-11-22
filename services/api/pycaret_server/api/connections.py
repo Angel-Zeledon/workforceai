@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -57,6 +57,7 @@ from pycaret_server.db import (
     Secret,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 _log = logging.getLogger(__name__)
 
@@ -81,8 +82,9 @@ def _require_sql_role(user: Any, db: Session, workspace_id: str) -> None:
     if user.is_superuser:
         return
     if m is None or m.role not in SQL_RUN_ROLES:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_run_queries_against",
             "your workspace role cannot run queries against connections",
         )
 
@@ -107,13 +109,18 @@ def check_secret_binding(
         return None
     s = db.get(Secret, str(secret_id))
     if s is None or s.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "secret not found in this workspace")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "secret_not_found_in_this_workspace",
+            "secret not found in this workspace",
+        )
     is_admin = bool(user.is_superuser) or (
         membership is not None and membership.role in ADMIN_ROLES
     )
     if not is_admin and s.created_by != user.id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_403_FORBIDDEN,
+            "only_a_workspace_admin_or_the_secret",
             "only a workspace admin or the secret's creator can use this secret",
         )
     return s.id
@@ -151,10 +158,11 @@ def _get_connection(db: Session, workspace_id: str, connection_id: str) -> Conne
     """
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "connection_not_found", "connection not found")
     if c.kind in UPLOAD_KINDS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "file_uploads_are_not_connections_upload_the",
             "file uploads are not connections; upload the file as a data source",
         )
     return c
@@ -255,7 +263,7 @@ def _check_query(query: str, kind: str) -> str:
     try:
         return validate_readonly_query(query, dialect=kind)
     except QueryRejectedError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
 
 
 class _TargetPayload(BaseModel):
@@ -268,13 +276,16 @@ class _TargetPayload(BaseModel):
         has_table = bool((self.table or "").strip())
         has_query = bool((self.query or "").strip())
         if has_table and has_query:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "send_either_a_table_or_a_query",
                 "send either a table or a query, not both",
             )
         if not has_table and not has_query:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY, "a table or a query is required"
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "a_table_or_a_query_is_required",
+                "a table or a query is required",
             )
 
 
@@ -351,9 +362,9 @@ def create_secret(
     name = payload.get("name")
     value = payload.get("value")
     if not name or not isinstance(name, str):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     if not value or not isinstance(value, str):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "value is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "value_is_required", "value is required")
     s = Secret(
         workspace_id=workspace_id,
         name=name,
@@ -381,7 +392,7 @@ def delete_secret(
     require_workspace_writer(user, db, workspace_id)
     s = db.get(Secret, secret_id)
     if s is None or s.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "secret not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "secret_not_found", "secret not found")
     db.delete(s)
     db.commit()
     return None
@@ -447,12 +458,15 @@ def create_connection(
     name = payload.get("name")
     kind = payload.get("kind")
     if not name or not kind:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name + kind required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_kind_required", "name + kind required")
     connector_kinds = [k for k in list_kinds() if k not in UPLOAD_KINDS]
     if kind not in connector_kinds:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_kind_kind_available_connector_kinds",
             f"unknown kind {kind!r}; available: {connector_kinds}",
+            kind=kind,
+            connector_kinds=connector_kinds,
         )
     raw_config = payload.get("config")
     secret_id = check_secret_binding(db, user, workspace_id, payload.get("secret_id"), membership)
@@ -492,9 +506,8 @@ def list_connection_tables(
             config=strip_server_only_keys(c.config), secret_value=_resolve_secret(db, c)
         )
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            _safe_error(exc, "list tables"),
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "bad_request", _safe_error(exc, "list tables")
         ) from exc
     return {"connection_id": connection_id, "kind": c.kind, "tables": tables}
 
@@ -586,9 +599,11 @@ def preview_connection(
             config=config, secret_value=_resolve_secret(db, c), sample_rows=payload.limit
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, _safe_error(exc, "preview")) from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "bad_request", _safe_error(exc, "preview")
+        ) from exc
     return {
         "columns": desc.columns,
         "row_count": desc.row_count,
@@ -674,7 +689,7 @@ def delete_connection(
     require_workspace_writer(user, db, workspace_id)
     c = db.get(Connection, connection_id)
     if c is None or c.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "connection not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "connection_not_found", "connection not found")
     # Profiles of sources that authenticate through this connection are stale now.
     for ds in db.scalars(select(DataSource).where(DataSource.workspace_id == workspace_id)):
         if (ds.config or {}).get("connection_id") == connection_id:
@@ -725,7 +740,7 @@ def list_datasets(
     """Version history for a DataSource."""
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     membership = _require_access(user, db, ds.workspace_id)
     include_samples = _can_run_sql(user, membership)
     rows = db.scalars(
@@ -753,7 +768,7 @@ def refresh_dataset(
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     if ds.kind in SQL_SOURCE_KINDS:
         # Refreshing re-runs the source's SQL against the customer database.
         _require_sql_role(user, db, ds.workspace_id)
@@ -770,10 +785,12 @@ def refresh_dataset(
             sample_rows=20,
         )
     except (QueryRejectedError, RowCapExceededError) as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, safe_driver_error(exc, "refresh the data source")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "bad_request",
+            safe_driver_error(exc, "refresh the data source"),
         ) from exc
     # Bump version.
     prior = db.scalar(

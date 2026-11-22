@@ -25,7 +25,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.scopes import API_KEY_SCOPES
 from pycaret_server.db import ApiKey, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["api-keys"])
 
@@ -134,8 +135,9 @@ def create_api_key(
 ) -> ApiKeyCreateResponse:
     """Mint a new API key. The plaintext is returned **once** in the response."""
     if payload.scopes and "admin" in payload.scopes and not user.is_superuser:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "scope_admin_can_only_be_granted_by",
             "scope 'admin' can only be granted by a platform superuser",
         )
     plaintext, prefix, token_hash = _mint_token()
@@ -185,9 +187,13 @@ def revoke_api_key(
     """Revoke (soft-delete) an API key. The row stays; ``revoked_at`` is set."""
     key = db.get(ApiKey, key_id)
     if key is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "api key not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "api_key_not_found", "api key not found")
     if key.user_id != user.id and not user.is_superuser:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "can only revoke your own API keys")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "can_only_revoke_your_own_api_keys",
+            "can only revoke your own API keys",
+        )
     if key.revoked_at is None:
         key.revoked_at = datetime.now(UTC)
         db.commit()

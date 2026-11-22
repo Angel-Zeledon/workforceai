@@ -25,7 +25,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ from pycaret_server.db import (
     RegisteredModelVersion,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["registry"])
 
@@ -86,7 +87,9 @@ def _serialise_version(v: RegisteredModelVersion) -> dict:
 def _model_access(model_id: str, user, db: Session) -> RegisteredModel:
     m = db.get(RegisteredModel, model_id)
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "registered_model_not_found", "registered model not found"
+        )
     _require_access(user, db, m.workspace_id)
     return m
 
@@ -95,7 +98,9 @@ def _model_write(model_id: str, user, db: Session) -> RegisteredModel:
     """Like ``_model_access`` but refuses read-only workspace roles."""
     m = db.get(RegisteredModel, model_id)
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "registered_model_not_found", "registered model not found"
+        )
     require_workspace_writer(user, db, m.workspace_id)
     return m
 
@@ -103,8 +108,9 @@ def _model_write(model_id: str, user, db: Session) -> RegisteredModel:
 def _require_direct_promoter(user, db: Session, workspace_id: str) -> None:
     """Moving a version into production without an approval: admins only."""
     if not is_workspace_admin(db, user, workspace_id):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_403_FORBIDDEN,
+            "only_a_workspace_admin_can_move_a",
             "only a workspace admin can move a version to production directly; "
             "request a promotion instead",
         )
@@ -142,7 +148,7 @@ def create_model(
     require_workspace_writer(user, db, workspace_id)
     name = payload.get("name")
     if not name or not isinstance(name, str):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
     if (
         db.scalar(
             select(RegisteredModel).where(
@@ -152,9 +158,11 @@ def create_model(
         )
         is not None
     ):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "registered_model_name_already_exists_in_workspac",
             f"registered model {name!r} already exists in workspace",
+            name=name,
         )
     m = RegisteredModel(
         workspace_id=workspace_id,
@@ -200,8 +208,9 @@ def delete_model(
         )
     )
     if has_prod is not None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "registered_model_has_a_version_in_production",
             "registered model has a version in production; archive it first",
         )
     db.delete(m)
@@ -254,10 +263,10 @@ def set_version_status(
     m = _model_write(model_id, user, db)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     new_status = payload.get("status")
     if new_status not in ("staging", "production", "archived"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid status")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
     # Only one production version per model at a time — archive any
@@ -312,10 +321,11 @@ def request_promotion(
     m = _model_write(model_id, user, db)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     if v.status == "production":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "version_is_already_in_production_nothing_to",
             "version is already in production — nothing to approve",
         )
 
@@ -374,7 +384,7 @@ def rollback_to_version(
     _require_direct_promoter(user, db, m.workspace_id)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     # Mirror set_version_status semantics: only one prod version.
     others = db.scalars(
         select(RegisteredModelVersion).where(

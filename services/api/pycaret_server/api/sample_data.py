@@ -29,7 +29,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -53,6 +53,7 @@ from pycaret_server.db import (
     Workspace,
     get_db,
 )
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["sample-datasets"])
 
@@ -171,9 +172,11 @@ def _add_sample_data_source(
         )
     )
     if existing is not None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "data_source_display_name_already_exists_in",
             f"data source {display_name!r} already exists in this workspace",
+            display_name=display_name,
         )
 
     # Quick metadata for the row card without re-parsing the CSV.
@@ -240,25 +243,31 @@ def register_sample_as_data_source(
     """
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     require_workspace_writer(user, db, workspace_id)
 
     catalog = {s.name: s for s in _read_catalog()}
     sample = catalog.get(payload.sample_name)
     if sample is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "sample_dataset_sample_name_not_found_in",
             f"sample dataset {payload.sample_name!r} not found in catalog",
+            sample_name=payload.sample_name,
         )
     if not sample.available:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_410_GONE,
+            "sample_dataset_sample_name_is_in_the",
             f"sample dataset {payload.sample_name!r} is in the index but the CSV is missing on disk",
+            sample_name=payload.sample_name,
         )
 
     display_name = (payload.name or sample.name).strip()
     if not display_name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must be non-empty")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "name_must_be_non_empty", "name must be non-empty"
+        )
     ds = _add_sample_data_source(db, user.id, workspace_id, sample, display_name)
     db.commit()
     db.refresh(ds)
@@ -336,9 +345,11 @@ def _stage_quickstart(
         )
     )
     if ds is not None and (ds.config or {}).get("sample_name") != sample.name:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "data_source_name_already_exists_in_this",
             f"data source {sample.name!r} already exists in this workspace",
+            name=sample.name,
         )
     if ds is None:
         ds = _add_sample_data_source(db, user_id, workspace_id, sample, sample.name)
@@ -348,9 +359,12 @@ def _stage_quickstart(
         with csv_path.open(encoding="utf-8-sig", newline="") as f:
             columns = next(csv.reader(f), [])
     except OSError as exc:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "could_not_read_the_header_of_sample",
             f"could not read the header of sample dataset {sample.name!r}: {exc}",
+            name=sample.name,
+            exc=exc,
         ) from exc
     prior = db.scalar(
         select(Dataset.version)
@@ -433,29 +447,40 @@ def quickstart_sample(
     before answering 409.
     """
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     member = _require_access(user, db, workspace_id)
     if member is not None and member.role in READ_ONLY_WORKSPACE_ROLES:
         # Creates a project owned by the caller: not for read-only roles.
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "your workspace role cannot create projects")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "your_workspace_role_cannot_create_projects",
+            "your workspace role cannot create projects",
+        )
 
     sample = {s.name: s for s in _read_catalog()}.get(payload.sample_name)
     if sample is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "sample_dataset_sample_name_not_found_in",
             f"sample dataset {payload.sample_name!r} not found in catalog",
+            sample_name=payload.sample_name,
         )
     if not sample.available:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_410_GONE,
+            "sample_dataset_sample_name_is_in_the",
             f"sample dataset {payload.sample_name!r} is in the index but the CSV is missing on disk",
+            sample_name=payload.sample_name,
         )
     task = _quickstart_task(sample.default_task)
     if task is None or not sample.target_1:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "sample_dataset_name_default_task_has_no",
             f"sample dataset {sample.name!r} ({sample.default_task}) has no supervised "
             "target; pick a classification or regression sample",
+            name=sample.name,
+            default_task=sample.default_task,
         )
 
     for attempt in range(2):
@@ -465,8 +490,9 @@ def quickstart_sample(
             db.rollback()
             if attempt == 1:
                 break
-    raise HTTPException(
+    raise ApiError(
         status.HTTP_409_CONFLICT,
+        "another_request_is_creating_the_same_sample",
         "another request is creating the same sample project right now; try again",
     )
 
@@ -496,7 +522,7 @@ def get_onboarding(
     ``GET /workspaces/{id}/data-sources``.
     """
     if db.get(Workspace, workspace_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, workspace_id)
 
     datasets = db.scalar(

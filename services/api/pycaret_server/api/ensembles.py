@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.runs import _run_access, _trial_response_dict
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Trial, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.runs import ensembles as ens
 
 router = APIRouter(tags=["ensembles"])
@@ -93,6 +94,6 @@ def create_ensemble(
         members = [by_id[tid] for tid in resolved.member_ids]
         override = ens.member_setup_override(db, members)
     except ens.EnsembleRequestError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(exc)) from exc
     trial = ens.create_ensemble_trial(db, run, resolved, members, override, user_id=user.id)
     return _trial_response_dict(trial)

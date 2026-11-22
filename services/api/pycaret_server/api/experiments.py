@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pycaret.core.tasks import TaskType
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from pycaret_server.api.project_access import require_experiment_role, require_p
 from pycaret_server.api.schemas import ExperimentCreate, ExperimentResponse, RunStats
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Experiment, Run, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(prefix="/projects/{project_id}/experiments", tags=["experiments"])
 
@@ -130,9 +131,12 @@ def create_experiment(
     try:
         TaskType(payload.task)
     except ValueError as e:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_task_task_must_be_one_of",
             f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
+            task=payload.task,
+            value=[t.value for t in TaskType],
         ) from e
 
     # Group-aware CV settings go straight to the engine; reject the ones it
@@ -150,8 +154,11 @@ def create_experiment(
         )
         is not None
     ):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"experiment {payload.name!r} already exists in project"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "experiment_name_already_exists_in_project",
+            f"experiment {payload.name!r} already exists in project",
+            name=payload.name,
         )
 
     e = Experiment(
@@ -178,7 +185,7 @@ def get_experiment(
 ) -> ExperimentResponse:
     e, _p = require_experiment_role(db, user, experiment_id, "viewer")
     if e.project_id != project_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "experiment_not_found", "experiment not found")
     return _serialize(e, _run_stats_for_experiment(db, experiment_id))
 
 
@@ -191,7 +198,7 @@ def delete_experiment(
 ) -> None:
     e, _p = require_experiment_role(db, user, experiment_id, "editor")
     if e.project_id != project_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "experiment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "experiment_not_found", "experiment not found")
     from pycaret_server.storage.plot_cache import purge_trial_plot_caches, trial_ids_for
 
     trial_ids = trial_ids_for(db, experiment_ids=[e.id])

@@ -44,6 +44,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Pipeline, Run, get_db
+from pycaret_server.errors import ApiError
 
 _log = logging.getLogger(__name__)
 
@@ -136,12 +137,11 @@ def _resolve_run_pipeline(run_id: str, db: Session) -> Pipeline:
         .limit(1)
     )
     if pipe is None:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                "No saved pipeline for this run. Call POST /runs/{id}/promote "
-                "to register the fitted model first."
-            ),
+        raise ApiError(
+            404,
+            "no_saved_pipeline_for_this_run_call",
+            "No saved pipeline for this run. Call POST /runs/{id}/promote "
+            "to register the fitted model first.",
         )
     return pipe
 
@@ -180,7 +180,7 @@ def _resolve_run_task(run: Run) -> str:
     # Fallback: experiment.task_type (some runs only carry that one).
     if run.experiment is not None and getattr(run.experiment, "task_type", None):
         return str(run.experiment.task_type).lower()
-    raise HTTPException(status_code=400, detail="Could not determine run task type.")
+    raise ApiError(400, "could_not_determine_run_task_type", "Could not determine run task type.")
 
 
 def load_run_frame(run: Any, db: Session) -> Any:
@@ -298,14 +298,18 @@ def render_trial_plot(
     task = _resolve_run_task(run)
 
     if kind not in _PLOT_REGISTRY.get(task, {}):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown plot kind {kind!r} for task {task!r}.",
+        raise ApiError(
+            400,
+            "unknown_plot_kind_kind_for_task_task",
+            f"Unknown plot kind {kind!r} for task {task!r}.",
+            kind=kind,
+            task=task,
         )
     if not trial.stored_path:
-        raise HTTPException(
-            status_code=404,
-            detail="Trial has no stored pipeline artifact yet.",
+        raise ApiError(
+            404,
+            "trial_has_no_stored_pipeline_artifact_yet",
+            "Trial has no stored pipeline artifact yet.",
         )
     # Anomaly plots score every row: bounded by a row cap and cached per
     # trial, since a trial's artifact never changes.
@@ -329,7 +333,7 @@ def render_trial_plot(
                 "Could not load the holdout dataset referenced by the run "
                 "snapshot. The original CSV may have been deleted from disk."
             )
-        raise HTTPException(status_code=404, detail=detail)
+        raise ApiError(404, "not_found", detail)
 
     if not target and snap.get("sklearn_dataset"):
         try:
@@ -414,9 +418,12 @@ def render_run_plot(
     task = _resolve_run_task(run)
 
     if kind not in _PLOT_REGISTRY.get(task, {}):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown plot kind {kind!r} for task {task!r}.",
+        raise ApiError(
+            400,
+            "unknown_plot_kind_kind_for_task_task",
+            f"Unknown plot kind {kind!r} for task {task!r}.",
+            kind=kind,
+            task=task,
         )
 
     pipe_row = _resolve_run_pipeline(run_id, db)
@@ -436,7 +443,7 @@ def render_run_plot(
                 "Could not load the holdout dataset referenced by the run "
                 "snapshot. The original CSV may have been deleted from disk."
             )
-        raise HTTPException(status_code=404, detail=detail)
+        raise ApiError(404, "not_found", detail)
 
     # If the target wasn't pinned in the snapshot but we loaded a
     # sklearn dataset, the helper exposes the conventional target name
@@ -476,8 +483,10 @@ def _compute_run_plot(
 
     if task == "classification":
         if target is None or target not in df.columns:
-            raise HTTPException(
-                status_code=400, detail="Run snapshot is missing the target column."
+            raise ApiError(
+                400,
+                "run_snapshot_is_missing_the_target_column",
+                "Run snapshot is missing the target column.",
             )
         y = df[target]
         X = df.drop(columns=[target])
@@ -507,8 +516,10 @@ def _compute_run_plot(
 
     if task == "regression":
         if target is None or target not in df.columns:
-            raise HTTPException(
-                status_code=400, detail="Run snapshot is missing the target column."
+            raise ApiError(
+                400,
+                "run_snapshot_is_missing_the_target_column",
+                "Run snapshot is missing the target column.",
             )
         y = df[target]
         X = df.drop(columns=[target])
@@ -549,9 +560,12 @@ def _compute_run_plot(
     if task == "time_series":
         return _compute_time_series_plot(kind, pipeline, df, target, snap)
 
-    raise HTTPException(
-        status_code=501,
-        detail=f"plot {task!r}.{kind!r} is registered but its computation isn't wired yet.",
+    raise ApiError(
+        501,
+        "plot_task_kind_is_registered_but_its",
+        f"plot {task!r}.{kind!r} is registered but its computation isn't wired yet.",
+        task=task,
+        kind=kind,
     )
 
 
@@ -571,19 +585,25 @@ def _compute_time_series_plot(
 
     setup = snap.get("setup_params") or {}
     if target is None or target not in df.columns:
-        raise HTTPException(status_code=400, detail="Run snapshot is missing the target column.")
+        raise ApiError(
+            400,
+            "run_snapshot_is_missing_the_target_column",
+            "Run snapshot is missing the target column.",
+        )
     try:
         frame = prepare_time_series_frame(df, target, date_column=setup.get(DATE_COLUMN_SETUP_KEY))
     except TimeSeriesDataError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, "bad_request", str(exc)) from exc
     y = frame[target].astype(float)
     try:
         fh = int(setup.get("fh", DEFAULT_FH))
     except (TypeError, ValueError):
         fh = DEFAULT_FH
     if fh < 1 or len(y) <= fh + 1:
-        raise HTTPException(
-            status_code=400, detail="The series is too short for this forecast horizon."
+        raise ApiError(
+            400,
+            "the_series_is_too_short_for_this",
+            "The series is too short for this forecast horizon.",
         )
     y_train, y_test = y.iloc[:-fh], y.iloc[-fh:]
 
@@ -618,10 +638,19 @@ def _compute_time_series_plot(
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status_code=400, detail=f"Could not compute the {kind} plot: {exc}"
+        raise ApiError(
+            400,
+            "could_not_compute_the_kind_plot_exc",
+            f"Could not compute the {kind} plot: {exc}",
+            kind=kind,
+            exc=exc,
         ) from exc
-    raise HTTPException(status_code=400, detail=f"Unknown time-series plot kind {kind!r}.")
+    raise ApiError(
+        400,
+        "unknown_time_series_plot_kind_kind",
+        f"Unknown time-series plot kind {kind!r}.",
+        kind=kind,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -647,22 +676,24 @@ def render_eda_plot(
     """
     ds = db.get(DataSource, data_source_id)
     if ds is None:
-        raise HTTPException(status_code=404, detail="Dataset not found or unreadable.")
+        raise ApiError(404, "dataset_not_found_or_unreadable", "Dataset not found or unreadable.")
     # Data sources are workspace-scoped: membership of that workspace suffices.
     from pycaret_server.api.workspaces import _require_access
 
     _require_access(user, db, ds.workspace_id)
     if kind not in _PLOT_REGISTRY["eda"]:
-        raise HTTPException(status_code=400, detail=f"Unknown EDA plot kind {kind!r}.")
+        raise ApiError(
+            400, "unknown_eda_plot_kind_kind", f"Unknown EDA plot kind {kind!r}.", kind=kind
+        )
     df = _load_dataset_frame({"data_source_id": data_source_id}, db)
     if df is None:
-        raise HTTPException(status_code=404, detail="Dataset not found or unreadable.")
+        raise ApiError(404, "dataset_not_found_or_unreadable", "Dataset not found or unreadable.")
 
     from pycaret import plots as p
 
     if kind == "column_distribution":
         if not column:
-            raise HTTPException(status_code=400, detail="?column=<name> required.")
+            raise ApiError(400, "column_name_required", "?column=<name> required.")
         figure = p.eda.column_distribution(df, column)
     elif kind == "correlation_heatmap":
         figure = p.eda.correlation_heatmap(df)
@@ -670,12 +701,16 @@ def render_eda_plot(
         figure = p.eda.missingness_map(df)
     elif kind == "target_vs_feature":
         if not feature or not target:
-            raise HTTPException(status_code=400, detail="?feature=<a>&target=<b> both required.")
+            raise ApiError(
+                400, "feature_a_target_b_both_required", "?feature=<a>&target=<b> both required."
+            )
         figure = p.eda.target_vs_feature(df, feature, target)
     elif kind == "profile_summary":
         figure = p.eda.profile_summary(df)
     else:
-        raise HTTPException(status_code=501, detail=f"EDA kind {kind!r} not yet wired.")
+        raise ApiError(
+            501, "eda_kind_kind_not_yet_wired", f"EDA kind {kind!r} not yet wired.", kind=kind
+        )
 
     return {
         "kind": kind,

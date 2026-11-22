@@ -60,6 +60,7 @@ from pycaret_server.db import (
     User,
     get_db,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.monitoring.predict_metrics import record_predict_metrics
 from pycaret_server.ratelimit import client_ip, enforce_limit
 from pycaret_server.serving import get_registry
@@ -83,13 +84,15 @@ def _validated_auth_mode(db: Session, user: User, workspace_id: str, payload: di
 
     demo.check_deployment_auth_mode(user, auth_mode)
     if auth_mode not in AUTH_MODES:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "auth_mode_must_be_one_of_workspace",
             "auth_mode must be one of workspace | api-key | public",
         )
     if auth_mode == "public" and not is_workspace_admin(db, user, workspace_id):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_403_FORBIDDEN,
+            "only_a_workspace_admin_can_make_a",
             "only a workspace admin can make a deployment public",
         )
     return auth_mode
@@ -177,9 +180,11 @@ def promote_run(
     r, _e, p = require_run_role(db, user, run_id, "editor")
 
     if r.status != "succeeded":
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "run_status_is_status_only_succeeded_runs",
             f"run status is {r.status!r}; only succeeded runs can be promoted",
+            status_=r.status,
         )
 
     # Phase 0-v2: Run-level promote routes through the best Trial.
@@ -193,14 +198,15 @@ def promote_run(
         select(Trial).where(Trial.run_id == run_id, Trial.is_best.is_(True)).limit(1)
     )
     if art is None and (best_trial is None or not best_trial.stored_path):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "run_has_no_promotable_artifact_no_trial",
             "run has no promotable artifact (no Trial with is_best=True, and no legacy pipeline_pickle Artifact)",
         )
 
     name = payload.get("name")
     if not name:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name is required")
+        raise ApiError(status.HTTP_400_BAD_REQUEST, "name_is_required", "name is required")
 
     # Versioning: pipelines that share (workspace_id, name) are revisions of
     # the same logical model. Compute family_id + next version by looking
@@ -275,7 +281,7 @@ def get_pipeline(
 ) -> dict:
     p = db.get(Pipeline, pipeline_id)
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_access(user, db, p.workspace_id)
     return _serialise_pipeline(p, db)
 
@@ -295,7 +301,7 @@ def list_pipeline_versions(
     """
     p = db.get(Pipeline, pipeline_id)
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_access(user, db, p.workspace_id)
 
     if p.family_id:
@@ -335,7 +341,7 @@ def pipeline_input_schema(
     """
     p = db.get(Pipeline, pipeline_id)
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     _require_access(user, db, p.workspace_id)
 
     origin = p.origin_run_id
@@ -361,13 +367,14 @@ def delete_pipeline(
 ) -> None:
     p = db.get(Pipeline, pipeline_id)
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
     # RESTRICT on deployments.pipeline_id means the DB will refuse this delete
     # if any deployment still references it; surface that as a 409.
     if db.scalar(select(Deployment).where(Deployment.pipeline_id == pipeline_id)):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "cannot_delete_pipeline_while_deployments_still_r",
             "cannot delete pipeline while deployments still reference it",
         )
     db.delete(p)
@@ -422,19 +429,25 @@ def create_deployment(
     """
     p = db.get(Pipeline, pipeline_id)
     if p is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "pipeline not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "pipeline_not_found", "pipeline not found")
     require_workspace_writer(user, db, p.workspace_id)
 
     slug = payload.get("endpoint_slug")
     if not slug or not _SLUG_RE.match(slug):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "endpoint_slug_must_match_a_z0_9",
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
     auth_mode = _validated_auth_mode(db, user, p.workspace_id, payload)
 
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "endpoint_slug_slug_already_in_use",
+            f"endpoint_slug {slug!r} already in use",
+            slug=slug,
+        )
 
     # Back-fill registry IDs so deployments created via the legacy pipeline-
     # based endpoint still show up on the Model registry page. Session-56
@@ -495,20 +508,28 @@ def create_deployment_from_version(
     """
     m = db.get(RegisteredModel, model_id)
     if m is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "registered model not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "registered_model_not_found", "registered model not found"
+        )
     require_workspace_writer(user, db, m.workspace_id)
     v = db.get(RegisteredModelVersion, version_id)
     if v is None or v.registered_model_id != model_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "version not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     slug = payload.get("endpoint_slug")
     if not slug or not _SLUG_RE.match(slug):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "endpoint_slug_must_match_a_z0_9",
             "endpoint_slug must match [a-z0-9][a-z0-9-]{1,62}[a-z0-9]",
         )
     auth_mode = _validated_auth_mode(db, user, m.workspace_id, payload)
     if db.scalar(select(Deployment).where(Deployment.endpoint_slug == slug)):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"endpoint_slug {slug!r} already in use")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "endpoint_slug_slug_already_in_use",
+            f"endpoint_slug {slug!r} already in use",
+            slug=slug,
+        )
 
     # Session-56 unification: every promote also creates a Pipeline that the
     # predict path keys off (deployments.py:get_predict reads .pkl from
@@ -567,7 +588,7 @@ def _get_internal_deployment(db: Session, deployment_id: str) -> Deployment:
     """
     d = db.get(Deployment, deployment_id)
     if d is None or d.status == "external":
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return d
 
 
@@ -636,26 +657,31 @@ def rollback_deployment(
 
     target_id = (payload or {}).get("pipeline_id")
     if not target_id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "pipeline_id is required")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "pipeline_id_is_required", "pipeline_id is required"
+        )
 
     target = db.get(Pipeline, target_id)
     if target is None or target.workspace_id != d.workspace_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "target_pipeline_not_in_this_workspace",
             "target pipeline not in this workspace",
         )
 
     current = db.get(Pipeline, d.pipeline_id)
     if current is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "underlying_pipeline_row_missing",
             "underlying pipeline row missing",
         )
     same_family = current.family_id is not None and current.family_id == target.family_id
     same_name_fallback = current.family_id is None and current.name == target.name
     if not (same_family or same_name_fallback):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "target_pipeline_is_not_in_the_same",
             "target pipeline is not in the same family/name as the current pipeline",
         )
 
@@ -731,9 +757,13 @@ def _authorise_prediction(request: Request, db: Session, user: User, d: Deployme
             )
         return member
     if not member:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     if _key_workspace_mismatch(request, db, d.workspace_id):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "this API key is bound to another workspace")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "this_api_key_is_bound_to_another",
+            "this API key is bound to another workspace",
+        )
     return True
 
 
@@ -759,26 +789,32 @@ def _execute_prediction(
     # Authorise first, so outsiders cannot tell a paused slug from a missing one.
     log_call = _authorise_prediction(request, db, user, d)
     if d.status != "active":
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "deployment_status_is_status_cannot_serve",
+            f"deployment status is {d.status!r}; cannot serve",
+            status_=d.status,
         )
 
     rows = payload.get("rows")
     if not isinstance(rows, list) or not rows:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "payload_must_include_a_non_empty_rows",
             "payload must include a non-empty 'rows' list",
         )
 
     if not d.pipeline_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "deployment_has_no_pipeline_id_orphaned_row",
             "deployment has no pipeline_id — orphaned row",
         )
     pipe_row = db.get(Pipeline, d.pipeline_id)
     if pipe_row is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "underlying_pipeline_row_missing_deployment_is_or",
             "underlying pipeline row missing — deployment is orphaned",
         )
 
@@ -789,7 +825,9 @@ def _execute_prediction(
         if not log_call:
             # Outsiders on a public deployment leave no trace in the owner's
             # monitoring (no log, counters or metrics) and see no internals.
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "prediction failed") from exc
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST, "prediction_failed", "prediction failed"
+            ) from exc
         d.error_count += 1
         db.add(
             PredictionLog(
@@ -815,7 +853,12 @@ def _execute_prediction(
             is_error=True,
         )
         db.commit()
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"prediction failed: {exc}") from exc
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "prediction_failed_exc",
+            f"prediction failed: {exc}",
+            exc=exc,
+        ) from exc
 
     if not log_call:
         return {
@@ -882,7 +925,7 @@ def predict(
     """
     d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
     if d is None or d.status == "external":
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
 
 
@@ -952,23 +995,31 @@ def predict_via_alias(
             .limit(1)
         )
     if not member and (d is None or d.auth_mode != "public"):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "model not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "model_not_found", "model not found")
     if m is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "model_model_name_not_found_in_workspace",
             f"model {model_name!r} not found in workspace {workspace_id}",
+            model_name=model_name,
+            workspace_id=workspace_id,
         )
     if not m.current_version_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "model_model_name_has_no_production_version",
             f"model {model_name!r} has no production version — promote one first",
+            model_name=model_name,
         )
     if d is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_404_NOT_FOUND,
+            "model_model_name_is_in_production_but",
             f"model {model_name!r} is in production but no active deployment serves "
             f"version {m.current_version_id}. Deploy the production version on the "
             "Model Registry page to enable alias routing.",
+            model_name=model_name,
+            current_version_id=m.current_version_id,
         )
     return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
 
@@ -992,7 +1043,7 @@ def list_prediction_logs(
     """
     d = db.get(Deployment, deployment_id)
     if d is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "deployment not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     _require_access(user, db, d.workspace_id)
 
     limit = max(1, min(500, limit))

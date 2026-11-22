@@ -38,7 +38,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, Request, Security, status
+from fastapi import Depends, Request, Security, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -47,6 +47,7 @@ from pycaret_server import demo
 from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
 from pycaret_server.db import ApiKey, User, get_db
+from pycaret_server.errors import ApiError
 
 _bearer = HTTPBearer(
     auto_error=False,
@@ -81,11 +82,9 @@ def bump_token_version(user: User) -> None:
     user.token_version = (user.token_version or 0) + 1
 
 
-def _auth_error(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"WWW-Authenticate": "Bearer"},
+def _auth_error(code: str, detail: str) -> ApiError:
+    return ApiError(
+        status.HTTP_401_UNAUTHORIZED, code, detail, headers={"WWW-Authenticate": "Bearer"}
     )
 
 
@@ -99,9 +98,9 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
     token_hash = hashlib.sha256(header_value.encode("utf-8")).hexdigest()
     key = db.scalar(select(ApiKey).where(ApiKey.token_hash == token_hash))
     if key is None:
-        raise _auth_error("invalid API key")
+        raise _auth_error("invalid_api_key", "invalid API key")
     if key.revoked_at is not None:
-        raise _auth_error("API key revoked")
+        raise _auth_error("api_key_revoked", "API key revoked")
     if key.expires_at is not None:
         expires = key.expires_at
         # SQLite strips tz info on DateTime(timezone=True) round-trips. Coerce
@@ -109,18 +108,19 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
         if expires.tzinfo is None:
             expires = expires.replace(tzinfo=UTC)
         if expires <= datetime.now(UTC):
-            raise _auth_error("API key expired")
+            raise _auth_error("api_key_expired", "API key expired")
     if key.workspace_id is not None:
         # The binding was stored but never enforced, so such a key carried
         # the user's full rights. Fail closed until binding is enforced.
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="workspace-bound API keys are not supported yet; create an unbound key",
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "workspace_bound_api_keys_are_not_supported",
+            "workspace-bound API keys are not supported yet; create an unbound key",
         )
 
     user = db.get(User, key.user_id) if key.user_id else None
     if user is None or not user.is_active:
-        raise _auth_error("API key's user not found or inactive")
+        raise _auth_error("api_key_user_inactive", "API key's user not found or inactive")
 
     # Touch the last-used timestamp so operators can spot dormant keys.
     # Don't fail the request on a commit failure — the auth decision is made.
@@ -162,16 +162,16 @@ def get_current_user_allow_unverified(
         try:
             payload: TokenPayload = decode_token(creds.credentials)
         except jwt.ExpiredSignatureError as e:
-            raise _auth_error("access token expired") from e
+            raise _auth_error("access_token_expired", "access token expired") from e
         except jwt.InvalidTokenError as e:
-            raise _auth_error("invalid access token") from e
+            raise _auth_error("invalid_access_token", "invalid access token") from e
         if payload.typ != "access":
-            raise _auth_error("wrong token type (expected access)")
+            raise _auth_error("wrong_token_type", "wrong token type (expected access)")
         user = db.get(User, payload.sub)
         if user is None or not user.is_active:
-            raise _auth_error("user not found or inactive")
+            raise _auth_error("user_inactive", "user not found or inactive")
         if not token_is_current(user, payload):
-            raise _auth_error("access token revoked")
+            raise _auth_error("access_token_revoked", "access token revoked")
         # Demo accounts: expiry (401 demo_expired) and restricted routes.
         demo.enforce_request_policy(request, user)
         request.state.audit_user = user
@@ -189,16 +189,18 @@ def get_current_user_allow_unverified(
         request.state.audit_user = user
         return user
 
-    raise _auth_error("missing Authorization or X-API-Key header")
+    raise _auth_error("missing_credentials", "missing Authorization or X-API-Key header")
 
 
 def _require_verified(user: User) -> None:
     from pycaret_server.email_verification import UNVERIFIED_CODE, is_pending
 
     if is_pending(user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            UNVERIFIED_CODE,
+            "Verify your email address to continue.",
+            legacy_detail={
                 "code": UNVERIFIED_CODE,
                 "message": "Verify your email address to continue.",
             },
@@ -232,8 +234,7 @@ def require_admin(user: CurrentUser) -> User:
     this dependency is for cross-workspace / installation-admin checks only.
     """
     if not user.is_superuser:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="admin privilege required",
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "admin_privilege_required", "admin privilege required"
         )
     return user

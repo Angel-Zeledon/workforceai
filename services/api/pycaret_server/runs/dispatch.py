@@ -24,7 +24,7 @@ import logging
 import uuid
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import status
 from pycaret.core.tasks import TaskType
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -42,6 +42,7 @@ from pycaret_server.db import (
     Run,
     Trial,
 )
+from pycaret_server.errors import ApiError
 from pycaret_server.runs.decompose import model_ids_for_compare
 
 _log = logging.getLogger(__name__)
@@ -122,18 +123,22 @@ def dispatch_run(
     bubble it up; the scheduler converts).
     """
     if payload.plan not in ("setup", "create", "compare", "search"):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "invalid_plan_plan_must_be_one_of",
             f"invalid plan {payload.plan!r}; must be one of setup|create|compare|search",
+            plan=payload.plan,
         )
     if payload.plan == "create" and not payload.model_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "plan_create_requires_model_id",
             "plan='create' requires model_id",
         )
     if not (payload.sklearn_dataset or payload.data_inline or payload.data_source_id):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "must_supply_sklearn_dataset_data_inline_or",
             "must supply sklearn_dataset, data_inline, or data_source_id",
         )
 
@@ -141,22 +146,28 @@ def dispatch_run(
     if payload.data_source_id:
         ds = db.get(DataSource, payload.data_source_id)
         if ds is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "data source not found")
+            raise ApiError(
+                status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found"
+            )
         project_ws = db.get(Project, experiment.project_id).workspace_id
         if ds.workspace_id != project_ws:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "data_source_belongs_to_a_different_workspace",
                 "data source belongs to a different workspace than the experiment",
             )
         if ds.kind != "csv_upload":
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "data_source_kind_kind_not_yet_supported",
                 f"data source kind {ds.kind!r} not yet supported for runs",
+                kind=ds.kind,
             )
         data_source_path = (ds.config or {}).get("path")
         if not data_source_path:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "data_source_missing_path_in_config",
                 "data source missing 'path' in config",
             )
         # The run orchestrator loads this path with no workspace at hand, so
@@ -165,8 +176,9 @@ def dispatch_run(
         from pycaret_server.datasources.uploads import authorize_upload
 
         if not authorize_upload(str(data_source_path), ds.workspace_id, db=db):
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "the_data_source_s_file_could_not",
                 "the data source's file could not be read; upload it again",
             )
 
@@ -258,8 +270,9 @@ def dispatch_run(
         off = disabled_models(db, ws_id, experiment.task)
         model_ids = [m for m in model_ids if m not in off]
         if not model_ids:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "bad_request",
                 f"no compare model_ids resolved for task={experiment.task!r}"
                 + (" (the rest are disabled in the Model library)" if off else ""),
             )
@@ -284,8 +297,9 @@ def dispatch_run(
         off = disabled_models(db, ws_id, experiment.task)
         include = [m for m in include if m not in off]
         if not include:
-            raise HTTPException(
+            raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
+                "every_candidate_model_is_disabled_in_the",
                 "every candidate model is disabled in the Model library",
             )
         _spawn_search_trials(
@@ -359,8 +373,9 @@ def _spawn_trials(
     """Persist one Trial + one ``kind="trial"`` Job per model id."""
     project = db.get(Project, experiment.project_id)
     if project is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "experiment_s_project_row_missing",
             "experiment's project row missing",
         )
     workspace_id = project.workspace_id
@@ -553,8 +568,9 @@ def _spawn_search_trials(
     """
     project = db.get(Project, experiment.project_id)
     if project is None:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "experiment_s_project_row_missing",
             "experiment's project row missing",
         )
     workspace_id = project.workspace_id

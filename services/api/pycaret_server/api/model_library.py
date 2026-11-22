@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pycaret.api import list_models
 from pycaret.core.tasks import TaskType
 from pydantic import BaseModel, Field
@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import ModelLibrary, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["model-library"])
 
@@ -129,9 +130,12 @@ def list_library(
 
     tasks_to_serve = [task] if task else sorted(_VALID_TASKS)
     if task and task not in _VALID_TASKS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_task_task_valid_valid_tasks",
             f"unknown task {task!r}; valid: {sorted(_VALID_TASKS)}",
+            task=task,
+            valid_tasks=sorted(_VALID_TASKS),
         )
 
     # Lazy seed: any task with zero rows for this workspace gets populated.
@@ -178,7 +182,9 @@ def patch_library(
     _require_admin(user, db, workspace_id)
     row = db.get(ModelLibrary, row_id)
     if row is None or row.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "model library row not found")
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "model_library_row_not_found", "model library row not found"
+        )
 
     if payload.enabled is not None:
         row.enabled = payload.enabled
@@ -204,9 +210,12 @@ def sync_library(
     """
     _require_admin(user, db, workspace_id)
     if task and task not in _VALID_TASKS:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "unknown_task_task_valid_valid_tasks",
             f"unknown task {task!r}; valid: {sorted(_VALID_TASKS)}",
+            task=task,
+            valid_tasks=sorted(_VALID_TASKS),
         )
     tasks = [task] if task else sorted(_VALID_TASKS)
     before = db.scalar(

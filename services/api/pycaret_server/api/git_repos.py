@@ -26,6 +26,7 @@ from pycaret_server.api.project_access import require_project_role, require_work
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import GitRepository, Project, get_db
+from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["git"])
 
@@ -76,8 +77,9 @@ def _check_bindable_project(db: Session, user: Any, workspace_id: str, project_i
         except HTTPException:
             ok = False
     if not ok:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "project_id_doesn_t_belong_to_this",
             "project_id doesn't belong to this workspace",
         )
 
@@ -101,10 +103,13 @@ def create_repo(
     provider = payload.get("provider")
     url = payload.get("url")
     if not provider or not url:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "provider + url are required")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "provider_url_are_required", "provider + url are required"
+        )
     if provider not in ("github", "gitlab", "gitea", "bitbucket"):
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "provider_must_be_github_gitlab_gitea_bitbucket",
             "provider must be github | gitlab | gitea | bitbucket",
         )
     project_id = payload.get("project_id")
@@ -144,7 +149,7 @@ def patch_repo(
     membership = require_workspace_writer(user, db, workspace_id)
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
     for field in ("default_branch", "path_prefix"):
         if field in payload:
             setattr(r, field, payload[field])
@@ -177,7 +182,7 @@ def delete_repo(
     require_workspace_writer(user, db, workspace_id)
     r = db.get(GitRepository, repo_id)
     if r is None or r.workspace_id != workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
     db.delete(r)
     db.commit()
     return None
@@ -198,20 +203,25 @@ def publish_repo(
     """
     r = db.get(GitRepository, repo_id)
     if r is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "repo not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "repo_not_found", "repo not found")
     _require_access(user, db, r.workspace_id)
     if not r.enabled:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "repo is disabled — enable it first")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "repo_is_disabled_enable_it_first",
+            "repo is disabled — enable it first",
+        )
     project_id = (payload or {}).get("project_id") or r.project_id
     if not project_id:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_400_BAD_REQUEST,
+            "repo_isn_t_bound_to_a_project",
             "repo isn't bound to a project; pass project_id in the body",
         )
     # Publishing pushes the project's experiments/runs out of the platform.
     p = db.get(Project, project_id)
     if p is None or p.workspace_id != r.workspace_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "project not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "project_not_found", "project not found")
     require_project_role(db, user, p, "editor")
     from pycaret_server.git.service import publish_project
 

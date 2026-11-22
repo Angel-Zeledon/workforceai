@@ -70,6 +70,7 @@ from pycaret_server.audit import AuditLogMiddleware
 from pycaret_server.config import Settings, get_settings, warn_on_weak_secrets
 from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
+from pycaret_server.errors import ApiError, api_error_handler
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
 from pycaret_server.llm.router import reset_router as reset_llm_router
 from pycaret_server.openapi import (
@@ -254,6 +255,9 @@ def create_app() -> FastAPI:
         openapi_url=None,
         lifespan=_lifespan_with(mcp_holder) if settings.mcp_enabled else _lifespan,
     )
+
+    # {detail, code, params} body for ApiError (see pycaret_server.errors).
+    app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
 
     # CORS for the React UI dev server. In prod, set PYCARET_CORS_ORIGINS.
     app.add_middleware(

@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Workspace, WorkspaceMember, get_db
+from pycaret_server.errors import ApiError
 from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
@@ -56,7 +57,12 @@ def create_workspace(
 ) -> WorkspaceResponse:
     """Create a new workspace. The creator becomes its admin automatically."""
     if db.scalar(select(Workspace).where(Workspace.name == payload.name)) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"workspace {payload.name!r} already exists")
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "workspace_name_already_exists",
+            f"workspace {payload.name!r} already exists",
+            name=payload.name,
+        )
     ws = Workspace(
         name=payload.name,
         description=payload.description,
@@ -78,7 +84,7 @@ def get_workspace(
 ) -> WorkspaceResponse:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_access(user, db, ws.id)
     return _serialize(ws)
 
@@ -91,7 +97,7 @@ def delete_workspace(
 ) -> None:
     ws = db.get(Workspace, workspace_id)
     if ws is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "workspace not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, ws.id)
     stored = collect_workspace_objects(db, [ws.id])
     db.delete(ws)
@@ -116,7 +122,11 @@ def _require_access(user, db: Session, workspace_id: str) -> WorkspaceMember | N
         )
     )
     if m is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "not a member of this workspace")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "not_a_member_of_this_workspace",
+            "not a member of this workspace",
+        )
     return m
 
 
@@ -146,4 +156,6 @@ def _require_admin(user, db: Session, workspace_id: str) -> None:
         return
     m = _require_access(user, db, workspace_id)
     if m is None or m.role not in ADMIN_ROLES:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace admin required")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "workspace_admin_required", "workspace admin required"
+        )
