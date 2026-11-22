@@ -491,6 +491,8 @@ describe('Spanish', () => {
     await act(() => setLanguage('es'));
     render(list());
     expect(await screen.findByRole('heading', { name: 'Aún no hay pipelines' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nuevo pipeline' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Nuevo' }));
+    expect(screen.getByRole('menuitem', { name: 'Nuevo pipeline' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Asistente de entrenamiento rápido' })).toBeInTheDocument();
   });
 });
