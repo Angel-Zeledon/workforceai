@@ -1,0 +1,75 @@
+---
+sourceHash: "3a94a25eb56d"
+title: "Clustering"
+description: "Agrupa filas similares sin objetivo: configuración, algoritmos y cómo juzgar los clusters."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "unsupervised/clustering"
+  - "unsupervised/evaluating-clusters"
+  - "features/scaling"
+---
+
+El clustering agrupa filas que se parecen entre sí. No hay columna objetivo: el algoritmo encuentra los grupos por sí mismo, y tú decides si son útiles. Los usos típicos son segmentos de clientes, agrupaciones de productos y la exploración de un conjunto de datos nuevo.
+
+## Cuándo usarlo
+
+Usa clustering cuando no tienes etiquetas y quieres descubrir estructura. Si tienes una etiqueta que predecir, usa [Clasificación](/docs/tasks/classification/). Si quieres encontrar las pocas filas que no encajan en ningún grupo, usa [Detección de anomalías](/docs/tasks/anomaly-detection/).
+
+## Configurarlo
+
+<Steps>
+
+### Crea el pipeline
+
+Abre **Pipelines**, selecciona **Nuevo** y después **Nuevo pipeline**. Define **Tarea** como **Clustering**, elige el **Conjunto de datos** y selecciona **Crear pipeline**. Para esta tarea no hay **Columna objetivo**. La lista de conjuntos de datos muestra solo las fuentes de datos añadidas como archivos CSV.
+
+### Escala las columnas
+
+La mayoría de los algoritmos de clustering usan distancias entre filas, así que una columna medida en miles pesa más que una medida en fracciones. Añade un **Escalador estándar** (u otro escalador) a las columnas numéricas. El caso de uso **Segmentación de clientes** hace exactamente esto con cuatro columnas antes de entrenar K-Means y Agglomerative Clustering sobre el ejemplo de joyería. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/).
+
+### Elige algoritmos
+
+Selecciona el bloque **Selección de modelos** y marca los algoritmos. En clustering no hay tarjeta **Validación cruzada**, porque no hay nada que reservar y puntuar. Selecciona **Entrenar N algoritmos**.
+
+</Steps>
+
+## Algoritmos
+
+El catálogo incluye K-Means, Agglomerative, Birch, Spectral, Affinity Propagation, Mean Shift, DBSCAN, OPTICS y, cuando el servidor tiene la librería instalada, K-Modes. Consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/#clustering).
+
+## Elegir el número de clusters
+
+Algoritmos como K-Means, Agglomerative, Spectral y Birch necesitan el número de clusters de antemano. Su valor predeterminado es 4. Para cambiarlo, cambia el algoritmo a **Manual** y edita su parámetro de número de clusters (consulta [Hiperparámetros y ajuste](/docs/modeling/hyperparameters/)). Otros algoritmos, como DBSCAN, OPTICS, Mean Shift y Affinity Propagation, deciden el número por sí mismos a partir de la densidad o de la similitud.
+
+Para elegir un número, entrena varios valores y compara la **Curva del codo** y la gráfica de **Puntuación de silueta** que se describen más abajo. Busca el punto en el que agregar clusters deja de mejorar el resultado, y luego verifica que los grupos tengan sentido para alguien que conozca los datos.
+
+## Gráficas
+
+Las ejecuciones de clustering se evalúan sobre todo con gráficas. Abre un modelo con **Ver detalles**.
+
+| Pestaña | Gráficas |
+|---|---|
+| **Diagnósticos** | Tamaño de los clusters, Silueta por cluster |
+| **Curvas** | Curva del codo, Puntuación de silueta |
+| **Proyección** | Embedding 2D |
+
+- **Tamaño de los clusters** muestra cuántas filas hay en cada cluster. Un cluster enorme y varios diminutos es una señal de alerta.
+- **Silueta por cluster** muestra, para cada fila, cuánto más cerca está de su propio cluster que del siguiente más cercano. Los valores cercanos a 1 son buenos; los valores cercanos a 0 o menores que 0 indican que la fila está entre clusters.
+- **Embedding 2D** proyecta las filas a dos dimensiones y las colorea según su cluster.
+
+<Note>
+En la versión actual, el ranking de las ejecuciones de clustering no tiene columnas de métricas, porque el paso de entrenamiento no produce una tabla de validación cruzada para modelos no supervisados. Las métricas de modelo que define el motor (Silhouette, Calinski-Harabasz, Davies-Bouldin) se describen en la [Referencia de métricas](/docs/modeling/metrics/#clustering), y las gráficas de arriba muestran los valores de silueta.
+</Note>
+
+## Usar el resultado
+
+El resultado es un modelo que asigna a cada fila una etiqueta de cluster, como "Cluster 0". Usa el cluster como una columna nueva para perfilar segmentos: compara el promedio de cada columna por cluster y asigna a cada cluster un nombre que un colega pueda entender.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Detección de anomalías" href="/docs/tasks/anomaly-detection/">Encuentra las filas que no encajan en ningún grupo.</Card>
+<Card title="Pasos de preprocesamiento" href="/docs/modeling/preprocessing/">Escaladores y otros pasos para algoritmos basados en distancias.</Card>
+<Card title="Catálogo de algoritmos" href="/docs/modeling/algorithms/">Identificadores y familias de cada algoritmo de clustering.</Card>
+</CardGrid>

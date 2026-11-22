@@ -1,0 +1,94 @@
+---
+sourceHash: "b3d235edca59"
+title: "Clasificación"
+description: "Predice una categoría: configuración, métricas, gráficas y algoritmos para problemas binarios y multiclase."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "supervised/classification-basics"
+  - "evaluation/classification-metrics"
+  - "evaluation/roc-auc"
+  - "data/imbalanced-data"
+---
+
+La clasificación predice a qué categoría pertenece cada fila. La columna objetivo contiene un conjunto pequeño de etiquetas, por ejemplo `left` (0 o 1) o un segmento de clientes como `basic`, `plus`, `premium`. Con dos etiquetas la tarea es **binaria**; con tres o más es **multiclase**. mlflow maneja ambas con las mismas pantallas.
+
+## Cuándo usarla
+
+Usa clasificación cuando la respuesta que buscas es una etiqueta, no una cantidad:
+
+- ¿Este cliente se va a dar de baja? ¿Esta transacción es fraudulenta? (binaria)
+- ¿A qué categoría de producto pertenece este ticket? (multiclase)
+
+Si el objetivo es un número, como un precio, usa [Regresión](/docs/tasks/regression/). Si no tienes una columna objetivo, consulta [Clustering](/docs/tasks/clustering/) o [Detección de anomalías](/docs/tasks/anomaly-detection/).
+
+## Configurarla
+
+<Steps>
+
+### Crea el pipeline
+
+En tu proyecto, abre **Pipelines**, selecciona **Nuevo** y después **Nuevo pipeline**. Escribe un **Nombre**, define **Tarea** como **Clasificación**, elige el **Conjunto de datos** y la **Columna objetivo**, y selecciona **Crear pipeline**.
+
+<Note>
+La lista **Conjunto de datos** de este diálogo muestra solo las fuentes de datos que se añadieron como archivos CSV. Las fuentes en Excel y Parquet se pueden añadir al espacio de trabajo, pero todavía no aparecen aquí.
+</Note>
+
+### Añade pasos de preprocesamiento
+
+Añade pasos desde el catálogo, como imputación, codificación y escalado. Consulta [Pasos de preprocesamiento](/docs/modeling/preprocessing/). El panel **Recomendaciones** propone pasos a partir del perfil del conjunto de datos.
+
+### Elige algoritmos y validación
+
+Selecciona el bloque **Selección de modelos**. Marca uno o más algoritmos (consulta el [Catálogo de algoritmos](/docs/modeling/algorithms/)) y configura la tarjeta **Validación cruzada**:
+
+- **Folds de CV**: de 2 a 20. El valor predeterminado es 10.
+- **Estrategia de folds**: **Estratificada** (la predeterminada en clasificación), **K-fold**, **Group k-fold** o **Estratificada por grupos**. Las estrategias estratificadas mantienen la proporción de cada clase igual en todos los folds.
+- **Columna de grupo**: opcional; consulta [Validación cruzada y folds por grupos](/docs/modeling/cross-validation/).
+
+Selecciona **Entrenar N algoritmos**.
+
+</Steps>
+
+De forma predeterminada, el motor usa el 70 por ciento de las filas para entrenar y reserva el 30 por ciento restante. La validación cruzada se ejecuta sobre las filas de entrenamiento; las filas reservadas se usan para las gráficas de evaluación.
+
+## Métricas
+
+El ranking tiene una columna por métrica: Accuracy, AUC, Recall, Prec., F1, Kappa y MCC. En un objetivo binario, Recall, Prec. y F1 miden la clase positiva. En un objetivo multiclase se promedian entre las clases, ponderadas por el número de filas de cada clase, y AUC se calcula una clase contra el resto, también ponderada. Todas las métricas son de mayor es mejor. Cada valor es el promedio de los folds de validación cruzada. El título sobre la tabla indica por qué métrica está ordenada; selecciona otro encabezado de columna para ordenar por ella. Los detalles están en la [Referencia de métricas](/docs/modeling/metrics/).
+
+## Gráficas
+
+Abre un modelo desde el ranking con **Ver detalles** para ver sus gráficas, agrupadas en pestañas.
+
+| Pestaña | Gráficas |
+|---|---|
+| **Diagnósticos** | Matriz de confusión, Curva ROC, Precisión-Recall, Distribución de clases |
+| **Explicabilidad** | Importancia de variables, Importancia por permutación |
+| **Curvas** | Calibración, Barrido de umbral, Lift, Ganancia |
+
+Calibración, Barrido de umbral, Lift y Ganancia solo están disponibles para objetivos binarios. La mayoría de las gráficas necesitan el pipeline guardado del modelo; si una gráfica indica que el modelo no tiene pipeline guardado, promueve primero el modelo desde la página de la ejecución.
+
+## Algoritmos
+
+El catálogo incluye modelos lineales, vecinos más cercanos, máquinas de vectores de soporte, Naive Bayes, análisis discriminante, árboles de decisión, bosques, boosting, redes neuronales y una línea base ficticia. Las librerías de gradient boosting y los modelos de aprendizaje profundo solo aparecen cuando el servidor los tiene instalados. La lista completa con sus identificadores está en el [Catálogo de algoritmos](/docs/modeling/algorithms/#classification).
+
+Cada ejecución también entrena un modelo de referencia **Línea base**. Aparece en el ranking, pero nunca se ordena y no se puede desplegar. Un modelo que no supera claramente a la línea base ha aprendido muy poco.
+
+## Clases desbalanceadas
+
+Cuando una clase es mucho más rara que las demás, la accuracy puede parecer alta aunque el modelo nunca prediga la clase rara. Si el objetivo está desbalanceado, el perfil de datos te avisa: una advertencia con una razón mayoría-minoría de 3 o más, y un nivel de error con 10 o más. El texto de la advertencia sugiere evaluar la ejecución con F1, accuracy balanceada o AUC, y mantener la división estratificada. La estrategia predeterminada **Estratificada** ya hace eso con los folds.
+
+En mlflow puedes atender el desbalance en tres lugares: elegir una métrica que respete la clase minoritaria, definir un parámetro de peso por clase en los algoritmos que lo ofrezcan (cambia el algoritmo a **Manual** y busca **class_weight**), y revisar la gráfica **Barrido de umbral** para mover el umbral de decisión.
+
+## Probabilidades y umbrales
+
+La mayoría de los clasificadores pueden devolver una probabilidad por clase, no solo una etiqueta. El endpoint de un modelo desplegado devuelve una probabilidad por clase cuando el modelo las proporciona. De forma predeterminada, cada fila recibe la etiqueta con mayor probabilidad. La gráfica **Barrido de umbral** muestra cómo cambian la precisión y el recall al mover el punto de corte, lo cual ayuda cuando un positivo no detectado cuesta más que una falsa alarma.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Referencia de métricas" href="/docs/modeling/metrics/">Qué mide cada columna del ranking.</Card>
+<Card title="Validación cruzada y folds por grupos" href="/docs/modeling/cross-validation/">Estrategias de folds y cómo mantener los grupos juntos.</Card>
+<Card title="Hiperparámetros y ajuste" href="/docs/modeling/hyperparameters/">Parámetros automáticos y manuales, y métodos de búsqueda.</Card>
+<Card title="Lee una ejecución" href="/docs/guides/runs/read-a-run/">Ranking, comparaciones y gráficas en detalle.</Card>
+</CardGrid>
