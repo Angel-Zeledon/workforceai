@@ -1,0 +1,84 @@
+---
+sourceHash: "8890b3de1577"
+title: "Qué es mlflow"
+description: "Qué hace mlflow, para quién es y cómo encajan sus piezas."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/what-is-machine-learning"
+  - "craft/ml-workflow"
+---
+
+mlflow es una plataforma visual para construir, desplegar y monitorizar modelos de machine learning. Conectas un conjunto de datos, decides cómo se prepara cada columna, eliges los algoritmos a entrenar, comparas los resultados y publicas el mejor modelo como un endpoint que otro software puede llamar. Todo lo haces en pantalla, y todo lo que haces en pantalla también está disponible a través de una API, un SDK de Python y un servidor de asistente (MCP).
+
+Está hecha para personas que quieren un modelo que funcione y un registro de cómo se creó: analistas, científicos de datos, ingenieros que necesitan predicciones dentro de una aplicación, y equipos que deben revisar y gobernar modelos. No necesitas escribir Python para usarla, y la exportación de código es opcional.
+
+## El flujo de trabajo en una imagen
+
+Cada proyecto sigue los mismos seis pasos. El **Resumen** del proyecto los lleva la cuenta, y cada paso tiene su propia pantalla.
+
+<CardGrid>
+<Card title="1. Datos" href="/docs/concepts/data/">Sube un archivo o conecta una base de datos. mlflow perfila los datos y marca los problemas.</Card>
+<Card title="2. Pipeline" href="/docs/concepts/pipelines/">Elige los pasos de preprocesamiento columna por columna, y después los algoritmos a entrenar.</Card>
+<Card title="3. Entrenar" href="/docs/concepts/runs-and-model-candidates/">Entrena varios algoritmos a la vez con validación cruzada.</Card>
+<Card title="4. Comparar" href="/docs/guides/runs/read-a-run/">Ordena los resultados en un ranking y abre las gráficas de cualquier modelo.</Card>
+<Card title="5. Desplegar" href="/docs/concepts/deployments-and-monitoring/">Registra el mejor modelo y sírvelo como endpoint REST.</Card>
+<Card title="6. Monitorizar" href="/docs/monitoring/drift-and-alerts/">Vigila la latencia y los errores, detecta la deriva y reentrena cuando cambian los datos.</Card>
+</CardGrid>
+
+Los pasos no son un camino de una sola vía. Cuando la monitorización muestra que los datos cambiaron, vuelves a **Datos** o a **Pipeline**, entrenas de nuevo y despliegas una versión mejor. La lección [El flujo de trabajo de machine learning](https://learning.mlflow.es/craft/ml-workflow/) explica por qué el trabajo se repite en ciclos.
+
+## Qué puedes construir
+
+mlflow admite cinco tipos de tarea. Cada una tiene sus propios algoritmos, métricas y gráficas:
+
+- **Clasificación**: predecir una categoría, como si un cliente se va a dar de baja.
+- **Regresión**: predecir un número, como el precio de una casa.
+- **Clustering**: agrupar filas similares cuando no tienes una columna objetivo.
+- **Detección de anomalías**: encontrar filas que se ven distintas del resto.
+- **Series temporales**: pronosticar cómo cambiará un valor con el tiempo.
+
+Consulta las páginas de **Tareas** para saber qué necesita cada una y cómo leer sus resultados. Los algoritmos que puedes elegir son los que el motor instalado ofrece para cada tarea, descubiertos automáticamente, así que la lista puede crecer cuando se actualiza la plataforma.
+
+Los pipelines se construyen con un conjunto de bloques:
+
+- **Pasos por columna**, como escalado, codificación, imputación de valores faltantes y PCA, elegidos columna por columna.
+- **Todos los algoritmos del motor**, con cada hiperparámetro editable. Puedes dejar un algoritmo en **Automático** para usar valores predeterminados razonables, o cambiarlo a **Manual**.
+- **Pipelines versionados**: cada cambio se guarda como una versión a la que puedes volver.
+- **Exportación**: lleva un modelo contigo como pipeline de scikit-learn, script de Python, notebook de Jupyter o ONNX.
+
+## Formas de usar mlflow
+
+| Quieres... | Usa |
+|---|---|
+| Explorar, construir y revisar modelos en pantalla | La app web en [app.mlflow.es](https://app.mlflow.es). Consulta el [Recorrido por la app](/docs/getting-started/tour/). |
+| Llamar a un modelo desplegado desde tu aplicación | El endpoint REST del despliegue. Consulta [Despliegues y monitorización](/docs/concepts/deployments-and-monitoring/). |
+| Automatizar cualquier cosa que haga la app | La [API REST](/docs/api/overview/) con una [clave de API](/docs/api/api-keys/). |
+| Trabajar desde Python o un notebook | El [SDK de Python](/docs/sdk/python/). |
+| Dejar que un asistente de IA lea tus proyectos y modelos | El [servidor MCP](/docs/mcp/server/). |
+
+La app, la API, el SDK y el servidor MCP usan la misma cuenta, los mismos espacios de trabajo y los mismos permisos. Una clave se limita a lo que puede hacer su propietario.
+
+## Dónde se ejecuta
+
+mlflow es privada por diseño. Los datos, los modelos y las predicciones se quedan en el servidor donde corre mlflow; no hay un conjunto compartido donde tus datos se mezclen con los de otros.
+
+- **La app alojada** en [app.mlflow.es](https://app.mlflow.es) es la forma más rápida de empezar.
+- **Tu propio servidor.** Puedes ejecutar la plataforma completa en un servidor que controles con Docker Compose, o en Kubernetes. Consulta [Instalar con Docker Compose](/docs/self-hosting/install/). Tus datos se quedan entonces en tus servidores y en tu almacenamiento.
+
+Un modelo que despliegas puede correr en la propia mlflow, en tu nube o en cualquier máquina como archivo. Consulta [Despliega en cualquier lugar](/docs/deploy/overview/).
+
+## Lo que mlflow no es
+
+- **No es un almacén de datos.** mlflow lee tus datos de archivos y bases de datos y conserva versiones de los conjuntos que agregas. No reemplaza el lugar donde tu empresa guarda sus datos.
+- **No es una garantía de precisión.** mlflow facilita entrenar y comparar modelos, y te muestra puntajes de validación cruzada honestos. Si un modelo es lo bastante bueno depende de tus datos y de tu problema. El sitio [Learn](https://learning.mlflow.es) explica cómo juzgarlo.
+- **No sustituye el criterio.** La plataforma elimina el trabajo repetitivo, pero elegir el objetivo, revisar la fuga de datos y decidir si una predicción es justo usarla siguen siendo decisiones tuyas.
+- **No es un lugar para código libre.** Los pipelines se arman con los pasos y algoritmos del catálogo. Para trabajo de código libre, usa [Notebooks y análisis](/docs/guides/notebooks-and-analyses/).
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Inicio rápido: tu primer modelo" href="/docs/getting-started/quickstart/">Entrena, compara y despliega un modelo en unos diez minutos.</Card>
+<Card title="Inicia sesión y tu cuenta" href="/docs/getting-started/sign-in/">Inicia sesión, restablece una contraseña y verifica tu correo.</Card>
+<Card title="Espacios de trabajo y proyectos" href="/docs/concepts/workspaces-and-projects/">Cómo se organiza el trabajo.</Card>
+</CardGrid>

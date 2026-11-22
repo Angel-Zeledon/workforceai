@@ -1,0 +1,85 @@
+---
+sourceHash: "f09ad3a5e6ef"
+title: "Roles y permisos"
+description: "Roles de espacio de trabajo, roles de proyecto, proyectos privados y lo que puede hacer cada rol."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "responsible-ml/privacy"
+---
+
+El acceso en mlflow tiene dos capas. Un **rol de espacio de trabajo** indica lo que puedes hacer en todo un espacio de trabajo. Un **rol de proyecto** indica lo que puedes hacer dentro de un proyecto. Tu rol efectivo en un proyecto se decide a partir de ambos, y siempre es el mismo en la app, la API, el SDK y el servidor MCP.
+
+## Roles de espacio de trabajo
+
+Un administrador del espacio de trabajo asigna a cada miembro un rol en **Ajustes** > **Miembros**. El espacio de trabajo tiene estos roles:
+
+| Rol | Qué significa |
+|---|---|
+| **Propietario** | Administrador. Puede gestionar miembros y es dueño de cada proyecto. |
+| **Administrador** | Lo mismo que Propietario. |
+| **Administrador de proyecto** | Lo mismo que Propietario. |
+| **Ingeniero de ML** | Construye y publica modelos: puede crear proyectos, conjuntos de datos, pipelines, ejecuciones, despliegues y entradas del registro, y puede ejecutar consultas sobre conexiones. |
+| **Científico de datos** | Los mismos permisos que Ingeniero de ML. |
+| **Miembro** | Los mismos permisos que Ingeniero de ML. |
+| **Lector** | Solo lectura. |
+| **Cuenta de servicio** | Solo lectura. Pensado para automatizaciones que solo leen. |
+
+Propietario, Administrador y Administrador de proyecto son los roles de administración: pueden invitar a personas, cambiar roles y cambiar cualquier cosa en todos los proyectos. Ingeniero de ML, Científico de datos y Miembro tienen actualmente los mismos permisos; los nombres sirven para describir el trabajo de cada persona.
+
+<Note>
+En esta versión, las llamadas de invitación y cambio de rol de la API de miembros solo aceptan `admin` y `member`, así que los demás roles de la lista pueden ser rechazados al intentar asignarlos. Las reglas de permisos de abajo ya se aplican a los ocho roles.
+</Note>
+
+Cada espacio de trabajo mantiene al menos un administrador: el último no puede eliminarse ni degradarse. Un administrador de la plataforma (ver la página **Administración de la plataforma**) puede abrir cualquier espacio de trabajo.
+
+Para agregar a alguien, esa persona debe tener ya una cuenta. Escribe su **Correo electrónico**, elige un **Rol** y selecciona **Invitar**. En el servicio alojado, tu plan limita el número de miembros.
+
+## Roles de proyecto
+
+Dentro de un proyecto hay tres roles:
+
+| Rol | Qué permite |
+|---|---|
+| **Lector** | Leer todo lo del proyecto, incluidos los comentarios. |
+| **Editor** | Además crear, ejecutar, editar y comentar: construir pipelines, entrenar, promover modelos. |
+| **Propietario** | Además gestionar los roles del proyecto y eliminar el proyecto. |
+
+Un propietario del proyecto abre **Miembros y acceso** en el encabezado del proyecto para dar a alguien un rol explícito, cambiarlo o quitarlo para que vuelva al rol predeterminado.
+
+## Cómo se decide tu rol efectivo
+
+mlflow mira la primera regla que aplica:
+
+1. Los **administradores** (Propietario, Administrador o Administrador de proyecto del espacio de trabajo, y administradores de la plataforma) son **Propietario** en cada proyecto.
+2. **No eres miembro del espacio de trabajo**: sin acceso. El proyecto ni siquiera aparece para ti.
+3. Se usa el **rol de proyecto explícito** que se te haya dado.
+4. Si no, obtienes el **rol predeterminado** del proyecto: **Editor**, a menos que el servidor esté configurado de otra manera.
+
+Los miembros **Lector** y **Cuenta de servicio** del espacio de trabajo quedan limitados a **Lector** en cada proyecto, sea cual sea el rol que les dé un propietario del proyecto. Un administrador del espacio de trabajo hace que alguien sea de solo lectura; un propietario del proyecto no puede deshacerlo, y intentar otorgar más se rechaza.
+
+Leer requiere Lector, cambiar requiere Editor y gestionar roles requiere Propietario. Algunas cosas están en el nivel del espacio de trabajo y no en un proyecto, como los conjuntos de datos, los secretos, los despliegues y el registro. Para ellos, mlflow solo verifica tu rol en el espacio de trabajo: cualquiera que no sea de solo lectura puede crearlos.
+
+## Proyectos privados
+
+La configuración del servidor para el rol predeterminado de proyecto puede ajustarse para que los proyectos sean privados. Entonces, un miembro del espacio de trabajo que no tiene un rol explícito en un proyecto no puede verlo: solo los administradores del espacio de trabajo y las personas con un rol pueden abrirlo. La página del proyecto muestra una nota, "Los proyectos son privados en esta instancia", y **Miembros y acceso** lista quién tiene acceso.
+
+Con el valor predeterminado de Editor, cada miembro del espacio de trabajo puede abrir cada proyecto.
+
+## Roles de solo lectura
+
+Si tu rol es de solo lectura en un proyecto, la app oculta las acciones que fallarían. Por ejemplo, el **Resumen** del proyecto muestra una insignia **Solo lectura** y omite el botón principal cuando el siguiente paso requiere permisos de edición. Los lectores pueden abrir ejecuciones, rankings, gráficas, modelos y despliegues, pero no pueden entrenar, editar ni desplegar.
+
+## Las claves de API actúan como su propietario
+
+Una clave de API nunca tiene más acceso que la persona que la creó. Sus roles de espacio de trabajo y de proyecto se aplican a cada llamada, y una clave creada por un miembro de solo lectura solo puede leer. Además, una clave tiene alcances: **read** (lectura), **write** (escritura), **predict** y, para los administradores de la plataforma, **admin**. Una clave limitada a **predict** solo puede llamar a modelos desplegados. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+Algunas acciones nunca aceptan una clave de API, como crear claves, cambiar tu contraseña y eliminar tu cuenta. Debes haber iniciado sesión para hacerlas.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Espacios de trabajo y proyectos" href="/docs/concepts/workspaces-and-projects/">Cómo se organizan los dos niveles.</Card>
+<Card title="Ajustes del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Invita a personas y gestiona un espacio de trabajo.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Credenciales y lo que permiten.</Card>
+</CardGrid>
