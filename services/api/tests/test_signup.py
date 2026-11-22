@@ -69,6 +69,7 @@ def test_config_reflects_enabled(client) -> None:
         "email_enabled": False,
         "email_verification_required": False,
         "demo_enabled": False,
+        "google_enabled": False,
     }
 
 

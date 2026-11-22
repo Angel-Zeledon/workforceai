@@ -165,6 +165,24 @@ class DemoGrant(UUIDMixin, TimestampMixin, Base):
     ip_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
 
 
+class UserIdentity(UUIDMixin, TimestampMixin, Base):
+    """An external sign-in identity (Google) linked to a user.
+
+    ``(provider, subject)`` is the stable key: a linked person still signs in
+    after changing the email address at the provider.
+    """
+
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_user_identities_subject"),)
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(256))
+
+
 class SalesLead(UUIDMixin, TimestampMixin, Base):
     """A "contact sales" submission from the public landing page.
 

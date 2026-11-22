@@ -296,6 +296,77 @@ To revoke a certificate (it then verifies as "revoked"):
 UPDATE academy_certificates SET revoked_at = now() WHERE code = 'MLF-XXXX-XXXX-XXXX';
 ```
 
+## Google sign-in
+
+"Continue with Google" on the sign-in and sign-up pages (OAuth 2.0 authorization
+code + PKCE over OpenID Connect). It is off, and the button hidden, until all of
+these are set: `MLFLOW_GOOGLE_CLIENT_ID`, `MLFLOW_GOOGLE_CLIENT_SECRET` (the
+`PYCARET_GOOGLE_CLIENT_ID` / `PYCARET_GOOGLE_CLIENT_SECRET` names work too) and
+`PYCARET_PUBLIC_BASE_URL`. `GET /api/v1/auth/config` reports `google_enabled`.
+
+### Create the OAuth client (Google Cloud Console)
+
+1. Open <https://console.cloud.google.com/>, create or pick a project.
+2. **Google Auth Platform -> Branding** (APIs & Services -> OAuth consent
+   screen): user type **External**; app name `mlflow`; support email; logo
+   optional; **Authorized domain** `mlflow.es`; links to the home page, privacy
+   policy and terms. **Data access**: scopes `openid`, `email`, `profile` (all
+   non-sensitive, no Google review). **Audience -> Publish app** ("In
+   production"); while in "Testing" only listed test users can sign in.
+3. **Clients -> Create client** (Credentials -> Create credentials -> OAuth
+   client ID), type **Web application**:
+   - Authorized JavaScript origins: `https://app.mlflow.es`
+   - Authorized redirect URIs: `https://app.mlflow.es/api/v1/auth/google/callback`
+4. Copy the client ID and the client secret.
+
+The redirect URI is always `<PYCARET_PUBLIC_BASE_URL>/api/v1/auth/google/callback`
+(never taken from request headers) and must match Google's console **byte for
+byte** (https, no trailing slash). Behind the Caddy ingress `/api/*` already
+reaches the API on the app host, so nothing else needs routing.
+
+### Turn it on
+
+In `/opt/mlflow-es/.env`:
+
+```
+MLFLOW_GOOGLE_CLIENT_ID=<client id>.apps.googleusercontent.com
+MLFLOW_GOOGLE_CLIENT_SECRET=<client secret>
+```
+
+(`PYCARET_PUBLIC_BASE_URL` is already `https://${PYCARET_APP_DOMAIN}` in the
+prod compose file.) Then deploy (the release adds migration `d5b8a3c7e2f4`, the `user_identities`
+table) and open `/login` in a private window. Keep the secret out of git and
+screenshots; rotate it in the console if it leaks.
+
+### How it behaves
+
+- **State, nonce, PKCE.** `GET /auth/google/start` keeps a random state, nonce
+  and PKCE verifier in a signed 10-minute HttpOnly cookie (bound to the browser
+  that started the flow). The callback needs that cookie and a matching `state`.
+  The `id_token` is checked for signature (Google's JWKS, cached 1 h, refetched
+  once on an unknown key), issuer, audience, expiry and nonce; `email_verified`
+  must be true.
+- **Existing account, same email.** Linked and signed in, only when that
+  account's email is verified here. An account whose email was never verified
+  is never linked (whoever registered it may not own the mailbox): the person is
+  told to verify, or reset the password, and try again.
+- **New email.** An account and personal workspace are created only while
+  `PYCARET_ALLOW_PUBLIC_SIGNUP=true`. Otherwise the person sees "ask your
+  administrator or contact sales"; nothing is created. A new account has no
+  password until the person uses "Forgot password".
+- **Email verification gate.** A Google-verified email counts as verified.
+- **Sessions.** The browser lands on `/auth/google/callback#rt=...` (a
+  refresh token in the URL fragment, never sent to a server or logged) and the
+  web app redeems it once. A linked identity keeps signing in if the Google
+  address changes; deleting the account unlinks it.
+- **Rate limit.** Start and callback share the login per-IP limit.
+
+Errors come back as `/login?google_error=<code>` (`signup_disabled`,
+`link_unverified`, `email_unverified`, `email_missing`, `identity_conflict`,
+`account_inactive`, `terms_required`, `state_invalid`, `cancelled`,
+`token_invalid`, `exchange_failed`, `provider_unavailable`), shown translated
+(en, es). The server log has the reason without secrets.
+
 ## Troubleshooting
 
 | Symptom                                                | Likely cause | Fix |

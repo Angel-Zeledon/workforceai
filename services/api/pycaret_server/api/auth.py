@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server import demo, email_verification, mailer, notifications
+from pycaret_server import demo, email_verification, google_auth, mailer, notifications
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
     ChangePasswordRequest,
@@ -56,6 +56,7 @@ from pycaret_server.db import (
     RecommendationDismissal,
     Run,
     User,
+    UserIdentity,
     Workspace,
     WorkspaceMember,
     get_db,
@@ -90,6 +91,7 @@ def auth_config() -> AuthConfigResponse:
         email_enabled=mailer.email_enabled(),
         email_verification_required=email_verification.verification_required(),
         demo_enabled=settings.demo_enabled,
+        google_enabled=google_auth.is_enabled(),
     )
 
 
@@ -834,6 +836,12 @@ def delete_me(
         .execution_options(synchronize_session=False)
     )
 
+    # Unlink external sign-in identities (the Google account can sign up again).
+    db.execute(
+        delete(UserIdentity)
+        .where(UserIdentity.user_id == user.id)
+        .execution_options(synchronize_session=False)
+    )
     now = datetime.now(UTC)
     _revoke_sessions(db, user.id)
     for key in db.scalars(

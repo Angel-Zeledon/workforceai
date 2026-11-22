@@ -12,6 +12,7 @@ import { FullPageLoader } from '@/components/FullPageState';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { CheckInbox } from '@/pages/VerifyEmail';
 import { DemoStart } from '@/components/Demo';
+import { GoogleButton, GoogleError } from '@/components/GoogleButton';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD_BYTES = 72;
@@ -27,6 +28,7 @@ export function Signup() {
     retry: false,
   });
 
+  const googleError = new URLSearchParams(loc.search).get('google_error');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -112,6 +114,13 @@ export function Signup() {
           </Link>
         </p>
       </header>
+      {googleError && <GoogleError code={googleError} />}
+      {config.data?.google_enabled && (
+        <div className="mb-5">
+          <GoogleButton intent="signup" />
+          <p className="mt-4 text-center text-xs uppercase tracking-wide muted">{t('google.or')}</p>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

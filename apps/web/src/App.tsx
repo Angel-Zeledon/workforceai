@@ -16,6 +16,7 @@ import { Signup } from '@/pages/Signup';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { VerifyEmail } from '@/pages/VerifyEmail';
+import { GoogleCallback } from '@/pages/GoogleCallback';
 import { VerifiedGate } from '@/components/VerifiedGate';
 import { CookieNotice } from '@/components/CookieNotice';
 import { FullPageLoader } from '@/components/FullPageState';
@@ -109,6 +110,7 @@ function AppRoutes() {
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
       <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/google/callback" element={<GoogleCallback />} />
       <Route path="/verify-email" element={<AuthGate><VerifyEmail /></AuthGate>} />
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
