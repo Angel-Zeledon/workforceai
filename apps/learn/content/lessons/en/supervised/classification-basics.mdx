@@ -1,8 +1,8 @@
 ---
 title: "Classification"
 description: "Predicting a category: decision boundaries, probabilities and thresholds."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -17,33 +17,101 @@ tryIt:
   section: pipelines
   label: "Train a classification pipeline"
   steps:
-    - "Pipelines > New pipeline > Task: Classification"
-quiz: []
+    - "Open Pipelines and choose New pipeline."
+    - "Set Task to Classification, pick a dataset (for example the juice sample, where the target Purchase tells which of two brands a customer bought) and choose the Target column."
+    - "Open the pipeline, add the Model selection block with a few algorithms and train."
+    - "Open the run and compare the algorithms on the leaderboard."
+quiz:
+  - q: "What is the difference between binary and multiclass classification?"
+    options:
+      - "Binary uses numbers and multiclass uses text"
+      - "Binary has two possible classes, multiclass has three or more"
+      - "Binary models are always more accurate"
+      - "There is no difference"
+    answer: 1
+    explain: "A binary target has two values (for example buys / does not buy). A multiclass target has three or more (for example a plan: basic, plus, pro)."
+  - q: "A model gives a customer a probability of 0.62 of buying. With the default threshold of 0.5, and then with a threshold of 0.7, what class does it predict?"
+    options:
+      - "Buys with both thresholds"
+      - "Buys with 0.5 and does not buy with 0.7"
+      - "Does not buy with 0.5 and buys with 0.7"
+      - "Does not buy with either"
+    answer: 1
+    explain: "The model predicts the positive class when the probability is at or above the threshold. 0.62 is above 0.5 but below 0.7."
+  - q: "You raise the threshold from 0.5 to 0.8. What usually happens?"
+    options:
+      - "More positive predictions, with higher recall"
+      - "Fewer positive predictions, with higher precision and lower recall"
+      - "The model is retrained"
+      - "The probabilities change"
+    answer: 1
+    explain: "A higher threshold makes the model more demanding before it says positive. It makes fewer positive predictions, and those are more often right, but it misses more real positives."
 ---
-
-{/*
-WRITER BRIEF (batch L3). Delete this comment when the lesson is done and set status: complete.
-Notes: Diagram: 2D boundary. Juice sample (Purchase).
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+**Classification** is the task of predicting a category: spam or not spam, which of two brands a customer will buy, which of five species a flower belongs to. The target takes values from a short list of **classes**.
+
+- **Binary classification** has two classes, usually called positive and negative. The positive class is the one you care about finding, such as "customer will leave".
+- **Multiclass classification** has three or more classes, and each row belongs to exactly one.
+
+Most models do not output a class directly. They output a **score** for each class, often turned into a **probability** between 0 and 1. A probability of 0.8 for "buys" means the model is fairly sure. To get a class you need a rule, and the simplest rule is a **threshold**: predict the positive class when its probability is at least the threshold (0.5 by default).
+
+The threshold is a business decision, not a technical detail. If missing a customer who will leave is costly, lower the threshold and catch more of them, accepting more false alarms. If every alarm triggers an expensive action, raise it.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="Two classes in a space of two features. The line is the decision boundary, where the probability is one half. The shaded band is where the model is uncertain.">
+<DecisionBoundary />
+</Figure>
+
+A model with two inputs divides the plane into regions. Points on one side of the boundary are predicted as class A and points on the other as class B. The further a point is from the boundary, the more confident the model is. A straight boundary belongs to simple models such as logistic regression. Flexible models, such as trees and neighbours, draw bent and fragmented boundaries, which can follow the data closely and can also overfit (see [overfitting and bias-variance](/supervised/overfitting-bias-variance/)).
 
 ## The math
 
-{/* TODO */}
+A common way to get probabilities is to compute a score <M tex="z" /> as a weighted sum of the inputs and squeeze it through the **sigmoid** function:
+
+<MathBlock tex="p = \sigma(z) = \frac{1}{1 + e^{-z}}" />
+
+The sigmoid maps any number to the range 0 to 1. A score of 0 gives 0.5, large positive scores give values near 1, and large negative scores give values near 0. The decision boundary is where <M tex="z = 0" />, which for a weighted sum is a straight line (or a flat surface with more inputs).
+
+For multiclass problems the same idea extends with the **softmax** function, which turns one score per class into probabilities that add up to 1.
+
+The predicted class for a threshold <M tex="t" /> is
+
+<MathBlock tex="\hat{y} = \begin{cases} 1 & \text{if } p \ge t \\ 0 & \text{otherwise} \end{cases}" />
+
+Changing <M tex="t" /> moves the decision, not the model. The probabilities stay the same.
 
 ## Worked example
 
-{/* TODO */}
+A model scores six customers on the chance of buying (1 = buys). The numbers are illustrative.
+
+| Customer | Probability | Actually bought |
+|---|---|---|
+| A | 0.90 | yes |
+| B | 0.80 | yes |
+| C | 0.65 | no |
+| D | 0.40 | yes |
+| E | 0.30 | no |
+| F | 0.10 | no |
+
+Three thresholds give three different sets of predictions. TP is a predicted buyer who bought, FP a predicted buyer who did not, FN a missed buyer and TN a correct "no".
+
+| Threshold | Predicted buyers | TP | FP | FN | TN | Accuracy | Precision | Recall |
+|---|---|---|---|---|---|---|---|---|
+| 0.35 | A, B, C, D | 3 | 1 | 0 | 2 | 5/6 = 0.83 | 3/4 = 0.75 | 3/3 = 1.00 |
+| 0.50 | A, B, C | 2 | 1 | 1 | 2 | 4/6 = 0.67 | 2/3 = 0.67 | 2/3 = 0.67 |
+| 0.70 | A, B | 2 | 0 | 1 | 3 | 5/6 = 0.83 | 2/2 = 1.00 | 2/3 = 0.67 |
+
+Precision is TP / (TP + FP): of the customers we flagged, how many bought. Recall is TP / (TP + FN): of the customers who bought, how many we found. Lowering the threshold to 0.35 finds all the buyers (recall 1.00) at the cost of a false alarm. Raising it to 0.70 gives no false alarms (precision 1.00) but misses customer D. The default of 0.5 is not best for any of the measures here. This trade-off is the subject of [precision-recall curves](/evaluation/precision-recall-curves/).
+
+Accuracy alone would not have told the story: 0.83 appears twice with very different behaviour.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Treating 0.5 as a law.** It is a default. Choose the threshold from the cost of each kind of mistake, using validation data.
+- **Reading a score as a probability.** Some models give scores that are not calibrated: "0.9" does not mean 90% of such cases are positive. See [calibration](/evaluation/calibration/).
+- **Judging by accuracy on imbalanced data.** If 95% of the rows are negative, always predicting "negative" has 95% accuracy and is useless. Look at precision and recall, and see [imbalanced data](/data/imbalanced-data/).
+- **Encoding unordered classes as numbers 1, 2, 3.** A model may read an order into them. Pass them as categories and use a multiclass method.
+- **Choosing the threshold on the test set.** That makes the test score optimistic. Choose it on validation data and keep the test rows for the final check.
