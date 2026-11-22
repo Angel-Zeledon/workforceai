@@ -1,0 +1,113 @@
+---
+sourceHash: "e3ee0a6ac3f2"
+title: "Transformaciones: logaritmo, potencia y discretización"
+description: "Reforma variables sesgadas para que los modelos vean mejor las relaciones, y aprende qué da y qué cuesta discretizar."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Usar transformaciones logarítmicas y de potencia en datos sesgados"
+  - "Saber cuándo la discretización ayuda o perjudica"
+  - "Transformar un objetivo y devolver las predicciones a la escala original"
+prerequisites:
+  - "features/scaling"
+docs:
+  - "modeling/preprocessing"
+  - "tasks/regression"
+tryIt:
+  section: pipelines
+  label: "Agrega una transformación de potencia"
+  steps:
+    - "Abre Pipelines y elige un pipeline de regresión con una columna numérica sesgada."
+    - "En el catálogo de pasos, abre la categoría Escalado y añade Transformación de potencia."
+    - "Elige yeo-johnson, que acepta cero y valores negativos, y entrena."
+    - "Compara la ejecución con una copia del pipeline que no tenga el paso."
+quiz:
+  - q: "Una columna de ingresos tiene una cola larga a la derecha. ¿Qué transformación comprime más directamente los valores grandes?"
+    options:
+      - "Escalado estándar"
+      - "log(1 + x)"
+      - "Escalado min-máx"
+      - "Elevar al cuadrado"
+    answer: 1
+    explain: "Un logaritmo crece lento, así que los valores grandes se acercan mucho más que los pequeños. El escalado es un mapa lineal y no cambia la forma."
+  - q: "¿Cuándo NO se puede usar Box-Cox, mientras que Yeo-Johnson sí?"
+    options:
+      - "Cuando los datos están sesgados"
+      - "Cuando los datos contienen valores cero o negativos"
+      - "Cuando los datos tienen valores atípicos"
+      - "Cuando los datos son categóricos"
+    answer: 1
+    explain: "Box-Cox necesita valores estrictamente positivos. Yeo-Johnson está definida para cualquier número real."
+  - q: "Entrenas un modelo con log(1 + precio) y predice 6.9. ¿Qué reportas como precio?"
+    options:
+      - "6.9"
+      - "exp(6.9) - 1, unos 991"
+      - "log(6.9)"
+      - "6.9 al cuadrado"
+    answer: 1
+    explain: "Las predicciones están en la escala transformada y deben devolverse con la inversa, aquí exp(x) - 1. Ten en cuenta que el valor devuelto tiende a la mediana, no a la media, del precio."
+---
+
+## Intuición
+
+Muchas cantidades reales no son simétricas: ingresos, precios, tiempos de espera, conteos. La mayoría de los valores son pequeños y unos pocos son enormes. Un modelo que supone relaciones aproximadamente simétricas, como la regresión lineal, tiene problemas con eso: los pocos gigantes dominan el ajuste.
+
+Una **transformación** aplica una función a cada valor para cambiar la forma de la distribución. La más común para datos positivos sesgados a la derecha es el logaritmo. Convierte la multiplicación en suma: el paso de 10 a 100 y el paso de 1,000 a 10,000 pasan a tener el mismo tamaño. Los valores grandes se comprimen y los pequeños se separan, así que la variable se ve más simétrica y su relación con el objetivo suele acercarse más a una recta.
+
+Hay tres herramientas que conocer:
+
+- **Logaritmo**: simple, interpretable, para datos positivos sesgados.
+- **Transformaciones de potencia** (Box-Cox, Yeo-Johnson): una familia cuyo exponente se elige a partir de los datos para que la distribución sea lo más parecida a una campana.
+- **Discretización**: cortar una columna numérica en rangos ("menos de 30", "de 30 a 50", "más de 50"). Cambia detalle por robustez y puede capturar efectos no lineales con un modelo simple, pero desecha información.
+
+## Visualízalo
+
+<Figure caption="Una variable sesgada a la derecha antes y después de una transformación logarítmica: la cola larga se acorta y la forma se acerca a la simetría. Las alturas de las barras son un esquema ilustrativo.">
+<SkewTransform beforeLabel="Sesgada: una cola larga a la derecha" afterLabel="Después del logaritmo: más cercana a la simetría" beforeAxis="Valor" afterAxis="log(1 + valor)" note="Formas esquemáticas" />
+</Figure>
+
+## La matemática
+
+**Logaritmo.** <M tex="x' = \log(1 + x)" /> (escrito <M tex="\text{log1p}" /> en el código) funciona para <M tex="x > -1" />, y mantiene 0 en 0. Su inversa es <M tex="x = e^{x'} - 1" />.
+
+**Transformaciones de potencia.** Box-Cox, para <M tex="x" /> estrictamente positivo, con exponente <M tex="\lambda" />:
+
+<MathBlock tex="x' = \begin{cases} \dfrac{x^{\lambda} - 1}{\lambda} & \lambda \neq 0 \\[2mm] \ln x & \lambda = 0 \end{cases}" />
+
+Yeo-Johnson extiende la misma idea a valores cero y negativos. En ambas, <M tex="\lambda" /> se ajusta a partir de los datos de entrenamiento por máxima verosimilitud, así que es un parámetro aprendido, como la media en el escalado estándar. Cuando <M tex="\lambda < 1" /> los valores grandes se comprimen; cuando <M tex="\lambda > 1" /> se estiran.
+
+**La asimetría** (skewness) mide la falta de simetría: 0 para una variable simétrica, positiva para una cola larga a la derecha.
+
+**Devolver un objetivo a su escala.** Si el modelo predice <M tex="\hat{y}'" /> en la escala transformada, la predicción en la escala original es <M tex="g^{-1}(\hat{y}')" />. Para el logaritmo, <M tex="e^{\hat{y}'} - 1" />. Como la transformación es no lineal, el valor devuelto queda más cerca de la mediana que de la media de la distribución de resultados posibles. Para muchos usos eso basta; si necesitas la media, aplica una corrección o modela la escala original.
+
+## Ejemplo resuelto
+
+Ocho valores de una variable sesgada: 1, 2, 3, 5, 10, 20, 50, 200. (Calculado con NumPy, SciPy y scikit-learn.)
+
+- La media es 36.4 y la mediana 7.5: la cola arrastra la media muy por encima del centro. La asimetría es **2.04**.
+- Después de <M tex="\log(1+x)" /> los valores son 0.69, 1.10, 1.39, 1.79, 2.40, 3.04, 3.93, 5.30. La asimetría baja a **0.68**.
+- Una transformación Yeo-Johnson ajusta <M tex="\lambda \approx -0.28" /> sobre estos ocho valores y lleva la asimetría a unos **0.17**, más cerca de la simetría que el logaritmo simple.
+
+Ejemplo con objetivo. Supón que el precio de una casa en miles es 100 y 1,000 para dos casas. Sus valores log(1 + precio) son 4.62 y 6.91. Un modelo que predice 6.909 para una tercera casa devuelve exp(6.909) - 1, que es 1,000.0 (con la precisión mostrada). El mapeo es automático cuando la herramienta deshace la transformación por ti; si lo haces a mano, aplica siempre la inversa.
+
+**Discretización.** Edad de 18 a 80 cortada en "menos de 30", "30 a 50", "más de 50". Un modelo lineal ahora puede dar a cada rango su propio nivel, así que puede capturar un efecto que sube y luego se aplana. Los costos: todos en un rango se tratan como idénticos (una persona de 29 y una de 18 reciben el mismo valor), los puntos de corte son arbitrarios, y una persona de 30 y una de 29 de pronto son "distintas". Prefiere primero una transformación de potencia o un modelo flexible; discretiza cuando la relación sea realmente escalonada, o para comunicar.
+
+## Cómo lo hace mlflow
+
+- **Pasos.** En Pipeline Studio, la categoría **Escalado** del catálogo de pasos tiene **Transformación logarítmica** (log1p, para valores mayores que -1; sin configuración) y **Transformación de potencia**, con **method** en **yeo-johnson** (por defecto) o **box-cox** (solo valores estrictamente positivos). La **Transformación por cuantiles** mapea los valores a una distribución uniforme o normal.
+- **Aprendida con filas de entrenamiento.** El exponente de la transformación de potencia se ajusta con las filas de entrenamiento de cada partición, como cualquier otro paso.
+- **Recomendaciones.** El recomendador observa la asimetría y los valores atípicos para sugerir escaladores; las transformaciones las agregas tú.
+- **Asistente de entrenamiento rápido.** El interruptor **Transformación** aplica una transformación de potencia Yeo-Johnson a las variables numéricas.
+- **Objetivos de series de tiempo.** En un pipeline de pronóstico, los escaladores, la **Transformación de potencia** y la **Transformación logarítmica** pueden aplicarse a la serie objetivo misma, y mlflow deshace la transformación en los pronósticos.
+- **Discretización.** Por ahora no hay un paso de discretización en el catálogo. Prepara los rangos en tus datos antes de subirlos, usando puntos de corte fijos y documentados, no calculados con las filas de prueba.
+
+## Errores comunes
+
+- **Usar logaritmo con cero o valores negativos.** El logaritmo simple no está definido ahí. Usa log(1 + x) para datos no negativos, o Yeo-Johnson para cualquier valor.
+- **Transformar antes de dividir.** Un exponente ajustado usa todas las filas. Mantén la transformación dentro del pipeline.
+- **Olvidar invertir el objetivo.** Reportar errores en la escala logarítmica oculta el tamaño real de los errores. Evalúa siempre en las unidades que la gente entiende.
+- **Esperar que los árboles se beneficien.** Los modelos de árboles no se ven afectados por transformaciones monótonas de una variable, porque dividen por orden, no por valor.
+- **Discretizar por defecto.** Descarta información y crea saltos artificiales. Úsala para efectos escalonados o para explicar, y elige los puntos de corte con conocimiento del dominio.
+- **Juzgar solo por la apariencia.** Una transformación que vuelve más bonito un histograma puede no ayudar al modelo. Compara el puntaje con validación cruzada con y sin ella.

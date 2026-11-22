@@ -1,0 +1,111 @@
+---
+sourceHash: "9f1a6bceccdd"
+title: "Fuga de datos"
+description: "Cuando información del futuro o del objetivo se cuela en el entrenamiento, los puntajes mienten."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Reconocer la fuga de la variable objetivo y la contaminación entre entrenamiento y prueba"
+  - "Explicar por qué el preprocesamiento debe ajustarse solo con las filas de entrenamiento, dentro de cada partición"
+  - "Usar la señal de fuga del perfil de datos"
+prerequisites:
+  - "data/train-test-split"
+docs:
+  - "concepts/pipelines"
+  - "modeling/cross-validation"
+  - "guides/data/explore"
+tryIt:
+  section: data
+  label: "Busca advertencias de fuga"
+  steps:
+    - "Abre Datos y elige un conjunto de datos con una columna objetivo."
+    - "Haz clic en Explorar y abre la pestaña Calidad."
+    - "Lee la tarjeta Fuga de la variable objetivo: las asociaciones más fuertes con el objetivo, y cualquier advertencia."
+    - "Para cada columna marcada, pregúntate si su valor se conoce en el momento en que harías una predicción."
+quiz:
+  - q: "Un modelo de abandono usa una columna llamada cancellation_date, que solo se llena para los clientes que se fueron. La exactitud de validación es 99%. ¿Cuál es la explicación más probable?"
+    options:
+      - "El modelo es excelente"
+      - "Fuga de la variable objetivo: la columna se registra por el desenlace y no está disponible al predecir"
+      - "El conjunto de datos es demasiado grande"
+      - "La tasa de aprendizaje es demasiado alta"
+    answer: 1
+    explain: "Una columna que solo existe después del desenlace codifica la respuesta. El modelo parece perfecto en validación y no sirve en producción, donde la columna está vacía."
+  - q: "Estandarizas cada columna con la media y la desviación estándar de todo el conjunto de datos, y luego divides en entrenamiento y prueba. ¿Qué está mal?"
+    options:
+      - "Nada, escalar es inofensivo"
+      - "Las filas de prueba influyeron en las estadísticas usadas en las filas de entrenamiento, así que el puntaje de prueba es algo optimista"
+      - "Estandarizar necesita etiquetas"
+      - "El conjunto de entrenamiento queda demasiado pequeño"
+    answer: 1
+    explain: "Cualquier estadística aprendida de los datos (media, cuantil, frecuencia de una categoría) debe venir solo de las filas de entrenamiento. Si no, información de las filas de prueba fluye hacia el entrenamiento."
+  - q: "Tus filas son mediciones repetidas de 200 máquinas, y el modelo se usará en máquinas nuevas. La validación k-fold aleatoria da AUC 0.95; agrupar por máquina da 0.78. ¿Qué puntaje te fías?"
+    options:
+      - "0.95, porque es más alto"
+      - "0.78, porque las máquinas nuevas nunca aparecen en los datos de entrenamiento"
+      - "El promedio, 0.865"
+      - "Ninguno: el AUC no se puede usar aquí"
+    answer: 1
+    explain: "Con particiones aleatorias, el modelo ve otras filas de la misma máquina durante el entrenamiento y la reconoce. Eso es fuga por grupo. El puntaje agrupado coincide con el uso real."
+---
+
+## Intuición
+
+Imagina a un profesor que entrega las preguntas del examen la noche anterior. Todos sacan 100%, y el examen no te dice nada sobre lo que saben los estudiantes. La **fuga de datos** es el mismo fallo en el aprendizaje automático: el modelo recibe, durante el entrenamiento o la evaluación, información que no tendrá cuando haga predicciones reales. El puntaje se ve excelente. El modelo no lo es.
+
+La fuga tiene tres formas comunes.
+
+- **Fuga de la variable objetivo.** Una variable se registra después de, o por causa de, el desenlace. Ejemplos: una columna "reembolso emitido" al predecir fraude; una columna "medicamento al alta" al predecir reingreso hospitalario; un número de factura asignado solo a los clientes que pagaron.
+- **Contaminación entre entrenamiento y prueba.** Algo aprendido de las filas de prueba llega al proceso de entrenamiento. El caso clásico es ajustar un escalador, un imputador o un selector de variables con todo el conjunto de datos antes de dividirlo.
+- **Fuga por grupo y por tiempo.** Filas relacionadas quedan a ambos lados de la división (varias visitas de un mismo paciente), o se usan filas futuras para predecir el pasado.
+
+La pregunta que hay que hacerle a cada columna y a cada paso es la misma: **¿tendría yo exactamente esta información en el momento de una predicción real?**
+
+## Visualízalo
+
+<Figure caption="Arriba: ajustar el escalador antes de dividir deja que las filas de prueba den forma a los datos de entrenamiento. Abajo: dividir primero, aprender las estadísticas solo de las filas de entrenamiento y luego aplicarlas sin cambios a las filas de prueba.">
+<LeakageFlow wrongTitle="Con fuga: ajustar antes de dividir" rightTitle="Correcto: dividir, luego ajustar solo con entrenamiento" allRows="Todas las filas" fitAll="Ajustar el escalador con todas las filas" split="Dividir" splitFirst="Dividir" fitTrain="Ajustar el escalador con entrenamiento" applyTest="Aplicar a prueba" />
+</Figure>
+
+El orden con fuga parece inofensivo porque no interviene ninguna etiqueta. Aun así filtra: la media y la dispersión con las que se escalan las filas de entrenamiento ya contienen las filas de prueba.
+
+## La matemática
+
+Sea un paso de preprocesamiento que aprende parámetros <M tex="\theta" /> a partir de datos, por ejemplo la media y la desviación estándar de una columna. El procedimiento honesto aprende <M tex="\theta" /> solo de las filas de entrenamiento <M tex="D_{\text{train}}" /> y aplica el mismo mapa fijo a filas nuevas:
+
+<MathBlock tex="\theta = g(D_{\text{train}}), \qquad x' = h_{\theta}(x)" />
+
+El procedimiento con fuga usa <M tex="\theta = g(D_{\text{train}} \cup D_{\text{test}})" />. Ahora las filas de prueba influyen en las entradas del modelo, así que el puntaje de prueba ya no es una estimación para datos no vistos. Para una media o una desviación estándar el efecto suele ser pequeño; para un selector de variables o una codificación por objetivo, que miran las etiquetas, puede ser grande.
+
+Con validación cruzada la regla se aplica en cada partición: en cada ronda, <M tex="g" /> ve solo las <M tex="k-1" /> particiones de entrenamiento de esa ronda, nunca la partición de validación.
+
+Para detectar variables sospechosas, mlflow mide qué tan fuertemente se asocia cada variable con el objetivo en una escala de 0 a 1 (una medida al estilo de la información mutua normalizada, para categorías y números agrupados en intervalos). Una variable que puntúa cerca de 1 contra el objetivo casi lo determina. Eso es raro en datos honestos.
+
+## Ejemplo resuelto
+
+Dos cálculos pequeños, ambos hechos con NumPy.
+
+**Escalado contaminado.** Los valores de entrenamiento de una columna son 10, 12, 14 (media 12, desviación estándar 1.63). Un valor de prueba es 100.
+
+- Honesto: el valor de prueba se convierte en <M tex="(100 - 12)/1.63 \approx 53.9" />. Es claramente enorme, así que el modelo recibe una advertencia de que la fila está muy fuera de lo que ha visto.
+- Con fuga: el escalador se ajusta con los cuatro valores (media 34, desviación estándar 38.1). El valor de prueba se convierte en 1.73, un número corriente, y los tres valores de entrenamiento quedan en -0.63, -0.58 y -0.52, apretados. El pipeline ocultó el valor atípico y distorsionó los datos de entrenamiento, usando información de la fila de prueba.
+
+**Fuga de la variable objetivo.** Un conjunto de datos de telecomunicaciones tiene 5,000 clientes y un objetivo `churned`. Una columna `retention_offer_accepted` se llena solo después de que el cliente llama para cancelar. Su asociación con el objetivo es 0.97. Una columna `monthly_charges` puntúa 0.12. Un modelo entrenado con ambas obtiene puntajes de validación casi perfectos, pero al momento de predecir (antes de que el cliente cancele) `retention_offer_accepted` siempre está vacía. (Los números de este párrafo son ilustrativos.) La solución no es un mejor modelo: elimina la columna.
+
+## Cómo lo hace mlflow
+
+- **Señal de fuga.** El perfil de datos compara cada variable con el objetivo. Una variable con una asociación de **0.80 o más** se reporta como posible fuga, con la columna, la fuerza y la medida. La advertencia es consultiva: tú decides si la columna se conoce al momento de predecir. No se hace ninguna afirmación con conjuntos de menos de 20 filas, y un conjunto grande se evalúa con una muestra estratificada de hasta 50,000 filas; la tarjeta indica cuándo solo se evaluó un subconjunto. Las columnas de texto libre y las categóricas de alta cardinalidad se omiten.
+- **Dónde verla.** Abre **Datos**, abre un conjunto de datos con **Explorar** y lee la pestaña **Calidad**: la tarjeta **Fuga de la variable objetivo** lista las asociaciones más fuertes, y el **Puntaje de calidad** cuenta la fuga como uno de sus componentes.
+- **Los pasos se ajustan dentro de cada partición.** En Pipeline Studio, cada paso que añades forma parte del modelo. Se ajusta con las filas de entrenamiento de cada partición y se aplica a las filas que se van a puntuar, así que el ejemplo de escalado de arriba no puede ocurrir en un pipeline.
+- **Fuga por grupo.** Una **Columna de grupo** en la tarjeta de **Validación cruzada** mantiene cada grupo de un solo lado de la división y de cada partición. Ver [Validación cruzada](/evaluation/cross-validation/).
+
+## Errores comunes
+
+- **Preprocesar el archivo antes de subirlo.** Escalar, imputar o seleccionar variables en una hoja de cálculo o en un notebook, y luego subir, produce fuga. Hazlo como pasos del pipeline.
+- **Confiar en un puntaje demasiado bueno.** Un AUC de 0.99 en un problema difícil es motivo para buscar fuga antes de celebrar. Revisa primero las variables más fuertes.
+- **Conservar identificadores y marcas de tiempo que codifican el desenlace.** Un ID asignado en orden de registro, o una hora de "última actualización" que se pone cuando un caso se cierra, puede revelar la etiqueta. Pregunta cómo se crea cada columna.
+- **Divisiones aleatorias sobre filas relacionadas.** Las mediciones repetidas, los eventos de un mismo usuario y las series de tiempo necesitan divisiones por grupo o ordenadas por tiempo.
+- **Codificación por objetivo con todos los datos.** Una codificación construida con el objetivo debe ajustarse por partición, como en [Codificación de variables categóricas](/features/encoding/).
+- **Tomar la advertencia del perfil como veredicto.** Una asociación alta también puede ser un predictor realmente fuerte. Decide preguntando cuándo se conoce el valor.

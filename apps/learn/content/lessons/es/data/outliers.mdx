@@ -1,0 +1,122 @@
+---
+sourceHash: "11322e7038e0"
+title: "Valores atípicos"
+description: "Errores, eventos raros o la propia señal: cómo encontrar valores atípicos y cuándo tratarlos."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Detectar valores atípicos con las vallas del RIC y con puntajes z"
+  - "Separar los errores de datos de los valores extremos reales"
+  - "Elegir entre recortar, winsorizar, transformar o conservar"
+prerequisites:
+  - "data/exploratory-data-analysis"
+docs:
+  - "modeling/preprocessing"
+  - "guides/data/explore"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de winsorización"
+  steps:
+    - "Abre Pipelines y elige un pipeline."
+    - "En el catálogo de pasos, abre la categoría Valores atípicos y añade Winsorización."
+    - "Deja los límites en 0.05, o cámbialos, y entrena."
+    - "Compara la ejecución con una copia del pipeline que no tenga paso de valores atípicos."
+quiz:
+  - q: "Una columna tiene los valores 4, 5, 5, 6, 6, 7, 7, 8, 9 y 40. Q1 es 5.25 y Q3 es 7.75. ¿Qué valores quedan fuera de las vallas de 1.5 x RIC?"
+    options:
+      - "Ninguno"
+      - "Solo 40"
+      - "4 y 40"
+      - "Todo valor por encima de la media"
+    answer: 1
+    explain: "El RIC es 2.5, así que las vallas son 5.25 - 3.75 = 1.5 y 7.75 + 3.75 = 11.5. Solo 40 queda fuera. El valor 4 está dentro de la valla inferior."
+  - q: "En un conjunto de datos donde casi todos los valores son menores que 300, aparece un tiempo de entrega de 9,000 minutos. ¿Qué debes hacer primero?"
+    options:
+      - "Recortarlo al percentil 95"
+      - "Averiguar si es un error de datos, por ejemplo una unidad equivocada o un valor por defecto, antes de elegir un tratamiento"
+      - "Eliminar toda la columna"
+      - "Dejarlo, porque los valores atípicos nunca importan"
+    answer: 1
+    explain: "Un valor que no puede ocurrir en el mundo real es un error y debe corregirse o eliminarse en su origen. Un valor raro pero posible es información, y tratarlo a ciegas puede ocultar justo los casos que te interesan."
+  - q: "¿Por qué un puntaje z puede no detectar un único valor enorme en una muestra pequeña?"
+    options:
+      - "Porque los puntajes z solo funcionan con categorías"
+      - "Porque el propio valor atípico infla la desviación estándar, lo que reduce su propio puntaje z"
+      - "Porque los puntajes z ignoran la media"
+      - "Porque las muestras pequeñas no tienen varianza"
+    answer: 1
+    explain: "La media y la desviación estándar son arrastradas por el valor atípico. En el ejemplo resuelto, el valor 40 tiene un puntaje z de solo unos 2.8, por debajo del corte habitual de 3. Las reglas basadas en la mediana, como las vallas del RIC, son más robustas."
+---
+
+## Intuición
+
+Imagina que le preguntas a diez colegas cuántos minutos tarda su trayecto al trabajo. Nueve dicen entre 4 y 9 minutos, y uno dice 40. Esa respuesta sola sube el promedio, y dice algo: quizá esa persona vive lejos, quizá escribió mal el número, quizá incluyó una parada en la farmacia. Con solo el número no puedes saberlo.
+
+Un **valor atípico** es un valor muy alejado de los demás. La palabra describe una posición en los datos, no una causa. Tres causas son comunes:
+
+- **Un error.** Una unidad equivocada, una errata o un valor de relleno como 9999 o -1 usado para "desconocido".
+- **Un evento raro pero real.** Una compra muy grande, una ola de calor, una falla de máquina.
+- **La señal.** En la detección de fraude o de fallas, los valores extremos son justo lo que quieres encontrar.
+
+El tratamiento correcto depende de la causa, así que el primer paso es siempre mirar las filas, no aplicar una regla. Los modelos también reaccionan distinto: los modelos lineales y los basados en distancias se ven muy afectados por un solo valor extremo, mientras que los modelos de árboles sobre todo lo dividen en intervalos.
+
+## Visualízalo
+
+<Figure caption="Diez valores sobre una recta numérica. La caja es la mitad central de los datos; las líneas punteadas son las vallas, a 1.5 rangos intercuartílicos más allá de la caja. Solo el valor 40 queda fuera.">
+<OutlierFences boxLabel="Q1 a Q3 (la mitad central)" fenceLabel="Valla" outlierLabel="Atípico" insideLabel="Dentro de las vallas" />
+</Figure>
+
+Nueve valores están muy juntos. El valor 40 queda muy fuera de las vallas, así que se marca. Fíjate en lo que se usa para construir las vallas: cuartiles, que un solo valor extremo apenas mueve.
+
+## La matemática
+
+Dos reglas de detección estándar.
+
+**Vallas del RIC.** Sean <M tex="Q_1" /> y <M tex="Q_3" /> el primer y el tercer cuartil (los valores por debajo de los cuales caen el 25% y el 75% de los datos), y <M tex="\text{IQR} = Q_3 - Q_1" />. Un valor <M tex="x" /> es atípico cuando
+
+<MathBlock tex="x < Q_1 - 1.5\,\text{IQR} \quad\text{or}\quad x > Q_3 + 1.5\,\text{IQR}" />
+
+El factor 1.5 es una convención, no una ley de la naturaleza. Un factor mayor, como 3, marca solo los casos extremos.
+
+**Puntaje z.** Con media <M tex="\mu" /> y desviación estándar <M tex="s" />,
+
+<MathBlock tex="z = \frac{x - \mu}{s}" />
+
+y los valores con <M tex="|z| > 3" /> suelen marcarse. Esta regla supone que los datos tienen forma aproximadamente de campana, y usa la media y la desviación estándar, que a su vez se mueven con los valores atípicos.
+
+Tres tratamientos comunes:
+
+- **Recortar** hasta las vallas: reemplaza cualquier valor por debajo de la valla inferior por la valla inferior, y cualquier valor por encima de la valla superior por la valla superior.
+- **Winsorizar** en un percentil elegido: reemplaza los valores por debajo del percentil <M tex="p" /> y por encima del percentil <M tex="(1-p)" /> por esos percentiles. Con <M tex="p = 0.05" />, el 5% más bajo y el 5% más alto se acercan hacia el centro.
+- **Transformar** la variable, por ejemplo con un logaritmo, para comprimir los valores grandes (ver [Transformaciones](/features/transformations/)).
+
+## Ejemplo resuelto
+
+Toma diez tiempos de trayecto en minutos: 4, 5, 5, 6, 6, 7, 7, 8, 9, 40. (Calculamos todos los números siguientes con el método de cuantiles por defecto de NumPy.)
+
+1. **Cuartiles.** <M tex="Q_1 = 5.25" />, <M tex="Q_3 = 7.75" />, así que <M tex="\text{IQR} = 2.5" />.
+2. **Vallas.** Inferior: <M tex="5.25 - 1.5 \times 2.5 = 1.5" />. Superior: <M tex="7.75 + 1.5 \times 2.5 = 11.5" />. Solo 40 queda fuera.
+3. **Puntaje z.** La media es 9.7 y la desviación estándar muestral es 10.75, así que el puntaje z de 40 es <M tex="(40 - 9.7)/10.75 \approx 2.82" />. Está por debajo de 3: la regla del puntaje z no detecta el valor atípico, porque el propio valor infló la desviación estándar.
+4. **Efecto de recortar.** Después de recortar 40 a 11.5, la media baja de 9.7 a 6.85. Sin ese valor, la media de los otros nueve es 6.33, y la mediana es 6.5 antes y después.
+
+Así, la media se movió casi 3 minutos por una sola fila; la mediana no se movió. Por eso las estadísticas robustas son la forma más segura de detectar valores extremos.
+
+Ahora la decisión. Si 40 se escribió en una unidad equivocada (por ejemplo 4.0 horas), corrígelo. Si es un trayecto largo real y esperas más casos así, consérvalo, y prefiere un modelo o un método de escalado que lo tolere. Si solo quieres que el modelo no esté dominado por él, recorta o winsoriza.
+
+## Cómo lo hace mlflow
+
+- **Perfil.** En el perfil de datos, las columnas numéricas muestran una estadística **Valores atípicos (IQR)**, el número de valores fuera de las vallas de 1.5 x RIC. Cuando más del 5% de las filas de una columna son valores atípicos, el perfil muestra una advertencia de valores atípicos, y la pestaña **Calidad** la califica bajo **Valores atípicos**.
+- **Paso de winsorización.** En Pipeline Studio, la categoría **Valores atípicos** del catálogo de pasos tiene **Winsorización**. Su parámetro **limits** (por defecto 0.05, de 0 a 0.5) es la proporción recortada en cada extremo.
+- **Paso Tratamiento de valores atípicos.** La misma categoría tiene **Tratamiento de valores atípicos**, que recorta los valores a la valla de 1.5 x RIC. Recortar es el único método; nunca elimina filas.
+- **Ajustado con las filas de entrenamiento.** Los cuantiles se aprenden de las filas de entrenamiento de cada partición y luego se aplican a las filas que se van a puntuar, así que el paso no filtra información.
+- **Eliminación de filas.** El asistente de entrenamiento rápido tiene un interruptor **Quitar valores atípicos** que elimina, antes de entrenar, las filas marcadas por un bosque de aislamiento. Está apagado por defecto, con la nota de que a veces los valores atípicos son señal.
+
+## Errores comunes
+
+- **Eliminar valores atípicos porque estorban.** Las filas pueden ser justo los casos que el modelo encontrará en producción. Revisa primero su causa y elimina solo lo que sea realmente un error.
+- **Usar puntajes z en muestras pequeñas o sesgadas.** El valor atípico distorsiona la media y la desviación estándar, así que puede esconderse a sí mismo. Prefiere las vallas del RIC o la desviación absoluta mediana.
+- **Tratar sobre todo el conjunto de datos antes de dividirlo.** Los cuantiles calculados con todas las filas usan información de las filas de prueba. Pon el paso dentro del pipeline para que se ajuste solo con las filas de entrenamiento.
+- **Recortar el objetivo por costumbre.** Cambiar el objetivo cambia lo que estás prediciendo. Trata los valores atípicos del objetivo por separado y dilo en tu informe.
+- **Ignorar el modelo.** Los conjuntos de árboles toleran bastante bien los valores extremos; los modelos lineales, los k vecinos más cercanos y cualquier método que escale por la desviación estándar no lo hacen. Decide pensando en el algoritmo.
