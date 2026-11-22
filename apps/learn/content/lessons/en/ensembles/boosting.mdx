@@ -26,26 +26,26 @@ quiz:
   - q: "How does boosting differ from bagging?"
     options:
       - "Boosting trains models independently and in parallel"
-      - "Boosting trains models one after another, each one focusing on what the earlier ones got wrong"
       - "Boosting averages models trained on the full data without any change"
       - "Boosting only works with linear models"
-    answer: 1
+      - "Boosting trains models one after another, each one focusing on what the earlier ones got wrong"
+    answer: 3
     explain: "Bagging trains independent models on different samples. Boosting is sequential: each new model is fitted to correct the current ensemble."
   - q: "In AdaBoost, what happens to a training row that the current model classifies wrongly?"
     options:
       - "It is deleted"
-      - "Its weight increases, so the next model pays more attention to it"
       - "Its label is flipped"
+      - "Its weight increases, so the next model pays more attention to it"
       - "Nothing; weights stay equal"
-    answer: 1
+    answer: 2
     explain: "AdaBoost re-weights rows after every round. Misclassified rows get larger weights, correctly classified rows smaller ones."
   - q: "Your boosted model scores 99% on training folds and much lower on validation folds. Which change is most likely to help?"
     options:
       - "Increase the learning rate and the tree depth"
-      - "Lower the learning rate, use shallower trees, and limit the number of stages"
       - "Add more boosting rounds without any other change"
       - "Remove the validation data"
-    answer: 1
+      - "Lower the learning rate, use shallower trees, and limit the number of stages"
+    answer: 3
     explain: "A small learning rate, shallow trees and a limited number of stages make each step more cautious, which lowers variance."
 ---
 

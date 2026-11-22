@@ -33,11 +33,11 @@ quiz:
     explain: "It is right for the 99 healthy patients and misses every sick one. Accuracy is 99 percent, but recall (the share of sick patients found) is 0. This is why accuracy alone misleads on rare classes."
   - q: "A spam filter must almost never send a real email to the spam folder. Which metric should you protect?"
     options:
-      - "Recall of the spam class"
       - "Precision of the spam class"
+      - "Recall of the spam class"
       - "Accuracy"
       - "Training time"
-    answer: 1
+    answer: 0
     explain: "Precision is the share of flagged emails that really are spam. High precision means few real emails are wrongly flagged. Recall would matter more if missing spam were the bigger problem."
   - q: "In a three-class problem, macro F1 is 0.80 and weighted F1 is 0.92. What does the gap suggest?"
     options:

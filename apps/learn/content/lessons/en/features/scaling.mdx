@@ -25,18 +25,18 @@ quiz:
   - q: "Which algorithm is most affected by features measured in very different units?"
     options:
       - "A decision tree"
-      - "k-nearest neighbours"
       - "A random forest"
       - "A gradient boosted tree"
-    answer: 1
+      - "k-nearest neighbours"
+    answer: 3
     explain: "k-nearest neighbours uses distances, so a feature in the tens of thousands overwhelms one between 0 and 1. Trees split one feature at a time and do not care about units."
   - q: "A column has a few extreme outliers. Which scaler is the least distorted by them?"
     options:
+      - "Robust scaler"
       - "Standard scaler"
       - "Min-max scaler"
-      - "Robust scaler"
       - "None of them is affected"
-    answer: 2
+    answer: 0
     explain: "The robust scaler uses the median and the interquartile range, which barely move when a few extreme values are present. Standard scaling uses the mean and standard deviation, and min-max uses the extremes themselves."
   - q: "Where must the scaler's mean and standard deviation be computed?"
     options:

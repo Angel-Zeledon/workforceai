@@ -34,18 +34,18 @@ quiz:
   - q: "Which penalty can set some coefficients exactly to zero, and so act as feature selection?"
     options:
       - "L2 (ridge)"
-      - "L1 (lasso)"
       - "Neither"
       - "Only elastic net with l1_ratio = 0"
-    answer: 1
+      - "L1 (lasso)"
+    answer: 3
     explain: "The L1 penalty has corners on the axes, where a coefficient is exactly zero. L2 shrinks all coefficients smoothly but rarely makes any exactly zero. Elastic net mixes the two, and with l1_ratio = 0 it is pure L2."
   - q: "In logistic regression, the parameter C is the inverse of the regularization strength. What happens when you lower C from 1 to 0.01?"
     options:
       - "The regularization becomes weaker"
-      - "The regularization becomes stronger"
       - "The model becomes a different algorithm"
       - "Nothing, C only changes the speed"
-    answer: 1
+      - "The regularization becomes stronger"
+    answer: 3
     explain: "A small C means a strong penalty. Lower values of C shrink the coefficients more, like a larger alpha in ridge."
 ---
 

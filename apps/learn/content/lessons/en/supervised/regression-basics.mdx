@@ -25,18 +25,18 @@ quiz:
   - q: "Which of these is a regression problem?"
     options:
       - "Deciding whether an email is spam"
-      - "Predicting the selling price of a house"
       - "Grouping customers into similar segments without labels"
+      - "Predicting the selling price of a house"
       - "Choosing which of three plans a customer will buy"
-    answer: 1
+    answer: 2
     explain: "Regression predicts a number on a continuous scale, such as a price. Spam and plan choice are categories (classification), and grouping without labels is clustering."
   - q: "A model predicts 4.0 for a diamond whose true price is 4.4 (in thousands). What is the residual?"
     options:
-      - "-0.4"
       - "0.4"
+      - "-0.4"
       - "4.4"
       - "1.1"
-    answer: 1
+    answer: 0
     explain: "Residual = actual minus predicted = 4.4 - 4.0 = 0.4. A positive residual means the model predicted too low."
   - q: "Why do RMSE and MAE often differ for the same model?"
     options:

@@ -27,25 +27,25 @@ quiz:
     options:
       - "RMSE cannot be compared with MAE"
       - "Model A"
-      - "Model B"
       - "They have the same RMSE"
-    answer: 2
+      - "Model B"
+    answer: 3
     explain: "RMSE squares each error before averaging, so large errors count much more. For the same average absolute error, the model with a few large errors has the larger RMSE."
   - q: "A model predicts house prices and gets R2 = 0.00 on validation data. What does this mean?"
     options:
-      - "The model is no better than always predicting the mean price"
       - "The model is worse than random guessing"
       - "The errors are all zero"
+      - "The model is no better than always predicting the mean price"
       - "The model is perfect"
-    answer: 0
+    answer: 2
     explain: "R2 compares the model with a baseline that always predicts the mean of the target. R2 = 0 means the same squared error as that baseline. R2 = 1 is perfect, and R2 can even be negative."
   - q: "Why is MAPE a poor choice when some true values are close to zero?"
     options:
       - "It is always larger than RMSE"
       - "MAPE cannot be computed for positive numbers"
-      - "It divides each error by the true value, so tiny true values produce huge percentages"
       - "It ignores the sign of the error"
-    answer: 2
+      - "It divides each error by the true value, so tiny true values produce huge percentages"
+    answer: 3
     explain: "A true value of 2 predicted as 12 is a 500 percent error, even though the miss is only 10 units. A few such rows can dominate the average."
 ---
 

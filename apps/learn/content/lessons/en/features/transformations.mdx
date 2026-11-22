@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "A column of incomes has a long right tail. Which transform most directly compresses the large values?"
     options:
-      - "Standard scaling"
       - "log(1 + x)"
+      - "Standard scaling"
       - "Min-max scaling"
       - "Squaring"
-    answer: 1
+    answer: 0
     explain: "A logarithm grows slowly, so large values are pulled in much more than small ones. Scaling is a linear map and does not change the shape."
   - q: "When can Box-Cox NOT be used, while Yeo-Johnson can?"
     options:
       - "When the data is skewed"
-      - "When the data contains zero or negative values"
       - "When the data has outliers"
       - "When the data is categorical"
-    answer: 1
+      - "When the data contains zero or negative values"
+    answer: 3
     explain: "Box-Cox needs strictly positive values. Yeo-Johnson is defined for any real number."
   - q: "You train a model on log(1 + price) and it predicts 6.9. What do you report as the price?"
     options:
-      - "6.9"
       - "exp(6.9) - 1, about 991"
+      - "6.9"
       - "log(6.9)"
       - "6.9 squared"
-    answer: 1
+    answer: 0
     explain: "Predictions live on the transformed scale and must be mapped back with the inverse, here exp(x) - 1. Note that the back-transformed value tends towards the median, not the mean, of the price."
 ---
 

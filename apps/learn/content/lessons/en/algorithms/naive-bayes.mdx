@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "What does the word naive refer to in naive Bayes?"
     options:
-      - "The model ignores the target"
       - "It assumes that, given the class, the features are independent of each other"
+      - "The model ignores the target"
       - "It uses very little data"
       - "It cannot be trained"
-    answer: 1
+    answer: 0
     explain: "The model multiplies one likelihood per feature, which is only exact if the features are independent within each class. That assumption is rarely true, yet the model often still ranks classes well."
   - q: "A spam filter has seen the word 'prize' only in spam emails, never in other emails. Without smoothing, what happens to a new email with 'prize'?"
     options:
-      - "Nothing special"
       - "The probability of not-spam becomes exactly zero, whatever the other words say"
+      - "Nothing special"
       - "The model crashes"
       - "The email is ignored"
-    answer: 1
+    answer: 0
     explain: "A zero likelihood multiplies everything else to zero. Smoothing adds a small count so no likelihood is exactly zero."
   - q: "Two features are almost copies of each other. What is the effect on naive Bayes?"
     options:
       - "None"
-      - "The shared evidence is counted twice, so the predicted probabilities become overconfident"
       - "It removes one of them automatically"
       - "The model refuses to train"
-    answer: 1
+      - "The shared evidence is counted twice, so the predicted probabilities become overconfident"
+    answer: 3
     explain: "Independence is assumed, so the same evidence is multiplied in twice. The ranking of classes may still be right, but the probabilities are pushed toward 0 and 1."
 ---
 

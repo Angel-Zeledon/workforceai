@@ -25,26 +25,26 @@ quiz:
   - q: "A loan model approves 47.5% of applicants in group A and 28% in group B. Which measure does this compare?"
     options:
       - "True positive rate"
-      - "Selection rate (the share receiving the positive outcome)"
       - "Calibration"
+      - "Selection rate (the share receiving the positive outcome)"
       - "Accuracy"
-    answer: 1
+    answer: 2
     explain: "The selection rate is the fraction of each group that the model labels positive. Comparing it across groups is called demographic parity."
   - q: "Why can a model be 'fair' on one metric and 'unfair' on another?"
     options:
       - "Metrics are random"
-      - "The definitions ask different questions and, when group base rates differ, usually cannot all hold at once"
       - "Only accuracy counts"
       - "Fairness metrics are not computable"
-    answer: 1
+      - "The definitions ask different questions and, when group base rates differ, usually cannot all hold at once"
+    answer: 3
     explain: "Equal selection rates, equal error rates and equal precision are different goals. If the groups differ in how often the outcome really occurs, you generally cannot satisfy all of them together."
   - q: "Removing the column 'gender' from the training data is enough to make a model fair."
     options:
-      - "True, the model cannot know gender"
       - "False, other columns can act as proxies for it, and the bias in labels remains"
+      - "True, the model cannot know gender"
       - "True, if you also remove the target"
       - "False, but only for regression"
-    answer: 1
+    answer: 0
     explain: "Postcode, job title or purchase history can correlate with the removed attribute. You also need to measure outcomes by group, which requires knowing the group."
 ---
 

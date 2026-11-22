@@ -33,18 +33,18 @@ quiz:
   - q: "Your data has a dense blob inside a ring of points, plus a few scattered points far away. Which algorithm family fits best?"
     options:
       - "k-means, because it finds round groups"
-      - "Density-based clustering such as DBSCAN, which follows dense regions and can label sparse points as noise"
       - "Linear regression"
+      - "Density-based clustering such as DBSCAN, which follows dense regions and can label sparse points as noise"
       - "Any algorithm; they give the same result"
-    answer: 1
+    answer: 2
     explain: "k-means assigns every point to the nearest centroid and assumes compact round groups. DBSCAN grows clusters through dense regions, handles ring shapes and marks isolated points as noise."
   - q: "What does hierarchical clustering give you that k-means does not?"
     options:
-      - "A tree of merges (a dendrogram) from which you can read groupings at several sizes"
       - "A guaranteed best number of clusters"
+      - "A tree of merges (a dendrogram) from which you can read groupings at several sizes"
       - "Labels for each cluster"
       - "Faster results on huge datasets"
-    answer: 0
+    answer: 1
     explain: "Agglomerative clustering merges the closest groups step by step and records the order, so you can cut the tree at different heights."
 ---
 

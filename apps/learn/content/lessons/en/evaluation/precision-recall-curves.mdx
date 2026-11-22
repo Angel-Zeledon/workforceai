@@ -25,18 +25,18 @@ quiz:
   - q: "In a dataset where 1 percent of rows are positive, what precision does a model with no skill get on the precision-recall curve?"
     options:
       - "0.0"
-      - "0.5"
       - "About 0.01, the share of positives"
+      - "0.5"
       - "1.0"
-    answer: 2
+    answer: 1
     explain: "If scores carry no information, a flagged group has the same mix as the whole data, so precision equals the share of positives. The baseline of a PR curve is that share, not 0.5."
   - q: "Raising the decision threshold usually has which effect?"
     options:
       - "Recall rises and precision falls"
       - "Both rise"
-      - "Nothing changes"
       - "Precision tends to rise and recall falls"
-    answer: 3
+      - "Nothing changes"
+    answer: 2
     explain: "A higher threshold flags fewer rows, so those flagged are more likely to be real (higher precision), but more real positives are missed (lower recall)."
   - q: "A missed fraud costs 100 and a false alarm costs 5. Which threshold rule is the best starting point?"
     options:

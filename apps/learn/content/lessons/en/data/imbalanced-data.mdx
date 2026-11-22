@@ -26,26 +26,26 @@ quiz:
   - q: "A dataset has 950 negatives and 50 positives. A model that always predicts negative has what accuracy?"
     options:
       - "50%"
-      - "95%"
       - "5%"
       - "0%"
-    answer: 1
+      - "95%"
+    answer: 3
     explain: "It is right on all 950 negatives and wrong on all 50 positives: 950 out of 1,000, so 95%, while finding none of the cases you care about."
   - q: "Which change does NOT alter the model, only how its scores are turned into decisions?"
     options:
       - "Class weights"
-      - "Oversampling the minority class"
       - "Moving the decision threshold"
+      - "Oversampling the minority class"
       - "Collecting more minority rows"
-    answer: 2
+    answer: 1
     explain: "The threshold is applied to the predicted probability after training. Weights and resampling change the training; more data changes the dataset."
   - q: "Where must oversampling be done in a validation workflow?"
     options:
       - "On the whole dataset, before splitting"
-      - "Only on the training part of each fold, never on the rows being scored"
       - "Only on the test set"
       - "It does not matter"
-    answer: 1
+      - "Only on the training part of each fold, never on the rows being scored"
+    answer: 3
     explain: "Duplicated or synthetic rows copied into the validation part make the score optimistic, because the model has seen near-copies of the rows it is scored on."
 ---
 

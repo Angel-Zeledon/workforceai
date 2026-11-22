@@ -25,10 +25,10 @@ quiz:
   - q: "A model for loan approval misses 30 defaults and wrongly refuses 90 good customers. A missed default costs 5,000 and a wrongly refused customer costs 500. What is the total cost of the errors?"
     options:
       - "120 (30 plus 90)"
-      - "195,000"
       - "45,000"
       - "150,000"
-    answer: 1
+      - "195,000"
+    answer: 3
     explain: "30 times 5,000 is 150,000 and 90 times 500 is 45,000. The total is 195,000. The two kinds of error are very different in cost, so counting errors alone hides what matters."
   - q: "A model catches 70 of 100 defaults on a test set. What is the most honest way to report this?"
     options:
@@ -40,11 +40,11 @@ quiz:
     explain: "A result measured on 100 cases carries uncertainty, and a number means little without a baseline. Give a range and a comparison, and do not promise that production will match the test set exactly."
   - q: "Which opening is best for a one-page summary for a non-technical decision maker?"
     options:
-      - "The algorithm and its hyperparameters"
       - "The decision the model supports, what it does for that decision compared with today, and the main risk"
+      - "The algorithm and its hyperparameters"
       - "A table of every metric the platform computed"
       - "A list of the columns used"
-    answer: 1
+    answer: 0
     explain: "A decision maker needs to know what to do with the result. Lead with the decision, the benefit against the current approach and the main caveat, and keep technical detail for an appendix."
 ---
 

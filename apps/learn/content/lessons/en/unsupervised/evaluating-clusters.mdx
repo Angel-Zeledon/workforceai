@@ -26,18 +26,18 @@ quiz:
   - q: "A row has a = 2 (mean distance to its own cluster) and b = 6 (mean distance to the nearest other cluster). What is its silhouette?"
     options:
       - "0.33"
-      - "0.67"
       - "-0.67"
+      - "0.67"
       - "4"
-    answer: 1
+    answer: 2
     explain: "s = (b - a) / max(a, b) = (6 - 2) / 6 = 0.667. Close to 1 means the row sits well inside its cluster."
   - q: "A silhouette value close to zero for many rows means:"
     options:
-      - "The rows sit between two clusters, so the boundary is not clear"
       - "The clusters are perfect"
       - "The model failed to train"
+      - "The rows sit between two clusters, so the boundary is not clear"
       - "The rows are outliers of the whole dataset"
-    answer: 0
+    answer: 2
     explain: "Near zero, the row is about as close to another cluster as to its own. Negative values suggest it may be in the wrong cluster."
   - q: "Why is the elbow in a within-cluster sum of squares curve not proof of the right number of clusters?"
     options:

@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "A logistic regression model gives a row a linear score z of 0. What probability does it assign to the positive class?"
     options:
-      - "0"
       - "0.5"
+      - "0"
       - "1"
       - "It cannot be computed"
-    answer: 1
+    answer: 0
     explain: "The sigmoid function maps z = 0 to exactly 0.5. Positive scores give probabilities above 0.5 and negative scores give probabilities below 0.5."
   - q: "In scikit-learn style logistic regression, what does lowering C do?"
     options:
       - "It weakens the penalty, so the model can fit the training data more tightly"
-      - "It strengthens the penalty, so the weights are pulled toward zero"
       - "It changes the decision threshold to 0.5"
+      - "It strengthens the penalty, so the weights are pulled toward zero"
       - "It adds more rows to the training data"
-    answer: 1
+    answer: 2
     explain: "C is the inverse of the penalty strength. A small C means a strong penalty and a simpler model; a large C means a weak penalty."
   - q: "Why is logistic regression a good first model for a classification problem?"
     options:
       - "It always has the highest accuracy"
-      - "It needs no preprocessing"
       - "It is fast, stable, gives probabilities and has weights you can explain"
+      - "It needs no preprocessing"
       - "It can learn any curved boundary on its own"
-    answer: 2
+    answer: 1
     explain: "It is a strong baseline that trains in seconds and is easy to interpret. It does not always win, and its boundary is a straight line (or flat plane) unless you add features."
 ---
 

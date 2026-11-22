@@ -35,19 +35,19 @@ quiz:
     explain: "A large gap between training and validation scores is the signature of overfitting (high variance). An underfit model scores poorly on both."
   - q: "Which change usually lowers variance without changing the algorithm family?"
     options:
+      - "Stronger regularization or a smaller maximum depth"
       - "Adding more polynomial features"
       - "Letting a decision tree grow without a depth limit"
-      - "Stronger regularization or a smaller maximum depth"
       - "Removing the validation set"
-    answer: 2
+    answer: 0
     explain: "Constraining the model (a penalty, a depth limit, fewer features) makes it less sensitive to the particular training sample, which is what variance measures. It may raise bias a little."
   - q: "Why can you never reach zero error on new data, even with a perfect model?"
     options:
-      - "Because cross-validation always adds error"
       - "Because of irreducible noise: the target has randomness the inputs cannot explain"
+      - "Because cross-validation always adds error"
       - "Because bias can never be zero"
       - "Because computers round numbers"
-    answer: 1
+    answer: 0
     explain: "The noise term in the decomposition comes from the data itself. It sets a floor that no model can go under."
 ---
 

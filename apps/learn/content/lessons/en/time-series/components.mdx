@@ -25,26 +25,26 @@ quiz:
   - q: "Monthly ice-cream sales rise a little every year, and the summer peaks grow taller as the level rises. Which decomposition fits best?"
     options:
       - "Additive, because there is a trend"
-      - "Multiplicative, because the seasonal swing grows with the level"
       - "Neither, because the series has noise"
       - "Additive, because the data is monthly"
-    answer: 1
+      - "Multiplicative, because the seasonal swing grows with the level"
+    answer: 3
     explain: "When the size of the seasonal swing grows with the level, the parts multiply. Additive decomposition assumes a swing of constant size."
   - q: "The ACF of a monthly series has a clear peak at lag 12 and at lag 24. What does this suggest?"
     options:
-      - "The series is yearly seasonal"
       - "The series has no trend"
       - "The series has missing dates"
+      - "The series is yearly seasonal"
       - "The residuals are normal"
-    answer: 0
+    answer: 2
     explain: "A series resembles itself one season earlier. A peak at the seasonal lag (12 for monthly data with a yearly pattern) and at its multiples is the typical sign of seasonality."
   - q: "After you remove trend and seasonality, the residual still shows a slow wave. What does that mean?"
     options:
-      - "The residual is pure noise, which is what you want"
       - "There is structure left that a model could still learn"
+      - "The residual is pure noise, which is what you want"
       - "The series is too short to decompose"
       - "The decomposition failed"
-    answer: 1
+    answer: 0
     explain: "A good decomposition leaves a residual that looks like random noise around zero. A visible pattern means something systematic, such as a cycle or an event effect, is still unexplained."
 ---
 

@@ -25,18 +25,18 @@ quiz:
   - q: "You try 200 hyperparameter combinations and report the best cross-validated score. Why is this number too optimistic?"
     options:
       - "The folds were too large"
-      - "Cross-validation is always biased upward"
       - "The best of many noisy scores is likely to be lucky, so it overstates the model's true quality"
+      - "Cross-validation is always biased upward"
       - "More trials make the model overfit the training rows"
-    answer: 2
+    answer: 1
     explain: "Each score has random error. Picking the maximum of many of them selects the ones whose error happened to be positive. The more trials, the larger this selection bias."
   - q: "What is the purpose of a final hold-out set?"
     options:
-      - "To give one estimate from rows that played no part in training, tuning or choosing"
       - "To replace cross-validation"
       - "To speed up the search"
       - "To train a larger model"
-    answer: 0
+      - "To give one estimate from rows that played no part in training, tuning or choosing"
+    answer: 3
     explain: "Because nothing was chosen using the hold-out rows, their score is not inflated by selection. Use it once, at the end."
   - q: "When is nested cross-validation worth its cost?"
     options:

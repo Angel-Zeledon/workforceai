@@ -25,10 +25,10 @@ quiz:
   - q: "A City column has 3 values: Lima, Madrid, Quito. Why is coding them 0, 1, 2 risky for a linear model?"
     options:
       - "Integers use more memory"
-      - "It tells the model that Quito is twice Madrid and that Madrid lies between Lima and Quito, an order that does not exist"
       - "Linear models cannot read integers"
+      - "It tells the model that Quito is twice Madrid and that Madrid lies between Lima and Quito, an order that does not exist"
       - "It removes the column"
-    answer: 1
+    answer: 2
     explain: "A linear model treats the code as a quantity. For categories with no natural order, one-hot encoding avoids inventing one. Trees cope better with integer codes, but one-hot is the safe default for linear and distance-based models."
   - q: "A column has 5,000 distinct values among 20,000 rows. Which encoding avoids creating thousands of columns?"
     options:
@@ -41,10 +41,10 @@ quiz:
   - q: "Why must a target encoding be fitted on training rows only, inside each fold?"
     options:
       - "It runs faster"
-      - "Because it uses the target values; fitting on the rows being scored lets their labels leak into their own features"
       - "Because it only works on numbers"
+      - "Because it uses the target values; fitting on the rows being scored lets their labels leak into their own features"
       - "Because folds need different columns"
-    answer: 1
+    answer: 2
     explain: "A category that appears once gets its own label as its encoded value if the row is included in the fit. The model then 'predicts' the target from a feature built out of the target."
 ---
 

@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "Which of these is personal data?"
     options:
-      - "A column of exact birth dates linked to customer IDs"
       - "The average temperature of a city"
       - "The number of rows in a table"
       - "A model's learning rate"
-    answer: 0
+      - "A column of exact birth dates linked to customer IDs"
+    answer: 3
     explain: "Data is personal when it relates to an identifiable person, directly or by combination with other data. Birth dates tied to IDs are."
   - q: "What does data minimisation mean?"
     options:
       - "Compressing files to save space"
-      - "Collecting and keeping only the data you need for the stated purpose"
       - "Deleting the model after training"
+      - "Collecting and keeping only the data you need for the stated purpose"
       - "Using small models"
-    answer: 1
+    answer: 2
     explain: "If a column is not needed for the prediction, not collecting or not using it removes the risk it carries. It is the cheapest protection."
   - q: "A table has k = 1 for its combination of age and postcode. What does it mean?"
     options:
       - "Everyone shares the same age"
-      - "At least one person is unique on those columns, so they may be re-identified"
       - "The table is perfectly anonymous"
+      - "At least one person is unique on those columns, so they may be re-identified"
       - "The data has no missing values"
-    answer: 1
+    answer: 2
     explain: "k is the size of the smallest group of rows that look identical on the identifying columns. With k = 1, someone is alone in their group and can be picked out."
 ---
 

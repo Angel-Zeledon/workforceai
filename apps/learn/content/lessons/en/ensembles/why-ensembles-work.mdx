@@ -33,18 +33,18 @@ quiz:
   - q: "Which statement about ensembles is correct?"
     options:
       - "Averaging models always lowers bias"
-      - "Averaging models mainly lowers variance; lowering bias needs models that correct each other, as in boosting"
       - "An ensemble of ten identical models is better than one model"
       - "Ensembles remove irreducible noise"
-    answer: 1
+      - "Averaging models mainly lowers variance; lowering bias needs models that correct each other, as in boosting"
+    answer: 3
     explain: "The average of many models that each have the same bias keeps that bias. Variance is what shrinks. Boosting is the family that attacks bias."
   - q: "When is an ensemble least likely to be worth its extra cost?"
     options:
-      - "When one simple model already scores within noise of the best ensemble"
       - "When the single models overfit"
       - "When the models come from different algorithm families"
       - "When the dataset is noisy"
-    answer: 0
+      - "When one simple model already scores within noise of the best ensemble"
+    answer: 3
     explain: "An ensemble costs more to train, store and serve. If its gain is smaller than the fold-to-fold spread, a single simpler model is the better choice."
 ---
 

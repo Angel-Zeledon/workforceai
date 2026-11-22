@@ -33,18 +33,18 @@ quiz:
   - q: "Can a model have a high AUC and poor calibration?"
     options:
       - "No, they always go together"
-      - "Yes, AUC only depends on the order of the scores, not on their values"
       - "Only for regression"
       - "Only if the data is balanced"
-    answer: 1
+      - "Yes, AUC only depends on the order of the scores, not on their values"
+    answer: 3
     explain: "Any monotone change of the scores keeps the AUC but changes the probabilities. A model can rank perfectly and still say 0.9 when the real rate is 0.6."
   - q: "In which case does calibration matter most?"
     options:
       - "When you report accuracy"
+      - "When you multiply the probability by a cost or revenue to make a decision"
       - "When the model has few features"
       - "When you only need to sort customers from most to least likely"
-      - "When you multiply the probability by a cost or revenue to make a decision"
-    answer: 3
+    answer: 1
     explain: "Ranking needs only the order. Expected-value decisions, risk limits and anything shown to a person as a percentage need the number itself to be right."
 ---
 

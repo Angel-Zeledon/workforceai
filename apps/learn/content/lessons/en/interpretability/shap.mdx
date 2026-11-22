@@ -23,27 +23,27 @@ tryIt:
 quiz:
   - q: "A model predicts 275 for one house. The average prediction is 250. The SHAP values are +40 (size), +15 (age) and -30 (distance). What is true?"
     options:
-      - "The values do not add up to the prediction"
       - "Together they explain the gap between 250 and 275: 40 + 15 - 30 = 25"
+      - "The values do not add up to the prediction"
       - "Distance made the house cheaper than average by 30 compared with every other house"
       - "Size is the most important feature for all houses"
-    answer: 1
+    answer: 0
     explain: "SHAP values are additive: the base value plus the sum of the values for all features equals the prediction. They explain this one row; they say nothing about other rows."
   - q: "What does the mean absolute SHAP value of a feature, across many rows, give you?"
     options:
-      - "A global importance: how much the feature moves predictions on average"
       - "The probability the feature is causal"
+      - "A global importance: how much the feature moves predictions on average"
       - "The correlation with the target"
       - "The number of splits using it"
-    answer: 0
+    answer: 1
     explain: "Averaging the size of the per-row contributions gives a global ranking. It measures effect on the model output, not causation."
   - q: "Which is a real limit of SHAP?"
     options:
       - "It only works for linear models"
-      - "It cannot explain a single prediction"
       - "Exact computation grows very fast with the number of features, and with correlated features the explanation may rely on unrealistic combinations"
+      - "It cannot explain a single prediction"
       - "It changes the model's predictions"
-    answer: 2
+    answer: 1
     explain: "Exact Shapley values need all subsets of features, so practical tools use model-specific shortcuts (for trees) or approximations. Many methods also fill in 'missing' features with values that may not occur together in real data."
 ---
 

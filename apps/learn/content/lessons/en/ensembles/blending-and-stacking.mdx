@@ -34,18 +34,18 @@ quiz:
   - q: "Why must a stacking meta-learner be trained on out-of-fold predictions?"
     options:
       - "Because out-of-fold predictions are faster to compute"
-      - "Because predictions on rows a base model was trained on are too good, so the meta-learner would learn to over-trust that model"
       - "Because the meta-learner cannot use cross-validation"
       - "Because the base models are deleted after training"
-    answer: 1
+      - "Because predictions on rows a base model was trained on are too good, so the meta-learner would learn to over-trust that model"
+    answer: 3
     explain: "A base model's predictions on its own training rows are optimistic. The meta-learner would trust the most overfitted model. Out-of-fold predictions come from models that did not see those rows."
   - q: "You stack five models and the meta-learner is a deep random forest on a small leaderboard. What is the main risk?"
     options:
       - "The ensemble cannot be saved"
-      - "The meta-learner overfits the few columns of base predictions, so a simple linear meta-learner is usually safer"
       - "Random forests cannot take probabilities"
+      - "The meta-learner overfits the few columns of base predictions, so a simple linear meta-learner is usually safer"
       - "There is no risk"
-    answer: 1
+    answer: 2
     explain: "The meta-learner has few inputs and a limited number of rows to learn from. A flexible meta-model can memorise them. Linear models usually meta-learn best."
 ---
 

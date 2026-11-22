@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "An endpoint answers every request with no errors and fast. Does that prove the model is still good?"
     options:
-      - "Yes: no errors means correct predictions"
       - "No: service health says the system runs, not that the predictions are right"
+      - "Yes: no errors means correct predictions"
       - "Yes, if latency is under 100 ms"
       - "No, but only for regression models"
-    answer: 1
+    answer: 0
     explain: "A model can return confident, wrong answers with perfect uptime. Model health needs data checks and, when available, true outcomes."
   - q: "Why can accuracy usually not be monitored in real time?"
     options:
       - "Accuracy is too expensive to compute"
-      - "The true outcome (the label) often arrives days or months after the prediction"
       - "Models do not store predictions"
+      - "The true outcome (the label) often arrives days or months after the prediction"
       - "Accuracy only exists for training data"
-    answer: 1
+    answer: 2
     explain: "A loan default or a churn event is only known later. Until labels arrive, input drift is the early warning you can compute immediately."
   - q: "Which alert rule is least likely to cause alert fatigue?"
     options:
-      - "Notify when any single request takes more than 100 ms"
       - "Notify when p95 latency stays above 500 ms over a 10-minute window"
+      - "Notify when any single request takes more than 100 ms"
       - "Notify on every error"
       - "Notify every minute whether or not anything changed"
-    answer: 1
+    answer: 0
     explain: "A percentile over a window ignores single outliers and reacts to sustained problems. Rules that fire on single events teach people to ignore alerts."
 ---
 

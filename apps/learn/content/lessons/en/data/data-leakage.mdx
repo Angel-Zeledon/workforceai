@@ -26,19 +26,19 @@ tryIt:
 quiz:
   - q: "A churn model uses a column called cancellation_date, filled in only for customers who left. Validation accuracy is 99%. What is the most likely explanation?"
     options:
-      - "The model is excellent"
       - "Target leakage: the column is recorded because of the outcome and is not available when predicting"
+      - "The model is excellent"
       - "The dataset is too large"
       - "The learning rate is too high"
-    answer: 1
+    answer: 0
     explain: "A column that exists only after the outcome encodes the answer. The model looks perfect in validation and is useless in production, where the column is empty."
   - q: "You standardize every column using the mean and standard deviation of the full dataset, then split into train and test. What is wrong?"
     options:
       - "Nothing, scaling is harmless"
-      - "The test rows influenced the statistics used on the training rows, so the test score is slightly optimistic"
       - "Standardization needs labels"
+      - "The test rows influenced the statistics used on the training rows, so the test score is slightly optimistic"
       - "The training set becomes too small"
-    answer: 1
+    answer: 2
     explain: "Any statistic learned from data (mean, quantile, category frequency) must come from training rows only. Otherwise information from the test rows flows into training."
   - q: "Your rows are repeated measurements of 200 machines, and the model will run on new machines. Random k-fold gives AUC 0.95; grouping by machine gives 0.78. Which score do you trust?"
     options:

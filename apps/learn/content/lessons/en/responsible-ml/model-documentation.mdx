@@ -26,10 +26,10 @@ quiz:
   - q: "Which sentence belongs in the 'out of scope' section of a model card?"
     options:
       - "The model reached an AUC of 0.91"
-      - "Do not use this model to decide credit limits; it was trained only on retail customers"
       - "The model was trained on Tuesday"
       - "The model has 100 trees"
-    answer: 1
+      - "Do not use this model to decide credit limits; it was trained only on retail customers"
+    answer: 3
     explain: "Out of scope says what the model must not be used for. It protects users from stretching a model beyond the data and purpose it was built for."
   - q: "Why report metrics by group and not only overall?"
     options:
@@ -42,10 +42,10 @@ quiz:
   - q: "Where should a model's documentation live?"
     options:
       - "In an email thread"
-      - "Next to the specific model version it describes, and updated when a new version is created"
       - "Only in the head of the data scientist"
       - "In a file that is rewritten for every version without history"
-    answer: 1
+      - "Next to the specific model version it describes, and updated when a new version is created"
+    answer: 3
     explain: "A card that is separated from its model, or that describes 'the model' in general, goes stale. Tying it to a version keeps it checkable."
 ---
 

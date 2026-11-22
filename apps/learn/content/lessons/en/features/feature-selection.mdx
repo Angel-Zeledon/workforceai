@@ -33,18 +33,18 @@ quiz:
   - q: "Two columns have a correlation of 0.99. What does a correlation filter with a threshold of 0.95 do?"
     options:
       - "Drops both columns"
-      - "Keeps one of the two and drops the other"
       - "Averages them into one column"
+      - "Keeps one of the two and drops the other"
       - "Drops the column that is less correlated with the target"
-    answer: 1
+    answer: 2
     explain: "The two columns say almost the same thing, so one of them is enough. The filter looks only at the relation between the inputs, not at the target."
   - q: "Why must a selection that uses the target (such as importance from a model) be done inside each cross-validation fold?"
     options:
       - "Because it runs faster"
-      - "Because otherwise the validation rows influenced the choice of features, and the score becomes too optimistic"
       - "Because folds must have the same columns as the test set"
+      - "Because otherwise the validation rows influenced the choice of features, and the score becomes too optimistic"
       - "Because model importance changes between Python versions"
-    answer: 1
+    answer: 2
     explain: "If you pick features using all the rows, the validation rows have already shaped the choice. The model then looks better on them than on truly new data. Selection is part of the model and belongs inside the fold."
 ---
 

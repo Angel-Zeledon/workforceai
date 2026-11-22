@@ -25,26 +25,26 @@ quiz:
   - q: "Customers start paying in a new currency, so the 'amount' column has much larger numbers than in training. The link between amount and fraud is unchanged. What is this?"
     options:
       - "Concept drift"
-      - "Data drift (a change in the inputs)"
       - "Overfitting"
+      - "Data drift (a change in the inputs)"
       - "A bug in PSI"
-    answer: 1
+    answer: 2
     explain: "The distribution of an input changed. The rule connecting inputs to the target did not. That is data drift. Concept drift is when the rule itself changes."
   - q: "Which situation gives a PSI of exactly 0?"
     options:
-      - "The current bucket shares equal the reference shares in every bucket"
       - "The current data has the same average as the reference but a different spread"
+      - "The current bucket shares equal the reference shares in every bucket"
       - "The current data has the same minimum and maximum as the reference"
       - "The current window has the same number of rows as the reference"
-    answer: 0
+    answer: 1
     explain: "PSI adds a term for each bucket, and each term is zero only when that bucket's share is unchanged. Matching averages or row counts do not guarantee matching bucket shares."
   - q: "Why does mlflow need hundreds of values per side before it scores a feature?"
     options:
       - "Because small samples cannot be stored"
-      - "Because with few values, random noise alone can push PSI above the threshold and raise false alerts"
       - "Because PSI is only defined above 500 rows"
+      - "Because with few values, random noise alone can push PSI above the threshold and raise false alerts"
       - "To make checks run more slowly"
-    answer: 1
+    answer: 2
     explain: "PSI is noisy on small samples: with about 200 values per side, a feature with no real change still crosses 0.2 about 2% of the time, so a model with many features alerts often. Larger windows make a high PSI a real signal."
 ---
 

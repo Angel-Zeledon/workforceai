@@ -26,10 +26,10 @@ quiz:
   - q: "A colleague says 'I retrained with the same code and got a different score.' Which is the most likely missing piece of the record?"
     options:
       - "The colour theme of the editor"
-      - "The data version, the random seed or a setting that changed"
       - "The name of the endpoint"
+      - "The data version, the random seed or a setting that changed"
       - "The number of users"
-    answer: 1
+    answer: 2
     explain: "Results depend on the data, the code or recipe, the settings and randomness. If any of them is not recorded, you cannot say the rerun was the same experiment."
   - q: "Why are model versions treated as immutable?"
     options:
@@ -42,10 +42,10 @@ quiz:
   - q: "Running the same model code twice with the same seed and the same data should give:"
     options:
       - "A different result each time"
-      - "The same result"
       - "A result that depends on the weather"
+      - "The same result"
       - "No result"
-    answer: 1
+    answer: 2
     explain: "A fixed seed fixes the random choices (splits, initial values). With the same data, code and library versions, you should get the same number."
 ---
 
