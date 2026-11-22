@@ -626,7 +626,7 @@ export const connectionsApi = {
       .then((r) => r.data),
   test: (workspace_id: string, connection_id: string) =>
     api
-      .post<{ ok: boolean; error: string | null }>(
+      .post<{ ok: boolean; error: string | null; error_code?: string | null }>(
         `/workspaces/${workspace_id}/connections/${connection_id}/test`,
       )
       .then((r) => r.data),

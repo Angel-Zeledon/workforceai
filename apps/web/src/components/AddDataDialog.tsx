@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { useConnectionTestError } from './connectionTestError';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
@@ -267,9 +268,11 @@ const NEW_CONNECTION = '__new__';
 /** A connection that was created but did not pass its test. */
 class TestFailed extends Error {
   detail: string | null;
-  constructor(detail: string | null) {
+  code: string | null;
+  constructor(detail: string | null, code: string | null = null) {
     super(detail ?? 'Connection failed');
     this.detail = detail;
+    this.code = code;
   }
 }
 const HIDDEN_KINDS = new Set(['csv_upload', 'excel_upload', 'parquet_upload', 's3']);
@@ -294,9 +297,12 @@ function DatabasePanel({
   const [values, setValues] = useState<Record<string, string>>({});
   const [secretId, setSecretId] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [testResult, setTestResult] = useState<{ ok: boolean; error: string | null } | null>(
-    null,
-  );
+  const testErrorText = useConnectionTestError();
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    error: string | null;
+    error_code?: string | null;
+  } | null>(null);
   const [mode, setMode] = useState<'table' | 'query'>('table');
   const [table, setTable] = useState('');
   const [query, setQuery] = useState('');
@@ -361,7 +367,7 @@ function DatabasePanel({
         });
         createdConnection = created.id;
         const result = await connectionsApi.test(workspaceId, created.id);
-        if (!result.ok) throw new TestFailed(result.error);
+        if (!result.ok) throw new TestFailed(result.error, result.error_code ?? null);
         await qc.invalidateQueries({ queryKey: ['connections', workspaceId] });
         if (createdSecret) {
           setSecretId(createdSecret);
@@ -384,6 +390,7 @@ function DatabasePanel({
       setTestResult({
         ok: false,
         error: err instanceof TestFailed ? err.detail : errorMessage(err),
+        error_code: err instanceof TestFailed ? err.code : null,
       }),
   });
 
@@ -511,7 +518,7 @@ function DatabasePanel({
                 className="inline-flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400"
               >
                 <XCircle className="h-4 w-4 shrink-0" aria-hidden />
-                {testResult.error ?? t('addData.testFailed')}
+                {testErrorText(testResult.error_code, testResult.error) || t('addData.testFailed')}
               </span>
             )}
           </div>
