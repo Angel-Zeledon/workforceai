@@ -39,6 +39,7 @@ import type {
   LLMProviderSettingWrite,
   LoginRequest,
   AuthConfig,
+  DemoSession,
   NotificationPrefs,
   NotificationPrefsResponse,
   SignupRequest,
@@ -117,6 +118,9 @@ export const setupApi = {
 export const authApi = {
   login: (body: LoginRequest) => api.post<TokenPair>('/auth/login', body).then((r) => r.data),
   config: () => api.get<AuthConfig>('/auth/config').then((r) => r.data),
+  /** Start a temporary demo; the caller accepted the terms shown next to the button. */
+  startDemo: () =>
+    api.post<DemoSession>('/auth/demo', { accept_terms: true }).then((r) => r.data),
   signup: (body: SignupRequest) =>
     api.post<TokenPair | SignupPending>('/auth/signup', body).then((r) => r.data),
   /** Redeem an emailed verification link (needs the account's own session). */

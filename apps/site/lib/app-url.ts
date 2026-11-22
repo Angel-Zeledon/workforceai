@@ -4,6 +4,9 @@ export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.mlflow.e
 /** Existing customers sign in here. There is no self-serve sign-up. */
 export const LOGIN_URL = `${APP_URL}/login`;
 
+/** Temporary demo: the app's sign-in page offers it (started only on a click). */
+export const DEMO_URL = `${APP_URL}/login?demo=1`;
+
 /** Sales contact: the platform is sold by license, not self-serve. */
 export const SALES_EMAIL = 'sales@mlflow.es';
 export const SALES_URL = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('mlflow license inquiry')}`;

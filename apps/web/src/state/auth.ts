@@ -21,8 +21,19 @@ export const REFRESH_KEY = 'pycaret.refresh_token';
  * - `signedOut`: the user pressed Sign out (or deleted the account).
  * - `expired`: the refresh token was rejected (401/400/403).
  * - `remote`: another tab signed out.
+ * - `demoExpired`: a temporary demo account reached its end (401 `demo_expired`).
  */
-export type SessionEnd = 'signedOut' | 'expired' | 'remote';
+export type SessionEnd = 'signedOut' | 'expired' | 'remote' | 'demoExpired';
+
+/** `detail.code` the API answers once a demo account has ended. */
+export const DEMO_EXPIRED_CODE = 'demo_expired';
+
+/** True when an axios-like error carries the API's `demo_expired` code. */
+export function isDemoExpired(err: unknown): boolean {
+  const data = (err as { response?: { data?: { detail?: unknown } } } | null)?.response?.data;
+  const detail = data?.detail as { code?: unknown } | undefined;
+  return !!detail && typeof detail === 'object' && detail.code === DEMO_EXPIRED_CODE;
+}
 
 type AuthState = {
   accessToken: string | null;
@@ -137,6 +148,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           if (status === undefined || !AUTH_REJECTIONS.has(status)) {
             // Network error / timeout / 5xx: keep the session, surface the error.
             set({ lastRefreshError: err instanceof Error ? err.message : String(err) });
+            return false;
+          }
+          if (isDemoExpired(err)) {
+            get().clear('demoExpired');
             return false;
           }
           const latest = readStoredRefreshToken();

@@ -24,6 +24,9 @@ export interface User {
   email_verified_at?: string | null;
   /** True while the user must verify their email before using the app. */
   email_verification_pending?: boolean;
+  /** Temporary demo account (POST /auth/demo); expires at `demo_expires_at`. */
+  is_demo?: boolean;
+  demo_expires_at?: string | null;
 }
 
 export interface SetupStatus {
@@ -46,6 +49,18 @@ export interface AuthConfig {
   email_enabled?: boolean;
   /** True when new accounts must verify their email (sign-up then answers 202). */
   email_verification_required?: boolean;
+  /** True when visitors may start a temporary demo (POST /auth/demo). */
+  demo_enabled?: boolean;
+}
+
+/** `POST /auth/demo`: a signed-in session for a new demo account. */
+export interface DemoSession extends TokenPair {
+  demo: {
+    expires_at: string;
+    workspace_id: string;
+    project_id: string | null;
+    pipeline_spec_id: string | null;
+  };
 }
 
 /** Sign-up answer while email verification is on (no tokens; sign in next). */

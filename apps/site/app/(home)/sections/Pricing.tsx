@@ -1,6 +1,6 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, PlayCircle } from 'lucide-react';
 
-import { LICENSE_PRICE, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
+import { DEMO_URL, LICENSE_PRICE, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
 
 const INCLUDED = [
   'Upload files or connect PostgreSQL, MySQL, SQL Server, Oracle, BigQuery or Snowflake',
@@ -44,6 +44,13 @@ export function Pricing() {
             >
               Contact sales
               <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
+            <a
+              href={DEMO_URL}
+              className="mt-3 inline-flex items-center justify-center gap-2 rounded-[9px] border border-ink-200 bg-surface px-5 py-3 text-sm font-medium text-ink-800 transition-colors hover:border-ink-300 hover:bg-ink-50"
+            >
+              <PlayCircle className="h-4 w-4" aria-hidden />
+              Try the demo first
             </a>
             <a href={SALES_URL} className="mt-3 text-center text-xs text-ink-500 hover:text-ink-700">
               {SALES_EMAIL}
