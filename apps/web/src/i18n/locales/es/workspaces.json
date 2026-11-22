@@ -120,7 +120,9 @@
       "cancelled_other": "{{count}} canceladas",
       "cancelledCount_one": "cancelada · {{count}}",
       "cancelledCount_other": "canceladas · {{count}}"
-    }
+    },
+    "tools": "Herramientas",
+    "membersAccess": "Miembros y acceso"
   },
   "useCases": {
     "title": "Casos de uso",
@@ -280,5 +282,45 @@
       "service_account": "cuenta de servicio",
       "member": "miembro"
     }
+  },
+  "flow": {
+    "aria": "Flujo de trabajo del proyecto",
+    "nextStep": "Siguiente paso:",
+    "steps": {
+      "data": "Datos",
+      "pipeline": "Pipeline",
+      "train": "Entrenar",
+      "compare": "Comparar",
+      "deploy": "Desplegar",
+      "monitor": "Monitorizar"
+    },
+    "state": {
+      "done": "(hecho)",
+      "next": "(siguiente paso)",
+      "todo": "(sin empezar)"
+    },
+    "primary": {
+      "data": "Añadir datos",
+      "pipeline": "Nuevo pipeline",
+      "train": "Entrenar un pipeline",
+      "trainAgain": "Entrenar de nuevo",
+      "watch": "Ver entrenamiento",
+      "deploy": "Desplegar el mejor modelo",
+      "monitor": "Abrir despliegue",
+      "allRuns": "Ver ejecuciones"
+    }
+  },
+  "overview": {
+    "recentRuns": "Ejecuciones recientes",
+    "allRuns": "Todas las ejecuciones",
+    "runsEmptyTitle": "Aún no hay ejecuciones",
+    "runsEmptyBody": "Entrena un pipeline para ver aquí los resultados.",
+    "openPipelines": "Abrir pipelines",
+    "recentPipelines": "Pipelines recientes",
+    "allPipelines": "Todos los pipelines",
+    "pipelinesEmptyTitle": "Aún no hay pipelines",
+    "pipelinesEmptyBody": "Crea un pipeline a partir de tus datos.",
+    "pipelineMeta_one": "v{{version}} · {{count}} paso",
+    "pipelineMeta_other": "v{{version}} · {{count}} pasos"
   }
 }
