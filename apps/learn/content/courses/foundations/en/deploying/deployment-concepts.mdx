@@ -1,0 +1,39 @@
+---
+title: "Deployment concepts"
+description: "Versioned deployments, rollback, and when to predict online or in batch."
+kind: concept
+minutes: 7
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment", "mlops/reproducibility"]
+docs: ["concepts/deployments-and-monitoring", "guides/deployments/deploy-and-test"]
+---
+
+## The idea
+
+Deploying is not copying a file to a server. It is making a promise: this address will answer with the behaviour of one known model. Three ideas keep that promise safe.
+
+**Immutable, versioned artifacts.** A deployed model is a specific version that never changes. If you want a different model, you create a new version; you do not edit the old one. This means you can always say which model produced a given prediction.
+
+**Rollback instead of panic.** Because older versions still exist, going back is a switch, not a rebuild. If a new version misbehaves, point the endpoint at the previous one. No retraining is needed, and the change applies to the next request. The cost of a bad release becomes minutes.
+
+**Online or batch.** Online prediction answers one request at a time, in milliseconds, for an application that needs an answer now: scoring a customer during a call, for example. Batch prediction scores a whole file in one job, for work that is not urgent: a weekly list of customers at risk. Choose by latency need and volume. Batch is simpler and cheaper to run; online is needed only when a person or system waits for the answer.
+
+Behind both sits an access decision: who may call the endpoint. A narrow credential, one that can only predict, limits the damage if it leaks.
+
+## How mlflow helps
+
+Open a deployment and look at its tabs. **Versions** lists every version of the model behind the endpoint, with its number, creation date and a SHA-256 fingerprint of the file; the one being served is marked **active**. In a workspace with more than one version, **Rollback to v** followed by the version number switches the endpoint and keeps its slug and access mode. Rolling back restarts the drift reference, because a different model is now serving.
+
+In the registry, **Models** shows versions with the statuses **staging**, **production** and **archived**, and **Roll back to this** restores an older production version without retraining. The **Test** tab holds both modes: **Test a prediction** for online use and **Batch predict** for files. In the demo your deployment has a single version, so the **Versions** tab shows the idea without a rollback to try; the same screen is where rollback happens in a full account.
+
+## Common mistakes
+
+- Treating a deployment as a moving target, replacing the model behind a name without recording which version it is.
+- Having no way back. Keep earlier versions and know where the rollback control is before you need it.
+- Using online prediction for a job that a nightly batch would do more cheaply.
+- Giving a service a personal login instead of a predict-only API key.
+- Deploying without a test. Send a few deliberately different rows and read the probabilities first.
+
+For the engineering view, read [Deployment](/mlops/deployment/) and [Reproducibility](/mlops/reproducibility/).

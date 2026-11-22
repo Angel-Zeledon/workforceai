@@ -1,0 +1,35 @@
+---
+title: "The monitoring dashboard"
+description: "Read the health of a deployment: traffic, errors, latency and the Monitor tab."
+kind: app
+minutes: 6
+app:
+  section: health
+  demo: true
+theory: ["mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
+checkpoint: "You should see non-zero counters on the Overview tab and the Drift thresholds panel on the Monitor tab, with the number of predictions logged so far."
+---
+
+A live model can fail in two ways: the service can break (errors, slowness) or the model can quietly get worse. The first kind shows up in the counters, the second in drift. This step tours both for your churn deployment.
+
+<Steps>
+
+1. Send a few more test rows from the **Test** tab of your deployment so there is traffic to look at.
+2. Open the **Overview** tab. Read **Predictions**, **Errors**, **p50 latency** and **p95 latency**. Latency is measured over the last 100 predictions.
+3. Scroll to **Recent predictions** and switch between all, successful and errors. Open one to see its input and output.
+4. Select **Deployments** in the sidebar and open the **Health** tab. Under **Deployment metrics**, pick your deployment under **Deployment** and read the metric chart for the last hour.
+5. On the same tab, look at **Drift monitoring**, the list of every drift report, which you can filter by severity. It stays empty until enough predictions exist.
+6. Go back to your deployment, select **Monitor** and read the **Drift thresholds** panel: the **PSI threshold (all features)**, **Min. values per feature**, **Reference size (predictions)** and **Current window (predictions)**. Note how many predictions were logged so far.
+
+</Steps>
+
+<Note>
+In the demo you can read these screens, but you cannot change drift settings or create alert rules. Also, a drift check scores a feature only after several hundred logged predictions on each side (500 by default), more than a short demo session produces, so expect no drift reports here.
+</Note>
+
+## Why this matters
+
+Reading the counters first is a habit worth building. A sudden rise in **Errors** usually means callers are sending the wrong columns; a rise in **p95 latency** means users are waiting; a flat **Predictions** line means nobody is calling the model at all. None of this involves statistics, and all of it can break a business process.
+
+Drift is the slower signal. mlflow compares the inputs your endpoint receives with a fixed reference, and it refuses to score a feature with too few values rather than report "no drift" for something it did not measure. The next step explains what the drift score means.

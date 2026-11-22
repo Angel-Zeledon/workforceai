@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from pycaret_server import __version__
 from pycaret_server.api import (
+    academy,
     admin,
     analyses,
     api_keys,
@@ -282,6 +283,8 @@ def create_app() -> FastAPI:
     app.add_middleware(public_contact.ContactCorsMiddleware)
     # Any origin may call predict on ``public`` / ``api-key`` deployments.
     app.add_middleware(PredictCorsMiddleware)
+    # learning.mlflow.es calls /api/v1/academy/* (that prefix only).
+    app.add_middleware(academy.AcademyCorsMiddleware)
 
     # Mount all /api/v1/* routers.
     for router in (
@@ -346,6 +349,8 @@ def create_app() -> FastAPI:
         billing.router,
         # Public (unauthenticated) sales contact form for the landing page.
         public_contact.router,
+        # learning.mlflow.es: learner accounts, progress, exams, certificates.
+        academy.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

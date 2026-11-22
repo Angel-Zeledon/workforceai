@@ -168,6 +168,7 @@ def render_html(
     paragraphs: list[str],
     cta: tuple[str, str] | None = None,
     brand: str = _BRAND,
+    link_hint: str = "If the button does not work, paste this link into your browser:",
 ) -> str:
     """Studio v2 card layout: gradient bar, white card, blue primary button."""
     body = "".join(
@@ -184,7 +185,7 @@ def render_html(
             f'font-weight:600;font-size:15px;padding:10px 18px;border-radius:8px;">'
             f"{html.escape(label)}</a></p>"
             f'<p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#71717a;">'
-            f"If the button does not work, paste this link into your browser:<br>"
+            f"{html.escape(link_hint)}<br>"
             f'<span style="word-break:break-all;">{html.escape(url)}</span></p>'
         )
     return (

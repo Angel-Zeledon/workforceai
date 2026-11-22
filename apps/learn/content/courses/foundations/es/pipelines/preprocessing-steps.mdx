@@ -1,0 +1,37 @@
+---
+sourceHash: "63b7d08f2073"
+title: "Agregar pasos de preprocesamiento"
+description: "Agrega, configura, ordena y valida pasos de preprocesamiento como la codificación y el escalado."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation"]
+docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
+checkpoint: "Deberías ver dos o más pasos en el lienzo, cada uno con sus columnas elegidas, y Validar informa Válido con el número de columnas que quedan."
+---
+
+Los pasos de preprocesamiento preparan las columnas antes de que un modelo las vea. En este paso añades pasos al pipeline que creaste, usando las columnas del ejemplo de churn. El pipeline preparado ya tiene un paso **Codificación one-hot** para las columnas categóricas y un **Escalado estándar** para las numéricas, así que puedes comparar tu trabajo con él.
+
+<Steps>
+
+1. Abre el pipeline que creaste. En el catálogo de pasos de la izquierda, fíjate en las categorías: **Estructural**, **Imputación**, **Escalado**, **Codificación**, **Valores atípicos** y más. Escribe "scaler" en **Buscar pasos** para encontrar un escalador.
+2. Arrastra **Escalado estándar** al lienzo, o selecciona su botón **Agregar**. Selecciona el bloque en el lienzo.
+3. En **Columnas**, elige las columnas numéricas, o selecciona **Seleccionar todas las compatibles** para tomar todas las columnas de un tipo adecuado.
+4. Agrega **Codificación one-hot** de la misma forma y elige las columnas categóricas, por ejemplo `department` y `salary`.
+5. Revisa el orden. Los pasos se ejecutan de arriba abajo, y cada bloque tiene **Subir**, **Bajar**, **Duplicar** y **Desactivar**.
+6. Mira **Recomendaciones** sobre el lienzo. Son reglas calculadas a partir del perfil de datos, no un modelo entrenado. Para una de ellas, lee el motivo y selecciona **Aceptar**, **Editar columnas** o **Descartar**.
+7. Selecciona **Validar**. Lee el resultado: "Válido" y el número de columnas que quedan, o los bloques marcados. Después selecciona **Guardar** para crear una nueva versión.
+
+</Steps>
+
+<Tip>
+Un paso solo acepta columnas de un tipo compatible y te avisa cuando no lo son, por ejemplo indicando que está pensado para columnas numéricas. Usa ese mensaje como pista sobre qué paso corresponde a cada columna.
+</Tip>
+
+## Por qué importa
+
+La mayoría de los algoritmos necesitan números, así que las categorías hay que codificarlas. Muchos también se preocupan por la escala de una columna: una columna medida en miles puede dominar a otra medida en fracciones, a menos que ambas se escalen. El orden también importa. Los valores faltantes deben rellenarse antes de escalar, y una columna que un paso anterior eliminó no puede ser usada por un paso posterior, que es exactamente lo que detecta **Validar**.
+
+Como los pasos se ajustan solo con filas de entrenamiento y se aplican igual a cada fila posterior, el preprocesamiento pasa a formar parte del modelo. Por eso un modelo desplegado puede aceptar valores de columnas sin procesar. El siguiente paso explica por qué existe cada tipo de preprocesamiento.

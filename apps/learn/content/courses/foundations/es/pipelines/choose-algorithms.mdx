@@ -1,0 +1,37 @@
+---
+sourceHash: "089f1ac8350f"
+title: "Elegir algoritmos"
+description: "Elige los algoritmos candidatos en el bloque Selección de modelos y configura la validación cruzada."
+kind: app
+minutes: 7
+app:
+  section: pipelines
+  demo: true
+theory: ["craft/baselines", "supervised/classification-basics"]
+docs: ["modeling/algorithms", "modeling/cross-validation"]
+checkpoint: "Deberías ver dos o más tarjetas de algoritmos en la página Algoritmos, una tarjeta Validación cruzada con Folds de CV y Estrategia de folds, y un botón Entrenar que indica el número de algoritmos."
+---
+
+Una ejecución entrena varios algoritmos sobre los mismos datos preparados y los compara en igualdad de condiciones. En este paso eliges los candidatos para tu pipeline. El pipeline de churn ya preparado compara tres: Logistic Regression, Random Forest Classifier y Gradient Boosting Classifier.
+
+<Steps>
+
+1. Abre tu pipeline y selecciona el bloque **Selección de modelos**. Se abre la página **Algoritmos**; el indicador superior muestra **Datos**, **Transformaciones**, **Algoritmos** y **Resultados**.
+2. A la izquierda, explora los algoritmos de clasificación, agrupados por familia. Usa el cuadro de búsqueda para encontrar uno.
+3. Selecciona **Logistic Regression**, **Random Forest Classifier** y **Gradient Boosting Classifier**. Aparece una tarjeta a la derecha por cada uno.
+4. En una tarjeta, mira el modo. **Automático** usa parámetros por defecto; **Manual** te permite configurarlos en **Parámetros avanzados**, y **Restablecer valores predeterminados** vuelve atrás. Déjalo en **Automático**.
+5. Mira **Ajuste** en una tarjeta: **Ninguno**, **Búsqueda aleatoria**, **Búsqueda en cuadrícula** o **Bayesiana**. Déjalo en **Ninguno**; el ajuste llega en el módulo de entrenamiento.
+6. Busca la tarjeta **Validación cruzada**. Lee **Folds de CV** (por defecto 10) y **Estrategia de folds** (para clasificación, **K-fold estratificada**).
+7. Vuelve al lienzo y selecciona **Guardar** en la cabecera del editor para que tu selección se convierta en una versión nueva. Fíjate en que el botón **Entrenar** de la parte inferior indica el número de algoritmos, pero no lo selecciones todavía; el siguiente módulo inicia la primera ejecución.
+
+</Steps>
+
+<Note title="¿Por qué no entrenar ahora?">
+Una demo permite 10 ejecuciones, una a la vez. Guardar tu selección no cuesta nada, así que puedes llegar al módulo de entrenamiento con un pipeline limpio y planificar tus ejecuciones.
+</Note>
+
+## Por qué importa
+
+Ningún algoritmo es el mejor para todos los conjuntos de datos, así que lo honesto es comparar unos pocos que difieran en su naturaleza. Logistic Regression es una línea base rápida y legible. Random Forest y el gradient boosting son opciones por defecto sólidas para datos tabulares y pueden capturar interacciones que un modelo lineal no ve. Si el modelo base simple se acerca mucho a los complejos, quizá prefieras el simple, que es más fácil de explicar y más barato de ejecutar.
+
+Comparar de forma justa es el sentido del pipeline compartido: cada candidato ve el mismo preprocesamiento y los mismos folds de validación cruzada, así que las diferencias de puntuación vienen del algoritmo y no de la configuración. Mantén la lista corta al principio; más candidatos suman tiempo de entrenamiento y más oportunidades de elegir un ganador por suerte.

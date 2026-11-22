@@ -1,10 +1,14 @@
 /**
  * `/sitemap.xml`: home and module pages in both locales, plus every lesson
  * that is written (not a stub) in each locale that has a real translation,
- * with hreflang alternates.
+ * with hreflang alternates. Courses: the catalog, each course page, each step
+ * in the locales that have a real file, and /verify/. Exam, sign-in and
+ * certificates pages are private (noindex) and left out.
  */
 import type { MetadataRoute } from 'next';
 
+import { catalogHref, courseHref, stepHref, verifyHref } from '@/lib/course-links';
+import { COURSE_IDS, courseStepKeys, getCourseDef, hasStepTranslation } from '@/lib/courses';
 import { allLessonSlugs, getLesson, hasTranslation, homeHref, lessonHref, moduleHref, MODULES } from '@/lib/curriculum';
 import { LOCALES } from '@/lib/i18n';
 import { LEARN_URL } from '@/lib/urls';
@@ -39,6 +43,34 @@ export default function sitemap(): MetadataRoute.Sitemap {
         alternates: locales.length > 1 ? { languages } : undefined,
       });
     }
+  }
+  for (const l of LOCALES) {
+    out.push({ url: abs(catalogHref(l)), changeFrequency: 'weekly', priority: 0.9, alternates: { languages: both(catalogHref) } });
+  }
+  for (const course of COURSE_IDS.filter((id) => getCourseDef(id))) {
+    for (const l of LOCALES) {
+      out.push({
+        url: abs(courseHref(l, course)),
+        changeFrequency: 'monthly',
+        priority: 0.9,
+        alternates: { languages: both((x) => courseHref(x, course)) },
+      });
+    }
+    for (const key of courseStepKeys(course)) {
+      const locales = LOCALES.filter((l) => hasStepTranslation(l, course, key));
+      const languages = Object.fromEntries(locales.map((l) => [l, abs(stepHref(l, course, key))]));
+      for (const l of locales) {
+        out.push({
+          url: abs(stepHref(l, course, key)),
+          changeFrequency: 'monthly',
+          priority: 0.7,
+          alternates: locales.length > 1 ? { languages } : undefined,
+        });
+      }
+    }
+  }
+  for (const l of LOCALES) {
+    out.push({ url: abs(verifyHref(l)), changeFrequency: 'yearly', priority: 0.3, alternates: { languages: both((x) => verifyHref(x)) } });
   }
   return out;
 }

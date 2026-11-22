@@ -1,0 +1,27 @@
+# Structure + exam rules of the "foundations" course. The site twin is
+# apps/learn/content/courses/foundations/course.json (same module and step
+# ids; tests/test_academy_catalog.py fails when they drift).
+id: foundations
+version: 1
+title:
+  en: "Mlflow Foundations: from data to a deployed model"
+  es: "Fundamentos de Mlflow: de los datos a un modelo desplegado"
+modules:
+  - id: navigation
+    steps: [open-the-demo, tour-the-app, workspaces-and-projects, frame-the-problem]
+  - id: data
+    steps: [add-a-dataset, profile-a-dataset, spot-data-issues, split-and-validate]
+  - id: pipelines
+    steps: [create-a-pipeline, preprocessing-steps, why-preprocessing, choose-algorithms]
+  - id: training
+    steps: [start-a-run, read-the-leaderboard, metrics-that-matter, improve-a-model]
+  - id: deploying
+    steps: [register-a-model, deploy-a-model, test-predictions, deployment-concepts]
+  - id: monitoring
+    steps: [monitoring-dashboard, understand-drift, alerts-and-retraining, close-the-loop]
+exam:
+  draw: {app: 12, concept: 8}
+  pass_score: 0.8
+  time_limit_minutes: 40
+  max_attempts: 3
+  attempt_window_hours: 24

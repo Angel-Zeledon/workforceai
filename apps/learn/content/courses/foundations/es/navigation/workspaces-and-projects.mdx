@@ -1,0 +1,36 @@
+---
+sourceHash: "0c9cfd7d9390"
+title: "Espacios de trabajo y proyectos"
+description: "Descubre qué vive a nivel de espacio de trabajo, qué vive en un proyecto y dónde están los casos de uso iniciales."
+kind: app
+minutes: 6
+app:
+  section: use-cases
+  demo: true
+theory: ["craft/problem-framing"]
+docs: ["concepts/workspaces-and-projects", "guides/pipelines/templates-and-wizard"]
+checkpoint: "Deberías ver el Espacio de trabajo demo con su proyecto, el mismo conjunto de datos listado en ambos niveles y una galería de tarjetas de casos de uso."
+---
+
+mlflow organiza el trabajo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, conjuntos de datos, modelos registrados y despliegues. Un **proyecto** es un problema de aprendizaje automático dentro de un espacio de trabajo: sus pipelines y sus ejecuciones. En este paso encuentras los dos niveles en la demo.
+
+<Steps>
+
+1. Selecciona el selector de contexto bajo el logotipo. El texto pequeño es el espacio de trabajo (**Espacio de trabajo demo**) y el texto en negrita es el proyecto. Selecciona **Todos los proyectos** para subir al espacio de trabajo.
+2. En la página **Proyectos**, busca el proyecto creado a partir de la plantilla de churn. Este es el nivel del espacio de trabajo: la barra lateral ahora muestra **Proyectos**, **Datos**, **Modelos**, **Despliegues** y **Ajustes**.
+3. Selecciona **Datos**. Anota el conjunto de datos de la lista, luego abre el proyecto de nuevo y selecciona **Datos** allí. La lista es la misma, porque los conjuntos de datos pertenecen al espacio de trabajo y cada proyecto puede usarlos.
+4. De vuelta en **Proyectos**, selecciona **Empezar desde un caso de uso**. Lee las tarjetas: cada una muestra la tarea, el conjunto de datos de ejemplo, la columna objetivo, el preprocesamiento y los algoritmos. No selecciones **Usar esta plantilla** ahora; eso crearía una segunda copia del proyecto.
+5. Abre **Ajustes** al final de la barra lateral y lee los nombres de las secciones: ajustes generales, miembros, uso y plan, conexiones y secretos, y más. En la demo no están disponibles invitar miembros, las conexiones ni la facturación; en una cuenta completa los gestionas aquí.
+6. En una cuenta completa, **Nuevo proyecto** en la página **Proyectos** crea otro proyecto, y la página **Espacios de trabajo** te permite crear más espacios. Crear espacios de trabajo no está disponible en la demo.
+
+</Steps>
+
+## Por qué importa
+
+Separar los datos de los proyectos refleja cómo trabajan los equipos de verdad. Un conjunto de datos limpio puede alimentar varios problemas, por ejemplo churn y upsell, sin copiarse, y el acceso se puede gestionar una sola vez para todo el equipo. Los pipelines y las ejecuciones viven en el proyecto porque responden a una pregunta concreta, y mantenerlos separados evita que se mezclen los experimentos de problemas distintos.
+
+La galería de casos de uso muestra un buen hábito: partir de un patrón conocido y después cambiarlo. Una tarjeta que enumera una tarea, una variable objetivo y una lista corta de algoritmos es un pequeño enunciado del problema. El siguiente paso te pide que escribas ese enunciado tú mismo.
+
+<Note>
+Los roles importan en ambos niveles. Un lector puede leer, pero no cambiar datos ni pipelines. Consulta Roles y permisos en la documentación para ver qué puede hacer cada rol.
+</Note>

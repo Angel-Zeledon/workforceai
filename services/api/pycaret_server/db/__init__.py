@@ -20,6 +20,12 @@ have `created_by` (FK to users.id).
 
 from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
+    AcademyCertificate,
+    AcademyExamAttempt,
+    AcademyLearner,
+    AcademyLoginToken,
+    AcademyProgress,
+    AcademySession,
     AlertRule,
     Analysis,
     ApiKey,
@@ -83,6 +89,12 @@ from pycaret_server.db.session import (
 )
 
 __all__ = [
+    "AcademyCertificate",
+    "AcademyExamAttempt",
+    "AcademyLearner",
+    "AcademyLoginToken",
+    "AcademyProgress",
+    "AcademySession",
     "AlertRule",
     "Analysis",
     "ApiKey",

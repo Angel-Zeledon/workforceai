@@ -1,0 +1,36 @@
+---
+title: "Tour the app"
+description: "Learn the sidebar, the breadcrumb, the workflow stepper and the command palette."
+kind: app
+minutes: 6
+app:
+  section: overview
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["getting-started/tour"]
+checkpoint: "You should see the Overview page of the project with six workflow steps, and a command palette that jumps to a page when you type part of its name."
+---
+
+mlflow has the same shell around every screen: a sidebar, a breadcrumb bar and a page header. Once you know them, you can always tell where you are. In this step you visit each part in the demo.
+
+<Steps>
+
+1. Select **Overview** in the sidebar. At the top, the workflow stepper lists six steps: **Data**, **Pipeline**, **Train**, **Compare**, **Deploy** and **Monitor**. Each is marked done, next step or not started.
+2. Read the line under the stepper that names the next step. The primary button of the page, for example **Train a pipeline**, takes you there.
+3. Look at the sidebar items in order: **Overview**, **Data**, **Pipelines**, **Runs**, **Models**, **Deployments**, with **Settings** at the bottom. They follow the order of the work.
+4. Select **Data**, then **Pipelines**, and watch the breadcrumb above the page change, for example from the workspace name to the project name to **Pipelines**. Select a part of the breadcrumb to go up one level.
+5. Press **Ctrl + K** (**Cmd + K** on a Mac) to open the command palette. Type "pipe", move with the arrow keys and press **Enter** to jump to a page. Press **Esc** to close it.
+6. Select the card under the logo (the context switcher) to see the workspace and project you are in. Close it again without changing anything.
+7. Look at the page header of **Pipelines**: a title, a line of context, one filled primary button and a **More actions** menu with the rest.
+
+</Steps>
+
+## Why this matters
+
+The sidebar order is the machine learning workflow in miniature: data comes first, then a pipeline that prepares it, then training that produces runs, then the model you keep and the deployment that serves it. Skipping a stage is the most common beginner mistake, for instance training before looking at the data, and the stepper on **Overview** is a gentle reminder of what comes next.
+
+The two levels matter too. Data and deployments are shared by the whole workspace, while pipelines and runs belong to one project. When something seems missing, the first question is always which level you are on. The next step explains that split in detail.
+
+<Tip>
+On a phone the sidebar becomes a bottom bar with a **More** tab, but the names and the order are the same.
+</Tip>

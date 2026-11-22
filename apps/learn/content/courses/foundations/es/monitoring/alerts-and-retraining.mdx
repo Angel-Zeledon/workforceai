@@ -1,0 +1,40 @@
+---
+sourceHash: "5db504ec5a28"
+title: "Alertas y reentrenamiento con salvaguardas"
+description: "Cómo funcionan las alertas de deriva y el reentrenamiento con salvaguardas en una cuenta completa, y qué puedes ver en la demo."
+kind: app
+minutes: 7
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/retraining", "mlops/drift"]
+docs: ["monitoring/drift-and-alerts", "monitoring/retraining"]
+checkpoint: "Deberías ver la tarjeta Reentrenamiento programado en la pestaña Monitorizar y poder describir, con tus propias palabras, qué hacen Mejora requerida y el Registro de decisiones."
+---
+
+La deriva te dice que el mundo cambió; el reentrenamiento es una respuesta posible. mlflow conecta ambas cosas con alertas y con un calendario de reentrenamiento con salvaguardas. La mayor parte está bloqueada en la demo, así que este paso tiene dos partes: lo que puedes mirar ahora y lo que ocurre en una cuenta completa.
+
+## En la demo
+
+<Steps>
+
+1. Abre tu despliegue y selecciona la pestaña **Monitorizar**.
+2. Busca **Alertas de deriva** y el filtro de estado (**Todos los estados**, **Abierta**, **Reconocida**, **Resuelta**). La lista está vacía porque ninguna comprobación ha abierto una alerta.
+3. Busca la tarjeta **Reentrenamiento programado**. Léela, aunque no puedas activarla: la demo bloquea las programaciones, el reentrenamiento y los ajustes de deriva.
+4. Selecciona **Despliegues** > **Salud** y mira **Monitoreo**. Las reglas de alerta también están bloqueadas en la demo, así que **Nueva regla** no funcionará aquí.
+
+</Steps>
+
+## En una cuenta completa
+
+**Alertas.** Cada comprobación de deriva programada compara la ventana actual con la referencia. Cuando una variable supera su umbral de PSI, mlflow abre una alerta de deriva por incidente y la actualiza si la deriva continúa. Seleccionas **Reconocer** para indicar al equipo que alguien se ocupa, y la alerta se resuelve sola tras el número establecido de comprobaciones limpias consecutivas (2 por defecto). Las alertas llegan a tus webhooks mediante el evento `drift.alert` y, si una persona lo ha aceptado, por correo electrónico. En **Salud** > **Monitoreo**, **Nueva regla** añade reglas sobre **Latencia p95**, **Tasa de errores**, **Puntuación de deriva** y más, con un destino de Slack, correo electrónico o webhook.
+
+**Reentrenamiento con salvaguardas.** En la tarjeta **Reentrenamiento programado**, un administrador activa **Reentrenar según una programación**, elige una **Frecuencia**, la **Métrica principal**, el **Tipo de margen** y la **Mejora requerida**, y selecciona **Guardar programación**. En cada ejecución, mlflow reentrena la receta con la versión más reciente del conjunto de datos, compara el mejor modelo nuevo con el desplegado y solo lo promueve si lo supera por el margen. **Ejecutar ahora** lo dispara de inmediato, por ejemplo tras abrirse una alerta. Cada resultado (**Promovido**, **Se mantuvo el actual**, **Falló**, **Omitido**) se escribe en el **Registro de decisiones** con un motivo y un enlace **Ver ejecución**. La versión anterior nunca se modifica, así que **Volver a la v** siempre está disponible.
+
+<Warning>
+Un reentrenamiento con datos sin cambios puede reemplazar un buen modelo por culpa del ruido aleatorio. El margen existe para evitarlo: el candidato debe ser estrictamente mejor, y por al menos el margen que hayas fijado.
+</Warning>
+
+## Por qué importa
+
+La automatización sin barreras convierte un problema de calidad del modelo en un incidente. Las alertas mantienen informadas a las personas sin saturarlas, una alerta por incidente, y el margen convierte la promoción en una decisión respaldada por números y no en un reflejo. Elige un margen mayor que la variación normal entre ejecuciones de tu métrica; si no la conoces, empezar con un margen relativo de entre el 1 % y el 2 % es el consejo documentado.

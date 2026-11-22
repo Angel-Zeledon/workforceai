@@ -1,0 +1,44 @@
+---
+title: "Spot data issues"
+description: "Recognise missing values, outliers, imbalance, duplicates and leakage, and where mlflow flags them."
+kind: concept
+minutes: 8
+app:
+  section: data
+  demo: true
+theory: ["data/missing-values", "data/outliers", "data/imbalanced-data", "data/data-leakage"]
+docs: ["guides/data/explore", "concepts/data"]
+---
+
+## The idea
+
+Most of the time spent on a machine learning project goes into the data, because a model quietly learns whatever the data contains, including its mistakes. A handful of problems cause most of the damage, and each one has a typical symptom.
+
+**Missing values** are empty cells. They matter because many algorithms cannot handle them, and because the reason a value is missing can itself carry information. You must decide whether to fill them in (imputation), drop the column, or leave a signal that the value was missing.
+
+**Outliers** are values far from the rest. Some are errors, such as an age of 250, and some are real, such as a very large customer. Either way they can distort averages and the scale of a column, so you decide per column whether to keep, clip or investigate them.
+
+**Class imbalance** means one outcome is much rarer than another. A model can score high accuracy by always predicting the common class while missing every case you care about.
+
+**Duplicates and constant or ID-like columns** add no information. Exact duplicate rows can leak the same case into training and testing. An ID column with a different value on every row invites a model to memorise instead of learn.
+
+**Data leakage** is the most dangerous. A column contains information that will not be available when you make a real prediction, for example a field filled in after the outcome. The model looks excellent in testing and fails in use.
+
+## How mlflow helps
+
+Open **Data**, select **Explore** on a dataset and use the **Data profile**. The **Missing** tab shows the **Missing rate by column**. The **Columns** tab shows **Outliers (IQR)** for numeric columns and tags **ID-like** and **Constant** columns. The **Quality** tab holds **All warnings**, grouped by severity, and three cards that need a target: **Target leakage**, **Duplicate columns** and **Class balance**. An association with the target of 0.80 or more is flagged as possible leakage, and a class ratio of 3 or more is a warning.
+
+Fixing comes later, in **Pipeline Studio**. Imputation, outlier and structural steps such as **Drop columns** handle most of what the profile finds. mlflow only reports and suggests; deciding is your job.
+
+## Common mistakes
+
+- Trusting the quality score without opening the warnings behind it.
+- Filling missing values with the average without asking why they are missing.
+- Deleting outliers that are real and important, such as your best customers.
+- Judging a model on accuracy when the classes are very uneven.
+- Keeping a column that is only known after the outcome, because it "improves" the score.
+- Treating a flag as proof. A strong association can be legitimate; ask whether the value exists at prediction time.
+
+## Where to go next
+
+Open the churn sample and pick the one warning you find most worrying; write down what you would do about it. For the techniques in depth, read [Missing values](/data/missing-values/), [Outliers](/data/outliers/), [Imbalanced data](/data/imbalanced-data/) and [Data leakage](/data/data-leakage/).

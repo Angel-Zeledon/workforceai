@@ -9,7 +9,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Languages } from 'lucide-react';
 
+import { AccountButton } from '@/components/academy/AccountButton';
+import { SignInDialog } from '@/components/academy/SignInDialog';
 import { Wordmark } from '@/components/Wordmark';
+import { ta } from '@/lib/academy-i18n';
+import { catalogHref, verifyHref } from '@/lib/course-links';
 import { LOCALES, localeFromPath, localePrefix, t, type Locale } from '@/lib/i18n';
 import { APP_URL, SITE_URL } from '@/lib/urls';
 
@@ -45,51 +49,65 @@ export function LearnHeader() {
   const d = t(locale);
   const link = 'text-ink-600 transition-colors hover:text-ink-900';
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-100 bg-surface/80 backdrop-blur supports-[backdrop-filter]:bg-surface/60">
-      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-6">
-          <Link href={`${localePrefix(locale)}/`} aria-label="mlflow learning home" className="flex shrink-0 items-center gap-2">
-            <Wordmark size={32} />
-            <span className="rounded-md bg-accent-50 px-1.5 py-0.5 text-xs font-semibold text-accent-700">{d.learn}</span>
-          </Link>
-          <nav className="hidden items-center gap-6 text-sm md:flex">
-            <Link href={`${localePrefix(locale)}/`} className={link}>
-              {d.curriculum}
+    <>
+      <header className="sticky top-0 print:hidden z-40 border-b border-ink-100 bg-surface/80 backdrop-blur supports-[backdrop-filter]:bg-surface/60">
+        <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-6">
+            <Link href={`${localePrefix(locale)}/`} aria-label="mlflow learning home" className="flex shrink-0 items-center gap-2">
+              <Wordmark size={32} />
+              <span className="rounded-md bg-accent-50 px-1.5 py-0.5 text-xs font-semibold text-accent-700">{d.learn}</span>
             </Link>
-            <a href={`${SITE_URL}${localePrefix(locale)}/docs/`} className={link}>
-              {d.docs}
+            <Link href={catalogHref(locale)} className={`text-sm md:hidden ${link}`}>
+              {d.courses}
+            </Link>
+            <nav className="hidden items-center gap-6 text-sm md:flex">
+              <Link href={catalogHref(locale)} className={link}>
+                {d.courses}
+              </Link>
+              <Link href={`${localePrefix(locale)}/`} className={link}>
+                {d.curriculum}
+              </Link>
+              <a href={`${SITE_URL}${localePrefix(locale)}/docs/`} className={link}>
+                {d.docs}
+              </a>
+              <a href={SITE_URL} className={link}>
+                mlflow.es
+              </a>
+            </nav>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
+            <LocaleSwitch />
+            <AccountButton />
+            <a
+              href={APP_URL}
+              className="hidden items-center gap-1.5 whitespace-nowrap sm:inline-flex rounded-[9px] bg-accent-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
+            >
+              {d.openApp}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </a>
-            <a href={SITE_URL} className={link}>
-              mlflow.es
-            </a>
-          </nav>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-sm sm:gap-4">
-          <LocaleSwitch />
-          <a
-            href={APP_URL}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-accent-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
-          >
-            {d.openApp}
-            <ArrowRight className="hidden h-3.5 w-3.5 sm:block" aria-hidden />
-          </a>
-        </div>
-      </div>
-    </header>
+      </header>
+      {/* outside the header: its backdrop-filter would contain the fixed overlay */}
+      <SignInDialog />
+    </>
   );
 }
 
 export function LearnFooter() {
   const locale = localeFromPath(usePathname());
   const d = t(locale);
+  const a = ta(locale);
   const links = [
+    { href: catalogHref(locale), label: d.courses },
     { href: `${localePrefix(locale)}/`, label: d.curriculum },
+    { href: verifyHref(locale), label: a.verifyTitle },
     { href: `${SITE_URL}${localePrefix(locale)}/docs/`, label: d.docs },
     { href: SITE_URL, label: 'mlflow.es' },
     { href: APP_URL, label: 'app.mlflow.es' },
   ];
   return (
-    <footer className="border-t border-ink-100 bg-ink-50/50">
+    <footer className="border-t print:hidden border-ink-100 bg-ink-50/50">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div>
           <Wordmark />

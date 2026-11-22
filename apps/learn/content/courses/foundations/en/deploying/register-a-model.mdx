@@ -1,0 +1,35 @@
+---
+title: "Register a model"
+description: "Add the best candidate to the model registry as an immutable, numbered version."
+kind: app
+minutes: 5
+app:
+  section: runs
+  demo: true
+theory: ["mlops/reproducibility", "responsible-ml/model-documentation"]
+docs: ["guides/models/registry", "guides/runs/read-a-run"]
+checkpoint: "You should see your model under Models, on the Registry tab, with a version v1 whose status is staging."
+---
+
+A run holds many candidates and you will use only one. Registering is the moment you declare "this is the model we keep". The registry stores the fitted pipeline with its metrics, parameters and a checksum, and records which run it came from. That stored copy never changes.
+
+<Steps>
+
+1. Open the finished run from the previous module and, if you want a summary first, select **Model card** in the **...** menu to see the headline metrics and plots on one page.
+2. In the **...** menu of the run, select **Register best model**. To register a different candidate, open its page and select **Promote** instead.
+3. Enter a name such as `churn-classifier` and an optional description that says what the model predicts and which data it used. Select **Register**.
+4. Select **Models** in the sidebar. The **Registry** tab lists your model with its first version.
+5. Open the model. In **Versions**, read the number (`v1`), the status, the main metric and who registered it. A new version starts as **staging**.
+6. Select **View lineage** in the **...** menu, or open the **Lineage** tab, and find the chain from the dataset to the run to your model version.
+
+</Steps>
+
+<Note>
+If you register again under the same name, mlflow adds a new version (`v2`) to the same model instead of creating a second model. Versions are never edited.
+</Note>
+
+## Why this matters
+
+A leaderboard row is a result; a registered version is an asset. Because the version is immutable and linked to its run, dataset and pipeline version, anyone can later answer: which data was this model trained on, and with what settings? That is the core of reproducibility, and it is what makes an audit or a rollback possible.
+
+The three statuses (**staging**, **production**, **archived**) separate "registered" from "approved for real use". In a full workspace, moving a version to production goes through **Request promote** and an approval by a workspace admin, so a second person confirms the decision. You do not need that step to deploy in the demo, but keep the idea: registering is cheap, promoting is a decision.

@@ -1,0 +1,40 @@
+---
+title: "Frame the problem"
+description: "Turn a business question into a task, a target and a success measure before touching data."
+kind: concept
+minutes: 7
+app:
+  section: use-cases
+  demo: true
+theory: ["craft/problem-framing", "craft/what-is-machine-learning"]
+docs: ["concepts/workspaces-and-projects", "tasks/classification"]
+---
+
+## The idea
+
+Every model answers one question, and most failed projects fail before any code runs, because the question was vague. Framing is the work of turning a business wish ("keep more employees") into something a model can learn: a **task**, a **target** and a **measure of success**.
+
+The task is the kind of answer you need. If the answer is a category, such as "will leave" or "will stay", the task is classification. If it is a number, such as a price, it is regression. If there is no known answer and you want groups, it is clustering. The target is the exact column that holds the answer you want to predict, taken from past cases where the outcome is already known. The measure of success says what a good model looks like in business terms: catching most of the people who will leave, even if some warnings are false alarms, or the opposite.
+
+A fourth question comes just as often: when will the model be used, and what will you know at that moment? A column that is filled in after the outcome cannot be used to predict it. Deciding this now saves you from a model that looks perfect and fails in real use.
+
+For the demo's churn example the framing is short. The question is which employees are likely to leave. The task is classification. The target is the column named `left`. The model's output would be a probability that someone leaves, which a person in HR could act on early.
+
+## How mlflow helps
+
+Framing is built into how a pipeline starts. On the **Projects** page, **Start from a use case** shows ready-made problem statements: each card names the task, the **Sample dataset**, the **Target**, the **Preprocessing** steps and the **Algorithms**. Read the Churn prediction card as a model answer.
+
+When you create your own pipeline in Pipeline Studio, the **New pipeline** dialog asks for the same things in order: a **Name**, a **Task**, a **Dataset** and a **Target column**. If you cannot fill those four fields, the problem is not framed yet. The data profile also suggests a task from the shape of the target, but it only suggests; the decision is yours.
+
+## Common mistakes
+
+- Starting from the data instead of the decision. Ask what someone will do differently because of the prediction.
+- Choosing a target that is easy to get but not what you care about, such as using "clicked" when you care about "bought".
+- Using columns that will not exist at prediction time. This is a form of data leakage.
+- Skipping a baseline. A simple rule or a dummy model tells you how much a real model adds.
+- Ignoring the cost of errors. A missed leaver and a false alarm rarely cost the same, so one metric may fit better than another.
+- Forgetting the audience. A model nobody trusts or can act on does not change anything.
+
+## Where to go next
+
+Write your own one-line framing for the churn example: task, target, success measure and one column you would not trust. Then read [Problem framing](/craft/problem-framing/) for a full method and [What is machine learning](/craft/what-is-machine-learning/) for the vocabulary used throughout this course.

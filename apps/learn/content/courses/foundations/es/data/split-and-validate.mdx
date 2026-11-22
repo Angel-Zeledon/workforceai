@@ -1,0 +1,41 @@
+---
+sourceHash: "5f309933ad89"
+title: "Separar y validar"
+description: "Por qué reservas datos, cómo la validación cruzada da una puntuación más estable y dónde configurarla en mlflow."
+kind: concept
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["data/train-test-split", "evaluation/cross-validation", "data/data-leakage"]
+docs: ["modeling/cross-validation", "guides/pipelines/pipeline-studio"]
+---
+
+## La idea
+
+Un modelo que se puntúa con las mismas filas con las que aprendió parecerá mejor de lo que es, porque puede memorizarlas. Para estimar cómo se comportará con casos nuevos, reservas algunas filas y nunca dejas que el modelo aprenda de ellas. Las filas usadas para aprender son los datos de **entrenamiento**; las filas que se apartan son los datos de **hold-out** (o de prueba). La puntuación sobre las filas de hold-out es la estimación honesta.
+
+Una sola división tiene una debilidad: la puntuación depende de qué filas cayeron en el conjunto de hold-out. La **validación cruzada** reduce esa suerte. Las filas de entrenamiento se dividen en partes llamadas *folds*. El modelo entrena con todos los folds menos uno y se puntúa con el que queda fuera, una vez por fold, y las puntuaciones se promedian. Más folds dan una estimación más estable, pero tardan más.
+
+Todo lo que aprende de los datos debe aprender solo de las filas de entrenamiento. Un escalador que calcula una media, un imputador que calcula un valor de relleno y un codificador que registra las categorías cuentan como tal. Si ven las filas de hold-out, la información se filtra de la prueba al entrenamiento y la puntuación resulta demasiado optimista.
+
+Hay dos casos que requieren cuidado. Si varias filas pertenecen a la misma persona, tienda o cliente, mantén cada grupo en un solo lado de la división. Si los datos son una serie temporal, los folds deben seguir el orden del tiempo, para nunca entrenar con el futuro.
+
+## Cómo te ayuda mlflow
+
+mlflow usa ambas ideas juntas. La validación cruzada sobre las filas de entrenamiento produce las métricas que ves en la tabla de clasificación. Un conjunto de hold-out, por defecto el 30 por ciento de las filas, nunca se usa para entrenar ni para puntuar los folds, y los gráficos de evaluación, como la matriz de confusión, lo utilizan.
+
+En **Pipeline Studio**, selecciona el bloque **Selección de modelos** y busca la tarjeta **Validación cruzada**. **Folds de CV** va de 2 a 20, con un valor por defecto de 10. **Estrategia de folds** ofrece **K-fold estratificada**, que mantiene la proporción de cada clase igual en todos los folds y es el valor por defecto para clasificación; **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**. Cuando las filas van juntas, elige una **Columna de grupo**. Los pasos de preprocesamiento se ajustan solo con filas de entrenamiento, y los mismos pasos ajustados se aplican a las filas posteriores.
+
+## Errores comunes
+
+- Preparar todo el conjunto de datos (escalar, imputar, codificar) antes de dividirlo.
+- Informar la puntuación de entrenamiento como si fuera el rendimiento con datos nuevos.
+- Dividir filas relacionadas, como las visitas de un mismo paciente, entre entrenamiento y prueba.
+- Usar folds aleatorios en una serie temporal.
+- Usar más folds de los que una clase rara puede soportar; cada clase necesita filas en cada fold.
+- Ajustar el modelo una y otra vez frente a la puntuación de hold-out hasta que deje de medir algo nuevo.
+
+## Adónde ir después
+
+Abre el pipeline de churn, selecciona **Selección de modelos** y lee la tarjeta **Validación cruzada** sin cambiarla. Para más profundidad, lee [Separación de entrenamiento y prueba](/data/train-test-split/), [Validación cruzada](/evaluation/cross-validation/) y [Fuga de datos](/data/data-leakage/).

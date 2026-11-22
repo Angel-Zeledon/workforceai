@@ -1,0 +1,37 @@
+---
+sourceHash: "241445923417"
+title: "Perfilar un conjunto de datos"
+description: "Abre el perfil de datos y lee el puntaje de calidad, las columnas, las correlaciones y los avisos."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: true
+theory: ["data/exploratory-data-analysis"]
+docs: ["guides/data/explore"]
+checkpoint: "Deberías ver la página Perfil de datos con seis pestañas y un Puntaje de calidad con su calificación, y puedes nombrar las columnas con más valores faltantes, si las hay."
+---
+
+Antes de entrenar nada, mira los datos. El **Perfil de datos** resume una fuente de datos en un solo lugar: su tamaño, sus columnas, dónde faltan valores, qué columnas se mueven juntas y qué problemas ha detectado mlflow. El perfil se calcula con reglas fijas, así que los mismos datos siempre dan el mismo perfil. En este paso lees el perfil del ejemplo de empleados.
+
+<Steps>
+
+1. Selecciona **Datos** en la barra lateral y luego **Explorar** en la fuente de datos de empleados. Se abre la página **Perfil de datos** con seis pestañas: **Resumen**, **Columnas**, **Correlaciones**, **Faltantes**, **Calidad** y **Muestra**.
+2. En **Resumen**, lee las tarjetas: **Calidad**, **Filas**, **Columnas**, **Faltantes** y **Duplicados**, y los recuentos de columnas **Numéricas** y **Categóricas**. Mira **Columnas con más faltantes**.
+3. Abre **Columnas**. Selecciona una columna numérica y lee su **Distribución** y sus **Estadísticas** (**Mín.**, **Mediana**, **Media**, **Desv. est.**, **Asimetría**, **Atípicos (IQR)**). Luego selecciona una columna categórica y lee sus **Valores más frecuentes**.
+4. Abre **Correlaciones** y lee la tabla **Correlaciones más fuertes**. Anota el par con el mayor valor de r.
+5. Abre **Calidad**. Lee la tarjeta **Puntaje de calidad**, que enumera cada comprobación con su penalización y su peso; después lee **Todos los avisos** y las tarjetas **Fuga de la variable objetivo** y **Balance de clases**.
+6. Abre **Muestra** y comprueba que las primeras filas son como esperas.
+7. Escribe tres preguntas que plantee el perfil, por ejemplo sobre una columna que parezca sospechosa.
+
+</Steps>
+
+<Note title="Por qué las tarjetas de objetivo pueden estar vacías">
+La fuga de la variable objetivo y el balance de clases necesitan conocer la variable objetivo. mlflow no la adivina; usa la variable objetivo de un pipeline que ya utiliza la fuente de datos. Como el pipeline de churn de la demo usa este ejemplo, esas tarjetas deberían tener contenido.
+</Note>
+
+## Por qué importa
+
+El análisis exploratorio de datos encuentra en minutos los problemas que, si no, aparecerían semanas después como un modelo que no funciona. Una columna con muchas celdas vacías, una categoría escrita de varias formas o una columna que es una copia de la respuesta aparecen aquí. El puntaje de calidad es útil como resumen, pero el valor real está en la lista de motivos que hay detrás: cada aviso nombra una columna y el número que lo activó.
+
+Trata cada marca como una pregunta, no como un veredicto. Una fuerte asociación entre una columna y la variable objetivo puede ser una señal real o puede ser fuga. La prueba es si conocerías ese valor en el momento de la predicción. El siguiente paso explica los problemas de datos más comunes y qué hacer con ellos.
