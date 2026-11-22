@@ -1,33 +1,155 @@
 ---
 title: "Monitor models deployed elsewhere"
 description: "Send predictions and actuals from a model you run outside mlflow and monitor it here."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "mlops/monitoring"
 ---
 
-{/*
-WRITER BRIEF (batch D3). Delete this comment when the page is done and set status: complete.
-Purpose: Send predictions and actuals from a model you run outside mlflow and monitor it here.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- services/api/pycaret_server/api/external_deployments.py
-- packages/sdk-python/monitor/
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+You can serve a model on your own platform, for example with a container on a cloud service or a Kubernetes cluster (see [Deploy anywhere](/docs/deploy/overview/)), and still watch it in mlflow. Your serving code sends each prediction to mlflow. mlflow then applies the same monitoring as for its own endpoints: counts, drift checks, alerts and notifications. Later you can also send the real outcomes (the actuals) for the same predictions.
+
+mlflow only receives records. It does not call your model and cannot retrain or promote a model that runs elsewhere.
 
 ## Register an external deployment
 
-{/* TODO */}
+You register an external deployment for a model candidate, so that mlflow knows which training data to compare against.
+
+<Steps>
+
+### Open the model candidate
+
+Open a run, then open the model you deployed from the leaderboard.
+
+### Open Monitor it
+
+Select **Deploy & export**, then the **Monitor it** tab. The text there reminds you that you register the model to get an ingestion key.
+
+### Register
+
+Enter a **Name** for the deployment, choose the **Platform** it runs on (for example **Docker**, **AWS ECS**, **Kubernetes** or **Other**) and select **Register deployment**. You need an editor role or higher in the project.
+
+### Copy the key
+
+The card **Copy this key now - you won't see this again.** shows the **Ingestion key**, the **Monitor URL**, the **Environment variables** and a **Python SDK snippet**. Copy what you need, then select **I have saved the key**.
+
+</Steps>
+
+<Screenshot src="/docs/img/external-models-register.png" alt="The Monitor it tab with the one-time ingestion key, monitor URL and SDK snippet" />
+
+Registered deployments are listed under **Registered deployments for this model**, with the platform, the key prefix and the number of records received.
 
 ## The monitor key
 
-{/* TODO */}
+The ingestion key is separate from your personal API keys. It starts with `pcm_`, works for one external deployment only, and can only send predictions and actuals. If it leaks, the worst that can happen is that someone adds false records to that one deployment, so store it in your serving environment's secret store.
+
+- The key is shown once. mlflow stores only a fingerprint of it.
+- Select **Rotate key** to get a new one. The old key stops working immediately, so update your serving environment right away.
+- Deleting the deployment (**Delete deployment**) removes the registration and every record sent for it, and the key stops working.
+
+If a key is revoked or wrong, the ingestion address answers `401`.
 
 ## Send predictions and actuals
 
-{/* TODO */}
+You can use the Python SDK or call the REST API from any language.
+
+<Tabs group="client">
+<Tab label="Python SDK">
+
+The monitor SDK is a small package with no heavy dependencies. Set the two environment variables from the registration card in your serving environment, then log from your predict function:
+
+```python
+import os
+from pycaret_monitor import Monitor
+
+monitor = Monitor(
+    "https://app.mlflow.es/api/v1/external-deployments/<id>/predictions",
+    os.environ["PYCARET_MONITOR_KEY"],
+)
+
+def predict(row: dict):
+    pred = model.predict(row)
+    monitor.log(row, pred, request_id="order-123")  # never raises
+    return pred
+
+# Later, when the real outcome is known:
+monitor.log_actual("order-123", actual=1)
+monitor.close()  # sends what is still queued
+```
+
+`log` only adds the record to a queue in memory. A background thread sends records in batches and retries with a growing delay, so monitoring never slows down or breaks your predictions. If the queue overflows, the oldest records are dropped with a warning.
+
+</Tab>
+<Tab label="curl">
+
+<Endpoint method="POST" path="/api/v1/external-deployments/{id}/predictions" />
+
+```bash
+curl -s -X POST "$MONITOR_URL" \
+  -H "X-PyCaret-Monitor-Key: $MONITOR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"records": [
+        {"request_id": "order-123",
+         "features": {"tenure": 14, "plan": "basic", "monthly_charges": 53.5},
+         "prediction": "yes",
+         "probabilities": {"no": 0.31, "yes": 0.69}}
+      ]}'
+```
+
+<Endpoint method="POST" path="/api/v1/external-deployments/{id}/actuals" />
+
+```bash
+curl -s -X POST "$MONITOR_URL_ACTUALS" \
+  -H "X-PyCaret-Monitor-Key: $MONITOR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"records": [{"request_id": "order-123", "actual": "no"}]}'
+```
+
+Here `MONITOR_URL_ACTUALS` is the monitor URL with `/actuals` at the end instead of `/predictions`.
+
+</Tab>
+</Tabs>
+
+A record has these fields:
+
+| Field | Required | Notes |
+|---|---|---|
+| `features` | Yes | An object with the model's input columns and their values. |
+| `prediction` | Yes | What your model predicted. |
+| `probabilities` | No | An object or list with the class probabilities. |
+| `actual` | No | The real outcome, if you already know it. |
+| `request_id` | No | Your own ID, 1 to 64 characters. mlflow creates one if you omit it. Use it to attach actuals later. |
+| `timestamp` | No | An ISO 8601 time. Defaults to now. It cannot be more than 5 minutes in the future or older than 30 days. |
+
+Rules and limits:
+
+- Send up to 1,000 records per request. A request body can be up to 5 MB, and there is a limit on records per minute per deployment (12,000 by default). If you exceed it, you get `429` with a `Retry-After` time.
+- The `features` must match the columns the model was trained on. A record with missing or extra columns is rejected, and the answer says which.
+- `NaN` and infinity are not valid in JSON. Send `null` instead.
+- Sending the same `request_id` twice stores the record once, so retries are safe.
+
+The answer tells you what happened: `accepted`, `rejected`, `duplicates` and a list `errors` with the index of each rejected record and the reason. One bad record does not block the others.
+
+An actuals request needs `request_id` and `actual` for each record, and answers with how many predictions it updated.
 
 ## Read the results
 
-{/* TODO */}
+The registered deployment behaves like any other in the monitoring screens, even though it is not in your **Deployments** list.
+
+- On the registered row, select **Monitoring** to see the metrics and **Drift** to see the drift reports.
+- Select **Drift alerts** to set thresholds, run **Check now** and see the alerts. These work exactly as described in [Drift and alerts](/docs/monitoring/drift-and-alerts/).
+- **Connection details** shows the **Monitor URL**, the environment variables and the SDK snippet again (the key itself is never shown again).
+
+Records count as predictions, so **Predictions** goes up with each accepted record. Latency is not available, because mlflow does not see how long your model took. Drift checks compare your recent records with the first ones received, or with the training data while there are too few.
+
+<Note title="Actuals are stored, not scored">
+mlflow keeps the actuals you send next to each prediction. At the moment drift and alerts use the features; mlflow does not compute accuracy from the actuals for you.
+</Note>
+
+## Next steps
+
+<CardGrid>
+<Card title="Drift and alerts" href="/docs/monitoring/drift-and-alerts/">Set thresholds and notifications for the registered model.</Card>
+<Card title="Deploy anywhere" href="/docs/deploy/overview/">Get a kit to run the model on your own platform.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Personal keys are separate from monitor keys.</Card>
+</CardGrid>

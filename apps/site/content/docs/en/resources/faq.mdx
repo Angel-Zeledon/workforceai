@@ -1,36 +1,117 @@
 ---
 title: "FAQ"
 description: "Answers to common questions about data, training, deployment, pricing and hosting."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons: []
 ---
 
-{/*
-WRITER BRIEF (batch D3). Delete this comment when the page is done and set status: complete.
-Purpose: Answers to common questions about data, training, deployment, pricing and hosting.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/site/app/(home)/sections/Faq.tsx
-- all docs pages
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
-
 ## Data
 
-{/* TODO */}
+### Which file formats can I upload?
+
+CSV, Excel (`.xlsx`) and Parquet. You can also connect a database and read a table or a read-only query. See [Add data](/docs/guides/data/add-data/) and [Connect a database](/docs/guides/data/connections/).
+
+### Do I need to clean my data first?
+
+Not always. Open the dataset profile to see a quality score, missing values and warnings about the data. Then add preprocessing steps in your pipeline, such as filling missing values, encoding categories and scaling numbers. See [Explore a dataset](/docs/guides/data/explore/) and [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+### Can mlflow read my database directly?
+
+Yes. You create a connection with a stored credential and register a table or a query. mlflow only reads: queries must be a single read-only `SELECT`. Use a database login that can only read. See [Security overview](/docs/security/overview/).
+
+### Where is my data stored?
+
+On your own server, in your database and object storage. See [Self-hosting](/docs/self-hosting/install/).
 
 ## Training
 
-{/* TODO */}
+### Do I need to know Python?
+
+No. You build and train pipelines in the app. If you want code, you can export a trained model as a Python script or notebook, and the [Python SDK](/docs/sdk/python/) and [REST API](/docs/api/overview/) are available when you want to automate.
+
+### Which kinds of problems can mlflow solve?
+
+Five tasks: classification, regression, clustering, anomaly detection and time series forecasting. See the pages under **Machine learning tasks** in the sidebar, starting with [Classification](/docs/tasks/classification/).
+
+### Which algorithms are available?
+
+All the algorithms that the engine installed on your server offers for each task. The list is in **Settings** > **General** > **Model library**, and in [Algorithms](/docs/modeling/algorithms/).
+
+### How does mlflow choose the best model?
+
+A run trains many candidates on the same data and validates them with cross-validation. The leaderboard ranks them, and its caption states the metric used for the ranking. The best model is a good starting point, not a guarantee: read the metrics and the plots before you deploy. See [Read a run](/docs/guides/runs/read-a-run/) and [Cross-validation](/docs/modeling/cross-validation/).
+
+### Can I improve a model after the run?
+
+Yes. Open a model candidate to tune its hyperparameters, blend or stack candidates, or apply bagging and boosting. See [Improve a model](/docs/guides/runs/improve-a-model/).
+
+### What does the AI advisor do?
+
+It reviews data, suggests a pipeline and explains runs. It only suggests: you approve every change, and the deterministic engine does the work. You need to set up an AI provider first. See [The AI advisor](/docs/guides/ai-advisor/).
+
+### I want to learn the theory behind these steps. Where do I start?
+
+The learning site, [learning.mlflow.es](https://learning.mlflow.es), teaches the concepts in short lessons. Most docs pages link to the lessons that matter for the task at hand.
 
 ## Deployment
 
-{/* TODO */}
+### How do I put a model into production?
+
+Deploy it as an endpoint. Select **Deploy best model** on a run, or **Deploy** on a registered version, choose an endpoint slug and who may call it. Then test it and call it from your code. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+### Can I score a file instead of calling an endpoint?
+
+Yes, with batch predictions: upload a CSV, Excel or Parquet file and download the same file with predictions added. See [Batch predictions](/docs/guides/deployments/batch-predictions/).
+
+### Can I run the model somewhere else?
+
+Yes. Download the model as a file (`joblib`, `pickle`, `onnx` when the model supports it, or a full bundle), or get a deployment kit for Docker, AWS, Azure, Google Cloud or Kubernetes. See [Deploy anywhere](/docs/deploy/overview/). You can still monitor a model that runs elsewhere; see [Monitor models deployed elsewhere](/docs/monitoring/external-models/).
+
+### How do I know when a model gets worse?
+
+Drift checks compare the data your endpoint receives with a reference and open an alert when a feature moves too far. You can also create alert rules for latency, errors and request volume. See [Drift and alerts](/docs/monitoring/drift-and-alerts/).
+
+### Can mlflow retrain a model by itself?
+
+Yes, with guarded retraining. It retrains on new data and replaces the deployed model only if the new one beats it by a margin you set. The old version stays available for rollback. See [Retraining](/docs/monitoring/retraining/).
 
 ## Accounts and pricing
 
-{/* TODO */}
+### How much does it cost?
+
+The platform license is $20,000 (USD). Contact the sales team at sales@mlflow.es to purchase it.
+
+### How do I get an account?
+
+Public sign-up is off by default. A platform administrator creates your account, or you ask sales if you do not have an installation yet. Existing customers sign in from the header of this site. See [Sign in](/docs/getting-started/sign-in/).
+
+### I forgot my password. What now?
+
+Use the "Forgot password?" link on the sign-in page. If email is not set up on your server, ask your workspace administrator to reset it. See [Your account](/docs/guides/account/).
+
+### How do I let my scripts or CI call mlflow?
+
+Create a personal API key under **Account** > **API keys**. Limit it to the scope it needs, for example `predict` for a service that only calls a model. See [API keys and scopes](/docs/api/api-keys/).
+
+### Who can do what in a workspace?
+
+That depends on the role. See [Roles and permissions](/docs/concepts/roles-and-permissions/) and [Workspace settings](/docs/guides/settings/workspace-settings/).
 
 ## Self-hosting
 
-{/* TODO */}
+### Can I install mlflow on my own infrastructure?
+
+Yes. See [Install](/docs/self-hosting/install/), [Configuration](/docs/self-hosting/configuration/) and [Domains and TLS](/docs/self-hosting/domains-and-tls/).
+
+### Are there plan limits on a self-hosted server?
+
+No. Without hosted billing, the plan is **Self-hosted — no limits** and every quota is off. See **Settings** > **Usage & plan**.
+
+### How do I back up and upgrade?
+
+See [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/).
+
+### Is my data sent to you?
+
+No. mlflow runs on your own server. The only outgoing connections are the ones you configure, such as a database, a webhook or an AI provider. Without an AI provider, no data goes to one. See [Security overview](/docs/security/overview/).
