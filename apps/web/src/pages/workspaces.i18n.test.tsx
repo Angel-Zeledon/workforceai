@@ -202,19 +202,19 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Team space'] });
   });
 
-  it('workspace home with recent runs, KPIs, shortcuts and the checklist', async () => {
+  it('workspace home alias renders the merged projects page with next steps and the checklist', async () => {
     renderPseudo(...at('/workspaces/w1/home', '/workspaces/:wsId/home', <WorkspaceHome />));
-    await screen.findAllByText('run-aaa');
+    await screen.findByText('Churn');
     await screen.findByText(pseudo('1 of 4 complete'));
-    expect(screen.getAllByText(pseudo('Succeeded')).length).toBeGreaterThan(0);
-    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'run-aaa', 'run-bbb'] });
+    // Mocked experiments include a running run -> in progress (both cards share them).
+    expect((await screen.findAllByText(pseudo('Training in progress'))).length).toBe(2);
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Team space', 'Churn', 'Who leaves', 'Bare', 'tabular', 'q4', 'retention', DATE] });
   });
 
-  it('workspace home with no runs', async () => {
+  it('project card next step follows real run stats', async () => {
     api.experimentsList.mockResolvedValue([]);
-    renderPseudo(...at('/workspaces/w1/home', '/workspaces/:wsId/home', <WorkspaceHome />));
-    await screen.findByText(pseudo('No runs yet'));
-    expectNoRawLiterals(document.body, { allow: ['Acme ML'] });
+    renderPseudo(...at('/workspaces/w1', '/workspaces/:id', <WorkspaceDetail />));
+    expect((await screen.findAllByText(pseudo('Next: add data and build a pipeline'))).length).toBe(2);
   });
 
   it('get-started checklist error state', async () => {
