@@ -191,7 +191,47 @@
     "metaLearner": "Meta-learner",
     "metaLearnerHint": "The meta-learner learns how much to trust each selected model.",
     "softBlocked_one": "Soft voting needs class probabilities, which {{names}} doesn't provide.",
-    "softBlocked_other": "Soft voting needs class probabilities, which {{names}} don't provide."
+    "softBlocked_other": "Soft voting needs class probabilities, which {{names}} don't provide.",
+    "method_soft": {
+      "label": "Soft voting",
+      "description": "Averages the predicted class probabilities of every model."
+    },
+    "method_hard": {
+      "label": "Hard voting",
+      "description": "Each model casts one vote; the majority class wins."
+    },
+    "method_average": {
+      "label": "Averaging",
+      "description": "Averages the predictions of every model."
+    },
+    "name": {
+      "blend_one": "Blend ({{count}} model, {{method}})",
+      "blend_other": "Blend ({{count}} models, {{method}})",
+      "stack_one": "Stack ({{count}} model, meta: {{meta}})",
+      "stack_other": "Stack ({{count}} models, meta: {{meta}})"
+    },
+    "reason": {
+      "ensemble_invalid": "The ensemble request is not valid.",
+      "ensemble_invalid_kind": "Choose Blend or Stack.",
+      "ensemble_task_unsupported": "Blend and stack are only available for classification and regression, not {{task}} runs.",
+      "ensemble_run_not_succeeded": "The run has not finished successfully. Wait for it to finish before combining models.",
+      "ensemble_holdout_only": "This run scored its models on the holdout only (cross-validation turned off). Ensembles can't reproduce that, so their scores wouldn't be comparable.",
+      "ensemble_custom_threshold": "This run scored its models with a custom probability threshold. Ensembles can't reproduce that, so their scores wouldn't be comparable.",
+      "ensemble_trial_other_run": "This model belongs to a different run.",
+      "ensemble_trial_baseline": "Baseline reference models can't be part of an ensemble.",
+      "ensemble_trial_nested": "Ensembles can't be nested inside another ensemble.",
+      "ensemble_trial_not_succeeded": "Only models that trained successfully can be combined.",
+      "ensemble_trial_no_pipeline": "This model has no saved pipeline to combine.",
+      "ensemble_too_few_models": "Select at least {{min}} different models to combine.",
+      "ensemble_too_many_models": "An ensemble can combine at most {{max}} models.",
+      "ensemble_model_not_found": "One of the selected models was not found in this run.",
+      "ensemble_member_ineligible": "{{model}}: {{reason}}",
+      "ensemble_bad_method": "The method {{method}} is not valid for {{task}}. Use one of: {{allowed}}.",
+      "ensemble_soft_needs_proba_one": "Soft voting needs class probabilities, which {{names}} doesn't provide. Use hard voting instead.",
+      "ensemble_soft_needs_proba_other": "Soft voting needs class probabilities, which {{names}} don't provide. Use hard voting instead.",
+      "ensemble_bad_meta_learner": "The meta-learner {{meta_learner}} is not offered for {{task}}. Use one of: {{allowed}}.",
+      "ensemble_mixed_variants": "These models were trained with different preprocessing variants. Pick models from the same variant."
+    }
   },
   "recommendations": {
     "title": "Recommendations",

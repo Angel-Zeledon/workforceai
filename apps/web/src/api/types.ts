@@ -274,6 +274,9 @@ export interface EnsembleOptions {
   supported: boolean;
   /** Why ensembles are unavailable for the whole run (task / run status). */
   reason: string | null;
+  /** Stable code + params of `reason`; the web localizes them (`runs:ensembles.reason.*`). */
+  reason_code?: string | null;
+  reason_params?: Record<string, unknown>;
   task: string;
   min_members: number;
   max_members: number;
@@ -285,6 +288,8 @@ export interface EnsembleOptions {
     id: string;
     eligible: boolean;
     reason: string | null;
+    reason_code?: string | null;
+    reason_params?: Record<string, unknown>;
     /** Classification only; null for other tasks. */
     supports_proba: boolean | null;
   }>;

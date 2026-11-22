@@ -191,7 +191,47 @@
     "metaLearner": "Metamodelo",
     "metaLearnerHint": "El metamodelo aprende cuánto confiar en cada modelo seleccionado.",
     "softBlocked_one": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrece.",
-    "softBlocked_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen."
+    "softBlocked_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen.",
+    "method_soft": {
+      "label": "Votación suave",
+      "description": "Promedia las probabilidades de clase predichas por cada modelo."
+    },
+    "method_hard": {
+      "label": "Votación dura",
+      "description": "Cada modelo emite un voto; gana la clase mayoritaria."
+    },
+    "method_average": {
+      "label": "Promedio",
+      "description": "Promedia las predicciones de todos los modelos."
+    },
+    "name": {
+      "blend_one": "Combinación ({{count}} modelo, {{method}})",
+      "blend_other": "Combinación ({{count}} modelos, {{method}})",
+      "stack_one": "Apilamiento ({{count}} modelo, metamodelo: {{meta}})",
+      "stack_other": "Apilamiento ({{count}} modelos, metamodelo: {{meta}})"
+    },
+    "reason": {
+      "ensemble_invalid": "La solicitud de ensamble no es válida.",
+      "ensemble_invalid_kind": "Elige Combinar o Apilar.",
+      "ensemble_task_unsupported": "Combinar y apilar solo están disponibles para clasificación y regresión, no para ejecuciones de {{task}}.",
+      "ensemble_run_not_succeeded": "La ejecución no terminó correctamente. Espera a que termine antes de ensamblar modelos.",
+      "ensemble_holdout_only": "Esta ejecución evaluó sus modelos solo con el conjunto de reserva (validación cruzada desactivada). Los ensambles no pueden reproducirlo, así que sus puntuaciones no serían comparables.",
+      "ensemble_custom_threshold": "Esta ejecución evaluó sus modelos con un umbral de probabilidad personalizado. Los ensambles no pueden reproducirlo, así que sus puntuaciones no serían comparables.",
+      "ensemble_trial_other_run": "Este modelo pertenece a otra ejecución.",
+      "ensemble_trial_baseline": "Los modelos de referencia (baseline) no pueden formar parte de un ensamble.",
+      "ensemble_trial_nested": "Un ensamble no puede anidarse dentro de otro.",
+      "ensemble_trial_not_succeeded": "Solo se pueden combinar modelos que se entrenaron correctamente.",
+      "ensemble_trial_no_pipeline": "Este modelo no tiene un pipeline guardado para combinar.",
+      "ensemble_too_few_models": "Selecciona al menos {{min}} modelos distintos para combinar.",
+      "ensemble_too_many_models": "Un ensamble puede combinar como máximo {{max}} modelos.",
+      "ensemble_model_not_found": "No se encontró uno de los modelos seleccionados en esta ejecución.",
+      "ensemble_member_ineligible": "{{model}}: {{reason}}",
+      "ensemble_bad_method": "El método {{method}} no es válido para {{task}}. Usa uno de: {{allowed}}.",
+      "ensemble_soft_needs_proba_one": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrece. Usa votación dura.",
+      "ensemble_soft_needs_proba_other": "La votación suave necesita probabilidades de clase, y {{names}} no las ofrecen. Usa votación dura.",
+      "ensemble_bad_meta_learner": "El metamodelo {{meta_learner}} no está disponible para {{task}}. Usa uno de: {{allowed}}.",
+      "ensemble_mixed_variants": "Estos modelos se entrenaron con variantes de preprocesamiento distintas. Elige modelos de la misma variante."
+    }
   },
   "recommendations": {
     "title": "Recomendaciones",

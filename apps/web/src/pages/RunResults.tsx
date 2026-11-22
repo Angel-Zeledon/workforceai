@@ -8,6 +8,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ensembleReasonText } from '@/components/ensembles/ensembleText';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
@@ -311,7 +312,13 @@ export function RunLeaderboard({
           </p>
         ) : r.status === 'succeeded' && ensembleOptions.data?.reason ? (
           <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-500 dark:text-ink-400">
-            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden /> {ensembleOptions.data.reason}
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />{' '}
+            {ensembleReasonText(
+              t,
+              ensembleOptions.data.reason_code,
+              ensembleOptions.data.reason_params,
+              ensembleOptions.data.reason,
+            )}
           </p>
         ) : null}
         <Card
@@ -383,7 +390,12 @@ export function RunLeaderboard({
                               label={t('runResults.pickAria', { model: nameOf(trial) })}
                               checked={members.some((m) => m.id === trial.id)}
                               eligible={!!eligibility.get(trial.id)?.eligible}
-                              reason={eligibility.get(trial.id)?.reason ?? null}
+                              reason={(() => {
+                                const row = eligibility.get(trial.id);
+                                return row?.reason
+                                  ? ensembleReasonText(t, row.reason_code, row.reason_params, row.reason)
+                                  : null;
+                              })()}
                               max={members.length >= ens.max_members ? ens.max_members : null}
                               onToggle={() => togglePicked(trial.id)}
                             />

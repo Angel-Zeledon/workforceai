@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from './Dialog';
 import { runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { blendMethodText, ensembleErrorMessage } from './ensembles/ensembleText';
 import { formatFixed } from '@/i18n/format';
 
 // ─── Tune ────────────────────────────────────────────────────────
@@ -423,7 +424,7 @@ export function BlendDialog({
                 ? t('trialActions.voting.hard')
                 : m.id === 'soft'
                   ? t('trialActions.voting.soft')
-                  : m.label,
+                  : blendMethodText(t, m).label,
           })),
         ]
       : [];
@@ -505,7 +506,7 @@ export function BlendDialog({
           </div>
         )}
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{ensembleErrorMessage(t, mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}
@@ -614,7 +615,7 @@ export function StackDialog({
           </p>
         </div>
         {mut.error && (
-          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(mut.error)}</p>
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">{ensembleErrorMessage(t, mut.error)}</p>
         )}
         <DialogFooter
           onClose={onClose}
