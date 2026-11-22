@@ -1,5 +1,5 @@
 ---
-sourceHash: "13d35195e740"
+sourceHash: "e2f16aeef07e"
 title: "La matriz de confusión"
 description: "Cuenta cada tipo de acierto y error en una sola tabla, deriva de ella la precisión y la exhaustividad, y lee dónde un modelo multiclase confunde una clase con otra."
 status: complete
@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "En una matriz de confusión con las clases reales como filas y las predichas como columnas, ¿dónde lees la exhaustividad de una clase?"
     options:
-      - "A lo largo de su fila"
       - "Solo en la diagonal"
+      - "A lo largo de su fila"
       - "En la esquina inferior derecha"
       - "Hacia abajo en su columna"
-    answer: 0
+    answer: 1
     explain: "Una fila reúne todas las filas cuya clase real es esa clase. La exhaustividad es la celda diagonal dividida entre el total de la fila: cuántos de los miembros reales se encontraron."
   - q: "Una celda fuera de la diagonal tiene 12 en la fila “Perro” y la columna “Gato”. ¿Qué significa?"
     options:
       - "El modelo tiene 12 clases"
       - "12 gatos se predijeron como perros"
-      - "12 perros se predijeron como gatos"
       - "Se encontraron 12 perros y 12 gatos"
-    answer: 2
+      - "12 perros se predijeron como gatos"
+    answer: 3
     explain: "La fila es la clase real y la columna es la predicción. Así que el modelo dijo “Gato” para 12 animales que en realidad son perros."
   - q: "Para una clase, la precisión es mucho menor que la exhaustividad. ¿Qué dice eso del modelo?"
     options:
-      - "Predice la clase con demasiada frecuencia: muchas de sus predicciones de esa clase son incorrectas"
       - "La clase no tiene miembros"
       - "La matriz se construyó con datos de entrenamiento"
+      - "Predice la clase con demasiada frecuencia: muchas de sus predicciones de esa clase son incorrectas"
       - "Pierde muchos miembros reales de la clase"
-    answer: 0
+    answer: 2
     explain: "La precisión se lee en una columna: de todo lo que se predijo como esa clase, cuánto es correcto. Precisión baja con exhaustividad alta significa que el modelo encuentra la clase, pero también la predice para filas de otras clases."
 ---
 

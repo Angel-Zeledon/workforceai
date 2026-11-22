@@ -1,5 +1,5 @@
 ---
-sourceHash: "e28ef799377b"
+sourceHash: "a7a65085d5c0"
 title: "Estrategias de imputación"
 description: "Completa los valores faltantes de forma que conserve la señal y no filtre información."
 status: complete
@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "Una columna de salarios está muy sesgada a la derecha, con unos pocos valores muy altos y algunas entradas vacías. ¿Qué estrategia suele ser más segura que la media?"
     options:
-      - "Valor más frecuente"
       - "Mediana"
+      - "Valor más frecuente"
       - "Constante 0"
       - "Eliminar la columna"
-    answer: 1
+    answer: 0
     explain: "La mediana no la arrastran los valores extremos, así que los valores rellenados se mantienen típicos. Una media imputada en una columna sesgada queda por encima de la mayoría de los valores reales."
   - q: "¿Qué le pasa a la varianza de una columna si rellenas con la media el 50% de valores faltantes?"
     options:
       - "Aumenta"
       - "Se mantiene igual"
-      - "Se reduce, porque las filas rellenadas no agregan dispersión"
       - "Se vuelve cero"
-    answer: 2
+      - "Se reduce, porque las filas rellenadas no agregan dispersión"
+    answer: 3
     explain: "Las filas rellenadas quedan exactamente en la media, así que no agregan desviación, pero sí aumentan el número de filas. En el ejemplo resuelto, la varianza baja de 8 a 4. Las relaciones con otras columnas también se debilitan."
   - q: "¿En qué caso conviene guardar un registro de qué valores faltaban?"
     options:
-      - "Cuando los datos no tienen valores faltantes"
       - "Cuando el hecho de que un valor falte está relacionado con el objetivo, por ejemplo ingresos en blanco de personas que incumplen más seguido"
+      - "Cuando los datos no tienen valores faltantes"
       - "Nunca, es ruido"
       - "Solo para el objetivo"
-    answer: 1
+    answer: 0
     explain: "Si la ausencia lleva información, rellenarla borra esa información. Una columna aparte de marca, o un relleno constante que se note, permite que el modelo la use."
 ---
 

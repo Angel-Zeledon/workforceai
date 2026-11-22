@@ -1,5 +1,5 @@
 ---
-sourceHash: "19c7a73572bf"
+sourceHash: "54e071ff9a5e"
 title: "Desplegar un modelo"
 description: "Del pipeline entrenado a un endpoint de predicción: servicio por lotes frente a tiempo real, despliegues versionados y cómo volver a la versión anterior."
 status: complete
@@ -27,18 +27,18 @@ quiz:
   - q: "Un minorista quiere una puntuación para cada uno de sus 200,000 clientes una vez por semana, para elegir a quién le envía una oferta. ¿Qué estilo de servicio encaja mejor?"
     options:
       - "Servicio en tiempo real, una solicitud por cliente"
-      - "Puntuación por lotes de todo el archivo de clientes"
       - "Reentrenar el modelo cada minuto"
+      - "Puntuación por lotes de todo el archivo de clientes"
       - "Sin servicio: copiar el modelo a mano en una hoja de cálculo"
-    answer: 1
+    answer: 2
     explain: "Nadie espera la respuesta, y todas las filas se conocen de antemano. Puntuar todo el archivo en un solo trabajo es más simple y más barato que mantener un endpoint siempre activo."
   - q: "¿Por qué un despliegue de mlflow apunta a una versión concreta del modelo en lugar de a 'el último modelo'?"
     options:
       - "Para que las predicciones sean más lentas y más seguras"
-      - "Para saber qué está sirviendo, y que una reversión signifique apuntar de nuevo a una versión anterior y fija"
       - "Porque no se pueden crear versiones nuevas"
+      - "Para saber qué está sirviendo, y que una reversión signifique apuntar de nuevo a una versión anterior y fija"
       - "Porque los endpoints no se pueden renombrar"
-    answer: 1
+    answer: 2
     explain: "Si un endpoint siguiera un objetivo que se mueve, no podrías decir qué modelo produjo una predicción. Una versión fija da una respuesta clara y un camino simple de vuelta."
   - q: "Después de que entra en producción una versión nueva, la tasa de errores sube bruscamente. ¿Cuál es el primer paso seguro y más rápido?"
     options:

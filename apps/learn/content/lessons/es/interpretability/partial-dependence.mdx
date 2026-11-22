@@ -1,5 +1,5 @@
 ---
-sourceHash: "47febdfceb13"
+sourceHash: "446564605ea5"
 title: "Dependencia parcial y efectos individuales"
 description: "Observa cómo cambia la predicción de un modelo cuando una variable se mueve, en promedio y fila por fila."
 status: complete
@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "¿Qué muestra una curva de dependencia parcial?"
     options:
-      - "La predicción promedio cuando una variable toma cada valor de una malla, dejando las demás variables con sus valores reales en los datos"
       - "La correlación de la variable con el objetivo"
       - "El error de entrenamiento a medida que cambia la variable"
+      - "La predicción promedio cuando una variable toma cada valor de una malla, dejando las demás variables con sus valores reales en los datos"
       - "La predicción para la fila más típica"
-    answer: 0
+    answer: 2
     explain: "Para cada valor de la malla, la variable se fija a ese valor en todas las filas, el modelo predice y las predicciones se promedian. Las demás variables conservan sus valores reales."
   - q: "Las líneas ICE de una variable se abren en abanico: algunas suben de forma pronunciada, otras quedan planas, mientras el promedio sube suavemente. ¿Qué sugiere esto?"
     options:
       - "El modelo está roto"
-      - "La variable interactúa con otra variable, y el promedio oculta dos comportamientos"
       - "La variable no se usa"
       - "La malla es demasiado gruesa"
-    answer: 1
+      - "La variable interactúa con otra variable, y el promedio oculta dos comportamientos"
+    answer: 3
     explain: "Cuando filas distintas responden de forma distinta a la misma variable, el efecto depende de otras variables. El promedio de líneas empinadas y planas es una pendiente suave que no describe a nadie."
   - q: "¿Por qué hay que tener cuidado con el extremo derecho de una curva de dependencia parcial si pocas filas tienen valores tan grandes?"
     options:
       - "Ahí no se dibuja el gráfico"
-      - "Se le pide al modelo predecir combinaciones que casi no vio, así que la curva es una extrapolación"
       - "Los valores grandes siempre son atípicos"
+      - "Se le pide al modelo predecir combinaciones que casi no vio, así que la curva es una extrapolación"
       - "El promedio se vuelve cero"
-    answer: 1
+    answer: 2
     explain: "Donde hay pocos datos, la respuesta del modelo es sobre todo una suposición, y fijar la variable en un valor extremo en todas las filas crea combinaciones que quizá no existen en la realidad."
 ---
 

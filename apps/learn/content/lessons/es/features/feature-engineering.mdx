@@ -1,5 +1,5 @@
 ---
-sourceHash: "c4529c5d739f"
+sourceHash: "274e53b241b3"
 title: "Crear variables"
 description: "Partes de una fecha, codificaciones cíclicas, razones, interacciones y variables de texto."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "¿Por qué la hora del día suele codificarse como un par seno y coseno en lugar de los números simples del 0 al 23?"
     options:
       - "Porque los números simples usan más memoria"
-      - "Porque la hora 23 y la hora 0 son vecinas en un reloj, y el par seno y coseno las mantiene cerca, mientras que los números simples las separan 23 unidades"
       - "Porque los modelos no pueden leer enteros"
+      - "Porque la hora 23 y la hora 0 son vecinas en un reloj, y el par seno y coseno las mantiene cerca, mientras que los números simples las separan 23 unidades"
       - "Porque el seno y el coseno eliminan los valores atípicos"
-    answer: 1
+    answer: 2
     explain: "Un ciclo da la vuelta. El par (seno, coseno) ubica cada hora en un círculo, así que la distancia entre la hora 23 y la hora 0 es tan pequeña como entre cualquier par de horas vecinas."
   - q: "Una tabla de préstamos tiene las columnas deuda e ingreso. ¿Qué columna nueva le da más directamente a un modelo la idea de qué tan pesada es la deuda de cada cliente?"
     options:
       - "deuda más ingreso"
-      - "deuda dividida entre ingreso"
       - "el número de fila"
+      - "deuda dividida entre ingreso"
       - "deuda menos la deuda media"
-    answer: 1
+    answer: 2
     explain: "Una razón expresa una cantidad en relación con otra. Muchos modelos, sobre todo los lineales, no pueden construir por sí mismos una división a partir de las dos columnas originales."
   - q: "¿Por qué TF-IDF le da a una palabra un peso menor cuando aparece en casi todos los documentos?"
     options:

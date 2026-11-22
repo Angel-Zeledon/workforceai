@@ -1,5 +1,5 @@
 ---
-sourceHash: "7462e2659717"
+sourceHash: "2aac9f5acb94"
 title: "Backtesting de pronósticos"
 description: "Evalúa pronósticos con ventanas expansivas o deslizantes, nunca mezclando el tiempo, y puntúalos con MASE."
 status: complete
@@ -26,11 +26,11 @@ tryIt:
 quiz:
   - q: "Tienes 60 meses de datos de entrenamiento, un horizonte de 6 y 3 particiones con ventana expansiva. ¿Cuántos meses entrena la primera partición?"
     options:
-      - "36"
       - "42"
+      - "36"
       - "48"
       - "54"
-    answer: 1
+    answer: 0
     explain: "La última partición debe terminar en el mes 60, así que su bloque evaluado son los meses 55 a 60, y los bloques anteriores son los meses 49 a 54 y 43 a 48. Por lo tanto, la primera partición entrena con los meses 1 a 42."
   - q: "Un pronóstico tiene MASE = 1.4. ¿Qué dice eso?"
     options:

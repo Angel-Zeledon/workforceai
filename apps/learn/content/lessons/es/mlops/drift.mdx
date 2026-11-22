@@ -1,5 +1,5 @@
 ---
-sourceHash: "132cf58cbd2d"
+sourceHash: "2d6cd58f6c55"
 title: "Deriva de datos y deriva de concepto"
 description: "Cuando el mundo cambia, los modelos se degradan; mide el cambio en las entradas con el índice de estabilidad poblacional (PSI)."
 status: complete
@@ -26,26 +26,26 @@ quiz:
   - q: "Los clientes empiezan a pagar en una moneda nueva, así que la columna 'importe' tiene números mucho más grandes que en el entrenamiento. La relación entre importe y fraude no cambió. ¿Qué es esto?"
     options:
       - "Deriva de concepto"
-      - "Deriva de datos (un cambio en las entradas)"
       - "Sobreajuste"
+      - "Deriva de datos (un cambio en las entradas)"
       - "Un error en el PSI"
-    answer: 1
+    answer: 2
     explain: "Cambió la distribución de una entrada. La regla que conecta las entradas con el objetivo no cambió. Eso es deriva de datos. La deriva de concepto ocurre cuando cambia la propia regla."
   - q: "¿Qué situación produce un PSI exactamente igual a 0?"
     options:
-      - "La proporción de cada bucket actual es igual a la de la referencia en todos los buckets"
       - "Los datos actuales tienen el mismo promedio que la referencia, pero una dispersión distinta"
+      - "La proporción de cada bucket actual es igual a la de la referencia en todos los buckets"
       - "Los datos actuales tienen el mismo mínimo y máximo que la referencia"
       - "La ventana actual tiene el mismo número de filas que la referencia"
-    answer: 0
+    answer: 1
     explain: "El PSI suma un término por bucket, y cada término es cero solo cuando la proporción de ese bucket no cambió. Coincidir en promedios o en número de filas no garantiza que coincidan las proporciones de los buckets."
   - q: "¿Por qué mlflow necesita cientos de valores por lado antes de puntuar una variable?"
     options:
       - "Porque las muestras pequeñas no se pueden guardar"
-      - "Porque con pocos valores, el ruido aleatorio por sí solo puede subir el PSI por encima del umbral y generar falsas alertas"
       - "Porque el PSI solo está definido por encima de 500 filas"
+      - "Porque con pocos valores, el ruido aleatorio por sí solo puede subir el PSI por encima del umbral y generar falsas alertas"
       - "Para que las revisiones sean más lentas"
-    answer: 1
+    answer: 2
     explain: "El PSI es ruidoso con muestras pequeñas: con unos 200 valores por lado, una variable sin cambio real supera 0.2 alrededor del 2% de las veces, así que un modelo con muchas variables alerta con frecuencia. Ventanas más grandes hacen que un PSI alto sea una señal real."
 ---
 

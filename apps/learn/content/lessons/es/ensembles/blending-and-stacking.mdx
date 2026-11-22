@@ -1,5 +1,5 @@
 ---
-sourceHash: "fa446957c3ae"
+sourceHash: "4ad15b564e8b"
 title: "Blending y stacking"
 description: "Combina modelos distintos por votación o promedio, o entrena un metamodelo con sus predicciones out-of-fold."
 status: complete
@@ -35,18 +35,18 @@ quiz:
   - q: "¿Por qué un metamodelo de apilamiento debe entrenarse con predicciones out-of-fold?"
     options:
       - "Porque las predicciones out-of-fold se calculan más rápido"
-      - "Porque las predicciones sobre filas con las que un modelo base se entrenó son demasiado buenas, así que el metamodelo aprendería a confiar en exceso en ese modelo"
       - "Porque el metamodelo no puede usar validación cruzada"
       - "Porque los modelos base se eliminan después del entrenamiento"
-    answer: 1
+      - "Porque las predicciones sobre filas con las que un modelo base se entrenó son demasiado buenas, así que el metamodelo aprendería a confiar en exceso en ese modelo"
+    answer: 3
     explain: "La predicción de un modelo base sobre sus propias filas de entrenamiento es optimista. El metamodelo confiaría más en el modelo más sobreajustado. Las predicciones out-of-fold provienen de modelos que no vieron esas filas."
   - q: "Apilas cinco modelos y el metamodelo es un bosque aleatorio profundo sobre un ranking pequeño. ¿Cuál es el riesgo principal?"
     options:
       - "El ensamble no se puede guardar"
-      - "El metamodelo sobreajusta las pocas columnas de predicciones base, así que un metamodelo lineal simple suele ser más seguro"
       - "Los bosques aleatorios no pueden recibir probabilidades"
+      - "El metamodelo sobreajusta las pocas columnas de predicciones base, así que un metamodelo lineal simple suele ser más seguro"
       - "No hay ningún riesgo"
-    answer: 1
+    answer: 2
     explain: "El metamodelo tiene pocas entradas y una cantidad limitada de filas para aprender. Un modelo flexible puede memorizarlas. Los modelos lineales suelen ser los mejores como metamodelo."
 ---
 

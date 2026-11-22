@@ -1,5 +1,5 @@
 ---
-sourceHash: "71222a74b130"
+sourceHash: "9eb41a8966d7"
 title: "Detección de anomalías"
 description: "Encuentra filas raras e inusuales sin etiquetas: bosques de aislamiento, local outlier factor y cómo fijar la proporción esperada de anomalías."
 status: complete
@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "En un bosque de aislamiento, ¿por qué las filas inusuales reciben un puntaje de anomalía alto?"
     options:
-      - "Porque están lejos de la media en todas las columnas"
       - "Porque los cortes aleatorios las separan de las demás en muy pocos pasos"
+      - "Porque están lejos de la media en todas las columnas"
       - "Porque tienen valores faltantes"
       - "Porque aparecen muchas veces"
-    answer: 1
+    answer: 0
     explain: "Una fila en una región dispersa queda aislada de las demás con pocas divisiones aleatorias, así que su longitud de camino promedio es corta y su puntaje es alto."
   - q: "Fijas contamination en 0.02 con 1,000 filas. ¿Cuántas filas se marcarán como anomalías?"
     options:
       - "Unas 2"
-      - "Unas 20"
       - "Unas 200"
+      - "Unas 20"
       - "Ninguna, hasta que se den etiquetas"
-    answer: 1
+    answer: 2
     explain: "Contamination es la proporción esperada de anomalías. El umbral sobre el puntaje se fija de modo que cerca del 2% de 1,000 filas, es decir 20, se marquen."
   - q: "No tienes etiquetas. ¿Cuál es la forma más sensata de verificar las detecciones de anomalías?"
     options:
-      - "Calcular la exactitud"
       - "Revisar con alguien que conozca los datos las filas de mayor puntaje y comprobar si son problemas reales"
+      - "Calcular la exactitud"
       - "Suponer que todas las filas marcadas son errores y eliminarlas"
       - "Subir contamination hasta que no se marque nada"
-    answer: 1
+    answer: 0
     explain: "Sin etiquetas no hay exactitud. Revisa las filas mejor clasificadas con un experto del dominio y ajusta el umbral a la capacidad que tengas para investigarlas."
 ---
 

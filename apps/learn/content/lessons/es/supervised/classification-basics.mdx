@@ -1,5 +1,5 @@
 ---
-sourceHash: "a9b8c9d61d77"
+sourceHash: "56e34821ecae"
 title: "Clasificación"
 description: "Predecir una categoría: fronteras de decisión, probabilidades y umbrales."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "¿Cuál es la diferencia entre la clasificación binaria y la multiclase?"
     options:
       - "La binaria usa números y la multiclase usa texto"
-      - "La binaria tiene dos clases posibles, la multiclase tiene tres o más"
       - "Los modelos binarios siempre son más exactos"
       - "No hay ninguna diferencia"
-    answer: 1
+      - "La binaria tiene dos clases posibles, la multiclase tiene tres o más"
+    answer: 3
     explain: "Un objetivo binario tiene dos valores (por ejemplo, compra / no compra). Un objetivo multiclase tiene tres o más (por ejemplo, un plan: básico, plus, pro)."
   - q: "Un modelo le da a un cliente una probabilidad de 0.62 de comprar. Con el umbral por defecto de 0.5, y luego con un umbral de 0.7, ¿qué clase predice?"
     options:
       - "Compra con ambos umbrales"
-      - "Compra con 0.5 y no compra con 0.7"
       - "No compra con 0.5 y compra con 0.7"
       - "No compra con ninguno de los dos"
-    answer: 1
+      - "Compra con 0.5 y no compra con 0.7"
+    answer: 3
     explain: "El modelo predice la clase positiva cuando la probabilidad es igual o mayor que el umbral. 0.62 está por encima de 0.5 pero por debajo de 0.7."
   - q: "Subes el umbral de 0.5 a 0.8. ¿Qué suele pasar?"
     options:

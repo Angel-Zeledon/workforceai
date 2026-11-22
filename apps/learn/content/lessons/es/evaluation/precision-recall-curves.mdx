@@ -1,5 +1,5 @@
 ---
-sourceHash: "50f088901359"
+sourceHash: "35d2c93648d0"
 title: "Curvas de precisión-exhaustividad y umbrales"
 description: "Elige un punto de operación cuando los positivos son raros: lee la curva precisión-exhaustividad, compárala con ROC y elige un umbral según el costo de cada error."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "En un conjunto de datos donde el 1% de las filas son positivas, ¿qué precisión obtiene en la curva precisión-exhaustividad un modelo sin habilidad?"
     options:
       - "0.0"
-      - "0.5"
       - "Cerca de 0.01, la proporción de positivos"
+      - "0.5"
       - "1.0"
-    answer: 2
+    answer: 1
     explain: "Si los puntajes no aportan información, un grupo marcado tiene la misma mezcla que el total de datos, así que la precisión iguala la proporción de positivos. La línea base de una curva PR es esa proporción, no 0.5."
   - q: "Subir el umbral de decisión normalmente tiene qué efecto?"
     options:
       - "La exhaustividad sube y la precisión baja"
       - "Ambas suben"
-      - "No cambia nada"
       - "La precisión tiende a subir y la exhaustividad baja"
-    answer: 3
+      - "No cambia nada"
+    answer: 2
     explain: "Un umbral más alto marca menos filas, así que las marcadas tienen más probabilidad de ser reales (precisión más alta), pero se pierden más positivos reales (exhaustividad más baja)."
   - q: "Un fraude no detectado cuesta 100 y una falsa alarma cuesta 5. ¿Qué regla de umbral es el mejor punto de partida?"
     options:

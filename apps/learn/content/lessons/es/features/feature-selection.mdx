@@ -1,5 +1,5 @@
 ---
-sourceHash: "4c654b45911b"
+sourceHash: "4070ff086132"
 title: "Selección de variables"
 description: "Quita variables inútiles, redundantes o dañinas con filtros de varianza, correlación e importancia."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "Dos columnas tienen una correlación de 0.99. ¿Qué hace un filtro de correlación con umbral de 0.95?"
     options:
       - "Elimina las dos columnas"
-      - "Conserva una de las dos y elimina la otra"
       - "Promedia las dos en una sola columna"
+      - "Conserva una de las dos y elimina la otra"
       - "Elimina la columna menos correlacionada con el objetivo"
-    answer: 1
+    answer: 2
     explain: "Las dos columnas dicen casi lo mismo, así que una basta. El filtro solo mira la relación entre las entradas, no el objetivo."
   - q: "¿Por qué una selección que usa el objetivo (como la importancia de un modelo) debe hacerse dentro de cada partición de validación cruzada?"
     options:
       - "Porque es más rápido"
-      - "Porque de lo contrario las filas de validación influyeron en la elección de variables, y el puntaje queda demasiado optimista"
       - "Porque las particiones deben tener las mismas columnas que el conjunto de prueba"
+      - "Porque de lo contrario las filas de validación influyeron en la elección de variables, y el puntaje queda demasiado optimista"
       - "Porque la importancia de un modelo cambia entre versiones de Python"
-    answer: 1
+    answer: 2
     explain: "Si eliges variables usando todas las filas, las filas de validación ya dieron forma a la elección. El modelo entonces se ve mejor en ellas que con datos realmente nuevos. La selección es parte del modelo y debe ir dentro de la partición."
 ---
 

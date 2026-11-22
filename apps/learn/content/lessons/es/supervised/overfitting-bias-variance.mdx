@@ -1,5 +1,5 @@
 ---
-sourceHash: "5a9b4148d960"
+sourceHash: "22bb23d7a730"
 title: "Sobreajuste y el compromiso sesgo-varianza"
 description: "Por qué un modelo perfecto con sus datos de entrenamiento puede fallar con datos nuevos, y cómo encontrar el nivel de complejidad que generaliza."
 status: complete
@@ -36,19 +36,19 @@ quiz:
     explain: "Una brecha grande entre los puntajes de entrenamiento y de validación es la señal del sobreajuste (varianza alta). Un modelo subajustado obtiene malos puntajes en ambos."
   - q: "¿Qué cambio suele reducir la varianza sin cambiar la familia del algoritmo?"
     options:
+      - "Una regularización más fuerte o una profundidad máxima menor"
       - "Agregar más variables polinómicas"
       - "Dejar que un árbol de decisión crezca sin límite de profundidad"
-      - "Una regularización más fuerte o una profundidad máxima menor"
       - "Quitar el conjunto de validación"
-    answer: 2
+    answer: 0
     explain: "Restringir el modelo (una penalización, un límite de profundidad, menos variables) lo hace menos sensible a la muestra de entrenamiento particular, que es lo que mide la varianza. Puede aumentar un poco el sesgo."
   - q: "¿Por qué nunca se puede llegar a error cero en datos nuevos, incluso con un modelo perfecto?"
     options:
-      - "Porque la validación cruzada siempre agrega error"
       - "Por el ruido irreducible: el objetivo tiene aleatoriedad que las entradas no pueden explicar"
+      - "Porque la validación cruzada siempre agrega error"
       - "Porque el sesgo nunca puede ser cero"
       - "Porque las computadoras redondean los números"
-    answer: 1
+    answer: 0
     explain: "El término de ruido de la descomposición viene de los propios datos. Establece un piso que ningún modelo puede superar."
 ---
 

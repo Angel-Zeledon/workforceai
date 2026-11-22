@@ -1,5 +1,5 @@
 ---
-sourceHash: "e3ee0a6ac3f2"
+sourceHash: "895ee24b3865"
 title: "Transformaciones: logaritmo, potencia y discretización"
 description: "Reforma variables sesgadas para que los modelos vean mejor las relaciones, y aprende qué da y qué cuesta discretizar."
 status: complete
@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "Una columna de ingresos tiene una cola larga a la derecha. ¿Qué transformación comprime más directamente los valores grandes?"
     options:
-      - "Escalado estándar"
       - "log(1 + x)"
+      - "Escalado estándar"
       - "Escalado min-máx"
       - "Elevar al cuadrado"
-    answer: 1
+    answer: 0
     explain: "Un logaritmo crece lento, así que los valores grandes se acercan mucho más que los pequeños. El escalado es un mapa lineal y no cambia la forma."
   - q: "¿Cuándo NO se puede usar Box-Cox, mientras que Yeo-Johnson sí?"
     options:
       - "Cuando los datos están sesgados"
-      - "Cuando los datos contienen valores cero o negativos"
       - "Cuando los datos tienen valores atípicos"
       - "Cuando los datos son categóricos"
-    answer: 1
+      - "Cuando los datos contienen valores cero o negativos"
+    answer: 3
     explain: "Box-Cox necesita valores estrictamente positivos. Yeo-Johnson está definida para cualquier número real."
   - q: "Entrenas un modelo con log(1 + precio) y predice 6.9. ¿Qué reportas como precio?"
     options:
-      - "6.9"
       - "exp(6.9) - 1, unos 991"
+      - "6.9"
       - "log(6.9)"
       - "6.9 al cuadrado"
-    answer: 1
+    answer: 0
     explain: "Las predicciones están en la escala transformada y deben devolverse con la inversa, aquí exp(x) - 1. Ten en cuenta que el valor devuelto tiende a la mediana, no a la media, del precio."
 ---
 

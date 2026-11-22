@@ -1,5 +1,5 @@
 ---
-sourceHash: "9f1a6bceccdd"
+sourceHash: "e8d424d52216"
 title: "Fuga de datos"
 description: "Cuando información del futuro o del objetivo se cuela en el entrenamiento, los puntajes mienten."
 status: complete
@@ -27,19 +27,19 @@ tryIt:
 quiz:
   - q: "Un modelo de abandono usa una columna llamada cancellation_date, que solo se llena para los clientes que se fueron. La exactitud de validación es 99%. ¿Cuál es la explicación más probable?"
     options:
-      - "El modelo es excelente"
       - "Fuga de la variable objetivo: la columna se registra por el desenlace y no está disponible al predecir"
+      - "El modelo es excelente"
       - "El conjunto de datos es demasiado grande"
       - "La tasa de aprendizaje es demasiado alta"
-    answer: 1
+    answer: 0
     explain: "Una columna que solo existe después del desenlace codifica la respuesta. El modelo parece perfecto en validación y no sirve en producción, donde la columna está vacía."
   - q: "Estandarizas cada columna con la media y la desviación estándar de todo el conjunto de datos, y luego divides en entrenamiento y prueba. ¿Qué está mal?"
     options:
       - "Nada, escalar es inofensivo"
-      - "Las filas de prueba influyeron en las estadísticas usadas en las filas de entrenamiento, así que el puntaje de prueba es algo optimista"
       - "Estandarizar necesita etiquetas"
+      - "Las filas de prueba influyeron en las estadísticas usadas en las filas de entrenamiento, así que el puntaje de prueba es algo optimista"
       - "El conjunto de entrenamiento queda demasiado pequeño"
-    answer: 1
+    answer: 2
     explain: "Cualquier estadística aprendida de los datos (media, cuantil, frecuencia de una categoría) debe venir solo de las filas de entrenamiento. Si no, información de las filas de prueba fluye hacia el entrenamiento."
   - q: "Tus filas son mediciones repetidas de 200 máquinas, y el modelo se usará en máquinas nuevas. La validación k-fold aleatoria da AUC 0.95; agrupar por máquina da 0.78. ¿Qué puntaje te fías?"
     options:

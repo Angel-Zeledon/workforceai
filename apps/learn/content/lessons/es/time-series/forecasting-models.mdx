@@ -1,5 +1,5 @@
 ---
-sourceHash: "b298497c622a"
+sourceHash: "3e29061adbd5"
 title: "Modelos de pronóstico"
 description: "De naive y naive estacional a ETS, ARIMA, Theta y pronosticadores basados en regresión, y cómo elegir uno."
 status: complete
@@ -35,18 +35,18 @@ quiz:
   - q: "Los datos mensuales tienen un ciclo anual fuerte y casi ninguna tendencia. ¿Qué modelo simple debería ser difícil de superar?"
     options:
       - "Naive (repetir el último valor)"
-      - "Promedios globales"
       - "Naive estacional con período 12"
+      - "Promedios globales"
       - "Una tendencia polinómica de grado 5"
-    answer: 2
+    answer: 1
     explain: "Naive estacional repite el valor del mismo mes del año anterior, que es exactamente el patrón de esta serie. Naive ignora el ciclo, y una tendencia de grado alto persigue la estructura equivocada."
   - q: "Un modelo AR(1) tiene y(t) = 2 + 0.8 y(t-1). ¿Qué pasa con sus pronósticos muchos pasos adelante?"
     options:
+      - "Se estabilizan en la media de largo plazo 2 / (1 - 0.8) = 10"
       - "Crecen sin límite"
       - "Caen a cero"
-      - "Se estabilizan en la media de largo plazo 2 / (1 - 0.8) = 10"
       - "Se quedan iguales al último valor"
-    answer: 2
+    answer: 0
     explain: "Cada paso mueve el pronóstico un 80% de la distancia anterior, y la secuencia converge al punto fijo donde y = 2 + 0.8 y, que es 10. Los pronósticos de largo horizonte de estos modelos se acercan a la media."
 ---
 

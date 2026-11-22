@@ -1,5 +1,5 @@
 ---
-sourceHash: "f163ead7571e"
+sourceHash: "84ae43430b1c"
 title: "Métricas de clasificación: exactitud, precisión, exhaustividad y F1"
 description: "La exactitud es solo el comienzo. Aprende qué miden la precisión, la exhaustividad y F1, cómo calcularlas a partir de conteos y cómo elegir según el costo de cada tipo de error."
 status: complete
@@ -34,11 +34,11 @@ quiz:
     explain: "Acierta para los 99 pacientes sanos y se pierde a todos los enfermos. La exactitud es 99%, pero la exhaustividad (la proporción de enfermos encontrados) es 0. Por eso la exactitud sola engaña en clases raras."
   - q: "Un filtro de spam casi nunca debe mandar un correo real a la carpeta de spam. ¿Qué métrica debes proteger?"
     options:
-      - "La exhaustividad de la clase spam"
       - "La precisión de la clase spam"
+      - "La exhaustividad de la clase spam"
       - "La exactitud"
       - "El tiempo de entrenamiento"
-    answer: 1
+    answer: 0
     explain: "La precisión es la proporción de correos marcados que realmente son spam. Una precisión alta significa que pocos correos reales se marcan por error. La exhaustividad importaría más si el problema fuera el spam que se escapa."
   - q: "En un problema de tres clases, el F1 macro es 0.80 y el F1 ponderado es 0.92. ¿Qué sugiere la diferencia?"
     options:

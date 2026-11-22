@@ -1,5 +1,5 @@
 ---
-sourceHash: "5e407efef828"
+sourceHash: "a012b7fe7183"
 title: "Dividir los datos: entrenamiento, validación y prueba"
 description: "Por qué reservamos datos, cuántos y cómo dividir cuando las filas no son independientes."
 status: complete
@@ -33,19 +33,19 @@ quiz:
     explain: "Cada decisión que se toma con un puntaje (algoritmo, hiperparámetros, variables) gasta algo de la honestidad de esos datos. El conjunto de prueba se aparta para que un solo puntaje siga siendo honesto."
   - q: "Un conjunto de datos tiene 1,000 filas y solo 5% son positivas. ¿Por qué usar una división estratificada?"
     options:
-      - "Hace el entrenamiento más rápido"
       - "Mantiene la proporción de cada clase más o menos igual en ambas partes, para que la parte de prueba tenga su parte justa de positivos"
+      - "Hace el entrenamiento más rápido"
       - "Elimina la clase minoritaria"
       - "Aumenta el número de filas"
-    answer: 1
+    answer: 0
     explain: "Con una división 70/30 totalmente aleatoria, la parte de prueba espera 15 positivos, pero podría tener fácilmente 10 o 20. La estratificación fija la proporción y hace el puntaje más confiable."
   - q: "Pronosticas las ventas diarias de los próximos 30 días. ¿Qué división es apropiada?"
     options:
       - "Una división 70/30 aleatoria de los días"
-      - "Entrenar con los días anteriores y probar con los días posteriores"
       - "Probar con los días más antiguos y entrenar con el resto"
+      - "Entrenar con los días anteriores y probar con los días posteriores"
       - "Cualquier división, siempre que esté mezclada"
-    answer: 1
+    answer: 2
     explain: "En producción el modelo solo tiene el pasado. La prueba debe venir después de los datos de entrenamiento; si no, el modelo se evalúa con días que pudo haber aprendido del futuro."
 ---
 

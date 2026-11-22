@@ -1,5 +1,5 @@
 ---
-sourceHash: "70439acf1aae"
+sourceHash: "4a531a54d5b2"
 title: "Parámetros e hiperparámetros"
 description: "Distingue lo que aprende un modelo de lo que tú eliges, ve cómo un hiperparámetro cambia los números aprendidos y entiende por qué la configuración predeterminada es una buena primera línea base."
 status: complete
@@ -41,11 +41,11 @@ quiz:
     explain: "Los valores predeterminados se eligen para funcionar razonablemente bien en muchos conjuntos de datos. Rara vez son óptimos, pero te dan un número que superar, y suelen estar cerca de lo mejor que se puede lograr."
   - q: "Subes la fuerza de regularización y el error de entrenamiento sube. ¿Cuál es la explicación más probable?"
     options:
-      - "El modelo ahora está más restringido, lo que normalmente sube el error de entrenamiento pero puede reducir el sobreajuste"
       - "Los datos cambiaron"
       - "La regularización solo afecta la velocidad"
       - "El modelo se rompió"
-    answer: 0
+      - "El modelo ahora está más restringido, lo que normalmente sube el error de entrenamiento pero puede reducir el sobreajuste"
+    answer: 3
     explain: "La regularización limita qué tan de cerca puede seguir el modelo a las filas de entrenamiento. El error de entrenamiento normalmente sube; lo que importa es si el error de validación mejora."
 ---
 

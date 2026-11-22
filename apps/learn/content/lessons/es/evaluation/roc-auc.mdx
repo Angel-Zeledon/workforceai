@@ -1,5 +1,5 @@
 ---
-sourceHash: "02df1be9a38b"
+sourceHash: "3f0b6e2145d2"
 title: "Curvas ROC y AUC"
 description: "Mira cómo un clasificador ordena los positivos por encima de los negativos en cada umbral, construye una curva ROC a mano con ocho ejemplos y aprende cuándo el AUC resulta demasiado optimista."
 status: complete
@@ -34,11 +34,11 @@ quiz:
     explain: "AUC es la probabilidad de que un positivo al azar quede ordenado por encima de un negativo al azar. No depende de un umbral, y no es exactitud, exhaustividad ni precisión."
   - q: "¿Qué representa un punto en la curva ROC?"
     options:
+      - "Un umbral de decisión, con su tasa de falsos positivos y su tasa de verdaderos positivos"
       - "Un pliegue de la validación cruzada"
       - "Una variable"
       - "Un modelo"
-      - "Un umbral de decisión, con su tasa de falsos positivos y su tasa de verdaderos positivos"
-    answer: 3
+    answer: 0
     explain: "Cada umbral convierte los puntajes en predicciones de clase y da un par de tasas. Recorrer el umbral de alto a bajo dibuja la curva."
   - q: "Tienes 10,000 negativos y 100 positivos. Con una tasa de falsos positivos de 5% el modelo atrapa el 80% de los positivos. ¿Por qué puede seguir siendo un mal modelo para encontrar positivos?"
     options:

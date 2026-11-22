@@ -1,5 +1,5 @@
 ---
-sourceHash: "868cb6f8d08c"
+sourceHash: "8e9f0fa644c6"
 title: "Qué es el aprendizaje automático (y qué no es)"
 description: "Aprender patrones a partir de ejemplos en lugar de escribir reglas, y cuándo esa es la herramienta correcta."
 status: complete
@@ -24,26 +24,26 @@ quiz:
   - q: "¿Cuál es la diferencia principal entre un programa basado en reglas y un modelo de aprendizaje automático?"
     options:
       - "Un programa basado en reglas siempre es menos preciso"
-      - "En un programa basado en reglas, una persona escribe las reglas; en el aprendizaje automático, las reglas se encuentran a partir de datos de ejemplo"
       - "El aprendizaje automático no necesita datos"
       - "Un modelo de aprendizaje automático nunca se equivoca con datos nuevos"
-    answer: 1
+      - "En un programa basado en reglas, una persona escribe las reglas; en el aprendizaje automático, las reglas se encuentran a partir de datos de ejemplo"
+    answer: 3
     explain: "Ambos convierten entradas en respuestas. La diferencia está en el origen de las reglas: en un caso las escribe una persona, y en el otro un algoritmo de aprendizaje las encuentra en los ejemplos."
   - q: "Una tabla tiene la columna «compró» (sí o no) para cada cliente anterior. Quieres predecir «compró» para clientes nuevos. ¿Qué tipo de problema es?"
     options:
       - "Agrupamiento (clustering)"
-      - "Detección de anomalías"
       - "Clasificación"
+      - "Detección de anomalías"
       - "Regresión"
-    answer: 2
+    answer: 1
     explain: "La respuesta es conocida en las filas anteriores y es una de unas pocas categorías, así que es clasificación supervisada. La regresión predice un número, y el agrupamiento y la detección de anomalías funcionan sin una respuesta conocida."
   - q: "¿Para cuál de estos casos el aprendizaje automático es la herramienta equivocada?"
     options:
-      - "Calcular el impuesto sobre las ventas a partir de una tabla de tasas publicada"
       - "Estimar el precio de un coche usado a partir de sus características"
       - "Agrupar clientes según su comportamiento de compra"
+      - "Calcular el impuesto sobre las ventas a partir de una tabla de tasas publicada"
       - "Marcar transacciones de tarjeta inusuales"
-    answer: 0
+    answer: 2
     explain: "Cuando la regla es exacta y está escrita, el código que la aplica es más simple, más barato y siempre correcto. El aprendizaje sirve para patrones que no se pueden escribir como regla, pero sí mostrar con ejemplos."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "34404edd8628"
+sourceHash: "2abf63cd4464"
 title: "Regularización"
 description: "Penaliza la complejidad con L1, L2 y elastic net para cambiar un poco de sesgo por menos varianza."
 status: complete
@@ -35,18 +35,18 @@ quiz:
   - q: "¿Qué penalización puede poner algunos coeficientes exactamente en cero, y así actuar como selección de variables?"
     options:
       - "L2 (ridge)"
-      - "L1 (lasso)"
       - "Ninguna"
       - "Solo elastic net con l1_ratio = 0"
-    answer: 1
+      - "L1 (lasso)"
+    answer: 3
     explain: "La penalización L1 tiene esquinas sobre los ejes, donde un coeficiente vale exactamente cero. L2 encoge todos los coeficientes de forma suave, pero rara vez hace alguno exactamente cero. Elastic net mezcla las dos, y con l1_ratio = 0 es L2 pura."
   - q: "En la regresión logística, el parámetro C es el inverso de la fuerza de regularización. ¿Qué pasa si bajas C de 1 a 0.01?"
     options:
       - "La regularización se vuelve más débil"
-      - "La regularización se vuelve más fuerte"
       - "El modelo se convierte en otro algoritmo"
       - "Nada, C solo cambia la velocidad"
-    answer: 1
+      - "La regularización se vuelve más fuerte"
+    answer: 3
     explain: "Un C pequeño significa una penalización fuerte. Valores menores de C encogen más los coeficientes, como un alpha mayor en ridge."
 ---
 

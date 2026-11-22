@@ -1,5 +1,5 @@
 ---
-sourceHash: "dcf1d187e195"
+sourceHash: "6b934201ddfb"
 title: "Documentar modelos"
 description: "Fichas del modelo: para qué sirve, cómo se evaluó y dónde no debe usarse."
 status: complete
@@ -27,10 +27,10 @@ quiz:
   - q: "¿Qué frase pertenece a la sección 'fuera de alcance' de una ficha del modelo?"
     options:
       - "El modelo alcanzó un AUC de 0.91"
-      - "No uses este modelo para decidir límites de crédito; se entrenó solo con clientes minoristas"
       - "El modelo se entrenó un martes"
       - "El modelo tiene 100 árboles"
-    answer: 1
+      - "No uses este modelo para decidir límites de crédito; se entrenó solo con clientes minoristas"
+    answer: 3
     explain: "Fuera de alcance indica para qué no debe usarse el modelo. Protege a los usuarios de estirar un modelo más allá de los datos y del propósito para el que se construyó."
   - q: "¿Por qué reportar las métricas por grupo y no solo en conjunto?"
     options:
@@ -43,10 +43,10 @@ quiz:
   - q: "¿Dónde debe vivir la documentación de un modelo?"
     options:
       - "En un hilo de correo"
-      - "Junto a la versión concreta del modelo que describe, y actualizarse cuando se crea una versión nueva"
       - "Solo en la cabeza del científico de datos"
       - "En un archivo que se reescribe para cada versión sin historial"
-    answer: 1
+      - "Junto a la versión concreta del modelo que describe, y actualizarse cuando se crea una versión nueva"
+    answer: 3
     explain: "Una ficha separada de su modelo, o que describe 'el modelo' en general, queda desactualizada. Atarla a una versión la mantiene verificable."
 ---
 

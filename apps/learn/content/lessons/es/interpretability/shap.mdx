@@ -1,5 +1,5 @@
 ---
-sourceHash: "ed383c483c48"
+sourceHash: "56999f214ade"
 title: "Valores SHAP"
 description: "Explica predicciones individuales repartiendo el resultado entre las variables de forma justa."
 status: complete
@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "Un modelo predice 275 para una casa. El promedio de las predicciones es 250. Los valores SHAP son +40 (tamaño), +15 (edad) y -30 (distancia). ¿Qué es verdadero?"
     options:
-      - "Los valores no suman la predicción"
       - "Juntos explican la diferencia entre 250 y 275: 40 + 15 - 30 = 25"
+      - "Los valores no suman la predicción"
       - "La distancia abarató la casa en 30 frente a todas las demás casas"
       - "El tamaño es la variable más importante para todas las casas"
-    answer: 1
+    answer: 0
     explain: "Los valores SHAP son aditivos: el valor base más la suma de los valores de todas las variables es igual a la predicción. Explican esta fila; no dicen nada sobre otras filas."
   - q: "¿Qué te da el valor SHAP absoluto medio de una variable, calculado sobre muchas filas?"
     options:
-      - "Una importancia global: cuánto mueve las predicciones, en promedio"
       - "La probabilidad de que la variable sea causal"
+      - "Una importancia global: cuánto mueve las predicciones, en promedio"
       - "La correlación con el objetivo"
       - "El número de divisiones que la usan"
-    answer: 0
+    answer: 1
     explain: "Promediar el tamaño de las contribuciones por fila da un ranking global. Mide el efecto sobre la salida del modelo, no la causalidad."
   - q: "¿Cuál es un límite real de SHAP?"
     options:
       - "Solo funciona con modelos lineales"
-      - "No puede explicar una sola predicción"
       - "El cálculo exacto crece muy rápido con el número de variables, y con variables correlacionadas la explicación puede apoyarse en combinaciones poco realistas"
+      - "No puede explicar una sola predicción"
       - "Cambia las predicciones del modelo"
-    answer: 2
+    answer: 1
     explain: "Los valores de Shapley exactos necesitan todos los subconjuntos de variables, así que las herramientas prácticas usan atajos específicos del modelo (para árboles) o aproximaciones. Muchos métodos además completan las variables 'faltantes' con valores que quizá no aparecen juntos en datos reales."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "4a9ef4b357de"
+sourceHash: "196633f3e550"
 title: "Regresión lineal (y ridge, lasso, elastic net)"
 description: "Ajusta la recta, o el plano plano, más cercano a tus datos, y observa cómo una penalización lo vuelve más estable."
 status: complete
@@ -27,11 +27,11 @@ tryIt:
 quiz:
   - q: "¿Qué elige el método de mínimos cuadrados ordinarios?"
     options:
-      - "Los pesos que hacen que la suma de los residuos al cuadrado sea lo más pequeña posible"
       - "Los pesos que hacen que el residuo más grande sea cero"
       - "Los pesos que clasifican correctamente la mayor cantidad de filas"
+      - "Los pesos que hacen que la suma de los residuos al cuadrado sea lo más pequeña posible"
       - "Los pesos que hacen que todos los coeficientes sean positivos"
-    answer: 0
+    answer: 2
     explain: "Un residuo es la diferencia entre el valor real y la predicción. Los mínimos cuadrados eligen la recta o el plano con la menor suma de diferencias al cuadrado en las filas de entrenamiento."
   - q: "Aumentas mucho la intensidad de la penalización (alpha) de un modelo lasso. ¿Qué es lo más probable que ocurra?"
     options:
@@ -43,11 +43,11 @@ quiz:
     explain: "Un alpha más grande encoge los coeficientes con más fuerza. Lasso (una penalización L1) puede llevar algunos exactamente a cero, lo que elimina esas columnas. Un alpha demasiado grande causa subajuste, no sobreajuste."
   - q: "¿Qué situación no es adecuada para un modelo lineal simple?"
     options:
+      - "El objetivo depende de una interacción o de una curva que no agregaste como variable"
       - "El objetivo sube aproximadamente la misma cantidad por cada unidad de una entrada"
       - "Necesitas coeficientes que puedas explicar a un interesado"
-      - "El objetivo depende de una interacción o de una curva que no agregaste como variable"
       - "Quieres una base rápida y estable"
-    answer: 2
+    answer: 0
     explain: "Un modelo lineal solo puede sumar efectos rectos. Las curvas e interacciones necesitan variables adicionales (como cuadrados o productos) o un algoritmo distinto."
 ---
 

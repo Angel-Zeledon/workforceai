@@ -1,5 +1,5 @@
 ---
-sourceHash: "2384ce169b0b"
+sourceHash: "b70570f3868f"
 title: "Monitorear modelos en producción"
 description: "Vigila el servicio, las entradas y, cuando llegan las etiquetas verdaderas, la exactitud de un modelo desplegado."
 status: complete
@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "Un endpoint responde todas las solicitudes sin errores y rápido. ¿Eso demuestra que el modelo sigue siendo bueno?"
     options:
-      - "Sí: sin errores significa predicciones correctas"
       - "No: la salud del servicio indica que el sistema funciona, no que las predicciones sean correctas"
+      - "Sí: sin errores significa predicciones correctas"
       - "Sí, si la latencia es menor de 100 ms"
       - "No, pero solo en modelos de regresión"
-    answer: 1
+    answer: 0
     explain: "Un modelo puede devolver respuestas erróneas con total seguridad y con disponibilidad perfecta. La salud del modelo requiere controles de datos y, cuando existen, los resultados reales."
   - q: "¿Por qué normalmente no se puede monitorear la exactitud en tiempo real?"
     options:
       - "La exactitud es demasiado costosa de calcular"
-      - "La verdad (la etiqueta) suele llegar días o meses después de la predicción"
       - "Los modelos no guardan sus predicciones"
+      - "La verdad (la etiqueta) suele llegar días o meses después de la predicción"
       - "La exactitud solo existe para los datos de entrenamiento"
-    answer: 1
+    answer: 2
     explain: "Un impago de préstamo o una cancelación solo se conocen más tarde. Mientras no lleguen las etiquetas, la deriva de las entradas es la alerta temprana que sí puedes calcular de inmediato."
   - q: "¿Qué regla de alerta tiene menos probabilidad de causar fatiga de alertas?"
     options:
-      - "Notificar cuando una sola solicitud tarda más de 100 ms"
       - "Notificar cuando la latencia p95 se mantiene por encima de 500 ms durante una ventana de 10 minutos"
+      - "Notificar cuando una sola solicitud tarda más de 100 ms"
       - "Notificar ante cada error"
       - "Notificar cada minuto, haya o no cambios"
-    answer: 1
+    answer: 0
     explain: "Un percentil sobre una ventana ignora los valores atípicos aislados y reacciona a problemas sostenidos. Las reglas que se disparan con eventos sueltos enseñan a la gente a ignorar las alertas."
 ---
 

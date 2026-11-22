@@ -1,5 +1,5 @@
 ---
-sourceHash: "f856b4d17c47"
+sourceHash: "534eeffbfac4"
 title: "Reducción de dimensionalidad para explorar"
 description: "PCA, t-SNE y UMAP para mirar datos de alta dimensión en dos dimensiones, y por qué estas imágenes pueden engañar."
 status: complete
@@ -41,11 +41,11 @@ quiz:
     explain: "t-SNE no conserva las distancias entre clústeres ni sus tamaños. La imagen además cambia con el ajuste de perplexity y con la semilla aleatoria."
   - q: "Conservas los dos primeros componentes principales, que explican el 87.5% de la varianza, y los usas como variables para un modelo. ¿Qué afirmación es correcta?"
     options:
-      - "Pierdes toda la información"
       - "Pierdes el 12.5% de la varianza, y los componentes son mezclas de las columnas originales, más difíciles de explicar"
+      - "Pierdes toda la información"
       - "El modelo seguro será más exacto"
       - "PCA también eliminó el objetivo"
-    answer: 1
+    answer: 0
     explain: "PCA comprime los datos y pierde la varianza restante. Las nuevas columnas son combinaciones lineales de las antiguas, lo que hace que el modelo sea menos interpretable."
 ---
 

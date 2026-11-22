@@ -1,5 +1,5 @@
 ---
-sourceHash: "021793016c79"
+sourceHash: "df09d5f0c78e"
 title: "Privacidad y datos sensibles"
 description: "Recopila menos, reduce el detalle, limita el acceso y lleva un registro: hábitos prácticos de privacidad para proyectos de aprendizaje automático."
 status: complete
@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "¿Cuál de estos es un dato personal?"
     options:
-      - "Una columna con fechas de nacimiento exactas vinculadas a IDs de clientes"
       - "La temperatura promedio de una ciudad"
       - "El número de filas de una tabla"
       - "La tasa de aprendizaje de un modelo"
-    answer: 0
+      - "Una columna con fechas de nacimiento exactas vinculadas a IDs de clientes"
+    answer: 3
     explain: "Un dato es personal cuando se relaciona con una persona identificable, directa o combinándolo con otros datos. Las fechas de nacimiento ligadas a IDs lo son."
   - q: "¿Qué significa minimización de datos?"
     options:
       - "Comprimir archivos para ahorrar espacio"
-      - "Recopilar y conservar solo los datos que necesitas para el propósito declarado"
       - "Borrar el modelo después del entrenamiento"
+      - "Recopilar y conservar solo los datos que necesitas para el propósito declarado"
       - "Usar modelos pequeños"
-    answer: 1
+    answer: 2
     explain: "Si una columna no hace falta para la predicción, no recopilarla o no usarla elimina el riesgo que conlleva. Es la protección más barata."
   - q: "Una tabla tiene k = 1 para su combinación de edad y código postal. ¿Qué significa?"
     options:
       - "Todos comparten la misma edad"
-      - "Al menos una persona es única en esas columnas, así que podría ser reidentificada"
       - "La tabla es perfectamente anónima"
+      - "Al menos una persona es única en esas columnas, así que podría ser reidentificada"
       - "Los datos no tienen valores faltantes"
-    answer: 1
+    answer: 2
     explain: "k es el tamaño del grupo más pequeño de filas que se ven idénticas en las columnas identificadoras. Con k = 1, alguien está solo en su grupo y puede ser señalado."
 ---
 

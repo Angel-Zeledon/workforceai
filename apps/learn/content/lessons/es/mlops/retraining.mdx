@@ -1,5 +1,5 @@
 ---
-sourceHash: "a460c82bed9b"
+sourceHash: "3778726eb0e4"
 title: "Estrategias de reentrenamiento"
 description: "Reentrenamiento programado, disparado por deriva y con guardas, y cómo un margen campeón-retador evita publicar un modelo peor."
 status: complete
@@ -27,26 +27,26 @@ quiz:
   - q: "¿Cuál es la principal debilidad de reentrenar con una programación fija y sin controles?"
     options:
       - "Siempre es demasiado lento"
-      - "Un modelo nuevo puede ser peor, y aun así reemplazaría al bueno"
       - "No puede usar datos nuevos"
+      - "Un modelo nuevo puede ser peor, y aun así reemplazaría al bueno"
       - "Necesita las etiquetas de antemano"
-    answer: 1
+    answer: 2
     explain: "El reemplazo a ciegas cambia un modelo conocido por uno desconocido. Una guarda que compare al candidato con el modelo actual elimina ese riesgo."
   - q: "El modelo actual tiene una exactitud de 0.842. Un candidato obtiene 0.851. La regla es un margen absoluto de 0.01. ¿Qué pasa?"
     options:
-      - "Se promueve el candidato, porque 0.851 es mayor"
       - "Se mantiene el modelo actual, porque la mejora de 0.009 está por debajo de 0.01"
+      - "Se promueve el candidato, porque 0.851 es mayor"
       - "Se sirven ambos modelos"
       - "La regla no es válida"
-    answer: 1
+    answer: 0
     explain: "El margen exige una mejora real, no solo un número más alto. 0.851 - 0.842 = 0.009, que no alcanza 0.01."
   - q: "¿Por qué una decisión de reentrenamiento debe registrarse aunque el candidato no se promueva?"
     options:
       - "Los registros hacen más rápido al modelo"
-      - "Para explicar después por qué el modelo cambió o no, y para detectar un patrón de casi aciertos"
       - "Porque los modelos no se pueden conservar sin un registro"
+      - "Para explicar después por qué el modelo cambió o no, y para detectar un patrón de casi aciertos"
       - "Solo importan los modelos promovidos"
-    answer: 1
+    answer: 2
     explain: "Un registro de decisiones es la pista de auditoría. Muestra qué se comparó y por qué, y así se puede confiar en un proceso automático."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "bb05b4814e2c"
+sourceHash: "391d3c6464fb"
 title: "Análisis de componentes principales (PCA)"
 description: "Comprime variables correlacionadas en unas cuantas direcciones que conservan la mayor parte de la varianza."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "Dos variables tienen desviaciones estándar de 1 y de 1,000 por sus unidades. Ejecutas PCA sin escalar. ¿Qué pasa?"
     options:
       - "Nada, PCA no depende de las unidades"
-      - "El primer componente lo domina la variable de escala grande"
       - "PCA falla con un error"
+      - "El primer componente lo domina la variable de escala grande"
       - "La variable pequeña se amplifica"
-    answer: 1
+    answer: 2
     explain: "PCA maximiza la varianza, y la varianza depende de las unidades. La columna de escala grande opaca a las demás, así que escala las columnas antes de PCA."
   - q: "Un PCA conserva 3 componentes que explican el 92% de la varianza de 20 columnas. ¿Cuál afirmación es correcta?"
     options:
-      - "El modelo será con seguridad más exacto"
       - "Se descarta el 8% de la variación de las columnas originales, y esa parte puede o no importar para el objetivo"
+      - "El modelo será con seguridad más exacto"
       - "Los 3 componentes son 3 de las columnas originales"
       - "Las 17 columnas restantes son todas ruido"
-    answer: 1
+    answer: 0
     explain: "La varianza explicada mide cuánta dispersión de las entradas se conserva, no qué tan útil es para predecir el objetivo. Una dirección pequeña puede seguir llevando la señal, así que comprueba el efecto con validación cruzada."
 ---
 

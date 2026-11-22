@@ -1,5 +1,5 @@
 ---
-sourceHash: "980bf94e0f81"
+sourceHash: "5c4579b7b1da"
 title: "Sobreajuste del conjunto de validación"
 description: "Si ajustas lo suficiente, terminas ajustando a los pliegues. Mira por qué el mejor puntaje es optimista y cómo un holdout final mantiene honesta la estimación."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "Pruebas 200 combinaciones de hiperparámetros y reportas el mejor puntaje con validación cruzada. ¿Por qué ese número es demasiado optimista?"
     options:
       - "Los pliegues eran demasiado grandes"
-      - "La validación cruzada siempre tiene sesgo hacia arriba"
       - "El mejor de muchos puntajes ruidosos es probablemente afortunado, así que sobreestima la calidad real del modelo"
+      - "La validación cruzada siempre tiene sesgo hacia arriba"
       - "Más pruebas hacen que el modelo sobreajuste las filas de entrenamiento"
-    answer: 2
+    answer: 1
     explain: "Cada puntaje tiene error aleatorio. Elegir el máximo de muchos selecciona los que tuvieron un error favorable. Mientras más pruebas, mayor es este sesgo de selección."
   - q: "¿Cuál es el propósito de un conjunto de holdout final?"
     options:
-      - "Dar una sola estimación con filas que no participaron en el entrenamiento, el ajuste ni la selección"
       - "Reemplazar la validación cruzada"
       - "Acelerar la búsqueda"
       - "Entrenar un modelo más grande"
-    answer: 0
+      - "Dar una sola estimación con filas que no participaron en el entrenamiento, el ajuste ni la selección"
+    answer: 3
     explain: "Como nada se eligió usando las filas de holdout, su puntaje no está inflado por la selección. Úsalo una sola vez, al final."
   - q: "¿Cuándo vale la pena el costo de la validación cruzada anidada?"
     options:

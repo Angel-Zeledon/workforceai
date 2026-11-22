@@ -1,5 +1,5 @@
 ---
-sourceHash: "18190658ca12"
+sourceHash: "19045bc23cda"
 title: "Redes neuronales: lo básico"
 description: "Apila capas de sumas ponderadas y funciones no lineales simples, y entrena todos los pesos con correcciones pequeñas y repetidas."
 status: complete
@@ -28,26 +28,26 @@ quiz:
   - q: "¿Por qué una red necesita una función de activación no lineal, como ReLU, entre capas?"
     options:
       - "Para que los números sean más pequeños"
-      - "Sin ella, las capas apiladas se reducen a un solo modelo lineal"
       - "Para eliminar los valores faltantes"
+      - "Sin ella, las capas apiladas se reducen a un solo modelo lineal"
       - "Para acelerar la carga de datos"
-    answer: 1
+    answer: 2
     explain: "Una suma ponderada de sumas ponderadas sigue siendo una suma ponderada. El paso no lineal entre capas es lo que permite a una red representar curvas e interacciones."
   - q: "¿Qué hace un paso del descenso de gradiente?"
     options:
       - "Elige un nuevo conjunto aleatorio de pesos"
-      - "Mueve cada peso una pequeña cantidad en la dirección que baja la pérdida"
       - "Agrega una nueva capa"
       - "Quita las filas con los errores más grandes"
-    answer: 1
+      - "Mueve cada peso una pequeña cantidad en la dirección que baja la pérdida"
+    answer: 3
     explain: "La retropropagación calcula cómo cambia la pérdida con cada peso, y el optimizador mueve cada peso un pequeño paso (fijado por la tasa de aprendizaje) en la dirección que reduce la pérdida."
   - q: "Entrenas una red neuronal pequeña en una tabla cuyas columnas tienen escalas muy distintas y el puntaje es malo. ¿Qué es lo primero que conviene probar?"
     options:
       - "Agregar más capas"
-      - "Escalar las entradas"
       - "Quitar el objetivo"
       - "Reducir la cantidad de filas"
-    answer: 1
+      - "Escalar las entradas"
+    answer: 3
     explain: "Las redes se entrenan con gradientes, que se comportan mal cuando las columnas tienen escalas muy distintas. Escalar las entradas es la solución primera y más barata."
 ---
 

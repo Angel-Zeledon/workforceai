@@ -1,5 +1,5 @@
 ---
-sourceHash: "51fbf8d756eb"
+sourceHash: "24c4fb6b8cac"
 title: "Regresión logística"
 description: "Convierte una suma ponderada de las entradas en una probabilidad, y usa un umbral para elegir una clase."
 status: complete
@@ -27,27 +27,27 @@ tryIt:
 quiz:
   - q: "Un modelo de regresión logística asigna a una fila un puntaje lineal z de 0. ¿Qué probabilidad le asigna a la clase positiva?"
     options:
-      - "0"
       - "0.5"
+      - "0"
       - "1"
       - "No se puede calcular"
-    answer: 1
+    answer: 0
     explain: "La función sigmoide convierte z = 0 exactamente en 0.5. Los puntajes positivos dan probabilidades mayores que 0.5 y los negativos, menores que 0.5."
   - q: "En la regresión logística al estilo de scikit-learn, ¿qué hace bajar C?"
     options:
       - "Debilita la penalización, así que el modelo puede ajustar los datos de entrenamiento con más precisión"
-      - "Fortalece la penalización, así que los pesos se acercan a cero"
       - "Cambia el umbral de decisión a 0.5"
+      - "Fortalece la penalización, así que los pesos se acercan a cero"
       - "Agrega más filas a los datos de entrenamiento"
-    answer: 1
+    answer: 2
     explain: "C es el inverso de la intensidad de la penalización. Un C pequeño significa una penalización fuerte y un modelo más simple; un C grande significa una penalización débil."
   - q: "¿Por qué la regresión logística es un buen primer modelo para un problema de clasificación?"
     options:
       - "Siempre tiene la exactitud más alta"
-      - "No necesita ningún preprocesamiento"
       - "Es rápida, estable, da probabilidades y tiene pesos que puedes explicar"
+      - "No necesita ningún preprocesamiento"
       - "Puede aprender por sí sola cualquier frontera curva"
-    answer: 2
+    answer: 1
     explain: "Es una línea base sólida que se entrena en segundos y es fácil de interpretar. No siempre gana, y su frontera es una recta (o un plano plano) a menos que agregues variables."
 ---
 
