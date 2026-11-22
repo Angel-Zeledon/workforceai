@@ -165,5 +165,5 @@ const sections: LegalSection[] = [
 ];
 
 export function Privacy() {
-  return <LegalPage title="Privacy Policy" sections={sections} />;
+  return <LegalPage doc="privacy" sections={sections} />;
 }

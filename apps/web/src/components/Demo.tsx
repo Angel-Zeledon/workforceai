@@ -103,7 +103,7 @@ export function DemoStart({
       )}
       {used ? (
         <div role="alert" className="space-y-3 rounded-lg border border-[#ececef] bg-white p-3 text-sm text-ink-700 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-200">
-          <p>{detail?.message || t('demo.alreadyUsed')}</p>
+          <p>{t('demo.alreadyUsed')}</p>
           <DemoCtas allowSignup={allowSignup} />
         </div>
       ) : (

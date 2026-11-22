@@ -14,7 +14,8 @@
     "mismatch": "Las contraseñas no coinciden.",
     "signsOutOthers": "Al cambiar tu contraseña se cierran tus sesiones en otros dispositivos. Las claves de API siguen funcionando: revócalas en la página de claves de API si pueden estar comprometidas.",
     "submit": "Cambiar contraseña",
-    "changed": "Contraseña cambiada."
+    "changed": "Contraseña cambiada.",
+    "tooLong": "La contraseña debe tener como máximo {{max}} bytes (las letras con tilde y los caracteres especiales ocupan más de uno)."
   },
   "language": {
     "header": "Idioma",
@@ -41,7 +42,7 @@
     "deleteBody": "Elimina tu cuenta de forma permanente. Los espacios de trabajo donde eres el único miembro se eliminan con ella.",
     "delete": "Eliminar mi cuenta",
     "dialogTitle": "¿Eliminar tu cuenta?",
-    "dialogBody": "Esta acción no se puede deshacer. Se cerrará tu sesión en todos lados.",
+    "dialogBody": "Esta acción no se puede deshacer. Se cerrará tu sesión en todos lados y se eliminarán con tu cuenta los espacios de trabajo donde eres el único miembro.",
     "confirmDelete": "Eliminar cuenta",
     "typeToConfirm": "Escribe {{email}} para confirmar",
     "yourEmail": "tu correo electrónico"

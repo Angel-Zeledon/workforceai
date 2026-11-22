@@ -100,6 +100,25 @@ describe('<AccountSettings>', () => {
     );
   });
 
+  it('blocks a password over 72 bytes (not characters) with a localized message', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    const pw = 'é'.repeat(40); // 40 characters, 80 bytes
+    await user.type(screen.getByLabelText(/^New password/), pw);
+    await user.type(screen.getByLabelText('Confirm new password'), pw);
+    expect(screen.getByRole('alert')).toHaveTextContent(/at most 72 bytes/i);
+    expect(screen.getByRole('button', { name: /change password/i })).toBeDisabled();
+  });
+
+  it('has a show/hide toggle on the password fields', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('type', 'password');
+    await user.click(screen.getAllByRole('button', { name: /show password/i })[0]);
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText(/^New password/)).toHaveAttribute('type', 'text');
+  });
+
   it('blocks mismatched confirmation', async () => {
     const user = userEvent.setup();
     render(wrap());
@@ -203,5 +222,8 @@ describe('<AccountSettings> notifications', () => {
     });
     render(wrap());
     expect(await screen.findByText(/email is not set up on this server/i)).toBeInTheDocument();
+    for (const name of ['Run finished', 'Run failed', 'Drift alert']) {
+      expect(screen.getByRole('switch', { name })).toBeDisabled();
+    }
   });
 });
