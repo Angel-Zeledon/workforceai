@@ -1,0 +1,39 @@
+---
+title: "Improve a model"
+description: "Tune the best algorithm, then try a blend and check whether it beats its best member."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: true
+theory: ["tuning/search-strategies", "ensembles/blending-and-stacking"]
+docs: ["guides/runs/improve-a-model", "guides/runs/read-a-run"]
+checkpoint: "You should see a new candidate labelled tuned or blended in the leaderboard, next to the originals, with a Tuning history or a Blend contribution on its page."
+---
+
+A first run tells you which algorithms suit your data. Improving means spending more compute on the best ones, in a way you can verify. Each action below trains a new candidate inside the same run and never replaces the old ones, so you can always compare against where you started.
+
+<Steps>
+
+1. Open your finished run and select **View details** on the best candidate.
+2. Select **Tune**. In the dialog, set **Search iterations** (the default is 10) and leave **Optimize metric** on the engine default, or pick **Recall** if missing a churner is costly. Select **Start tuning**.
+3. Watch the event log on the right. When it finishes, a new `tuned` candidate appears in the run. Open it and read the **Tuning history** chart and the **Best hyperparameters**.
+4. Go back to the **Leaderboard** tab and select the check boxes of two or three candidates. In the bar that appears, select **Blend**, choose the **Method** (**Auto** is fine) and select **Start blend**.
+5. Open the new `blended` candidate and read its **Blend contribution**: it says either **Beat best base by** or **Trails best base by** a number.
+6. Select **Compare** and put the tuned or blended candidate against the original best one. Read the **Winner** column.
+
+</Steps>
+
+<Note>
+Tuning and blending are training jobs. In the demo, keep an eye on the allowance of 10 runs and wait for each job to finish before starting the next one.
+</Note>
+
+## Why this matters
+
+Tuning searches for better hyperparameters of one algorithm. The risk is overfitting the search: the more combinations you try, the more likely one looks good by chance. That is why the new score comes from cross-validation, and why you should check whether the best score appeared in the last few trials of the **Tuning history**; if so, a longer search might still help.
+
+A blend averages the predictions of several models, on the idea that they make different mistakes. It only earns its keep if it beats its best member. If the contribution says **Trails best base by**, you added complexity for nothing, and the simpler single model is the better choice.
+
+<Tip>
+Tune after you have chosen the algorithm. Comparing many algorithms with defaults is cheap; tuning only the top one or two is cheaper than tuning all of them.
+</Tip>

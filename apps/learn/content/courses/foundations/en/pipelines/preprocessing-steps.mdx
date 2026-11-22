@@ -1,0 +1,36 @@
+---
+title: "Add preprocessing steps"
+description: "Add, configure, order and validate preprocessing steps such as encoding and scaling."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation"]
+docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
+checkpoint: "You should see two or more steps on the canvas, each with its columns chosen, and Validate reports Valid with the number of columns that remain."
+---
+
+Preprocessing steps prepare the columns before a model sees them. In this step you add steps to the pipeline you created, using the churn sample's columns. The seeded pipeline already has a **One-Hot Encoding** step for the categorical columns and a **Standard Scaler** for the numeric ones, so you can compare your work with it.
+
+<Steps>
+
+1. Open the pipeline you created. In the step catalog on the left, notice the categories: **Structural**, **Imputation**, **Scaling**, **Encoding**, **Outliers** and more. Type "scaler" in **Search steps** to find a scaler.
+2. Drag **Standard Scaler** onto the canvas, or select its **Add** button. Select the block on the canvas.
+3. Under **Columns**, choose the numeric columns, or select **Select all matching** to take every column of a suitable type.
+4. Add **One-Hot Encoding** the same way and choose the categorical columns, for example `department` and `salary`.
+5. Check the order. Steps run from top to bottom, and each block has **Move up**, **Move down**, **Duplicate** and **Disable**.
+6. Look at **Recommendations** above the canvas. They are rules computed from the data profile, not a trained model. For one of them, read the reason and select **Accept**, **Edit columns** or **Dismiss**.
+7. Select **Validate**. Read the result: "Valid" and the number of columns that remain, or the blocks that are flagged. Then select **Save** to create a new version.
+
+</Steps>
+
+<Tip>
+A step only accepts columns of a compatible type and tells you when it does not, for example that it targets numeric columns. Use that message as a hint about which step belongs to which column.
+</Tip>
+
+## Why this matters
+
+Most algorithms need numbers, so categories have to be encoded. Many also care about the scale of a column: a column measured in thousands can dominate one measured in fractions unless both are scaled. Order matters too. Missing values should be filled before you scale, and a column that an earlier step removed cannot be used by a later one, which is exactly what **Validate** catches.
+
+Because steps are fitted on training rows only and applied the same way to every later row, preprocessing becomes part of the model. That is why a deployed model can accept raw column values. The next step explains why each kind of preprocessing exists.

@@ -1,0 +1,35 @@
+---
+title: "Create a pipeline"
+description: "Open the seeded churn pipeline, then create your own and validate it on the canvas."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["guides/pipelines/pipeline-studio", "concepts/pipelines"]
+checkpoint: "You should see a new pipeline on the canvas and, after Validate, a message that starts with Valid and tells you how many columns remain."
+---
+
+A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. You build it visually in **Pipeline Studio**. In this step you read the pipeline the demo created, then make your own on the same data.
+
+<Steps>
+
+1. Select **Pipelines** in the sidebar. The list shows the seeded churn pipeline with its number of steps, its task and its latest version.
+2. Open it and look at the canvas from top to bottom: the dataset (name, rows and columns), the steps, the **Model selection** block and the **Result**. On the left is the step catalog; on the right the configuration panel for the selected block.
+3. Go back to **Pipelines**, select **New**, then **New pipeline**.
+4. Fill in the dialog: a **Name** such as `churn practice`, the **Task** **Classification**, the **Dataset** (the employee sample) and the **Target column** `left`. Select **Create pipeline**.
+5. The editor opens with an empty list of steps. Select **Validate**. You should see "Valid" with the number of columns the model would receive, because an empty recipe is still a valid one.
+6. Note the **unsaved changes** label and the version shown in the header. Each **Save** creates the next version, so nothing is overwritten.
+
+</Steps>
+
+<Note title="Do not train yet">
+The demo allows 10 training runs. Leave **Train** and **Execute** alone for now; the next steps add preprocessing and algorithms first, and the training module covers runs.
+</Note>
+
+## Why this matters
+
+Writing the recipe down as a pipeline is what makes machine learning repeatable. The same steps are applied to the training rows and to every row scored later, so you never prepare data by hand in one place and forget to do it in another. Versions mean you can try a change and still go back, and each run keeps the version it used.
+
+The dialog also forces the framing from module 1: a task and a target. If you choose the wrong target, every metric downstream answers the wrong question, so look at that field twice. In a full account, the **Quick train wizard** in the **New** menu does the same in one screen, but building on the canvas shows you every decision.

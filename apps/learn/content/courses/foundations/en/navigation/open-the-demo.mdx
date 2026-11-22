@@ -1,0 +1,39 @@
+---
+title: "Open the free demo"
+description: "Start a throwaway demo account and land on a ready-made churn pipeline."
+kind: app
+minutes: 5
+app:
+  section: overview
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["getting-started/quickstart", "getting-started/what-is-mlflow"]
+checkpoint: "You should see a banner that says the demo account expires in a number of hours, and the Pipeline Studio canvas with a dataset, two preprocessing steps and a Model selection block."
+---
+
+In this course you work in the free mlflow demo, so nothing you do can touch real data and you do not need to create an account. The demo gives you a temporary workspace that already contains a churn-prediction example: a sample dataset, a pipeline and three candidate algorithms. In this step you open it and learn what it allows.
+
+<Steps>
+
+1. Go to **https://app.mlflow.es/login?demo=1**, or select **Try it in the free demo** at the top of this page.
+2. Select **Try the demo**. By doing so you accept the Terms of Use and Privacy Policy linked under the button. There is no password to choose.
+3. Wait for **Starting the demo...** to finish. mlflow creates a temporary account with its own **Demo workspace** and signs you in.
+4. You land on a pipeline in **Pipeline Studio**. Look at the canvas: the dataset at the top, a few preprocessing steps in the middle, and the **Model selection** block below them.
+5. Find the banner at the top of the screen. It reads "Demo account - expires in N h" and counts down. After that time the demo stops working.
+6. Select **Overview** in the sidebar. This is the first page of the project that the demo created for you. You will use it as your home base for the rest of the course.
+
+</Steps>
+
+<Note title="What the demo limits">
+A demo lasts 24 hours and allows 10 training runs, one at a time, up to 5 datasets and uploads up to 5 MB. Features that need a full account, such as API keys, inviting members, connections, scheduled jobs and notebooks, are not available in the demo. Each network can start one demo. Steps in this course that need a full account say so.
+</Note>
+
+## Why this matters
+
+Machine learning is learned by doing: loading data, changing a setting and watching what happens. A sandbox with a realistic example removes the usual first barrier, which is finding data and setting up tools. The churn template is a good example to learn on because the question is one every business asks: which customers (here, which employees, as a stand-in) are likely to leave?
+
+Notice that the demo starts you in the middle of the workflow, at the pipeline, rather than at an empty page. The rest of the course walks the whole path in order: find your way around, look at the data, understand the pipeline, train, compare, deploy and monitor. Keep the demo tab open; every later step assumes you are signed in to it.
+
+<Tip>
+If you close the tab, open app.mlflow.es again in the same browser to continue (do not start a new demo: there is one per network), as long as the 24 hours have not passed. If the demo has ended, mlflow tells you so and offers to create an account.
+</Tip>

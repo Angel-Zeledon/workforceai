@@ -1,0 +1,36 @@
+---
+title: "Test predictions"
+description: "Send a test prediction, score a file in batch and see what a REST call looks like."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/deploy-and-test", "guides/deployments/batch-predictions"]
+checkpoint: "You should see a Response with a Prediction and P(class) probabilities, and the Predictions counter on the Overview tab going up."
+---
+
+A deployed model is only trustworthy once you have asked it questions and read the answers. You will send one row from the app, score a small file, and read the request that your own code would send.
+
+<Steps>
+
+1. Select **Deployments**, open your endpoint and select the **Test** tab.
+2. In the card **Test a prediction**, read **Rows (JSON array)**. It holds one example row taken from the training data, and the hint says how many features the model expects. Change a value, for example make a customer's tenure much shorter.
+3. Select **Send request**. In the **Response** area read the latency in milliseconds, the request ID and a table with the **Prediction** and the probability of each class, **P(class)**.
+4. Add a second object to the array with different values and send again. Compare the probabilities of the two rows.
+5. Under **Batch predict**, select **Template CSV** to download a header-only file. Fill in a few rows, drop it on the area (CSV, Excel or Parquet are accepted) and select **Run batch prediction**.
+6. When the job shows **Done**, select **Download result**. The file is your input plus a `prediction` column and one `probability_<class>` column per class.
+7. Open the **Overview** tab and read **Predictions**, **p50 latency**, **p95 latency** and **Recent predictions**.
+
+</Steps>
+
+## The REST endpoint
+
+Your own application calls the same model with `POST /api/v1/deployments/<slug>/predict`, a JSON body such as `{"rows": [{...}]}` and an API key in the `X-API-Key` header. Creating API keys is not available in the demo; in a full account you create a key with the **predict** scope, which can call endpoints and nothing else. The response has one entry per row with `prediction`, `probabilities` for models that score classes, and `latency_ms`.
+
+## Why this matters
+
+Testing is how you catch the silent failures: a column with the wrong type, a missing field, probabilities that are always extreme. Sending a few rows with deliberately different values checks that the model reacts sensibly, which is a cheap sanity test before anyone depends on it.
+
+It is also the first traffic your monitoring will see. Every call to the endpoint, including the test card, is logged for drift checks; batch files are not. That is why a few test rows are useful but not enough to measure drift later.

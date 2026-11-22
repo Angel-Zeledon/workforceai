@@ -1,0 +1,35 @@
+---
+title: "Add a dataset"
+description: "Find the sample data in the Data page, add another sample, and learn how a CSV upload works."
+kind: app
+minutes: 6
+app:
+  section: data
+  demo: true
+theory: ["data/data-types"]
+docs: ["guides/data/add-data", "concepts/data"]
+checkpoint: "You should see the employee sample in the Data sources list with its number of rows and columns, and any sample you added marked Added to workspace."
+---
+
+Every project starts with data. In mlflow a dataset is a **data source** that belongs to the workspace, so you add it once and every project can use it. The demo already contains the sample used by the churn template. In this step you find it, add a second sample and learn how to bring in your own file.
+
+<Steps>
+
+1. Select **Data** in the sidebar. The page lists the **Data sources** of the workspace. Find the employee sample that the churn template added, with its rows and columns.
+2. Select **Browse samples**. The **Sample datasets** window opens with a search box and chips for the task: **All**, **Classification**, **Regression**, **Clustering** and more.
+3. Read a card. It shows the number of rows and columns, the size, the **Target** column and whether the data has missing values.
+4. Select **Add to workspace** on a small sample that interests you. The card changes to **Added to workspace**. Close the window and check that it appears in the list.
+5. Select **Add data**. The dialog opens on the **Upload a file** tab. Note the supported file types (CSV, Excel and Parquet), the **Choose file** button and the **Name** field. In the demo you can upload files up to 5 MB; if you have a small CSV, upload it now, otherwise close the dialog.
+6. Remember the limit: the demo allows at most 5 datasets, so delete a sample you do not need before adding more.
+
+</Steps>
+
+<Note title="In a full account">
+A full account accepts files up to 64 MB. You can also connect a database from the **Connect a database** tab, which is not available in the demo. Pipeline Studio lists only data sources that came from CSV files today, so save Excel or Parquet data as CSV before building a pipeline from it.
+</Note>
+
+## Why this matters
+
+A model can only be as good as the data it learns from, so how data enters the system matters. Each data source keeps a record of its columns and their types, and runs remember which data source they used. Give your uploads clear names, for example with a date, so that a run opened months later still makes sense. Upload a newer file under a new name rather than replacing the old one; that keeps earlier results reproducible.
+
+Notice the sample catalog shows a target column for each dataset. That is the framing from the previous module in practice: data with a known outcome column is what supervised learning needs. When you bring your own CSV, the first row must hold the column names, and each column should hold one kind of value. Mixed columns, such as numbers with a unit typed in, are among the first problems the next step will help you see.
