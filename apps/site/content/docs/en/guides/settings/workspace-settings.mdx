@@ -1,47 +1,95 @@
 ---
 title: "Workspace settings"
 description: "General settings, members and roles, usage and plan, model library and templates."
-status: stub
-updated: "2026-11-21"
-lessons: []
+status: complete
+updated: "2026-11-22"
 ---
 
-{/*
-WRITER BRIEF (batch D3). Delete this comment when the page is done and set status: complete.
-Purpose: General settings, members and roles, usage and plan, model library and templates.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/pages/WorkspaceSettings.tsx
-- apps/web/src/nav/settingsSections.ts
-- apps/web/src/pages/AdminWorkspace.tsx
-- apps/web/src/pages/WorkspaceMembers.tsx
-- apps/web/src/pages/UsagePlan.tsx
-- services/api/pycaret_server/api/members.py
-- services/api/pycaret_server/api/billing.py
-- services/api/pycaret_server/billing/plans.py
-- services/api/pycaret_server/api/model_library.py
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Settings is the place where you manage a workspace as a whole: who is a member, which plan it is on, which connections and integrations it uses, and what runs on a schedule. This page covers the sections about the workspace itself. Connections, integrations and schedules have their own pages.
 
 ## Open Settings
 
-{/* TODO */}
+Select **Settings** in the workspace sidebar. The page has a list of sections on the left. On a narrow screen the list becomes a **Section** menu at the top.
+
+| Section | What it holds | Where to read more |
+|---|---|---|
+| **General** | An overview with the number of members, the AI provider status, a link to the audit log, and the model library | This page |
+| **Members** | Invite people and manage roles | This page |
+| **Usage & plan** | Plan, limits and what you use now | This page |
+| **Connections & secrets** | Database connections and stored credentials | [Connect a database](/docs/guides/data/connections/) |
+| **Integrations** | AI provider, webhooks and Git | [Integrations and automation](/docs/guides/settings/integrations-and-automation/) |
+| **Automation** | Schedules | [Integrations and automation](/docs/guides/settings/integrations-and-automation/) |
+| **Templates** | Saved experiment templates | This page |
+
+Most changes in Settings need an admin role. Other members can open the sections and read them, but the buttons that change things are hidden or disabled.
 
 ## General
 
-{/* TODO */}
+**General** opens with the heading **Workspace administration** and three tiles:
+
+- **Members** shows how many people are in the workspace and links to the **Members** section.
+- **LLM provider** shows which AI provider is set and whether an API key is stored. It links to the AI provider settings under **Integrations**.
+- **Audit log** links to the workspace audit log, where every change made in the workspace is recorded. Reading data is not logged.
+
+Below the tiles, the expandable block **Model library** holds the algorithm catalog; see [Model library](#model-library).
 
 ## Members and roles
 
-{/* TODO */}
+Open **Members**. Admins see the form **Invite an existing user** and the table **All members** with the columns **User**, **Role**, **Status**, **Joined** and **Action**. Other members see a read-only list.
+
+<Steps>
+
+### Invite a person
+
+Enter the person's **Email**, choose a **Role** and select **Invite**. The person must already have an mlflow account: this form adds existing users to the workspace, it does not create accounts. Accounts are created by a platform administrator because public sign-up is off by default.
+
+### Change a role
+
+In the table, use the role menu in the person's row. The change applies immediately.
+
+### Remove a person
+
+Select **Remove** in the row and confirm. The person loses access to the workspace and its projects.
+
+</Steps>
+
+The roles are **Owner**, **Admin**, **Project admin**, **ML engineer**, **Data scientist**, **Member**, **Viewer** and **Service account**. Owners, admins and project admins can change workspace-wide settings. What each role can do in projects is described in [Roles and permissions](/docs/concepts/roles-and-permissions/).
+
+A workspace always keeps at least one admin: you cannot demote or remove the last one, and the app tells you so ("Can't demote the last admin", "Can't remove the last admin"). A member who has been deactivated by a platform administrator shows the status **deactivated**.
+
+If your plan has a member limit, inviting past it shows a notice with a link to **Usage & plan**.
 
 ## Usage and plan
 
-{/* TODO */}
+**Usage & plan** shows the plan of the workspace, its limits and your current usage.
+
+- **Current plan.** On a self-hosted server the plan is **Self-hosted — no limits** and every quota is off.
+- **Limits.** For hosted plans the page lists the **Max dataset size** and whether **GPU training** is included. The values come from your plan; they are not fixed numbers across all installations.
+- **Usage.** Meters show **Datasets**, **Storage**, **Concurrent trials** and **Members** against the limits. A meter turns to **Near limit** and **At limit** as you approach the cap. Storage counts uploaded datasets and trained model files. Concurrent trials are the trials queued or running right now.
+- **Plans.** Owners and admins see the available plans with **Upgrade to** buttons, and **Manage billing** to change or cancel a subscription. For everyone else the page says that only workspace owners and admins can change the plan.
+
+When an action would pass a limit, mlflow refuses it with the message "Limit reached" and a link back to this page. See [Errors and rate limits](/docs/api/errors-and-rate-limits/) for how this looks in the API.
 
 ## Model library
 
-{/* TODO */}
+The **Model library** lists the algorithms available for each task: classification, regression, clustering, anomaly and time series. Choose a task to see its algorithms, with the model ID, name, an **Enabled** toggle and any **Custom params**. Select **Sync from engine** to add algorithms that were missing from the catalog.
+
+<Warning title="Display only for now">
+The **Enabled** toggles are saved, but training does not use them yet. An algorithm you switch off is still trained in a comparison. Choose which algorithms to train in [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/) instead.
+</Warning>
 
 ## Templates
 
-{/* TODO */}
+**Templates** holds saved experiment templates: a task plus a set of setup options that you can reuse as a starting point. The list shows **Name**, **Task**, **Description** and the setup keys saved in each template.
+
+To save one, fill in **New template**: a **Name**, the **Task**, an optional **Description** and the setup options as JSON, then select **Save template**. Admins can create and delete templates; other members can read them.
+
+Templates are the older way to share a starting point. To start from a ready-made pipeline, see [Use cases, templates and the quick wizard](/docs/guides/pipelines/templates-and-wizard/).
+
+## Next steps
+
+<CardGrid>
+<Card title="Integrations and automation" href="/docs/guides/settings/integrations-and-automation/">Connect an AI provider, webhooks and Git, and set up schedules.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">What each role can do.</Card>
+<Card title="Security overview" href="/docs/security/overview/">Authentication, secrets and the audit trail.</Card>
+</CardGrid>

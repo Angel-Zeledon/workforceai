@@ -1,21 +1,160 @@
 ---
 title: "Glossary"
 description: "Short definitions of the terms used across mlflow and these docs."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "craft/what-is-machine-learning"
 ---
 
-{/*
-WRITER BRIEF (batch D3). Delete this comment when the page is done and set status: complete.
-Purpose: Short definitions of the terms used across mlflow and these docs.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- docs/superpowers/specs/2026-11-21-navigation-design.md (section 2.8 naming)
-- all docs pages
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Short definitions of the terms used in mlflow and in these docs. Terms in **bold** are names you see in the app.
 
 ## A to Z
 
-{/* TODO */}
+### A
+
+**Access mode.** The setting of a deployment that decides who may call it: workspace members, an API key or any signed-in user (public). See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+**Actual.** The real outcome for a prediction, known later. For example, whether a customer really left. You can send actuals for models that run outside mlflow.
+
+**Algorithm.** The method a model uses to learn from data, such as a decision tree or logistic regression. See [Algorithms](/docs/modeling/algorithms/).
+
+**Alert rule.** A rule that notifies you when a deployment metric, such as latency or error rate, crosses a limit. See [Drift and alerts](/docs/monitoring/drift-and-alerts/).
+
+**Anomaly detection.** Finding rows that are unusual compared with the rest of the data, without labeled examples. See [Anomaly detection](/docs/tasks/anomaly-detection/).
+
+**API key.** A personal token that lets code call the mlflow API with your rights, optionally limited by scopes. See [API keys and scopes](/docs/api/api-keys/).
+
+**Approval.** A required sign-off before a sensitive action, such as moving a model to production.
+
+**Audit log.** The record of every change made in a workspace or on the server: who, when and what.
+
+**AI advisor.** The assistant that reviews datasets, suggests pipelines and explains runs. It only advises; you approve. See [The AI advisor](/docs/guides/ai-advisor/).
+
+### B
+
+**Baseline.** A simple model used as a reference point. A real model should beat it. Baselines cannot be exported or deployed.
+
+**Batch prediction.** Scoring a whole file in one job. See [Batch predictions](/docs/guides/deployments/batch-predictions/).
+
+**Blending.** Combining the predictions of several models, for example by averaging, into one. See [Improve a model](/docs/guides/runs/improve-a-model/).
+
+### C
+
+**Candidate.** See *Model candidate*.
+
+**Classification.** Predicting a category, such as "yes" or "no", for each row. See [Classification](/docs/tasks/classification/).
+
+**Clustering.** Grouping similar rows together without labeled examples. See [Clustering](/docs/tasks/clustering/).
+
+**Connection.** A saved link to a database or another source of data, with its credentials stored as secrets. See [Connect a database](/docs/guides/data/connections/).
+
+**Cross-validation.** Testing a model several times on different parts of the data, to estimate how it will perform on new data. See [Cross-validation](/docs/modeling/cross-validation/).
+
+**Cramer's V.** A number from 0 to 1 that measures how strongly the mix of categories of a feature changed. Used in drift checks.
+
+### D
+
+**Data drift.** A change in the data a model receives compared with the data it was trained on. See [Drift and alerts](/docs/monitoring/drift-and-alerts/).
+
+**Dataset.** A table of data in a workspace, with its versions. In the app, **Data** lists your datasets.
+
+**Deployment.** A live prediction endpoint that serves one model version. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+### E
+
+**Endpoint.** The address that serves predictions for a deployment, built from its slug.
+
+**Endpoint slug.** The unique name of a deployment in its address: 3 to 64 lowercase letters, digits and dashes.
+
+**External deployment.** A model that runs outside mlflow and sends its predictions to mlflow for monitoring. See [Monitor models deployed elsewhere](/docs/monitoring/external-models/).
+
+### F
+
+**Feature.** An input column of the data that a model uses to predict.
+
+### G
+
+**Guarded retraining.** Retraining that replaces the deployed model only if the new model is better by a set margin. See [Retraining](/docs/monitoring/retraining/).
+
+### H
+
+**Hyperparameter.** A setting that controls how an algorithm learns, chosen before training, such as the depth of a tree. See [Hyperparameters](/docs/modeling/hyperparameters/).
+
+### I
+
+**Ingestion key.** The key of an external deployment. It can only send predictions and actuals for that deployment.
+
+### L
+
+**Leaderboard.** The ranked list of model candidates in a run. Its caption states the metric used for ranking.
+
+**Lineage.** The chain that shows which data, pipeline, run and model a version came from.
+
+### M
+
+**Margin.** How much better a retrained model must be than the deployed one to replace it.
+
+**Member.** A person who belongs to a workspace, with a role.
+
+**Metric.** A number that measures how good a model is, such as accuracy or RMSE. See [Metrics](/docs/modeling/metrics/).
+
+**Model.** A registered, versioned reference to a trained model that deployments can use. In the app, **Models** lists them. See [Register and manage models](/docs/guides/models/registry/).
+
+**Model candidate.** One trained model inside a run, for example one algorithm with its metrics. You compare candidates on the leaderboard.
+
+**Model library.** The workspace catalog of algorithms for each task.
+
+### P
+
+**Pipeline.** The recipe of a model: the preprocessing steps, the algorithms and the validation settings. You build one in Pipeline Studio. See [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+**Pipeline Studio.** The visual canvas where you build, validate and train pipelines.
+
+**Predict scope.** An API key scope that only allows calling deployments.
+
+**Preprocessing.** Preparing data for a model: filling missing values, encoding categories, scaling numbers. See [Preprocessing](/docs/modeling/preprocessing/).
+
+**PSI (Population Stability Index).** A number that measures how much the distribution of a feature has changed. Below 0.1 is stable, 0.1 to 0.2 a moderate shift and above 0.2 a significant shift.
+
+### R
+
+**Reference.** The set of data that drift checks compare against: the first predictions logged after a model went live, or its training data.
+
+**Registry.** The place where models are registered and versioned, with statuses and approvals.
+
+**Regression.** Predicting a number, such as a price, for each row. See [Regression](/docs/tasks/regression/).
+
+**Role.** What a person may do in a workspace or a project: for example owner, admin, ML engineer or viewer. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+
+**Rollback.** Pointing a deployment back at an earlier version of its model.
+
+**Run.** One training job that trains many model candidates on a dataset with a pipeline. See [Read a run](/docs/guides/runs/read-a-run/).
+
+### S
+
+**Schedule.** A job that runs on a fixed interval, such as a drift check or a retraining. See [Integrations and automation](/docs/guides/settings/integrations-and-automation/).
+
+**Scope.** What an API key is allowed to do: `read`, `write`, `predict` or `admin`.
+
+**Secret.** A credential stored encrypted, such as a database password or a token.
+
+**Stacking.** Training a model that learns how to combine the predictions of other models.
+
+### T
+
+**Target.** The column that a model learns to predict.
+
+**Time series.** Data ordered in time, where you predict future values. See [Time series](/docs/tasks/time-series/).
+
+**Tuning.** Searching for better hyperparameters for an algorithm. See [Improve a model](/docs/guides/runs/improve-a-model/).
+
+### V
+
+**Version.** One saved state of a dataset, a pipeline or a model. A new version never changes the old ones.
+
+### W
+
+**Webhook.** A message that mlflow sends to your URL when an event happens, such as a failed run or a drift alert.
+
+**Workspace.** The space that holds your projects, data, models, deployments, members and settings. See [Workspaces and projects](/docs/concepts/workspaces-and-projects/).
