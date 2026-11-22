@@ -101,7 +101,7 @@ export function hrefFor(route: RouteDef, params: NavParams, level: NavLevel): st
   return path;
 }
 
-/** Link target of a nav section item (`PROJECT_NAV` / `WORKSPACE_NAV`). */
+/** Link target of a nav section item (`MAIN_NAV`). */
 export function sectionHref(routeId: string, ids: { wsId?: string; projectId?: string }, level: NavLevel) {
   return hrefFor(routeById(routeId), { wsId: ids.wsId, projectId: ids.projectId }, level);
 }

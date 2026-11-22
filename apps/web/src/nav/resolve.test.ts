@@ -38,18 +38,12 @@ describe('route registry', () => {
     }
   });
 
-  it('nav items point at registered routes, 6 for a project and 4 for a workspace', () => {
-    expect(navItemsFor('project').map((i) => i.section)).toEqual([
-      'overview',
-      'data',
-      'pipelines',
-      'runs',
-      'models',
-      'deployments',
-    ]);
-    expect(navItemsFor('workspace')).toHaveLength(4);
+  it('nav items point at registered routes and are the same 7 at every level', () => {
+    const sections = ['projects', 'overview', 'data', 'pipelines', 'runs', 'models', 'deployments'];
+    expect(navItemsFor('project').map((i) => i.section)).toEqual(sections);
+    expect(navItemsFor('workspace').map((i) => i.section)).toEqual(sections);
     expect(navItemsFor('account')).toHaveLength(0);
-    for (const i of [...navItemsFor('project'), ...navItemsFor('workspace')]) routeById(i.routeId);
+    for (const i of navItemsFor('project')) routeById(i.routeId);
   });
 });
 

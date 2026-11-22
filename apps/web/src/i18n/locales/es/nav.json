@@ -22,6 +22,7 @@
     "chooseWorkspace": "Elige un espacio de trabajo",
     "projectsIn": "Proyectos de {{workspace}}",
     "noProjects": "Todavía no hay proyectos.",
+    "chooseProject": "Elige un proyecto",
     "allProjects": "Todos los proyectos",
     "newProject": "Nuevo proyecto",
     "workspaces": "Espacios de trabajo",

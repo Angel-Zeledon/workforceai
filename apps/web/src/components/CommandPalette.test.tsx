@@ -111,7 +111,8 @@ describe('buildCommands (from the route registry)', () => {
 
   it('starts with the nav of the level, then Settings', () => {
     const cmds = buildCommands(base, t);
-    expect(cmds.slice(0, 7).map((c) => c.label)).toEqual([
+    expect(cmds.slice(0, 8).map((c) => c.label)).toEqual([
+      'Projects',
       'Overview',
       'Data',
       'Pipelines',

@@ -1,6 +1,6 @@
 /**
  * Mobile navigation (spec 2.7): a 64px bottom tab bar under the md
- * breakpoint with the first four destinations of the current level and a
+ * breakpoint with a fixed set of four destinations (the same on every screen) and a
  * "More" tab that opens a bottom sheet with the rest (plus whatever the shell
  * puts in `sheetFooter`: account links, language, sign out).
  */
@@ -16,8 +16,10 @@ export interface TabItem {
   key: string;
   label: string;
   icon: LucideIcon;
-  /** Link target; items without one are left out. */
+  /** Link target; items with neither `to` nor `onSelect` are left out. */
   to?: string;
+  /** Action instead of a link (e.g. open the project picker). */
+  onSelect?: () => void;
   active: boolean;
 }
 
@@ -42,21 +44,30 @@ export function MobileTabBar({ tabs, more, sheetFooter }: MobileTabBarProps) {
         aria-label={t('tabBar')}
         className="fixed inset-x-0 bottom-0 z-30 flex h-16 border-t border-[#ececef] bg-white pb-[env(safe-area-inset-bottom)] dark:border-ink-800 dark:bg-ink-900 md:hidden"
       >
-        {tabs.map((tab) =>
-          tab.to ? (
-            <Link
-              key={tab.key}
-              to={tab.to}
-              aria-current={tab.active ? 'page' : undefined}
-              className={`${FOCUS_RING} flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[11px] font-medium ${
-                tab.active ? 'text-accent-600 dark:text-accent-400' : 'text-ink-500 dark:text-ink-400'
-              }`}
-            >
+        {tabs.map((tab) => {
+          const cls = `${FOCUS_RING} flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] text-[11px] font-medium ${
+            tab.active ? 'text-accent-600 dark:text-accent-400' : 'text-ink-500 dark:text-ink-400'
+          }`;
+          const inner = (
+            <>
               <tab.icon size={20} strokeWidth={1.75} aria-hidden />
               <span className="max-w-full truncate px-1">{tab.label}</span>
-            </Link>
-          ) : null,
-        )}
+            </>
+          );
+          if (tab.to)
+            return (
+              <Link key={tab.key} to={tab.to} aria-current={tab.active ? 'page' : undefined} className={cls}>
+                {inner}
+              </Link>
+            );
+          if (tab.onSelect)
+            return (
+              <button key={tab.key} type="button" onClick={tab.onSelect} className={cls}>
+                {inner}
+              </button>
+            );
+          return null;
+        })}
         <button
           ref={moreRef}
           type="button"
@@ -154,24 +165,43 @@ function MoreSheet({
         <div aria-hidden className="mx-auto mb-2.5 mt-1 h-1 w-9 rounded bg-ink-200 dark:bg-ink-700" />
         {items.length > 0 && (
           <ul>
-            {items.map((item) =>
-              item.to ? (
-                <li key={item.key}>
-                  <Link
-                    to={item.to}
-                    aria-current={item.active ? 'page' : undefined}
-                    className={`${FOCUS_RING} flex items-center gap-3 rounded-[10px] p-3 text-[14px] font-medium ${
-                      item.active
-                        ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
-                        : 'text-ink-700 hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800'
-                    }`}
-                  >
-                    <item.icon size={19} strokeWidth={1.75} aria-hidden />
-                    {item.label}
-                  </Link>
-                </li>
-              ) : null,
-            )}
+            {items.map((item) => {
+              const cls = `${FOCUS_RING} flex w-full items-center gap-3 rounded-[10px] p-3 text-left text-[14px] font-medium ${
+                item.active
+                  ? 'bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400'
+                  : 'text-ink-700 hover:bg-ink-100 dark:text-ink-200 dark:hover:bg-ink-800'
+              }`;
+              const inner = (
+                <>
+                  <item.icon size={19} strokeWidth={1.75} aria-hidden />
+                  {item.label}
+                </>
+              );
+              if (item.to)
+                return (
+                  <li key={item.key}>
+                    <Link to={item.to} aria-current={item.active ? 'page' : undefined} className={cls}>
+                      {inner}
+                    </Link>
+                  </li>
+                );
+              if (item.onSelect)
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      className={cls}
+                      onClick={() => {
+                        onClose();
+                        item.onSelect?.();
+                      }}
+                    >
+                      {inner}
+                    </button>
+                  </li>
+                );
+              return null;
+            })}
           </ul>
         )}
         {children}
