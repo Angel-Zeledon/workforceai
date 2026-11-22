@@ -10,8 +10,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Dialog } from '@/components/Dialog';
 import { gitApi, projectsApi, secretsApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { ConfirmDeleteDialog } from '@/components/automation/ConfirmDeleteDialog';
 import type { GitProvider, GitRepository, PublishResult } from '@/api/types';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -26,6 +29,21 @@ const PROVIDER_OPTIONS: { value: GitProvider; label: string }[] = [
   { value: 'bitbucket', label: 'Bitbucket' },
 ];
 
+const PUSH_ERROR_CODES = ['git_no_token', 'git_commit_failed', 'git_push_failed', 'git_publish_failed'];
+
+/** Sentence for a failed push; falls back to the server's text for unknown codes. */
+function pushErrorText(
+  t: TFunction<'automation'>,
+  code: string | null | undefined,
+  raw: string | null | undefined,
+): string | null {
+  if (!raw && !code) return null;
+  if (code && PUSH_ERROR_CODES.includes(code)) {
+    return t(`gitRepositories.errors.${code}` as 'gitRepositories.errors.git_push_failed');
+  }
+  return raw ?? null;
+}
+
 export function GitRepositories() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
@@ -34,6 +52,15 @@ export function GitRepositories() {
   const { canWrite } = useWorkspaceAccess(wsId);
   const [createOpen, setCreateOpen] = useState(false);
   const [lastPublish, setLastPublish] = useState<PublishResult | null>(null);
+  const [unlinking, setUnlinking] = useState<GitRepository | null>(null);
+
+  const projects = useQuery({
+    queryKey: ['projects', wsId],
+    queryFn: () => projectsApi.list(wsId),
+    enabled: !!wsId,
+  });
+  const projectName = (id: string): string | null =>
+    projects.data ? (projects.data.find((p) => p.id === id)?.name ?? null) : null;
 
   const list = useQuery({
     queryKey: ['git-repos', wsId],
@@ -43,7 +70,10 @@ export function GitRepositories() {
 
   const remove = useMutation({
     mutationFn: (id: string) => gitApi.delete(wsId, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['git-repos', wsId] }),
+    onSuccess: () => {
+      setUnlinking(null);
+      return qc.invalidateQueries({ queryKey: ['git-repos', wsId] });
+    },
   });
 
   const publish = useMutation({
@@ -73,6 +103,12 @@ export function GitRepositories() {
           ) : undefined
         } />
 
+      {(publish.error || patch.error) && (
+        <p role="alert" className="card text-sm text-danger-700 dark:text-danger-400">
+          {errorMessage(publish.error ?? patch.error)}
+        </p>
+      )}
+
       {lastPublish && (
         <div
           className={`card text-sm ${
@@ -92,7 +128,9 @@ export function GitRepositories() {
             </p>
           ) : (
             <p className="text-danger-700 dark:text-danger-400">
-              {t('gitRepositories.publishFailed', { error: lastPublish.error })}
+              {t('gitRepositories.publishFailed', {
+                error: pushErrorText(t, lastPublish.error_code, lastPublish.error) ?? '',
+              })}
             </p>
           )}
         </div>
@@ -100,6 +138,14 @@ export function GitRepositories() {
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+      )}
+      {list.error && (
+        <div className="card flex flex-wrap items-center gap-3 text-sm text-danger-700 dark:text-danger-400">
+          <span>{errorMessage(list.error)}</span>
+          <button type="button" className="btn-secondary" onClick={() => list.refetch()}>
+            {t('actions.retry', { ns: 'common' })}
+          </button>
+        </div>
       )}
       {list.data && list.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
@@ -119,10 +165,10 @@ export function GitRepositories() {
                 setLastPublish(null);
                 publish.mutate(r.id);
               }}
+              projectName={r.project_id ? projectName(r.project_id) : null}
               onDelete={() => {
-                if (confirm(t('gitRepositories.unlinkConfirm', { url: r.url }))) {
-                  remove.mutate(r.id);
-                }
+                remove.reset();
+                setUnlinking(r);
               }}
               onToggleAutoPublish={(value) =>
                 patch.mutate({ id: r.id, body: { auto_publish: value } })
@@ -135,6 +181,18 @@ export function GitRepositories() {
         </ul>
       )}
       <Pagination page={page} total={list.data?.length ?? 0} onPage={setPage} />
+
+      <ConfirmDeleteDialog
+        open={unlinking !== null}
+        title={t('gitRepositories.unlinkTitle')}
+        body={unlinking ? t('gitRepositories.unlinkConfirm', { url: unlinking.url }) : null}
+        confirmLabel={t('gitRepositories.unlink')}
+        pendingLabel={t('gitRepositories.unlinking')}
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={() => unlinking && remove.mutate(unlinking.id)}
+        onClose={() => setUnlinking(null)}
+      />
 
       <NewRepoDialog
         open={createOpen}
@@ -153,6 +211,7 @@ function RepoRow({
   repo,
   onPublish,
   onDelete,
+  projectName,
   onToggleAutoPublish,
   publishing,
   patching,
@@ -161,6 +220,7 @@ function RepoRow({
   repo: GitRepository;
   onPublish: () => void;
   onDelete: () => void;
+  projectName: string | null;
   onToggleAutoPublish: (value: boolean) => void;
   publishing: boolean;
   patching: boolean;
@@ -172,7 +232,7 @@ function RepoRow({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium truncate">{repo.url}</span>
-          <span className="pill-neutral">{repo.provider}</span>
+          <span className="pill-neutral">{PROVIDER_OPTIONS.find((o) => o.value === repo.provider)?.label ?? repo.provider}</span>
           {!repo.enabled && <span className="pill-neutral">{t('gitRepositories.disabled')}</span>}
           {repo.auto_publish && (
             <span className="pill bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-300">
@@ -196,7 +256,11 @@ function RepoRow({
             components={{ code: <code /> }}
           />
           {repo.path_prefix ? t('gitRepositories.prefix', { prefix: repo.path_prefix }) : ''}
-          {repo.project_id ? t('gitRepositories.project', { id: repo.project_id.slice(0, 8) }) : ''}
+          {repo.project_id
+            ? projectName
+              ? t('gitRepositories.projectNamed', { name: projectName })
+              : t('gitRepositories.project', { id: repo.project_id.slice(0, 8) })
+            : ''}
         </p>
         {repo.last_push_at && (
           <p className="text-xs text-ink-500 mt-1">
@@ -209,11 +273,17 @@ function RepoRow({
           </p>
         )}
         {repo.last_push_error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400 mt-1">{repo.last_push_error}</p>
+          <p
+            className="text-xs text-danger-700 dark:text-danger-400 mt-1 break-words"
+            title={repo.last_push_error}
+          >
+            {pushErrorText(t, repo.last_push_error_code, repo.last_push_error)}
+          </p>
         )}
         <label className="mt-2 inline-flex items-center gap-2 text-xs text-ink-600 dark:text-ink-400">
           <input
             type="checkbox"
+            aria-label={t('gitRepositories.autoPublishAria', { url: repo.url })}
             checked={repo.auto_publish}
             disabled={patching || !repo.project_id || !repo.enabled || !canWrite}
             onChange={(e) => onToggleAutoPublish(e.target.checked)}
@@ -244,6 +314,7 @@ function RepoRow({
         <button
           type="button"
           className="text-xs text-danger-700 dark:text-danger-400 hover:underline"
+          aria-label={t('gitRepositories.unlinkAria', { url: repo.url })}
           onClick={onDelete}
         >
           {t('gitRepositories.unlink')}
@@ -399,8 +470,8 @@ function NewRepoDialog({
           )}
         </label>
         {save.error && (
-          <p className="text-xs text-danger-700 dark:text-danger-400">
-            {(save.error as Error).message}
+          <p role="alert" className="text-xs text-danger-700 dark:text-danger-400">
+            {errorMessage(save.error)}
           </p>
         )}
         <div className="flex justify-end gap-2">

@@ -100,7 +100,9 @@
     "modelId": "Model ID",
     "enabled": "Enabled",
     "customParams": "Custom params",
-    "defaults": "(defaults)"
+    "defaults": "(defaults)",
+    "adminOnly": "Only workspace admins can change the model library.",
+    "toggleAria": "Include {{name}} in compare runs"
   },
   "comments": {
     "aria": "Comments",

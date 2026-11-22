@@ -100,7 +100,9 @@
     "modelId": "ID del modelo",
     "enabled": "Activado",
     "customParams": "Parámetros personalizados",
-    "defaults": "(predeterminados)"
+    "defaults": "(predeterminados)",
+    "adminOnly": "Solo los administradores del espacio de trabajo pueden cambiar la biblioteca de modelos.",
+    "toggleAria": "Incluir {{name}} en las comparaciones"
   },
   "comments": {
     "aria": "Comentarios",

@@ -27,6 +27,7 @@ from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import GitRepository, Project, get_db
 from pycaret_server.errors import ApiError
+from pycaret_server.git.service import classify_push_error, redact_credentials
 
 router = APIRouter(tags=["git"])
 
@@ -46,7 +47,8 @@ def _serialise(r: GitRepository) -> dict:
         "last_push_at": r.last_push_at.isoformat() if r.last_push_at else None,
         "last_push_status": r.last_push_status,
         "last_push_sha": r.last_push_sha,
-        "last_push_error": r.last_push_error,
+        "last_push_error": redact_credentials(r.last_push_error),
+        "last_push_error_code": classify_push_error(r.last_push_error),
         "created_at": r.created_at.isoformat() if r.created_at else None,
         "created_by": r.created_by,
     }

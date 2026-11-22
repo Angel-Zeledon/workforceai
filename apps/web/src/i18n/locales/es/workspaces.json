@@ -114,7 +114,47 @@
     "preprocessing": "Preprocesamiento:",
     "version": "v{{version}}",
     "submit": "Usar esta plantilla",
-    "submitting": "Creando…"
+    "submitting": "Creando…",
+    "readOnly": "Tu rol es de solo lectura, así que no puedes crear proyectos a partir de una plantilla.",
+    "projectDescription": "Creado a partir de la plantilla {{title}}: {{description}}",
+    "items": {
+      "churn-prediction": {
+        "title": "Predicción de abandono",
+        "description": "Predice qué empleados es probable que se vayan, un sustituto del abandono de clientes."
+      },
+      "price-regression": {
+        "title": "Regresión de precios",
+        "description": "Estima el precio de diamantes a partir de los quilates, el corte, el color y la claridad."
+      },
+      "credit-default": {
+        "title": "Riesgo de impago de crédito",
+        "description": "Predice qué clientes de tarjeta de crédito dejarán de pagar su próximo recibo."
+      },
+      "customer-segmentation": {
+        "title": "Segmentación de clientes",
+        "description": "Agrupa clientes por edad, ingresos, puntuación de gasto y ahorros."
+      }
+    },
+    "algorithmNames": {
+      "classification": {
+        "lr": "Regresión logística",
+        "rf": "Bosque aleatorio",
+        "gbc": "Gradient boosting"
+      },
+      "regression": {
+        "lr": "Regresión lineal",
+        "rf": "Bosque aleatorio",
+        "gbr": "Gradient boosting"
+      },
+      "clustering": {
+        "kmeans": "K-medias",
+        "hclust": "Clustering jerárquico"
+      }
+    },
+    "stepTypes": {
+      "one_hot_encoding": "Codificación one-hot",
+      "standard_scaler": "Escalado estándar"
+    }
   },
   "notebooks": {
     "title": "Notebooks",

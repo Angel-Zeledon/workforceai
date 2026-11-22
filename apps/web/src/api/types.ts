@@ -377,6 +377,8 @@ export interface GitRepository {
   last_push_status: string | null;
   last_push_sha: string | null;
   last_push_error: string | null;
+  /** `git_no_token` / `git_commit_failed` / `git_push_failed` / `git_publish_failed`. */
+  last_push_error_code?: string | null;
   created_at: string | null;
   created_by: string;
 }
@@ -385,6 +387,7 @@ export interface PublishResult {
   ok: boolean;
   sha?: string | null;
   error?: string | null;
+  error_code?: string | null;
 }
 
 // ─────────────────────────────────────────── Phase 7 model registry

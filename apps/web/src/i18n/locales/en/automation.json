@@ -1,7 +1,7 @@
 {
   "schedules": {
     "title": "Schedules",
-    "subtitle": "Drift monitors and retraining cron jobs, run in-process via APScheduler.",
+    "subtitle": "Tasks that run on their own at a fixed frequency: retrain an experiment, check your alert rules, predict in batches or refresh a dataset. They run in UTC.",
     "activeTitle": "Active schedules",
     "empty": "No schedules yet — create one above to start monitoring drift or retraining a model on a cadence.",
     "columns": {
@@ -12,24 +12,25 @@
       "enabled": "Enabled",
       "actions": "Actions"
     },
-    "everySeconds": "every {{seconds}}s",
+    "everySeconds": "Every {{seconds}} s",
     "cron": "cron: {{cron}}",
-    "statusOk": "ok",
-    "statusError": "error",
-    "never": "never",
+    "statusOk": "Succeeded",
+    "statusError": "Failed",
+    "never": "Never run",
     "runNow": "Run now",
-    "deleteConfirm": "Delete schedule {{id}}?",
+    "deleteConfirm": "Delete the schedule \"{{name}}\"? It will stop running. Runs it already started are not affected.",
     "kinds": {
       "retrain": "Retrain",
       "retrainHint": "Re-run an experiment on its current data source.",
-      "driftMonitor": "Drift monitor (legacy)",
+      "driftMonitor": "Drift snapshot (legacy)",
       "driftMonitorHint": "Snapshot a deployment's drift score.",
-      "driftCheck": "Alert rule check (Phase 10)",
+      "driftCheck": "Alert rule check",
       "driftCheckHint": "Evaluate every alert rule in the workspace; fired rules deliver to Slack/email/webhook.",
       "batchPredict": "Batch predict",
       "batchPredictHint": "Run a deployment over a data source; write predictions to object storage.",
       "datasetRefresh": "Refresh dataset",
-      "datasetRefreshHint": "Re-introspect a DataSource; bump its version row."
+      "datasetRefreshHint": "Re-introspect a DataSource; bump its version row.",
+      "deploymentRetrain": "Guarded retrain"
     },
     "targets": {
       "deployment": "Deployment",
@@ -40,11 +41,58 @@
     "thisWorkspace": "this workspace",
     "newTitle": "New schedule",
     "kindLabel": "Kind",
-    "intervalLabel": "Interval (s)",
+    "intervalLabel": "Frequency",
     "inputSourceLabel": "Input data source",
     "inputSourceHint": "Rows from this source are fed through the deployment's pipeline; predictions land in object storage as CSV.",
     "submit": "Create schedule",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "cronCustom": "Custom schedule (cron {{cron}}, UTC)",
+    "cronSummary": {
+      "everyMinute": "Every minute",
+      "everyMinutes": "Every {{count}} minutes",
+      "hourly": "Every hour, at minute {{minute}}",
+      "everyHours": "Every {{count}} hours, at minute {{minute}}",
+      "daily": "Every day at {{utc}} UTC ({{local}} your time)",
+      "weekly": "Every {{day}} at {{utc}} UTC ({{local}} your time)",
+      "monthly": "On day {{day}} of each month at {{utc}} UTC ({{local}} your time)"
+    },
+    "timeNote": "Dates are shown in your time zone ({{zone}}). Schedules run in UTC.",
+    "utcNote": "Runs on a fixed interval from when it is created, so the time zone does not matter. Cron schedules run in UTC; your time zone is {{zone}}.",
+    "adminOnly": "Only workspace admins can create, run or delete schedules.",
+    "statusSkipped": "Skipped",
+    "running": "Running…",
+    "runNowAria": "Run now: {{name}}",
+    "deleteAria": "Delete: {{name}}",
+    "toggleAria": "Enabled: {{name}}",
+    "targetMissing": "(deleted)",
+    "deleteTitle": "Delete this schedule?",
+    "deleting": "Deleting…",
+    "notice": {
+      "created": "Schedule created.",
+      "enabled": "Schedule turned on: {{name}}.",
+      "disabled": "Schedule turned off: {{name}}.",
+      "deleted": "Schedule deleted: {{name}}.",
+      "ran": "Ran now: {{name}}. It finished correctly.",
+      "ranFailed": "Ran now: {{name}}, but it failed. {{reason}}",
+      "runError": "Could not run {{name}}: {{error}}"
+    },
+    "errors": {
+      "schedule_experiment_missing": "The experiment this schedule retrains no longer exists. Delete the schedule or create a new one.",
+      "schedule_run_failed": "The last run failed. Hover for the technical detail.",
+      "schedule_skipped": "The last run had nothing to do (not enough data yet). Hover for the reason."
+    },
+    "every": "Every",
+    "intervalAmountAria": "How many",
+    "intervalUnitAria": "Unit",
+    "intervalInvalid": "Enter a whole number of at least 1 minute.",
+    "units": {
+      "minutes_one": "minute",
+      "minutes_other": "minutes",
+      "hours_one": "hour",
+      "hours_other": "hours",
+      "days_one": "day",
+      "days_other": "days"
+    }
   },
   "experimentTemplates": {
     "title": "Experiment templates",
@@ -59,7 +107,7 @@
       "action": "Action"
     },
     "emptyParams": "(empty)",
-    "deleteConfirm": "Delete template \"{{name}}\"?",
+    "deleteConfirm": "Delete the template \"{{name}}\"? Experiments already created from it are not affected.",
     "tasks": {
       "classification": "Classification",
       "regression": "Regression",
@@ -75,7 +123,12 @@
     "setupParamsLabel": "setup_params (JSON)",
     "jsonError": "JSON: {{error}}",
     "submit": "Save template",
-    "submitting": "Saving…"
+    "submitting": "Saving…",
+    "adminOnly": "Only workspace admins can create or delete experiment templates.",
+    "deleteAria": "Delete template {{name}}",
+    "deleteTitle": "Delete this template?",
+    "deleting": "Deleting…",
+    "jsonInvalid": "The setup parameters must be a valid JSON object, for example {\"fold\": 5}."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -95,9 +148,9 @@
     "unsigned": "unsigned",
     "unsignedTitle": "No HMAC secret",
     "httpStatus": "HTTP {{code}}",
-    "never": "never",
-    "test": "Test",
-    "deleteConfirm": "Delete {{url}}?",
+    "never": "Never sent",
+    "test": "Send test",
+    "deleteConfirm": "Delete the webhook {{url}}? It will stop receiving events.",
     "newTitle": "New webhook",
     "urlLabel": "Target URL",
     "urlPlaceholder": "https://example.com/hook",
@@ -105,7 +158,31 @@
     "secretPlaceholder": "used for HMAC signature",
     "eventTypesLabel": "Event types",
     "submit": "Create webhook",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "adminOnly": "Only workspace admins can create, test or delete webhooks.",
+    "noAnswer": "No answer",
+    "testing": "Sending…",
+    "testAria": "Send a test event to {{url}}",
+    "deleteAria": "Delete {{url}}",
+    "toggleAria": "Enabled: {{url}}",
+    "deleteTitle": "Delete this webhook?",
+    "deleting": "Deleting…",
+    "urlInvalid": "Enter a full URL that starts with http:// or https://.",
+    "secretShort": "The secret needs at least 8 characters.",
+    "notice": {
+      "created": "Webhook created: {{url}}.",
+      "enabled": "Webhook turned on: {{url}}.",
+      "disabled": "Webhook turned off: {{url}}.",
+      "deleted": "Webhook deleted: {{url}}.",
+      "testOk": "Test sent to {{url}}: it answered HTTP {{code}}.",
+      "testFailed": "Test sent to {{url}}, but it failed. {{reason}}",
+      "noAnswer": "The server gave no answer.",
+      "testError": "Could not send the test to {{url}}: {{error}}"
+    },
+    "errors": {
+      "webhook_http_error": "The receiving server answered HTTP {{status}}.",
+      "webhook_unreachable": "The receiving server could not be reached. Check the URL and that it is online."
+    }
   },
   "approvals": {
     "title": "Approvals",
@@ -197,7 +274,7 @@
     "publishFailed": "Publish failed: {{error}}",
     "emptyTitle": "No repositories linked",
     "emptyBody": "Add a GitHub / GitLab / Gitea / Bitbucket repo and assign it to a project to enable manifest sync.",
-    "unlinkConfirm": "Unlink \"{{url}}\"?",
+    "unlinkConfirm": "Unlink \"{{url}}\"? Nothing is deleted in the repository; the platform just stops publishing to it.",
     "disabled": "disabled",
     "autoPublishPill": "auto-publish",
     "lastOk": "last ok",
@@ -228,6 +305,17 @@
     "secretNone": "(public repo — no PAT)",
     "selectProjectHint": "(select a project above to enable)",
     "submit": "Link",
-    "submitting": "Saving…"
+    "submitting": "Saving…",
+    "unlinkTitle": "Unlink this repository?",
+    "unlinking": "Unlinking…",
+    "unlinkAria": "Unlink {{url}}",
+    "autoPublishAria": "Auto-publish: {{url}}",
+    "projectNamed": " · project {{name}}",
+    "errors": {
+      "git_no_token": "No access token is linked to this repository. Link a token secret to publish over https.",
+      "git_commit_failed": "Git could not create the commit. Hover for the technical detail.",
+      "git_push_failed": "Git could not push to the repository. Check the URL, the branch and that the token can write. Hover for the technical detail.",
+      "git_publish_failed": "The last publish failed. Hover for the technical detail."
+    }
   }
 }

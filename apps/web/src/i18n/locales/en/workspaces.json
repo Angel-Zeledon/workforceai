@@ -114,7 +114,47 @@
     "preprocessing": "Preprocessing:",
     "version": "v{{version}}",
     "submit": "Use this template",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "readOnly": "Your role is read-only, so you cannot create projects from a template.",
+    "projectDescription": "Created from the {{title}} template: {{description}}",
+    "items": {
+      "churn-prediction": {
+        "title": "Churn prediction",
+        "description": "Predict which employees are likely to leave, a stand-in for customer churn."
+      },
+      "price-regression": {
+        "title": "Price regression",
+        "description": "Estimate diamond prices from carat weight, cut, colour and clarity."
+      },
+      "credit-default": {
+        "title": "Credit default risk",
+        "description": "Predict which credit-card clients will default on their next payment."
+      },
+      "customer-segmentation": {
+        "title": "Customer segmentation",
+        "description": "Group customers by age, income, spending score and savings."
+      }
+    },
+    "algorithmNames": {
+      "classification": {
+        "lr": "Logistic regression",
+        "rf": "Random forest",
+        "gbc": "Gradient boosting"
+      },
+      "regression": {
+        "lr": "Linear regression",
+        "rf": "Random forest",
+        "gbr": "Gradient boosting"
+      },
+      "clustering": {
+        "kmeans": "K-means",
+        "hclust": "Hierarchical clustering"
+      }
+    },
+    "stepTypes": {
+      "one_hot_encoding": "One-hot encoding",
+      "standard_scaler": "Standard scaling"
+    }
   },
   "notebooks": {
     "title": "Notebooks",

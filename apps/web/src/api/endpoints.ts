@@ -1357,6 +1357,9 @@ export interface Schedule {
   last_run_at: string | null;
   last_status: string | null;
   last_error: string | null;
+  /** Stable code for `last_error` (`schedule_run_failed`, ...); see `automation:schedules.errors`. */
+  last_error_code?: string | null;
+  last_error_params?: Record<string, unknown>;
   last_run_run_id: string | null;
 }
 
@@ -1464,6 +1467,9 @@ export interface Webhook {
   last_fired_at: string | null;
   last_status_code: number | null;
   last_error: string | null;
+  /** `webhook_http_error` / `webhook_unreachable`; see `automation:webhooks.errors`. */
+  last_error_code?: string | null;
+  last_error_params?: Record<string, unknown>;
 }
 
 export const webhooksApi = {
@@ -1953,10 +1959,16 @@ export interface UseCaseTemplateResult extends QuickstartSampleResult {
 export const useCaseTemplatesApi = {
   list: () => api.get<UseCaseTemplate[]>('/use-case-templates').then((r) => r.data),
   /** One transactional call: project + dataset + pipeline from a template. */
-  use: (workspace_id: string, template_id: string) =>
+  use: (
+    workspace_id: string,
+    template_id: string,
+    /** Names in the interface language; the server defaults to English. */
+    names?: { project_name?: string; pipeline_name?: string; description?: string },
+  ) =>
     api
       .post<UseCaseTemplateResult>(
         `/workspaces/${workspace_id}/use-case-templates/${template_id}/use`,
+        names ?? {},
       )
       .then((r) => r.data),
 };

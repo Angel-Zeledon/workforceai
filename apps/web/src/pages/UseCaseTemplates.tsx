@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   Boxes,
   ChartScatter,
@@ -24,6 +25,7 @@ import { errorMessage } from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 
 const ICONS: Record<string, LucideIcon> = {
   'churn-prediction': UserMinus,
@@ -40,6 +42,26 @@ const TASK_KEY = {
   time_series: 'tasks.time_series',
 } as const;
 
+type T = TFunction<'workspaces'>;
+
+/** Title and one-liner in the interface language; the API's English is the fallback for new templates. */
+export function templateText(t: T, tpl: Pick<UseCaseTemplate, 'id' | 'title' | 'description'>) {
+  return {
+    title: t(`useCases.items.${tpl.id}.title` as 'useCases.title', { defaultValue: tpl.title }),
+    description: t(`useCases.items.${tpl.id}.description` as 'useCases.title', {
+      defaultValue: tpl.description,
+    }),
+  };
+}
+
+function algorithmLabel(t: T, task: string, id: string): string {
+  return t(`useCases.algorithmNames.${task}.${id}` as 'useCases.title', { defaultValue: id });
+}
+
+function stepLabel(t: T, type: string): string {
+  return t(`useCases.stepTypes.${type}` as 'useCases.title', { defaultValue: type.replace(/_/g, ' ') });
+}
+
 const ALERT =
   'rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300';
 
@@ -49,6 +71,8 @@ export function UseCaseTemplates() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // The API lets every role except viewers create projects.
+  const { canWrite } = useWorkspaceAccess(wsId);
 
   const list = useQuery({
     queryKey: ['use-case-templates'],
@@ -56,8 +80,16 @@ export function UseCaseTemplates() {
   });
 
   const use = useMutation({
-    mutationFn: (templateId: string) => useCaseTemplatesApi.use(wsId, templateId),
-    onMutate: (templateId) => setPendingId(templateId),
+    mutationFn: (tpl: UseCaseTemplate) => {
+      // Name the project in the interface language (the server defaults to English).
+      const { title, description } = templateText(t, tpl);
+      return useCaseTemplatesApi.use(wsId, tpl.id, {
+        project_name: title,
+        pipeline_name: `${title} v${tpl.version}`,
+        description: t('useCases.projectDescription', { title, description }),
+      });
+    },
+    onMutate: (tpl) => setPendingId(tpl.id),
     onSettled: () => setPendingId(null),
     onSuccess: async (res) => {
       // Only the workspace's lists (projects, data, pipelines, onboarding).
@@ -76,6 +108,10 @@ export function UseCaseTemplates() {
         title={t('useCases.title')}
         meta={t('useCases.subtitle')}
       />
+
+      {!canWrite ? (
+        <p className="text-sm text-ink-600 dark:text-ink-300">{t('useCases.readOnly')}</p>
+      ) : null}
 
       {use.isError ? (
         <div role="alert" className={ALERT}>
@@ -114,8 +150,8 @@ export function UseCaseTemplates() {
               key={tpl.id}
               template={tpl}
               busy={pendingId === tpl.id}
-              disabled={use.isPending}
-              onUse={() => use.mutate(tpl.id)}
+              disabled={use.isPending || !canWrite}
+              onUse={() => use.mutate(tpl)}
             />
           ))}
         </ul>
@@ -138,6 +174,7 @@ function TemplateCard({
   const { t } = useTranslation('workspaces');
   const Icon = ICONS[tpl.id] ?? Lightbulb;
   const taskKey = TASK_KEY[tpl.task as keyof typeof TASK_KEY];
+  const text = templateText(t, tpl);
   return (
     <li className="flex flex-col rounded-xl border border-[#ececef] bg-white p-4 dark:border-ink-800 dark:bg-ink-900">
       <div className="flex items-start gap-3">
@@ -145,13 +182,13 @@ function TemplateCard({
           <Icon className="h-5 w-5" aria-hidden />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{tpl.title}</h2>
+          <h2 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{text.title}</h2>
           <span className="mt-1 inline-block rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700 dark:bg-accent-950 dark:text-accent-300">
             {taskKey ? t(taskKey) : tpl.task}
           </span>
         </div>
       </div>
-      <p className="mt-3 text-sm text-ink-600 dark:text-ink-300">{tpl.description}</p>
+      <p className="mt-3 text-sm text-ink-600 dark:text-ink-300">{text.description}</p>
       <dl className="mt-3 space-y-1 text-xs text-ink-500 dark:text-ink-400">
         <div className="flex gap-1.5">
           <dt className="shrink-0">{t('useCases.sampleDataset')}</dt>
@@ -165,14 +202,14 @@ function TemplateCard({
         ) : null}
         <div className="flex gap-1.5">
           <dt className="shrink-0">{t('useCases.algorithms')}</dt>
-          <dd className="font-mono">{tpl.algorithms.join(', ')}</dd>
+          <dd>{tpl.algorithms.map((a) => algorithmLabel(t, tpl.task, a)).join(', ')}</dd>
         </div>
         <div className="flex gap-1.5">
           <dt className="shrink-0">{t('useCases.preprocessing')}</dt>
           <dd>
             {tpl.preprocessing.length === 0
               ? t('states.none', { ns: 'common' })
-              : tpl.preprocessing.map((s) => s.type.replace(/_/g, ' ')).join(', ')}
+              : tpl.preprocessing.map((s) => stepLabel(t, s.type)).join(', ')}
           </dd>
         </div>
       </dl>
