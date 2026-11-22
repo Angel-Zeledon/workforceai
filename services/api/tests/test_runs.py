@@ -334,5 +334,14 @@ def test_list_project_runs(client: TestClient) -> None:
     assert item["best_model_name"] == "Logistic Regression"
     assert item["primary_metric"] and item["primary_metric_value"] is not None
     assert item["experiment_name"] == "baseline"
+    # ``q`` filters across the whole project before paging.
+    r = client.get(f"/api/v1/projects/{project_id}/runs?q=LOGISTIC", headers=headers)
+    assert r.json()["total"] == 1 and r.json()["items"][0]["status"] == "succeeded"
+    r = client.get(f"/api/v1/projects/{project_id}/runs?q=baseline&limit=2", headers=headers)
+    assert r.json()["total"] == 3 and len(r.json()["items"]) == 2
+    r = client.get(f"/api/v1/projects/{project_id}/runs?q=zzz-nothing", headers=headers)
+    assert r.json()["total"] == 0 and r.json()["items"] == []
+    r = client.get(f"/api/v1/projects/{project_id}/runs?q=%25", headers=headers)
+    assert r.json()["total"] == 0
     assert client.get("/api/v1/projects/nope/runs", headers=headers).status_code == 404
     assert client.get(f"/api/v1/projects/{project_id}/runs").status_code in (401, 403)
