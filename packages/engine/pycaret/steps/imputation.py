@@ -39,6 +39,13 @@ class ImputationStep(TransformStep):
         ]
 
     @classmethod
+    def accepted_dtypes_for(cls, params: dict[str, Any]) -> frozenset[str] | None:
+        # mean / median need numbers; most_frequent / constant take strings too.
+        if params.get("strategy", "mean") in ("mean", "median"):
+            return frozenset({"numeric", "boolean"})
+        return frozenset({"numeric", "boolean", "categorical", "text"})
+
+    @classmethod
     def build(cls, params: dict[str, Any]) -> SimpleImputer:
         strategy = params.get("strategy", "mean")
         fill_value = params.get("fill_value")

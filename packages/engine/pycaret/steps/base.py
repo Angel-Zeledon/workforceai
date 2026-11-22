@@ -84,6 +84,25 @@ class TransformStep(ABC):
         return None
 
     @classmethod
+    def accepted_dtypes_for(cls, params: dict[str, Any]) -> frozenset[str] | None:
+        """Column kinds this step can actually run on with ``params`` (``None`` = any).
+
+        Looser than ``applicable_dtypes`` (what the catalogue recommends): a
+        numeric step also takes boolean columns (the compiler casts them to
+        integers first) and an encoder also takes numeric ones. A column of
+        any other kind is refused at validation time and skipped by the
+        compiler instead of reaching the estimator and crashing.
+        """
+        applicable = set(cls.applicable_dtypes)
+        if not applicable or "any" in applicable:
+            return None
+        if "numeric" in applicable:
+            applicable.add("boolean")
+        if "categorical" in applicable:
+            applicable.update({"text", "boolean", "numeric"})
+        return frozenset(applicable)
+
+    @classmethod
     def require_available(cls) -> None:
         """Raise :class:`MissingStepExtraError` if this step is unavailable."""
         if not cls.is_available():
@@ -110,12 +129,18 @@ class TransformStep(ABC):
             category=cls.category,
             description=cls.description,
             applicable_dtypes=list(cls.applicable_dtypes),
+            accepted_dtypes=_accepted_list(cls),
             param_schema=cls.param_schema(),
             changes_columns=cls.changes_columns,
             time_series_scopes=time_series_scopes(cls.id, cls.category),
             requires_extra=cls.requires_extra,
             available=cls.is_available(),
         )
+
+
+def _accepted_list(step_cls: type[TransformStep]) -> list[str]:
+    accepted = step_cls.accepted_dtypes_for({})
+    return ["any"] if accepted is None else sorted(accepted)
 
 
 class InputNamesMixin:
