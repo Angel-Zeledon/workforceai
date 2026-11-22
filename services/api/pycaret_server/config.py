@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import MutableMapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -9,6 +11,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ALIAS_PREFIX = "MLFLOW_"
 
 # The shipped dev JWT secret. Public knowledge — anyone can mint a token
 # with it, so prod must not boot on it.
@@ -110,7 +114,8 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
 
 
 class Settings(BaseSettings):
-    """Server configuration. Read from env vars with prefix ``PYCARET_`` or from
+    """Server configuration. Read from env vars with prefix ``PYCARET_`` (or the
+    equivalent ``MLFLOW_`` alias, see :func:`apply_env_aliases`) or from
     a ``.env`` file at the project root.
 
     Examples:
@@ -617,7 +622,80 @@ def warn_on_weak_secrets(settings: Settings) -> None:
         )
 
 
+# Settings read straight from the environment by modules that do not go through
+# ``Settings`` (kit generator, exports, egress guard, ...). Aliased as well.
+_EXTRA_ALIAS_NAMES = frozenset(
+    {
+        "ALLOW_PRIVATE_EGRESS",
+        "BATCH_MAX_COLUMNS",
+        "BATCH_MAX_ROWS",
+        "BIGQUERY_ADC_PROJECTS",
+        "BIGQUERY_ALLOW_ADC",
+        "EGRESS_ALLOWED_HOSTS",
+        "HTTP_CONNECTOR_METHODS",
+        "KIT_DIR",
+        "MCP_ENABLED",
+        "MONITOR_KEY",
+        "MONITOR_URL",
+        "NOTEBOOK_BACKEND",
+        "NOTEBOOK_IMAGE",
+        "PLAN_LIMITS",
+        "PROJECT_DEFAULT_ROLE",
+        "PUBLIC_URL",
+        "REQUIRE_EMAIL_VERIFICATION",
+        "RESTORE_MAX_BYTES",
+        "RESTORE_MAX_DATABASE_BYTES",
+        "RESTORE_MAX_MEMBERS",
+        "SALES_EMAIL",
+        "SAMPLE_DATASETS_DIR",
+        "SMTP_FROM_NAME",
+        "STORAGE_PUBLIC_ENDPOINT_URL",
+        "UPLOAD_MAX_DECOMPRESSED_BYTES",
+        "UPLOAD_MAX_ROWS",
+        "UPLOAD_MAX_ZIP_ENTRIES",
+        "WORKER_QUEUES",
+    }
+)
+
+
+def known_setting_names() -> frozenset[str]:
+    """Upper-case setting names (no prefix) that ``MLFLOW_<NAME>`` may alias."""
+    return frozenset(f.upper() for f in Settings.model_fields) | _EXTRA_ALIAS_NAMES
+
+
+def apply_env_aliases(environ: MutableMapping[str, str] | None = None) -> list[str]:
+    """Let every setting be given as ``MLFLOW_<NAME>`` as well as ``PYCARET_<NAME>``.
+
+    Copies ``MLFLOW_<NAME>`` onto ``PYCARET_<NAME>`` for each known setting name;
+    when both are set the ``MLFLOW_`` one wins. Unknown ``MLFLOW_*`` variables
+    are left alone (the installer keeps its own, e.g. ``MLFLOW_DOMAIN``).
+    Idempotent. Called once on import of this module, so the API, the worker and
+    the CLI all see it, and again from :func:`get_settings`. Returns the
+    aliased names (logged at debug only).
+    """
+    env = os.environ if environ is None else environ
+    known = known_setting_names()
+    applied: list[str] = []
+    for key in [k for k in env if k.startswith(_ALIAS_PREFIX)]:
+        name = key[len(_ALIAS_PREFIX) :]
+        if name in known and env[key] != "":
+            if env.get(f"PYCARET_{name}") != env[key]:
+                env[f"PYCARET_{name}"] = env[key]
+                applied.append(name)
+    if applied:
+        import logging
+
+        logging.getLogger("pycaret_server.config").debug(
+            "MLFLOW_ aliases applied for: %s", ", ".join(sorted(applied))
+        )
+    return applied
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return the process-wide Settings singleton."""
+    apply_env_aliases()
     return Settings()
+
+
+apply_env_aliases()

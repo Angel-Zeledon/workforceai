@@ -12,7 +12,7 @@ leaves your infrastructure.
 | CPU | 2 cores, x86_64 or aarch64 | 4+ cores |
 | Memory | 4 GiB | 8 GiB or more (model training is memory hungry) |
 | Disk | 20 GiB free | 100 GiB+ (datasets, models and backups grow) |
-| Software | Docker Engine 24+ with the Compose plugin 2.20+, `openssl` | |
+| Software | Docker Engine 24+ with the Compose plugin 2.24+, `openssl` | |
 | Network | Ports 80 and 443 free and reachable from your users | |
 | DNS | A host name (for example `mlflow.example.com`) pointing at the server | |
 
@@ -87,10 +87,22 @@ put a proxy of your own in front for trusted TLS.
 If another web server already uses ports 80/443 on the machine, either move
 it, or ask your contact for the "behind an existing proxy" configuration.
 
-## Email (optional)
+## Advanced settings: `config.env`
 
-Password-reset and invitation emails need an SMTP server. Edit
-`/opt/mlflow/.env`:
+Everything beyond the installer's own options (email, S3 storage, rate limits,
+network policy, public sign-up, CORS, limits...) goes in an optional file,
+`/opt/mlflow/config.env`. The installer creates it from a template that lists
+every supported setting, all commented out. Names start with `MLFLOW_`.
+The file may hold secrets and is kept readable by root only; upgrades never
+overwrite it.
+
+```
+sudo mlflowctl config edit       # edit in $EDITOR, then it is checked
+sudo mlflowctl config validate   # unknown names (with a suggestion), wrong value types
+sudo mlflowctl config apply      # validate, then recreate api and worker
+```
+
+Email (password reset, invitations) is the most common one:
 
 ```
 MLFLOW_SMTP_HOST=smtp.example.com
@@ -100,7 +112,8 @@ MLFLOW_SMTP_PASSWORD=...
 MLFLOW_SMTP_FROM=mlflow@example.com
 ```
 
-then run `mlflowctl restart`.
+Save, then `sudo mlflowctl config apply`. All settings are described in the
+configuration reference of the documentation.
 
 ## Day-to-day: `mlflowctl`
 
@@ -112,6 +125,7 @@ The installer adds `mlflowctl` (in `/opt/mlflow` and linked into
 | `mlflowctl status` | Version, container health, readiness |
 | `mlflowctl logs [service]` | Follow logs (`--no-follow` to just print). Services: `api worker web caddy postgres redis migrate` |
 | `mlflowctl restart [service]` | Restart |
+| `mlflowctl config edit\|validate\|apply` | Optional advanced settings in `config.env` |
 | `mlflowctl upgrade --version X` | Back up, pull, migrate, restart |
 | `mlflowctl backup` | Database + artifacts into one file |
 | `mlflowctl restore FILE` | Restore a backup (asks first) |

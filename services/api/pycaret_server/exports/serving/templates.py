@@ -33,8 +33,8 @@ curl -X POST http://localhost:8080/predict \
 `sample.json` is one real-shaped record; replace it with your own.
 
 The same image runs unchanged on any container platform. Optional
-monitoring: put `PYCARET_MONITOR_URL=<MONITOR_URL>` and
-`PYCARET_MONITOR_KEY=<MONITOR_KEY>` in a `monitor.env` file (never commit it)
+monitoring: put `MLFLOW_MONITOR_URL=<MONITOR_URL>` and
+`MLFLOW_MONITOR_KEY=<MONITOR_KEY>` in a `monitor.env` file (never commit it)
 and add `--env-file monitor.env` to `docker run`.
 """
 FILES["docker"] = {}

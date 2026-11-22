@@ -132,10 +132,10 @@ most 1000 per call (`MAX_BATCH_SIZE`), with exactly the columns in
 `input_schema.json`; missing or extra columns answer 422. The response is
 `{{"predictions": [...]}}` plus `probabilities` and `classes` for classifiers.
 
-Optional monitoring: set `PYCARET_MONITOR_URL` and `PYCARET_MONITOR_KEY` to
+Optional monitoring: set `MLFLOW_MONITOR_URL` and `MLFLOW_MONITOR_KEY` to
 batch prediction records to an http(s) monitoring endpoint. It is off unless
 both are set and can never slow down or fail a prediction. `PORT` changes the
-listen port (default 8080); `PYCARET_KIT_DIR` overrides where the app looks for
+listen port (default 8080); `MLFLOW_KIT_DIR` overrides where the app looks for
 `pipeline.joblib` and `input_schema.json`.
 
 ## Download the model as-is

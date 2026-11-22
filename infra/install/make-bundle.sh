@@ -77,7 +77,7 @@ main() {
   (cd "$stage" && sha256sum images.tar >images.sha256)
 
   cp "$HERE/install.sh" "$HERE/lib.sh" "$HERE/mlflowctl.sh" "$stage/"
-  cp "$HERE/templates/docker-compose.yml" "$HERE/templates/Caddyfile" "$stage/templates/"
+  cp "$HERE/templates/docker-compose.yml" "$HERE/templates/Caddyfile" "$HERE/templates/config.env.template" "$stage/templates/"
   chmod +x "$stage/install.sh" "$stage/mlflowctl.sh"
   printf '%s\n' "$BVERSION" >"$stage/VERSION"
   {

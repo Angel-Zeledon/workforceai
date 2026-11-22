@@ -21,6 +21,7 @@ Usage: mlflowctl <command> [options]
   backup [--keep N] [--include-env] [--out DIR]
                                  database + artifacts into one .tar (default keep 7)
   restore FILE [--yes]           replace the data with a backup (asks first)
+  config edit|validate|apply     optional advanced settings in config.env
   uninstall [--purge] [--yes]    stop and remove containers; --purge also deletes data
 USAGE
 }
@@ -192,6 +193,7 @@ cmd_upgrade() {
     if [ -d "$BUNDLE_DIR/templates" ]; then
       install -m 644 "$BUNDLE_DIR/templates/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
       install -m 644 "$BUNDLE_DIR/templates/Caddyfile" "$INSTALL_DIR/Caddyfile"
+      [ ! -f "$BUNDLE_DIR/templates/config.env.template" ] || install -m 644 "$BUNDLE_DIR/templates/config.env.template" "$INSTALL_DIR/config.env.template"
     fi
   fi
 
@@ -199,6 +201,8 @@ cmd_upgrade() {
   env_set "$INSTALL_DIR/.env" MLFLOW_PREVIOUS_REGISTRY "$prev_registry"
   env_set "$INSTALL_DIR/.env" MLFLOW_VERSION "$version"
   env_set "$INSTALL_DIR/.env" MLFLOW_REGISTRY "$registry"
+  # config.env is never replaced by an upgrade; make sure one exists.
+  [ ! -f "$INSTALL_DIR/config.env.template" ] || config_write_default "$INSTALL_DIR/config.env.template" "$INSTALL_DIR/config.env"
   dc config -q || die "configuration invalid after upgrade; .env still names the previous values in MLFLOW_PREVIOUS_*"
 
   if [ -z "$bundle" ]; then
@@ -225,6 +229,48 @@ cmd_upgrade() {
 upgrade_rollback_env() {
   env_set "$INSTALL_DIR/.env" MLFLOW_VERSION "$1"
   env_set "$INSTALL_DIR/.env" MLFLOW_REGISTRY "$2"
+}
+
+# ---- optional advanced config ----------------------------------------------
+
+config_files() {
+  CONFIG_FILE="$INSTALL_DIR/config.env"
+  CONFIG_TEMPLATE="$INSTALL_DIR/config.env.template"
+  [ -f "$CONFIG_TEMPLATE" ] || die "$CONFIG_TEMPLATE not found; re-run the installer package for this version"
+  config_write_default "$CONFIG_TEMPLATE" "$CONFIG_FILE"
+}
+
+cmd_config() {
+  local sub=${1:-}
+  [ $# -eq 0 ] || shift
+  case $sub in
+    edit)
+      require_stack_files
+      config_files
+      "${EDITOR:-${VISUAL:-vi}}" "$CONFIG_FILE"
+      chmod 600 "$CONFIG_FILE"
+      if config_validate "$CONFIG_FILE" "$CONFIG_TEMPLATE"; then
+        log "saved. Apply the changes with: mlflowctl config apply"
+      else
+        warn "fix the errors above, then run: mlflowctl config apply"
+      fi
+      ;;
+    validate)
+      config_files
+      config_validate "$CONFIG_FILE" "$CONFIG_TEMPLATE" || die "config.env has errors"
+      ;;
+    apply)
+      require_stack_files
+      config_files
+      config_validate "$CONFIG_FILE" "$CONFIG_TEMPLATE" || die "config.env has errors; nothing was changed"
+      dc config -q || die "the resulting configuration is invalid; nothing was changed"
+      log "recreating api and worker with the new settings"
+      dc up -d --force-recreate api worker >&2
+      wait_ready 180 || die "the application is not ready after applying; check: mlflowctl logs api"
+      log "applied"
+      ;;
+    *) die "usage: mlflowctl config edit|validate|apply";;
+  esac
 }
 
 # ---- uninstall -------------------------------------------------------------
@@ -267,6 +313,7 @@ main() {
     upgrade) cmd_upgrade "$@";;
     backup) cmd_backup "$@";;
     restore) cmd_restore "$@";;
+    config) cmd_config "$@";;
     uninstall) cmd_uninstall "$@";;
     ""|-h|--help|help) ctl_usage;;
     *) ctl_usage >&2; die "unknown command: $cmd";;
