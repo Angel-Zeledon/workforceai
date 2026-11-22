@@ -62,3 +62,15 @@ def test_alias_logged_only_at_debug(caplog) -> None:
     with caplog.at_level(logging.INFO, logger="pycaret_server.config"):
         apply_env_aliases({"MLFLOW_SMTP_HOST": "h"})
     assert not caplog.records
+
+
+def test_installer_config_template_only_lists_real_settings() -> None:
+    """Every key in the installer's config.env template is a setting the server reads."""
+    import re
+    from pathlib import Path
+
+    tpl = Path(__file__).resolve().parents[3] / "infra/install/templates/config.env.template"
+    keys = re.findall(r"^#\s*MLFLOW_([A-Z0-9_]+)=", tpl.read_text(encoding="utf-8"), re.M)
+    assert keys
+    unknown = sorted(set(keys) - known_setting_names())
+    assert not unknown, unknown

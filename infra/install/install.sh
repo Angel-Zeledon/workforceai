@@ -205,6 +205,10 @@ install_files() {
   chmod 750 "$INSTALL_DIR"
   install -m 644 "$TEMPLATE_DIR/docker-compose.yml" "$INSTALL_DIR/docker-compose.yml"
   install -m 644 "$TEMPLATE_DIR/Caddyfile" "$INSTALL_DIR/Caddyfile"
+  install -m 644 "$TEMPLATE_DIR/config.env.template" "$INSTALL_DIR/config.env.template"
+  # Optional advanced settings; created once, never overwritten (upgrades and
+  # re-runs keep the operator's edits). May hold secrets, hence 0600.
+  config_write_default "$INSTALL_DIR/config.env.template" "$INSTALL_DIR/config.env"
   install -m 644 "$SCRIPT_DIR/lib.sh" "$INSTALL_DIR/lib.sh"
   install -m 755 "$SCRIPT_DIR/mlflowctl.sh" "$INSTALL_DIR/mlflowctl"
   mkdir -p "$INSTALL_DIR/backups"

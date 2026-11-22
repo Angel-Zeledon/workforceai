@@ -12,7 +12,8 @@ MLFLOW_DEFAULT_REGISTRY="registry.mlflow.es/mlflow"
 MLFLOW_BUNDLE_NAMESPACE="mlflow"
 MLFLOW_MIN_RAM_MIB=3800    # a "4 GB" machine reports a little under 4096
 MLFLOW_MIN_DISK_GIB=20
-MLFLOW_MIN_COMPOSE="2.20.0"
+# env_file with `required: false` (optional config.env) needs 2.24.
+MLFLOW_MIN_COMPOSE="2.24.0"
 MLFLOW_DEFAULT_DIR="/opt/mlflow"
 MLFLOW_BACKUP_KEEP_DEFAULT=7
 
@@ -136,6 +137,122 @@ HDR
       if [ "$k" = SMTP_PORT ]; then env_set "$f" "MLFLOW_$k" 587; else env_set "$f" "MLFLOW_$k" ""; fi
     fi
   done
+}
+
+# ---- optional advanced config (config.env) ---------------------------------
+
+# Keys installer-managed: setting them in config.env would override what the
+# installer wired up (database, queue, secrets...) and can break the install.
+MLFLOW_MANAGED_CONFIG_KEYS=" DATABASE_URL REDIS_URL ARTIFACT_DIR JWT_SECRET SECRETS_KEY ENVIRONMENT RUNS_BACKEND TRUST_FORWARDED_FOR FORWARDED_FOR_HOPS DOMAIN ACME_EMAIL ADMIN_EMAIL PG_PASSWORD VERSION REGISTRY HTTP_PORT HTTPS_PORT "
+
+# config_write_default TEMPLATE FILE -> create config.env (0600) from the
+# template when absent; never touches an existing file.
+config_write_default() {
+  local tpl=$1 f=$2
+  [ -f "$f" ] && return 0
+  (umask 077; cp "$tpl" "$f")
+  chmod 600 "$f"
+}
+
+# config_known_keys TEMPLATE -> one supported MLFLOW_* key per line. The
+# template is the single list: any `# MLFLOW_X=` line in it is supported.
+config_known_keys() {
+  sed -n 's/^#[[:space:]]*\(MLFLOW_[A-Z0-9_]*\)=.*$/\1/p' "$1" | sort -u
+}
+
+# config_key_type KEY -> int | bool | json | url | str
+config_key_type() {
+  case $1 in
+    MLFLOW_SMTP_USE_TLS|MLFLOW_SMTP_SSL|MLFLOW_ALLOW_PUBLIC_SIGNUP|MLFLOW_REQUIRE_EMAIL_VERIFICATION|MLFLOW_ALLOW_PRIVATE_EGRESS|MLFLOW_BIGQUERY_ALLOW_ADC|MLFLOW_RATE_LIMIT_ENABLED|MLFLOW_MCP_ENABLED|MLFLOW_DEBUG) echo bool;;
+    MLFLOW_CORS_ORIGINS|MLFLOW_PLAN_LIMITS) echo json;;
+    MLFLOW_*_URL) echo url;;
+    MLFLOW_*_PORT|MLFLOW_*_TTL_*|MLFLOW_*_SECONDS|MLFLOW_*_MINUTES|MLFLOW_*_DAYS|MLFLOW_*_BYTES|MLFLOW_*_ROWS|MLFLOW_*_COLUMNS|MLFLOW_*_ENTRIES|MLFLOW_RATE_LIMIT_*|MLFLOW_MONITOR_INGEST_*|MLFLOW_IDEMPOTENCY_*) echo int;;
+    *) echo str;;
+  esac
+}
+
+# config_suggest KEY KNOWN... -> closest known key by edit distance (<= 4), or nothing.
+config_suggest() {
+  local k=$1; shift
+  printf '%s
+' "$@" | awk -v k="$k" '
+    function lev(a, b,   i, j, n, m, c, d, r) {
+      n = length(a); m = length(b)
+      for (i = 0; i <= n; i++) d[i, 0] = i
+      for (j = 0; j <= m; j++) d[0, j] = j
+      for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) {
+        c = (substr(a, i, 1) == substr(b, j, 1)) ? 0 : 1
+        r = d[i-1, j] + 1
+        if (d[i, j-1] + 1 < r) r = d[i, j-1] + 1
+        if (d[i-1, j-1] + c < r) r = d[i-1, j-1] + c
+        d[i, j] = r
+      }
+      return d[n, m]
+    }
+    { l = lev(k, $0); if (best == "" || l < bl) { best = $0; bl = l } }
+    END { if (best != "" && bl <= 4) print best }'
+}
+
+# config_validate FILE TEMPLATE -> prints findings to stderr; returns 1 on
+# errors (bad type, malformed line), 0 on success/warnings only.
+config_validate() {
+  local f=$1 tpl=$2 line key val n=0 errors=0 warnings=0 type bare sug
+  local known
+  known=$(config_known_keys "$tpl")
+  if [ ! -f "$f" ]; then warn "$f does not exist (nothing to validate)"; return 0; fi
+  if [ "$(uname -s)" = Linux ]; then
+    case $(stat -c %a "$f") in 600|400) ;; *) warn "$f is mode $(stat -c %a "$f"); it may hold secrets, run: chmod 600 $f"; warnings=$((warnings + 1));; esac
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line=${line%$''}
+    case $line in ""|"#"*|[[:space:]]*"#"*) continue;; esac
+    if [[ ! $line =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      printf '[mlflow] ERROR: %s:%s: not KEY=value
+' "$f" "$n" >&2; errors=$((errors + 1)); continue
+    fi
+    key=${line%%=*}; val=${line#*=}
+    case $key in
+      PYCARET_*) key="MLFLOW_${key#PYCARET_}";;
+    esac
+    case $key in
+      MLFLOW_*) ;;
+      *) printf '[mlflow] WARNING: %s:%s: %s does not start with MLFLOW_ and is ignored by the application
+' "$f" "$n" "$key" >&2; warnings=$((warnings + 1)); continue;;
+    esac
+    bare=${key#MLFLOW_}
+    case $MLFLOW_MANAGED_CONFIG_KEYS in
+      *" $bare "*) printf '[mlflow] WARNING: %s:%s: %s is managed by the installer (.env); setting it here can break the install
+' "$f" "$n" "$key" >&2; warnings=$((warnings + 1));;
+    esac
+    if ! printf '%s
+' "$known" | grep -qx "$key"; then
+      # shellcheck disable=SC2086
+      sug=$(config_suggest "$key" $known)
+      if [ -n "$sug" ]; then
+        printf '[mlflow] WARNING: %s:%s: unknown key %s; did you mean %s?
+' "$f" "$n" "$key" "$sug" >&2
+      else
+        printf '[mlflow] WARNING: %s:%s: unknown key %s (not in the supported list; see config.env.template)
+' "$f" "$n" "$key" >&2
+      fi
+      warnings=$((warnings + 1)); continue
+    fi
+    [ -n "$val" ] || continue
+    type=$(config_key_type "$key")
+    case $type in
+      int) [[ $val =~ ^[0-9]+$ ]] || { printf '[mlflow] ERROR: %s:%s: %s must be a whole number, got "%s"
+' "$f" "$n" "$key" "$val" >&2; errors=$((errors + 1)); };;
+      bool) case $val in true|false|1|0|yes|no|True|False) ;; *) printf '[mlflow] ERROR: %s:%s: %s must be true or false, got "%s"
+' "$f" "$n" "$key" "$val" >&2; errors=$((errors + 1));; esac;;
+      url) [[ $val =~ ^https?:// ]] || { printf '[mlflow] ERROR: %s:%s: %s must start with http:// or https://
+' "$f" "$n" "$key" >&2; errors=$((errors + 1)); };;
+      json) case $val in "["*"]"|"{"*"}") ;; *) printf '[mlflow] ERROR: %s:%s: %s must be JSON (e.g. ["https://a.example.com"])
+' "$f" "$n" "$key" >&2; errors=$((errors + 1));; esac;;
+    esac
+  done <"$f"
+  log "config check: $errors error(s), $warnings warning(s)"
+  [ "$errors" -eq 0 ]
 }
 
 # ---- compose helpers (need INSTALL_DIR) -----------------------------------

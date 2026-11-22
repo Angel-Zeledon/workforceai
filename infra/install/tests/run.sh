@@ -120,12 +120,66 @@ dies "multiline value" env_set "$E" X $'a\nb'
 env_set "$E" MLFLOW_SMTP_PASSWORD 'p=a$s#w'
 eq "special value" 'p=a$s#w' "$(env_get "$E" MLFLOW_SMTP_PASSWORD)"
 
+# ---- optional advanced config (config.env) ----
+TPL="$ROOT/templates/config.env.template"
+keys=$(config_known_keys "$TPL")
+check "template lists smtp host" bash -c 'printf "%s
+" "$1" | grep -qx MLFLOW_SMTP_HOST' _ "$keys"
+check "template lists s3 bucket" bash -c 'printf "%s
+" "$1" | grep -qx MLFLOW_STORAGE_BUCKET' _ "$keys"
+check_not "template has no PYCARET_" grep -q PYCARET_ "$TPL"
+check_not "template has no active setting" grep -qE '^[A-Z]' "$TPL"
+CF="$TMP/config.env"
+config_write_default "$TPL" "$CF"
+check "config created" test -f "$CF"
+[ "$(uname -s)" = Linux ] && eq "config mode" 600 "$(stat -c %a "$CF")"
+check "pristine template validates" config_validate "$CF" "$TPL"
+echo 'MLFLOW_SMTP_HOST=mine' >>"$CF"
+config_write_default "$TPL" "$CF"
+check "config not overwritten" grep -q '^MLFLOW_SMTP_HOST=mine' "$CF"
+check "valid values pass" bash -c '. "$1/lib.sh"; printf "MLFLOW_SMTP_PORT=2525
+MLFLOW_ALLOW_PRIVATE_EGRESS=true
+MLFLOW_CORS_ORIGINS=[\"https://a.example.com\"]
+MLFLOW_PUBLIC_BASE_URL=https://x.example.com
+" >"$2"; config_validate "$2" "$3"' _ "$ROOT" "$TMP/ok.env" "$TPL"
+printf 'MLFLOW_SMTP_PORT=abc
+' >"$TMP/bad1.env"
+check_not "int type error" config_validate "$TMP/bad1.env" "$TPL"
+printf 'MLFLOW_ALLOW_PUBLIC_SIGNUP=maybe
+' >"$TMP/bad2.env"
+check_not "bool type error" config_validate "$TMP/bad2.env" "$TPL"
+printf 'MLFLOW_PUBLIC_BASE_URL=example.com
+' >"$TMP/bad3.env"
+check_not "url type error" config_validate "$TMP/bad3.env" "$TPL"
+printf 'MLFLOW_CORS_ORIGINS=https://a
+' >"$TMP/bad4.env"
+check_not "json type error" config_validate "$TMP/bad4.env" "$TPL"
+printf 'just words
+' >"$TMP/bad5.env"
+check_not "malformed line" config_validate "$TMP/bad5.env" "$TPL"
+printf 'MLFLOW_SMTP_HOSTT=x
+' >"$TMP/unk.env"
+check "unknown key is only a warning" config_validate "$TMP/unk.env" "$TPL"
+config_validate "$TMP/unk.env" "$TPL" 2>"$TMP/unk.err"
+check "did-you-mean" grep -q 'did you mean MLFLOW_SMTP_HOST' "$TMP/unk.err"
+printf 'MLFLOW_JWT_SECRET=x
+' >"$TMP/mgd.env"
+config_validate "$TMP/mgd.env" "$TPL" 2>"$TMP/mgd.err"
+check "managed key warned" grep -q 'managed by the installer' "$TMP/mgd.err"
+printf 'PYCARET_SMTP_PORT=abc
+' >"$TMP/legacy.env"
+check_not "legacy PYCARET_ name still type-checked" config_validate "$TMP/legacy.env" "$TPL"
+
 # ---- compose validation (only when docker compose is available) ----
 if docker compose version >/dev/null 2>&1; then
   C="$TMP/c"; mkdir -p "$C"
   cp "$ROOT/templates/docker-compose.yml" "$ROOT/templates/Caddyfile" "$C/"
   cp "$E" "$C/.env"
+  # config.env is optional: the first check runs without it, the second with it
   if docker compose --project-directory "$C" -f "$C/docker-compose.yml" --env-file "$C/.env" config -q 2>"$TMP/cfg.err"; then ok; else fail "compose config: $(cat "$TMP/cfg.err")"; fi
+  cp "$TPL" "$C/config.env"
+  if docker compose --project-directory "$C" -f "$C/docker-compose.yml" --env-file "$C/.env" config -q 2>"$TMP/cfg2.err"; then ok; else fail "compose config with config.env: $(cat "$TMP/cfg2.err")"; fi
+  rm -f "$C/config.env"
   # a missing secret must be refused
   grep -v '^MLFLOW_JWT_SECRET=' "$E" >"$C/.env.nojwt"
   if docker compose --project-directory "$C" -f "$C/docker-compose.yml" --env-file "$C/.env.nojwt" config -q 2>/dev/null; then fail "compose accepted missing JWT secret"; else ok; fi
