@@ -1,0 +1,128 @@
+---
+sourceHash: "31166c7171cf"
+title: "Integraciones y automatización"
+description: "Conecta un proveedor de IA, webhooks y Git, y programa comprobaciones de deriva, reentrenamientos y trabajos por lotes."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/retraining"
+---
+
+Las integraciones conectan un espacio de trabajo con otros servicios: un proveedor de IA para el asesor, webhooks salientes para tus propios sistemas y un repositorio de Git que recibe los registros de tus ejecuciones. La automatización ejecuta trabajo recurrente por ti: comprobaciones de deriva, puntuaciones y actualizaciones de datos.
+
+Ambas cosas viven en **Ajustes**. Abre **Ajustes** en la barra lateral del espacio de trabajo y luego **Integraciones** o **Automatización**. Los administradores pueden crear y cambiar todo en estas páginas. Los demás miembros pueden leerlas.
+
+## Integraciones
+
+La sección **Integraciones** empieza con un resumen de lo que está conectado, seguido de tres áreas: **Proveedor de LLM**, **Webhooks** y **Repositorios de Git**. Cada una también se puede abrir directamente desde el resumen.
+
+## Proveedor de IA
+
+El proveedor de IA impulsa [el asesor de IA](/docs/guides/ai-advisor/). El asesor solo sugiere: apruebas cada cambio antes de que se ejecute nada.
+
+<Steps>
+
+### Elige el proveedor y el modelo
+
+En **Ajustes del proveedor de LLM**, elige el **Proveedor** y escribe el **Nombre del modelo**. Hoy hay dos proveedores disponibles: **Anthropic (Claude)** y **OpenAI (GPT)**. Los demás proveedores aparecen con la nota "próximamente" y no se pueden seleccionar.
+
+### Añade la clave de API
+
+Escribe tu **Clave de API** y selecciona **Guardar cambios**. La clave se cifra antes de guardarse y nunca vuelve a mostrarse. La página muestra entonces "Clave de API guardada" con el proveedor, el modelo y la fecha de guardado.
+
+### Prueba la conexión
+
+Selecciona **Probar conexión**. La página informa "conectado" con el tiempo que tardó, o el motivo del fallo.
+
+</Steps>
+
+Para cambiar la clave, selecciona **Rotar clave**. Para quitar el proveedor, selecciona **Borrar**: se eliminan la clave y los ajustes del proveedor, y las funciones de IA dejan de funcionar hasta que guardes una clave nueva. Sin una clave guardada, la página muestra **No hay clave de API guardada**.
+
+La **URL base** opcional (en **URL base personalizada**) apunta mlflow a un endpoint compatible, por ejemplo un proxy. Cambiarla exige volver a introducir la clave. Solo se aceptan direcciones públicas `https`, salvo que el operador del servidor haya permitido direcciones privadas.
+
+## Webhooks
+
+Un webhook envía un `POST` HTTP a tu URL cuando ocurre algo en el espacio de trabajo, para que puedas publicar en un canal de chat, abrir un ticket o iniciar un trabajo en tu propio sistema.
+
+<Steps>
+
+### Crea un webhook
+
+En **Webhooks**, rellena **Nuevo webhook**: la **URL de destino**, un **Secreto compartido** opcional (de al menos 8 caracteres) y los **Tipos de evento** que quieras, y después selecciona **Crear webhook**.
+
+### Pruébalo
+
+En la lista de **Suscripciones**, selecciona **Probar** para enviar un evento de ejemplo. La fila muestra el estado HTTP de la última entrega y cuándo se **disparó por última vez**.
+
+</Steps>
+
+Eventos disponibles:
+
+| Evento | Se envía cuando |
+|---|---|
+| `run.succeeded`, `run.failed`, `run.cancelled` | Termina una ejecución. |
+| `deployment.created`, `deployment.deleted` | Se crea o se elimina un despliegue. |
+| `deployment.rollback` | Un despliegue apunta a otra versión. |
+| `drift.alert` | Se dispara una alerta de deriva. |
+| `retrain.decision` | Un reentrenamiento con guardas termina con una decisión. |
+| `schedule.failed` | Falla un trabajo programado. |
+
+El cuerpo es JSON con el nombre del evento, un ID de entrega, la hora y un objeto `data`. Si defines un secreto, cada solicitud lleva una firma HMAC-SHA256 del cuerpo, para que tu servicio compruebe que la llamada vino de mlflow. La lista marca el webhook como **firmado** y guarda el secreto cifrado. La entrega es de mejor esfuerzo: mlflow espera unos segundos a una respuesta y no reintenta, y un fallo nunca bloquea la acción que lo provocó. Revisa la columna **Disparado por última vez** para ver el último estado. Para los encabezados exactos y un ejemplo de verificación, consulta [Webhooks](/docs/api/webhooks/).
+
+## Git
+
+Vincular un repositorio de Git permite que mlflow publique en él los registros de los experimentos, pruebas y ejecuciones de un proyecto, en archivos YAML. Solo se escriben las ubicaciones de los artefactos, nunca los archivos de los modelos.
+
+<Steps>
+
+### Vincula el repositorio
+
+En **Repositorios de Git**, selecciona **Vincular repositorio**. Elige el **Proveedor**, escribe la **URL de clonación** y la **Rama predeterminada**, y opcionalmente un **Prefijo de ruta** dentro del repositorio.
+
+### Elige un proyecto y una credencial
+
+Selecciona el **Proyecto** cuyos registros quieres publicar. Para un repositorio privado, elige un **Secreto de PAT**: un token de acceso personal que hayas guardado antes en **Conexiones y secretos**. Déjalo vacío para un repositorio público.
+
+### Publica
+
+Selecciona **Publicar** para escribir ahora los registros actuales. Activa **Publicar automáticamente al completar cada ejecución** para publicar cada vez que termina una ejecución de ese proyecto. La fila muestra cuándo se subió por última vez, con el commit, o el último error.
+
+</Steps>
+
+Un repositorio que no está vinculado a un proyecto no se puede publicar desde la página; la fila dice "necesita un vínculo a un proyecto". Selecciona **Desvincular** para quitar el vínculo.
+
+## Automatización
+
+Selecciona **Automatización** para abrir **Programaciones**. Una programación ejecuta un trabajo con un intervalo fijo. La lista **Programaciones activas** muestra el **Tipo**, el **Destino**, la **Programación**, la **Última ejecución** (con **ok** o **error**), un interruptor **Activada** y las acciones **Ejecutar ahora** y **Eliminar**.
+
+### Crea una programación
+
+En **Nueva programación**, elige el **Tipo**, selecciona su destino, define el **Intervalo (s)** en segundos (30 o más) y selecciona **Crear programación**. El intervalo puede ser tan corto como 30 segundos. La API también acepta una expresión cron, que se evalúa en UTC.
+
+Usa **Ejecutar ahora** para probar una programación sin esperar al siguiente intervalo.
+
+### Tipos de programación
+
+| Tipo | Qué hace | Destino |
+|---|---|---|
+| **Comprobación de reglas de alerta** | Evalúa todas las reglas de alerta de deriva del espacio de trabajo. Las reglas disparadas se envían a los canales que configures. | El espacio de trabajo |
+| **Predicción por lotes** | Ejecuta un despliegue sobre filas de un origen de datos que elijas como **Fuente de datos de entrada** y escribe las predicciones en el almacenamiento como un archivo CSV. | Un despliegue |
+| **Actualizar conjunto de datos** | Vuelve a leer un origen de datos y registra una versión nueva. | Un origen de datos |
+| **Reentrenar** | Vuelve a ejecutar un experimento con un plan de comparación predeterminado. | Un experimento |
+| **Monitor de deriva (heredado)** | Toma una instantánea de deriva de un despliegue. Prefiere las reglas de alerta. | Un despliegue |
+
+<Note title="El reentrenamiento con guardas se configura en el despliegue">
+Para reentrenar un modelo desplegado y promover el resultado solo si es mejor, usa el reentrenamiento con guardas en la pestaña **Monitorear** del despliegue. Consulta [Reentrenamiento](/docs/monitoring/retraining/). También se guarda como una programación, pero se configura allí, no desde este formulario.
+</Note>
+
+Una programación fallida muestra **error** en **Última ejecución** y puede enviar el evento de webhook `schedule.failed`. El trabajo programado se ejecuta dentro del servidor, así que una programación solo se dispara mientras el servidor está en marcha.
+
+Para puntuar un archivo subido en lugar de un origen de datos, usa [Predicciones por lotes](/docs/guides/deployments/batch-predictions/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="El asesor de IA" href="/docs/guides/ai-advisor/">Lo que puede hacer el asesor cuando hay un proveedor configurado.</Card>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Crea las reglas de alerta que comprueba una programación.</Card>
+<Card title="Reentrenamiento" href="/docs/monitoring/retraining/">Reentrena un modelo desplegado y promuévelo con seguridad.</Card>
+</CardGrid>
