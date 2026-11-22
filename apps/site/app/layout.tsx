@@ -18,8 +18,8 @@ import { SITE_URL } from '@/lib/site-url';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'mlflow — machine learning, built visually',
-    template: '%s · mlflow',
+    default: 'Mlflow — Machine learning, built visually',
+    template: '%s · Mlflow',
   },
   description:
     'mlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
@@ -43,14 +43,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: SITE_URL,
-    siteName: 'mlflow',
-    title: 'mlflow — machine learning, built visually',
+    siteName: 'Mlflow',
+    title: 'Mlflow — Machine learning, built visually',
     description:
       'Self-hosted visual machine learning platform. Platform license $20,000 USD; contact sales.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'mlflow',
+    title: 'Mlflow',
     description: 'Machine learning, built visually.',
   },
   icons: {
