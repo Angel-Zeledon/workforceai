@@ -1,0 +1,171 @@
+---
+sourceHash: "ca7758b88e30"
+title: "SDK de Python"
+description: "Instala mlflow-es, autentícate y controla conjuntos de datos, ejecuciones, modelos y despliegues desde Python."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+El SDK de Python te permite hacer desde el código lo que haces en la aplicación: subir datos, entrenar y comparar modelos, registrar y desplegar el mejor, pedir predicciones y leer la deriva. Es una capa tipada y delgada sobre la [API REST](/docs/api/overview/), así que todo lo que hace también es posible con HTTP simple. Agrega resultados tipados, reintentos automáticos y ayudas que esperan operaciones largas.
+
+El paquete se llama `mlflow-es` y se importa como `mlflow_es`. Necesita Python 3.11 o superior y tiene una única dependencia en tiempo de ejecución, `httpx`.
+
+## Instalación
+
+```bash
+pip install mlflow-es
+```
+
+## Autenticación
+
+Crea una clave de API en la aplicación: abre el menú de usuario, selecciona **API keys** y usa **Create key**. Copia la clave (empieza con `pck_`); solo se muestra una vez. Consulta [Claves de API y alcances](/docs/api/api-keys/) para los alcances. Da a un script el alcance más restringido que funcione: `read` para inspeccionar, `predict` para solo puntuar datos, acceso predeterminado para entrenar y desplegar.
+
+```python
+from mlflow_es import Client
+
+client = Client(api_key="pck_...")                                  # https://app.mlflow.es
+client = Client("https://mlflow.example.com", api_key="pck_...")    # self-hosted
+client = Client.from_env()                                          # reads environment variables
+```
+
+Prefiere `Client.from_env()` en scripts y en CI, para que la clave no quede en tu código.
+
+| Ajuste | Argumento | Variable de entorno | Predeterminado |
+|---|---|---|---|
+| Dirección del servidor | `base_url` | `MLFLOW_ES_URL` | `https://app.mlflow.es` |
+| Clave de API | `api_key` | `MLFLOW_ES_API_KEY` | ninguno |
+| Token de sesión | `token` | `MLFLOW_ES_TOKEN` | ninguno |
+| Prefijo de la API | `api_prefix` | `MLFLOW_ES_API_PREFIX` | `/api/v1` |
+| Encabezado que lleva la clave | `api_key_header` | `MLFLOW_ES_API_KEY_HEADER` | `X-API-Key` |
+| Tiempo de espera en segundos | `timeout` | | 30 (subidas y perfiles: 300) |
+| Reintentos | `max_retries` | | 3 |
+
+`Client.login("me@example.com", "password")` inicia sesión con correo y contraseña y usa un token de sesión de corta duración. Está pensado solo para uso interactivo; los tokens caducan en menos de una hora. Crear claves de API con `client.auth.create_api_key` también necesita una sesión, porque una clave no puede crear claves.
+
+Usa el cliente como gestor de contexto (`with Client.from_env() as client:`) para que las conexiones se cierren al final.
+
+## Entrenar un modelo
+
+Este ejemplo sube un archivo CSV, lo perfila, entrena y compara tres algoritmos con validación cruzada de 5 pliegues e imprime la tabla de posiciones.
+
+```python
+from mlflow_es import Client
+
+with Client.from_env() as client:
+    ws = client.workspaces.list()[0]
+    project = client.projects.create(ws.id, "Churn")
+
+    ds = client.datasets.upload(ws.id, "churn.csv")        # a path, a DataFrame, bytes or a URL
+    profile = client.datasets.profile(ds.id, target_column="churned")
+    print(profile.suggested_task, profile.warnings)
+
+    run = client.train(
+        project.id, ds.id, target="churned",
+        task="classification",
+        models=["lr", "rf", "lightgbm"],       # leave out to compare the default set
+        fold_strategy="stratifiedkfold", fold=5, session_id=42,
+        wait=True,                              # waits, polling with backoff
+    )
+    for trial in client.runs.leaderboard(run.id):
+        print(trial.rank, trial.model_id, trial.metrics.get("AUC"))
+```
+
+`client.train` crea un experimento y una ejecución en una sola llamada. Con `wait=True` devuelve el control cuando la ejecución termina y lanza `RunFailedError` si la ejecución falló o se canceló. Para control total, llama a `client.experiments.create(...)` y luego a `client.runs.create(...)`, y espera con `client.runs.wait(run.id, timeout=1800)`.
+
+`session_id` hace que la ejecución sea reproducible: los mismos datos, ajustes y `session_id` producen las mismas particiones. Consulta [Ejecuciones y candidatos de modelo](/docs/concepts/runs-and-model-candidates/).
+
+## Desplegar y predecir
+
+Registra el mejor modelo, despliégalo como un endpoint y puntúa filas:
+
+```python
+    best = client.runs.best_trial(run.id)
+    model = client.models.register(run.id, best.id, name="churn")   # a new version each time
+    dep = client.deployments.create(model.pipeline_id, "churn-v1")
+
+    pred = client.deployments.predict(dep.endpoint_slug, {"tenure": 3, "plan": "basic"})
+    print(pred.values)        # one value per row; pred.predictions has the full objects
+
+    rows = [{"tenure": 1, "plan": "basic"}, {"tenure": 40, "plan": "pro"}]
+    print(client.deployments.predict(dep.endpoint_slug, rows).values)
+```
+
+`deployments.create` acepta `auth_mode`: `workspace` (el predeterminado; miembros del espacio de trabajo), `api-key` o `public`. Solo los administradores del espacio de trabajo pueden crear endpoints `public`, a los que puede llamar cualquiera. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+Para puntuar un archivo completo, usa predicciones por lotes:
+
+```python
+job = client.deployments.batch_predict("churn-v1", "to_score.csv")
+job = client.deployments.wait_batch(job.id)
+client.deployments.download_batch(job.id, "scored.csv")
+```
+
+Otras llamadas útiles:
+
+```python
+client.runs.download_trial(run.id, best.id, "model.pkl")   # streams the file to disk
+report = client.drift.latest(dep.id)                       # latest drift report, or None
+metrics = client.deployments.metrics(dep.id)               # latency and volume over time
+client.request("GET", f"/deployments/{dep.id}/prediction-logs")   # any endpoint not wrapped yet
+```
+
+<Warning title="Abre solo archivos de modelo en los que confíes">
+Un modelo descargado es un archivo pickle (joblib) de Python. Abrir un pickle ejecuta código, así que carga solo archivos que provengan de un servidor en el que confíes.
+</Warning>
+
+Los recursos que pueden crecer mucho, como `workspaces`, `projects`, `datasets`, `experiments` y `runs`, también tienen `.iter(...)`, por ejemplo `client.datasets.iter(ws.id, page_size=100)`. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/). Cada resultado tipado conserva la respuesta completa del servidor en `.raw`, y `.to_dict()` la devuelve como diccionario.
+
+## Errores y reintentos
+
+Todas las excepciones derivan de `mlflow_es.MlflowEsError`.
+
+| Excepción | Cuándo |
+|---|---|
+| `AuthenticationError` | `401`: la credencial falta, no es válida, caducó o fue revocada |
+| `PermissionDeniedError` | `403`: tu rol, un alcance o una clave de solo lectura |
+| `NotFoundError`, `ConflictError`, `BadRequestError` | `404`, `409`, y `400` o `422` |
+| `PayloadTooLargeError` | `413`: un archivo es demasiado grande |
+| `RateLimitError` | `429` que sigue fallando después de los reintentos; `.retry_after` tiene la espera en segundos |
+| `ServerError` | `5xx` que sigue fallando después de los reintentos |
+| `APIConnectionError`, `APITimeoutError` | El servidor no responde |
+| `RunFailedError` | `runs.wait` vio una ejecución que `failed` o fue `cancelled`; `.run` la contiene |
+| `WaitTimeoutError` | Una ayuda de espera se rindió; `.last` contiene el último estado |
+| `ConfigurationError` | No se dieron credenciales |
+
+Los errores de la API (`APIError` y sus subclases) tienen `.status_code`, `.detail` y `.request_id`.
+
+El SDK reintenta por sí mismo, con retrasos que crecen exponencialmente, cierta variación aleatoria y respetando el encabezado `Retry-After`:
+
+- `429` y `503` se reintentan para todos los métodos.
+- `500`, `502`, `504` y los tiempos de espera de lectura se reintentan para `GET`, `PUT` y `DELETE`, y para las dos llamadas `POST` que el SDK envía con un `Idempotency-Key`: `runs.create` y `deployments.batch_predict`. La clave es un UUID por llamada y se reutiliza en cada reintento, así que el servidor devuelve el primer resultado en lugar de iniciar una segunda ejecución.
+- Las demás llamadas `POST` (registrar un modelo, desplegar, subir) no se reenvían tras un `5xx`, porque eso podría crear un duplicado.
+
+Pasa `idempotency_key=` tú mismo para que un job programado sea seguro de volver a ejecutar dentro de 24 horas.
+
+Las solicitudes hechas con una clave de API tienen un límite de 600 por minuto por defecto. `client.rate_limit` guarda los últimos valores de los encabezados `X-RateLimit-*`, por ejemplo `{"limit": 600, "remaining": 598, "reset": 41.0}`. Consulta [Errores y límites de tasa](/docs/api/errors-and-rate-limits/).
+
+## Referencia
+
+| Espacio de nombres | Qué cubre |
+|---|---|
+| `client.auth` | Quién eres (`me`), y listar y revocar claves de API |
+| `client.workspaces`, `client.projects` | Listar, obtener y crear |
+| `client.datasets` | Listar, subir (archivo, DataFrame, bytes, URL), perfilar y eliminar |
+| `client.experiments` | Crear y listar experimentos con una tarea, un target y opciones de configuración |
+| `client.runs` | Crear, esperar, cancelar, eventos, trials y tabla de posiciones, mejor trial, descargar un modelo |
+| `client.models` | Registrar un trial, listar modelos registrados, versiones y esquema de entrada |
+| `client.deployments` | Desplegar, predecir, predicción por lotes, registros y métricas |
+| `client.drift` | Reportes de deriva de un despliegue |
+| `client.train(...)` | Experimento y ejecución en una sola llamada |
+| `client.request(...)` | Cualquier endpoint REST con la misma autenticación, reintentos y errores |
+
+Para una prueba, pasa tu propio `httpx.Client` como `http_client`, por ejemplo uno que devuelva respuestas predefinidas, o uno que hable con una aplicación en el mismo proceso. Los endpoints REST detrás de cada llamada se describen en la [referencia interactiva](/docs/api/overview/#referencia-interactiva) de tu servidor.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave con el alcance más restringido.</Card>
+<Card title="Servidor MCP" href="/docs/mcp/server/">Deja que un asistente de IA haga lo mismo con tu clave.</Card>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa archivos en la aplicación o desde código.</Card>
+</CardGrid>

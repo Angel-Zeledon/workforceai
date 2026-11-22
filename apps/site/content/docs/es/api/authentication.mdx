@@ -1,0 +1,118 @@
+---
+sourceHash: "63d16b49974c"
+title: "Autenticación"
+description: "Tokens de sesión (JWT) para personas, claves de API para el código y cuál gana cuando se envían ambos."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Cada solicitud a la API de mlflow debe indicar quién la hace. Hay dos formas de hacerlo. Las personas que inician sesión en la aplicación web usan un **token de sesión**. El código, los scripts y los servicios usan una **clave de API**. Ambas llevan al mismo registro de usuario, así que los roles y permisos funcionan igual para las dos.
+
+## Dos formas de autenticarse
+
+| | Token de sesión | Clave de API |
+|---|---|---|
+| Para | La aplicación web y scripts interactivos cortos | Jobs de CI, servicios, notebooks, asistentes de IA |
+| Encabezado | `Authorization: Bearer <token>` | `X-API-Key: <clave>` |
+| Duración | Token de acceso: 60 minutos por defecto. Token de refresco: 30 días por defecto | Hasta que caduque o se revoque; tú eliges |
+| Limitada por alcances | No | Sí |
+| Límite de tasa por clave | No | Sí |
+
+El operador de tu servidor puede cambiar las duraciones predeterminadas de los tokens.
+
+Para cualquier cosa que se ejecute sin supervisión, usa una clave de API. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+## Tokens de sesión
+
+Un token de sesión se obtiene al iniciar sesión con tu correo electrónico y tu contraseña.
+
+<Endpoint method="POST" path="/api/v1/auth/login" />
+
+```bash
+curl -s -X POST https://app.mlflow.es/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "..."}'
+```
+
+La respuesta contiene tres valores que necesitas:
+
+```json
+{
+  "access_token": "eyJ...",
+  "refresh_token": "...",
+  "token_type": "bearer",
+  "expires_in": 3600
+}
+```
+
+- `access_token` es un JSON Web Token (JWT) firmado. Envíalo como `Authorization: Bearer <access_token>`. `expires_in` es su duración en segundos.
+- `refresh_token` es una cadena aleatoria. Mantenla privada. Úsala para obtener un nuevo token de acceso antes de que venza el anterior.
+
+### Refrescar y cerrar sesión
+
+<Endpoint method="POST" path="/api/v1/auth/refresh" />
+
+Envía `{"refresh_token": "..."}`. Recibes un nuevo token de acceso **y un nuevo token de refresco**. El token de refresco anterior deja de funcionar de inmediato (rotación), así que guarda siempre el nuevo.
+
+Si se presenta otra vez un token de refresco antiguo después de haber sido intercambiado, mlflow lo trata como un posible robo: revoca todas las sesiones de ese usuario y todos los tokens de acceso ya emitidos. Dos pestañas del navegador que refrescan casi al mismo tiempo se toleran y solo reciben un `401` simple.
+
+<Endpoint method="POST" path="/api/v1/auth/logout" />
+
+Envía `{"refresh_token": "..."}` para revocarlo. La respuesta es `204`. El token de acceso no puede revocarse uno por uno; caduca por sí solo. Cambiar o restablecer tu contraseña revoca todas las sesiones y todos los tokens de acceso de tu cuenta.
+
+### Límites de tasa al iniciar sesión
+
+Iniciar sesión tiene límite para proteger las cuentas. Por defecto, una dirección IP puede intentarlo 10 veces por minuto, y un correo electrónico desde una dirección IP 5 veces por minuto; los fallos repetidos provocan una espera más larga. Una solicitud limitada recibe `429` con un encabezado `Retry-After`. La respuesta es la misma exista o no la cuenta. El operador de tu servidor puede cambiar estos límites.
+
+## Claves de API
+
+Crea una clave en la aplicación, en **Account**, pestaña **API keys**, y envíala en el encabezado `X-API-Key`:
+
+```bash
+curl -s https://app.mlflow.es/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
+```
+
+Una clave actúa como el usuario que la creó, con los roles de ese usuario, y sus alcances (`read`, `write`, `predict`, `admin`) solo pueden reducir lo que puede hacer. Algunas acciones siempre requieren una sesión y rechazan las claves de API: crear claves de API, cambiar tu contraseña, exportar o eliminar tu cuenta, y el checkout de facturación. La historia completa está en [Claves de API y alcances](/docs/api/api-keys/).
+
+Un nombre de encabezado anterior, `X-PyCaret-Key`, sigue aceptándose para los scripts existentes. Usa `X-API-Key` en el código nuevo.
+
+## Precedencia
+
+Si una solicitud incluye a la vez un token bearer y una clave de API, **se usa el token bearer y la clave se ignora**. Esto responde a una situación común: una persona desarrolladora tiene una clave en una variable de entorno y además ha iniciado sesión en la aplicación. Si el token bearer no es válido o caducó, la solicitud falla con `401`; mlflow no vuelve a la clave.
+
+## Verificación de correo electrónico
+
+En los servidores que exigen verificación de correo, una cuenta nueva debe confirmar su dirección antes de poder usar la API.
+
+- El registro (`POST /auth/signup`) responde `202` y envía un enlace por correo. No se devuelven tokens; luego la persona inicia sesión con la contraseña que eligió. La respuesta es la misma para una dirección que ya está registrada, así que la respuesta no revela qué direcciones tienen cuenta.
+- Mientras la dirección no esté verificada, la cuenta puede iniciar sesión, llamar a `GET /auth/me`, usar el enlace (`POST /auth/verify-email` con el token del correo) y pedir un enlace nuevo (`POST /auth/resend-verification`). Todos los demás endpoints responden `403` con `code: "email_unverified"`.
+- **Las claves de API no saltan esta verificación.** Una clave cuyo dueño no está verificado recibe el mismo `403` en todas las rutas, incluida `GET /auth/me`. La verificación se hace en una sesión del navegador.
+
+`GET /auth/me` devuelve `email_verification_pending`, que es `true` mientras la cuenta todavía debe verificarse. Si la verificación de correo está desactivada en tu servidor, el registro devuelve `201` con tokens, y una dirección ya usada devuelve `409`. Si el registro público está desactivado, devuelve `403`.
+
+## Errores
+
+| Estado y mensaje | Significado | Qué hacer |
+|---|---|---|
+| `401` "missing Authorization or X-API-Key header" | No se enviaron credenciales | Agrega uno de los dos encabezados |
+| `401` "invalid credentials" | Correo o contraseña incorrectos al iniciar sesión | Revísalos |
+| `401` "access token expired" | El token de acceso es más antiguo que su duración | Refréscalo, o inicia sesión de nuevo |
+| `401` "invalid access token" o "wrong token type (expected access)" | El token está dañado, o enviaste un token de refresco como token de acceso | Envía el token de acceso |
+| `401` "access token revoked" | Cambiaste tu contraseña, o las sesiones fueron revocadas | Inicia sesión de nuevo |
+| `401` "invalid refresh token" | El token de refresco es desconocido, caducó, fue revocado o ya se usó | Inicia sesión de nuevo |
+| `401` "invalid API key", "API key revoked", "API key expired" | La clave no puede usarse | Crea una clave nueva |
+| `403` "user inactive" | Un administrador desactivó la cuenta | Contacta a tu administrador |
+| `403` `email_unverified` | La dirección aún no está verificada | Verifica el correo |
+| `429` | Demasiados intentos | Espera los segundos indicados en `Retry-After` |
+
+Todos los cuerpos de error se describen en [Errores y límites de tasa](/docs/api/errors-and-rate-limits/).
+
+## Relacionado
+
+<CardGrid>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea, limita y revoca claves.</Card>
+<Card title="Errores y límites de tasa" href="/docs/api/errors-and-rate-limits/">El cuerpo de error y los encabezados de límite de tasa.</Card>
+<Card title="Iniciar sesión y tu cuenta" href="/docs/getting-started/sign-in/">Cómo iniciar sesión en la aplicación web.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Lo que puede hacer un usuario y, por tanto, una clave.</Card>
+</CardGrid>

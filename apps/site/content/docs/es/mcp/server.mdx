@@ -1,0 +1,167 @@
+---
+sourceHash: "293e7af27f92"
+title: "Servidor MCP para asistentes de IA"
+description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con mlflow-es-mcp."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+El Model Context Protocol (MCP) es un estándar abierto que permite que un asistente de IA use herramientas. El servidor `mlflow-es-mcp` le da a un asistente como Claude un conjunto de herramientas para tu espacio de trabajo de mlflow. Luego puedes pedir en lenguaje natural: "Lista mis conjuntos de datos, perfila churn.csv con el target `churned`, compara modelos con validación cruzada estratificada de 5 pliegues y muéstrame la tabla de posiciones."
+
+## Qué hace
+
+El servidor encuentra y sube conjuntos de datos, entrena y compara modelos, registra y despliega el mejor, pide predicciones y lee reportes de deriva.
+
+Está construido sobre el [SDK de Python](/docs/sdk/python/). Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave de API**, así que todo lo que la plataforma aplica sigue vigente: roles del espacio de trabajo, alcances de la clave y límites del plan. El servidor no guarda credenciales propias.
+
+### Herramientas
+
+| Herramienta | Qué hace | Alcance necesario |
+|---|---|---|
+| `list_projects` | Lista los espacios de trabajo y sus proyectos | `read` |
+| `list_datasets` | Lista los conjuntos de datos de un espacio de trabajo: filas, columnas, si pueden usarse para entrenar | `read` |
+| `describe_dataset` | Perfila un conjunto de datos: tipos, valores faltantes, calidad, fuga de datos, tarea sugerida | `read` |
+| `upload_dataset` | Crea un conjunto de datos desde una URL, desde texto CSV o desde un archivo local (solo modo local) | `write` |
+| `start_training_run` | Crea un experimento e inicia una ejecución de comparación: tarea, target, algoritmos, estrategia de pliegues | `write` |
+| `get_run_status` | Muestra el estado de una ejecución y el progreso de cada trial | `read` |
+| `get_leaderboard` | Muestra los trials ordenados con sus métricas de validación cruzada, y el mejor trial | `read` |
+| `register_model` | Registra un trial (por defecto el mejor) como versión de modelo | `write` (la vista previa necesita `read`) |
+| `deploy_model` | Crea un endpoint en línea para un pipeline registrado | `write` (la vista previa necesita `read`; el modo de acceso `public` también requiere el rol de administrador del espacio de trabajo) |
+| `predict` | Puntúa hasta 1000 filas con un endpoint | `predict` o `write` |
+| `get_drift_report` | Muestra el reporte de deriva más reciente y el historial de puntuaciones de un despliegue | `read` |
+
+No hay herramientas que eliminen nada.
+
+## Instalación para Claude Code y Claude Desktop
+
+Primero crea una clave de API: abre el menú de usuario en la aplicación, selecciona **API keys** y crea una clave. Consulta [Claves de API y alcances](/docs/api/api-keys/). Elige el alcance más restringido que haga el trabajo:
+
+- una clave con solo `read` puede explorar y monitorear;
+- `read` con `predict` también puede puntuar datos;
+- solo una clave con `write` (o acceso predeterminado) puede subir, entrenar, registrar o desplegar.
+
+### Claude Code
+
+```bash
+claude mcp add mlflow-es --env MLFLOW_ES_API_KEY=pck_... -- uvx mlflow-es-mcp
+```
+
+Para un servidor propio, agrega `--env MLFLOW_ES_URL=https://mlflow.example.com`. El comando inicia el servidor en tu computadora cuando hace falta (este es el modo `stdio`). Necesita la herramienta `uv`; también puedes instalar el paquete con `pip install mlflow-es-mcp` y usar `mlflow-es-mcp` como comando.
+
+### Claude Desktop
+
+Abre **Settings**, luego **Developer**, luego **Edit config**, y agrega el servidor a `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "command": "uvx",
+      "args": ["mlflow-es-mcp"],
+      "env": {
+        "MLFLOW_ES_API_KEY": "pck_...",
+        "MLFLOW_ES_URL": "https://app.mlflow.es"
+      }
+    }
+  }
+}
+```
+
+Reinicia Claude Desktop. Las herramientas de `mlflow-es` aparecerán entonces en la lista de herramientas.
+
+### Ajustes
+
+| Variable | Lo usa | Predeterminado |
+|---|---|---|
+| `MLFLOW_ES_URL` | ambos modos | `https://app.mlflow.es` |
+| `MLFLOW_ES_API_KEY` | modo local | obligatoria |
+| `MLFLOW_ES_API_PREFIX` | ambos modos | `/api/v1` |
+| `MLFLOW_ES_API_KEY_HEADER` | ambos modos | `X-API-Key` |
+| `MLFLOW_ES_MCP_ALLOWED_HOSTS` | modo remoto | Solo direcciones locales. Lista separada por comas de nombres de host que el servidor acepta; otros hosts reciben `421`. Configúralo con tu nombre de host público cuando el servidor esté detrás de un proxy. |
+| `MLFLOW_ES_MCP_ALLOWED_ORIGINS` | modo remoto | Solo direcciones locales. Orígenes de navegador que se aceptan; otros reciben `403`. Las solicitudes sin origen (clientes que no son navegadores) se aceptan. |
+
+## Modo remoto (HTTP)
+
+En modo remoto, el servidor se ejecuta en una máquina que tú controlas, y los clientes se conectan a él por HTTPS enviando su clave con cada solicitud. Esto encaja con un equipo que no quiere instalar nada en cada computadora.
+
+<Note title="Todavía no hay un endpoint compartido alojado">
+mlflow no ofrece un endpoint MCP compartido para todos. Las direcciones de abajo usan `https://mlflow.example.com/mcp` como marcador para tu propio despliegue. Hasta que configures uno, usa el modo local de arriba, que funciona con `https://app.mlflow.es` y con cualquier servidor propio.
+</Note>
+
+**Ejecuta el servidor.** Esto lo inicia en el puerto 8765, con el endpoint `/mcp`:
+
+```bash
+MLFLOW_ES_URL=https://app.mlflow.es MLFLOW_ES_MCP_ALLOWED_HOSTS=mcp.example.com \
+  mlflow-es-mcp --transport http --host 0.0.0.0 --port 8765
+```
+
+El servidor responde `401` cuando una solicitud no tiene clave bearer. La dirección de la plataforma siempre viene del entorno del servidor, nunca de la solicitud. Un valor bearer que empieza con `pck_` se reenvía como clave de API; cualquier otro valor se reenvía como token de sesión. Coloca el servidor detrás de un proxy que proporcione HTTPS.
+
+**Opción autoalojada.** En una instalación propia, la propia API de la plataforma puede servir `/mcp`. Está desactivada por defecto, no está habilitada en `app.mlflow.es`, y necesita el paquete en la imagen de la API y los ajustes `PYCARET_MCP_ENABLED=true` y `PYCARET_MCP_ALLOWED_HOSTS=<tu host público>`. Pregúntale a quien opere tu instalación, o consulta [Configuración](/docs/self-hosting/configuration/).
+
+**Conéctate desde Claude Code:**
+
+```bash
+claude mcp add --transport http mlflow-es https://mlflow.example.com/mcp \
+  --header "Authorization: Bearer pck_..."
+```
+
+O incluye en el proyecto un archivo `.mcp.json` que lea la clave del entorno de cada persona desarrolladora, de modo que ninguna clave quede guardada en el repositorio:
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "type": "http",
+      "url": "https://mlflow.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${MLFLOW_ES_API_KEY}" }
+    }
+  }
+}
+```
+
+**Conéctate desde Claude Desktop** mediante el puente `mcp-remote`, porque los conectores remotos integrados de Claude Desktop esperan un flujo de inicio de sesión que este servidor todavía no ofrece. Guarda el valor del encabezado en una variable de entorno y el argumento sin espacios; en Windows, Claude Desktop separa los argumentos que contienen un espacio.
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://mlflow.example.com/mcp",
+               "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer pck_..." }
+    }
+  }
+}
+```
+
+## Confirmaciones y alcances
+
+Tres herramientas pueden cambiar cosas o costar dinero: `start_training_run`, `register_model` y `deploy_model`. No hacen nada a menos que se llamen con `confirm: true`. Sin él, devuelven una **vista previa** de lo que pasaría; la vista previa de despliegue también comprueba que el pipeline exista y que el nombre del endpoint esté libre. Así tienes la oportunidad de aprobar antes de que el asistente actúe.
+
+<Warning title="Confirm es una comodidad, no un control de seguridad">
+`confirm` es un argumento normal de la herramienta. Pide al asistente que te muestre primero las consecuencias, pero un asistente o un cliente puede enviar `confirm: true` en la primera llamada. Lo que un llamador puede hacer realmente lo decide la plataforma en cada llamada: los alcances de la clave (una clave solo `read` no puede entrenar, registrar ni desplegar), el rol en el espacio de trabajo (solo los administradores pueden crear endpoints `public`) y los límites del plan.
+</Warning>
+
+Buenas prácticas:
+
+- Dale al asistente la **clave con menos privilegios** que haga el trabajo; por ejemplo `read` para explorar, y crea una clave aparte si quieres que entrene.
+- Mantén activadas las solicitudes de aprobación de tu cliente para las llamadas a herramientas, sobre todo para las tres herramientas de arriba.
+- Revoca la clave cuando dejes de usarla. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+Cada herramienta también declara el alcance que necesita, y la API lo aplica. Un alcance que falta vuelve al asistente como un error que cita el mensaje `403` de la API.
+
+### Notas de seguridad
+
+- Subir un archivo local (`path`) solo funciona en modo local, donde "local" es tu propia computadora. En modo remoto se rechaza.
+- Cuando subes desde una URL, el **servidor** descarga el archivo, sin tus credenciales. Sigue como máximo tres redirecciones, acepta solo direcciones públicas de internet, ignora la configuración de proxy, rechaza archivos de más de 200 MB y corta las descargas lentas.
+- Un despliegue con modo de acceso `public` puede ser llamado por cualquiera. La vista previa lo advierte, y solo los administradores del espacio de trabajo pueden crear uno.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave restringida para un asistente.</Card>
+<Card title="SDK de Python" href="/docs/sdk/python/">Las mismas operaciones desde tu propio código.</Card>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Lo que hace la herramienta de despliegue en la aplicación.</Card>
+</CardGrid>
