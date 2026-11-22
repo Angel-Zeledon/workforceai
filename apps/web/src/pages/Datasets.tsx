@@ -13,8 +13,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Camera, RefreshCw } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import { BackButton } from '@/components/BackButton';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
@@ -64,7 +62,7 @@ export function Datasets() {
     <div className="space-y-6">
       <PageHeader
         title={dataSource.data?.name ?? t('datasets.fallbackTitle')}
-        subtitle={
+        meta={
           <>
             <Trans
               t={t}
@@ -76,17 +74,12 @@ export function Datasets() {
             <span className="pill-neutral">{dataSource.data?.kind}</span>
           </>
         }
-        actions={
-          <Button
-            variant="primary"
-            icon={RefreshCw}
-            onClick={() => refresh.mutate()}
-            disabled={refresh.isPending}
-          >
-            {refresh.isPending ? t('datasets.refreshing') : t('datasets.refresh')}
-          </Button>
-        }
-        breadcrumb={<BackButton />}
+        primary={{
+          label: refresh.isPending ? t('datasets.refreshing') : t('datasets.refresh'),
+          icon: RefreshCw,
+          onClick: () => refresh.mutate(),
+          disabled: refresh.isPending,
+        }}
       />
 
       {refresh.error && (
