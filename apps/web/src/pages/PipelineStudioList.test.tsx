@@ -103,6 +103,17 @@ describe('<PipelineStudioList>', () => {
     expect(await screen.findByText(/no pipelines yet/i)).toBeInTheDocument();
   });
 
+  it('offers the quick train wizard under the New menu', async () => {
+    listSpecsMock.mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(wrap());
+    await user.click(await screen.findByRole('button', { name: /^new$/i }));
+    expect(screen.getByRole('menuitem', { name: /quick train wizard/i })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/experiments\/new$/),
+    );
+  });
+
   it('lists existing pipeline specs with their task pill and version', async () => {
     listSpecsMock.mockResolvedValue([
       {
@@ -214,7 +225,8 @@ describe('<PipelineStudioList>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByRole('button', { name: /new pipeline/i }));
+    await user.click(await screen.findByRole('button', { name: /^new$/i }));
+    await user.click(screen.getByRole('menuitem', { name: /new pipeline/i }));
     await user.type(screen.getByLabelText(/^name$/i), 'My pipeline');
     await waitFor(() =>
       expect(screen.getByRole('option', { name: 'iris.csv' })).toBeInTheDocument(),
@@ -246,7 +258,8 @@ describe('<PipelineStudioList>', () => {
     listSpecsMock.mockResolvedValue([]);
     const user = userEvent.setup();
     render(wrap());
-    await user.click(await screen.findByRole('button', { name: /new pipeline/i }));
+    await user.click(await screen.findByRole('button', { name: /^new$/i }));
+    await user.click(screen.getByRole('menuitem', { name: /new pipeline/i }));
     const task = screen.getByLabelText(/^task$/i);
     expect(
       within(task).getByRole('option', { name: 'Time series forecasting' }),

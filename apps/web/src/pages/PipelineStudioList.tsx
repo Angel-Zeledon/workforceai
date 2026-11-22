@@ -18,11 +18,8 @@ import {
   datasetsApi,
   experimentsApi,
   pipelineSpecsApi,
-  projectsApi,
-  workspacesApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
 import {
   DeleteDialog,
   DuplicateDialog,
@@ -39,6 +36,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatDate } from '@/i18n/format';
+import { displayExperimentName } from '@/nav/routes';
 
 interface TaskOption {
   value: TaskType;
@@ -61,16 +59,6 @@ export function PipelineStudioList() {
   const nav = useNavigate();
   const qc = useQueryClient();
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
-  const project = useQuery({
-    queryKey: ['projects', wsId, projectId],
-    queryFn: () => projectsApi.get(wsId, projectId),
-    enabled: !!wsId && !!projectId,
-  });
   const specs = useQuery({
     queryKey: ['pipeline-specs', projectId],
     queryFn: () => pipelineSpecsApi.listForProject(projectId),
@@ -99,35 +87,18 @@ export function PipelineStudioList() {
     <div className="space-y-8">
       <PageHeader
         title={t('list.title')}
-        subtitle={t('list.subtitle')}
-        actions={
-          <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-            {t('list.newPipeline')}
-          </Button>
-        }
-        breadcrumb={
-          <>
-          <BackButton />
-          <nav className="text-xs text-ink-500 dark:text-ink-400">
-              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                {t('items.workspaces', { ns: 'nav' })}
-              </Link>
-              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-                {ws.data?.name ?? '…'}
-              </Link>
-              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <Link
-                to={`/workspaces/${wsId}/projects/${projectId}`}
-                className="hover:text-ink-900 dark:hover:text-ink-50"
-              >
-                {project.data?.name ?? '…'}
-              </Link>
-              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <span className="text-ink-700 dark:text-ink-300">{t('list.title')}</span>
-            </nav>
-          </>
-        }
+        meta={t('list.subtitle')}
+        primary={{
+          label: t('list.new'),
+          icon: Plus,
+          menu: [
+            { label: t('list.newPipeline'), onSelect: () => setCreateOpen(true) },
+            {
+              label: t('list.quickTrain'),
+              to: `/workspaces/${wsId}/projects/${projectId}/experiments/new`,
+            },
+          ],
+        }}
       />
 
       {specs.isLoading && <div className="card text-sm text-ink-500 dark:text-ink-400">{t('states.loading', { ns: 'common' })}</div>}
@@ -174,7 +145,7 @@ export function PipelineStudioList() {
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-ink-900 dark:text-ink-50">
-                      {spec.name}
+                      {displayExperimentName(spec.name)}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-ink-500 dark:text-ink-400">
                       {taskByExperimentId.get(spec.experiment_id) && (
