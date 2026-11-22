@@ -35,6 +35,11 @@ import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/pages/usagePlan.helpers';
 import { formatInteger } from '@/i18n/format';
 
+/** Localised plan name; an id this build does not know keeps the server's label. */
+function planName(t: TFunction<'settings'>, id: string, fallback: string): string {
+  return t(`usagePlan.plans.${id}` as 'usagePlan.plans.free', { defaultValue: fallback });
+}
+
 function formatValue(value: number, unit: UsageItem['unit']): string {
   return unit === 'bytes' ? formatBytes(value) : formatInteger(value);
 }
@@ -167,10 +172,10 @@ function PlanCard({
           ? 'border-accent-500 ring-1 ring-accent-500/30'
           : 'border-[#ececef] dark:border-ink-800'
       }`}
-      aria-label={t('usagePlan.planAria', { plan: plan.label })}
+      aria-label={t('usagePlan.planAria', { plan: planName(t, plan.id, plan.label) })}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{plan.label}</h3>
+        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-50">{planName(t, plan.id, plan.label)}</h3>
         {plan.is_current ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2 py-0.5 text-xs font-medium text-accent-700 dark:bg-accent-950 dark:text-accent-300">
             <CircleCheck className="h-3.5 w-3.5" aria-hidden />
@@ -196,7 +201,7 @@ function PlanCard({
           disabled={pending}
           onClick={() => onUpgrade(plan.id as 'pro' | 'team')}
         >
-          {t('usagePlan.upgradeTo', { plan: plan.label })}
+          {t('usagePlan.upgradeTo', { plan: planName(t, plan.id, plan.label) })}
         </Button>
       ) : null}
     </section>
@@ -275,13 +280,17 @@ export function UsagePlan() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-lg font-semibold text-ink-900 dark:text-ink-50">
-                  {selfHosted ? t('usagePlan.selfHostedPlan') : data.plan_label}
+                  {selfHosted ? t('usagePlan.selfHostedPlan') : planName(t, data.plan, data.plan_label)}
                 </p>
                 <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">
                   {selfHosted
                     ? t('usagePlan.selfHostedBody')
                     : data.plan_status
-                      ? t('usagePlan.subscriptionStatus', { status: data.plan_status })
+                      ? t('usagePlan.subscriptionStatus', {
+                            status: t(`usagePlan.status.${data.plan_status}` as 'usagePlan.status.active', {
+                              defaultValue: data.plan_status,
+                            }),
+                          })
                       : data.plan === 'free'
                         ? t('usagePlan.noSubscription')
                         : null}

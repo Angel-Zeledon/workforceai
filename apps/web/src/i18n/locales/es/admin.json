@@ -76,7 +76,13 @@
     "active": "activo",
     "deactivated": "desactivado",
     "remove": "Quitar",
-    "roleAria": "Cambiar el rol de {{member}}"
+    "roleAria": "Cambiar el rol de {{member}}",
+    "inviteHint": "Solo se puede invitar a personas que ya tienen una cuenta.",
+    "inviteSuccess": "{{email}} se añadió a este espacio de trabajo.",
+    "removeTitle": "Quitar miembro",
+    "demoteTitle": "¿Reducir tu propio rol?",
+    "demoteConfirm": "Perderás los permisos de administrador en este espacio de trabajo y no podrás recuperarlos tú mismo.",
+    "demoteAction": "Reducir mi rol"
   },
   "adminUsers": {
     "forbidden": "Se requiere acceso de superusuario.",

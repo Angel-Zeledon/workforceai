@@ -240,7 +240,22 @@
     "atLimit": "LÃ­mite alcanzado",
     "meterValue": "{{current}} de {{max}}",
     "meterValueNear": "{{current}} de {{max}}, cerca del lÃ­mite",
-    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado"
+    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado",
+    "plans": {
+      "free": "Gratis",
+      "pro": "Pro",
+      "team": "Equipo"
+    },
+    "status": {
+      "active": "activa",
+      "trialing": "en prueba",
+      "past_due": "pago vencido",
+      "unpaid": "sin pagar",
+      "canceled": "cancelada",
+      "incomplete": "incompleta",
+      "incomplete_expired": "caducada",
+      "paused": "en pausa"
+    }
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"

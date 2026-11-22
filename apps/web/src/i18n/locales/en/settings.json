@@ -240,7 +240,22 @@
     "atLimit": "At limit",
     "meterValue": "{{current}} of {{max}}",
     "meterValueNear": "{{current}} of {{max}}, near limit",
-    "meterValueAt": "{{current}} of {{max}}, at limit"
+    "meterValueAt": "{{current}} of {{max}}, at limit",
+    "plans": {
+      "free": "Free",
+      "pro": "Pro",
+      "team": "Team"
+    },
+    "status": {
+      "active": "active",
+      "trialing": "trial",
+      "past_due": "payment overdue",
+      "unpaid": "unpaid",
+      "canceled": "canceled",
+      "incomplete": "incomplete",
+      "incomplete_expired": "expired",
+      "paused": "paused"
+    }
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"
