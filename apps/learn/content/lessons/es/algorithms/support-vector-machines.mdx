@@ -1,5 +1,5 @@
 ---
-sourceHash: "ff45221bdee2"
+sourceHash: "5896340a2fd3"
 title: "Máquinas de vectores de soporte"
 description: "Encuentra la frontera con el margen más ancho posible entre las clases, y dóblala con un kernel cuando una recta no basta."
 status: complete
@@ -28,26 +28,26 @@ quiz:
   - q: "¿Qué es un vector de soporte?"
     options:
       - "Cualquier fila de entrenamiento"
-      - "Una fila de entrenamiento que está sobre el margen o dentro de él y define la frontera"
       - "El promedio de cada clase"
+      - "Una fila de entrenamiento que está sobre el margen o dentro de él y define la frontera"
       - "Una columna con alta importancia"
-    answer: 1
+    answer: 2
     explain: "Solo las filas más cercanas a la frontera (sobre el margen, o violándolo) determinan dónde está la frontera. Mover una fila lejos de la frontera no cambia nada."
   - q: "Subes mucho C en una SVM con kernel RBF. ¿Cuál es el efecto más probable?"
     options:
-      - "Un margen más ancho que tolera más errores de entrenamiento"
       - "Un margen más estrecho que intenta clasificar correctamente cada fila de entrenamiento, así que puede sobreajustarse"
+      - "Un margen más ancho que tolera más errores de entrenamiento"
       - "El modelo se vuelve lineal"
       - "El modelo ignora el objetivo"
-    answer: 1
+    answer: 0
     explain: "C es el costo de violar el margen. Un costo alto hace que el modelo luche por clasificar cada fila de entrenamiento, lo que produce una frontera más compleja que puede ajustar el ruido."
   - q: "¿Por qué las entradas deben escalarse antes de una SVM?"
     options:
-      - "Porque el kernel y el margen dependen de distancias, así que una columna con números grandes dominaría"
       - "Porque las SVM no pueden leer números negativos"
+      - "Porque el kernel y el margen dependen de distancias, así que una columna con números grandes dominaría"
       - "Porque escalar hace más grandes los datos de entrenamiento"
       - "No deben escalarse"
-    answer: 0
+    answer: 1
     explain: "El margen y el kernel RBF se construyen con distancias entre filas. Una columna medida en miles ahogaría a una columna medida en fracciones, a menos que ambas se escalen."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "f163ead7571e"
+sourceHash: "da29f252c911"
 title: "Métricas de clasificación: exactitud, precisión, exhaustividad y F1"
 description: "La exactitud es solo el comienzo. Aprende qué miden la precisión, la exhaustividad y F1, cómo calcularlas a partir de conteos y cómo elegir según el costo de cada tipo de error."
 status: complete
@@ -34,11 +34,11 @@ quiz:
     explain: "Acierta para los 99 pacientes sanos y se pierde a todos los enfermos. La exactitud es 99%, pero la exhaustividad (la proporción de enfermos encontrados) es 0. Por eso la exactitud sola engaña en clases raras."
   - q: "Un filtro de spam casi nunca debe mandar un correo real a la carpeta de spam. ¿Qué métrica debes proteger?"
     options:
-      - "La exhaustividad de la clase spam"
       - "La precisión de la clase spam"
+      - "La exhaustividad de la clase spam"
       - "La exactitud"
       - "El tiempo de entrenamiento"
-    answer: 1
+    answer: 0
     explain: "La precisión es la proporción de correos marcados que realmente son spam. Una precisión alta significa que pocos correos reales se marcan por error. La exhaustividad importaría más si el problema fuera el spam que se escapa."
   - q: "En un problema de tres clases, el F1 macro es 0.80 y el F1 ponderado es 0.92. ¿Qué sugiere la diferencia?"
     options:
@@ -96,7 +96,7 @@ Ahora puntúa la clase “no spam” de la misma forma. Su precisión es 155 / 1
 
 ## Cómo lo hace mlflow
 
-Para las ejecuciones de clasificación, el ranking muestra **Accuracy**, **AUC**, **Recall**, **Prec.**, **F1**, **Kappa** y **MCC**. Con dos clases, Recall, Prec. y F1 miden la clase positiva (la segunda clase en orden alfabético). Con más de dos clases son promedios **ponderados**, y AUC se calcula una clase contra el resto y luego se pondera. En todas, un valor más alto es mejor. Haz clic en el encabezado de una columna para ordenar por ella. Consulta la [referencia de métricas](/docs/modeling/metrics/) para las definiciones.
+Para las ejecuciones de clasificación, el ranking muestra **Accuracy**, **AUC**, **Recall**, **Prec.**, **F1**, **Kappa** y **MCC**. Con dos clases, Recall, Prec. y F1 miden la clase positiva (la segunda clase en orden alfabético). Con más de dos clases son promedios **ponderados**, y AUC se calcula una clase contra el resto y luego se pondera. En todas, un valor más alto es mejor. Haz clic en el encabezado de una columna para ordenar por ella. Consulta la [referencia de métricas](https://mlflow.es/es/docs/modeling/metrics/) para las definiciones.
 
 Kappa y MCC son resúmenes de un solo número que corrigen el acuerdo por azar y siguen siendo informativos cuando las clases están desbalanceadas.
 

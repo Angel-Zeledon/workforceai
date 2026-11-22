@@ -1,5 +1,5 @@
 ---
-sourceHash: "0de8dedfc870"
+sourceHash: "427511a24308"
 title: "Equidad"
 description: "Cómo un modelo puede tratar de forma distinta a grupos de personas, cómo medir las brechas y qué mitigaciones existen."
 status: complete
@@ -26,26 +26,26 @@ quiz:
   - q: "Un modelo de préstamos aprueba al 47.5% de los solicitantes del grupo A y al 28% del grupo B. ¿Qué medida compara esto?"
     options:
       - "Tasa de verdaderos positivos"
-      - "Tasa de selección (la proporción que recibe el resultado positivo)"
       - "Calibración"
+      - "Tasa de selección (la proporción que recibe el resultado positivo)"
       - "Exactitud"
-    answer: 1
+    answer: 2
     explain: "La tasa de selección es la fracción de cada grupo que el modelo etiqueta como positiva. Compararla entre grupos se llama paridad demográfica."
   - q: "¿Por qué un modelo puede ser 'justo' según una métrica e 'injusto' según otra?"
     options:
       - "Las métricas son aleatorias"
-      - "Las definiciones responden preguntas distintas y, cuando las tasas base de los grupos difieren, normalmente no pueden cumplirse todas a la vez"
       - "Solo cuenta la exactitud"
       - "Las métricas de equidad no se pueden calcular"
-    answer: 1
+      - "Las definiciones responden preguntas distintas y, cuando las tasas base de los grupos difieren, normalmente no pueden cumplirse todas a la vez"
+    answer: 3
     explain: "Tasas de selección iguales, tasas de error iguales y precisión igual son metas distintas. Si los grupos difieren en qué tan a menudo ocurre realmente el resultado, en general no puedes cumplirlas todas juntas."
   - q: "Quitar la columna 'género' de los datos de entrenamiento basta para que un modelo sea justo."
     options:
-      - "Verdadero, el modelo no puede conocer el género"
       - "Falso, otras columnas pueden actuar como variables sustitutas, y el sesgo de las etiquetas permanece"
+      - "Verdadero, el modelo no puede conocer el género"
       - "Verdadero, si también quitas el objetivo"
       - "Falso, pero solo para regresión"
-    answer: 1
+    answer: 0
     explain: "El código postal, el cargo o el historial de compras pueden correlacionarse con el atributo eliminado. Además necesitas medir los resultados por grupo, lo que requiere conocer el grupo."
 ---
 

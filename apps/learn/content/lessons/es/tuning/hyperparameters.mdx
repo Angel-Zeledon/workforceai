@@ -1,5 +1,5 @@
 ---
-sourceHash: "70439acf1aae"
+sourceHash: "00c681f9e012"
 title: "Parámetros e hiperparámetros"
 description: "Distingue lo que aprende un modelo de lo que tú eliges, ve cómo un hiperparámetro cambia los números aprendidos y entiende por qué la configuración predeterminada es una buena primera línea base."
 status: complete
@@ -41,11 +41,11 @@ quiz:
     explain: "Los valores predeterminados se eligen para funcionar razonablemente bien en muchos conjuntos de datos. Rara vez son óptimos, pero te dan un número que superar, y suelen estar cerca de lo mejor que se puede lograr."
   - q: "Subes la fuerza de regularización y el error de entrenamiento sube. ¿Cuál es la explicación más probable?"
     options:
-      - "El modelo ahora está más restringido, lo que normalmente sube el error de entrenamiento pero puede reducir el sobreajuste"
       - "Los datos cambiaron"
       - "La regularización solo afecta la velocidad"
       - "El modelo se rompió"
-    answer: 0
+      - "El modelo ahora está más restringido, lo que normalmente sube el error de entrenamiento pero puede reducir el sobreajuste"
+    answer: 3
     explain: "La regularización limita qué tan de cerca puede seguir el modelo a las filas de entrenamiento. El error de entrenamiento normalmente sube; lo que importa es si el error de validación mejora."
 ---
 
@@ -87,7 +87,7 @@ Ningún valor de <M tex="\lambda" /> es “correcto” por sí mismo. Con tres p
 
 En Pipeline Studio, cada algoritmo del bloque **Selección de modelos** es una tarjeta con dos modos. **Automático** usa los valores predeterminados del algoritmo (“Usa los valores predeterminados del algoritmo”). **Manual** te permite fijar los parámetros tú mismo, y **Parámetros avanzados** lista los menos comunes. **Restablecer valores predeterminados** vuelve al punto de partida.
 
-Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mlflow que busque mejores valores. Consulta [Hiperparámetros](/docs/modeling/hyperparameters/) en la documentación.
+Cada hiperparámetro tiene un tooltip de ayuda con tres partes: qué hace, su rango válido y qué pasa al subirlo o bajarlo. Por ejemplo, para un modelo con boosting, el tooltip de la tasa de aprendizaje indica que una tasa más baja suele dar mejores resultados pero necesita más árboles y más tiempo. Los parámetros que fijas manualmente se mantienen fijos cuando le pides a mlflow que busque mejores valores. Consulta [Hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/) en la documentación.
 
 ## Errores comunes
 

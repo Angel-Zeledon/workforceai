@@ -110,7 +110,7 @@ Now imagine the same data with Feature 2 measured in thousandths (all values tim
 
 ## How mlflow does it
 
-The catalog has a **PCA** step in the **Dimensionality** group. It works on numeric columns and has one parameter, **n_components** (default 2), the number of components to keep. The step does not scale the columns for you, so add a scaling step before it. After the step the original columns are replaced by the component columns, which no longer carry the original names. See the [preprocessing reference](/docs/modeling/preprocessing/).
+The catalog has a **PCA** step in the **Dimensionality** group. It works on numeric columns and has one parameter, **n_components** (default 2), the number of components to keep. The step does not scale the columns for you, so add a scaling step before it. After the step the original columns are replaced by the component columns, which no longer carry the original names. See the [preprocessing reference](https://mlflow.es/docs/modeling/preprocessing/).
 
 Choose how many components with cross-validation: train with a few values of n_components and compare the scores, rather than relying only on a threshold such as "95% of the variance".
 

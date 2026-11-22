@@ -1,5 +1,5 @@
 ---
-sourceHash: "47a4ea88864f"
+sourceHash: "67ed505a6772"
 title: "Regresión"
 description: "Predecir un número: la configuración, la pérdida y cómo leer los errores."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "¿Cuál de estos es un problema de regresión?"
     options:
       - "Decidir si un correo es spam"
-      - "Predecir el precio de venta de una casa"
       - "Agrupar clientes en segmentos parecidos sin etiquetas"
+      - "Predecir el precio de venta de una casa"
       - "Elegir cuál de tres planes comprará un cliente"
-    answer: 1
+    answer: 2
     explain: "La regresión predice un número en una escala continua, como un precio. Spam y la elección de plan son categorías (clasificación), y agrupar sin etiquetas es agrupamiento (clustering)."
   - q: "Un modelo predice 4.0 para un diamante cuyo precio real es 4.4 (en miles). ¿Cuál es el residual?"
     options:
-      - "-0.4"
       - "0.4"
+      - "-0.4"
       - "4.4"
       - "1.1"
-    answer: 1
+    answer: 0
     explain: "Residual = real menos predicho = 4.4 - 4.0 = 0.4. Un residual positivo significa que el modelo predijo demasiado bajo."
   - q: "¿Por qué RMSE y MAE suelen diferir para el mismo modelo?"
     options:

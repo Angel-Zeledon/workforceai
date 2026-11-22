@@ -1,327 +1,392 @@
 {
   "": {
     "title": {
-      "en": "mlflow documentation"
+      "en": "mlflow documentation",
+      "es": "Documentación de mlflow"
     }
   },
   "api/api-keys": {
     "title": {
-      "en": "API keys and scopes"
+      "en": "API keys and scopes",
+      "es": "Claves de API y alcances"
     }
   },
   "api/authentication": {
     "title": {
-      "en": "Authentication"
+      "en": "Authentication",
+      "es": "Autenticación"
     }
   },
   "api/errors-and-rate-limits": {
     "title": {
-      "en": "Errors and rate limits"
+      "en": "Errors and rate limits",
+      "es": "Errores y límites de tasa"
     }
   },
   "api/overview": {
     "title": {
-      "en": "REST API overview"
+      "en": "REST API overview",
+      "es": "Resumen de la API REST"
     }
   },
   "api/pagination-and-idempotency": {
     "title": {
-      "en": "Pagination and idempotency"
+      "en": "Pagination and idempotency",
+      "es": "Paginación e idempotencia"
     }
   },
   "api/webhooks": {
     "title": {
-      "en": "Webhooks"
+      "en": "Webhooks",
+      "es": "Webhooks"
     }
   },
   "concepts/data": {
     "title": {
-      "en": "Data: datasets and sources"
+      "en": "Data: datasets and sources",
+      "es": "Datos: conjuntos y fuentes"
     }
   },
   "concepts/deployments-and-monitoring": {
     "title": {
-      "en": "Deployments and monitoring"
+      "en": "Deployments and monitoring",
+      "es": "Despliegues y monitorización"
     }
   },
   "concepts/models-and-registry": {
     "title": {
-      "en": "Models and the registry"
+      "en": "Models and the registry",
+      "es": "Modelos y el registro"
     }
   },
   "concepts/pipelines": {
     "title": {
-      "en": "Pipelines"
+      "en": "Pipelines",
+      "es": "Pipelines"
     }
   },
   "concepts/roles-and-permissions": {
     "title": {
-      "en": "Roles and permissions"
+      "en": "Roles and permissions",
+      "es": "Roles y permisos"
     }
   },
   "concepts/runs-and-model-candidates": {
     "title": {
-      "en": "Runs and model candidates"
+      "en": "Runs and model candidates",
+      "es": "Ejecuciones y candidatos a modelo"
     }
   },
   "concepts/workspaces-and-projects": {
     "title": {
-      "en": "Workspaces and projects"
+      "en": "Workspaces and projects",
+      "es": "Espacios de trabajo y proyectos"
     }
   },
   "deploy/aws": {
     "title": {
-      "en": "Deploy to AWS"
+      "en": "Deploy to AWS",
+      "es": "Desplegar en AWS"
     }
   },
   "deploy/azure": {
     "title": {
-      "en": "Deploy to Azure"
+      "en": "Deploy to Azure",
+      "es": "Desplegar en Azure"
     }
   },
   "deploy/docker": {
     "title": {
-      "en": "Deploy with Docker"
+      "en": "Deploy with Docker",
+      "es": "Desplegar con Docker"
     }
   },
   "deploy/download-model": {
     "title": {
-      "en": "Download the model"
+      "en": "Download the model",
+      "es": "Descargar el modelo"
     }
   },
   "deploy/gcp": {
     "title": {
-      "en": "Deploy to Google Cloud"
+      "en": "Deploy to Google Cloud",
+      "es": "Desplegar en Google Cloud"
     }
   },
   "deploy/kubernetes": {
     "title": {
-      "en": "Deploy to Kubernetes"
+      "en": "Deploy to Kubernetes",
+      "es": "Desplegar en Kubernetes"
     }
   },
   "deploy/overview": {
     "title": {
-      "en": "Choose where to deploy"
+      "en": "Choose where to deploy",
+      "es": "Elige dónde desplegar"
     }
   },
   "getting-started/quickstart": {
     "title": {
-      "en": "Quickstart: your first model"
+      "en": "Quickstart: your first model",
+      "es": "Inicio rápido: tu primer modelo"
     }
   },
   "getting-started/sign-in": {
     "title": {
-      "en": "Sign in and your account"
+      "en": "Sign in and your account",
+      "es": "Inicia sesión y tu cuenta"
     }
   },
   "getting-started/tour": {
     "title": {
-      "en": "Tour of the app"
+      "en": "Tour of the app",
+      "es": "Recorrido por la app"
     }
   },
   "getting-started/what-is-mlflow": {
     "title": {
-      "en": "What is mlflow"
+      "en": "What is mlflow",
+      "es": "Qué es mlflow"
     }
   },
   "guides/account": {
     "title": {
-      "en": "Your account"
+      "en": "Your account",
+      "es": "Tu cuenta"
     }
   },
   "guides/ai-advisor": {
     "title": {
-      "en": "The AI advisor"
+      "en": "The AI advisor",
+      "es": "El asesor de IA"
     }
   },
   "guides/data/add-data": {
     "title": {
-      "en": "Add data"
+      "en": "Add data",
+      "es": "Agregar datos"
     }
   },
   "guides/data/connections": {
     "title": {
-      "en": "Connect a database"
+      "en": "Connect a database",
+      "es": "Conectar una base de datos"
     }
   },
   "guides/data/explore": {
     "title": {
-      "en": "Explore a dataset"
+      "en": "Explore a dataset",
+      "es": "Explorar un conjunto de datos"
     }
   },
   "guides/deployments/batch-predictions": {
     "title": {
-      "en": "Batch predictions"
+      "en": "Batch predictions",
+      "es": "Predicciones por lotes"
     }
   },
   "guides/deployments/deploy-and-test": {
     "title": {
-      "en": "Deploy and test a model"
+      "en": "Deploy and test a model",
+      "es": "Desplegar y probar un modelo"
     }
   },
   "guides/models/registry": {
     "title": {
-      "en": "Register and manage models"
+      "en": "Register and manage models",
+      "es": "Registrar y administrar modelos"
     }
   },
   "guides/notebooks-and-analyses": {
     "title": {
-      "en": "Notebooks and analyses"
+      "en": "Notebooks and analyses",
+      "es": "Cuadernos y análisis"
     }
   },
   "guides/pipelines/pipeline-studio": {
     "title": {
-      "en": "Build a pipeline in Pipeline Studio"
+      "en": "Build a pipeline in Pipeline Studio",
+      "es": "Crear un pipeline en Pipeline Studio"
     }
   },
   "guides/pipelines/templates-and-wizard": {
     "title": {
-      "en": "Use cases, templates and the quick wizard"
+      "en": "Use cases, templates and the quick wizard",
+      "es": "Casos de uso, plantillas y el asistente rápido"
     }
   },
   "guides/runs/improve-a-model": {
     "title": {
-      "en": "Improve a model"
+      "en": "Improve a model",
+      "es": "Mejorar un modelo"
     }
   },
   "guides/runs/read-a-run": {
     "title": {
-      "en": "Read a run"
+      "en": "Read a run",
+      "es": "Leer una ejecución"
     }
   },
   "guides/settings/integrations-and-automation": {
     "title": {
-      "en": "Integrations and automation"
+      "en": "Integrations and automation",
+      "es": "Integraciones y automatización"
     }
   },
   "guides/settings/workspace-settings": {
     "title": {
-      "en": "Workspace settings"
+      "en": "Workspace settings",
+      "es": "Ajustes del espacio de trabajo"
     }
   },
   "mcp/server": {
     "title": {
-      "en": "MCP server for AI assistants"
+      "en": "MCP server for AI assistants",
+      "es": "Servidor MCP para asistentes de IA"
     }
   },
   "modeling/algorithms": {
     "title": {
-      "en": "Algorithms catalog"
+      "en": "Algorithms catalog",
+      "es": "Catálogo de algoritmos"
     }
   },
   "modeling/cross-validation": {
     "title": {
-      "en": "Cross-validation and group folds"
+      "en": "Cross-validation and group folds",
+      "es": "Validación cruzada y folds por grupos"
     }
   },
   "modeling/hyperparameters": {
     "title": {
-      "en": "Hyperparameters and tuning"
+      "en": "Hyperparameters and tuning",
+      "es": "Hiperparámetros y ajuste"
     }
   },
   "modeling/metrics": {
     "title": {
-      "en": "Metrics reference"
+      "en": "Metrics reference",
+      "es": "Referencia de métricas"
     }
   },
   "modeling/preprocessing": {
     "title": {
-      "en": "Preprocessing steps"
+      "en": "Preprocessing steps",
+      "es": "Pasos de preprocesamiento"
     }
   },
   "monitoring/drift-and-alerts": {
     "title": {
-      "en": "Drift and alerts"
+      "en": "Drift and alerts",
+      "es": "Deriva y alertas"
     }
   },
   "monitoring/external-models": {
     "title": {
-      "en": "Monitor models deployed elsewhere"
+      "en": "Monitor models deployed elsewhere",
+      "es": "Monitorear modelos desplegados en otro lugar"
     }
   },
   "monitoring/retraining": {
     "title": {
-      "en": "Retraining"
+      "en": "Retraining",
+      "es": "Reentrenamiento"
     }
   },
   "resources/changelog": {
     "title": {
-      "en": "Changelog"
+      "en": "Changelog",
+      "es": "Registro de cambios"
     }
   },
   "resources/faq": {
     "title": {
-      "en": "FAQ"
+      "en": "FAQ",
+      "es": "Preguntas frecuentes"
     }
   },
   "resources/glossary": {
     "title": {
-      "en": "Glossary"
+      "en": "Glossary",
+      "es": "Glosario"
     }
   },
   "sdk/python": {
     "title": {
-      "en": "Python SDK"
+      "en": "Python SDK",
+      "es": "SDK de Python"
     }
   },
   "security/overview": {
     "title": {
-      "en": "Security overview"
+      "en": "Security overview",
+      "es": "Resumen de seguridad"
     }
   },
   "self-hosting/backups-and-upgrades": {
     "title": {
-      "en": "Backups and upgrades"
+      "en": "Backups and upgrades",
+      "es": "Copias de seguridad y actualizaciones"
     }
   },
   "self-hosting/configuration": {
     "title": {
-      "en": "Configuration reference"
+      "en": "Configuration reference",
+      "es": "Referencia de configuración"
     }
   },
   "self-hosting/domains-and-tls": {
     "title": {
-      "en": "Domains, TLS and reverse proxies"
+      "en": "Domains, TLS and reverse proxies",
+      "es": "Dominios, TLS y proxies inversos"
     }
   },
   "self-hosting/install": {
     "title": {
-      "en": "Install with Docker Compose"
+      "en": "Install with Docker Compose",
+      "es": "Instalar con Docker Compose"
     }
   },
   "self-hosting/kubernetes": {
     "title": {
-      "en": "Install on Kubernetes"
+      "en": "Install on Kubernetes",
+      "es": "Instalar en Kubernetes"
     }
   },
   "self-hosting/platform-admin": {
     "title": {
-      "en": "Platform administration"
+      "en": "Platform administration",
+      "es": "Administración de la plataforma"
     }
   },
   "tasks/anomaly-detection": {
     "title": {
-      "en": "Anomaly detection"
+      "en": "Anomaly detection",
+      "es": "Detección de anomalías"
     }
   },
   "tasks/classification": {
     "title": {
-      "en": "Classification"
+      "en": "Classification",
+      "es": "Clasificación"
     }
   },
   "tasks/clustering": {
     "title": {
-      "en": "Clustering"
+      "en": "Clustering",
+      "es": "Clustering"
     }
   },
   "tasks/regression": {
     "title": {
-      "en": "Regression"
+      "en": "Regression",
+      "es": "Regresión"
     }
   },
   "tasks/time-series": {
     "title": {
-      "en": "Time series forecasting"
+      "en": "Time series forecasting",
+      "es": "Pronóstico de series temporales"
     }
   }
 }

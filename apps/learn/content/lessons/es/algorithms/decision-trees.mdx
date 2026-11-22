@@ -1,5 +1,5 @@
 ---
-sourceHash: "9a7e82659d3a"
+sourceHash: "38341a51c6d3"
 title: "Árboles de decisión"
 description: "Divide los datos con preguntas de sí o no hasta que las hojas sean puras, y aprende a detenerte antes de que el árbol memorice el ruido."
 status: complete
@@ -27,27 +27,27 @@ tryIt:
 quiz:
   - q: "¿Cómo elige un árbol de decisión la pregunta que hace en un nodo?"
     options:
-      - "Elige una columna y un valor al azar"
       - "Prueba divisiones y se queda con la que deja los grupos más puros"
+      - "Elige una columna y un valor al azar"
       - "Siempre divide según la primera columna"
       - "Hace la pregunta que escribió un experto humano"
-    answer: 1
+    answer: 0
     explain: "En cada nodo el árbol evalúa divisiones candidatas y se queda con la que más reduce la impureza, medida con la impureza de Gini o con la entropía."
   - q: "Un árbol obtiene 100% en sus filas de entrenamiento y 70% con validación cruzada. ¿Qué cambio es más probable que ayude?"
     options:
       - "Quitar max_depth para que pueda crecer más"
-      - "Bajar max_depth o subir min_samples_leaf"
       - "Entrenar con menos filas"
       - "Cambiar el criterio de gini a entropía y esperar un gran cambio"
-    answer: 1
+      - "Bajar max_depth o subir min_samples_leaf"
+    answer: 3
     explain: "La brecha muestra sobreajuste. Limitar la profundidad o exigir más filas por hoja hace el árbol más simple y menos sensible al ruido. La elección del criterio suele cambiar poco."
   - q: "¿Qué afirmación sobre los árboles de decisión es verdadera?"
     options:
       - "Necesitan que todas las variables estén escaladas"
       - "No pueden capturar interacciones entre variables"
-      - "No necesitan escalado de variables y pueden capturar interacciones"
       - "Siempre generalizan mejor que los modelos lineales"
-    answer: 2
+      - "No necesitan escalado de variables y pueden capturar interacciones"
+    answer: 3
     explain: "Una división compara una columna con un umbral, así que la escala de la columna no importa. Las preguntas hechas una tras otra pueden combinar columnas, y eso captura las interacciones."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "99250b9269ba"
+sourceHash: "8db3c00f5536"
 title: "Tendencia, estacionalidad y ruido"
 description: "Descompón una serie en las partes que un modelo de pronóstico debe capturar, y lee los gráficos de autocorrelación para verlas."
 status: complete
@@ -26,26 +26,26 @@ quiz:
   - q: "Las ventas de helados mensuales suben un poco cada año, y los picos de verano crecen a medida que sube el nivel. ¿Qué descomposición se ajusta mejor?"
     options:
       - "Aditiva, porque hay tendencia"
-      - "Multiplicativa, porque la oscilación estacional crece con el nivel"
       - "Ninguna, porque la serie tiene ruido"
       - "Aditiva, porque los datos son mensuales"
-    answer: 1
+      - "Multiplicativa, porque la oscilación estacional crece con el nivel"
+    answer: 3
     explain: "Cuando el tamaño de la oscilación estacional crece con el nivel, las partes se multiplican. La descomposición aditiva supone una oscilación de tamaño constante."
   - q: "El ACF de una serie mensual tiene un pico claro en el rezago 12 y en el rezago 24. ¿Qué sugiere esto?"
     options:
-      - "La serie tiene estacionalidad anual"
       - "La serie no tiene tendencia"
       - "La serie tiene fechas faltantes"
+      - "La serie tiene estacionalidad anual"
       - "Los residuos son normales"
-    answer: 0
+    answer: 2
     explain: "Una serie se parece a sí misma una temporada antes. Un pico en el rezago estacional (12 para datos mensuales con un patrón anual) y en sus múltiplos es la señal típica de estacionalidad."
   - q: "Después de quitar la tendencia y la estacionalidad, el residuo todavía muestra una onda lenta. ¿Qué significa?"
     options:
-      - "El residuo es ruido puro, que es lo que se busca"
       - "Queda estructura que un modelo todavía podría aprender"
+      - "El residuo es ruido puro, que es lo que se busca"
       - "La serie es demasiado corta para descomponerla"
       - "La descomposición falló"
-    answer: 1
+    answer: 0
     explain: "Una buena descomposición deja un residuo que parece ruido aleatorio alrededor de cero. Un patrón visible significa que queda algo sistemático, como un ciclo o el efecto de un evento, sin explicar."
 ---
 

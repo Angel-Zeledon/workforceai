@@ -1,5 +1,5 @@
 ---
-sourceHash: "ae9b2ff97d7f"
+sourceHash: "65422613606d"
 title: "Plantear un problema para el aprendizaje automático"
 description: "Convierte una pregunta de negocio en un objetivo de predicción, una unidad de análisis y una métrica de éxito."
 status: complete
@@ -26,26 +26,26 @@ quiz:
   - q: "Un minorista pregunta: «¿Qué clientes dejarán de comprarnos en los próximos 90 días?». ¿Cuál es una unidad de predicción y un objetivo sensatos?"
     options:
       - "Una compra; el monto de la compra"
-      - "Un cliente en una fecha de corte; si no compra nada en los 90 días siguientes"
       - "Un producto; su calificación promedio"
+      - "Un cliente en una fecha de corte; si no compra nada en los 90 días siguientes"
       - "Un mes; las ventas totales"
-    answer: 1
+    answer: 2
     explain: "La pregunta trata de clientes y de un intervalo de tiempo, así que cada fila es un cliente en una fecha de corte, y el objetivo es un resultado de sí o no en los 90 días siguientes."
   - q: "¿Qué tipo de tarea corresponde a «¿Cuántas unidades de este producto venderemos la próxima semana?»?"
     options:
       - "Clasificación"
-      - "Agrupamiento (clustering)"
       - "Regresión o pronóstico de series temporales, porque la respuesta es un número"
+      - "Agrupamiento (clustering)"
       - "Detección de anomalías"
-    answer: 2
+    answer: 1
     explain: "La respuesta es una cantidad, así que es una predicción numérica. Si los datos son una serie ordenada en el tiempo y la pregunta trata de períodos futuros, el pronóstico de series temporales es la opción natural."
   - q: "¿Por qué escribir el criterio de éxito antes de entrenar cualquier modelo?"
     options:
       - "Porque entrenar sale más barato después"
-      - "Para no poder ajustar el objetivo después de ver los resultados, y para que «suficientemente bueno» esté ligado a la decisión que apoya el modelo"
       - "Porque las métricas no se pueden calcular después del entrenamiento"
       - "Porque la plataforma lo exige"
-    answer: 1
+      - "Para no poder ajustar el objetivo después de ver los resultados, y para que «suficientemente bueno» esté ligado a la decisión que apoya el modelo"
+    answer: 3
     explain: "Si eliges la métrica después de ver los puntajes, es fácil elegir la que mejor se ve. Un criterio ligado a la decisión (por ejemplo, la precisión de equilibrio) te dice si un modelo vale la pena usarlo."
 ---
 

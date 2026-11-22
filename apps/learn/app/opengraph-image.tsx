@@ -13,7 +13,7 @@ import { ImageResponse } from 'next/og';
 // Static export requires explicit force-static on metadata routes.
 export const dynamic = 'force-static';
 
-export const alt = 'mlflow learning: machine learning theory and the data-science craft';
+export const alt = 'Mlflow Learning: machine learning theory and the data-science craft';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

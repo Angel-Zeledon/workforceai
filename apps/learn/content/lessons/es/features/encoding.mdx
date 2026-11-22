@@ -1,5 +1,5 @@
 ---
-sourceHash: "6814c9bc7b2f"
+sourceHash: "83a295cc2c4a"
 title: "Codificación de variables categóricas"
 description: "Convierte categorías en números que un modelo pueda usar, sin inventar un orden ni filtrar el objetivo."
 status: complete
@@ -26,10 +26,10 @@ quiz:
   - q: "Una columna Ciudad tiene 3 valores: Lima, Madrid, Quito. ¿Por qué codificarlos como 0, 1, 2 es arriesgado para un modelo lineal?"
     options:
       - "Los enteros usan más memoria"
-      - "Le dice al modelo que Quito es el doble de Madrid y que Madrid está entre Lima y Quito, un orden que no existe"
       - "Los modelos lineales no pueden leer enteros"
+      - "Le dice al modelo que Quito es el doble de Madrid y que Madrid está entre Lima y Quito, un orden que no existe"
       - "Elimina la columna"
-    answer: 1
+    answer: 2
     explain: "Un modelo lineal trata el código como una cantidad. En categorías sin orden natural, la codificación one-hot evita inventar uno. Los árboles toleran mejor los códigos enteros, pero one-hot es la opción segura para modelos lineales y basados en distancias."
   - q: "Una columna tiene 5,000 valores distintos entre 20,000 filas. ¿Qué codificación evita crear miles de columnas?"
     options:
@@ -42,10 +42,10 @@ quiz:
   - q: "¿Por qué una codificación por objetivo debe ajustarse solo con las filas de entrenamiento, dentro de cada partición?"
     options:
       - "Porque corre más rápido"
-      - "Porque usa los valores del objetivo; ajustarla con las filas que se van a puntuar filtra sus etiquetas a sus propias variables"
       - "Porque solo funciona con números"
+      - "Porque usa los valores del objetivo; ajustarla con las filas que se van a puntuar filtra sus etiquetas a sus propias variables"
       - "Porque cada partición necesita columnas distintas"
-    answer: 1
+    answer: 2
     explain: "Una categoría que aparece una sola vez recibe como valor codificado su propia etiqueta si la fila se incluye en el ajuste. Entonces el modelo 'predice' el objetivo a partir de una variable construida con el objetivo."
 ---
 

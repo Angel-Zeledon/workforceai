@@ -1,5 +1,5 @@
 ---
-sourceHash: "bb05b4814e2c"
+sourceHash: "5af34cecd2f1"
 title: "Análisis de componentes principales (PCA)"
 description: "Comprime variables correlacionadas en unas cuantas direcciones que conservan la mayor parte de la varianza."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "Dos variables tienen desviaciones estándar de 1 y de 1,000 por sus unidades. Ejecutas PCA sin escalar. ¿Qué pasa?"
     options:
       - "Nada, PCA no depende de las unidades"
-      - "El primer componente lo domina la variable de escala grande"
       - "PCA falla con un error"
+      - "El primer componente lo domina la variable de escala grande"
       - "La variable pequeña se amplifica"
-    answer: 1
+    answer: 2
     explain: "PCA maximiza la varianza, y la varianza depende de las unidades. La columna de escala grande opaca a las demás, así que escala las columnas antes de PCA."
   - q: "Un PCA conserva 3 componentes que explican el 92% de la varianza de 20 columnas. ¿Cuál afirmación es correcta?"
     options:
-      - "El modelo será con seguridad más exacto"
       - "Se descarta el 8% de la variación de las columnas originales, y esa parte puede o no importar para el objetivo"
+      - "El modelo será con seguridad más exacto"
       - "Los 3 componentes son 3 de las columnas originales"
       - "Las 17 columnas restantes son todas ruido"
-    answer: 1
+    answer: 0
     explain: "La varianza explicada mide cuánta dispersión de las entradas se conserva, no qué tan útil es para predecir el objetivo. Una dirección pequeña puede seguir llevando la señal, así que comprueba el efecto con validación cruzada."
 ---
 
@@ -111,7 +111,7 @@ Ahora imagina los mismos datos con la Variable 2 medida en milésimas (todos los
 
 ## Cómo lo hace mlflow
 
-El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](/docs/modeling/preprocessing/).
+El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/).
 
 Elige cuántos componentes usar con validación cruzada: entrena con algunos valores de n_components y compara los puntajes, en lugar de confiar solo en un umbral como "95% de la varianza".
 

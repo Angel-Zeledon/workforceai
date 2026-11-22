@@ -1,5 +1,5 @@
 ---
-sourceHash: "ebc2ac28098b"
+sourceHash: "c71d16e29d29"
 title: "Validación cruzada (k-fold, estratificada, por grupos, series de tiempo)"
 description: "Estima qué tan bien funcionará un modelo con datos nuevos, entrenándolo y evaluándolo varias veces con particiones distintas, y elige la partición que coincida con cómo se usará el modelo."
 status: complete
@@ -28,27 +28,27 @@ tryIt:
 quiz:
   - q: "Tienes 2,000 filas de 40 pacientes, con varias filas por paciente, y el modelo se usará con pacientes nuevos. ¿Qué estrategia da una estimación honesta?"
     options:
+      - "K-fold por grupos con el id del paciente como columna de grupo"
       - "K-fold con mezcla aleatoria"
       - "K-fold estratificada"
-      - "K-fold por grupos con el id del paciente como columna de grupo"
       - "Dejar una fila fuera"
-    answer: 2
+    answer: 0
     explain: "Las filas de un mismo paciente están relacionadas. Si caen a ambos lados de una partición, el modelo se evalúa en parte con pacientes que ya vio. Agrupar por paciente mantiene a cada paciente de un solo lado."
   - q: "¿Por qué la K-fold estratificada es adecuada para clasificación con una clase rara?"
     options:
       - "Entrena más rápido"
-      - "Mantiene la proporción de cada clase igual en todas las particiones, así que ninguna partición queda con casi ningún positivo"
       - "Elimina la clase rara"
+      - "Mantiene la proporción de cada clase igual en todas las particiones, así que ninguna partición queda con casi ningún positivo"
       - "Mezcla el objetivo"
-    answer: 1
+    answer: 2
     explain: "Con particiones aleatorias, una clase rara puede casi desaparecer de una partición, lo que vuelve poco confiable el puntaje de esa partición. La estratificación mantiene constante la mezcla de clases."
   - q: "En un pronóstico de ventas, ¿por qué cada bloque de validación debe ir después de su bloque de entrenamiento en el tiempo?"
     options:
-      - "Porque mezclar series de tiempo es más lento"
       - "Porque, de lo contrario, el modelo aprende del futuro que debe predecir y el puntaje queda demasiado optimista"
+      - "Porque mezclar series de tiempo es más lento"
       - "Porque las series de tiempo no tienen objetivo"
       - "Porque las ventanas deslizantes lo requieren"
-    answer: 1
+    answer: 0
     explain: "En producción el modelo solo tiene el pasado. Validar en bloques anteriores a los datos de entrenamiento filtra información del futuro hacia el entrenamiento."
 ---
 

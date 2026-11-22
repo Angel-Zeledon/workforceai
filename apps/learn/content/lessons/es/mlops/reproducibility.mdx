@@ -1,5 +1,5 @@
 ---
-sourceHash: "c5a3e2828dd7"
+sourceHash: "21ce4cf1b229"
 title: "Reproducibilidad y versionado"
 description: "Versiona los datos, la receta, los ajustes y el modelo para que cualquier resultado pueda reconstruirse y explicarse."
 status: complete
@@ -27,10 +27,10 @@ quiz:
   - q: "Un colega dice: 'Reentrené con el mismo código y obtuve otra puntuación'. ¿Qué falta casi seguro en el registro?"
     options:
       - "El color del tema del editor"
-      - "La versión de los datos, la semilla aleatoria o un ajuste que cambió"
       - "El nombre del endpoint"
+      - "La versión de los datos, la semilla aleatoria o un ajuste que cambió"
       - "El número de usuarios"
-    answer: 1
+    answer: 2
     explain: "Los resultados dependen de los datos, del código o la receta, de los ajustes y del azar. Si alguno no está registrado, no puedes afirmar que la nueva ejecución es el mismo experimento."
   - q: "¿Por qué las versiones de un modelo se tratan como inmutables?"
     options:
@@ -43,10 +43,10 @@ quiz:
   - q: "Ejecutar dos veces el mismo código de modelo con la misma semilla y los mismos datos debería dar:"
     options:
       - "Un resultado distinto cada vez"
-      - "El mismo resultado"
       - "Un resultado que depende del clima"
+      - "El mismo resultado"
       - "Ningún resultado"
-    answer: 1
+    answer: 2
     explain: "Una semilla fija fija las elecciones aleatorias (particiones, valores iniciales). Con los mismos datos, código y versiones de librerías, deberías obtener el mismo número."
 ---
 

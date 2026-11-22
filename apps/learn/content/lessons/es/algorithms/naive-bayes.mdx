@@ -1,5 +1,5 @@
 ---
-sourceHash: "c0293d55d57d"
+sourceHash: "feb697ce1d73"
 title: "Naive Bayes"
 description: "Combina una creencia previa con la evidencia de cada variable, asumiendo que las variables son independientes, para obtener un clasificador rápido y sorprendentemente sólido."
 status: complete
@@ -27,27 +27,27 @@ tryIt:
 quiz:
   - q: "¿A qué se refiere la palabra ingenuo (naive) en naive Bayes?"
     options:
-      - "El modelo ignora el objetivo"
       - "Supone que, dada la clase, las variables son independientes entre sí"
+      - "El modelo ignora el objetivo"
       - "Usa muy pocos datos"
       - "No se puede entrenar"
-    answer: 1
+    answer: 0
     explain: "El modelo multiplica una verosimilitud por variable, lo cual solo es exacto si las variables son independientes dentro de cada clase. Ese supuesto rara vez se cumple, y aun así el modelo suele ordenar bien las clases."
   - q: "Un filtro de spam solo ha visto la palabra 'premio' en correos spam, nunca en otros. Sin suavizado, ¿qué pasa con un correo nuevo que contiene 'premio'?"
     options:
-      - "Nada especial"
       - "La probabilidad de no spam se vuelve exactamente cero, sin importar las demás palabras"
+      - "Nada especial"
       - "El modelo se cae"
       - "El correo se ignora"
-    answer: 1
+    answer: 0
     explain: "Una verosimilitud cero multiplica todo lo demás por cero. El suavizado agrega un conteo pequeño para que ninguna verosimilitud sea exactamente cero."
   - q: "Dos variables son casi copias una de la otra. ¿Qué efecto tiene en naive Bayes?"
     options:
       - "Ninguno"
-      - "La evidencia compartida se cuenta dos veces, así que las probabilidades predichas quedan demasiado seguras"
       - "Elimina una de ellas automáticamente"
       - "El modelo se niega a entrenar"
-    answer: 1
+      - "La evidencia compartida se cuenta dos veces, así que las probabilidades predichas quedan demasiado seguras"
+    answer: 3
     explain: "Se asume independencia, así que la misma evidencia se multiplica dos veces. El orden de las clases puede seguir siendo correcto, pero las probabilidades se empujan hacia 0 y 1."
 ---
 

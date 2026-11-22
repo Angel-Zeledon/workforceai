@@ -1,5 +1,5 @@
 ---
-sourceHash: "649bddd844a1"
+sourceHash: "63b4d83bd3e8"
 title: "Boosting"
 description: "Agrega modelos pequeños uno tras otro, y cada uno se concentra en los errores que dejaron los anteriores."
 status: complete
@@ -27,26 +27,26 @@ quiz:
   - q: "¿En qué se diferencia el boosting del bagging?"
     options:
       - "El boosting entrena los modelos de forma independiente y en paralelo"
-      - "El boosting entrena los modelos uno después de otro, y cada uno se concentra en lo que los anteriores predijeron mal"
       - "El boosting promedia modelos entrenados con todos los datos, sin ningún cambio"
       - "El boosting solo funciona con modelos lineales"
-    answer: 1
+      - "El boosting entrena los modelos uno después de otro, y cada uno se concentra en lo que los anteriores predijeron mal"
+    answer: 3
     explain: "El bagging entrena modelos independientes con muestras distintas. El boosting es secuencial: cada nuevo modelo se ajusta para corregir el ensamble actual."
   - q: "En AdaBoost, ¿qué pasa con una fila de entrenamiento que el modelo actual clasifica mal?"
     options:
       - "Se elimina"
-      - "Su peso aumenta, así que el siguiente modelo le presta más atención"
       - "Su etiqueta se invierte"
+      - "Su peso aumenta, así que el siguiente modelo le presta más atención"
       - "Nada; los pesos siguen iguales"
-    answer: 1
+    answer: 2
     explain: "AdaBoost repondera las filas después de cada ronda. Las filas mal clasificadas reciben pesos mayores, y las bien clasificadas, pesos menores."
   - q: "Tu modelo boosted obtiene 99% en las particiones de entrenamiento y mucho menos en las de validación. ¿Qué cambio es más probable que ayude?"
     options:
       - "Aumentar la tasa de aprendizaje y la profundidad de los árboles"
-      - "Bajar la tasa de aprendizaje, usar árboles menos profundos y limitar la cantidad de etapas"
       - "Agregar más rondas de boosting sin ningún otro cambio"
       - "Quitar los datos de validación"
-    answer: 1
+      - "Bajar la tasa de aprendizaje, usar árboles menos profundos y limitar la cantidad de etapas"
+    answer: 3
     explain: "Una tasa de aprendizaje pequeña, árboles poco profundos y un número limitado de etapas hacen que cada paso sea más cauteloso, lo que reduce la varianza."
 ---
 

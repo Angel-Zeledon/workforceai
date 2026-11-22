@@ -1,5 +1,5 @@
 ---
-sourceHash: "b32677729cc7"
+sourceHash: "3ff83e22bb46"
 title: "k vecinos más cercanos"
 description: "Predice una fila nueva a partir de las filas más parecidas a ella, y aprende por qué el escalado y la elección de k deciden todo."
 status: complete
@@ -36,18 +36,18 @@ quiz:
   - q: "Fijas k en 1. ¿Cuál es el riesgo típico?"
     options:
       - "Subajuste, porque el modelo es demasiado suave"
-      - "Sobreajuste, porque la predicción sigue a cada vecino ruidoso"
       - "Ningún riesgo"
       - "El modelo no puede predecir"
-    answer: 1
+      - "Sobreajuste, porque la predicción sigue a cada vecino ruidoso"
+    answer: 3
     explain: "Con k = 1 la predicción es la etiqueta de una sola fila, con su ruido incluido, así que la frontera queda irregular y con alta varianza. Un k mayor promedia el ruido."
   - q: "Una columna es el ingreso en dólares (decenas de miles) y otra es la edad en años. Sin escalado, ¿qué columna decide sobre todo quién es el más cercano?"
     options:
       - "La edad"
-      - "El ingreso"
       - "Ambas por igual"
       - "Ninguna"
-    answer: 1
+      - "El ingreso"
+    answer: 3
     explain: "Las diferencias de ingreso son numéricamente enormes comparadas con las de edad, así que dominan la distancia. Escala primero las columnas."
 ---
 

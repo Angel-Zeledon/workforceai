@@ -1,5 +1,5 @@
 ---
-sourceHash: "9582b05227e3"
+sourceHash: "e947a68e1bcb"
 title: "Trabajar con las partes interesadas"
 description: "Acuerda la decisión que apoya un modelo, traduce las métricas a costos y comunica los resultados con honestidad."
 status: complete
@@ -26,10 +26,10 @@ quiz:
   - q: "Un modelo para aprobar préstamos deja pasar 30 impagos y rechaza por error 90 clientes buenos. Un impago no detectado cuesta 5,000 y un cliente rechazado por error cuesta 500. ¿Cuál es el costo total de los errores?"
     options:
       - "120 (30 más 90)"
-      - "195,000"
       - "45,000"
       - "150,000"
-    answer: 1
+      - "195,000"
+    answer: 3
     explain: "30 por 5,000 es 150,000 y 90 por 500 es 45,000. El total es 195,000. Los dos tipos de error tienen costos muy distintos, así que contar solo los errores oculta lo que importa."
   - q: "Un modelo detecta 70 de 100 impagos en un conjunto de prueba. ¿Cuál es la forma más honesta de informarlo?"
     options:
@@ -41,11 +41,11 @@ quiz:
     explain: "Un resultado medido sobre 100 casos tiene incertidumbre, y un número significa poco sin una línea base. Da un rango y una comparación, y no prometas que la producción coincidirá exactamente con el conjunto de prueba."
   - q: "¿Qué apertura es mejor para un resumen de una página para un tomador de decisiones no técnico?"
     options:
-      - "El algoritmo y sus hiperparámetros"
       - "La decisión que apoya el modelo, qué aporta para esa decisión frente a lo que se hace hoy, y el riesgo principal"
+      - "El algoritmo y sus hiperparámetros"
       - "Una tabla con todas las métricas que calculó la plataforma"
       - "Una lista de las columnas usadas"
-    answer: 1
+    answer: 0
     explain: "Quien decide necesita saber qué hacer con el resultado. Empieza por la decisión, el beneficio frente al enfoque actual y la advertencia principal, y deja el detalle técnico para un anexo."
 ---
 

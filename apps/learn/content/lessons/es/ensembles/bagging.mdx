@@ -1,5 +1,5 @@
 ---
-sourceHash: "2971133b499c"
+sourceHash: "905a01ca2415"
 title: "Bagging"
 description: "Entrena el mismo tipo de modelo con muchas muestras bootstrap de los datos y promedia los resultados para reducir la varianza."
 status: complete
@@ -26,26 +26,26 @@ quiz:
   - q: "Una muestra bootstrap de n filas se extrae de n filas de entrenamiento. ¿Cómo se extrae?"
     options:
       - "Sin reemplazo, así que cada fila aparece exactamente una vez"
-      - "Con reemplazo, así que algunas filas aparecen varias veces y otras no aparecen"
       - "Solo de las filas que el modelo predijo mal"
       - "Dividiendo las filas en n particiones iguales"
-    answer: 1
+      - "Con reemplazo, así que algunas filas aparecen varias veces y otras no aparecen"
+    answer: 3
     explain: "Muestrear con reemplazo da a cada muestra bootstrap una mezcla distinta de filas. En promedio, aparece cerca del 63% de las filas distintas en una muestra."
   - q: "¿Qué modelo se beneficia más del bagging?"
     options:
       - "Un modelo muy simple con sesgo alto, como una recta sobre datos curvos"
-      - "Un árbol de decisión profundo, que es flexible y cambia mucho con la muestra de entrenamiento"
       - "Un modelo que siempre predice la media"
+      - "Un árbol de decisión profundo, que es flexible y cambia mucho con la muestra de entrenamiento"
       - "Un modelo entrenado con una sola fila"
-    answer: 1
+    answer: 2
     explain: "El bagging reduce la varianza. Un árbol profundo tiene varianza alta y sesgo bajo, así que promediar muchos árboles ayuda mucho. Promediar modelos de sesgo alto mantiene su sesgo."
   - q: "¿Qué agrega un bosque aleatorio al bagging simple de árboles de decisión?"
     options:
       - "Entrena los árboles uno después de otro"
-      - "En cada división, cada árbol considera solo un subconjunto aleatorio de las variables, lo que hace que los árboles se parezcan menos entre sí"
       - "Usa el conjunto de validación para entrenar"
+      - "En cada división, cada árbol considera solo un subconjunto aleatorio de las variables, lo que hace que los árboles se parezcan menos entre sí"
       - "Elimina el paso bootstrap"
-    answer: 1
+    answer: 2
     explain: "Los subconjuntos aleatorios de variables decorrelacionan los árboles, lo que reduce el término de correlación en la varianza del promedio."
 ---
 

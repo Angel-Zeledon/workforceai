@@ -1,5 +1,5 @@
 ---
-sourceHash: "a2a212c9e7d7"
+sourceHash: "ba009a6c7107"
 title: "Clustering: k-means, jerárquico y basado en densidad"
 description: "Agrupa filas similares sin etiquetas, y entiende qué supone cada algoritmo sobre la forma de un grupo."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "Tus datos tienen una masa densa dentro de un anillo de puntos, más unos pocos puntos dispersos muy lejos. ¿Qué familia de algoritmos encaja mejor?"
     options:
       - "k-means, porque encuentra grupos redondos"
-      - "Clustering basado en densidad, como DBSCAN, que sigue las regiones densas y puede etiquetar los puntos aislados como ruido"
       - "Regresión lineal"
+      - "Clustering basado en densidad, como DBSCAN, que sigue las regiones densas y puede etiquetar los puntos aislados como ruido"
       - "Cualquier algoritmo; todos dan el mismo resultado"
-    answer: 1
+    answer: 2
     explain: "k-means asigna cada punto al centroide más cercano y supone grupos compactos y redondos. DBSCAN hace crecer los clústeres a través de regiones densas, maneja formas de anillo y marca los puntos aislados como ruido."
   - q: "¿Qué te da el clustering jerárquico que k-means no te da?"
     options:
-      - "Un árbol de fusiones (un dendrograma) del que puedes leer agrupaciones en varios tamaños"
       - "Un número de clústeres óptimo garantizado"
+      - "Un árbol de fusiones (un dendrograma) del que puedes leer agrupaciones en varios tamaños"
       - "Etiquetas para cada clúster"
       - "Resultados más rápidos en conjuntos de datos enormes"
-    answer: 0
+    answer: 1
     explain: "El clustering aglomerativo fusiona paso a paso los grupos más cercanos y registra el orden, así que puedes cortar el árbol a distintas alturas."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "c4529c5d739f"
+sourceHash: "723061d813b6"
 title: "Crear variables"
 description: "Partes de una fecha, codificaciones cíclicas, razones, interacciones y variables de texto."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "¿Por qué la hora del día suele codificarse como un par seno y coseno en lugar de los números simples del 0 al 23?"
     options:
       - "Porque los números simples usan más memoria"
-      - "Porque la hora 23 y la hora 0 son vecinas en un reloj, y el par seno y coseno las mantiene cerca, mientras que los números simples las separan 23 unidades"
       - "Porque los modelos no pueden leer enteros"
+      - "Porque la hora 23 y la hora 0 son vecinas en un reloj, y el par seno y coseno las mantiene cerca, mientras que los números simples las separan 23 unidades"
       - "Porque el seno y el coseno eliminan los valores atípicos"
-    answer: 1
+    answer: 2
     explain: "Un ciclo da la vuelta. El par (seno, coseno) ubica cada hora en un círculo, así que la distancia entre la hora 23 y la hora 0 es tan pequeña como entre cualquier par de horas vecinas."
   - q: "Una tabla de préstamos tiene las columnas deuda e ingreso. ¿Qué columna nueva le da más directamente a un modelo la idea de qué tan pesada es la deuda de cada cliente?"
     options:
       - "deuda más ingreso"
-      - "deuda dividida entre ingreso"
       - "el número de fila"
+      - "deuda dividida entre ingreso"
       - "deuda menos la deuda media"
-    answer: 1
+    answer: 2
     explain: "Una razón expresa una cantidad en relación con otra. Muchos modelos, sobre todo los lineales, no pueden construir por sí mismos una división a partir de las dos columnas originales."
   - q: "¿Por qué TF-IDF le da a una palabra un peso menor cuando aparece en casi todos los documentos?"
     options:
@@ -111,7 +111,7 @@ Ahora mide la distancia en línea recta entre los puntos. Horas 23 y 0: <M tex="
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, el catálogo agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana. **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos del catálogo por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](/docs/modeling/preprocessing/) en la documentación.
+En Pipeline Studio, el catálogo agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana. **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos del catálogo por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/) en la documentación.
 
 ## Errores comunes
 

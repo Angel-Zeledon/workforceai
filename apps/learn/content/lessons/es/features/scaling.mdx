@@ -1,5 +1,5 @@
 ---
-sourceHash: "01066129e074"
+sourceHash: "a4c064d7a490"
 title: "Escalado y normalización"
 description: "Pon las variables numéricas en rangos comparables para que los modelos basados en distancias o en gradiente no se dejen dominar por unidades grandes."
 status: complete
@@ -26,18 +26,18 @@ quiz:
   - q: "¿Qué algoritmo se ve más afectado por variables medidas en unidades muy distintas?"
     options:
       - "Un árbol de decisión"
-      - "k vecinos más cercanos"
       - "Un bosque aleatorio"
       - "Un árbol con boosting de gradiente"
-    answer: 1
+      - "k vecinos más cercanos"
+    answer: 3
     explain: "k vecinos más cercanos usa distancias, así que una variable en decenas de miles domina a una entre 0 y 1. Los árboles dividen una variable a la vez y no les importan las unidades."
   - q: "Una columna tiene algunos valores atípicos extremos. ¿Qué escalador se ve menos distorsionado por ellos?"
     options:
+      - "Escalador robusto"
       - "Escalador estándar"
       - "Escalador min-máx"
-      - "Escalador robusto"
       - "Ninguno se ve afectado"
-    answer: 2
+    answer: 0
     explain: "El escalador robusto usa la mediana y el rango intercuartílico, que casi no se mueven cuando hay pocos valores extremos. El estándar usa la media y la desviación estándar, y el min-máx usa los propios extremos."
   - q: "¿Dónde deben calcularse la media y la desviación estándar del escalador?"
     options:

@@ -1,5 +1,5 @@
 ---
-sourceHash: "f5ee5e0681b7"
+sourceHash: "b3ff429e2976"
 title: "Importancia de variables"
 description: "Qué entradas usa realmente un modelo: importancia integrada frente a importancia por permutación, y cómo las variables correlacionadas distorsionan ambas."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "Dos variables son casi copias una de la otra. ¿Qué es probable que pase con su importancia por permutación?"
     options:
       - "Ambas parecen muy importantes"
-      - "Cada una parece menos importante de lo que es, porque el modelo puede usar la otra copia"
       - "Se cancelan y llegan a cero"
       - "Nada, la correlación no tiene efecto"
-    answer: 1
+      - "Cada una parece menos importante de lo que es, porque el modelo puede usar la otra copia"
+    answer: 3
     explain: "Cuando se mezcla una copia, el modelo todavía tiene la otra, así que el puntaje baja poco. La información compartida queda oculta. La importancia integrada, en cambio, tiende a repartir el crédito entre las copias."
   - q: "Un gerente dice: la variable más importante es la razón por la que los clientes se van. ¿Cuál es la mejor respuesta?"
     options:
       - "Correcto, la importancia muestra causas"
-      - "La importancia muestra lo que el modelo usa para predecir, no lo que causa el resultado"
       - "La importancia no significa nada"
+      - "La importancia muestra lo que el modelo usa para predecir, no lo que causa el resultado"
       - "Solo si la variable es numérica"
-    answer: 1
+    answer: 2
     explain: "La importancia describe el modelo, no el mundo. Una variable puede servir para predecir porque está correlacionada con la causa, o por una fuga de información. Las afirmaciones causales requieren otra evidencia."
 ---
 

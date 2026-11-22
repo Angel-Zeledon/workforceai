@@ -1,5 +1,5 @@
 ---
-sourceHash: "0285fcaea269"
+sourceHash: "d717bf99db44"
 title: "El flujo de trabajo del aprendizaje automático"
 description: "Datos, pipeline, entrenamiento, comparación, despliegue, monitoreo: el ciclo que sigue todo proyecto."
 status: complete
@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "¿En qué orden se describen los pasos que muestra el flujo de trabajo de un proyecto en mlflow?"
     options:
-      - "Desplegar, Datos, Entrenar, Pipeline, Comparar, Monitorizar"
       - "Datos, Pipeline, Entrenar, Comparar, Desplegar, Monitorizar"
+      - "Desplegar, Datos, Entrenar, Pipeline, Comparar, Monitorizar"
       - "Pipeline, Datos, Monitorizar, Entrenar, Desplegar, Comparar"
       - "Entrenar, Datos, Comparar, Pipeline, Monitorizar, Desplegar"
-    answer: 1
+    answer: 0
     explain: "Empiezas con los datos, describes el preprocesamiento y los modelos en un pipeline, entrenas, comparas los resultados, despliegas el mejor modelo y lo monitorizas."
   - q: "¿Por qué se describe el flujo de trabajo como un ciclo y no como una línea recta?"
     options:
-      - "Porque el entrenamiento debe repetirse hasta que el puntaje sea perfecto"
       - "Porque el mundo y los datos siguen cambiando, así que el monitoreo lleva a datos nuevos, a un pipeline nuevo o a una nueva ejecución de entrenamiento"
+      - "Porque el entrenamiento debe repetirse hasta que el puntaje sea perfecto"
       - "Porque el paso de despliegue borra los datos"
       - "Porque cada ejecución necesita un proyecto nuevo"
-    answer: 1
+    answer: 0
     explain: "Un modelo desplegado describe el pasado. Cuando llegan datos nuevos o sus patrones cambian, el modelo debe revisarse y, a menudo, reentrenarse, lo que reinicia el ciclo."
   - q: "¿Dónde en mlflow comparas los modelos que produjo una ejecución de entrenamiento?"
     options:
       - "En la pantalla de Despliegues"
-      - "En el perfil de datos"
       - "En la pantalla de Ejecuciones, en el Ranking de la ejecución"
+      - "En el perfil de datos"
       - "En Configuración"
-    answer: 2
+    answer: 1
     explain: "Cada ejecución de entrenamiento termina con una lista ordenada de los modelos que probó. La lees en la página de la ejecución, en la pestaña Ranking."
 ---
 

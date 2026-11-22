@@ -1,5 +1,5 @@
 ---
-sourceHash: "13d35195e740"
+sourceHash: "e77962f384ba"
 title: "La matriz de confusión"
 description: "Cuenta cada tipo de acierto y error en una sola tabla, deriva de ella la precisión y la exhaustividad, y lee dónde un modelo multiclase confunde una clase con otra."
 status: complete
@@ -25,27 +25,27 @@ tryIt:
 quiz:
   - q: "En una matriz de confusión con las clases reales como filas y las predichas como columnas, ¿dónde lees la exhaustividad de una clase?"
     options:
-      - "A lo largo de su fila"
       - "Solo en la diagonal"
+      - "A lo largo de su fila"
       - "En la esquina inferior derecha"
       - "Hacia abajo en su columna"
-    answer: 0
+    answer: 1
     explain: "Una fila reúne todas las filas cuya clase real es esa clase. La exhaustividad es la celda diagonal dividida entre el total de la fila: cuántos de los miembros reales se encontraron."
   - q: "Una celda fuera de la diagonal tiene 12 en la fila “Perro” y la columna “Gato”. ¿Qué significa?"
     options:
       - "El modelo tiene 12 clases"
       - "12 gatos se predijeron como perros"
-      - "12 perros se predijeron como gatos"
       - "Se encontraron 12 perros y 12 gatos"
-    answer: 2
+      - "12 perros se predijeron como gatos"
+    answer: 3
     explain: "La fila es la clase real y la columna es la predicción. Así que el modelo dijo “Gato” para 12 animales que en realidad son perros."
   - q: "Para una clase, la precisión es mucho menor que la exhaustividad. ¿Qué dice eso del modelo?"
     options:
-      - "Predice la clase con demasiada frecuencia: muchas de sus predicciones de esa clase son incorrectas"
       - "La clase no tiene miembros"
       - "La matriz se construyó con datos de entrenamiento"
+      - "Predice la clase con demasiada frecuencia: muchas de sus predicciones de esa clase son incorrectas"
       - "Pierde muchos miembros reales de la clase"
-    answer: 0
+    answer: 2
     explain: "La precisión se lee en una columna: de todo lo que se predijo como esa clase, cuánto es correcto. Precisión baja con exhaustividad alta significa que el modelo encuentra la clase, pero también la predice para filas de otras clases."
 ---
 
@@ -95,7 +95,7 @@ El F1 macro es el promedio simple, (0.857 + 0.733 + 0.810) / 3 = **0.80**. El F1
 
 ## Cómo lo hace mlflow
 
-En la página de un modelo candidato, la pestaña **Gráficos** ofrece **Matriz de confusión** para las ejecuciones de clasificación. Se calcula sobre las filas de holdout, que el modelo nunca usó para entrenar, y muestra los conteos como un mapa de calor con la clase real en el eje vertical y la clase predicha en el horizontal. Pasa el cursor sobre una celda para ver la clase real, la predicha y el conteo. Ten en cuenta que las clases aparecen en orden alfabético, así que revisa las etiquetas de los ejes para saber cuál es la clase “positiva”. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/) para los demás gráficos.
+En la página de un modelo candidato, la pestaña **Gráficos** ofrece **Matriz de confusión** para las ejecuciones de clasificación. Se calcula sobre las filas de holdout, que el modelo nunca usó para entrenar, y muestra los conteos como un mapa de calor con la clase real en el eje vertical y la clase predicha en el horizontal. Pasa el cursor sobre una celda para ver la clase real, la predicha y el conteo. Ten en cuenta que las clases aparecen en orden alfabético, así que revisa las etiquetas de los ejes para saber cuál es la clase “positiva”. Consulta [Leer una ejecución](https://mlflow.es/es/docs/guides/runs/read-a-run/) para los demás gráficos.
 
 ## Errores comunes
 

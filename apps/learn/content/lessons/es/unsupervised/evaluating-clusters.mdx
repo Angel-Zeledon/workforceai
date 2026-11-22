@@ -1,5 +1,5 @@
 ---
-sourceHash: "97fa5c97f6ff"
+sourceHash: "43827cf338fb"
 title: "Evaluación de clústeres"
 description: "Silueta, codo y conocimiento del dominio: cómo juzgar clústeres cuando no hay una respuesta correcta con qué comparar."
 status: complete
@@ -27,18 +27,18 @@ quiz:
   - q: "Una fila tiene a = 2 (distancia media a su propio clúster) y b = 6 (distancia media al clúster distinto más cercano). ¿Cuál es su silueta?"
     options:
       - "0.33"
-      - "0.67"
       - "-0.67"
+      - "0.67"
       - "4"
-    answer: 1
+    answer: 2
     explain: "s = (b - a) / máx(a, b) = (6 - 2) / 6 = 0.667. Cercano a 1 significa que la fila está bien dentro de su clúster."
   - q: "Un valor de silueta cercano a cero en muchas filas significa:"
     options:
-      - "Las filas están entre dos clústeres, así que la frontera no es clara"
       - "Los clústeres son perfectos"
       - "El modelo no se entrenó"
+      - "Las filas están entre dos clústeres, así que la frontera no es clara"
       - "Las filas son valores atípicos de todo el conjunto de datos"
-    answer: 0
+    answer: 2
     explain: "Cerca de cero, la fila está tan cerca de otro clúster como del propio. Los valores negativos sugieren que puede estar en el clúster equivocado."
   - q: "¿Por qué el codo de una curva de suma de cuadrados dentro de los clústeres no es prueba del número correcto de clústeres?"
     options:

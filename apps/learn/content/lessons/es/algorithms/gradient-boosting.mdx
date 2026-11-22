@@ -1,5 +1,5 @@
 ---
-sourceHash: "15a703a72c55"
+sourceHash: "1527f86dc01f"
 title: "Gradient boosting (XGBoost, LightGBM, CatBoost)"
 description: "Construye árboles pequeños uno tras otro, y cada uno corrige los errores de los árboles anteriores."
 status: complete
@@ -44,10 +44,10 @@ quiz:
   - q: "Comparado con un bosque aleatorio, ¿qué es verdad del gradient boosting?"
     options:
       - "Sus árboles se entrenan de forma independiente y pueden correr en paralelo"
-      - "Sus árboles se entrenan uno tras otro, y puede sobreajustarse si corre demasiado tiempo"
       - "Nunca necesita ajuste"
       - "Usa árboles profundos y completamente crecidos"
-    answer: 1
+      - "Sus árboles se entrenan uno tras otro, y puede sobreajustarse si corre demasiado tiempo"
+    answer: 3
     explain: "El boosting es secuencial y usa árboles poco profundos. Como cada árbol persigue los errores restantes, demasiadas rondas o un paso demasiado grande empiezan a ajustar el ruido."
 ---
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "dacca9a996ff"
+sourceHash: "83e1ba274710"
 title: "Calibración: ¿puedes confiar en las probabilidades?"
 description: "Un modelo puede ordenar bien y aun así dar probabilidades incorrectas. Lee una curva de calibración y aprende el escalado de Platt y la calibración isotónica."
 status: complete
@@ -34,18 +34,18 @@ quiz:
   - q: "¿Puede un modelo tener un AUC alto y una calibración deficiente?"
     options:
       - "No, siempre van juntos"
-      - "Sí, el AUC solo depende del orden de los puntajes, no de sus valores"
       - "Solo en regresión"
       - "Solo si los datos están balanceados"
-    answer: 1
+      - "Sí, el AUC solo depende del orden de los puntajes, no de sus valores"
+    answer: 3
     explain: "Cualquier cambio monótono de los puntajes conserva el AUC, pero cambia las probabilidades. Un modelo puede ordenar perfecto y aun así decir 0.9 cuando la tasa real es 0.6."
   - q: "¿En qué caso importa más la calibración?"
     options:
       - "Cuando reportas la exactitud"
+      - "Cuando multiplicas la probabilidad por un costo o un ingreso para tomar una decisión"
       - "Cuando el modelo tiene pocas variables"
       - "Cuando solo necesitas ordenar a los clientes del más probable al menos probable"
-      - "Cuando multiplicas la probabilidad por un costo o un ingreso para tomar una decisión"
-    answer: 3
+    answer: 1
     explain: "Ordenar solo necesita el orden. Las decisiones de valor esperado, los límites de riesgo y cualquier cifra que se le muestre a una persona como porcentaje necesitan que el número mismo sea correcto."
 ---
 
@@ -102,7 +102,7 @@ Por qué importa: un cupón cuesta 5 y genera una ganancia de 20 si el cliente r
 
 ## Cómo lo hace mlflow
 
-La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene un gráfico de **Calibración**: diez intervalos de probabilidad predicha contra la proporción observada de positivos, calculados sobre las filas de holdout. Úsalo para comparar candidatos. La aplicación no agrega por sí sola un paso de calibración. Si trabajas directamente con la biblioteca del motor, allí hay disponible un envoltorio de clasificador calibrado. Consulta [Clasificación](/docs/tasks/classification/) para los gráficos disponibles por tarea.
+La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene un gráfico de **Calibración**: diez intervalos de probabilidad predicha contra la proporción observada de positivos, calculados sobre las filas de holdout. Úsalo para comparar candidatos. La aplicación no agrega por sí sola un paso de calibración. Si trabajas directamente con la biblioteca del motor, allí hay disponible un envoltorio de clasificador calibrado. Consulta [Clasificación](https://mlflow.es/es/docs/tasks/classification/) para los gráficos disponibles por tarea.
 
 ## Errores comunes
 

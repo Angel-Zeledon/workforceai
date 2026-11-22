@@ -1,5 +1,5 @@
 ---
-sourceHash: "61bb5c9e17db"
+sourceHash: "fe98cf234b8c"
 title: "Líneas base: empieza simple"
 description: "Por qué cada modelo debe superar una línea base trivial, y cómo construir una."
 status: complete
@@ -33,18 +33,18 @@ quiz:
   - q: "¿Qué predice una línea base de media en un problema de regresión, y qué R cuadrado obtiene sobre los datos usados para calcular la media?"
     options:
       - "La mediana de las entradas; R cuadrado de 1"
-      - "El promedio de los valores objetivo de entrenamiento para cada fila; R cuadrado de 0"
       - "Un número aleatorio; R cuadrado menor que 0"
+      - "El promedio de los valores objetivo de entrenamiento para cada fila; R cuadrado de 0"
       - "La fila anterior; R cuadrado de 0.5"
-    answer: 1
+    answer: 2
     explain: "La línea base de media ignora las entradas y siempre predice el promedio del objetivo. Por la definición de R cuadrado, obtiene 0 sobre los datos con los que se calculó, así que cualquier modelo con R cuadrado mayor que 0 lo hace mejor."
   - q: "¿Qué comparación es un hombre de paja?"
     options:
-      - "Comparar el modelo con el proceso actual basado en reglas"
       - "Comparar un modelo ajustado con una alternativa no ajustada y deliberadamente débil, para que la mejora parezca grande"
+      - "Comparar el modelo con el proceso actual basado en reglas"
       - "Comparar el modelo con una línea base de clase mayoritaria"
       - "Comparar el modelo con el valor del mes pasado"
-    answer: 1
+    answer: 0
     explain: "Un hombre de paja es una línea base elegida para que sea fácil de superar. Las líneas base justas son triviales pero honestas: la clase mayoritaria, la media, el valor del período anterior o el proceso que la gente usa hoy."
 ---
 

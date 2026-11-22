@@ -1,5 +1,5 @@
 ---
-sourceHash: "a83255aea9f2"
+sourceHash: "6c7c68c47782"
 title: "Estacionariedad y diferenciación"
 description: "Por qué muchos modelos de pronóstico suponen una serie estable, y cómo la diferenciación y las transformaciones permiten llegar a ella."
 status: complete
@@ -42,10 +42,10 @@ quiz:
   - q: "¿Por qué tomar el logaritmo de una serie cuya oscilación estacional crece con el nivel?"
     options:
       - "Porque la serie se hace más larga"
-      - "Porque elimina la columna de fechas"
       - "Porque convierte los cambios multiplicativos en aditivos, así que la oscilación se vuelve constante"
+      - "Porque elimina la columna de fechas"
       - "Porque garantiza un mejor puntaje"
-    answer: 2
+    answer: 1
     explain: "Un crecimiento a un porcentaje constante se convierte en un crecimiento de cantidad constante después del logaritmo. Eso estabiliza la varianza, algo que muchos modelos suponen."
 ---
 

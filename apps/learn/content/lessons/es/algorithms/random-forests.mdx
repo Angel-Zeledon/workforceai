@@ -1,5 +1,5 @@
 ---
-sourceHash: "a988f7a8c834"
+sourceHash: "dd4d5b7bf356"
 title: "Bosques aleatorios (y extra trees)"
 description: "Entrena muchos árboles de decisión distintos y deja que voten: el promedio cancela buena parte del ruido que un solo árbol memoriza."
 status: complete
@@ -35,11 +35,11 @@ quiz:
     explain: "La aleatoriedad en las filas (muestreo bootstrap) y en las columnas candidatas (max_features) hace que los árboles discrepen en los detalles, y eso es lo que hace útil promediarlos."
   - q: "Subes n_estimators de 100 a 500. ¿Cuál es el efecto más probable?"
     options:
-      - "Una gran caída del sesgo"
       - "Una mejora pequeña y estable del puntaje o ningún cambio, y un entrenamiento más largo"
+      - "Una gran caída del sesgo"
       - "El bosque empieza a sobreajustarse mucho"
       - "El puntaje siempre baja"
-    answer: 1
+    answer: 0
     explain: "Más árboles reducen la varianza con rendimientos decrecientes. Un bosque rara vez se sobreajusta por tener demasiados árboles; solo se vuelve más lento y más grande."
   - q: "¿Cuál es una limitación real de los bosques aleatorios frente a un árbol solo o a un modelo lineal?"
     options:

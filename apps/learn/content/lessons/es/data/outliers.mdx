@@ -1,5 +1,5 @@
 ---
-sourceHash: "11322e7038e0"
+sourceHash: "db8639f2914f"
 title: "Valores atípicos"
 description: "Errores, eventos raros o la propia señal: cómo encontrar valores atípicos y cuándo tratarlos."
 status: complete
@@ -27,18 +27,18 @@ quiz:
   - q: "Una columna tiene los valores 4, 5, 5, 6, 6, 7, 7, 8, 9 y 40. Q1 es 5.25 y Q3 es 7.75. ¿Qué valores quedan fuera de las vallas de 1.5 x RIC?"
     options:
       - "Ninguno"
-      - "Solo 40"
       - "4 y 40"
+      - "Solo 40"
       - "Todo valor por encima de la media"
-    answer: 1
+    answer: 2
     explain: "El RIC es 2.5, así que las vallas son 5.25 - 3.75 = 1.5 y 7.75 + 3.75 = 11.5. Solo 40 queda fuera. El valor 4 está dentro de la valla inferior."
   - q: "En un conjunto de datos donde casi todos los valores son menores que 300, aparece un tiempo de entrega de 9,000 minutos. ¿Qué debes hacer primero?"
     options:
       - "Recortarlo al percentil 95"
-      - "Averiguar si es un error de datos, por ejemplo una unidad equivocada o un valor por defecto, antes de elegir un tratamiento"
       - "Eliminar toda la columna"
       - "Dejarlo, porque los valores atípicos nunca importan"
-    answer: 1
+      - "Averiguar si es un error de datos, por ejemplo una unidad equivocada o un valor por defecto, antes de elegir un tratamiento"
+    answer: 3
     explain: "Un valor que no puede ocurrir en el mundo real es un error y debe corregirse o eliminarse en su origen. Un valor raro pero posible es información, y tratarlo a ciegas puede ocultar justo los casos que te interesan."
   - q: "¿Por qué un puntaje z puede no detectar un único valor enorme en una muestra pequeña?"
     options:

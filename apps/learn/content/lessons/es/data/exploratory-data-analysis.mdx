@@ -1,5 +1,5 @@
 ---
-sourceHash: "2c32b7222677"
+sourceHash: "95a596a9ed3b"
 title: "Análisis exploratorio de datos"
 description: "Mira antes de modelar: distribuciones, relaciones, problemas de calidad y sorpresas."
 status: complete
@@ -27,26 +27,26 @@ quiz:
   - q: "Una columna de salarios tiene una media de 53 y una mediana de 42.5. ¿Qué sugiere la diferencia?"
     options:
       - "Los datos no tienen valores atípicos"
-      - "Unos pocos valores muy altos jalan la media hacia arriba, así que la distribución está sesgada a la derecha"
       - "La columna es categórica"
       - "La media siempre es mayor que la mediana"
-    answer: 1
+      - "Unos pocos valores muy altos jalan la media hacia arriba, así que la distribución está sesgada a la derecha"
+    answer: 3
     explain: "Cuando la media está bastante por encima de la mediana, una cola de valores grandes la arrastra hacia arriba. En ese caso, la mediana describe mejor una fila típica."
   - q: "Dos columnas tienen una correlación de 0.8. ¿Qué conclusión está justificada?"
     options:
       - "Una causa a la otra"
-      - "Tienden a moverse juntas de forma aproximadamente lineal, y vale la pena mirar un diagrama de dispersión para entender por qué"
       - "Llevan exactamente la misma información"
+      - "Tienden a moverse juntas de forma aproximadamente lineal, y vale la pena mirar un diagrama de dispersión para entender por qué"
       - "La relación se cumple en todas las filas"
-    answer: 1
+    answer: 2
     explain: "La correlación mide la asociación lineal, no la causa. Puede deberse a un tercer factor, a un solo valor atípico o a un patrón curvo, así que revisa un gráfico."
   - q: "Cuatro conjuntos de datos tienen la misma media, varianza, correlación y recta ajustada, pero se ven completamente distintos al graficarlos. ¿Qué muestra esto?"
     options:
       - "Las estadísticas resumidas siempre bastan"
-      - "Graficar los datos es esencial, porque los resúmenes pueden ocultar la forma, los valores atípicos y las curvas"
       - "La correlación siempre está equivocada"
+      - "Graficar los datos es esencial, porque los resúmenes pueden ocultar la forma, los valores atípicos y las curvas"
       - "Solo los conjuntos de datos grandes necesitan gráficos"
-    answer: 1
+    answer: 2
     explain: "Este es el punto del cuarteto de Anscombe. Números resumidos idénticos pueden describir una recta limpia, una curva, una recta con un valor atípico o un único punto de palanca. Solo el gráfico las distingue."
 ---
 
