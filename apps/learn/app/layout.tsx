@@ -14,11 +14,11 @@ import { LEARN_URL } from '@/lib/urls';
 
 export const metadata: Metadata = {
   metadataBase: new URL(LEARN_URL),
-  title: { default: 'mlflow learning: machine learning, explained', template: '%s · mlflow learning' },
+  title: { default: 'Mlflow Learning: Machine learning, explained', template: '%s · Mlflow Learning' },
   description:
     'Lessons on machine learning theory and the craft of data science: data, features, algorithms, evaluation, tuning, time series and MLOps, each linked to the screen in mlflow where you can practise it.',
   applicationName: 'mlflow learning',
-  openGraph: { type: 'website', siteName: 'mlflow learning', url: LEARN_URL, locale: 'en_US' },
+  openGraph: { type: 'website', siteName: 'Mlflow Learning', url: LEARN_URL, locale: 'en_US' },
   twitter: { card: 'summary_large_image' },
   icons: {
     icon: [
