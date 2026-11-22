@@ -148,7 +148,7 @@ describe('no raw literals', () => {
     await screen.findByText(pseudo('Start from template'));
     await screen.findByText('churn.csv');
     await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('churn is categorical.'));
-    expect(screen.getByRole('heading', { name: pseudo('New experiment') })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: pseudo('Quick train wizard') })).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
 
@@ -268,7 +268,7 @@ describe('Spanish', () => {
     setupNewExperiment();
     await act(() => setLanguage('es'));
     render(<NewExperiment />, { wrapper: wrapper(NEW_PATH, NEW_ROUTE) });
-    expect(await screen.findByRole('heading', { name: 'Nuevo experimento' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Asistente de entrenamiento rápido' })).toBeInTheDocument();
     await screen.findByText('churn.csv');
     expect(screen.getByText(/1.?200 filas/)).toBeInTheDocument();
   });

@@ -74,7 +74,7 @@ export function UseCaseTemplates() {
     <div className="space-y-6">
       <PageHeader
         title={t('useCases.title')}
-        subtitle={t('useCases.subtitle')}
+        meta={t('useCases.subtitle')}
       />
 
       {use.isError ? (

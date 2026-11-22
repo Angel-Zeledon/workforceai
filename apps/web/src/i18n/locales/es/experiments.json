@@ -207,7 +207,7 @@
   },
   "newExperiment": {
     "crumb": "Nuevo experimento",
-    "title": "Nuevo experimento",
+    "title": "Asistente de entrenamiento rápido",
     "subtitle": "Configura la ejecución, elige un conjunto de datos y lánzala, todo en una sola pantalla.",
     "askAi": "Preguntar a la IA",
     "askAiTitle": "Pide a la IA que proponga una configuración",

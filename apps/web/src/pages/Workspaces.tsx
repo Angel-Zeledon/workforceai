@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Plus } from 'lucide-react';
 import { workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
@@ -32,16 +33,11 @@ export function Workspaces() {
       {/* ─── Hero ─────────────────────────────────────────────── */}
       <PageHeader
         title={t('list.title')}
-        subtitle={t('list.subtitle')}
-        actions={
-          <>
-            {count > 0 && (
-              <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary shrink-0">
-                <PlusIcon />
-                {t('list.newButton')}
-              </button>
-            )}
-          </>
+        meta={t('list.subtitle')}
+        primary={
+          count > 0
+            ? { label: t('list.newButton'), icon: Plus, onClick: () => setCreateOpen(true) }
+            : undefined
         }
       />
 

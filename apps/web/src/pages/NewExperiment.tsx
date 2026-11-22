@@ -25,13 +25,12 @@ import {
   dataSourcesApi,
   describeApi,
   experimentsApi,
-  projectsApi,
   runsApi,
   templatesApi,
-  workspacesApi,
 } from '@/api/endpoints';
+import { Sparkles } from 'lucide-react';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { ColumnPickerModal } from '@/components/ColumnPickerModal';
 import type { DataSource, TaskType } from '@/api/types';
 import { ExperimentConfigForm } from '@/components/ExperimentConfigForm';
@@ -146,16 +145,6 @@ export function NewExperiment() {
   const qc = useQueryClient();
   const { t } = useTranslation('experiments');
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
-  const project = useQuery({
-    queryKey: ['projects', wsId, projectId],
-    queryFn: () => projectsApi.get(wsId, projectId),
-    enabled: !!wsId && !!projectId,
-  });
   const dataSources = useQuery({
     queryKey: ['data-sources', wsId],
     queryFn: () => dataSourcesApi.list(wsId),
@@ -292,47 +281,11 @@ export function NewExperiment() {
   return (
     <div className="space-y-8">
       {/* ─── Hero ─────────────────────────────────────────────── */}
-      <header className="space-y-2">
-        <BackButton />
-        <nav className="text-xs text-ink-500 dark:text-ink-400">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
-            {t('items.workspaces', { ns: 'nav' })}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <Link
-            to={`/workspaces/${wsId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
-          >
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <Link
-            to={`/workspaces/${wsId}/projects/${projectId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
-          >
-            {project.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">{t('newExperiment.crumb')}</span>
-        </nav>
-        <div className="flex items-start justify-between gap-6">
-          <div>
-            <h1 className="h-page">{t('newExperiment.title')}</h1>
-            <p className="mt-2 text-sm text-ink-500 dark:text-ink-400 max-w-2xl">
-              {t('newExperiment.subtitle')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAskAI(true)}
-            className="btn-secondary shrink-0"
-            title={t('newExperiment.askAiTitle')}
-          >
-            <SparkIcon />
-            {t('newExperiment.askAi')}
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title={t('newExperiment.title')}
+        meta={t('newExperiment.subtitle')}
+        secondary={[{ label: t('newExperiment.askAi'), icon: Sparkles, onClick: () => setAskAI(true), title: t('newExperiment.askAiTitle') }]}
+      />
 
       {/* ═══ Optional — pre-fill from a saved template ═══════════ */}
       {templates.data && templates.data.items.length > 0 && (
@@ -886,14 +839,6 @@ function DataIcon() {
       <ellipse cx="12" cy="5" rx="9" ry="3" />
       <path d="M3 5v14a9 3 0 0 0 18 0V5" />
       <path d="M3 12a9 3 0 0 0 18 0" />
-    </svg>
-  );
-}
-function SparkIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M12 3v3 M12 18v3 M3 12h3 M18 12h3" />
-      <path d="M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1" />
     </svg>
   );
 }

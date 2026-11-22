@@ -207,7 +207,7 @@
   },
   "newExperiment": {
     "crumb": "New experiment",
-    "title": "New experiment",
+    "title": "Quick train wizard",
     "subtitle": "Configure the run, pick a dataset, and launch — all on one screen.",
     "askAi": "Ask AI",
     "askAiTitle": "Ask AI to propose a configuration",
