@@ -1,0 +1,131 @@
+---
+sourceHash: "fbe526956577"
+title: "Agregar datos"
+description: "Sube un archivo CSV, Excel o Parquet, o agrega un conjunto de datos de ejemplo a tu espacio de trabajo."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "data/data-types"
+  - "data/train-test-split"
+---
+
+Todo proyecto empieza con datos. En mlflow, un conjunto de datos es una **fuente de datos** que pertenece a un espacio de trabajo. Todos los proyectos del espacio de trabajo pueden usarla, así que subes un archivo una vez y lo reutilizas en muchos pipelines.
+
+Puedes agregar datos de tres formas: subir un archivo, [conectar una base de datos](/docs/guides/data/connections/) o agregar uno de los conjuntos de datos de ejemplo incluidos. Esta página cubre archivos y ejemplos.
+
+<Note>
+Para agregar o eliminar datos necesitas un rol del espacio de trabajo que pueda escribir. Los lectores solo pueden consultar: ven las fuentes de datos, pero no cambiarlas. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+</Note>
+
+## Subir un archivo
+
+<Steps>
+
+### Abre Datos
+
+En la barra lateral, selecciona **Datos**. La página muestra las **Fuentes de datos** del espacio de trabajo.
+
+### Selecciona Agregar datos
+
+Selecciona **Agregar datos**. Se abre el diálogo **Agregar datos** en la pestaña **Subir un archivo**. Si el espacio de trabajo todavía no tiene datos, la pantalla vacía muestra el mismo botón **Agregar datos**.
+
+### Elige un archivo
+
+Arrastra un archivo a la zona de carga, o selecciona **Elegir archivo** y escoge uno de tu equipo. Después de elegir un archivo, el botón cambia a **Elegir otro archivo**.
+
+mlflow revisa el tipo y el tamaño del archivo en tu navegador antes de subir nada. Si el tipo no es compatible o el archivo es demasiado grande, verás un mensaje debajo de la zona de carga y no se enviará nada.
+
+### Pon nombre a la fuente de datos
+
+El campo **Nombre** se llena con el nombre del archivo. Cámbialo por algo que reconozcas después, por ejemplo `clientes-2026-t3`.
+
+### Sube
+
+Selecciona **Subir**. Una barra de progreso muestra el porcentaje subido. Cuando la subida termina, el diálogo se cierra y la nueva fuente de datos aparece en la lista con su número de filas y columnas.
+
+</Steps>
+
+<Screenshot src="/docs/img/add-data-dialog.png" alt="El diálogo Agregar datos en la pestaña Subir un archivo, con un archivo elegido y un nombre escrito" />
+
+Después de la subida, selecciona **Explorar** en la fuente de datos para leer su perfil. Consulta [Explorar un conjunto de datos](/docs/guides/data/explore/).
+
+## Formatos y límites
+
+| Formato | Extensiones | Notas |
+|---|---|---|
+| CSV | `.csv` | La primera fila contiene los nombres de las columnas. |
+| Excel | `.xlsx`, `.xls` | mlflow lee la primera hoja del libro. Los nombres de todas las hojas se guardan con la fuente de datos. |
+| Parquet | `.parquet` | Los tipos de columna se conservan tal como están en el archivo. |
+
+Límites que conviene tener en cuenta:
+
+- **Tamaño del archivo.** El servidor acepta archivos de hasta 64 MB.
+- **Filas.** Un archivo CSV o Parquet puede tener hasta 10 millones de filas de datos por defecto. El operador de un servidor autoalojado puede cambiar este valor.
+- **Tamaño expandido.** Los archivos Excel y Parquet están comprimidos. Por defecto, se rechaza un archivo que al expandirse supere 1 GB.
+- **Tu plan.** El plan del espacio de trabajo puede limitar la cantidad de fuentes de datos, el tamaño de un conjunto de datos y el almacenamiento total. Cuando llegas a un límite, el diálogo te indica cuál.
+
+<Note title="Datos más grandes">
+Si tus datos superan los 64 MB, guárdalos en una base de datos y [conéctala](/docs/guides/data/connections/) en lugar de subir un archivo.
+</Note>
+
+<Warning title="Por ahora, Pipeline Studio solo muestra fuentes de datos CSV">
+El diálogo **Nuevo pipeline** de Pipeline Studio muestra solo las fuentes de datos que vienen de archivos CSV. Los archivos Excel y Parquet se aceptan y puedes explorarlos, pero todavía no aparecen en esa lista. Para crear un pipeline a partir de un archivo Excel o Parquet, guarda los datos como CSV y sube el CSV.
+</Warning>
+
+## Agregar un conjunto de datos de ejemplo
+
+Los conjuntos de datos de ejemplo son conjuntos públicos y pequeños que vienen incluidos con mlflow. Son una forma rápida de probar el producto o practicar una técnica.
+
+<Steps>
+
+### Revisa los ejemplos
+
+En la página **Datos**, selecciona **Ver ejemplos**. Se abre la ventana **Conjuntos de datos de ejemplo** con el catálogo.
+
+### Busca un conjunto de datos
+
+Usa el cuadro de búsqueda para buscar por nombre, tarea o variable objetivo. Las etiquetas filtran por tarea: **Todos**, **Clasificación**, **Regresión**, **Clustering**, **NLP**, **Anomalías**, **Asociación** y **Otros**.
+
+Cada tarjeta muestra el número de filas y columnas, el tamaño del archivo, la variable objetivo y si los datos tienen valores faltantes.
+
+### Agrégalo
+
+Selecciona **Agregar al espacio de trabajo**. La tarjeta cambia a **Agregado al espacio de trabajo**. La ventana sigue abierta, así que puedes agregar varios ejemplos uno tras otro.
+
+</Steps>
+
+Un ejemplo se registra como fuente de datos en tu espacio de trabajo con el nombre del ejemplo, y se comporta como un CSV subido: puedes explorarlo, usarlo en un pipeline y eliminarlo. El espacio de trabajo guarda un puntero al archivo incluido en lugar de una copia. Eliminar la fuente de datos nunca elimina el archivo incluido.
+
+Para empezar aún más rápido, el [asistente de entrenamiento rápido](/docs/guides/pipelines/templates-and-wizard/) puede agregar un ejemplo, crear un proyecto y preparar una ejecución en un solo paso.
+
+## Nombres y versiones
+
+- **Los nombres son únicos en un espacio de trabajo.** Si ya existe una fuente de datos con el mismo nombre, la subida falla con `data source '...' already exists`. Elige otro nombre o elimina antes la fuente de datos anterior.
+- **Un archivo nuevo es una fuente de datos nueva.** Para trabajar con un archivo más reciente, súbelo con un nombre nuevo, por ejemplo `clientes-v2`, y conserva la fuente anterior mientras tus pipelines la sigan usando.
+- **Versiones.** Selecciona **Versiones** en una fuente de datos para abrir su historial de versiones. Cada versión muestra su número (`v1`, `v2`), el número de filas, el tamaño y la fecha. Selecciona una versión para ver su **Esquema** (columna, **Tipo de dato**, **Admite nulos**) y sus **Filas de muestra**. En una fuente de datos que viene de una base de datos, **Actualizar ahora** captura una versión nueva.
+- **Eliminar.** El botón de eliminar quita la fuente de datos del espacio de trabajo. En un archivo subido, el archivo almacenado también se elimina. Una tabla de base de datos nunca se toca.
+
+<Tip>
+Incluye la fecha o el origen en el nombre. Las ejecuciones guardan un vínculo a la fuente de datos que usaron, así que un nombre claro te ayuda a entender una ejecución meses después.
+</Tip>
+
+## Si una subida falla
+
+| Mensaje | Causa | Qué hacer |
+|---|---|---|
+| `"file.txt" no es compatible. Usa .csv, .xlsx, .xls, .parquet.` | La extensión no es compatible | Exporta los datos como CSV, Excel o Parquet |
+| `"file.csv" is 80.0 MB; the server accepts files up to 64 MB.` | El archivo supera el límite de tamaño | Quita columnas o filas que no necesites, o conecta una base de datos |
+| `could not parse CSV: ...` | El archivo no es un CSV válido, o usa una codificación de texto poco habitual | Guarda el archivo otra vez como CSV (UTF-8) desde una hoja de cálculo y vuelve a intentar |
+| `could not parse Excel file: it is not an .xlsx or .xls workbook` | El contenido no es un libro de Excel, aunque el nombre termine en `.xlsx` | Abre el libro y guárdalo de nuevo en Excel |
+| `data source '...' already exists` | El nombre ya está usado en este espacio de trabajo | Elige otro nombre |
+| Un mensaje de que el lector de Excel o Parquet no está instalado | El servidor se instaló sin ese lector | Pide a un administrador que lo instale. Consulta [Instalar mlflow](/docs/self-hosting/install/) |
+| Un aviso de límite del plan | El espacio de trabajo alcanzó su límite del plan en fuentes de datos, tamaño de conjunto de datos o almacenamiento | Elimina datos que ya no necesites, o consulta a un propietario del espacio de trabajo sobre el plan |
+| `your workspace role is read-only` | Eres lector | Pide a un administrador del espacio de trabajo un rol que pueda escribir |
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Explorar un conjunto de datos" href="/docs/guides/data/explore/">Lee el puntaje de calidad, las columnas, las correlaciones y los valores faltantes.</Card>
+<Card title="Conectar una base de datos" href="/docs/guides/data/connections/">Usa tablas y consultas en lugar de archivos.</Card>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Convierte tus datos en un modelo entrenado.</Card>
+</CardGrid>
