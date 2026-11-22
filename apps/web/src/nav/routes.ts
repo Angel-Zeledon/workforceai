@@ -134,6 +134,7 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'public.setup', path: '/setup', level: 'public', section: null, title: 'app.pageTitles.setup', crumb: 'account' },
   { id: 'public.forgotPassword', path: '/forgot-password', level: 'public', section: null, title: 'app.pageTitles.forgotPassword', crumb: 'account' },
   { id: 'public.resetPassword', path: '/reset-password', level: 'public', section: null, title: 'app.pageTitles.resetPassword', crumb: 'account' },
+  { id: 'public.verifyEmail', path: '/verify-email', level: 'public', section: null, title: 'app.pageTitles.verifyEmail', crumb: 'account' },
   { id: 'public.terms', path: '/legal/terms', level: 'public', section: null, title: 'app.pageTitles.terms', crumb: 'account' },
   { id: 'public.privacy', path: '/legal/privacy', level: 'public', section: null, title: 'app.pageTitles.privacy', crumb: 'account' },
   { id: 'public.cookies', path: '/legal/cookies', level: 'public', section: null, title: 'app.pageTitles.cookies', crumb: 'account' },
