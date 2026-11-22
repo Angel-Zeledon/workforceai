@@ -7,7 +7,8 @@ import type { Config } from 'tailwindcss';
  * landing share a brand. Geist for sans, Geist Mono for code.
  */
 const config: Config = {
-  darkMode: 'media',
+  // Light only: the landing never switches to dark (owner decision 2026-11-21).
+  darkMode: 'class',
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
