@@ -45,13 +45,17 @@ with the same roles. Revoke a key in the app, or with
 
 A key created without scopes has `read` + `write` + `predict`. For a service
 that only scores data, create a `predict` key. Creating API keys, changing the
-password, deleting the account and billing checkout need an interactive
-session and always refuse API keys (`403`).
+password, exporting or deleting the account and billing checkout need an
+interactive session and always refuse API keys (`403`). Keys of an account
+whose email is not verified yet are refused with `403` and
+`detail.code = "email_unverified"`.
 
 ## Errors
 
-Errors are JSON with a `detail` field: a message string, or for request
-validation errors (`422`) a list of `{loc, msg, type}` objects.
+Errors are JSON with a `detail` field: a message string; for request
+validation errors (`422`) a list of `{loc, msg, type}` objects; and for errors
+a client must branch on, an object `{code, message}` (today only
+`email_unverified`).
 
 | Status | Meaning |
 |---|---|
@@ -81,9 +85,12 @@ A `429` also carries `Retry-After` (seconds).
 `Idempotency-Key` header (any unique string up to 255 characters; a UUID is
 ideal). A retry with the same key within 24 hours returns the run or batch job
 the first call created, with `Idempotent-Replayed: true`, instead of queuing
-the work twice. Reusing a key with a different body is a `422`; a retry while
-the first call is still in progress is a `409`. For batch jobs the key is
-bound to the deployment, file name and options, not the file contents.
+the work twice. Reusing a key with a different request is a `422` (for batch
+jobs the request is the deployment, the file name and contents, and the
+options); a retry while the first call is still in progress is a `409` with
+`Retry-After`. If the first call died mid-way, its claim expires within two
+minutes and the retry goes through. If the key store is unreachable the call
+fails with `503` rather than risking a duplicate; retry it.
 
 ## Pagination
 

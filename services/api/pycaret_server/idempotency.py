@@ -6,13 +6,20 @@ twice. Sending the same ``Idempotency-Key`` header makes the retry return the
 resource the first request created (its *current* state) instead of a new
 one, flagged with ``Idempotent-Replayed: true``.
 
-Records are scoped per user and route, live ``Settings.idempotency_ttl_seconds``
-(24 h by default) and hold only the created resource id plus a fingerprint of
-the request: reusing a key with a different body is a 422, and a retry that
-arrives while the first request is still running gets a 409. Storage is Redis
-when ``PYCARET_RUNS_BACKEND=redis`` (shared by every API process) and an
-in-process dict otherwise; a Redis error degrades to the in-process store
-rather than failing the request.
+Records are scoped per user and route and hold only the created resource id
+plus a fingerprint of the request: reusing a key with a different request is a
+422, and a retry that arrives while the first request is still running gets a
+409. While a request runs its claim is a *pending* marker that lives only
+``Settings.idempotency_pending_ttl_seconds`` (120 s by default, refreshed by
+:meth:`Idempotency.touch` on long steps), so a request that crashed mid-way
+blocks retries for at most that long; only a completed request is remembered
+for ``Settings.idempotency_ttl_seconds`` (24 h).
+
+Storage is Redis when ``PYCARET_RUNS_BACKEND=redis`` (shared by every API
+process) and a bounded in-process dict otherwise (one process only: run a
+single API worker without Redis). With Redis configured, a Redis error fails
+the request with 503 rather than falling back to a second store, so a claim
+and its completion can never land in different stores.
 """
 
 from __future__ import annotations
@@ -21,9 +28,10 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import HTTPException, Request, status
 
@@ -37,90 +45,130 @@ _MAX_KEY_LEN = 255
 _PENDING = "__pending__"
 
 
-class _MemoryStore:
-    def __init__(self) -> None:
+class _Store(Protocol):
+    def claim(self, key: str, value: str, ttl: int) -> str | None: ...
+    def put(self, key: str, value: str, ttl: int) -> None: ...
+    def delete(self, key: str) -> None: ...
+
+
+class StoreUnavailable(Exception):
+    """The configured store could not answer (Redis down)."""
+
+
+class MemoryStore:
+    """In-process store with TTLs, a periodic sweep and a hard size cap.
+
+    Once ``max_rows`` is reached the oldest-written rows are evicted first,
+    so memory stays bounded whatever a client sends.
+    """
+
+    _SWEEP_EVERY = 512
+
+    def __init__(self, *, max_rows: int = 50_000, clock: Callable[[], float] | None = None) -> None:
+        # key -> (expires_at, value); dict order = oldest write first.
         self._rows: dict[str, tuple[float, str]] = {}
+        self._max_rows = max_rows
+        self._clock = clock or time.monotonic
+        self._calls = 0
         self._lock = Lock()
 
-    def _live(self, key: str) -> str | None:
-        row = self._rows.get(key)
-        if row is None or row[0] <= time.monotonic():
-            self._rows.pop(key, None)
-            return None
-        return row[1]
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def _write(self, key: str, value: str, ttl: int, now: float) -> None:
+        self._rows.pop(key, None)  # re-insert = newest
+        self._rows[key] = (now + ttl, value)
+        self._calls += 1
+        if self._calls % self._SWEEP_EVERY == 0:
+            for k in [k for k, (exp, _) in self._rows.items() if exp <= now]:
+                del self._rows[k]
+        while len(self._rows) > self._max_rows:
+            self._rows.pop(next(iter(self._rows)))
 
     def claim(self, key: str, value: str, ttl: int) -> str | None:
         """Store ``value`` unless a live value exists; return that value."""
         with self._lock:
-            existing = self._live(key)
-            if existing is not None:
-                return existing
-            self._rows[key] = (time.monotonic() + ttl, value)
+            now = self._clock()
+            row = self._rows.get(key)
+            if row is not None and row[0] > now:
+                return row[1]
+            self._write(key, value, ttl, now)
             return None
 
     def put(self, key: str, value: str, ttl: int) -> None:
         with self._lock:
-            self._rows[key] = (time.monotonic() + ttl, value)
+            self._write(key, value, ttl, self._clock())
 
     def delete(self, key: str) -> None:
         with self._lock:
             self._rows.pop(key, None)
 
 
-class _RedisStore:
-    def __init__(self, client: Any, fallback: _MemoryStore) -> None:
+class RedisStore:
+    """Redis-backed store; every client error raises :class:`StoreUnavailable`."""
+
+    def __init__(self, client: Any) -> None:
         self._r = client
-        self._fallback = fallback
 
     def claim(self, key: str, value: str, ttl: int) -> str | None:
-        try:
-            if self._r.set(key, value, nx=True, ex=ttl):
-                return None
-            existing = self._r.get(key)
-            return existing.decode() if isinstance(existing, bytes) else existing
-        except Exception:  # noqa: BLE001 - degrade, never fail the request
-            logger.warning("idempotency: redis error, using memory", exc_info=True)
-            return self._fallback.claim(key, value, ttl)
+        for _attempt in range(3):
+            try:
+                if self._r.set(key, value, nx=True, ex=ttl):
+                    return None
+                existing = self._r.get(key)
+            except Exception as exc:  # noqa: BLE001 - any client error
+                raise StoreUnavailable from exc
+            if existing is not None:
+                return existing.decode() if isinstance(existing, bytes) else existing
+            # Expired between SET NX and GET: try to claim again.
+        raise StoreUnavailable("idempotency key kept expiring during claim")
 
     def put(self, key: str, value: str, ttl: int) -> None:
         try:
             self._r.set(key, value, ex=ttl)
-        except Exception:  # noqa: BLE001
-            self._fallback.put(key, value, ttl)
+        except Exception as exc:  # noqa: BLE001
+            raise StoreUnavailable from exc
 
     def delete(self, key: str) -> None:
         try:
             self._r.delete(key)
-        except Exception:  # noqa: BLE001
-            self._fallback.delete(key)
+        except Exception as exc:  # noqa: BLE001
+            raise StoreUnavailable from exc
 
 
-def _store(request: Request) -> _MemoryStore | _RedisStore:
+def _store(request: Request) -> _Store:
     store = getattr(request.app.state, "idempotency_store", None)
     if store is None:
         settings = get_settings()
-        memory = _MemoryStore()
-        store = memory
         if settings.runs_backend == "redis":
-            try:
-                import redis  # optional dependency; only for the redis backend
+            import redis  # optional dependency; required by the redis backend
 
-                client = redis.Redis.from_url(
+            store = RedisStore(
+                redis.Redis.from_url(
                     settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
                 )
-                store = _RedisStore(client, memory)
-            except Exception:  # noqa: BLE001
-                logger.warning("idempotency: redis unavailable, using memory", exc_info=True)
+            )
+        else:
+            store = MemoryStore()
         request.app.state.idempotency_store = store
     return store
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        f"{HEADER} store unavailable; retry later",
+        headers={"Retry-After": "5"},
+    )
 
 
 @dataclass
 class Idempotency:
     """Handle returned by :func:`begin`.
 
-    ``replay_id`` is set when the key was already used for this request; the
-    route returns that resource. Otherwise the route does its work and calls
+    ``replay_id`` is set when the key already created a resource; the route
+    returns it, or calls :meth:`reclaim` when it no longer exists. Otherwise
+    the route does its work, calling :meth:`touch` between long steps, then
     :meth:`complete` (or :meth:`release` when it fails).
     """
 
@@ -129,15 +177,38 @@ class Idempotency:
     _key: str | None = None
     _fingerprint: str = ""
     _ttl: int = 0
+    _pending_ttl: int = 0
+
+    def _put(self, resource_id: str, ttl: int) -> None:
+        if self._store is None or self._key is None:
+            return
+        value = json.dumps({"fp": self._fingerprint, "id": resource_id})
+        try:
+            self._store.put(self._key, value, ttl)
+        except StoreUnavailable:
+            # The pending marker then simply expires (short TTL).
+            logger.warning("idempotency: store unavailable while writing a key")
+
+    def touch(self) -> None:
+        """Extend the pending marker by another pending TTL."""
+        if self.replay_id is None:
+            self._put(_PENDING, self._pending_ttl)
+
+    def reclaim(self) -> None:
+        """The replayed resource is gone: own the key again and create anew."""
+        self.replay_id = None
+        self._put(_PENDING, self._pending_ttl)
 
     def complete(self, resource_id: str) -> None:
-        if self._store is not None and self._key is not None:
-            value = json.dumps({"fp": self._fingerprint, "id": resource_id})
-            self._store.put(self._key, value, self._ttl)
+        self._put(resource_id, self._ttl)
 
     def release(self) -> None:
-        if self._store is not None and self._key is not None:
+        if self._store is None or self._key is None:
+            return
+        try:
             self._store.delete(self._key)
+        except StoreUnavailable:
+            logger.warning("idempotency: store unavailable while releasing a key")
 
 
 def begin(
@@ -158,12 +229,28 @@ def begin(
             f"{HEADER} must be 1-{_MAX_KEY_LEN} characters",
         )
     fp = hashlib.sha256(json.dumps(fingerprint, sort_keys=True, default=str).encode()).hexdigest()
-    ttl = get_settings().idempotency_ttl_seconds
-    store = _store(request)
+    settings = get_settings()
+    try:
+        store = _store(request)
+    except Exception as exc:  # noqa: BLE001 - missing redis package / bad URL
+        logger.warning("idempotency: store unavailable", exc_info=True)
+        raise _unavailable() from exc
     skey = "pycaret:idem:" + hashlib.sha256(f"{user_id}\0{route}\0{key}".encode()).hexdigest()
-    existing = store.claim(skey, json.dumps({"fp": fp, "id": _PENDING}), ttl)
+    handle = Idempotency(
+        _store=store,
+        _key=skey,
+        _fingerprint=fp,
+        _ttl=settings.idempotency_ttl_seconds,
+        _pending_ttl=settings.idempotency_pending_ttl_seconds,
+    )
+    pending = json.dumps({"fp": fp, "id": _PENDING})
+    try:
+        existing = store.claim(skey, pending, settings.idempotency_pending_ttl_seconds)
+    except StoreUnavailable as exc:
+        logger.warning("idempotency: store unavailable", exc_info=True)
+        raise _unavailable() from exc
     if existing is None:
-        return Idempotency(_store=store, _key=skey, _fingerprint=fp, _ttl=ttl)
+        return handle
     row = json.loads(existing)
     if row.get("fp") != fp:
         raise HTTPException(
@@ -174,5 +261,7 @@ def begin(
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"a request with this {HEADER} is still being processed; retry shortly",
+            headers={"Retry-After": "2"},
         )
-    return Idempotency(replay_id=row["id"])
+    handle.replay_id = row["id"]
+    return handle

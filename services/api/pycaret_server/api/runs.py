@@ -165,6 +165,7 @@ def submit_run(
         if replayed is not None:
             response.headers[idempotency.REPLAYED_HEADER] = "true"
             return _serialise_run(replayed, db)
+        idem.reclaim()  # the run it created was deleted: queue a new one
     try:
         run = dispatch_run(db, e, payload, user_id=user.id)
     except BaseException:

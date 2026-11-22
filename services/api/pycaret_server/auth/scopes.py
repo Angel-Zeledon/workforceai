@@ -27,10 +27,14 @@ for the rest of the request (:func:`apply_api_key_policy`).
 
 from __future__ import annotations
 
+import weakref
 from typing import Any
 
 from fastapi import HTTPException, Request, status
+from sqlalchemy import event
 from sqlalchemy.orm.attributes import set_committed_value
+
+from pycaret_server.db import User
 
 #: The scope vocabulary accepted when minting a key.
 API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin"})
@@ -68,11 +72,35 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/auth/change-password"): frozenset({SESSION_ONLY}),
     ("DELETE", "/api/v1/auth/me"): frozenset({SESSION_ONLY}),
+    # Full personal-data export: an account action, not a data API.
+    ("GET", "/api/v1/auth/me/export"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/checkout"): frozenset({SESSION_ONLY}),
     ("POST", "/api/v1/workspaces/{workspace_id}/billing/portal"): frozenset({SESSION_ONLY}),
 }
 
 _admin_route_cache: dict[int, bool] = {}
+
+# User instances authenticated by a key without ``admin`` in this request.
+# Weak, so it empties itself when the request's session and objects go.
+_SUPERUSER_DROPPED: weakref.WeakSet[User] = weakref.WeakSet()
+
+
+def drop_superuser_bypass(user: User) -> None:
+    """Treat ``user`` as a non-superuser for as long as this instance lives.
+
+    ``set_committed_value`` never marks the column dirty, so nothing is
+    written back; the ``refresh`` listener below re-applies it whenever the
+    row is reloaded (``db.refresh``, or the lazy reload after a rollback or
+    ``expire``), so a route cannot accidentally restore the bypass.
+    """
+    _SUPERUSER_DROPPED.add(user)
+    set_committed_value(user, "is_superuser", False)
+
+
+@event.listens_for(User, "refresh")
+def _keep_superuser_dropped(target: User, _context: Any, attrs: Any) -> None:
+    if target in _SUPERUSER_DROPPED and (attrs is None or "is_superuser" in attrs):
+        set_committed_value(target, "is_superuser", False)
 
 
 def granted_scopes(key_scopes: list[str] | None) -> frozenset[str]:
@@ -133,13 +161,12 @@ def apply_api_key_policy(request: Request, user: Any, key: Any) -> None:
     """Everything an API key adds on top of resolving its user.
 
     Enforces the key's scopes for the matched route, drops the superuser
-    bypass for keys without ``admin`` (in this request's session only:
-    ``set_committed_value`` never marks the column dirty, so nothing is
-    written back) and applies the per-key rate limit.
+    bypass for keys without ``admin`` (:func:`drop_superuser_bypass`) and
+    applies the per-key rate limit.
     """
     enforce_key_scopes(request, key.scopes)
     if user.is_superuser and "admin" not in granted_scopes(key.scopes):
-        set_committed_value(user, "is_superuser", False)
+        drop_superuser_bypass(user)
     request.state.api_key_id = key.id
 
     from pycaret_server.ratelimit import enforce_api_key_limit

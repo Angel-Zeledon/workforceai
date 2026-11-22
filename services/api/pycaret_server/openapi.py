@@ -65,13 +65,16 @@ further:
 | `admin` | installation-admin endpoints (`/admin/*`); platform administrators only |
 
 A key created without scopes has `read` + `write` + `predict`. Creating keys,
-changing the password, deleting the account and billing checkout need an
-interactive session and refuse API keys.
+changing the password, exporting or deleting the account and billing checkout
+need an interactive session and refuse API keys. Keys of accounts whose email
+is not verified yet are refused (`403`, `detail.code` = `email_unverified`).
 
 ## Errors
 
-Every error is JSON with a `detail` field: a human-readable string, or for
-request validation errors (`422`) a list of `{{loc, msg, type}}` objects.
+Every error is JSON with a `detail` field: a human-readable string; for
+request validation errors (`422`) a list of `{{loc, msg, type}}` objects; and
+for errors a client must branch on, an object `{{code, message}}` (today:
+`email_unverified`).
 `401` means the credential is missing, invalid, expired or revoked; `403` that
 it is valid but lacks the scope or role; `404` that the resource does not
 exist *or is not visible to you* (ids of other tenants are never confirmed).
@@ -89,7 +92,9 @@ up); a `429` adds `Retry-After` (seconds).
 `Idempotency-Key` header (any unique string up to 255 characters, e.g. a
 UUID). Retrying with the same key within 24 hours returns the resource the
 first call created, with `Idempotent-Replayed: true`, instead of creating a
-second one. Reusing a key with a different request is a `422`.
+second one. Reusing a key with a different request (for batch jobs: another
+file) is a `422`; a retry while the first call still runs is a `409`. A claim
+left by a call that died expires within two minutes.
 
 ## Pagination
 
@@ -157,6 +162,11 @@ _ERROR_SCHEMA: dict[str, Any] = {
             "anyOf": [
                 {"type": "string"},
                 {"type": "array", "items": {"$ref": "#/components/schemas/ValidationError"}},
+                {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+                },
             ],
         }
     },

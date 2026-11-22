@@ -98,11 +98,15 @@ def _authenticated_routes() -> list[tuple[str, str, frozenset[str]]]:
     from fastapi.routing import APIRoute
 
     from pycaret_server.app import create_app
-    from pycaret_server.auth.deps import get_current_user
+    from pycaret_server.auth.deps import get_current_user, get_current_user_allow_unverified
     from pycaret_server.auth.scopes import required_scopes
 
+    # Both entry points: the verified gate and the verify-flow dependency
+    # (which the gate wraps), so routes using either one are covered.
+    auth_deps = (get_current_user, get_current_user_allow_unverified)
+
     def uses_auth(dependant) -> bool:
-        return any(d.call is get_current_user or uses_auth(d) for d in dependant.dependencies)
+        return any(d.call in auth_deps or uses_auth(d) for d in dependant.dependencies)
 
     out = []
     for route in create_app().routes:
@@ -164,6 +168,19 @@ def test_route_table_is_complete_and_pins_the_exceptions() -> None:
     assert table[("GET", f"{API}/admin/queues")] == {"admin"}  # via require_admin
     assert table[("POST", f"{API}/experiments/{{experiment_id}}/runs")] == {"write"}
     assert table[("GET", f"{API}/runs/{{run_id}}/trials")] == {"read"}
+    assert table[("GET", f"{API}/auth/me/export")] == {"session"}
+    # A route that only takes the allow-unverified dependency is in the table.
+    assert table[("GET", f"{API}/auth/me")] == {"read"}
+
+
+def test_an_unlisted_route_falls_back_to_the_method_rule() -> None:
+    from pycaret_server.auth.scopes import granted_scopes, required_scopes
+
+    for method, path in (("GET", "/api/v1/new-thing"), ("POST", "/api/v1/new-thing")):
+        needed = required_scopes(method, path)
+        assert not needed & granted_scopes(["predict"]), "predict keys stay inference-only"
+        assert not needed & granted_scopes(["admin"]), "admin keys stay admin-only"
+    assert required_scopes("GET", "/api/v1/admin/new-thing") == {"admin"}
 
 
 @pytest.mark.parametrize(
@@ -385,3 +402,214 @@ def test_create_run_with_idempotency_key_queues_once(client, monkeypatch) -> Non
     plain = client.post(url, json=body, headers=key)
     assert plain.status_code == 202 and "Idempotent-Replayed" not in plain.headers
     assert len(calls) == 3
+
+
+def test_batch_idempotency_compares_file_contents(client, monkeypatch) -> None:
+    import uuid as _uuid
+    from types import SimpleNamespace
+
+    from pycaret_server.api import batch_predictions as bp
+
+    jobs: dict[str, SimpleNamespace] = {}
+    staged: list[bool] = []
+
+    async def fake_queue(db, d, user, file, ignore, *, on_staged=None):
+        await file.read()
+        if on_staged is not None:
+            on_staged()
+            staged.append(True)
+        job = SimpleNamespace(id=str(_uuid.uuid4()))
+        jobs[job.id] = job
+        return job
+
+    deployment = SimpleNamespace(id="dep-1", workspace_id="ws-1", status="active")
+    monkeypatch.setattr(bp, "_get_deployment", lambda db, ref: deployment)
+    monkeypatch.setattr(bp, "require_workspace_writer", lambda *a, **k: None)
+    monkeypatch.setattr(bp, "_queue_batch_job", fake_queue)
+    monkeypatch.setattr(bp, "_serialise", lambda b: {"id": b.id})
+    monkeypatch.setattr(bp, "_find_batch", lambda db, batch_id: jobs.get(batch_id))
+
+    key = {"X-API-Key": _mint(client, _signup(client), ["predict"])}
+    url = f"{API}/deployments/dep-1/batch"
+
+    def post(content: bytes):
+        headers = {**key, "Idempotency-Key": "batch-1"}
+        return client.post(url, files={"file": ("in.csv", content)}, headers=headers)
+
+    first = post(b"a,b\n1,2\n")
+    assert first.status_code == 202, first.text
+    again = post(b"a,b\n1,2\n")
+    assert again.json()["id"] == first.json()["id"]
+    assert again.headers["Idempotent-Replayed"] == "true"
+    assert post(b"a,b\n9,9\n").status_code == 422, "same file name, other contents"
+    assert len(jobs) == 1 and staged == [True]
+
+    # The replayed job was deleted: the key is reclaimed and a new job queued.
+    jobs.clear()
+    fresh = post(b"a,b\n1,2\n")
+    assert fresh.status_code == 202 and fresh.json()["id"] != first.json()["id"]
+    assert "Idempotent-Replayed" not in fresh.headers
+
+
+def _fake_request(store):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(idempotency_store=store)))
+
+
+def test_idempotency_keys_are_isolated_per_user() -> None:
+    from pycaret_server import idempotency
+    from pycaret_server.idempotency import MemoryStore
+
+    req = _fake_request(MemoryStore())
+    a = idempotency.begin(req, user_id="alice", route="runs:e1", key="k", fingerprint={"x": 1})
+    a.complete("run-alice")
+    b = idempotency.begin(req, user_id="bob", route="runs:e1", key="k", fingerprint={"x": 2})
+    assert b.replay_id is None, "bob must neither see nor collide with alice's record"
+    b.complete("run-bob")
+    again = idempotency.begin(req, user_id="alice", route="runs:e1", key="k", fingerprint={"x": 1})
+    assert again.replay_id == "run-alice"
+
+
+def test_concurrent_claims_have_one_winner_and_a_dead_claim_expires() -> None:
+    import threading
+
+    from fastapi import HTTPException
+
+    from pycaret_server import idempotency
+    from pycaret_server.config import get_settings
+    from pycaret_server.idempotency import MemoryStore
+
+    now = [1000.0]
+    req = _fake_request(MemoryStore(clock=lambda: now[0]))
+    results: list[object] = []
+    barrier = threading.Barrier(8)
+
+    def worker() -> None:
+        barrier.wait()
+        try:
+            results.append(idempotency.begin(req, user_id="u", route="r", key="k", fingerprint=1))
+        except HTTPException as exc:
+            results.append(exc.status_code)
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    codes = sorted(r for r in results if isinstance(r, int))
+    assert len(results) - len(codes) == 1 and codes == [409] * 7
+
+    # The winner "crashed" (never completed): its claim lapses after the
+    # pending TTL, not after 24 h, and a retry then owns the key.
+    now[0] += get_settings().idempotency_pending_ttl_seconds + 1
+    retry = idempotency.begin(req, user_id="u", route="r", key="k", fingerprint=1)
+    assert retry.replay_id is None
+    retry.complete("res-1")
+    now[0] += 3600  # a completed key outlives the pending TTL
+    replay = idempotency.begin(req, user_id="u", route="r", key="k", fingerprint=1)
+    assert replay.replay_id == "res-1"
+
+
+def test_memory_store_is_bounded() -> None:
+    from pycaret_server.idempotency import MemoryStore
+
+    store = MemoryStore(max_rows=100)
+    for i in range(1000):
+        store.claim(f"k{i}", "v", 3600)
+    assert len(store) == 100
+    assert store.claim("k999", "other", 3600) == "v", "the newest rows are kept"
+
+
+def test_redis_errors_fail_closed_with_503() -> None:
+    from fastapi import HTTPException
+
+    from pycaret_server import idempotency
+    from pycaret_server.idempotency import RedisStore
+
+    class Down:
+        def set(self, *a, **k):
+            raise ConnectionError("down")
+
+        get = delete = set
+
+    with pytest.raises(HTTPException) as exc:
+        idempotency.begin(
+            _fake_request(RedisStore(Down())), user_id="u", route="r", key="k", fingerprint=1
+        )
+    assert exc.value.status_code == 503
+
+
+def test_unverified_users_keys_are_refused(tmp_path, monkeypatch) -> None:
+    from pycaret_server import mailer
+
+    monkeypatch.setattr(mailer, "deliver", lambda msg: None)
+    with _app_client(
+        tmp_path,
+        PYCARET_SMTP_HOST="smtp.test",
+        PYCARET_PUBLIC_BASE_URL="http://app.test",
+        PYCARET_REQUIRE_EMAIL_VERIFICATION="true",
+    ) as client:
+        from pycaret_server.api.api_keys import _mint_token
+        from pycaret_server.db import ApiKey, User
+        from pycaret_server.db import session as sess_mod
+
+        r = client.post(
+            f"{API}/auth/signup",
+            json={"email": USER_EMAIL, "password": PW, "accept_terms": True},
+        )
+        assert r.status_code == 202 and r.json()["verification_required"], r.text
+        plaintext, prefix, digest = _mint_token()
+        with sess_mod.session_factory() as db:
+            user = db.query(User).filter(User.email == USER_EMAIL).one()
+            assert user.email_verified_at is None
+            db.add(ApiKey(name="k", token_hash=digest, prefix=prefix, user_id=user.id))
+            db.commit()
+        h = {"X-API-Key": plaintext}
+        for path in (f"{API}/auth/me", f"{API}/workspaces"):
+            r = client.get(path, headers=h)
+            assert r.status_code == 403, (path, r.text)
+            assert r.json()["detail"]["code"] == "email_unverified"
+
+
+def test_superuser_drop_survives_rollback_and_refresh(client) -> None:
+    from pycaret_server.auth.scopes import drop_superuser_bypass
+    from pycaret_server.db import User
+    from pycaret_server.db import session as sess_mod
+
+    _bootstrap(client)
+    with sess_mod.session_factory() as db:
+        user = db.query(User).filter(User.email == ADMIN_EMAIL).one()
+        drop_superuser_bypass(user)
+        assert user.is_superuser is False
+        db.rollback()  # expires the instance; the next access reloads it
+        assert user.is_superuser is False
+        db.refresh(user)
+        assert user.is_superuser is False
+        db.expire(user)
+        assert user.is_superuser is False
+        user.display_name = "still root"
+        db.commit()
+    with sess_mod.session_factory() as db:
+        assert db.query(User).filter(User.email == ADMIN_EMAIL).one().is_superuser is True
+
+
+def test_bound_key_check_reads_the_x_api_key_header(client) -> None:
+    from starlette.requests import Request
+
+    from pycaret_server.api.api_keys import _mint_token
+    from pycaret_server.api.deployments import _key_workspace_mismatch
+    from pycaret_server.db import ApiKey, User
+    from pycaret_server.db import session as sess_mod
+
+    session = _signup(client)
+    ws = client.get(f"{API}/workspaces", headers=session).json()[0]["id"]
+    plaintext, prefix, digest = _mint_token()
+    with sess_mod.session_factory() as db:
+        user = db.query(User).filter(User.email == USER_EMAIL).one()
+        db.add(ApiKey(name="k", token_hash=digest, prefix=prefix, user_id=user.id, workspace_id=ws))
+        db.commit()
+        for header in (b"x-api-key", b"x-pycaret-key"):
+            req = Request({"type": "http", "headers": [(header, plaintext.encode())]})
+            assert _key_workspace_mismatch(req, db, "another-workspace") is True
+            assert _key_workspace_mismatch(req, db, ws) is False

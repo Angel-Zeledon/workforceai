@@ -13,8 +13,10 @@ The work itself (validate, predict, store) runs in the background; see
 
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
@@ -107,6 +109,26 @@ async def _stage_upload(file: UploadFile, target: Path, max_bytes: int) -> int:
     return total
 
 
+async def _hash_upload(file: UploadFile, max_bytes: int) -> str:
+    """SHA-256 of the upload (capped like staging), rewound for staging."""
+    digest = hashlib.sha256()
+    total = 0
+    while chunk := await file.read(1024 * 1024):
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                f"upload exceeds {max_bytes // (1024 * 1024)} MB cap",
+            )
+        digest.update(chunk)
+    await file.seek(0)
+    return digest.hexdigest()
+
+
+def _find_batch(db: Session, batch_id: str) -> BatchPrediction | None:
+    return db.get(BatchPrediction, batch_id)
+
+
 @router.post("/deployments/{deployment_ref}/batch", status_code=status.HTTP_202_ACCEPTED)
 async def create_batch_job(
     deployment_ref: str,
@@ -126,25 +148,31 @@ async def create_batch_job(
     output untouched). Poll ``GET /batch-jobs/{id}``.
 
     An ``Idempotency-Key`` header makes retries safe: a repeat with the same
-    key, deployment, file name and options returns the job the first call
-    queued (``Idempotent-Replayed: true``). File contents are not compared.
+    key, deployment, file (name and SHA-256 of its contents) and options
+    returns the job the first call queued (``Idempotent-Replayed: true``).
     """
     d = _get_deployment(db, deployment_ref)
     require_workspace_writer(user, db, d.workspace_id)
+    content_hash = (
+        await _hash_upload(file, get_settings().batch_max_upload_bytes)
+        if idempotency_key is not None
+        else None
+    )
     idem = idempotency.begin(
         request,
         user_id=user.id,
         route=f"batch:{d.id}",
         key=idempotency_key,
-        fingerprint=[file.filename, ignore_extra_columns],
+        fingerprint=[file.filename, content_hash, ignore_extra_columns],
     )
     if idem.replay_id is not None:
-        replayed = db.get(BatchPrediction, idem.replay_id)
+        replayed = _find_batch(db, idem.replay_id)
         if replayed is not None:
             response.headers[idempotency.REPLAYED_HEADER] = "true"
             return _serialise(replayed)
+        idem.reclaim()  # the job it created was deleted: queue a new one
     try:
-        b = await _queue_batch_job(db, d, user, file, ignore_extra_columns)
+        b = await _queue_batch_job(db, d, user, file, ignore_extra_columns, on_staged=idem.touch)
     except BaseException:
         idem.release()
         raise
@@ -153,9 +181,19 @@ async def create_batch_job(
 
 
 async def _queue_batch_job(
-    db: Session, d: Deployment, user: User, file: UploadFile, ignore_extra_columns: bool
+    db: Session,
+    d: Deployment,
+    user: User,
+    file: UploadFile,
+    ignore_extra_columns: bool,
+    *,
+    on_staged: Callable[[], None] | None = None,
 ) -> BatchPrediction:
-    """Stage the upload, create the Job + BatchPrediction rows and submit."""
+    """Stage the upload, create the Job + BatchPrediction rows and submit.
+
+    ``on_staged`` runs once the (possibly slow) upload is stored, e.g. to
+    extend an idempotency claim.
+    """
     if d.status != "active":
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"deployment status is {d.status!r}; cannot serve"
@@ -180,6 +218,8 @@ async def _queue_batch_job(
             input_uri = get_object_store().put_file(
                 f"batch-predictions/{batch_id}/input{suffix}", fp
             )
+    if on_staged is not None:
+        on_staged()
 
     job = Job(
         kind=svc.JOB_KIND,
