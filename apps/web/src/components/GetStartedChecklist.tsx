@@ -14,6 +14,7 @@ import { errorMessage } from '@/api/client';
 import { onboardingApi, sampleDatasetsApi } from '@/api/endpoints';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { SampleDatasetsBrowserModal } from '@/components/SampleDatasetsBrowserModal';
 
 const DISMISS_KEY = 'pycaret.getStarted.dismissed';
@@ -39,6 +40,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
   const { t } = useTranslation('workspaces');
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { canWrite } = useWorkspaceAccess(wsId);
   const [dismissed, setDismissed] = useState(() => readDismissed(wsId));
   const onboarding = useQuery({
     queryKey: ['onboarding', wsId],
@@ -58,7 +60,8 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
     },
   });
 
-  if (dismissed) return null;
+  // Viewers cannot create projects or samples; the checklist would only dead-end.
+  if (dismissed || !canWrite) return null;
   if (onboarding.isError) {
     return (
       <Card header={t('checklist.title')}>

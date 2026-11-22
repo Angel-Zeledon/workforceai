@@ -40,7 +40,12 @@
       "running": "Entrenamiento en curso",
       "fix": "Siguiente: revisa las ejecuciones fallidas",
       "compare": "Siguiente: compara resultados y despliega"
-    }
+    },
+    "loadErrorTitle": "No se pudo abrir este espacio de trabajo",
+    "backToWorkspaces": "Volver a espacios de trabajo",
+    "readOnlyEmptyTitle": "No hay proyectos que mostrar",
+    "readOnlyEmptyBody": "Tienes acceso de solo lectura a este espacio de trabajo. Pide a un administrador permiso de edición o acceso a un proyecto.",
+    "renameOrDelete": "Renombrar o eliminar espacio de trabajo"
   },
   "newProject": {
     "title": "Nuevo proyecto",
@@ -85,7 +90,16 @@
       "cancelledCount_other": "canceladas · {{count}}"
     },
     "tools": "Herramientas",
-    "membersAccess": "Miembros y acceso"
+    "membersAccess": "Miembros y acceso",
+    "loadErrorTitle": "No se pudo abrir este proyecto",
+    "backToProjects": "Volver a proyectos",
+    "rename": "Renombrar proyecto",
+    "delete": "Eliminar proyecto",
+    "renameDialogTitle": "Renombrar proyecto",
+    "deleteDialogTitle": "¿Eliminar el proyecto «{{name}}»?",
+    "deleteDialogBody": "Se eliminará para siempre el proyecto con sus experimentos, ejecuciones, pipelines y modelos entrenados. No se puede deshacer.",
+    "deleteConfirm": "Eliminar proyecto",
+    "deleting": "Eliminando…"
   },
   "useCases": {
     "title": "Casos de uso",
@@ -293,5 +307,20 @@
       "failed": "Fallida",
       "cancelled": "Cancelada"
     }
+  },
+  "danger": {
+    "title": "Renombrar y eliminar",
+    "subtitle": "Cambia el nombre del espacio de trabajo o elimínalo para siempre.",
+    "renameTitle": "Nombre del espacio de trabajo",
+    "renameBody": "Renombra el espacio de trabajo o edita su descripción.",
+    "renameButton": "Renombrar",
+    "renameDialogTitle": "Renombrar espacio de trabajo",
+    "deleteTitle": "Eliminar este espacio de trabajo",
+    "deleteBody": "Elimina para siempre el espacio de trabajo y todo lo que contiene: proyectos, conjuntos de datos, ejecuciones, modelos y despliegues.",
+    "deleteButton": "Eliminar espacio de trabajo",
+    "deleteDialogTitle": "¿Eliminar el espacio de trabajo «{{name}}»?",
+    "deleteDialogBody": "Se eliminarán todos los proyectos, conjuntos de datos, ejecuciones, modelos y despliegues de este espacio de trabajo. No se puede deshacer.",
+    "deleteConfirm": "Eliminar espacio de trabajo",
+    "deleting": "Eliminando…"
   }
 }

@@ -40,7 +40,12 @@
       "running": "Training in progress",
       "fix": "Next: review failed runs",
       "compare": "Next: compare results and deploy"
-    }
+    },
+    "loadErrorTitle": "Couldn't open this workspace",
+    "backToWorkspaces": "Back to workspaces",
+    "readOnlyEmptyTitle": "No projects to show",
+    "readOnlyEmptyBody": "You have read-only access to this workspace. Ask a workspace admin for edit access or for access to a project.",
+    "renameOrDelete": "Rename or delete workspace"
   },
   "newProject": {
     "title": "New project",
@@ -85,7 +90,16 @@
       "cancelledCount_other": "cancelled · {{count}}"
     },
     "tools": "Tools",
-    "membersAccess": "Members and access"
+    "membersAccess": "Members and access",
+    "loadErrorTitle": "Couldn't open this project",
+    "backToProjects": "Back to projects",
+    "rename": "Rename project",
+    "delete": "Delete project",
+    "renameDialogTitle": "Rename project",
+    "deleteDialogTitle": "Delete project \"{{name}}\"?",
+    "deleteDialogBody": "This permanently deletes the project with its experiments, runs, pipelines and trained models. This cannot be undone.",
+    "deleteConfirm": "Delete project",
+    "deleting": "Deleting…"
   },
   "useCases": {
     "title": "Use cases",
@@ -293,5 +307,20 @@
       "failed": "Failed",
       "cancelled": "Cancelled"
     }
+  },
+  "danger": {
+    "title": "Rename and delete",
+    "subtitle": "Change the workspace name or remove it for good.",
+    "renameTitle": "Workspace name",
+    "renameBody": "Rename the workspace or edit its description.",
+    "renameButton": "Rename",
+    "renameDialogTitle": "Rename workspace",
+    "deleteTitle": "Delete this workspace",
+    "deleteBody": "Permanently deletes the workspace and everything in it: projects, datasets, runs, models and deployments.",
+    "deleteButton": "Delete workspace",
+    "deleteDialogTitle": "Delete workspace \"{{name}}\"?",
+    "deleteDialogBody": "All projects, datasets, runs, models and deployments in this workspace will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete workspace",
+    "deleting": "Deleting…"
   }
 }
