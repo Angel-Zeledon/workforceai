@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { Connections } from '@/pages/Connections';
 import { Secrets } from '@/pages/Secrets';
 import { LLMSettings } from '@/pages/LLMSettings';
-import { ApiKeysPanel } from '@/pages/ApiKeysPanel';
+import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { UsagePlan } from '@/pages/UsagePlan';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { setLanguage } from '@/i18n';

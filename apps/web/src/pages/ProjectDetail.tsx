@@ -30,7 +30,8 @@ import {
 import { errorMessage } from '@/api/client';
 import type { Run } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
-import { FlowStepper, deriveFlow, type FlowStepKey } from '@/components/FlowStepper';
+import { FlowStepper } from '@/components/FlowStepper';
+import { deriveFlow, type FlowStepKey } from '@/components/flowSteps';
 import { ProjectMembersSection } from '@/components/ProjectMembersSection';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';

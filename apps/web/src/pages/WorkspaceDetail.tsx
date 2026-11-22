@@ -20,10 +20,10 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatRelativeTime } from '@/i18n/format';
 
-export type NextStepKind = 'data' | 'train' | 'running' | 'fix' | 'compare';
+type NextStepKind = 'data' | 'train' | 'running' | 'fix' | 'compare';
 
 /** Where a project stands, from its experiments' run stats (undefined = not loaded). */
-export function nextStepFor(experiments: Experiment[] | undefined): NextStepKind | undefined {
+function nextStepFor(experiments: Experiment[] | undefined): NextStepKind | undefined {
   if (!experiments) return undefined;
   if (experiments.length === 0) return 'data';
   let total = 0;
