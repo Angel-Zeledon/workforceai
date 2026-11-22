@@ -351,3 +351,31 @@ at 1440px and 375px in light and dark.
    cost, no user value); labels change only.
 3. **Last project memory** as the post-login landing (vs always the Projects
    page). Proposal: last project.
+
+## Revision 2026-11-22: stable sidebar
+
+Owner feedback (repeated): the menu changed its items when the user changed
+screens (4 workspace items vs 6 project items), so people did not know where
+they were. This revision supersedes the per-level nav of section 2.2/2.3.
+
+- **One fixed list, every screen**: Projects, Overview, Data, Pipelines, Runs,
+  Models, Deployments (same order, same icons), plus the footer Settings, Help,
+  Learning and the user menu. `MAIN_NAV` in `src/nav/routes.ts` is the only
+  list; `navItemsFor(level)` returns it for workspace and project levels.
+- **Targets change, items do not** (`src/nav/stableNav.ts`):
+  - With a project open, items link to that project's sections (Data, Models
+    and Deployments to the workspace pages filtered with `?project=`).
+  - Without a project (workspace pages, account, workspace list), the target
+    is the last-used project of the workspace (nav memory).
+  - With no remembered project: Overview, Pipelines and Runs open the project
+    picker (the context switcher menu); Data, Models and Deployments open their
+    workspace-level page unfiltered, which keeps working with the project filter.
+  - Projects always goes to the workspace's project list. With no workspace,
+    every item goes to the workspace list.
+- **Active item** always follows the route registry section of the current page.
+- **Context switcher** reads "Workspace" over "Project", or "Choose a project"
+  when no project is selected ("Choose a workspace" with no workspace).
+- **Mobile tab bar** is a fixed set: Overview, Data, Runs, Deployments, More.
+  More holds Projects, Pipelines, Models, Settings and the account links.
+- Command palette keeps listing the nav of the current context; items without a
+  target (project-only items without a project) are skipped there.

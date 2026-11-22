@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Route registry: the single source of truth for every page of the app.
  *
  * Each entry declares its URL pattern, the nav level it lives at, the nav
@@ -129,7 +129,7 @@ const runLabel = ({ params, t }: CrumbArgs) => t('run', { id: (params.runId ?? '
 
 // Order does not matter: matching is ranked (static segments beat params).
 export const ROUTES: readonly RouteDef[] = [
-  // ── public (signed out)
+  // â”€â”€ public (signed out)
   { id: 'public.login', path: '/login', level: 'public', section: null, title: 'app.pageTitles.signIn', crumb: 'account' },
   { id: 'public.signup', path: '/signup', level: 'public', section: null, title: 'app.pageTitles.signUp', crumb: 'account' },
   { id: 'public.setup', path: '/setup', level: 'public', section: null, title: 'app.pageTitles.setup', crumb: 'account' },
@@ -140,13 +140,13 @@ export const ROUTES: readonly RouteDef[] = [
   { id: 'public.privacy', path: '/legal/privacy', level: 'public', section: null, title: 'app.pageTitles.privacy', crumb: 'account' },
   { id: 'public.cookies', path: '/legal/cookies', level: 'public', section: null, title: 'app.pageTitles.cookies', crumb: 'account' },
 
-  // ── global
+  // â”€â”€ global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
   // Deep links from docs/learning (`nav/go.ts`): redirects, never rendered.
   { id: 'global.go', path: '/go/:section', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
   { id: 'global.workspacesList', path: '/workspaces', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
 
-  // ── workspace level
+  // â”€â”€ workspace level
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
   { id: 'workspace.useCases', path: `${W}/use-cases`, level: 'workspace', section: 'projects', title: 'app.pageTitles.useCases', crumb: 'useCases' },
 
@@ -197,7 +197,7 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'workspace.settings',
   },
 
-  // ── project level
+  // â”€â”€ project level
   { id: 'project.overview', path: P, level: 'project', section: 'overview', title: 'app.pageTitles.project', crumb: 'overview' },
   { id: 'project.notebooks', path: `${P}/notebooks`, level: 'project', section: 'overview', title: 'app.pageTitles.notebooks', crumb: 'notebooks' },
   { id: 'project.analyses', path: `${P}/analyses`, level: 'project', section: 'overview', title: 'app.pageTitles.analyses', crumb: 'analyses' },
@@ -236,10 +236,10 @@ export const ROUTES: readonly RouteDef[] = [
     parent: 'project.run',
   },
 
-  // ── account (user menu)
+  // â”€â”€ account (user menu)
   { id: 'account.profile', path: '/account', level: 'account', section: 'account', title: 'app.pageTitles.account', crumb: 'account' },
 
-  // ── platform admin (superusers, user menu)
+  // â”€â”€ platform admin (superusers, user menu)
   { id: 'admin.hub', path: '/admin', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
   { id: 'admin.users', path: '/admin/users', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
 ];
@@ -261,37 +261,44 @@ export interface NavItemDef {
   icon: LucideIcon;
   /** Route the item links to. */
   routeId: string;
+  /**
+   * `project`: the page only exists inside a project, so without one the item
+   * goes to the last-used project or opens the project picker.
+   * `either`: a workspace-level page exists and takes the project as a filter.
+   * `workspace`: workspace-wide (the project list).
+   */
+  scope: 'workspace' | 'project' | 'either';
 }
 
-/** Project nav, in workflow order (spec 2.2). */
-export const PROJECT_NAV: readonly NavItemDef[] = [
-  { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview' },
-  { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data' },
-  { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines' },
-  { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs' },
-  { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models' },
-  { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments' },
+/**
+ * The sidebar: one fixed list, the same on every screen (revision
+ * 2026-11-22). Never filtered by level, so the user always sees the same
+ * items in the same order; only the target changes with the context.
+ */
+export const MAIN_NAV: readonly NavItemDef[] = [
+  { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects', scope: 'workspace' },
+  { section: 'overview', label: 'overview', icon: LayoutDashboard, routeId: 'project.overview', scope: 'project' },
+  { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data', scope: 'either' },
+  { section: 'pipelines', label: 'pipelines', icon: Workflow, routeId: 'project.pipelines', scope: 'project' },
+  { section: 'runs', label: 'runs', icon: Play, routeId: 'project.runs', scope: 'project' },
+  { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models', scope: 'either' },
+  { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments', scope: 'either' },
 ];
 
-/** Workspace nav (spec 2.2). Settings lives in the sidebar footer: `SETTINGS_NAV`. */
-export const WORKSPACE_NAV: readonly NavItemDef[] = [
-  { section: 'projects', label: 'projects', icon: FolderKanban, routeId: 'workspace.projects' },
-  { section: 'data', label: 'data', icon: Database, routeId: 'workspace.data' },
-  { section: 'models', label: 'models', icon: Package, routeId: 'workspace.models' },
-  { section: 'deployments', label: 'deployments', icon: Rocket, routeId: 'workspace.deployments' },
-];
+/** Mobile bottom tab bar: fixed set (the rest goes under More). */
+export const MOBILE_TAB_SECTIONS: readonly NavSection[] = ['overview', 'data', 'runs', 'deployments'];
 
-/** Sidebar footer item (both levels). */
+/** Sidebar footer item. */
 export const SETTINGS_NAV: NavItemDef = {
   section: 'settings',
   label: 'settings',
   icon: Settings,
   routeId: 'workspace.settings',
+  scope: 'workspace',
 };
 
-/** Nav items of a level (empty for levels without a sidebar nav). */
+/** Nav items (the same for every level; empty only where there is no app shell nav). */
 export function navItemsFor(level: NavLevel): readonly NavItemDef[] {
-  if (level === 'project') return PROJECT_NAV;
-  if (level === 'workspace') return WORKSPACE_NAV;
+  if (level === 'project' || level === 'workspace') return MAIN_NAV;
   return [];
 }

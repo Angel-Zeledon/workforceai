@@ -75,14 +75,16 @@ function setup(path: string, { superuser = false, workspaces = [WS], seed, keepS
 const sidebarNav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar' }));
 const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
-const navLinkNames = () => sidebarNav().getAllByRole('link').map((a) => a.textContent);
+// Every sidebar item (links, or buttons that open the project picker).
+const navLinkNames = () => sidebarNav().getAllByRole('listitem').map((li) => li.textContent);
+const STABLE = ['Projects', 'Overview', 'Data', 'Pipelines', 'Runs', 'Models', 'Deployments'];
 
 describe('<Layout> sidebar', () => {
   beforeEach(() => localStorage.clear());
 
-  it('project level: six items in workflow order, active from the registry section', () => {
+  it('project level: the stable seven items, active from the registry section', () => {
     setup('/workspaces/w1/projects/p1/pipeline-studio');
-    expect(navLinkNames()).toEqual(['Overview', 'Data', 'Pipelines', 'Runs', 'Models', 'Deployments']);
+    expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
     expect(sidebarNav().getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
     // Workspace-scoped sections keep the project in the URL.
@@ -96,9 +98,9 @@ describe('<Layout> sidebar', () => {
     );
   });
 
-  it('workspace level: four items, Data active', () => {
+  it('workspace level: the same seven items, Data active', () => {
     setup('/workspaces/w1/datasets');
-    expect(navLinkNames()).toEqual(['Projects', 'Data', 'Models', 'Deployments']);
+    expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page');
     expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/workspaces/w1/datasets');
   });
@@ -108,7 +110,27 @@ describe('<Layout> sidebar', () => {
       seed: (qc) => qc.setQueryData(['runs', 'r1'], { id: 'r1', workspace_id: 'w1', project_id: 'p1' }),
     });
     expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
-    expect(navLinkNames()).toHaveLength(6);
+    expect(navLinkNames()).toEqual(STABLE);
+  });
+
+  it('workspace level without a project: project-only items open the picker; Projects stays active', () => {
+    setup('/workspaces/w1');
+    expect(navLinkNames()).toEqual(STABLE);
+    expect(sidebarNav().getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page');
+    expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/workspaces/w1/datasets');
+    for (const name of ['Overview', 'Pipelines', 'Runs']) {
+      expect(sidebarNav().queryByRole('link', { name })).toBeNull();
+    }
+    fireEvent.click(sidebarNav().getByRole('button', { name: 'Runs' }));
+    expect(sidebar().getByRole('group', { name: 'Switch project or workspace' })).toBeInTheDocument();
+  });
+
+  it('workspace level with a remembered project: items go to that project', () => {
+    rememberProject('u1', 'w1', 'p1');
+    setup('/workspaces/w1', { keepStorage: true });
+    expect(navLinkNames()).toEqual(STABLE);
+    expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/workspaces/w1/projects/p1/runs');
+    expect(sidebarNav().getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/workspaces/w1/models?project=p1');
   });
 
   it('settings pages highlight the footer Settings item', () => {
@@ -129,14 +151,14 @@ describe('<Layout> sidebar', () => {
   it('off-level pages keep the last workspace nav in view', () => {
     rememberWorkspace('u1', 'w1');
     setup('/account', { keepStorage: true });
-    expect(navLinkNames()).toEqual(['Projects', 'Data', 'Models', 'Deployments']);
+    expect(navLinkNames()).toEqual(STABLE);
     expect(sidebarNav().queryByRole('link', { current: 'page' })).toBeNull();
   });
 
-  it('without any workspace shows the switcher placeholder and no nav items', () => {
+  it('without any workspace shows the switcher placeholder and the same items', () => {
     setup('/', { workspaces: [] });
     expect(sidebar().getByRole('button', { name: 'Choose a workspace' })).toBeInTheDocument();
-    expect(sidebarNav().queryAllByRole('link')).toHaveLength(0);
+    expect(navLinkNames()).toEqual(STABLE);
     expect(sidebar().queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
@@ -271,13 +293,13 @@ describe('<Layout> user menu', () => {
 });
 
 describe('<Layout> mobile tab bar', () => {
-  it('project level: four tabs + More with the rest, Settings and account links', () => {
+  it('project level: fixed four tabs + More with the rest, Settings and account links', () => {
     setup('/workspaces/w1/projects/p1/runs');
-    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Data', 'Pipelines', 'Runs']);
+    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Data', 'Runs', 'Deployments']);
     expect(tabBar().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     const sheet = within(screen.getByRole('dialog', { name: 'More' }));
-    for (const name of ['Models', 'Deployments', 'Settings', 'Account', 'API keys', 'Help']) {
+    for (const name of ['Projects', 'Pipelines', 'Models', 'Settings', 'Account', 'API keys', 'Help']) {
       expect(sheet.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
@@ -286,14 +308,12 @@ describe('<Layout> mobile tab bar', () => {
     expect(tabBar().getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
-  it('workspace level: Projects, Data, Models, Deployments; More holds Settings', () => {
+  it('workspace level: the same tabs (project-only ones open the picker); More holds Settings', () => {
     setup('/workspaces/w1/settings/members');
-    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Projects',
-      'Data',
-      'Models',
-      'Deployments',
-    ]);
+    expect(tabBar().getByRole('button', { name: 'Overview' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Data' })).toBeInTheDocument();
+    expect(tabBar().getByRole('button', { name: 'Runs' })).toBeInTheDocument();
+    expect(tabBar().getByRole('link', { name: 'Deployments' })).toBeInTheDocument();
     fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(
       within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Settings' }),

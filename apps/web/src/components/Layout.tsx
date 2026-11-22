@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   CircleHelp,
   GraduationCap,
-  FolderKanban,
   Globe,
   Key,
   LogOut,
@@ -36,7 +35,8 @@ import { LanguagePicker, ThemePicker } from '@/components/PreferencePickers';
 import { Breadcrumbs, BreadcrumbHost } from '@/nav/Breadcrumbs';
 import { useBreadcrumbs } from '@/nav/useBreadcrumbs';
 import { parentCrumb, sectionHref } from '@/nav/resolve';
-import { navItemsFor, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
+import { MAIN_NAV, MOBILE_TAB_SECTIONS, SETTINGS_NAV, type NavItemDef, type NavLevel, type NavSection } from '@/nav/routes';
+import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import {
   forgetProject,
@@ -59,6 +59,8 @@ interface ShellItem {
   label: string;
   icon: LucideIcon;
   to?: string;
+  /** Opens the project picker instead of navigating (no project to open yet). */
+  onSelect?: () => void;
   active: boolean;
 }
 
@@ -66,8 +68,8 @@ interface ShellItem {
  * Authenticated app shell (spec 2.3).
  *
  * - Sidebar (md and up, 232px, collapsible to a 56px rail): brand, context
- *   switcher (workspace -> project), the nav of that level (6 project items
- *   or 4 workspace items), footer with Settings, Help and the user menu.
+ *   switcher (workspace -> project), the nav of that level (the same 7 items on every
+ *   screen: Projects, Overview, Data, Pipelines, Runs, Models, Deployments), footer with Settings, Help and the user menu.
  * - Top bar: the registry breadcrumb, search (Ctrl K) and a theme toggle;
  *   under md also an up-arrow to the breadcrumb parent and a compact context
  *   chip.
@@ -114,20 +116,22 @@ export function Layout() {
   const workspaceName =
     nav.entities.workspace?.name ?? workspaces.data?.find((w) => w.id === ctxWsId)?.name;
   const projectName = ctxProjectId ? nav.entities.project?.name : undefined;
-  // A flat URL (`/runs/:id`) whose run is still loading: no context yet.
-  const resolving = nav.route?.level === 'auto' && !nav.wsId && nav.isLoading;
 
-  const ids = { wsId: ctxWsId, projectId: ctxProjectId };
-  const items: ShellItem[] = resolving
-    ? []
-    : navItemsFor(ctxLevel).map((d: NavItemDef) => ({
-        key: d.section,
-        section: d.section,
-        label: t(`sections.${d.label}`),
-        icon: d.icon,
-        to: sectionHref(d.routeId, ids, ctxLevel),
-        active: nav.section === d.section,
-      }));
+  // The list never changes with the screen; only the targets do.
+  const rememberedProjectId =
+    !ctxProjectId && ctxWsId && user?.id ? readNavMemory(user.id).byWorkspace[ctxWsId] : undefined;
+  const items: ShellItem[] = MAIN_NAV.map((d: NavItemDef) => {
+    const target = resolveNavTarget(d, { wsId: ctxWsId, projectId: ctxProjectId, rememberedProjectId });
+    return {
+      key: d.section,
+      section: d.section,
+      label: t(`sections.${d.label}`),
+      icon: d.icon,
+      to: target.to,
+      onSelect: target.picker ? requestProjectPicker : undefined,
+      active: nav.section === d.section,
+    };
+  });
   const settings: ShellItem | null = ctxWsId
     ? {
         key: 'settings',
@@ -159,20 +163,12 @@ export function Layout() {
     />
   );
 
-  // Mobile: four tabs + More (rest of the level, Settings, account links).
-  const mobileTabs: TabItem[] =
-    items.length > 0
-      ? items.slice(0, 4)
-      : [
-          {
-            key: 'workspaces',
-            label: t('crumbs.workspaces'),
-            icon: FolderKanban,
-            to: '/',
-            active: nav.route?.id === 'global.workspaces',
-          },
-        ];
-  const mobileMore: TabItem[] = [...items.slice(4), ...(settings ? [settings] : [])];
+  // Mobile: a fixed set of four tabs + More (the rest, Settings, account links).
+  const mobileTabs: TabItem[] = MOBILE_TAB_SECTIONS.map((sec) => items.find((i) => i.section === sec)!);
+  const mobileMore: TabItem[] = [
+    ...items.filter((i) => !MOBILE_TAB_SECTIONS.includes(i.section)),
+    ...(settings ? [settings] : []),
+  ];
 
   return (
     <BreadcrumbHost>
@@ -233,17 +229,13 @@ export function Layout() {
               collapsed ? 'flex flex-col items-center gap-1.5' : 'px-2.5'
             }`}
           >
-            {resolving ? (
-              <NavSkeleton collapsed={collapsed} />
-            ) : (
-              <ul className={collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-0.5'}>
-                {items.map((d) => (
-                  <li key={d.key}>
-                    <SidebarLink item={d} collapsed={collapsed} />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className={collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-0.5'}>
+              {items.map((d) => (
+                <li key={d.key}>
+                  <SidebarLink item={d} collapsed={collapsed} />
+                </li>
+              ))}
+            </ul>
           </nav>
 
           <div
@@ -481,32 +473,40 @@ function navItemClass(active: boolean, collapsed: boolean): string {
 }
 
 function SidebarLink({ item, collapsed }: { item: ShellItem; collapsed: boolean }) {
-  if (!item.to) return null;
-  return (
-    <Link
-      to={item.to}
-      aria-current={item.active ? 'page' : undefined}
-      title={collapsed ? item.label : undefined}
-      aria-label={collapsed ? item.label : undefined}
-      className={navItemClass(item.active, collapsed)}
-    >
+  const inner = (
+    <>
       <item.icon size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
       {!collapsed && <span className="truncate">{item.label}</span>}
-    </Link>
+    </>
   );
-}
-
-function NavSkeleton({ collapsed }: { collapsed: boolean }) {
-  return (
-    <div aria-hidden className={collapsed ? 'flex flex-col items-center gap-1.5' : 'space-y-1.5 pt-1'}>
-      {Array.from({ length: 6 }, (_, i) => (
-        <div
-          key={i}
-          className={`animate-pulse rounded-[9px] bg-ink-100 dark:bg-ink-800 ${collapsed ? 'h-9 w-9' : 'h-8 w-full'}`}
-        />
-      ))}
-    </div>
-  );
+  if (item.to) {
+    return (
+      <Link
+        to={item.to}
+        aria-current={item.active ? 'page' : undefined}
+        title={collapsed ? item.label : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        className={navItemClass(item.active, collapsed)}
+      >
+        {inner}
+      </Link>
+    );
+  }
+  if (item.onSelect) {
+    return (
+      <button
+        type="button"
+        onClick={item.onSelect}
+        aria-haspopup="true"
+        title={collapsed ? item.label : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        className={`${navItemClass(item.active, collapsed)} text-left`}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return null;
 }
 
 // ─── Sidebar route-change focus ────────────────────────────────────

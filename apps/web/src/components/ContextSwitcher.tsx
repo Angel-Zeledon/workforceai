@@ -15,6 +15,7 @@ import { Check, ChevronDown, ChevronsUpDown, FolderKanban, House, LayoutGrid, Pl
 import { projectsApi, workspacesApi } from '@/api/endpoints';
 import { useAuthStore } from '@/state/auth';
 import { workspaceLandingPath } from '@/nav/lastProject';
+import { OPEN_PROJECT_PICKER_EVENT } from '@/nav/stableNav';
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-ink-900';
@@ -87,10 +88,17 @@ export function ContextSwitcher({ wsId, projectId, workspaceName, projectName, v
     };
   }, [open]);
 
+  // A sidebar item that needs a project opens this menu (see `stableNav`).
+  useEffect(() => {
+    const onPicker = () => setOpen(true);
+    window.addEventListener(OPEN_PROJECT_PICKER_EVENT, onPicker);
+    return () => window.removeEventListener(OPEN_PROJECT_PICKER_EVENT, onPicker);
+  }, []);
+
   const close = () => setOpen(false);
   const atProject = !!projectId;
   const line1 = wsId ? (workspaceName ?? t('crumbs.workspace')) : t('crumbs.workspace');
-  const line2 = atProject ? (projectName ?? t('crumbs.project')) : wsId ? t('context.allProjects') : t('context.chooseWorkspace');
+  const line2 = atProject ? (projectName ?? t('crumbs.project')) : wsId ? t('context.chooseProject') : t('context.chooseWorkspace');
   const avatarId = atProject ? projectId : wsId;
   const avatarName = atProject ? projectName : workspaceName;
   const label = wsId
