@@ -1,0 +1,112 @@
+---
+sourceHash: "51fbf8d756eb"
+title: "Regresión logística"
+description: "Convierte una suma ponderada de las entradas en una probabilidad, y usa un umbral para elegir una clase."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar cómo la regresión logística convierte las entradas en una probabilidad y luego en una clase"
+  - "Describir el efecto de la intensidad de regularización C y del umbral de decisión"
+  - "Decir cuándo la regresión logística es una buena primera opción para clasificación"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Entrena una regresión logística como línea base"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación (el caso de uso Predicción de abandono funciona)."
+    - "Agrega un paso de escalado estándar, luego selecciona el bloque Selección de modelos y agrega Logistic Regression."
+    - "Haz clic en Entrenar 1 algoritmo y abre la ejecución."
+    - "Anota el AUC y la exactitud con validación cruzada. Cada modelo más complejo que pruebes después debe superar estos números."
+quiz:
+  - q: "Un modelo de regresión logística asigna a una fila un puntaje lineal z de 0. ¿Qué probabilidad le asigna a la clase positiva?"
+    options:
+      - "0"
+      - "0.5"
+      - "1"
+      - "No se puede calcular"
+    answer: 1
+    explain: "La función sigmoide convierte z = 0 exactamente en 0.5. Los puntajes positivos dan probabilidades mayores que 0.5 y los negativos, menores que 0.5."
+  - q: "En la regresión logística al estilo de scikit-learn, ¿qué hace bajar C?"
+    options:
+      - "Debilita la penalización, así que el modelo puede ajustar los datos de entrenamiento con más precisión"
+      - "Fortalece la penalización, así que los pesos se acercan a cero"
+      - "Cambia el umbral de decisión a 0.5"
+      - "Agrega más filas a los datos de entrenamiento"
+    answer: 1
+    explain: "C es el inverso de la intensidad de la penalización. Un C pequeño significa una penalización fuerte y un modelo más simple; un C grande significa una penalización débil."
+  - q: "¿Por qué la regresión logística es un buen primer modelo para un problema de clasificación?"
+    options:
+      - "Siempre tiene la exactitud más alta"
+      - "No necesita ningún preprocesamiento"
+      - "Es rápida, estable, da probabilidades y tiene pesos que puedes explicar"
+      - "Puede aprender por sí sola cualquier frontera curva"
+    answer: 2
+    explain: "Es una línea base sólida que se entrena en segundos y es fácil de interpretar. No siempre gana, y su frontera es una recta (o un plano plano) a menos que agregues variables."
+---
+
+## Intuición
+
+La regresión lineal predice un número. Para una pregunta de sí o no necesitamos una probabilidad entre 0 y 1, y una recta no se mantiene entre 0 y 1. La regresión logística conserva la misma idea, una suma ponderada de las entradas, y luego pasa el resultado por una curva en forma de S para que siempre caiga entre 0 y 1.
+
+Piensa en la suma ponderada como un **puntaje**. Las filas con un puntaje alto son muy probablemente positivas, las filas con un puntaje muy negativo son muy probablemente negativas, y las filas cercanas a cero están prácticamente empatadas. La curva en forma de S (la **sigmoide**) convierte ese puntaje en una probabilidad.
+
+Para obtener una clase aplicas un **umbral**. Por defecto la clase es positiva cuando la probabilidad supera 0.5, pero el umbral es una decisión de negocio: si no detectar un positivo es costoso, bájalo. A pesar de la palabra "regresión" en su nombre, la regresión logística es un clasificador.
+
+## Visualízalo
+
+<Figure caption="La sigmoide convierte cualquier puntaje en una probabilidad. Un puntaje de 0 da 0.5, los puntajes positivos grandes se acercan a 1 y los negativos grandes se acercan a 0.">
+<SigmoidCurve />
+</Figure>
+
+La curva es más empinada alrededor de cero: ahí un pequeño cambio en las entradas cambia más la predicción. Lejos de cero se aplana, así que las predicciones muy seguras se mueven poco. La frontera entre las dos clases es el conjunto de filas donde el puntaje es exactamente cero. Como el puntaje es lineal en las entradas, esa frontera es una recta, o un plano plano si hay más entradas.
+
+## La matemática
+
+El puntaje es la misma suma ponderada de la regresión lineal, y la sigmoide la convierte en una probabilidad:
+
+<MathBlock tex="z = b + w_1 x_1 + \dots + w_p x_p, \qquad P(y=1 \mid x) = \frac{1}{1 + e^{-z}}" />
+
+Aquí <M tex="b" /> es la intersección y <M tex="w_j" /> son los pesos. Reordenando se ve qué significan los pesos. Las **razones de probabilidad** (odds) de la clase positiva son <M tex="p / (1-p) = e^{z}" />. Sumar 1 a la entrada <M tex="x_j" /> multiplica las razones de probabilidad por <M tex="e^{w_j}" />.
+
+Los pesos se eligen para que las etiquetas de entrenamiento sean lo más probables posible, lo que equivale a minimizar la **pérdida logarítmica** (entropía cruzada):
+
+<MathBlock tex="-\frac{1}{n}\sum_{i=1}^{n}\Big[y_i \ln p_i + (1-y_i)\ln(1-p_i)\Big]" />
+
+donde <M tex="y_i" /> es 1 o 0 y <M tex="p_i" /> es la probabilidad predicha. Una respuesta incorrecta y muy segura cuesta mucho: predecir 0.01 para una fila positiva cuesta <M tex="-\ln 0.01 \approx 4.6" />. Consulta [Funciones de pérdida](/supervised/loss-functions/).
+
+Para limitar el sobreajuste, se agrega a la pérdida una penalización sobre el tamaño de los pesos. Su intensidad se controla con <M tex="C" />, que es el **inverso** de la intensidad de la penalización: un <M tex="C" /> pequeño significa regularización fuerte. Consulta [Regularización](/supervised/regularization/).
+
+## Ejemplo resuelto
+
+Estos pesos son ilustrativos, no ajustados. Supón un modelo de abandono de clientes que usa una sola entrada, el número de llamadas al soporte <M tex="x" />, con <M tex="b = -3" /> y <M tex="w = 0.5" />, de modo que <M tex="z = -3 + 0.5\,x" />.
+
+| Llamadas al soporte x | Puntaje z | Probabilidad de abandono | Clase con umbral 0.5 |
+|---|---|---|---|
+| 4 | -1 | 1 / (1 + e^1) = 0.27 | se queda |
+| 6 | 0 | 0.50 | en la frontera |
+| 10 | 2 | 1 / (1 + e^-2) = 0.88 | abandona |
+
+El peso 0.5 significa que cada llamada adicional multiplica las razones de probabilidad de abandono por e^0.5, unas 1.65 veces. La frontera está en x = 6, donde z = 0.
+
+La pérdida logarítmica muestra por qué el modelo castiga la seguridad excesiva. Si el cliente con x = 4 en realidad abandonó, la pérdida es -ln(0.27) = 1.31. Si el cliente con x = 10 abandonó, la pérdida es -ln(0.88) = 0.13.
+
+Ahora una referencia calculada. En un conjunto de datos de muestra con 768 filas (35% positivas), predecir siempre la clase mayoritaria da una exactitud de 0.65. La regresión logística con un escalado estándar, evaluada con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42), alcanza una exactitud de 0.775. Es una línea base sólida con muy poco trabajo, y casi igual sin escalar (0.771) porque la penalización por defecto es suave; el escalado importa más al subir la penalización o al agregar muchas columnas.
+
+## Cómo lo hace mlflow
+
+El algoritmo de clasificación es **Logistic Regression** (`lr`). Se entrena con hasta 1,000 iteraciones, y los parámetros que puedes ajustar son `C` (se busca entre 0.001 y 10) y `class_weight` (balanceado o ninguno). Ridge Classifier (`ridge`) es un modelo lineal relacionado con una penalización L2 que no produce probabilidades directamente. Las demás métricas, como la curva ROC y la calibración, trabajan con las probabilidades. Coloca un paso de escalado antes de la regresión logística y codifica primero las columnas categóricas.
+
+## Errores comunes
+
+- **Tratar el umbral de 0.5 como fijo.** Es solo un valor por defecto. Con clases desbalanceadas o costos desiguales, mueve el umbral usando el equilibrio entre precisión y exhaustividad.
+- **Omitir el escalado cuando penalizas los pesos.** La penalización no es independiente de la escala. Escala las entradas para que una columna no reciba una penalización más ligera por accidente.
+- **Leer las probabilidades como perfectamente calibradas.** Suelen ser razonables, pero pueden estar desviadas, sobre todo con una penalización fuerte. Revisa un gráfico de calibración antes de usarlas como riesgos.
+- **Esperar una frontera curva.** La frontera es una recta. Si las clases no son separables linealmente, agrega variables de interacción o prueba árboles o kernels.
+- **Leer un peso grande como una variable importante.** Los pesos dependen de la escala de la columna. Compara pesos estandarizados o usa importancia por permutación.

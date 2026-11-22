@@ -1,0 +1,124 @@
+---
+sourceHash: "15a703a72c55"
+title: "Gradient boosting (XGBoost, LightGBM, CatBoost)"
+description: "Construye árboles pequeños uno tras otro, y cada uno corrige los errores de los árboles anteriores."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 15
+objectives:
+  - "Explicar cómo el boosting agrega árboles pequeños que corrigen cada uno los errores actuales"
+  - "Describir cómo se equilibran la tasa de aprendizaje, la cantidad de árboles y el tamaño de cada árbol"
+  - "Decir cuándo el gradient boosting es una primera opción sólida y en qué se diferencian las tres bibliotecas populares"
+prerequisites:
+  - "algorithms/decision-trees"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Frena un modelo de boosting y observa el puntaje"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación o de regresión."
+    - "Selecciona el bloque Selección de modelos y agrega Gradient Boosting Classifier (o Regressor) en modo Automático."
+    - "Agrégalo otra vez, cambia esa tarjeta a Manual y fija learning_rate en 0.05 y n_estimators en 300."
+    - "Haz clic en Entrenar y compara los dos puntajes con validación cruzada y los tiempos de entrenamiento."
+quiz:
+  - q: "En gradient boosting con error cuadrático, ¿qué intenta predecir cada árbol nuevo?"
+    options:
+      - "El objetivo original"
+      - "Los residuos: lo que el conjunto actual todavía predice mal"
+      - "Un subconjunto aleatorio de columnas"
+      - "El promedio de los árboles anteriores"
+    answer: 1
+    explain: "Cada árbol se ajusta a los errores actuales (residuos, o en general el gradiente negativo de la pérdida). Sumarlo, escalado por la tasa de aprendizaje, acerca la predicción al objetivo."
+  - q: "Reduces a la mitad la tasa de aprendizaje. ¿Qué suele tener que cambiar para mantener la misma calidad?"
+    options:
+      - "Nada, el modelo no se ve afectado"
+      - "Aumentar la cantidad de árboles"
+      - "Quitar toda la regularización"
+      - "Aumentar solo la tasa de aprendizaje del primer árbol"
+    answer: 1
+    explain: "Una tasa de aprendizaje menor da pasos más pequeños, así que se necesitan más árboles para llegar al mismo punto. Pasos pequeños con muchos árboles suelen generalizar mejor que pasos grandes con pocos."
+  - q: "Comparado con un bosque aleatorio, ¿qué es verdad del gradient boosting?"
+    options:
+      - "Sus árboles se entrenan de forma independiente y pueden correr en paralelo"
+      - "Sus árboles se entrenan uno tras otro, y puede sobreajustarse si corre demasiado tiempo"
+      - "Nunca necesita ajuste"
+      - "Usa árboles profundos y completamente crecidos"
+    answer: 1
+    explain: "El boosting es secuencial y usa árboles poco profundos. Como cada árbol persigue los errores restantes, demasiadas rondas o un paso demasiado grande empiezan a ajustar el ruido."
+---
+
+## Intuición
+
+Imagina que estás aprendiendo a lanzar dardos a un blanco. Tu primer lanzamiento cae a la izquierda. Para el siguiente no empiezas de cero: corriges el error. Cada lanzamiento hace una pequeña corrección por el error de los anteriores. Después de suficientes correcciones, aciertas en el centro.
+
+El **boosting** funciona así. El primer modelo es una estimación burda, como el promedio del objetivo. Luego se entrena un árbol pequeño para predecir **los errores** de esa estimación, y su salida, reducida, se suma a la predicción. Un segundo árbol pequeño se entrena con los errores que quedan, y así sucesivamente. Muchos pasos débiles suman un modelo fuerte.
+
+La palabra "gradient" se refiere a una generalización. El error cuadrático tiene un error simple que corregir (la diferencia entre el objetivo y la predicción). Para otras funciones de pérdida, cada árbol se ajusta a la dirección en la que la pérdida baja más rápido, el gradiente negativo. El mecanismo es el mismo: ajustar un árbol pequeño a lo que todavía está mal, y sumar una fracción de él.
+
+El gradient boosting sobre tablas de datos es uno de los métodos generales más fuertes, y a menudo encabeza el ranking de una ejecución. Su poder viene con más configuraciones que acertar que un bosque aleatorio.
+
+## Visualízalo
+
+<Figure caption="Boosting sobre cuatro puntos. La recta plana es la estimación inicial. Cada árbol pequeño agrega un paso que acerca la predicción a los puntos; los segmentos naranjas son los errores que quedan.">
+<BoostingStages />
+</Figure>
+
+Observa cómo el error (el error cuadrático medio, MSE, debajo de cada panel) baja rápido al principio y luego más despacio. Cada árbol aporta un poco, por eso la tasa de aprendizaje y la cantidad de árboles van juntas.
+
+## La matemática
+
+Sea <M tex="F_m(x)" /> la predicción después de <M tex="m" /> árboles. El procedimiento es:
+
+<MathBlock tex="F_0(x) = \bar{y}, \qquad F_m(x) = F_{m-1}(x) + \eta \, h_m(x)" />
+
+donde <M tex="h_m" /> es un árbol pequeño ajustado a los residuos <M tex="r_i = y_i - F_{m-1}(x_i)" /> y <M tex="\eta" /> es la **tasa de aprendizaje** (también llamada contracción), un número entre 0 y 1. Un <M tex="\eta" /> más pequeño significa pasos más pequeños.
+
+Para una pérdida general <M tex="L" />, los residuos se reemplazan por el gradiente negativo <M tex="-\partial L / \partial F" /> evaluado en la predicción actual. En clasificación, <M tex="F" /> es un puntaje que una sigmoide (o softmax) convierte en probabilidad, y los árboles corrigen los errores de la pérdida logarítmica.
+
+Tres familias de configuraciones controlan el ajuste:
+
+- **Tamaño del paso y cantidad**: <M tex="\eta" /> (`learning_rate`) y la cantidad de árboles (`n_estimators`). Juntos controlan qué tan lejos llega el modelo.
+- **Tamaño del árbol**: `max_depth` (o `num_leaves`) y el mínimo de filas por hoja. Los árboles poco profundos, a menudo de profundidad 3 a 6, capturan interacciones de bajo orden y mantienen débil cada paso.
+- **Aleatoriedad y penalizaciones**: `subsample` (una fracción de filas por árbol), muestreo de columnas, y penalizaciones L1/L2 sobre los valores de las hojas (`reg_alpha`, `reg_lambda`). Estas reducen la varianza.
+
+## Ejemplo resuelto
+
+Cuatro filas con una entrada y objetivos 10, 12, 20 y 22 en x = 1, 2, 3, 4. Usa tocones (árboles con una sola división) y una tasa de aprendizaje de 0.5.
+
+1. **Inicio:** la media es 16, así que las predicciones son 16, 16, 16, 16. Los residuos son -6, -4, 4, 6 y el error cuadrático medio es (36 + 16 + 16 + 36) / 4 = 26.
+2. **Árbol 1:** la mejor división está entre x = 2 y x = 3. La hoja izquierda predice el residuo promedio -5 y la derecha +5. Súmalos escalados por 0.5: las predicciones pasan a ser 13.5, 13.5, 18.5, 18.5. Los residuos ahora son -3.5, -1.5, 1.5, 3.5 y el error baja a (12.25 + 2.25 + 2.25 + 12.25) / 4 = 7.25.
+3. **Árbol 2:** la misma división vuelve a ser la mejor. Los promedios de las hojas son -2.5 y +2.5, y se suma la mitad de cada uno: predicciones 12.25, 12.25, 19.75, 19.75. Los residuos son -2.25, -0.25, 0.25, 2.25 y el error baja a 2.56.
+
+Cada árbol movió las predicciones solo a la mitad del camino (la tasa de aprendizaje) hacia el error promedio de su grupo, así que ningún árbol decide por sí solo el resultado. Con más árboles la escalera se acerca más a los datos, y con un conjunto real y ruidoso termina persiguiendo el ruido. Verificamos estos números con `GradientBoostingRegressor` de scikit-learn.
+
+Ahora el mismo equilibrio con números calculados. En un conjunto de datos de muestra con 768 filas, con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42, exactitud), un clasificador de gradient boosting con 100 árboles de profundidad por defecto da:
+
+| Tasa de aprendizaje | Árboles | Exactitud |
+|---|---|---|
+| 0.1 | 100 | 0.762 |
+| 1.0 | 100 | 0.716 |
+| 0.1 | 500 | 0.747 |
+
+Una tasa de aprendizaje de 1.0 da pasos enormes y sobreajusta. Una tasa pequeña con 500 árboles pasa del mejor punto en este conjunto pequeño, así que el puntaje baja: demasiados árboles también son una forma de sobreajuste. Por eso el boosting se ajusta con validación cruzada, o con parada temprana cuando está disponible.
+
+## Cómo lo hace mlflow
+
+Los algoritmos son **Gradient Boosting Classifier** (`gbc`) y **Gradient Boosting Regressor** (`gbr`), además de tres bibliotecas populares: **Extreme Gradient Boosting** (`xgboost`), **Light Gradient Boosting Machine** (`lightgbm`) y **CatBoost** (`catboost`). Comparten la idea y difieren en los detalles:
+
+- **XGBoost** hace crecer los árboles nivel por nivel y tiene penalizaciones L1 y L2 explícitas (`reg_alpha`, `reg_lambda`).
+- **LightGBM** hace crecer los árboles hoja por hoja, así que `num_leaves` es su principal control de tamaño. Es rápido con tablas grandes.
+- **CatBoost** usa árboles balanceados (simétricos), que son estables y tienden a funcionar bien con poco ajuste. Su parámetro de tasa de aprendizaje se llama `eta` en el espacio de búsqueda, y el tamaño de sus árboles, `depth`.
+
+Las tres bibliotecas aparecen en la lista de algoritmos solo cuando están instaladas en el entorno. Los rangos de ajuste incluyen `learning_rate` hasta 0.5 y `n_estimators` de 10 a 300. Consulta las páginas enlazadas abajo para las listas completas.
+
+## Errores comunes
+
+- **Subir la cantidad de árboles con una tasa de aprendizaje grande.** Pasos grandes más muchas rondas sobreajustan rápido. Baja primero la tasa de aprendizaje y luego agrega árboles.
+- **Hacer los árboles profundos.** Los árboles profundos hacen fuerte cada paso, y el modelo memoriza. Empieza con profundidad 3 a 6.
+- **Ajustar con el puntaje de entrenamiento.** El error de entrenamiento baja con cada árbol. Compara siempre puntajes con validación cruzada.
+- **Suponer que una biblioteca de boosting siempre es la mejor.** En tablas pequeñas o muy ruidosas, un modelo lineal regularizado o un bosque aleatorio pueden igualarla con menos ajuste. Compara contra una línea base.
+- **Olvidar el costo.** Los árboles se entrenan uno tras otro, así que el entrenamiento no se paraleliza entre árboles como en un bosque. Planifica el tiempo cuando ajustes muchas configuraciones.
