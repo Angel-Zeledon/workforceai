@@ -720,6 +720,13 @@ class Experiment(BaseEstimator):
 
         y_transformed = _pd.concat([y_train_transformed, y_test_transformed]).sort_index()
 
+        # The group column is not a feature: strip it from any record that still
+        # carries it at predict time (a deployed pipeline sees whole rows).
+        if groups_column:
+            from pycaret.core.group_cv import DropIfPresent
+
+            preprocess_pipeline.steps.insert(0, ("drop_fold_group", DropIfPresent([groups_column])))
+
         # Phase 3a: outlier removal. Fit IsolationForest on the
         # transformed training set and drop the top `contamination`
         # fraction (5% by default — matches legacy `outliers_threshold`)

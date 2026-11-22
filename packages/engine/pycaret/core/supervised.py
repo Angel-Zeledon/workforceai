@@ -637,6 +637,17 @@ class SupervisedExperiment(Experiment):
             },
         )
 
+        # The MLP search space names ``hidden_layer_size_<i>`` parameters, which
+        # only the registry's tunable subclass understands; swap it in.
+        _container = self._fit_state.get("model_registry", {}).get(model_id)
+        _tunable = getattr(_container, "tunable", None)
+        if (
+            _tunable is not None
+            and type(bare_model) is getattr(_container, "class_def", None)
+            and hasattr(_tunable, "_hidden_layer_size_kwargs_to_hidden_layer_sizes")
+        ):
+            bare_model = _tunable(**bare_model.get_params())
+
         # ---- search space: custom_grid > registry.tune_distributions > tune_grid
         search_space = custom_grid
         if use_optuna:

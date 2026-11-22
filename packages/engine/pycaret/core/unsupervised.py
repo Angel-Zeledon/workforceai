@@ -140,6 +140,17 @@ class UnsupervisedExperiment(Experiment):
             else:
                 raise
 
+        # Clusterers with no ``predict`` (sc / hclust / dbscan / optics) get
+        # nearest-training-row assignment so a deployed pipeline can label new rows.
+        if (
+            self.task == TaskType.CLUSTERING
+            and hasattr(model, "labels_")
+            and not hasattr(model, "predict")
+        ):
+            from pycaret.core.inductive import NearestTrainingRowClusterer
+
+            model = NearestTrainingRowClusterer.from_fitted(model, X)
+
         # ---- assemble Pipeline (preprocessor + fitted model)
         pipeline = deepcopy(self.preprocess_pipeline)
         pipeline.steps.append((model_id, model))

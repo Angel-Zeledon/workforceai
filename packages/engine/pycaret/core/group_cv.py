@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 
 from pycaret.core.errors import ConfigurationError
 
@@ -86,3 +87,26 @@ class GroupBoundSplitter:
 
     def __repr__(self) -> str:
         return f"GroupBoundSplitter({self.splitter!r}, n_groups={self.groups.nunique()})"
+
+
+class DropIfPresent(BaseEstimator, TransformerMixin):
+    """Predict-time guard: drop ``columns`` when a frame still carries them.
+
+    The ``fold_groups`` column identifies rows for CV; it is never a feature.
+    Training drops it, but a deployed pipeline is fed whole records that still
+    include it, so it is stripped first. Frames without it pass through.
+    """
+
+    def __init__(self, columns: list[str] | None = None) -> None:
+        self.columns = columns
+
+    def fit(self, X: Any, y: Any = None) -> DropIfPresent:
+        return self
+
+    def transform(self, X: Any) -> Any:
+        cols = [c for c in (self.columns or []) if hasattr(X, "columns") and c in X.columns]
+        return X.drop(columns=cols) if cols else X
+
+    def get_feature_names_out(self, input_features: Any = None) -> np.ndarray:
+        names = [] if input_features is None else list(input_features)
+        return np.asarray([n for n in names if n not in set(self.columns or [])], dtype=object)
