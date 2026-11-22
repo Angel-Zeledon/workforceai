@@ -101,6 +101,7 @@ import type {
   User,
   WorkerRow,
   Workspace,
+  ProjectRunList,
 } from './types';
 
 // ───────────────────────────── setup
@@ -312,6 +313,13 @@ async function downloadBlob(path: string, filename: string): Promise<void> {
 }
 
 export const runsApi = {
+  listForProject: (
+    project_id: string,
+    params: { limit?: number; offset?: number; status?: string } = {},
+  ) =>
+    api
+      .get<ProjectRunList>(`/projects/${project_id}/runs`, { params })
+      .then((r) => r.data),
   listForExperiment: (experiment_id: string) =>
     api.get<Run[]>(`/experiments/${experiment_id}/runs`).then((r) => r.data),
   submit: (experiment_id: string, body: RunCreate) =>

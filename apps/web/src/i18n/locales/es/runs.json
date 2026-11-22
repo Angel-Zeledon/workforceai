@@ -650,5 +650,30 @@
     "noHistory": "No se registró historial de optimización para esta prueba.",
     "bestParams": "Mejores hiperparámetros",
     "noBestParams": "Los mejores parámetros no están disponibles para esta prueba."
+  },
+  "projectRuns": {
+    "title": "Ejecuciones",
+    "subtitle": "Todas las ejecuciones de entrenamiento de las pipelines de este proyecto.",
+    "train": "Entrenar",
+    "filters": {
+      "status": "Estado",
+      "allStatuses": "Todos los estados",
+      "search": "Buscar ejecuciones",
+      "searchPlaceholder": "Pipeline o modelo"
+    },
+    "columns": {
+      "run": "Ejecución",
+      "status": "Estado",
+      "pipeline": "Pipeline",
+      "bestModel": "Mejor modelo",
+      "metric": "Métrica",
+      "started": "Inicio"
+    },
+    "emptyTitle": "Aún no hay ejecuciones",
+    "emptyBody": "Las ejecuciones aparecen aquí cuando entrenas una pipeline. Abre Pipelines y pulsa Entrenar para lanzar la primera.",
+    "emptyCta": "Ir a Pipelines",
+    "noMatch": "Ninguna ejecución coincide con estos filtros.",
+    "error": "No se pudieron cargar las ejecuciones.",
+    "loading": "Cargando ejecuciones"
   }
 }

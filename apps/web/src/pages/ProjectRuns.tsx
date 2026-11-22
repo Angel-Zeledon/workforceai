@@ -1,0 +1,167 @@
+/**
+ * /workspaces/:wsId/projects/:projectId/runs — every training run across the
+ * project, newest first. Server-paginated (`GET /projects/{id}/runs`).
+ */
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { Play } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { runsApi } from '@/api/endpoints';
+import type { ProjectRunItem } from '@/api/types';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
+import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
+
+const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
+const COLUMNS = ['run', 'status', 'pipeline', 'bestModel', 'metric', 'started'] as const;
+const PILL: Record<string, string> = {
+  queued: 'pill-neutral',
+  running: 'pill-info',
+  succeeded: 'pill-success',
+  failed: 'pill-danger',
+  cancelled: 'pill-neutral',
+};
+
+export function ProjectRuns() {
+  const { t } = useTranslation('runs');
+  const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const base = `/workspaces/${wsId}/projects/${projectId}`;
+
+  const list = useQuery({
+    queryKey: ['project-runs', projectId, status, page],
+    queryFn: () =>
+      runsApi.listForProject(projectId, {
+        limit: DEFAULT_PAGE_SIZE,
+        offset: page * DEFAULT_PAGE_SIZE,
+        status: status || undefined,
+      }),
+    enabled: !!projectId,
+  });
+
+  const q = search.trim().toLowerCase();
+  const items = (list.data?.items ?? []).filter(
+    (r) =>
+      !q ||
+      [r.pipeline_name, r.best_model_name, r.experiment_name]
+        .filter((v): v is string => !!v)
+        .some((v) => v.toLowerCase().includes(q)),
+  );
+  const pristine = !status && !q;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('projectRuns.title')}
+        meta={t('projectRuns.subtitle')}
+        primary={{ label: t('projectRuns.train'), icon: Play, to: `${base}/pipeline-studio` }}
+      />
+
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="field">
+          <span className="muted small">{t('projectRuns.filters.status')}</span>
+          <select
+            className="input"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">{t('projectRuns.filters.allStatuses')}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`runStatus.${s}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="muted small">{t('projectRuns.filters.search')}</span>
+          <input
+            className="input"
+            type="search"
+            value={search}
+            placeholder={t('projectRuns.filters.searchPlaceholder')}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </div>
+
+      {list.isLoading && (
+        <div className="card text-sm text-ink-500">{t('projectRuns.loading')}</div>
+      )}
+      {list.isError && (
+        <div role="alert" className="card text-sm text-red-600">
+          {t('projectRuns.error')}
+        </div>
+      )}
+      {list.data && items.length === 0 && pristine && (
+        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
+          <h2 className="text-base font-semibold">{t('projectRuns.emptyTitle')}</h2>
+          <p className="mt-1 text-sm text-ink-500">{t('projectRuns.emptyBody')}</p>
+          <Link className="btn-primary mt-5 inline-flex" to={`${base}/pipeline-studio`}>
+            {t('projectRuns.emptyCta')}
+          </Link>
+        </div>
+      )}
+      {list.data && items.length === 0 && !pristine && (
+        <p className="text-sm text-ink-500">{t('projectRuns.noMatch')}</p>
+      )}
+      {items.length > 0 && (
+        <div className="card overflow-hidden p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+                <tr>
+                  {COLUMNS.map((c) => (
+                    <th key={c} className="px-4 py-2 text-left font-medium">
+                      {t(`projectRuns.columns.${c}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((r) => (
+                  <RunRow key={r.id} run={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <Pagination page={page} total={list.data?.total ?? 0} onPage={setPage} />
+    </div>
+  );
+}
+
+function RunRow({ run }: { run: ProjectRunItem }) {
+  const { t } = useTranslation('runs');
+  return (
+    <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
+      <td className="px-4 py-2">
+        <Link to={`/runs/${run.id}`} className="font-mono text-accent-600 hover:underline">
+          {run.id.slice(0, 8)}
+        </Link>
+      </td>
+      <td className="px-4 py-2">
+        <span className={`${PILL[run.status] ?? 'pill-neutral'} capitalize`}>
+          {t(`runStatus.${run.status}`, { defaultValue: run.status })}
+        </span>
+      </td>
+      <td className="px-4 py-2">{run.pipeline_name ?? run.experiment_name ?? EMPTY_VALUE}</td>
+      <td className="px-4 py-2">{run.best_model_name ?? EMPTY_VALUE}</td>
+      <td className="px-4 py-2 tabular-nums">
+        {run.primary_metric && run.primary_metric_value != null
+          ? `${run.primary_metric} ${formatDecimal(run.primary_metric_value, 4)}`
+          : EMPTY_VALUE}
+      </td>
+      <td className="px-4 py-2 text-ink-500">{formatDateTime(run.started_at ?? run.created_at)}</td>
+    </tr>
+  );
+}

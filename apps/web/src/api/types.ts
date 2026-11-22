@@ -1695,3 +1695,53 @@ export interface PlanLimitDetail {
   plan: PlanId;
   message: string;
 }
+
+/** One row of `GET /projects/{id}/runs`. */
+export interface ProjectRunItem {
+  id: string;
+  experiment_id: string;
+  experiment_name: string | null;
+  status: RunStatus;
+  pipeline_spec_id: string | null;
+  pipeline_name: string | null;
+  best_model_id: string | null;
+  best_model_name: string | null;
+  primary_metric: string | null;
+  primary_metric_value: number | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+export interface ProjectRunList {
+  items: ProjectRunItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** One row of `GET /projects/{id}/runs`. */
+export interface ProjectRunItem {
+  id: string;
+  experiment_id: string;
+  experiment_name: string | null;
+  status: RunStatus;
+  pipeline_spec_id: string | null;
+  pipeline_name: string | null;
+  best_model_id: string | null;
+  best_model_name: string | null;
+  primary_metric: string | null;
+  primary_metric_value: number | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+export interface ProjectRunList {
+  items: ProjectRunItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
