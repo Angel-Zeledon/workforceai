@@ -223,7 +223,7 @@ def test_webhook(
     # to deliver to *this row* even if it doesn't list the synthetic event.
     from pycaret_server.webhooks import _deliver
 
-    _deliver(db, row, "test.ping", payload)
+    _deliver(db, row, "test.ping", payload, attempts=1)
     db.commit()
     db.refresh(row)
     return _serialise(row).model_dump()

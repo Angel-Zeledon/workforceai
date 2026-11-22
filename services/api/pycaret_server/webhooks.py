@@ -6,15 +6,21 @@ event payload.
 
 Each delivery includes:
 
-  * ``X-PyCaret-Event``      — the event type (e.g. ``run.succeeded``)
-  * ``X-PyCaret-Signature``  — HMAC-SHA256 of the body, hex-encoded, using
-                               the row's encrypted secret (decrypted at fire
-                               time). Subscribers verify by recomputing.
-  * ``X-PyCaret-Delivery``   — UUID per delivery, idempotency key.
+  * ``X-Mlflow-Event`` / ``X-PyCaret-Event`` — the event type
+    (e.g. ``run.succeeded``)
+  * ``X-Mlflow-Signature`` / ``X-PyCaret-Signature`` — HMAC-SHA256 of the
+    body, hex-encoded, using the row's encrypted secret (decrypted at fire
+    time). Subscribers verify by recomputing.
+  * ``X-Mlflow-Delivery`` / ``X-PyCaret-Delivery`` — UUID per delivery
+    (same value as ``delivery_id`` in the body), idempotency key.
 
-Delivery is best-effort and synchronous (small platform). Failures update
-``last_status_code`` / ``last_error`` on the subscription row but do NOT
-raise — webhook delivery failures must never break the originating action.
+The ``X-PyCaret-*`` headers are the legacy names, kept alongside.
+
+Delivery is best-effort and synchronous (small platform). A transport error,
+HTTP 429 or 5xx is retried with backoff, 3 attempts in total; other 4xx
+answers are final. Failures update ``last_status_code`` / ``last_error`` on
+the subscription row but do NOT raise — webhook delivery failures must never
+break the originating action.
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ import hmac
 import json
 import logging
 import threading
+import time
 import uuid
 from datetime import UTC, datetime
 
@@ -36,6 +43,9 @@ from pycaret_server.db import WebhookSubscription, get_session
 
 _log = logging.getLogger(__name__)
 _DEFAULT_TIMEOUT = 5.0
+#: Total delivery attempts, and the pause before each retry (seconds).
+MAX_ATTEMPTS = 3
+RETRY_BACKOFF_SECONDS = (1.0, 3.0)
 
 
 def fire_event(event_type: str, payload: dict) -> int:
@@ -104,11 +114,14 @@ def _deliver(
     row: WebhookSubscription,
     event_type: str,
     payload: dict,
+    *,
+    attempts: int | None = None,
 ) -> None:
+    delivery_id = str(uuid.uuid4())
     body = json.dumps(
         {
             "event": event_type,
-            "delivery_id": str(uuid.uuid4()),
+            "delivery_id": delivery_id,
             "fired_at": datetime.now(UTC).isoformat(),
             "data": payload,
         },
@@ -117,8 +130,10 @@ def _deliver(
 
     headers = {
         "Content-Type": "application/json",
+        "X-Mlflow-Event": event_type,
+        "X-Mlflow-Delivery": delivery_id,
         "X-PyCaret-Event": event_type,
-        "X-PyCaret-Delivery": str(uuid.uuid4()),
+        "X-PyCaret-Delivery": delivery_id,
         "User-Agent": "PyCaret-Server/0.1",
     }
     if row.secret_encrypted:
@@ -127,13 +142,23 @@ def _deliver(
         except Exception:  # noqa: BLE001
             secret = row.secret_encrypted.encode("utf-8")  # legacy plaintext
         sig = hmac.new(secret, body, hashlib.sha256).hexdigest()
+        headers["X-Mlflow-Signature"] = sig
         headers["X-PyCaret-Signature"] = sig
 
-    try:
-        resp = requests.post(row.url, data=body, headers=headers, timeout=_DEFAULT_TIMEOUT)
-        row.last_status_code = resp.status_code
-        row.last_error = None if resp.ok else f"HTTP {resp.status_code}"
-    except Exception as exc:  # noqa: BLE001
-        row.last_status_code = None
-        row.last_error = f"{type(exc).__name__}: {exc}"
+    total = MAX_ATTEMPTS if attempts is None else max(1, attempts)
+    for attempt in range(total):
+        retryable = True
+        try:
+            resp = requests.post(row.url, data=body, headers=headers, timeout=_DEFAULT_TIMEOUT)
+            row.last_status_code = resp.status_code
+            row.last_error = None if resp.ok else f"HTTP {resp.status_code}"
+            if resp.ok:
+                break
+            retryable = resp.status_code == 429 or resp.status_code >= 500
+        except Exception as exc:  # noqa: BLE001
+            row.last_status_code = None
+            row.last_error = f"{type(exc).__name__}: {exc}"
+        if not retryable or attempt == total - 1:
+            break
+        time.sleep(RETRY_BACKOFF_SECONDS[min(attempt, len(RETRY_BACKOFF_SECONDS) - 1)])
     row.last_fired_at = datetime.now(UTC)
