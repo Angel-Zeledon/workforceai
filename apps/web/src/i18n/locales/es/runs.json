@@ -58,6 +58,7 @@
     "background": "Ejecutar en segundo plano"
   },
   "leaderboard": {
+    "baselineName": "Línea base",
     "empty": "El ranking aparecerá aquí cuando termine la ejecución."
   },
   "plot": {

@@ -10,6 +10,8 @@ import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
 import type { ProjectRunItem } from '@/api/types';
+import { RunStatusPill } from '@/components/ui/StatusPill';
+import { useModelNames } from '@/hooks/useModelNames';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
@@ -18,13 +20,6 @@ import { displayExperimentName } from '@/nav/routes';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 const COLUMNS = ['run', 'status', 'pipeline', 'bestModel', 'metric', 'started'] as const;
-const PILL: Record<string, string> = {
-  queued: 'pill-neutral',
-  running: 'pill-info',
-  succeeded: 'pill-success',
-  failed: 'pill-danger',
-  cancelled: 'pill-neutral',
-};
 
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
@@ -142,7 +137,8 @@ export function ProjectRuns() {
 }
 
 function RunRow({ run }: { run: ProjectRunItem }) {
-  const { t } = useTranslation('runs');
+  const { resolve } = useModelNames();
+  const bestName = resolve(run.best_model_id, run.best_model_name);
   return (
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
       <td className="px-4 py-2">
@@ -151,12 +147,21 @@ function RunRow({ run }: { run: ProjectRunItem }) {
         </Link>
       </td>
       <td className="px-4 py-2">
-        <span className={`${PILL[run.status] ?? 'pill-neutral'} capitalize`}>
-          {t(`runStatus.${run.status}`, { defaultValue: run.status })}
-        </span>
+        <RunStatusPill status={run.status} />
       </td>
       <td className="px-4 py-2">{run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : EMPTY_VALUE)}</td>
-      <td className="px-4 py-2">{run.best_model_name ?? EMPTY_VALUE}</td>
+      <td className="px-4 py-2">
+        {bestName ? (
+          <>
+            {bestName}
+            {run.best_model_id && run.best_model_id !== bestName && (
+              <span className="ml-1.5 font-mono text-xs text-ink-500">{run.best_model_id}</span>
+            )}
+          </>
+        ) : (
+          EMPTY_VALUE
+        )}
+      </td>
       <td className="px-4 py-2 tabular-nums">
         {run.primary_metric && run.primary_metric_value != null
           ? `${run.primary_metric} ${formatDecimal(run.primary_metric_value, 4)}`
