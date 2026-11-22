@@ -1,48 +1,77 @@
 /**
- * /workspaces/:wsId/models — Phase 7 model registry list.
+ * /workspaces/:wsId/models — the Models section (spec N9).
  *
- * Sister page to ``/workspaces/:wsId/models/:id`` for version
- * history. Lists every RegisteredModel in the workspace with a
- * "current version" pill (production / staging / archived).
+ * One page, three URL tabs: Registry (this list), Approvals and Lineage
+ * (the former sibling pages, now panels). At project level (`?project=`)
+ * the registry is filtered to that project; "Show all projects" drops the
+ * filter. Tab ids: `registry` (default, no param), `approvals`, `lineage`.
  */
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Boxes, Plus } from 'lucide-react';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
+import { Tabs } from '@/components/ui/Tabs';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { registryApi } from '@/api/endpoints';
-import { Boxes } from 'lucide-react';
+import { governanceApi, registryApi } from '@/api/endpoints';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { EMPTY_VALUE, formatDate } from '@/i18n/format';
+import { useNavContext } from '@/nav/useNavContext';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { ApprovalsPanel } from '@/pages/Approvals';
+import { LineagePanel } from '@/pages/Lineage';
+
+export type ModelsTab = 'registry' | 'approvals' | 'lineage';
 
 export function RegisteredModels() {
   const { t } = useTranslation('models');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
+  const nav = useNavContext();
+  const [, setParams] = useSearchParams();
+  const projectId = nav.projectId ?? null;
   const [newOpen, setNewOpen] = useState(false);
   const { canWrite } = useWorkspaceAccess(wsId);
   const [rawPage, setPage] = useState(0);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
+  // Same key as the Approvals panel's default ("pending") filter: one fetch.
+  const pending = useQuery({
+    queryKey: ['approvals', wsId, 'pending'],
+    queryFn: () => governanceApi.list(wsId, 'pending'),
+    enabled: !!wsId,
+  });
+  const pendingCount = pending.data?.length ?? 0;
+
+  const tab = useUrlTab<ModelsTab>({
+    tabs: [
+      { value: 'registry', label: t('tabs.registry') },
+      { value: 'approvals', label: t('tabs.approvals'), badge: pendingCount > 0 ? pendingCount : undefined },
+      { value: 'lineage', label: t('tabs.lineage') },
+    ],
+    'aria-label': t('tabs.label'),
+  });
+
   const list = useQuery({
     queryKey: ['registered-models', wsId],
     queryFn: () => registryApi.list(wsId),
     enabled: !!wsId,
   });
-  const page = clampPage(rawPage, list.data?.length ?? 0);
+  const models = (list.data ?? []).filter((m) => !projectId || m.project_id === projectId);
+  const page = clampPage(rawPage, models.length);
 
   const create = useMutation({
     mutationFn: () =>
       registryApi.create(wsId, {
         name: name.trim(),
         description: description.trim() || undefined,
+        project_id: projectId ?? undefined,
       }),
     onSuccess: () => {
       setNewOpen(false);
@@ -52,103 +81,128 @@ export function RegisteredModels() {
     },
   });
 
+  const showAll = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('project');
+        return next;
+      },
+      { replace: true },
+    );
+  const detailSuffix = projectId ? `?project=${encodeURIComponent(projectId)}` : '';
+
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumb={<BackButton />}
         title={t('registeredModels.title')}
-        subtitle={t('registeredModels.subtitle')}
-        actions={
-          canWrite ? (
-            <button type="button" className="btn-primary" onClick={() => setNewOpen(true)}>
-              {t('registeredModels.newModel')}
-            </button>
-          ) : undefined
+        meta={t('registeredModels.subtitle')}
+        primary={
+          canWrite && tab.value === 'registry'
+            ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }
+            : undefined
         }
+        tabs={<Tabs {...tab.tabsProps} />}
       />
 
-      {list.isLoading && (
-        <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
-      )}
-      {list.data && list.data.length === 0 && (
-        <EmptyState
-          icon={Boxes}
-          title={t('registeredModels.emptyTitle')}
-          description={t('registeredModels.emptyBody')}
-          action={
-            canWrite
-              ? { label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }
-              : undefined
-          }
-        />
-      )}
-      {list.data && list.data.length > 0 && (
-        <div className="card overflow-hidden p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                  <th className="px-4 py-2 text-left font-medium">
-                    {t('fields.description', { ns: 'common' })}
-                  </th>
-                  <th className="px-4 py-2 text-left font-medium">
-                    {t('registeredModels.currentVersion')}
-                  </th>
-                  <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
-                  <th className="px-4 py-2 text-right" />
-                </tr>
-              </thead>
-              <tbody>
-                {paginate(list.data, page).map((m) => (
-                  <tr
-                    key={m.id}
-                    className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                  >
-                    <td className="px-4 py-2 font-medium">
-                      <Link
-                        to={`/workspaces/${wsId}/models/${m.id}`}
-                        className="hover:underline"
-                      >
-                        {m.name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
-                      {m.description ?? <span className="text-ink-500 dark:text-ink-400">—</span>}
-                    </td>
-                    <td className="px-4 py-2">
-                      {m.current_version_id ? (
-                        <code className="text-xs">
-                          {m.current_version_id.slice(0, 8)}…
-                        </code>
-                      ) : (
-                        <span className="text-ink-500 dark:text-ink-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-ink-500">
-                      {m.created_at ? formatDate(m.created_at, 'date') : EMPTY_VALUE}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <Link
-                        to={`/workspaces/${wsId}/models/${m.id}`}
-                        className="text-accent-700 hover:text-accent-800 dark:text-accent-300"
-                      >
-                        {t('registeredModels.open')}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={page}
-            total={list.data.length}
-            onPage={setPage}
-            className="border-t border-ink-200 dark:border-ink-800 px-4 py-2"
-          />
-        </div>
-      )}
+      <div {...tab.panelProps} className="space-y-5">
+        {tab.value === 'approvals' && <ApprovalsPanel />}
+        {tab.value === 'lineage' && <LineagePanel />}
+        {tab.value === 'registry' && (
+          <>
+            {projectId && (
+              <div className="flex flex-wrap items-center gap-3 text-sm text-ink-600 dark:text-ink-300">
+                <span>
+                  {t('registeredModels.filteredBy', {
+                    project: nav.entities.project?.name ?? t('registeredModels.thisProject'),
+                  })}
+                </span>
+                <button type="button" className="btn-secondary text-xs" onClick={showAll}>
+                  {t('registeredModels.showAll')}
+                </button>
+              </div>
+            )}
+
+            {list.isLoading && (
+              <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+            )}
+            {list.data && models.length === 0 && (
+              <EmptyState
+                icon={Boxes}
+                title={t('registeredModels.emptyTitle')}
+                description={t('registeredModels.emptyBody')}
+                action={
+                  canWrite
+                    ? { label: t('registeredModels.newModel'), onClick: () => setNewOpen(true) }
+                    : undefined
+                }
+              />
+            )}
+            {models.length > 0 && (
+              <div className="card overflow-hidden p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
+                      <tr>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
+                        <th className="px-4 py-2 text-left font-medium">
+                          {t('fields.description', { ns: 'common' })}
+                        </th>
+                        <th className="px-4 py-2 text-left font-medium">
+                          {t('registeredModels.currentVersion')}
+                        </th>
+                        <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
+                        <th className="px-4 py-2 text-right" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginate(models, page).map((m) => (
+                        <tr
+                          key={m.id}
+                          className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
+                        >
+                          <td className="px-4 py-2 font-medium">
+                            <Link to={`/workspaces/${wsId}/models/${m.id}${detailSuffix}`} className="hover:underline">
+                              {m.name}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
+                            {m.description ?? <span className="text-ink-500 dark:text-ink-400">—</span>}
+                          </td>
+                          <td className="px-4 py-2">
+                            {m.current_version_id ? (
+                              <code className="text-xs">{m.current_version_id.slice(0, 8)}…</code>
+                            ) : (
+                              <span className="text-ink-500 dark:text-ink-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-xs text-ink-500">
+                            {m.created_at ? formatDate(m.created_at, 'date') : EMPTY_VALUE}
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            <Link
+                              to={`/workspaces/${wsId}/models/${m.id}${detailSuffix}`}
+                              className="text-accent-700 hover:text-accent-800 dark:text-accent-300"
+                            >
+                              {t('registeredModels.open')}
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  page={page}
+                  total={models.length}
+                  onPage={setPage}
+                  className="border-t border-ink-200 dark:border-ink-800 px-4 py-2"
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <Dialog
         open={newOpen}
@@ -177,11 +231,7 @@ export function RegisteredModels() {
             />
           </label>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setNewOpen(false)}
-            >
+            <button type="button" className="btn-secondary" onClick={() => setNewOpen(false)}>
               {t('actions.cancel', { ns: 'common' })}
             </button>
             <button

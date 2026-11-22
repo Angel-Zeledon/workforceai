@@ -16,7 +16,6 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { deploymentsApi, governanceApi, registryApi } from '@/api/endpoints';
@@ -25,7 +24,9 @@ import type {
   RegisteredModelVersion,
   RegisteredModelVersionStatus,
 } from '@/api/types';
+import { Rocket, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
 import { formatDateTime, formatDecimal } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -152,28 +153,64 @@ export function RegisteredModelDetail() {
     },
   });
 
+  const allVersions = versions.data ?? [];
+  const deployTarget =
+    allVersions.find((v) => v.id === model.data?.current_version_id) ??
+    allVersions.find((v) => v.status !== 'archived') ??
+    allVersions[0] ??
+    null;
+  const promoteTarget = allVersions.find((v) => v.status === 'staging') ?? null;
+  const busy = setStatus.isPending || rollback.isPending || requestPromotion.isPending;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={model.data?.name ?? '…'}
-        subtitle={<>
-            {model.data?.description ? <>{model.data.description} · </> : null}
-            {model.data?.current_version_id ? (
-              <Trans
-                t={t}
-                i18nKey="modelDetail.currentVersion"
-                values={{ id: model.data.current_version_id.slice(0, 8) }}
-                components={{ code: <code /> }}
-              />
-            ) : (
-              t('modelDetail.currentVersionNone')
-            )}
-            {' · '}
-            <Link to={`/workspaces/${wsId}/models`} className="hover:underline">
-              {t('modelDetail.backToList')}
-            </Link>
-          </>}
-        breadcrumb={<BackButton />}
+        meta={
+          <>
+            {model.data?.description ? <span>{model.data.description}</span> : null}
+            <span>
+              {model.data?.current_version_id ? (
+                <Trans
+                  t={t}
+                  i18nKey="modelDetail.currentVersion"
+                  values={{ id: model.data.current_version_id.slice(0, 8) }}
+                  components={{ code: <code /> }}
+                />
+              ) : (
+                t('modelDetail.currentVersionNone')
+              )}
+            </span>
+          </>
+        }
+        primary={
+          canWrite && deployTarget
+            ? {
+                label: t('modelDetail.deploy'),
+                icon: Rocket,
+                title: t('modelDetail.deployTitle'),
+                onClick: () => setDeployingVersion(deployTarget),
+                disabled: busy,
+              }
+            : undefined
+        }
+        secondary={
+          canWrite && promoteTarget
+            ? [
+                {
+                  label: t('modelDetail.requestPromote'),
+                  icon: ShieldCheck,
+                  title: t('modelDetail.requestPromoteTitle'),
+                  onClick: () => requestPromotion.mutate(promoteTarget.id),
+                  disabled: busy,
+                },
+              ]
+            : undefined
+        }
+        overflow={[
+          { label: t('modelDetail.openInbox'), to: `/workspaces/${wsId}/models?tab=approvals` },
+          { label: t('modelDetail.viewLineage'), to: `/workspaces/${wsId}/models?tab=lineage` },
+        ]}
       />
 
       {/* Phase 12 approval banner — shows after the user has opened
@@ -215,7 +252,7 @@ export function RegisteredModelDetail() {
             <button
               type="button"
               className="btn-secondary text-xs"
-              onClick={() => nav(`/workspaces/${wsId}/approvals`)}
+              onClick={() => nav(`/workspaces/${wsId}/models?tab=approvals`)}
             >
               {t('modelDetail.openInbox')}
             </button>
@@ -327,6 +364,31 @@ function VersionRow({
     : promotedBy
       ? t('modelDetail.notPromotedBy', { user: promotedBy })
       : t('modelDetail.notPromoted');
+  const rowMenu: MenuEntry[] = [];
+  if (version.status !== 'production') {
+    rowMenu.push({
+      label: t('modelDetail.requestPromote'),
+      onSelect: onPromote,
+      disabled,
+    });
+  }
+  if (version.status === 'archived' && canRollback) {
+    rowMenu.push({ label: t('modelDetail.rollback'), onSelect: onRollback, disabled });
+  }
+  if (version.status === 'production') {
+    rowMenu.push({ type: 'separator' });
+    rowMenu.push({
+      label: t('modelDetail.archive'),
+      destructive: true,
+      disabled,
+      onSelect: onArchive,
+      confirm: {
+        title: t('modelDetail.archiveTitle'),
+        body: t('modelDetail.archiveBody'),
+        confirmLabel: t('modelDetail.archive'),
+      },
+    });
+  }
   const primary =
     metrics.Accuracy ?? metrics.AUC ?? metrics.F1 ?? metrics.R2 ?? null;
 
@@ -392,48 +454,18 @@ function VersionRow({
         )}
       </div>
       {canWrite && (
-      <div className="shrink-0 flex flex-col gap-1">
-        <button
-          type="button"
-          className="btn-secondary text-xs"
-          onClick={onDeploy}
-          disabled={disabled}
-          title={t('modelDetail.deployTitle')}
-        >
-          {t('modelDetail.deploy')}
-        </button>
-        {version.status !== 'production' && (
-          <button
-            type="button"
-            className="btn-primary text-xs"
-            onClick={onPromote}
-            disabled={disabled}
-            title={t('modelDetail.requestPromoteTitle')}
-          >
-            {t('modelDetail.requestPromote')}
-          </button>
-        )}
-        {version.status === 'archived' && canRollback && (
+        <div className="shrink-0 flex items-center gap-1">
           <button
             type="button"
             className="btn-secondary text-xs"
-            onClick={onRollback}
+            onClick={onDeploy}
             disabled={disabled}
+            title={t('modelDetail.deployTitle')}
           >
-            {t('modelDetail.rollback')}
+            {t('modelDetail.deploy')}
           </button>
-        )}
-        {version.status === 'production' && (
-          <button
-            type="button"
-            className="btn-secondary text-xs"
-            onClick={onArchive}
-            disabled={disabled}
-          >
-            {t('modelDetail.archive')}
-          </button>
-        )}
-      </div>
+          {rowMenu.length > 0 && <OverflowMenu items={rowMenu} />}
+        </div>
       )}
     </li>
   );

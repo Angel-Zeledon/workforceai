@@ -62,7 +62,9 @@ vi.mock('@/api/endpoints', () => ({
       Promise.resolve({ id: 'ap1', status: 'approved', required_approvals: 1, approvals: [{}] }),
     deploy: () => Promise.resolve({}),
   },
-  governanceApi: { execute: () => Promise.resolve({}) },
+  governanceApi: { execute: () => Promise.resolve({}), list: () => Promise.resolve([]) },
+  workspacesApi: { get: () => Promise.resolve({ id: 'ws-1', name: 'Studio demo' }), list: () => Promise.resolve([]) },
+  projectsApi: { get: () => Promise.resolve({ id: 'p1', name: 'Juice demo' }), list: () => Promise.resolve([]) },
   deploymentsApi: {
     list: () =>
       Promise.resolve([
@@ -187,7 +189,8 @@ describe('no raw literals', () => {
     ];
     expectNoRawLiterals(document.body, { allow });
 
-    await userEvent.click(screen.getAllByRole('button', { name: pseudo('Request promote') })[0]!);
+    // Header secondary action: request promotion of the staging version.
+    await userEvent.click(screen.getByRole('button', { name: pseudo('Request promote') }));
     expect(await screen.findByText(pseudo('Promotion approved'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow });
 
@@ -231,7 +234,7 @@ describe('Spanish', () => {
   it('the model registry renders in Spanish', async () => {
     await act(() => setLanguage('es'));
     render(<RegisteredModels />, { wrapper: at('/workspaces/ws-1/models', '/workspaces/:wsId/models') });
-    expect(await screen.findByRole('heading', { name: 'Modelos registrados' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Modelos' })).toBeInTheDocument();
     expect(await screen.findByText('Versión actual')).toBeInTheDocument();
   });
 });

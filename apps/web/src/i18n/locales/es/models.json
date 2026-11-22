@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Modelos registrados",
+    "title": "Modelos",
     "subtitle": "Referencias con nombre y versión a las que apunta un despliegue.",
     "newModel": "Nuevo modelo",
     "emptyTitle": "Todavía no hay modelos registrados",
@@ -11,7 +11,10 @@
     "namePlaceholder": "clasificador-iris",
     "descriptionLabel": "Descripción (opcional)",
     "submit": "Crear",
-    "submitting": "Creando…"
+    "submitting": "Creando…",
+    "filteredBy": "Mostrando los modelos de {{project}}",
+    "thisProject": "este proyecto",
+    "showAll": "Mostrar todos los proyectos"
   },
   "modelDetail": {
     "currentVersion": "Versión actual: <code>{{id}}…</code>",
@@ -46,7 +49,10 @@
     "requestPromote": "Solicitar promoción",
     "requestPromoteTitle": "Abre una solicitud de aprobación. Un administrador del espacio de trabajo distinto de ti debe aprobarla en la bandeja antes de poder ejecutarla.",
     "rollback": "Volver a esta versión",
-    "archive": "Archivar"
+    "archive": "Archivar",
+    "viewLineage": "Ver linaje",
+    "archiveTitle": "¿Archivar esta versión?",
+    "archiveBody": "La versión sale de producción y deja de ser la actual. Los despliegues que ya la sirven no cambian."
   },
   "deployDialog": {
     "title": "Desplegar v{{version}}",
@@ -103,5 +109,11 @@
     "justNow": "ahora mismo",
     "minutesAgo": "hace {{n}} min",
     "hoursAgo": "hace {{n}} h"
+  },
+  "tabs": {
+    "label": "Secciones de modelos",
+    "registry": "Registro",
+    "approvals": "Aprobaciones",
+    "lineage": "Linaje"
   }
 }
