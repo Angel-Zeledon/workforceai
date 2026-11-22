@@ -20,7 +20,7 @@ mlflow runs entirely on a server you control. One command installs the database,
 | Network | Ports 80 and 443 free and reachable by your users | Same |
 | DNS | A host name, for example `mlflow.example.com`, that points at the server | Same |
 
-Install Docker by following the official guide for your distribution at <https://docs.docker.com/engine/install/>, then check that `docker compose version` works. The installer needs outbound internet access to download images and, for HTTPS, to reach the certificate authority. A server without internet access can use an offline bundle instead (see below).
+Install Docker by following the official guide for your distribution at [https://docs.docker.com/engine/install/](https://docs.docker.com/engine/install/), then check that `docker compose version` works. The installer needs outbound internet access to download images and, for HTTPS, to reach the certificate authority. A server without internet access can use an offline bundle instead (see below).
 
 Create the DNS record before you install. An `A` record (and an `AAAA` record if you use IPv6) for your host name must point at the server's public address. The installer warns you if the name does not resolve yet.
 

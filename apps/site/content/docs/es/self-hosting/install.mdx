@@ -1,5 +1,5 @@
 ---
-sourceHash: "13eca00b670c"
+sourceHash: "dfddeb191be3"
 title: "Instalar con Docker Compose"
 description: "Ejecuta la plataforma completa en tu propio servidor con el archivo Compose de producción."
 status: complete
@@ -21,7 +21,7 @@ mlflow se ejecuta por completo en un servidor que tú controlas. Un solo comando
 | Red | Puertos 80 y 443 libres y accesibles para tus usuarios | Igual |
 | DNS | Un nombre de host, por ejemplo `mlflow.example.com`, que apunte al servidor | Igual |
 
-Instala Docker siguiendo la guía oficial de tu distribución en <https://docs.docker.com/engine/install/>, y luego comprueba que `docker compose version` funciona. El instalador necesita acceso saliente a internet para descargar imágenes y, para HTTPS, para contactar a la autoridad certificadora. Un servidor sin acceso a internet puede usar un paquete sin conexión (consulta más abajo).
+Instala Docker siguiendo la guía oficial de tu distribución en [https://docs.docker.com/engine/install/](https://docs.docker.com/engine/install/), y luego comprueba que `docker compose version` funciona. El instalador necesita acceso saliente a internet para descargar imágenes y, para HTTPS, para contactar a la autoridad certificadora. Un servidor sin acceso a internet puede usar un paquete sin conexión (consulta más abajo).
 
 Crea el registro DNS antes de instalar. Un registro `A` (y un registro `AAAA` si usas IPv6) para tu nombre de host debe apuntar a la dirección pública del servidor. El instalador avisa si el nombre todavía no resuelve.
 
