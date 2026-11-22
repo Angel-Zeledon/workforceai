@@ -1,0 +1,133 @@
+---
+sourceHash: "ea30b71e1da0"
+title: "Dominios, TLS y proxies inversos"
+description: "Sirve la aplicación y la landing en tus dominios con Caddy, o detrás de un proxy que ya tengas."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Esta página explica cómo llegan las personas a tu servidor mlflow: el nombre de host, el certificado HTTPS y qué hacer si otro servidor web ya ocupa los puertos 80 y 443.
+
+## Dos hosts
+
+Un servidor creado por el [instalador](/docs/self-hosting/install/) usa **un solo nombre de host**. La aplicación web, la API y las actualizaciones de ejecuciones en vivo se sirven todas en `https://<tu dominio>`, que indicas con `--domain`. Dentro del servidor, las solicitudes siguen este camino:
+
+1. Caddy recibe HTTPS en los puertos 80 y 443. Es el único servicio que publica puertos.
+2. Caddy reenvía todo al servicio `web`, un servidor nginx.
+3. nginx sirve la aplicación y envía las solicitudes `/api/` y el WebSocket de eventos de ejecución al servicio `api`. También envía `/healthz` a la API.
+
+No necesitas un host de API separado.
+
+La pila de producción completa que usa mlflow para sus propios sitios públicos puede servir **tres nombres de host** desde el mismo Caddy: la aplicación (por ejemplo `app.example.com`), un sitio de presentación en el dominio principal y un sitio de aprendizaje. Estos se configuran con tres variables, `PYCARET_APP_DOMAIN`, `PYCARET_SITE_DOMAIN` y `PYCARET_LEARN_DOMAIN`. Los hosts del sitio y del aprendizaje son opcionales: si no se definen, no se enruta nada para ellos y no se solicita ningún certificado. Las instalaciones de clientes no incluyen los sitios de presentación y de aprendizaje, así que para ti la respuesta es un solo host.
+
+## TLS automático con Caddy
+
+Caddy obtiene y renueva por sí mismo un certificado gratuito de Let's Encrypt. Para que esto funcione:
+
+- El nombre de host debe resolver a la dirección pública del servidor. Crea el registro `A` (y `AAAA` si usas IPv6) antes de instalar.
+- Los puertos 80 y 443 deben ser accesibles desde internet, en el cortafuegos del servidor y en cualquier grupo de seguridad de la nube.
+- La dirección de contacto (`--email`, por defecto el correo del administrador) recibe los avisos de caducidad.
+
+Los certificados se guardan en un volumen Docker, así que reiniciar el servidor no solicita certificados nuevos. No borres este volumen a la ligera: pedir demasiados certificados para un mismo nombre hace que Let's Encrypt rechace nuevos durante un tiempo.
+
+| Valor de `--domain` | Certificado |
+|---|---|
+| Un nombre de host público, por ejemplo `mlflow.example.com` | Un certificado de confianza de Let's Encrypt. |
+| `localhost` o una dirección IP | Un certificado de la propia autoridad de Caddy. Los navegadores muestran una advertencia y `curl` necesita `-k`. |
+
+Usa `localhost` para una prueba en tu propio equipo. Si tu red tiene su propia autoridad certificadora y el servidor no puede llegar a Let's Encrypt, pon un proxy propio delante y deja que él proporcione un certificado de confianza, como se describe a continuación.
+
+Dos ajustes de `/opt/mlflow/.env` pueden cambiar los puertos publicados: `MLFLOW_HTTP_PORT` y `MLFLOW_HTTPS_PORT` (por defecto 80 y 443). Los certificados para un nombre público necesitan que el puerto 80 sea accesible desde internet, así que cámbialos solo para una prueba o una red privada.
+
+## Detrás de un proxy existente
+
+Si otro servidor web de la máquina ya usa los puertos 80 y 443 (Caddy, nginx, Traefik y otros), el instalador se detiene con "el puerto 80 ya está en uso" en lugar de competir con él. Tienes dos opciones. Ejecutar mlflow en su propia máquina, o pedir a tu contacto de mlflow la configuración que deja fuera el Caddy integrado y conecta la aplicación a la red Docker de tu proxy.
+
+En esa configuración, tu proxy es lo único que termina TLS. Debe reenviar todo el nombre de host a un único destino, el servicio `web` en el puerto 8080. No necesitas enrutar `/api` por separado: el servicio `web` ya lo hace. El proxy tiene que cumplir tres cosas:
+
+- admitir actualizaciones a WebSocket, porque las ejecuciones transmiten eventos por una conexión de larga duración;
+- permitir solicitudes largas: las subidas y exportaciones pueden tardar minutos. Define tiempos de lectura de al menos 300 segundos, y de una hora para la ruta `/api/v1/runs/`;
+- no almacenar en búfer las respuestas de las rutas de eventos en vivo.
+
+<Tabs group="proxy">
+<Tab label="Caddy">
+
+```text title="Caddyfile"
+mlflow.example.com {
+	encode zstd gzip
+	reverse_proxy pycaret-web:8080 {
+		flush_interval -1
+	}
+}
+```
+
+</Tab>
+<Tab label="nginx">
+
+```nginx title="mlflow.conf"
+server {
+  listen 443 ssl;
+  server_name mlflow.example.com;
+  # ssl_certificate and ssl_certificate_key go here
+
+  client_max_body_size 200m;
+
+  location / {
+    proxy_pass http://pycaret-web:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+  }
+}
+```
+
+</Tab>
+</Tabs>
+
+El nombre `pycaret-web` es el alias que tiene el servicio web en la red Docker del proxy en esa configuración. Usa el nombre que te indique tu contacto. `client_max_body_size` debe ser al menos tan grande como el archivo más grande que quieras que suban las personas.
+
+## Encabezados reenviados
+
+Varios límites dependen de la dirección del cliente: los límites de inicio de sesión y de registro, y el límite de los endpoints públicos. Detrás de un proxy, cada solicitud parece venir del proxy, así que el servidor lee la dirección real del encabezado `X-Forwarded-For`. Dos ajustes lo controlan:
+
+| Ajuste | Valor por defecto | Significado |
+|---|---|---|
+| `PYCARET_TRUST_FORWARDED_FOR` | `false` | Confiar en el encabezado `X-Forwarded-For`. |
+| `PYCARET_FORWARDED_FOR_HOPS` | `1` | Cuántos proxies añaden una dirección al encabezado. La dirección del cliente es la entrada que está tantas posiciones desde la derecha. |
+
+El instalador los define como `true` y `2`: Caddy añade una entrada y el nginx del contenedor `web` añade la segunda. Si pones un proxy propio delante, el número debe coincidir con los proxies de la cadena. Con el Caddy integrado excluido, como se describió antes, el número vuelve a ser 2: tu proxy y el contenedor `web`.
+
+<Warning title="Define el número con los proxies reales">
+Activa la confianza solo cuando la API solo sea accesible a través de tus proxies, que es como funciona el stack instalado. Con la confianza desactivada detrás de un proxy, todos los usuarios comparten un mismo cubo de límite de peticiones: por defecto 10 inicios de sesión por minuto y 5 registros por hora para todo el servidor. Si configuras demasiados saltos, quien llama puede falsificar su propia dirección y evitar los límites. Tu proxy también debe añadir o sobrescribir él mismo `X-Forwarded-For`, en lugar de reenviar un valor enviado por el cliente.
+</Warning>
+
+Asegúrate de que tu proxy define `X-Forwarded-Proto` y `Host`, como en el ejemplo de nginx de arriba.
+
+## CORS
+
+Los navegadores solo permiten que una página web llame a una API de otro origen si la API lo permite. En la configuración estándar, la aplicación y la API comparten un nombre de host, así que el navegador nunca hace una llamada entre orígenes y no hace falta nada más. El instalador define igualmente `PYCARET_CORS_ORIGINS` con tu propia dirección, `["https://<tu dominio>"]`, como lista JSON.
+
+El ajuste solo importa si una página web de otro origen debe llamar a la API desde el navegador. En ese caso, añade ese origen a la lista. Los scripts, el SDK de Python, el servidor MCP y los kits de despliegue no son navegadores, así que no se ven afectados por CORS. Se autentican con una [clave de API](/docs/api/api-keys/).
+
+Dos ajustes relacionados usan la dirección pública y deben coincidir con ella:
+
+- `PYCARET_PUBLIC_BASE_URL`, la dirección que aparece en los enlaces de correos como los de restablecimiento de contraseña. El instalador la define como `https://<tu dominio>`.
+- `PYCARET_PUBLIC_URL`, que se usa para construir la URL de monitoreo mostrada para [modelos desplegados en otro lugar](/docs/monitoring/external-models/). Si no está definida, el servidor usa el host de la solicitud.
+
+Si cambias el dominio más adelante, vuelve a ejecutar el instalador con el nuevo `--domain`: actualiza el archivo y conserva tus datos. Después comprueba que el DNS y el certificado estén en su sitio.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Instalar con Docker Compose" href="/docs/self-hosting/install/">Instala la plataforma y obtén tu primer certificado.</Card>
+<Card title="Referencia de configuración" href="/docs/self-hosting/configuration/">Correo, almacenamiento, límites y acceso de red.</Card>
+<Card title="Alojamiento propio en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta mlflow detrás del ingress de tu clúster.</Card>
+</CardGrid>
