@@ -1,0 +1,126 @@
+---
+sourceHash: "0285fcaea269"
+title: "El flujo de trabajo del aprendizaje automático"
+description: "Datos, pipeline, entrenamiento, comparación, despliegue, monitoreo: el ciclo que sigue todo proyecto."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Describir cada etapa del flujo de trabajo"
+  - "Explicar por qué el ciclo nunca termina realmente"
+  - "Relacionar cada etapa con una pantalla de mlflow"
+prerequisites:
+  - "craft/what-is-machine-learning"
+docs:
+  - "getting-started/tour"
+  - "concepts/pipelines"
+tryIt:
+  section: overview
+  label: "Abre el Resumen de tu proyecto"
+  steps:
+    - "Abre un proyecto y ve a Resumen."
+    - "Lee el indicador de pasos del flujo de trabajo: cada uno de los seis pasos muestra (hecho), (siguiente paso) o (no iniciado)."
+    - "Sigue el botón Siguiente paso y observa qué pantalla abre."
+quiz:
+  - q: "¿En qué orden se describen los pasos que muestra el flujo de trabajo de un proyecto en mlflow?"
+    options:
+      - "Desplegar, Datos, Entrenar, Pipeline, Comparar, Monitorizar"
+      - "Datos, Pipeline, Entrenar, Comparar, Desplegar, Monitorizar"
+      - "Pipeline, Datos, Monitorizar, Entrenar, Desplegar, Comparar"
+      - "Entrenar, Datos, Comparar, Pipeline, Monitorizar, Desplegar"
+    answer: 1
+    explain: "Empiezas con los datos, describes el preprocesamiento y los modelos en un pipeline, entrenas, comparas los resultados, despliegas el mejor modelo y lo monitorizas."
+  - q: "¿Por qué se describe el flujo de trabajo como un ciclo y no como una línea recta?"
+    options:
+      - "Porque el entrenamiento debe repetirse hasta que el puntaje sea perfecto"
+      - "Porque el mundo y los datos siguen cambiando, así que el monitoreo lleva a datos nuevos, a un pipeline nuevo o a una nueva ejecución de entrenamiento"
+      - "Porque el paso de despliegue borra los datos"
+      - "Porque cada ejecución necesita un proyecto nuevo"
+    answer: 1
+    explain: "Un modelo desplegado describe el pasado. Cuando llegan datos nuevos o sus patrones cambian, el modelo debe revisarse y, a menudo, reentrenarse, lo que reinicia el ciclo."
+  - q: "¿Dónde en mlflow comparas los modelos que produjo una ejecución de entrenamiento?"
+    options:
+      - "En la pantalla de Despliegues"
+      - "En el perfil de datos"
+      - "En la pantalla de Ejecuciones, en el Ranking de la ejecución"
+      - "En Configuración"
+    answer: 2
+    explain: "Cada ejecución de entrenamiento termina con una lista ordenada de los modelos que probó. La lees en la página de la ejecución, en la pestaña Ranking."
+---
+
+## Intuición
+
+Un proyecto de aprendizaje automático se parece más a cuidar un jardín que a construir un puente. Un puente se diseña, se construye y se termina. Un jardín se planta, se observa, se ajusta después de cada estación y nunca termina del todo. Un modelo es igual: se construye con datos pasados, y en el momento en que se usa, el mundo empieza a alejarse de los datos con los que aprendió.
+
+El trabajo sigue seis pasos, y el último apunta de nuevo al primero:
+
+1. **Datos.** Reunir y cargar los ejemplos, y revisar su calidad.
+2. **Pipeline.** Describir cómo las columnas crudas se convierten en entradas del modelo (limpieza, codificación, escalado) y qué algoritmos probar.
+3. **Entrenar.** Ajustar los modelos candidatos y medir cada uno con datos que no usó para entrenar.
+4. **Comparar.** Leer los resultados, incluida una línea base trivial, y elegir un modelo, o decidir volver atrás y mejorar.
+5. **Desplegar.** Poner el modelo elegido a disposición para responder casos nuevos.
+6. **Monitorizar.** Vigilar lo que entra y lo que sale, y notar cuándo el modelo deja de ser confiable.
+
+La mayor parte del tiempo se va en volver atrás. El entrenamiento muestra que una columna tiene muchos huecos, así que regresas a los datos. Una comparación muestra que el modelo no supera a una línea base, así que replanteas el pipeline o incluso el planteamiento del problema. Esto es normal: el ciclo es el método, no una señal de que algo salió mal.
+
+## Visualízalo
+
+<Figure caption="Los seis pasos del flujo de trabajo. La flecha punteada es la parte que se olvida: lo que aprendes al monitorizar te devuelve a datos, pipeline o entrenamiento.">
+<WorkflowLoop steps={["Datos", "Pipeline", "Entrenar", "Comparar", "Desplegar", "Monitorizar"]} feedback="Datos nuevos y la deriva te devuelven al inicio" />
+</Figure>
+
+¿Dónde va el esfuerzo? En la práctica, los dos primeros pasos suelen ocupar la mayor parte del tiempo, y la elección del algoritmo la menor. Mejores datos y un mejor planteamiento suelen ayudar más que un algoritmo más inteligente.
+
+## La matemática
+
+Un flujo de trabajo tiene poca fórmula, pero sí una regla importante sobre los números: **cada etapa debe juzgarse con datos que las etapas anteriores no usaron**. Tres roles para los datos mantienen honestas las estimaciones:
+
+- **Datos de entrenamiento** se usan para ajustar los modelos.
+- **Datos de validación** (particiones, en la validación cruzada) se usan para comparar modelos y configuraciones. Después de muchas comparaciones, son ligeramente optimistas.
+- **Datos de prueba** se tocan una sola vez, al final, para informar el resultado.
+
+El ciclo necesita un número más, un **disparador** para volver atrás. Si el puntaje de calidad medido cuando el modelo entró en producción es <M tex="s_0" />, y <M tex="s_t" /> es ese mismo puntaje medido más tarde, conviene considerar reentrenar cuando:
+
+<MathBlock tex="s_0 - s_t > \delta" />
+
+donde <M tex="\delta" /> es la caída que se acordó tolerar. Elegir <M tex="\delta" /> es una decisión de negocio, no estadística (depende de lo que cuesta un modelo peor), por eso pertenece al paso de planteamiento.
+
+## Ejemplo resuelto
+
+Un modelo entra en producción con un puntaje de calidad <M tex="s_0 = 0.82" />. El equipo acuerda tolerar una caída de <M tex="\delta = 0.05" />, así que el nivel de alarma es <M tex="0.82 - 0.05 = 0.77" />. (Los puntajes semanales de abajo son ilustrativos.)
+
+| Semana | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Puntaje | 0.82 | 0.81 | 0.82 | 0.79 | 0.76 |
+| Caída desde 0.82 | 0.00 | 0.01 | 0.00 | 0.03 | 0.06 |
+
+Las semanas 1 a 4 están dentro de la tolerancia: los pequeños movimientos hacia arriba y hacia abajo son ruido, y 0.79 es una caída de 0.03, menor que 0.05. En la semana 5 la caída es de 0.06, por encima de la tolerancia. Eso devuelve al equipo al ciclo: revisar los datos nuevos (¿algo es distinto en los clientes?), actualizar el pipeline si hace falta, entrenar de nuevo, comparar el nuevo candidato con el modelo en producción y desplegarlo solo si es claramente mejor.
+
+Observa que ningún paso se podía saltar para ahorrar tiempo. Un modelo que nunca se monitoriza seguiría dando respuestas en la semana 5, en silencio y peor.
+
+## Cómo lo hace mlflow
+
+La **Resumen** del proyecto tiene un **indicador de pasos** del flujo de trabajo con los mismos seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Comparar**, **Desplegar** y **Monitorizar**. Cada paso muestra si está hecho, si es el siguiente, o si no se ha iniciado, y el botón **Siguiente paso** abre la pantalla correcta. La etiqueta del botón cambia según el estado del proyecto, por ejemplo **Añadir datos**, **Nuevo pipeline**, **Entrenar un pipeline**, **Desplegar el mejor modelo** o **Abrir despliegue**.
+
+Cada etapa tiene su lugar en la navegación:
+
+| Etapa | Dónde está en mlflow |
+|---|---|
+| Datos | **Datos**: sube un archivo o conecta una base de datos, y luego revisa el perfil de datos |
+| Pipeline | **Pipelines**: crea los pasos de preprocesamiento y elige algoritmos |
+| Entrenar | **Pipelines**: entrena desde el pipeline; el progreso aparece en una superposición de entrenamiento |
+| Comparar | **Ejecuciones**: abre una ejecución y lee su **Ranking** |
+| Desplegar | **Modelos** para registrar una versión, **Despliegues** para servirla |
+| Monitorizar | **Despliegues**: la pestaña **Monitorizar** del despliegue, más las reglas de alerta |
+
+Las versiones de pipeline, el historial de ejecuciones y las versiones de modelo se conservan todas, así que volver a dar la vuelta al ciclo nunca sobrescribe lo que tenías antes.
+
+## Errores comunes
+
+- **Tratar el despliegue como la meta.** Sin monitoreo, un modelo se degrada sin que nadie lo note. Planifica el paso de Monitorizar y una tolerancia antes de desplegar.
+- **Omitir la línea base.** Si nunca comparas contra una referencia trivial, no puedes saber si todo el flujo de trabajo aportó valor. Consulta [Líneas base: empieza simple](/craft/baselines/).
+- **Saltar a los algoritmos.** Pasar días eligiendo el modelo mientras los datos tienen huecos, fugas o el objetivo equivocado es el desperdicio más común. Mira primero los datos y el planteamiento.
+- **Juzgar el modelo con los datos con los que se entrenó.** Los puntajes deben venir de datos que el modelo no vio; si no, cada etapa parece mejor de lo que es.
+- **Leer un mal resultado como un fallo del ciclo.** Una comparación mala es información. Retrocede un paso, cambia una sola cosa y vuelve a ejecutar para saber qué cambio ayudó.
+- **Cambiar muchas cosas a la vez.** Si modificas los datos, el pipeline y el algoritmo juntos, no sabrás qué movió el puntaje. Cambia una cosa por pasada.
