@@ -43,7 +43,7 @@ export type WordmarkVariant = 'lockup' | 'tile' | 'mark';
  */
 export function Wordmark({
   size = 36,
-  variant = 'lockup',
+  variant = 'tile',
   ...rest
 }: { size?: number; variant?: WordmarkVariant } & Omit<SVGProps<SVGSVGElement>, 'width' | 'height'>) {
   const s = SHAPES[variant];

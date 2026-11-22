@@ -3,7 +3,7 @@ import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/state/auth';
 import { signOut } from '@/state/session';
-import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
+import { APP_NAME, LEARN_URL, SITE_HOST, SITE_URL } from '@/config';
 import { authApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   CircleHelp,
+  GraduationCap,
   FolderKanban,
   Globe,
   Key,
@@ -260,6 +261,17 @@ export function Layout() {
             >
               <CircleHelp size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
               {!collapsed && <span className="truncate">{t('help')}</span>}
+            </a>
+            <a
+              href={LEARN_URL}
+              target="_blank"
+              rel="noreferrer"
+              title={collapsed ? t('learning') : undefined}
+              aria-label={collapsed ? t('learning') : undefined}
+              className={navItemClass(false, collapsed)}
+            >
+              <GraduationCap size={collapsed ? 18 : 17} strokeWidth={1.75} aria-hidden className="shrink-0" />
+              {!collapsed && <span className="truncate">{t('learning')}</span>}
             </a>
             <UserMenuButton
               user={user}
@@ -708,6 +720,12 @@ function AccountLinks({
           <a href={HELP_URL} target="_blank" rel="noreferrer" onClick={onClose} className={row}>
             <CircleHelp size={iconSize} aria-hidden />
             {t('help')}
+          </a>
+        )}
+        {sheet && (
+          <a href={LEARN_URL} target="_blank" rel="noreferrer" onClick={onClose} className={row}>
+            <GraduationCap size={iconSize} aria-hidden />
+            {t('learning')}
           </a>
         )}
       </div>
