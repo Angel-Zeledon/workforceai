@@ -1,8 +1,8 @@
 ---
 title: "Feature selection"
 description: "Remove useless, redundant or harmful features with variance, correlation and importance filters."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 level: intermediate
 minutes: 12
 objectives:
@@ -17,33 +17,97 @@ tryIt:
   section: pipelines
   label: "Add a feature selection step"
   steps:
-    - "Pipelines > pipeline > Catalog > Feature selection"
-quiz: []
+    - "Open Pipelines and pick a classification pipeline with many numeric columns."
+    - "In the catalog, open the Feature selection group and add Low-Variance Removal, then Correlation Removal (its threshold defaults to 0.95)."
+    - "Add Feature Selection after them to keep only the columns with above-median importance."
+    - "Train from the Model selection block and compare the score and the training time with a run that keeps all the columns."
+quiz:
+  - q: "A numeric column has the same value in every row. What should a low-variance filter do with it?"
+    options:
+      - "Keep it, because constant values are stable"
+      - "Drop it, because it cannot help tell rows apart"
+      - "Replace it with the mean of the other columns"
+      - "Move it to the target"
+    answer: 1
+    explain: "A column with zero variance carries no information that distinguishes one row from another. Removing it costs nothing."
+  - q: "Two columns have a correlation of 0.99. What does a correlation filter with a threshold of 0.95 do?"
+    options:
+      - "Drops both columns"
+      - "Keeps one of the two and drops the other"
+      - "Averages them into one column"
+      - "Drops the column that is less correlated with the target"
+    answer: 1
+    explain: "The two columns say almost the same thing, so one of them is enough. The filter looks only at the relation between the inputs, not at the target."
+  - q: "Why must a selection that uses the target (such as importance from a model) be done inside each cross-validation fold?"
+    options:
+      - "Because it runs faster"
+      - "Because otherwise the validation rows influenced the choice of features, and the score becomes too optimistic"
+      - "Because folds must have the same columns as the test set"
+      - "Because model importance changes between Python versions"
+    answer: 1
+    explain: "If you pick features using all the rows, the validation rows have already shaped the choice. The model then looks better on them than on truly new data. Selection is part of the model and belongs inside the fold."
 ---
-
-{/*
-WRITER BRIEF (batch L3). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow steps: low_variance_removal, correlation_removal (0.95), feature_selection (ExtraTrees median).
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Imagine packing a rucksack for a day hike. A larger rucksack lets you carry more, but each extra item is weight, and some items (a second heavy jacket, a duplicate map) add nothing. Features are like that. More columns can give a model more to work with, but useless columns have costs:
+
+- **Noise.** A column unrelated to the target still gives the model chances to find accidental patterns, which is overfitting.
+- **Redundancy.** Two columns that say the same thing make linear models unstable and split the credit between them.
+- **Cost.** More columns mean more training time, more memory and a more complicated model to explain and to monitor.
+
+**Feature selection** is choosing which columns to keep. Three families of methods go from cheap to more informed:
+
+1. **Filters that ignore the target.** Drop columns that never change (low variance) and columns that duplicate another (high correlation). They are fast and safe.
+2. **Filters that use the target.** Score each column by its relation to the target, for example with the importance reported by a tree ensemble, and keep the best.
+3. **Wrapper and embedded methods.** Try subsets with a model, or let the model's own penalty set weights to zero (see [regularization](/supervised/regularization/)).
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="Eight columns pass through three filters. Dashed boxes mark the stage where a column is dropped; the four that remain are kept for the model.">
+<FeatureFilters />
+</Figure>
+
+Each stage removes a different kind of problem, in order from the cheapest check to the most informed. The first two stages never look at the target, so they cannot leak it. The last stage does, which is why it must be treated with care (see the end of this lesson).
 
 ## The math
 
-{/* TODO */}
+**Variance filter.** The variance of a column is the average squared distance from its mean:
+
+<MathBlock tex="\text{Var}(x) = \frac{1}{n}\sum_{i=1}^{n}(x_i - \bar{x})^2" />
+
+The filter drops a column when <M tex="\text{Var}(x) \le \tau" />, where <M tex="\tau" /> is the threshold. A threshold of 0 removes only constant columns. Variance depends on units: a column in metres has a variance a million times smaller than the same column in millimetres. So a non-zero threshold only makes sense on columns with comparable scales.
+
+**Correlation filter.** The Pearson correlation of two columns,
+
+<MathBlock tex="r_{xz} = \frac{\sum_i (x_i - \bar{x})(z_i - \bar{z})}{\sqrt{\sum_i (x_i - \bar{x})^2}\ \sqrt{\sum_i (z_i - \bar{z})^2}}" />
+
+is between -1 and 1. The filter looks at the absolute value <M tex="|r|" /> for every pair and, when it is above the threshold (for example 0.95), drops one column of the pair. Sign does not matter: a perfect negative relation is as redundant as a positive one.
+
+**Importance filter.** A tree ensemble can report how much each column helped it to split the data, as a number for each column that adds up to 1. A simple rule keeps the columns whose importance is at or above the **median** importance, which keeps about half of the columns.
 
 ## Worked example
 
-{/* TODO */}
+**Variance.** A column has the values 0.9, 1.0, 1.1, 1.0, 1.0. The mean is 1.0 and the variance is (0.01 + 0 + 0.01 + 0 + 0) / 5 = 0.004. With a threshold of 0 the column is kept, because its variance is above 0. A column with five equal values has variance exactly 0 and is dropped. Be careful with scale: the income column 30, 45, 60, 75, 90 (in thousands) has variance 450, but the same values written in millions (0.03, 0.045, ...) have variance 0.00045. A threshold such as 0.01 would wrongly drop the second version, though the information is identical.
+
+**Correlation.** Take <M tex="x = (1,2,3,4,5)" /> and <M tex="z = (2,4,6,8,10.5)" />. The second column is almost exactly twice the first. The correlation is 0.9989, above 0.95, so the filter keeps one of the two. The order matters: the filter checks the columns in their given order and drops a column that is highly correlated with an earlier one, so here `z` is dropped and `x` is kept.
+
+**Importance.** Eight columns get these importances (illustrative numbers): 0.30, 0.22, 0.15, 0.11, 0.09, 0.07, 0.04, 0.02. They add up to 1. The median of the eight values is (0.11 + 0.09) / 2 = 0.10. The columns at or above 0.10 are the first four, so four of the eight columns are kept. Together they hold 78% of the total importance (0.30 + 0.22 + 0.15 + 0.11 = 0.78). Whether dropping the other four hurts the score is an empirical question: compare cross-validated scores with and without them.
+
+## How mlflow does it
+
+The **Feature selection** group of the catalog has three steps, all for numeric columns:
+
+- **Low-Variance Removal** drops columns whose variance is at or below its threshold (default 0, so only constant columns).
+- **Correlation Removal** drops one column of each pair whose absolute correlation is above its threshold (default 0.95).
+- **Feature Selection** keeps the columns whose importance, from an ExtraTrees model of 100 trees, is above the median. It has no parameters. The model inside it is a classification forest, so use it on classification pipelines and check the result against a run without it.
+
+Put them in this order: constant columns first, duplicates second, importance last. The [preprocessing reference](/docs/modeling/preprocessing/) lists all the steps.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Selecting with the target on all the data, then cross-validating.** The validation rows helped choose the columns, so the score is optimistic. The effect is large when there are many columns and few rows: you can "find" columns that predict random noise. Keep selection inside the pipeline so that it is refitted on the training part of every fold.
+- **Using a variance threshold on unscaled columns.** The result depends on the units. Use a threshold of 0 for constants, or scale the columns first.
+- **Trusting importance from one run.** Importances from a random forest-style model vary between runs and are biased towards columns with many distinct values. Treat them as a hint, not a verdict.
+- **Dropping a column because it looks useless alone.** Some columns help only in combination with others. Test removals with cross-validation instead of deciding by eye.
+- **Using selection to fix overfitting caused by too little data.** Removing columns helps a little, but more rows or a simpler model usually help more. See [overfitting and bias-variance](/supervised/overfitting-bias-variance/).
