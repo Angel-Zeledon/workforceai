@@ -1,6 +1,9 @@
 /**
  * /workspaces/:wsId/deployments — workspace-level deployments list.
  *
+ * Tabs: Endpoints (the list) and Health (alert rules, metrics and drift,
+ * formerly the /monitoring and /drift pages).
+ *
  * Shows every active / paused / archived deployment in the workspace, with
  * at-a-glance p50 / p95 latency, inference count, and error count.
  */
@@ -9,7 +12,11 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { deploymentsApi, workspacesApi } from '@/api/endpoints';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { Tabs } from '@/components/ui/Tabs';
+import { DriftBody } from '@/components/monitoring/DriftBody';
+import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
+import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { ChevronRight, Rocket } from 'lucide-react';
 import { authLabel, formatLatency, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
@@ -27,11 +34,14 @@ export function Deployments() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [rawPage, setPage] = useState(0);
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
+  const tab = useUrlTab({
+    tabs: [
+      { value: 'endpoints', label: t('deployments.tabs.endpoints') },
+      { value: 'health', label: t('deployments.tabs.health') },
+    ],
+    'aria-label': t('deployments.tabs.label'),
   });
+
   const deployments = useQuery({
     queryKey: ['deployments', 'by-workspace', wsId],
     queryFn: () => deploymentsApi.list(wsId),
@@ -44,20 +54,20 @@ export function Deployments() {
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumb={
-          <>
-            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-              {t('deployments.breadcrumbWorkspaces')}
-            </Link>
-            <span className="mx-1" aria-hidden>/</span>
-            <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-              {ws.data?.name ?? '...'}
-            </Link>
-          </>
-        }
         title={t('deployments.title')}
-        subtitle={t('deployments.subtitle')}
+        meta={<span>{t('deployments.subtitle')}</span>}
+        primary={{ label: t('deployments.deployModel'), icon: Rocket, to: `/workspaces/${wsId}/models` }}
+        tabs={<Tabs {...tab.tabsProps} />}
       />
+
+      <div {...tab.panelProps}>
+        {tab.value === 'health' ? (
+          <div className="space-y-8">
+            <MonitoringBody wsId={wsId} />
+            <DriftBody wsId={wsId} />
+          </div>
+        ) : (
+          <>
 
       {deployments.isLoading && <p className="hint">{t('states.loading', { ns: 'common' })}</p>}
       {deployments.error && <p className="error">{errorMessage(deployments.error)}</p>}
@@ -179,6 +189,9 @@ export function Deployments() {
           />
         </div>
       )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
