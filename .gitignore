@@ -83,6 +83,8 @@ aws-credentials*
 tmp/
 nbtest*.ipynb
 demo*.py
+# Product module (temporary demo accounts), not a scratch demo script.
+!services/api/pycaret_server/demo.py
 .tmp-*
 # Catch ad-hoc debugging scripts that tend to accumulate at the root.
 # Tests live under packages/engine/tests/ or services/api/tests/; anything
