@@ -1,43 +1,130 @@
 ---
 title: "Add data"
 description: "Upload a CSV, Excel or Parquet file, or add a sample dataset to your workspace."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "data/data-types"
   - "data/train-test-split"
 ---
 
-{/*
-WRITER BRIEF (batch D2). Delete this comment when the page is done and set status: complete.
-Purpose: Upload a CSV, Excel or Parquet file, or add a sample dataset to your workspace.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/components/AddDataDialog.tsx
-- apps/web/src/components/addData.helpers.ts
-- apps/web/src/components/SampleDatasetsBrowserModal.tsx
-- services/api/pycaret_server/api/data_sources.py
-- services/api/pycaret_server/api/sample_data.py
-- datasets/index.csv
-- apps/web/src/i18n/locales/en/data.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Every project starts with data. In mlflow, a dataset is a **data source** that belongs to a workspace. Every project in the workspace can use it, so you upload a file once and reuse it in many pipelines.
+
+You can add data in three ways: upload a file, [connect a database](/docs/guides/data/connections/), or add one of the bundled sample datasets. This page covers files and samples.
+
+<Note>
+To add or delete data you need a workspace role that can write. Viewers are read-only: they can browse data sources but not change them. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+</Note>
 
 ## Upload a file
 
-{/* TODO */}
+<Steps>
+
+### Open Data
+
+In the sidebar, select **Data**. The page lists the **Data sources** of the workspace.
+
+### Select Add data
+
+Select **Add data**. The **Add data** dialog opens on the **Upload a file** tab. If the workspace has no data yet, the empty state shows the same **Add data** button.
+
+### Choose a file
+
+Drag a file onto the drop zone, or select **Choose file** and pick one from your computer. After you pick a file, the button changes to **Choose a different file**.
+
+mlflow checks the file type and size in your browser before it uploads anything. If the type is not supported or the file is too large, you see a message under the drop zone and nothing is sent.
+
+### Name the data source
+
+The **Name** field is filled with the file name. Change it to something you will recognise later, for example `customers-2026-q3`.
+
+### Upload
+
+Select **Upload**. A progress bar shows the percentage uploaded. When the upload finishes, the dialog closes and the new data source appears in the list with its number of rows and columns.
+
+</Steps>
+
+<Screenshot src="/docs/img/add-data-dialog.png" alt="The Add data dialog on the Upload a file tab, with a file chosen and a name filled in" />
+
+After the upload, select **Explore** on the data source to read its profile. See [Explore a dataset](/docs/guides/data/explore/).
 
 ## Formats and limits
 
-{/* TODO */}
+| Format | Extensions | Notes |
+|---|---|---|
+| CSV | `.csv` | The first row holds the column names. |
+| Excel | `.xlsx`, `.xls` | mlflow reads the first sheet of the workbook. The names of all sheets are stored with the data source. |
+| Parquet | `.parquet` | Column types are kept as stored in the file. |
+
+Limits to keep in mind:
+
+- **File size.** The server accepts files up to 64 MB.
+- **Rows.** A CSV or Parquet file can hold up to 10 million data rows by default. The operator of a self-hosted server can change this.
+- **Expanded size.** Excel and Parquet files are compressed. By default, a file is refused when it would expand to more than 1 GB.
+- **Your plan.** A workspace plan can limit the number of data sources, the size of one dataset and the total storage. When you reach a limit, the dialog tells you which one.
+
+<Note title="Larger data">
+If your data is larger than 64 MB, keep it in a database and [connect it](/docs/guides/data/connections/) instead of uploading a file.
+</Note>
+
+<Warning title="Pipeline Studio lists only CSV data sources today">
+The **New pipeline** dialog in Pipeline Studio shows only data sources that came from CSV files. Excel and Parquet uploads are accepted and you can explore them, but they do not appear in that list yet. To build a pipeline from an Excel or Parquet file, save the data as CSV and upload the CSV.
+</Warning>
 
 ## Add a sample dataset
 
-{/* TODO */}
+Sample datasets are small public datasets that are bundled with mlflow. They are a quick way to try the product or to practise a technique.
+
+<Steps>
+
+### Browse the samples
+
+On the **Data** page, select **Browse samples**. The **Sample datasets** window opens with the catalog.
+
+### Find a dataset
+
+Use the search box to search by name, task or target column. The chips filter by task: **All**, **Classification**, **Regression**, **Clustering**, **NLP**, **Anomaly**, **Association** and **Other**.
+
+Each card shows the number of rows and columns, the file size, the target column and whether the data has missing values.
+
+### Add it
+
+Select **Add to workspace**. The card changes to **Added to workspace**. The window stays open, so you can add several samples one after another.
+
+</Steps>
+
+A sample is registered as a data source in your workspace under the sample's name, and it behaves like an uploaded CSV file: you can explore it, use it in a pipeline and delete it. The workspace keeps a pointer to the bundled file instead of a copy. Deleting the data source never deletes the bundled file.
+
+For an even faster start, the [quick wizard](/docs/guides/pipelines/templates-and-wizard/) can add a sample, create a project and set up a run in one step.
 
 ## Names and versions
 
-{/* TODO */}
+- **Names are unique in a workspace.** If a data source with the same name exists, the upload fails with `data source '...' already exists`. Choose another name, or delete the old data source first.
+- **A new file is a new data source.** To work with a newer file, upload it under a new name, for example `customers-v2`, and keep the old data source while your pipelines still use it.
+- **Versions.** Select **Versions** on a data source to open its version history. Each version shows its number (`v1`, `v2`), the number of rows, the size and the date. Select a version to see its **Schema** (column, **Dtype**, **Nullable**) and its **Sample rows**. For a data source that comes from a database, **Refresh now** captures a new version.
+- **Deleting.** The delete button removes the data source from the workspace. For an uploaded file, the stored file is removed too. A database table is never touched.
+
+<Tip>
+Put the date or the source in the name. Runs keep a link to the data source they used, so a clear name helps you understand a run months later.
+</Tip>
 
 ## If an upload fails
 
-{/* TODO */}
+| Message | Cause | What to do |
+|---|---|---|
+| `"file.txt" is not supported. Use .csv, .xlsx, .xls, .parquet.` | The extension is not supported | Export the data as CSV, Excel or Parquet |
+| `"file.csv" is 80.0 MB; the server accepts files up to 64 MB.` | The file is over the size limit | Remove columns or rows you do not need, or connect a database |
+| `could not parse CSV: ...` | The file is not valid CSV, or it uses an unusual text encoding | Save the file again as CSV (UTF-8) from a spreadsheet tool and retry |
+| `could not parse Excel file: it is not an .xlsx or .xls workbook` | The content is not an Excel workbook, even if the name ends in `.xlsx` | Open and save the workbook again in Excel |
+| `data source '...' already exists` | The name is already used in this workspace | Choose another name |
+| A message that Excel or Parquet support is not installed | The server was installed without that reader | Ask an administrator to install it. See [Install mlflow](/docs/self-hosting/install/) |
+| A plan limit notice | The workspace reached its plan limit for data sources, dataset size or storage | Delete data you no longer need, or ask a workspace owner about the plan |
+| `your workspace role is read-only` | You are a Viewer | Ask a workspace admin for a role that can write |
+
+## Next steps
+
+<CardGrid>
+<Card title="Explore a dataset" href="/docs/guides/data/explore/">Read the quality score, columns, correlations and missing values.</Card>
+<Card title="Connect a database" href="/docs/guides/data/connections/">Use tables and queries instead of files.</Card>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Turn your data into a trained model.</Card>
+</CardGrid>
