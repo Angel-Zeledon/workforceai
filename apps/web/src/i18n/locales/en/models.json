@@ -71,7 +71,7 @@
   },
   "modelLibrary": {
     "taskAria": "Task",
-    "notice": "<strong>v1 — display only.</strong> Toggles below are saved to the catalog but the engine does <strong>not</strong> consult them yet: a disabled algorithm will still be trained by <code>compare_models</code>. Engine-side enforcement ships in V2.",
+    "notice": "<strong>Disabled algorithms are skipped.</strong> A model you switch off here is left out when a run compares models or searches in this workspace. Training one algorithm by name is not affected.",
     "title": "Model library",
     "subtitle": "Workspace-scoped catalog of algorithm types per task. Lazy-seeded from the engine's <code>list_models</code>.",
     "tasks": {

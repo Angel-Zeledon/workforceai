@@ -26,12 +26,22 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from pycaret.core.tasks import TaskType
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import RunCreate
 from pycaret_server.billing.plans import check_trial_dispatch
 from pycaret_server.config import get_settings
-from pycaret_server.db import DataSource, Experiment, Job, PipelineSpec, Project, Run, Trial
+from pycaret_server.db import (
+    DataSource,
+    Experiment,
+    Job,
+    ModelLibrary,
+    PipelineSpec,
+    Project,
+    Run,
+    Trial,
+)
 from pycaret_server.runs.decompose import model_ids_for_compare
 
 _log = logging.getLogger(__name__)
@@ -70,6 +80,24 @@ _BASELINE_PARAMS: dict[str, dict[str, Any]] = {
     "classification": {"strategy": "most_frequent"},
     "regression": {"strategy": "mean"},
 }
+
+
+def disabled_models(db: Session, workspace_id: str | None, task: str) -> frozenset[str]:
+    """Model ids an admin switched off in the workspace's Model library for ``task``.
+
+    Compare and search runs never train these (the library's ``enabled`` toggle).
+    Training one model by name (``plan="create"``) is not affected.
+    """
+    if not workspace_id:
+        return frozenset()
+    rows = db.scalars(
+        select(ModelLibrary.model_id).where(
+            ModelLibrary.workspace_id == workspace_id,
+            ModelLibrary.task_type == task,
+            ModelLibrary.enabled.is_(False),
+        )
+    ).all()
+    return frozenset(rows)
 
 
 def dispatch_run(
@@ -165,7 +193,11 @@ def dispatch_run(
     # Plan quota (Task 28): refuse before any Run / Trial row exists.
     project = db.get(Project, experiment.project_id)
     if project is not None:
-        requested, use_gpu = _trial_demand(experiment, payload)
+        requested, use_gpu = _trial_demand(
+            experiment,
+            payload,
+            disabled=disabled_models(db, project.workspace_id, experiment.task),
+        )
         check_trial_dispatch(db, project.workspace_id, requested=requested, use_gpu=use_gpu)
 
     r = Run(
@@ -218,10 +250,13 @@ def dispatch_run(
         include = plan_params.get("include_models") or plan_params.get("include")
         exclude = plan_params.get("exclude_models") or plan_params.get("exclude")
         model_ids = model_ids_for_compare(experiment.task, include=include, exclude=exclude)
+        off = disabled_models(db, ws_id, experiment.task)
+        model_ids = [m for m in model_ids if m not in off]
         if not model_ids:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                f"no compare model_ids resolved for task={experiment.task!r}",
+                f"no compare model_ids resolved for task={experiment.task!r}"
+                + (" (the rest are disabled in the Model library)" if off else ""),
             )
         _spawn_trials(db, r, experiment, model_ids, snapshot, user_id=user_id, kind="compare")
     elif payload.plan == "create":
@@ -241,6 +276,13 @@ def dispatch_run(
             or plan_params.get("include_models")
             or model_ids_for_compare(experiment.task)
         )
+        off = disabled_models(db, ws_id, experiment.task)
+        include = [m for m in include if m not in off]
+        if not include:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "every candidate model is disabled in the Model library",
+            )
         _spawn_search_trials(
             db,
             r,
@@ -259,7 +301,9 @@ def dispatch_run(
     return r
 
 
-def _trial_demand(experiment: Experiment, payload: RunCreate) -> tuple[int, bool]:
+def _trial_demand(
+    experiment: Experiment, payload: RunCreate, *, disabled: frozenset[str] = frozenset()
+) -> tuple[int, bool]:
     """How many trials ``payload`` will queue, and whether they need a GPU.
 
     Mirrors the decomposition and queue routing in ``_spawn_trials`` /
@@ -272,7 +316,11 @@ def _trial_demand(experiment: Experiment, payload: RunCreate) -> tuple[int, bool
     if payload.plan == "compare":
         include = plan_params.get("include_models") or plan_params.get("include")
         exclude = plan_params.get("exclude_models") or plan_params.get("exclude")
-        ids = model_ids_for_compare(experiment.task, include=include, exclude=exclude)
+        ids = [
+            m
+            for m in model_ids_for_compare(experiment.task, include=include, exclude=exclude)
+            if m not in disabled
+        ]
         requested = len(ids) + (1 if ids and experiment.task in _BASELINE_PARAMS else 0)
     elif payload.plan == "create":
         requested = 1
@@ -284,7 +332,7 @@ def _trial_demand(experiment: Experiment, payload: RunCreate) -> tuple[int, bool
             or plan_params.get("include_models")
             or model_ids_for_compare(experiment.task)
         )
-        requested = len(variants) * len(list(include))
+        requested = len(variants) * len([m for m in include if m not in disabled])
         use_gpu = use_gpu or any(bool((v or {}).get("use_gpu")) for v in variants)
     else:
         requested = 0
