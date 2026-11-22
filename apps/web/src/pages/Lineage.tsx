@@ -17,7 +17,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BackButton } from '@/components/BackButton';
 import { lineageApi } from '@/api/endpoints';
 import type { LineageEdge } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -128,7 +127,19 @@ function layoutGraph(edges: LineageEdge[]): {
   return { nodes: layouted, positions };
 }
 
+/** Standalone page (legacy URL). The Models page shows `LineagePanel` as a tab. */
 export function Lineage() {
+  const { t } = useTranslation('automation');
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('lineage.title')} />
+      <LineagePanel />
+    </div>
+  );
+}
+
+/** Lineage graph body (no page header): the Models > Lineage tab. */
+export function LineagePanel() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const { t } = useTranslation('automation');
   const [focusNode, setFocusNode] = useState<NodeKey | null>(null);
@@ -168,15 +179,11 @@ export function Lineage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('lineage.title')}
-        subtitle={
-          focusNode
-            ? t('lineage.subtitleFocus', { node: `${focusNode.kind}:${focusNode.id.slice(0, 8)}` })
-            : t('lineage.subtitleAll')
-        }
-        breadcrumb={<BackButton />}
-      />
+      <p className="text-sm text-ink-500">
+        {focusNode
+          ? t('lineage.subtitleFocus', { node: `${focusNode.kind}:${focusNode.id.slice(0, 8)}` })
+          : t('lineage.subtitleAll')}
+      </p>
 
       {focusNode && (
         <button

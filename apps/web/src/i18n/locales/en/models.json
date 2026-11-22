@@ -1,6 +1,6 @@
 {
   "registeredModels": {
-    "title": "Registered models",
+    "title": "Models",
     "subtitle": "Named, versioned references a Deployment points at.",
     "newModel": "New model",
     "emptyTitle": "No registered models yet",
@@ -11,7 +11,10 @@
     "namePlaceholder": "iris-classifier",
     "descriptionLabel": "Description (optional)",
     "submit": "Create",
-    "submitting": "Creating…"
+    "submitting": "Creating…",
+    "filteredBy": "Showing models of {{project}}",
+    "thisProject": "this project",
+    "showAll": "Show all projects"
   },
   "modelDetail": {
     "currentVersion": "Current version: <code>{{id}}…</code>",
@@ -46,7 +49,10 @@
     "requestPromote": "Request promote",
     "requestPromoteTitle": "Opens an approval request. A workspace admin other than you must approve it in the inbox before it can be executed.",
     "rollback": "Roll back to this",
-    "archive": "Archive"
+    "archive": "Archive",
+    "viewLineage": "View lineage",
+    "archiveTitle": "Archive this version?",
+    "archiveBody": "The version leaves production and stops being the current one. Deployments already serving it are not changed."
   },
   "deployDialog": {
     "title": "Deploy v{{version}}",
@@ -103,5 +109,11 @@
     "justNow": "just now",
     "minutesAgo": "{{n}}m ago",
     "hoursAgo": "{{n}}h ago"
+  },
+  "tabs": {
+    "label": "Models sections",
+    "registry": "Registry",
+    "approvals": "Approvals",
+    "lineage": "Lineage"
   }
 }

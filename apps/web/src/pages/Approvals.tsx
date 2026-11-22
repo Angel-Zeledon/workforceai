@@ -13,7 +13,6 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { governanceApi } from '@/api/endpoints';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { BackButton } from '@/components/BackButton';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -35,7 +34,19 @@ const STATUS_KEY = {
   cancelled: 'approvals.status.cancelled',
 } as const satisfies Record<ApprovalStatus, string>;
 
+/** Standalone page (legacy URL). The Models page shows `ApprovalsPanel` as a tab. */
 export function Approvals() {
+  const { t } = useTranslation('automation');
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('approvals.title')} />
+      <ApprovalsPanel />
+    </div>
+  );
+}
+
+/** Approvals inbox body (no page header): the Models > Approvals tab. */
+export function ApprovalsPanel() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
@@ -79,11 +90,7 @@ export function Approvals() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('approvals.title')}
-        subtitle={t('approvals.subtitle')}
-        breadcrumb={<BackButton />}
-      />
+      <p className="text-sm text-ink-500">{t('approvals.subtitle')}</p>
 
       <div className="flex flex-wrap gap-2">
         {(['pending', 'approved', 'executed', 'rejected', 'cancelled', ''] as const).map(
