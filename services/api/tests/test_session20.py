@@ -340,3 +340,31 @@ def test_missing_both_credentials_is_rejected(client: TestClient) -> None:
     r = client.get("/api/v1/workspaces")
     assert r.status_code == 401
     assert "missing" in r.json()["detail"].lower()
+
+
+def test_members_api_accepts_every_rbac_role(client: TestClient) -> None:
+    from pycaret_server.api.workspaces import VALID_ROLES
+
+    tok = _bootstrap(client)
+    ws = client.get("/api/v1/workspaces", headers=_auth(tok)).json()[0]["id"]
+    alice_id, _ = _create_second_user(client)
+    r = client.post(
+        f"/api/v1/workspaces/{ws}/members",
+        headers=_auth(tok),
+        json={"email": "alice@example.com", "role": "viewer"},
+    )
+    assert r.status_code == 201, r.text
+    for role in sorted(VALID_ROLES):
+        r = client.patch(
+            f"/api/v1/workspaces/{ws}/members/{alice_id}",
+            headers=_auth(tok),
+            json={"role": role},
+        )
+        assert r.status_code == 200, (role, r.text)
+        assert r.json()["role"] == role
+    r = client.patch(
+        f"/api/v1/workspaces/{ws}/members/{alice_id}",
+        headers=_auth(tok),
+        json={"role": "emperor"},
+    )
+    assert r.status_code == 422
