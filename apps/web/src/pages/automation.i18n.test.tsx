@@ -38,8 +38,8 @@ vi.mock('@/api/endpoints', () => ({
 import { Schedules } from './Schedules';
 import { ExperimentTemplates } from './ExperimentTemplates';
 import { Webhooks } from './Webhooks';
-import { Approvals } from './Approvals';
-import { Lineage } from './Lineage';
+import { ApprovalsPanel } from './Approvals';
+import { LineagePanel } from './Lineage';
 import { GitRepositories } from './GitRepositories';
 
 const WHEN = '2026-11-01T10:00:00Z';
@@ -129,7 +129,7 @@ describe('automation pages render no raw literals', () => {
   });
 
   it('approvals, empty, list and detail', async () => {
-    const { unmount } = renderAt(<Approvals />, 'approvals');
+    const { unmount } = renderAt(<ApprovalsPanel />, 'approvals');
     await screen.findByText(pseudo('No approvals in this state.'));
     expectNoRawLiterals();
     unmount();
@@ -145,7 +145,7 @@ describe('automation pages render no raw literals', () => {
         request_payload: { version: 3 },
       },
     ]);
-    renderAt(<Approvals />, 'approvals');
+    renderAt(<ApprovalsPanel />, 'approvals');
     await screen.findByText(pseudo('1 request'));
     await userEvent.click(screen.getAllByText('promote_model')[0]);
     await screen.findByText(pseudo('Signatures'));
@@ -155,7 +155,7 @@ describe('automation pages render no raw literals', () => {
   });
 
   it('lineage, empty, graph and focused node', async () => {
-    const { unmount } = renderAt(<Lineage />, 'lineage');
+    const { unmount } = renderAt(<LineagePanel />, 'lineage');
     await screen.findByText(pseudo('No edges yet'));
     expectNoRawLiterals();
     unmount();
@@ -170,7 +170,7 @@ describe('automation pages render no raw literals', () => {
         },
       ],
     });
-    renderAt(<Lineage />, 'lineage');
+    renderAt(<LineagePanel />, 'lineage');
     await screen.findByText(pseudo('Edges (1)'));
     const data = ['dataset', 'experiment', 'trained_on', SHORT_ID, /(dataset|experiment):[0-9a-z]{8}…/, DATE];
     expectNoRawLiterals(document.body, { allow: data });

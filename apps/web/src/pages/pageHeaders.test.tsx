@@ -21,7 +21,6 @@ vi.mock('@/api/client', () => {
   };
 });
 
-import { Approvals } from './Approvals';
 import { Workspaces } from './Workspaces';
 
 function renderAt(el: ReactElement, path: string, route: string) {
@@ -38,7 +37,6 @@ function renderAt(el: ReactElement, path: string, route: string) {
 }
 
 const CASES: [string, ReactElement, string, string, RegExp][] = [
-  ['Approvals', <Approvals />, '/workspaces/ws-1/approvals', '/workspaces/:wsId/approvals', /^Approvals$/],
   ['Workspaces', <Workspaces />, '/', '/', /^Workspaces$/],
 ];
 

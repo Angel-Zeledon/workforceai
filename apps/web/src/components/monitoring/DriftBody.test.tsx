@@ -13,7 +13,7 @@ vi.mock('@/api/endpoints', () => ({
 }));
 vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({ DriftAlertList: () => null }));
 
-import { DriftDashboard } from './DriftDashboard';
+import { DriftBody } from '@/components/monitoring/DriftBody';
 
 function wrapper({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,9 +40,9 @@ afterEach(async () => {
   await act(() => setLanguage('en'));
 });
 
-describe('DriftDashboard', () => {
+describe('DriftBody', () => {
   it('lists reports per deployment id, never with the workspace id', async () => {
-    render(<DriftDashboard />, { wrapper });
+    render(<DriftBody wsId="ws-1" />, { wrapper });
     await screen.findByText(/No drift reports yet/);
     expect(m.deployments).toHaveBeenCalledWith('ws-1');
     expect(m.reports.mock.calls.map((c) => c[0]).sort()).toEqual(['dep-1', 'dep-2']);
@@ -50,7 +50,7 @@ describe('DriftDashboard', () => {
 
   it('shows the empty state without any request when the workspace has no deployments', async () => {
     m.deployments.mockResolvedValue([]);
-    render(<DriftDashboard />, { wrapper });
+    render(<DriftBody wsId="ws-1" />, { wrapper });
     await screen.findByText(/No drift reports yet/);
     expect(m.reports).not.toHaveBeenCalled();
   });
@@ -58,7 +58,7 @@ describe('DriftDashboard', () => {
   it('shows a translated error, not the raw server text', async () => {
     await act(() => setLanguage('es'));
     m.reports.mockRejectedValue(new Error('deployment not found'));
-    render(<DriftDashboard />, { wrapper });
+    render(<DriftBody wsId="ws-1" />, { wrapper });
     expect(await screen.findByText(/No se pudieron cargar los informes de deriva/)).toBeInTheDocument();
     expect(screen.queryByText(/deployment not found/)).not.toBeInTheDocument();
   });

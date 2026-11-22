@@ -1,5 +1,5 @@
 /**
- * /workspaces/:wsId/approvals — Phase 12 governance inbox.
+ * Approvals inbox (Models > Approvals tab) — Phase 12 governance.
  *
  * Two-column layout: pending list on the left, detail pane on the
  * right (signature progress bar, request payload, action buttons).
@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { governanceApi } from '@/api/endpoints';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import type { ApprovalStatus, ApprovalWorkflow } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 
@@ -33,17 +32,6 @@ const STATUS_KEY = {
   rejected: 'approvals.status.rejected',
   cancelled: 'approvals.status.cancelled',
 } as const satisfies Record<ApprovalStatus, string>;
-
-/** Standalone page (legacy URL). The Models page shows `ApprovalsPanel` as a tab. */
-export function Approvals() {
-  const { t } = useTranslation('automation');
-  return (
-    <div className="space-y-6">
-      <PageHeader title={t('approvals.title')} />
-      <ApprovalsPanel />
-    </div>
-  );
-}
 
 /** Approvals inbox body (no page header): the Models > Approvals tab. */
 export function ApprovalsPanel() {

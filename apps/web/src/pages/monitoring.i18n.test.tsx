@@ -190,8 +190,8 @@ vi.mock('@/api/endpoints', () => ({
 }));
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => null }));
 
-import { Monitoring } from './Monitoring';
-import { DriftDashboard } from './DriftDashboard';
+import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
+import { DriftBody } from '@/components/monitoring/DriftBody';
 import { DriftAlertsPanel } from '@/components/monitoring/DriftAlertsPanel';
 import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -228,7 +228,7 @@ afterEach(async () => {
 describe('no raw literals', () => {
   it('monitoring: rules, metric chart and the new-rule dialog', async () => {
     const user = userEvent.setup();
-    renderPseudo(<Monitoring />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
+    renderPseudo(<MonitoringBody wsId="ws-1" />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
     expect(await screen.findByText('Slow p95')).toBeInTheDocument();
     expect(screen.getByText(pseudo('Fired'))).toBeInTheDocument();
     const allow = ['Slow p95', 'Errors anywhere', 'p95_latency_ms', 'error_rate', 'churn-prod', 'Slack returned 404'];
@@ -245,7 +245,7 @@ describe('no raw literals', () => {
 
   it('monitoring: no rules yet', async () => {
     m.rules.mockResolvedValue([]);
-    renderPseudo(<Monitoring />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
+    renderPseudo(<MonitoringBody wsId="ws-1" />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
     expect(
       await screen.findByText(pseudo('No rules yet. Use New rule to send a Slack, email or webhook message when a metric crosses a limit.')),
     ).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('no raw literals', () => {
   });
 
   it('drift dashboard with workspace alerts and reports', async () => {
-    renderPseudo(<DriftDashboard />, { wrapper: at('/workspaces/ws-1/drift', '/workspaces/:wsId/drift') });
+    renderPseudo(<DriftBody wsId="ws-1" />, { wrapper: at('/workspaces/ws-1/drift', '/workspaces/:wsId/drift') });
     expect(await screen.findByText('prod-eu')).toBeInTheDocument();
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expectNoRawLiterals(document.body, {
@@ -264,7 +264,7 @@ describe('no raw literals', () => {
   it('drift dashboard: no reports and no alerts', async () => {
     m.reports.mockResolvedValue([]);
     m.alerts.mockResolvedValue({ items: [], total: 0 });
-    renderPseudo(<DriftDashboard />, { wrapper: at('/workspaces/ws-1/drift', '/workspaces/:wsId/drift') });
+    renderPseudo(<DriftBody wsId="ws-1" />, { wrapper: at('/workspaces/ws-1/drift', '/workspaces/:wsId/drift') });
     expect(await screen.findByText(pseudo('No drift alerts'))).toBeInTheDocument();
     expect(
       await screen.findByText(pseudo('No drift reports yet. They appear once a deployment has enough live predictions to compare.')),
@@ -324,8 +324,7 @@ describe('no raw literals', () => {
 describe('Spanish', () => {
   it('the monitoring page renders in Spanish', async () => {
     await act(() => setLanguage('es'));
-    render(<Monitoring />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
-    expect(await screen.findByRole('heading', { name: 'Monitoreo' })).toBeInTheDocument();
+    render(<MonitoringBody wsId="ws-1" />, { wrapper: at('/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring') });
     expect(await screen.findByText('Disparada')).toBeInTheDocument();
   });
 });
