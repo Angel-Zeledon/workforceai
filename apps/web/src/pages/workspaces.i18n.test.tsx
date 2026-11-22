@@ -299,14 +299,14 @@ describe('no raw literals', () => {
     ]);
     renderPseudo(...at('/workspaces/w1/use-cases', '/workspaces/:wsId/use-cases', <UseCaseTemplates />));
     await screen.findByText('Churn prediction');
-    expectNoRawLiterals(document.body, { allow: ['Churn prediction', 'Predict who leaves.', 'employee', 'left', 'lr, rf'] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn prediction', 'Predict who leaves.', 'employee', 'left', 'lr, rf'] });
   });
 
   it('use-case templates empty state', async () => {
     api.templates.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/use-cases', '/workspaces/:wsId/use-cases', <UseCaseTemplates />));
     await screen.findByText(pseudo('No templates available'));
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow: ['Acme ML'] });
   });
 
   it('notebooks list, create dialog and both session dialogs', async () => {
@@ -360,13 +360,13 @@ describe('no raw literals', () => {
     ]);
     renderPseudo(...at('/workspaces/w1/projects/p1/analyses', '/workspaces/:wsId/projects/:projectId/analyses', <Analyses />));
     await screen.findByText('height-test');
-    expectNoRawLiterals(document.body, { allow: ['height-test', DATE] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', 'height-test', DATE] });
 
     // Wizard (the procedure picker lists every kind).
     await userEvent.click(screen.getByRole('button', { name: pseudo('Paired t-test') }));
     await screen.findByText('iris.csv');
     expect(screen.getByText(pseudo('Column A'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['iris.csv'] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', 'iris.csv'] });
     await userEvent.click(screen.getByRole('button', { name: pseudo('Cancel') }));
 
     // Result pane with a saved run, opened from the keyboard-reachable name button.
@@ -375,14 +375,14 @@ describe('no raw literals', () => {
     await userEvent.keyboard('{Enter}');
     await screen.findByText('Server-written interpretation.');
     expect(screen.getByText(pseudo('History (1)'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['height-test', /height-test ·/, 'Server-written interpretation.', DATE, /[\d.,]+E-?\d+/] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', 'height-test', /height-test ·/, 'Server-written interpretation.', DATE, /[\d.,]+E-?\d+/] });
   });
 
   it('analyses empty list and a result pane without runs', async () => {
     api.analyses.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/projects/p1/analyses', '/workspaces/:wsId/projects/:projectId/analyses', <Analyses />));
     await screen.findByText(pseudo('Nothing saved yet — pick a procedure above to start.'));
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn'] });
   });
 });
 

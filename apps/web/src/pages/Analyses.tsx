@@ -23,7 +23,6 @@ import {
   analysesApi,
   dataSourcesApi,
 } from '@/api/endpoints';
-import { BackButton } from '@/components/BackButton';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { AnalysisKind, AnalysisResult } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -76,8 +75,7 @@ export function Analyses() {
     <div className="space-y-6">
       <PageHeader
         title={t('analyses.title')}
-        subtitle={t('analyses.subtitle')}
-        breadcrumb={<BackButton />}
+        meta={t('analyses.subtitle')}
       />
 
       {mode.kind === 'list' && (

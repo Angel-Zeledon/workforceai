@@ -23,12 +23,10 @@ import {
   dataSourcesApi,
   describeApi,
   experimentsApi,
-  projectsApi,
   runsApi,
-  workspacesApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
+import { displayExperimentName } from '@/nav/routes';
 import { Dialog } from '@/components/Dialog';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import type { Run, RunCreate, RunPlan, RunStatus, TaskType } from '@/api/types';
@@ -109,16 +107,6 @@ export function ExperimentDetail() {
   const [expTab, setExpTab] = useState<'runs' | 'setup' | 'comments'>('runs');
   const [runsPageRaw, setRunsPage] = useState(0);
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
-  const project = useQuery({
-    queryKey: ['projects', wsId, projectId],
-    queryFn: () => projectsApi.get(wsId, projectId),
-    enabled: !!wsId && !!projectId,
-  });
   const experiment = useQuery({
     queryKey: ['experiments', projectId, experimentId],
     queryFn: () => experimentsApi.get(projectId, experimentId),
@@ -249,8 +237,8 @@ export function ExperimentDetail() {
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={experiment.data?.name ?? t('states.loading', { ns: 'common' })}
-        subtitle={
+        title={experiment.data ? displayExperimentName(experiment.data.name) : t('states.loading', { ns: 'common' })}
+        meta={
           experiment.data ? (
             <>
               <span className="pill-neutral">
@@ -272,34 +260,6 @@ export function ExperimentDetail() {
               )}
             </>
           ) : undefined
-        }
-        breadcrumb={
-          <>
-            <BackButton />
-            <nav className="text-xs text-ink-500 dark:text-ink-400">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            {t('items.workspaces', { ns: 'nav' })}
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <Link
-            to={`/workspaces/${wsId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {ws.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <Link
-            to={`/workspaces/${wsId}/projects/${projectId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {project.data?.name ?? '…'}
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300">
-            {experiment.data?.name ?? '…'}
-          </span>
-        </nav>
-          </>
         }
       />
 
@@ -437,7 +397,7 @@ export function ExperimentDetail() {
         open={runDialogOpen}
         onClose={() => !submitRun.isPending && setRunDialogOpen(false)}
         title={t('experimentDetail.newRun.title')}
-        description={t('experimentDetail.newRun.description', { name: experiment.data?.name ?? '' })}
+        description={t('experimentDetail.newRun.description', { name: displayExperimentName(experiment.data?.name ?? '') })}
         size="md"
       >
         <div className="space-y-4">
