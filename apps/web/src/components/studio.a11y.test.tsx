@@ -1,6 +1,6 @@
 /**
  * Keyboard and screen-reader checks for the group B (Studio / experiment
- * setup) accessibility fixes: no nested interactive controls on step blocks,
+ * setup) accessibility fixes: no nested interactive controls on step cards,
  * named form controls, focusable switches, and the stepper's completed state.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,10 +9,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { PipelineSpecStep, SetupParamSchema, StepCard } from '@/api/types';
 import { ExperimentConfigForm } from './ExperimentConfigForm';
-import { PipelineStepBlock } from './PipelineStepBlock';
+import { RecipeRail } from './RecipeRail';
 import { Stepper } from './Stepper';
 
-const STEP = { id: 's1', type: 'scale', enabled: true, params: { method: 'zscore' }, columns: [] } as unknown as PipelineSpecStep;
+const STEP = { id: 's1', type: 'scale', enabled: true, params: { method: 'zscore' }, columns: ['age'] } as unknown as PipelineSpecStep;
 const CARD = {
   id: 'scale',
   name: 'Standard scaler',
@@ -21,51 +21,46 @@ const CARD = {
   param_schema: [],
 } as unknown as StepCard;
 
-function renderBlock(overrides: Partial<Parameters<typeof PipelineStepBlock>[0]> = {}) {
+function renderRail() {
   const props = {
-    step: STEP,
-    card: CARD,
-    selected: false,
-    onSelect: vi.fn(),
+    steps: [STEP],
+    catalogById: new Map([[CARD.id, CARD]]),
+    dataset: null,
+    modelSummary: 'Pick an algorithm',
+    errorsByStepId: {},
+    onAdd: vi.fn(),
+    onEdit: vi.fn(),
+    onMove: vi.fn(),
+    onRemove: vi.fn(),
     onDuplicate: vi.fn(),
-    onDelete: vi.fn(),
     onToggleEnabled: vi.fn(),
-    onMoveUp: vi.fn(),
-    onMoveDown: vi.fn(),
-    canMoveUp: false,
-    canMoveDown: true,
-    ...overrides,
+    onOpenModel: vi.fn(),
   };
-  render(<PipelineStepBlock {...props} />);
+  render(<RecipeRail {...props} />);
   return props;
 }
 
-describe('PipelineStepBlock', () => {
-  it('selects through a real button, described by the step description and param count', async () => {
-    const props = renderBlock();
-    const select = screen.getByRole('button', { name: 'Standard scaler', pressed: false });
-    expect(select).toHaveAccessibleDescription(/Scales numeric columns to zero mean\..*1 param/);
-    select.focus();
+describe('RecipeRail step card', () => {
+  it('edits through a real, named button', async () => {
+    const props = renderRail();
+    const edit = screen.getByRole('button', { name: 'Edit step 1: Standard scaler' });
+    edit.focus();
     await userEvent.keyboard('{Enter}');
-    expect(props.onSelect).toHaveBeenCalledTimes(1);
+    expect(props.onEdit).toHaveBeenCalledWith('s1');
   });
 
   it('does not nest the action buttons inside another interactive element', () => {
-    renderBlock();
-    const actions = screen.getAllByRole('button');
-    for (const btn of actions) {
+    renderRail();
+    for (const btn of screen.getAllByRole('button')) {
       expect(btn.parentElement?.closest('button, [role="button"]')).toBeNull();
     }
-    // The card no longer pretends to be one big button.
-    expect(screen.getByRole('article')).not.toHaveAttribute('role', 'button');
-    expect(screen.getByRole('article')).not.toHaveAttribute('tabindex');
   });
 
-  it('action buttons do not select the step', async () => {
-    const props = renderBlock();
-    await userEvent.click(screen.getByRole('button', { name: 'Move down' }));
-    expect(props.onMoveDown).toHaveBeenCalled();
-    expect(props.onSelect).not.toHaveBeenCalled();
+  it('action buttons do not open the step', async () => {
+    const props = renderRail();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Standard scaler' }));
+    expect(props.onRemove).toHaveBeenCalledWith('s1');
+    expect(props.onEdit).not.toHaveBeenCalled();
   });
 });
 

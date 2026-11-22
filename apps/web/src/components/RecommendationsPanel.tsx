@@ -175,7 +175,7 @@ export function RecommendationsPanel({
   return (
     <Card header={header} className={className}>
       <div data-testid="recommendations-panel" id={bodyId} hidden={!open}>
-        <div className="max-h-64 overflow-y-auto pr-1">
+        <div>
           {changeDismissals.error && (
             <p role="alert" className="error mb-2">
               {t('recommendations.dismissError', {

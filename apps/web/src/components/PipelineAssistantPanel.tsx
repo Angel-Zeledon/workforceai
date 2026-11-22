@@ -236,7 +236,7 @@ export function PipelineAssistantPanel({
                 {t('assistant.noUsable')}
               </p>
             ) : (
-              <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+              <div className="space-y-3">
                 <DiffSection title={t('assistant.steps')}>
                   {stepRows.length === 0 ? (
                     <p className="text-[11px] italic text-ink-500 dark:text-ink-400">{t('assistant.noSteps')}</p>
