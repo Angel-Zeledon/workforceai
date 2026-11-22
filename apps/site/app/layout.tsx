@@ -5,7 +5,7 @@
  * meta tags, and the persistent header / footer that wrap every page
  * (landing).
  */
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './globals.css';
@@ -52,13 +52,21 @@ export const metadata: Metadata = {
     description: 'Machine learning, built visually.',
   },
   icons: {
-    icon: { url: '/favicon.svg', type: 'image/svg+xml' },
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/brand/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.ico', sizes: '48x48' },
+    ],
+    apple: { url: '/brand/apple-touch-icon.png', sizes: '180x180' },
   },
+  manifest: '/site.webmanifest',
   robots: {
     index: true,
     follow: true,
   },
 };
+
+export const viewport: Viewport = { themeColor: '#0f1e45' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
