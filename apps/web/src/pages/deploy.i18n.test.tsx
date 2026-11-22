@@ -230,18 +230,19 @@ describe('no raw literals', () => {
     const user = userEvent.setup();
     renderPseudo(<DeploymentDetail />, { wrapper: at('/deployments/d1', '/deployments/:deploymentId') });
     expect(await screen.findByRole('link', { name: 'churn-pipeline' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: pseudo('Test') }));
     expect(await screen.findByText(pseudo('2 features expected · target churn excluded.'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pseudo('Send request') }));
     expect(await screen.findByText(pseudo('Response'))).toBeInTheDocument();
     // The JSON payload in the request box and the request id are data.
-    const allow = ['churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, DATE];
+    const allow = ['Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, DATE];
     expectNoRawLiterals(document.body, { allow });
 
     await user.click(screen.getByRole('tab', { name: pseudo('Versions') }));
     expect(await screen.findByText(pseudo('Rollback to v1'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: [...allow, 'rf', 'lr', 'abcdef012345…', 'abcdef0123456789'] });
 
-    await user.click(screen.getByRole('tab', { name: pseudo('Predictions') }));
+    await user.click(screen.getByRole('tab', { name: pseudo('Overview') }));
     expect(await screen.findByText('ValueError: bad input')).toBeInTheDocument();
     expectNoRawLiterals(document.body, {
       allow: [...allow, 'ValueError: bad input', 'req-1111…', 'req-3333…', 'req-11112222', 'req-33334444'],

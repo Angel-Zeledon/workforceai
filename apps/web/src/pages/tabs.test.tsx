@@ -104,24 +104,22 @@ function renderAt(el: ReactElement, path: string, route: string) {
 }
 
 describe('tabbed pages render each tab', () => {
-  it('DeploymentDetail: Test, Batch predict, Versions, Predictions, Drift, Retraining (tester stays mounted)', async () => {
+  it('DeploymentDetail: Overview, Test (+ batch), Monitor, Versions (tester stays mounted)', async () => {
     const user = userEvent.setup();
     renderAt(<DeploymentDetail />, '/deployments/d1', '/deployments/:deploymentId');
-    expect(await screen.findByText('predict-tester')).toBeVisible();
-    // Not mounted until first opened, then kept mounted so a running job keeps polling.
-    expect(screen.queryByText(/batch-predict-panel/)).toBeNull();
-    await user.click(screen.getByRole('tab', { name: 'Batch predict' }));
+    // Overview is the default tab; the tester is not mounted until Test is opened.
+    expect(await screen.findByText('predictions-card')).toBeInTheDocument();
+    expect(screen.queryByText('predict-tester')).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Test' }));
+    expect(screen.getByText('predict-tester')).toBeVisible();
     expect(screen.getByText('batch-predict-panel active')).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Versions' }));
     expect(screen.getByText('versions-card')).toBeInTheDocument();
     // Hidden, not unmounted: its form state survives tab switches.
     expect(screen.getByText('predict-tester')).not.toBeVisible();
-    await user.click(screen.getByRole('tab', { name: 'Predictions' }));
-    expect(screen.getByText('predictions-card')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Drift' }));
+    await user.click(screen.getByRole('tab', { name: 'Monitor' }));
     expect(screen.getByText('drift-card')).toBeInTheDocument();
     expect(screen.getByText('drift-alerts-panel')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Retraining' }));
     expect(screen.getByText('retraining-panel')).toBeInTheDocument();
     expect(screen.getByText('batch-predict-panel active')).not.toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Test' }));

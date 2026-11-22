@@ -11,6 +11,8 @@
   },
   "latency": "{{value}} ms",
   "deployments": {
+    "deployModel": "Desplegar un modelo",
+    "tabs": { "label": "Vistas de despliegues", "endpoints": "Endpoints", "health": "Salud" },
     "breadcrumbWorkspaces": "Espacios de trabajo",
     "title": "Despliegues",
     "subtitle": "Endpoints de predicción en vivo. Abre uno para probarlo, procesar un archivo por lotes o vigilar la deriva.",
@@ -37,6 +39,7 @@
     "breadcrumbAria": "Ruta de navegación",
     "breadcrumbWorkspaces": "Espacios de trabajo",
     "breadcrumbDeployments": "Despliegues",
+    "deleteTitle": "¿Eliminar el despliegue?",
     "deleteConfirm": "¿Eliminar el despliegue \"{{slug}}\"? El pipeline asociado no se elimina.",
     "deleting": "Eliminando...",
     "metricsAria": "Métricas en vivo",
@@ -49,6 +52,8 @@
     "noPredictions": "Todavía no hay predicciones.",
     "tabsAria": "Secciones del despliegue",
     "tabs": {
+      "overview": "Resumen",
+      "monitor": "Monitorizar",
       "test": "Probar",
       "batch": "Predicción por lotes",
       "versions": "Versiones",

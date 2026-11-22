@@ -11,6 +11,8 @@
   },
   "latency": "{{value}} ms",
   "deployments": {
+    "deployModel": "Deploy a model",
+    "tabs": { "label": "Deployment views", "endpoints": "Endpoints", "health": "Health" },
     "breadcrumbWorkspaces": "Workspaces",
     "title": "Deployments",
     "subtitle": "Live prediction endpoints. Open one to test it, run a batch file or watch drift.",
@@ -37,6 +39,7 @@
     "breadcrumbAria": "Breadcrumb",
     "breadcrumbWorkspaces": "Workspaces",
     "breadcrumbDeployments": "Deployments",
+    "deleteTitle": "Delete deployment?",
     "deleteConfirm": "Delete deployment \"{{slug}}\"? The underlying pipeline is not deleted.",
     "deleting": "Deleting...",
     "metricsAria": "Live metrics",
@@ -49,6 +52,8 @@
     "noPredictions": "No predictions yet.",
     "tabsAria": "Deployment sections",
     "tabs": {
+      "overview": "Overview",
+      "monitor": "Monitor",
       "test": "Test",
       "batch": "Batch predict",
       "versions": "Versions",

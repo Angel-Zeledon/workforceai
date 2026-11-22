@@ -115,6 +115,13 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(screen.getByRole('list', { name: 'Deployments' })).toBeInTheDocument();
   });
 
+  it('Deployments: the Health tab (?tab=health) hosts the monitoring and drift bodies', async () => {
+    renderAt(<Deployments />, '/workspaces/ws-1/deployments?tab=health', '/workspaces/:wsId/deployments');
+    expect(await screen.findByText('Alert rules')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Health', selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'churn-prod' })).toBeNull();
+  });
+
   it('DriftDashboard: counts severities and filters by severity', async () => {
     const user = userEvent.setup();
     renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
