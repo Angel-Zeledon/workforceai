@@ -1,8 +1,8 @@
 ---
 title: "Working with stakeholders"
 description: "Agree on the decision a model supports, translate metrics into costs and report results honestly."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -18,34 +18,112 @@ tryIt:
   section: runs
   label: "Open a run and its model card"
   steps:
-    - "Open Runs > a run"
-    - "Overflow > Model card"
-quiz: []
+    - "Open Runs and pick a finished run."
+    - "Open the overflow menu of the run and choose Model card."
+    - "Write three sentences about the result for someone who has never seen the screen: what it predicts, how well, and what to be careful about."
+quiz:
+  - q: "A model for loan approval misses 30 defaults and wrongly refuses 90 good customers. A missed default costs 5,000 and a wrongly refused customer costs 500. What is the total cost of the errors?"
+    options:
+      - "120 (30 plus 90)"
+      - "195,000"
+      - "45,000"
+      - "150,000"
+    answer: 1
+    explain: "30 times 5,000 is 150,000 and 90 times 500 is 45,000. The total is 195,000. The two kinds of error are very different in cost, so counting errors alone hides what matters."
+  - q: "A model catches 70 of 100 defaults on a test set. What is the most honest way to report this?"
+    options:
+      - "The model catches 70% of defaults."
+      - "The model catches about 70% of defaults, plausibly between 61% and 79% given the size of the test set, compared with 0% for approving everyone."
+      - "The model catches exactly 70% of defaults in production."
+      - "The model is 70% accurate."
+    answer: 1
+    explain: "A result measured on 100 cases carries uncertainty, and a number means little without a baseline. Give a range and a comparison, and do not promise that production will match the test set exactly."
+  - q: "Which opening is best for a one-page summary for a non-technical decision maker?"
+    options:
+      - "The algorithm and its hyperparameters"
+      - "The decision the model supports, what it does for that decision compared with today, and the main risk"
+      - "A table of every metric the platform computed"
+      - "A list of the columns used"
+    answer: 1
+    explain: "A decision maker needs to know what to do with the result. Lead with the decision, the benefit against the current approach and the main caveat, and keep technical detail for an appendix."
 ---
-
-{/*
-WRITER BRIEF (batch L1). Delete this comment when the lesson is done and set status: complete.
-Notes: Cost matrix example; one-page model summary; model card as communication.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+A model that nobody trusts or understands does not get used, however good its score. The people who decide whether to use it are usually not data scientists. They care about money, risk, customers and deadlines. Your job is to translate in both directions: from their goals to a prediction problem at the start, and from a score back to their goals at the end.
+
+Three habits make this much easier:
+
+- **Speak in consequences, not metrics.** "AUC is 0.86" means little to most people. "Out of 100 customers about to leave, we find 60 of them and contact 40 who would have stayed anyway" can be acted on.
+- **Always give a comparison.** A number is only good or bad against something: the current process, a simple rule or a trivial baseline.
+- **Be honest about uncertainty.** A model is estimated from a sample and will make mistakes. Saying so early builds more trust than a surprise later.
 
 ## Picture it
 
-{/* TODO */}
+Different errors cost different amounts. A **cost matrix** makes that explicit: rows show what really happened, columns what the model said, and each cell holds what that outcome costs.
+
+<Figure caption="A cost matrix for a loan model. The two kinds of error are not equal: a missed default costs ten times a false alarm in this illustration.">
+<CostMatrix />
+</Figure>
+
+Agree the numbers in this table with the business owner **before** you tune the model. It takes five minutes and changes which model is best.
 
 ## The math
 
-{/* TODO */}
+With a cost matrix, the total cost of a model is simply the count of each error times its cost:
+
+<MathBlock tex="\text{cost} = n_{FP}\, c_{FP} + n_{FN}\, c_{FN}" />
+
+Here <M tex="n_{FP}" /> is the number of false alarms, <M tex="n_{FN}" /> the number of misses, and <M tex="c_{FP}" /> and <M tex="c_{FN}" /> what each costs. Correct predictions are assumed to cost nothing extra.
+
+When a model returns a probability <M tex="\hat{p}" /> (and the probabilities are well calibrated), the cost-minimising rule is to raise the alarm whenever:
+
+<MathBlock tex="\hat{p} > \frac{c_{FP}}{c_{FP} + c_{FN}}" />
+
+So the cost matrix sets the **threshold**. It is not always 0.5.
+
+To express uncertainty about a rate measured on <M tex="n" /> cases, a rough 95% interval is:
+
+<MathBlock tex="\hat{r} \pm 1.96\sqrt{\frac{\hat{r}\,(1-\hat{r})}{n}}" />
+
+where <M tex="\hat{r}" /> is the measured rate. It is only an approximation, but it is enough to stop people reading a difference of two points on 100 cases as meaningful.
 
 ## Worked example
 
-{/* TODO */}
+A lender receives 1,000 applications. In the past data, 100 of them end in default. Illustrative costs: a missed default (approving a loan that is lost) costs 5,000; a false alarm (refusing a good customer) costs 500 of lost margin.
+
+Three options, each with its total cost:
+
+| Option | Missed defaults | False alarms | Cost |
+|---|---|---|---|
+| Approve everyone | 100 | 0 | <M tex="100 \times 5{,}000 = 500{,}000" /> |
+| Refuse everyone | 0 | 900 | <M tex="900 \times 500 = 450{,}000" /> |
+| The model | 30 | 90 | <M tex="30 \times 5{,}000 + 90 \times 500 = 195{,}000" /> |
+
+The model finds 70 of the 100 defaults (a recall of 70%), and of the 160 applications it flags, 70 are real defaults (a precision of <M tex="70/160 = 43.75\%" />). Compared with approving everyone, it saves <M tex="500{,}000 - 195{,}000 = 305{,}000" />.
+
+The threshold for a calibrated probability is <M tex="500 / (500 + 5{,}000) = 0.091" />, about 9%. Refuse when the chance of default is above 9%, not above 50%: a missed default is so much worse than a false alarm that it is worth refusing many borderline cases.
+
+**Uncertainty.** The recall of 70% was measured on 100 defaults. Standard error: <M tex="\sqrt{0.7 \times 0.3 / 100} = 0.046" />, so the 95% interval is about <M tex="0.70 \pm 0.09" />, from 61% to 79%. A one-page summary can read: "The model would have caught about 70 out of 100 defaults (plausibly 61 to 79), where approving everyone catches none. Estimated saving against approving everyone: about 305,000 per 1,000 applications, based on the cost figures agreed with Risk. Main caveat: it was tested on past applications, and applicant behaviour can change."
+
+All numbers in this example are illustrative.
+
+## How mlflow does it
+
+Several screens help you prepare what to say.
+
+- **Runs, Leaderboard**: the ranked models of a run, including a **Baseline** reference model in compare runs for classification and regression. The leaderboard caption states which metric it is ranked by.
+- **Model card**: open a run, then use the overflow menu and choose **Model card** to see the metric summary and diagnostic plots for the model. Plots are good material for a presentation because they show where errors happen.
+- **Export model card**: on a trained model's page, the overflow menu can download a Markdown model card with metrics, parameters and the pipeline structure, which is a good attachment for a written report.
+- **AI explanation**: on a run, the **AI explanation** card (button **Explain**) reads the leaderboard and suggests next steps. It is advisory, so check its reasoning before repeating it to others. It needs an AI provider key configured in settings.
+
+The Model card is available once the run has succeeded. It needs a saved pipeline: if the run has not been promoted yet, the page offers **Promote run** first.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Reporting accuracy alone.** With rare events, accuracy is high for a model that never raises an alarm. Report what the decision needs: how many cases found, how many false alarms, what that costs.
+- **Giving a number without a baseline.** "85%" is neither good nor bad. State what the current process or a trivial rule would score.
+- **Promising the test score for production.** Test scores are estimates and the future can differ. Give a range and say what you will monitor.
+- **Hiding the caveats.** Which data it was trained on, which groups it works worse for, what has not been tested. Put them on the same page as the result, not in an appendix.
+- **Agreeing on cost after seeing results.** If the costs are chosen once the scores are known, they will drift to flatter the model. Agree them first.
+- **Burying the decision under technical detail.** Lead with what the reader can do with the result. Put algorithms and settings at the end for those who want them.
