@@ -183,6 +183,7 @@
     "createBody": "Pick a task and dataset to start building. You can edit everything after creating it.",
     "namePlaceholder": "e.g. customer churn recipe",
     "taskLabel": "Task",
+    "csvOnlyHint": "Training reads CSV files only for now. Convert Excel, Parquet or database sources to CSV and upload that.",
     "noCsvSources": "No CSV data sources in this workspace yet — upload one first.",
     "pickDataSource": "— pick a data source —",
     "pickColumn": "— pick a column —",

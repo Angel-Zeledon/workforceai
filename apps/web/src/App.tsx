@@ -7,6 +7,8 @@ import { SessionSync } from '@/components/SessionSync';
 import { DocumentTitle, ScrollToTop } from '@/components/RouteEffects';
 import { NotFound } from '@/pages/NotFound';
 import { LEGACY_SETTINGS_REDIRECTS, isSettingsSection, settingsPath } from '@/nav/settingsSections';
+import { goPath } from '@/nav/go';
+import { useAuthStore } from '@/state/auth';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
 import { Login } from '@/pages/Login';
@@ -84,6 +86,13 @@ function Redirect({ to, search, hash }: { to: string; search?: Record<string, st
   return <Navigate replace to={{ pathname, search: qs ? `?${qs}` : '', hash: hash ? `#${hash}` : loc.hash }} />;
 }
 
+/** `/go/:section`: sends the reader to that section of their current context. */
+function GoRoute() {
+  const { section } = useParams();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  return <Navigate replace to={goPath(userId, section)} />;
+}
+
 /** Settings hub; an unknown section slug is a 404 rather than General. */
 function SettingsRoute() {
   const { settingsTab } = useParams();
@@ -115,6 +124,7 @@ function AppRoutes() {
       >
         <Route index element={<Workspaces />} />
         <Route path="/workspaces" element={<Workspaces />} />
+        <Route path="/go/:section" element={<GoRoute />} />
         {/* Project Runs list (navigation redesign). */}
         <Route
           path="/workspaces/:wsId/projects/:projectId/runs"

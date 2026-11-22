@@ -66,7 +66,7 @@
     "tabMembers": "Members",
     "emptyTitle": "No experiments yet",
     "emptyBodyReadOnly": "Nothing has been created in this project yet.",
-    "emptyBody": "Pick a task, point it at a data source, and PyCaret runs the rest.",
+    "emptyBody": "Pick a task, point it at a data source, and mlflow runs the rest.",
     "emptyCta": "Create your first experiment",
     "targetLabel": "target:",
     "runStats": {

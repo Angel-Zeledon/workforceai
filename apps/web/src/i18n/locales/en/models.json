@@ -64,8 +64,8 @@
     "slugInvalid": "Invalid — must match <code>{{pattern}}</code>.",
     "authLabel": "Auth mode",
     "authWorkspace": "workspace — JWT of a workspace member",
-    "authApiKey": "api-key — (V2)",
-    "authPublic": "public — (V2)",
+    "authApiKey": "api-key — callers send a workspace API key",
+    "authPublic": "public — any signed-in user (workspace admins only)",
     "submit": "Deploy",
     "submitting": "Deploying…"
   },

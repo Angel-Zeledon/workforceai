@@ -36,7 +36,11 @@ function isActive(k: {
 }
 
 /** Scopes a key can be limited to. `admin` is only offered to superusers. */
-const KEY_SCOPES = ['predict', 'admin'] as const;
+const KEY_SCOPES = ['read', 'write', 'predict', 'admin'] as const;
+/** What the API grants a key minted without scopes. */
+const DEFAULT_SCOPES: readonly string[] = ['read', 'write', 'predict'];
+const isDefaultSelection = (s: readonly string[]) =>
+  s.length === DEFAULT_SCOPES.length && DEFAULT_SCOPES.every((x) => s.includes(x));
 
 export function ApiKeysPanel() {
   const isSuperuser = useAuthStore((s) => !!s.user?.is_superuser);
@@ -49,7 +53,7 @@ export function ApiKeysPanel() {
 
   const [name, setName] = useState('');
   const [expiresInDays, setExpiresInDays] = useState<string>('');
-  const [scopes, setScopes] = useState<string[]>([]);
+  const [scopes, setScopes] = useState<string[]>([...DEFAULT_SCOPES]);
   // Holds the one-time plaintext after a successful create.
   const [justCreated, setJustCreated] = useState<ApiKeyCreateResponse | null>(null);
 
@@ -58,13 +62,13 @@ export function ApiKeysPanel() {
       apiKeysApi.create({
         name: name.trim(),
         expires_in_days: expiresInDays ? Number.parseInt(expiresInDays, 10) : null,
-        ...(scopes.length > 0 ? { scopes } : {}),
+        ...(scopes.length > 0 && !isDefaultSelection(scopes) ? { scopes } : {}),
       }),
     onSuccess: (resp) => {
       setJustCreated(resp);
       setName('');
       setExpiresInDays('');
-      setScopes([]);
+      setScopes([...DEFAULT_SCOPES]);
       qc.invalidateQueries({ queryKey: ['api-keys'] });
     },
   });
@@ -206,6 +210,8 @@ export function ApiKeysPanel() {
                       <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.scopesColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.lastUsedColumn')}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                       <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>
@@ -233,6 +239,12 @@ export function ApiKeysPanel() {
                             : isActive(k)
                               ? t('apiKeys.statusActive')
                               : t('apiKeys.statusExpired')}
+                        </td>
+                        <td className="px-4 py-2 text-xs text-ink-500">
+                          {(k.scopes ?? DEFAULT_SCOPES).join(', ')}
+                        </td>
+                        <td className="px-4 py-2 text-xs text-ink-500">
+                          {k.last_used_at ? formatDate(k.last_used_at, 'date') : t('apiKeys.neverUsed')}
                         </td>
                         <td className="px-4 py-2 text-xs text-ink-500">
                           {formatDate(k.expires_at, 'date')}
