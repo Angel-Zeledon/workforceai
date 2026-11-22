@@ -1,7 +1,7 @@
 """Linked sign-in identities (Sign in with Google): user_identities.
 
 Revision ID: d5b8a3c7e2f4
-Revises: c8f4d2a6e9b1
+Revises: d5a8e3c1f7b2
 Create Date: 2026-11-22 14:00:00.000000+00:00
 
 One row per (provider, subject), pointing at a user. Downgrade drops the
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 
 revision = "d5b8a3c7e2f4"
-down_revision = "c8f4d2a6e9b1"
+down_revision = "d5a8e3c1f7b2"
 branch_labels = None
 depends_on = None
 
