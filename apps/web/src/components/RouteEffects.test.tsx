@@ -28,10 +28,10 @@ function harness(path = '/a') {
 
 describe('config', () => {
   it('defaults the brand and the marketing site', () => {
-    expect(APP_NAME).toBe('mlflow.es Studio');
+    expect(APP_NAME).toBe('mlflow');
     expect(SITE_URL).toBe('https://mlflow.es');
-    expect(documentTitle('Runs')).toBe('Runs · mlflow.es Studio');
-    expect(documentTitle()).toBe('mlflow.es Studio');
+    expect(documentTitle('Runs')).toBe('Runs · mlflow');
+    expect(documentTitle()).toBe('mlflow');
   });
 });
 

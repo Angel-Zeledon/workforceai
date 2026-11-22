@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/api/endpoints', () => ({
+  projectsApi: { list: vi.fn().mockResolvedValue([]) },
   llmApi: {
     getSettings: mocks.getSettings,
     listConsultations: mocks.listConsultations,
@@ -84,7 +85,7 @@ describe('no raw literals', () => {
   it('command palette inside a workspace, and with no matches', async () => {
     renderPseudo(<CommandPalette wsId="w1" />, { wrapper: at('/') });
     act(() => openPalette());
-    expect(screen.getByText(pseudo('Workspace dashboard'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('Projects'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['⌘K'] });
     await userEvent.type(screen.getByRole('combobox'), 'zzzzqqq');
     expect(screen.getByText(pseudo('No matches.'))).toBeInTheDocument();
@@ -161,7 +162,7 @@ describe('Spanish', () => {
     expect(screen.getByRole('heading', { name: 'Asesor de IA' })).toBeInTheDocument();
     expect(await screen.findByText('Explicador de ejecuciones')).toBeInTheDocument();
     act(() => openPalette());
-    expect(screen.getByText('Panel de deriva')).toBeInTheDocument();
+    expect(screen.getByText('Deriva')).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Ir a…  (prueba “deriva” o “comparar”)');
   });
 });

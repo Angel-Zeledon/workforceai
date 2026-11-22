@@ -50,7 +50,7 @@ export function AIAdvisorWidget() {
   return (
     <>
       <button
-        className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-soft-2 transition-colors
+        className={`fixed bottom-[84px] right-4 md:bottom-5 md:right-5 z-40 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-soft-2 transition-colors
           ${
             open
               ? 'bg-ink-900 text-white border-ink-900 dark:bg-white dark:text-ink-900 dark:border-white'

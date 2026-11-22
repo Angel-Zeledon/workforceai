@@ -1,55 +1,70 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './Layout';
+import { projectsApi } from '@/api/endpoints';
 import { useAuthStore } from '@/state/auth';
 import { useUIPrefs } from '@/state/uiPrefs';
-import { APP_NAME } from '@/config';
+import { readNavMemory, rememberProject, rememberWorkspace } from '@/nav/lastProject';
 
 vi.mock('@/api/endpoints', async (orig) => {
   const actual = await orig<typeof import('@/api/endpoints')>();
   return {
     ...actual,
-    workspacesApi: { ...actual.workspacesApi, list: vi.fn().mockResolvedValue([]) },
+    workspacesApi: {
+      ...actual.workspacesApi,
+      list: vi.fn().mockResolvedValue([]),
+      get: vi.fn().mockResolvedValue(null),
+    },
+    projectsApi: {
+      ...actual.projectsApi,
+      list: vi.fn().mockResolvedValue([]),
+      get: vi.fn().mockResolvedValue(null),
+    },
     authApi: { ...actual.authApi, me: vi.fn().mockResolvedValue(null) },
     runsApi: { ...actual.runsApi, get: vi.fn().mockResolvedValue(null) },
     deploymentsApi: { ...actual.deploymentsApi, get: vi.fn().mockResolvedValue(null) },
-    llmApi: {
-      ...actual.llmApi,
-      getSettings: vi.fn().mockResolvedValue(null),
-      listConsultations: vi.fn().mockResolvedValue([]),
-    },
   };
 });
+vi.mock('@/components/AIAdvisorWidget', () => ({ AIAdvisorWidget: () => null }));
 
-function setup(path: string, superuser = false) {
-  localStorage.clear();
-  useUIPrefs.setState({ sidebarCollapsed: null });
+const WS = { id: 'w1', name: 'Studio demo' };
+const PROJECT = { id: 'p1', name: 'Juice demo', workspace_id: 'w1' };
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="where">{`${pathname}${search}`}</div>;
+}
+
+interface SetupOptions {
+  superuser?: boolean;
+  workspaces?: { id: string; name: string }[];
+  seed?: (qc: QueryClient) => void;
+  keepStorage?: boolean;
+}
+
+function setup(path: string, { superuser = false, workspaces = [WS], seed, keepStorage = false }: SetupOptions = {}) {
+  if (!keepStorage) localStorage.clear();
+  useUIPrefs.setState({ sidebarCollapsed: false });
   useAuthStore.setState({
     accessToken: null,
     refreshToken: null,
-    user: {
-      id: 'u1',
-      email: 'a@b.co',
-      display_name: 'Ann',
-      is_superuser: superuser,
-    } as never,
+    user: { id: 'u1', email: 'a@b.co', display_name: 'Ann', is_superuser: superuser } as never,
   });
   // Seed + never-stale so no query fires (and none resolves outside act()).
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
-  qc.setQueryData(['workspaces'], []);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  qc.setQueryData(['workspaces'], workspaces);
+  qc.setQueryData(['workspaces', 'w1'], WS);
+  qc.setQueryData(['projects', 'w1', 'p1'], PROJECT);
+  qc.setQueryData(['projects', 'w1'], [PROJECT, { id: 'p2', name: 'Churn 2026', workspace_id: 'w1' }]);
+  seed?.(qc);
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter
-        initialEntries={[path]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="*" element={<div>PAGE</div>} />
+            <Route path="*" element={<Where />} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -57,115 +72,83 @@ function setup(path: string, superuser = false) {
   );
 }
 
-const rail = () => within(screen.getByRole('navigation', { name: 'Main' }));
+const sidebarNav = () => within(screen.getByRole('navigation', { name: 'Main' }));
+const sidebar = () => within(screen.getByRole('complementary', { name: 'Sidebar' }));
+const tabBar = () => within(screen.getByRole('navigation', { name: 'Main sections' }));
+const navLinkNames = () => sidebarNav().getAllByRole('link').map((a) => a.textContent);
 
-describe('<Layout>', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    useUIPrefs.setState({ sidebarCollapsed: null });
-  });
+describe('<Layout> sidebar', () => {
+  beforeEach(() => localStorage.clear());
 
-  it('without a workspace shows only workspaces + API keys', () => {
-    setup('/');
-    expect(rail().getByRole('link', { name: 'Workspaces' })).toBeInTheDocument();
-    expect(rail().getByRole('link', { name: 'API keys' })).toBeInTheDocument();
-    expect(rail().queryByRole('link', { name: 'Datasets' })).toBeNull();
-    expect(rail().queryByRole('link', { name: 'Audit log' })).toBeNull();
-  });
-
-  it('with a workspace shows workspace destinations with labels and active state', () => {
-    setup('/workspaces/w1/datasets');
-    for (const name of ['Dashboard', 'Projects', 'Datasets', 'Deployments', 'Settings']) {
-      expect(rail().getByRole('link', { name })).toBeInTheDocument();
-    }
-    expect(rail().getByRole('link', { name: 'Datasets' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(rail().getByRole('link', { name: 'Projects' })).not.toHaveAttribute(
-      'aria-current',
-    );
-  });
-
-  it('shows visible text labels under grouped section headers when expanded', () => {
-    setup('/workspaces/w1/datasets');
-    for (const group of ['Build', 'Models', 'Automation', 'Workspace']) {
-      expect(rail().getByRole('button', { name: group })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-    }
-    expect(rail().queryByRole('button', { name: 'Admin' })).toBeNull();
-    expect(rail().getByText('Model registry')).toBeVisible();
-    expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
-    expect(rail().getByRole('link', { name: 'Integrations' })).toHaveAttribute(
+  it('project level: six items in workflow order, active from the registry section', () => {
+    setup('/workspaces/w1/projects/p1/pipeline-studio');
+    expect(navLinkNames()).toEqual(['Overview', 'Data', 'Pipelines', 'Runs', 'Models', 'Deployments']);
+    expect(sidebarNav().getByRole('link', { name: 'Pipelines' })).toHaveAttribute('aria-current', 'page');
+    expect(sidebarNav().getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
+    // Workspace-scoped sections keep the project in the URL.
+    expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute(
       'href',
-      '/workspaces/w1/admin/integrations',
+      '/workspaces/w1/datasets?project=p1',
+    );
+    expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/runs',
     );
   });
 
-  it('groups collapse and remember their state', () => {
-    const { unmount } = setup('/workspaces/w1/datasets');
-    fireEvent.click(rail().getByRole('button', { name: 'Models' }));
-    expect(rail().queryByRole('link', { name: 'Deployments' })).toBeNull();
-    expect(rail().getByRole('button', { name: 'Models' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(JSON.parse(localStorage.getItem('pycaret-nav-closed-groups')!)).toEqual([
-      'models',
-    ]);
-    unmount();
-    // Re-render without clearing storage.
-    const qc = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  it('workspace level: four items, Data active', () => {
+    setup('/workspaces/w1/datasets');
+    expect(navLinkNames()).toEqual(['Projects', 'Data', 'Models', 'Deployments']);
+    expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page');
+    expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/workspaces/w1/datasets');
+  });
+
+  it('flat run URLs resolve to the run project and highlight Runs', () => {
+    setup('/runs/r1', {
+      seed: (qc) => qc.setQueryData(['runs', 'r1'], { id: 'r1', workspace_id: 'w1', project_id: 'p1' }),
     });
-    qc.setQueryData(['workspaces'], []);
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter
-          initialEntries={['/workspaces/w1/datasets']}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="*" element={<div>PAGE</div>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-    expect(rail().queryByRole('link', { name: 'Deployments' })).toBeNull();
-    expect(rail().getByRole('link', { name: 'Datasets' })).toBeInTheDocument();
+    expect(sidebarNav().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
+    expect(navLinkNames()).toHaveLength(6);
   });
 
-  it('collapse toggle shrinks to an icon rail with tooltips and persists', () => {
+  it('settings pages highlight the footer Settings item', () => {
+    setup('/workspaces/w1/members');
+    const settings = sidebar().getByRole('link', { name: 'Settings' });
+    expect(settings).toHaveAttribute('aria-current', 'page');
+    expect(settings).toHaveAttribute('href', '/workspaces/w1/settings');
+    expect(sidebarNav().queryByRole('link', { current: 'page' })).toBeNull();
+  });
+
+  it('footer has Settings, Help and the user menu; brand is "mlflow"', () => {
+    setup('/workspaces/w1');
+    expect(sidebar().getByRole('link', { name: 'Help' })).toHaveAttribute('href', 'https://mlflow.es/docs');
+    expect(sidebar().getByRole('button', { name: 'Account menu' })).toBeInTheDocument();
+    expect(sidebar().getByRole('link', { name: 'mlflow home' })).toBeInTheDocument();
+  });
+
+  it('off-level pages keep the last workspace nav in view', () => {
+    rememberWorkspace('u1', 'w1');
+    setup('/account', { keepStorage: true });
+    expect(navLinkNames()).toEqual(['Projects', 'Data', 'Models', 'Deployments']);
+    expect(sidebarNav().queryByRole('link', { current: 'page' })).toBeNull();
+  });
+
+  it('without any workspace shows the switcher placeholder and no nav items', () => {
+    setup('/', { workspaces: [] });
+    expect(sidebar().getByRole('button', { name: 'Choose a workspace' })).toBeInTheDocument();
+    expect(sidebarNav().queryAllByRole('link')).toHaveLength(0);
+    expect(sidebar().queryByRole('link', { name: 'Settings' })).toBeNull();
+  });
+
+  it('collapse toggle shrinks to an icon rail with named items and persists', () => {
     setup('/workspaces/w1/datasets');
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(useUIPrefs.getState().sidebarCollapsed).toBe(true);
-    expect(rail().queryByText('Model registry')).toBeNull();
-    expect(rail().getByRole('link', { name: 'Model registry' })).toHaveAttribute(
-      'title',
-      'Model registry',
-    );
+    expect(sidebarNav().queryByText('Data')).toBeNull();
+    expect(sidebarNav().getByRole('link', { name: 'Data' })).toHaveAttribute('title', 'Data');
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(useUIPrefs.getState().sidebarCollapsed).toBe(false);
-    expect(rail().getByText('Model registry')).toBeVisible();
-  });
-
-  it('Settings is active on /admin subpages but not double-highlighted with Integrations', () => {
-    setup('/workspaces/w1/admin/integrations');
-    expect(rail().getByRole('link', { name: 'Integrations' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(rail().getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('Settings is active on its own page', () => {
-    setup('/workspaces/w1/admin');
-    expect(rail().getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
-    expect(rail().getByRole('link', { name: 'Integrations' })).not.toHaveAttribute('aria-current');
+    expect(sidebarNav().getByText('Data')).toBeVisible();
   });
 
   describe('width-based default', () => {
@@ -185,100 +168,197 @@ describe('<Layout>', () => {
     it('collapses below 1280px when there is no saved choice', () => {
       mockWidth(false);
       setup('/workspaces/w1');
-      expect(rail().queryByText('Model registry')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
+      useUIPrefs.setState({ sidebarCollapsed: null });
+      return screen.findByRole('button', { name: 'Expand sidebar' });
     });
 
     it('expands at 1280px and above', () => {
       mockWidth(true);
       setup('/workspaces/w1');
-      expect(rail().getByText('Model registry')).toBeVisible();
-    });
-
-    it('an explicit choice beats the width default', () => {
-      mockWidth(false);
-      setup('/workspaces/w1');
-      useUIPrefs.setState({ sidebarCollapsed: false });
-      return screen.findByText('Model registry');
+      useUIPrefs.setState({ sidebarCollapsed: null });
+      return screen.findByRole('button', { name: 'Collapse sidebar' });
     });
   });
+});
 
-  it('superusers see platform admin destinations', () => {
-    setup('/', true);
-    expect(rail().getByRole('button', { name: 'Admin' })).toBeInTheDocument();
-    for (const name of ['Platform users', 'Audit log', 'Queues & workers']) {
-      expect(rail().getByRole('link', { name })).toBeInTheDocument();
-    }
+describe('<Layout> top bar', () => {
+  it('renders the registry breadcrumb and one up-arrow to the parent', () => {
+    setup('/workspaces/w1/projects/p1/pipeline-studio');
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Studio demo' })).toHaveAttribute('href', '/workspaces/w1');
+    expect(crumbs.getByRole('link', { name: 'Juice demo' })).toHaveAttribute('href', '/workspaces/w1/projects/p1');
+    expect(crumbs.getByText('Pipelines')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Up to Juice demo' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1',
+    );
   });
 
-  it('user menu: theme options are named, legal links present, Escape closes', () => {
-    setup('/');
+  it('theme toggle flips between light and dark', () => {
+    setup('/workspaces/w1');
+    useUIPrefs.setState({ theme: 'light' });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    expect(useUIPrefs.getState().theme).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(useUIPrefs.getState().theme).toBe('light');
+  });
+});
+
+describe('<Layout> context switcher', () => {
+  it('names workspace and project, lists projects and workspaces, Escape restores focus', () => {
+    setup('/workspaces/w1/projects/p1');
+    const trigger = sidebar().getByRole('button', { name: /^Project Juice demo in Studio demo/ });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(within(trigger).getByText('Studio demo')).toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = within(document.getElementById(trigger.getAttribute('aria-controls')!)!);
+    expect(menu.getByText('Projects in Studio demo')).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Juice demo' })).toHaveAttribute('aria-current', 'true');
+    expect(menu.getByRole('link', { name: 'Churn 2026' })).toHaveAttribute('href', '/workspaces/w1/projects/p2');
+    expect(menu.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/workspaces/w1');
+    expect(menu.getByRole('link', { name: 'New project' })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Studio demo' })).toHaveAttribute('aria-current', 'true');
+    expect(menu.getByRole('link', { name: 'All workspaces' })).toHaveAttribute('href', '/');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('choosing a project navigates there and closes the popover', () => {
+    setup('/workspaces/w1/projects/p1');
+    const trigger = sidebar().getByRole('button', { name: /^Project Juice demo/ });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('link', { name: 'Churn 2026' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p2');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('<Layout> user menu', () => {
+  it('has Account, API keys, theme and legal links; Escape closes and refocuses', () => {
+    setup('/workspaces/w1');
     const btn = screen.getByRole('button', { name: 'Account menu' });
     fireEvent.click(btn);
-    for (const name of ['Light', 'Dark', 'System']) {
-      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
-    }
-    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute(
-      'href',
-      '/legal/terms',
-    );
-    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
-      'href',
-      '/legal/privacy',
-    );
-    expect(screen.getByRole('link', { name: 'Cookies' })).toHaveAttribute(
-      'href',
-      '/legal/cookies',
-    );
+    const menu = within(screen.getByRole('group', { name: 'Account' }));
+    expect(menu.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
+    expect(menu.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account/api-keys');
+    expect(menu.queryByRole('link', { name: 'Platform admin' })).toBeNull();
+    for (const name of ['Light', 'Dark', 'System']) expect(menu.getByRole('radio', { name })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/legal/terms');
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('link', { name: 'Terms' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Account' })).toBeNull();
     expect(btn).toHaveFocus();
   });
 
-  it('mobile drawer lists labelled destinations and closes on Escape and backdrop', () => {
-    setup('/workspaces/w1');
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-    const drawer = within(screen.getByRole('dialog', { name: 'Navigation' }));
-    expect(drawer.getByText('Datasets')).toBeInTheDocument();
-    expect(drawer.getByText('API keys')).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('mobile-drawer')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-    fireEvent.click(screen.getByTestId('drawer-backdrop'));
-    expect(screen.queryByTestId('mobile-drawer')).toBeNull();
+  it('superusers get Platform admin', () => {
+    setup('/workspaces/w1', { superuser: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Account' })).getByRole('link', { name: 'Platform admin' }),
+    ).toHaveAttribute('href', '/admin/users');
   });
 
-  it('outside click closes the user menu without moving focus to the trigger', () => {
-    setup('/');
+  it('outside click closes the user menu without moving focus to the trigger', async () => {
+    setup('/workspaces/w1');
     const btn = screen.getByRole('button', { name: 'Account menu' });
     fireEvent.click(btn);
-    return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        fireEvent.click(document.body);
-        expect(screen.queryByRole('link', { name: 'Terms' })).toBeNull();
-        expect(btn).not.toHaveFocus();
-        resolve();
-      }, 10);
-    });
+    await new Promise((r) => setTimeout(r, 10));
+    fireEvent.click(document.body);
+    expect(screen.queryByRole('group', { name: 'Account' })).toBeNull();
+    expect(btn).not.toHaveFocus();
+  });
+});
+
+describe('<Layout> mobile tab bar', () => {
+  it('project level: four tabs + More with the rest, Settings and account links', () => {
+    setup('/workspaces/w1/projects/p1/runs');
+    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Data', 'Pipelines', 'Runs']);
+    expect(tabBar().getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'More' }));
+    for (const name of ['Models', 'Deployments', 'Settings', 'Account', 'API keys', 'Help']) {
+      expect(sheet.getByRole('link', { name })).toBeInTheDocument();
+    }
+    expect(sheet.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+    expect(tabBar().getByRole('button', { name: 'More' })).toHaveFocus();
   });
 
-  it('mobile drawer locks body scroll and restores it on close', () => {
-    setup('/workspaces/w1');
+  it('workspace level: Projects, Data, Models, Deployments; More holds Settings', () => {
+    setup('/workspaces/w1/members');
+    expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Projects',
+      'Data',
+      'Models',
+      'Deployments',
+    ]);
+    fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Settings' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('the More sheet closes after navigating and on backdrop click; locks body scroll', () => {
+    setup('/workspaces/w1/projects/p1');
     document.body.style.overflow = 'auto';
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+    fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
     expect(document.body.style.overflow).toBe('hidden');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'More' })).getByRole('link', { name: 'Models' }));
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
     expect(document.body.style.overflow).toBe('auto');
+    fireEvent.click(tabBar().getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByTestId('sheet-backdrop'));
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
     document.body.style.overflow = '';
   });
+});
 
-  it('mobile drawer closes after navigating', () => {
-    setup('/workspaces/w1');
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Navigation' })).getByText('Datasets'),
-    );
-    expect(screen.queryByTestId('mobile-drawer')).toBeNull();
+describe('<Layout> last-project landing', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(projectsApi.get).mockReset();
+  });
+
+  it('"/" lands on the last project when it still opens', async () => {
+    rememberProject('u1', 'w1', 'p9');
+    vi.mocked(projectsApi.get).mockResolvedValue({ id: 'p9', name: 'Kept', workspace_id: 'w1' } as never);
+    setup('/', { keepStorage: true });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/projects/p9'));
+    expect(projectsApi.get).toHaveBeenCalledWith('w1', 'p9');
+  });
+
+  it('a project that is gone is forgotten and the workspace Projects page opens', async () => {
+    rememberProject('u1', 'w1', 'p9');
+    vi.mocked(projectsApi.get).mockRejectedValue({ response: { status: 404 } });
+    setup('/', { keepStorage: true });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
+    expect(readNavMemory('u1').last).toBeUndefined();
+  });
+
+  it('without memory and with one workspace opens its Projects page', async () => {
+    setup('/');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/workspaces\/w1$/));
+  });
+
+  it('without memory and several workspaces stays on the workspace list', () => {
+    setup('/', { workspaces: [WS, { id: 'w2', name: 'Other' }] });
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+  });
+
+  it('"All workspaces" inside the app shows the list (no redirect)', async () => {
+    rememberProject('u1', 'w1', 'p1');
+    setup('/workspaces/w1/projects/p1', { keepStorage: true });
+    fireEvent.click(sidebar().getByRole('button', { name: /^Project Juice demo/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'All workspaces' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/);
+  });
+
+  it('remembers the project being visited', () => {
+    setup('/workspaces/w1/projects/p1');
+    expect(readNavMemory('u1').last).toEqual({ wsId: 'w1', projectId: 'p1' });
   });
 });

@@ -1,61 +1,45 @@
 {
-  "home": "Inicio de PyCaret",
+  "home": "Inicio de {{app}}",
+  "sidebarLabel": "Barra lateral",
   "mainLabel": "Principal",
-  "mobileLabel": "Móvil",
-  "drawerLabel": "Navegación",
-  "openNavigation": "Abrir navegación",
-  "closeNavigation": "Cerrar navegación",
-  "collapse": "Contraer",
+  "tabBar": "Secciones principales",
+  "more": "Más",
+  "help": "Ayuda",
   "collapseSidebar": "Contraer barra lateral",
   "expandSidebar": "Expandir barra lateral",
   "search": "Buscar",
+  "searchShortcut": "Ctrl K",
   "openCommandPalette": "Abrir paleta de comandos",
-  "groups": {
-    "build": "Construir",
-    "models": "Modelos",
-    "automation": "Automatización",
-    "workspace": "Espacio de trabajo",
-    "admin": "Administración"
+  "theme": {
+    "toLight": "Cambiar a tema claro",
+    "toDark": "Cambiar a tema oscuro"
+  },
+  "context": {
+    "menuLabel": "Cambiar de proyecto o espacio de trabajo",
+    "triggerProject": "Proyecto {{project}} en {{workspace}}. Cambiar de proyecto o espacio de trabajo",
+    "triggerWorkspace": "Espacio de trabajo {{workspace}}. Cambiar de proyecto o espacio de trabajo",
+    "chooseWorkspace": "Elige un espacio de trabajo",
+    "projectsIn": "Proyectos de {{workspace}}",
+    "noProjects": "Todavía no hay proyectos.",
+    "allProjects": "Todos los proyectos",
+    "newProject": "Nuevo proyecto",
+    "workspaces": "Espacios de trabajo",
+    "noWorkspaces": "Todavía no hay espacios de trabajo.",
+    "allWorkspaces": "Todos los espacios de trabajo"
+  },
+  "palette": {
+    "project": "Proyecto"
   },
   "items": {
-    "workspaces": "Espacios de trabajo",
-    "dashboard": "Panel",
-    "projects": "Proyectos",
-    "datasets": "Conjuntos de datos",
-    "useCases": "Casos de uso",
-    "modelRegistry": "Registro de modelos",
-    "deployments": "Despliegues",
-    "monitoring": "Monitoreo",
-    "drift": "Deriva",
-    "schedules": "Programaciones",
-    "templates": "Plantillas",
-    "webhooks": "Webhooks",
-    "approvals": "Aprobaciones",
-    "lineage": "Linaje",
-    "git": "Git",
-    "members": "Miembros",
-    "usagePlan": "Uso y plan",
-    "connections": "Conexiones",
-    "secrets": "Secretos",
-    "llmSettings": "Configuración de LLM",
-    "integrations": "Integraciones",
-    "settings": "Configuración",
-    "apiKeys": "Claves de API",
-    "platformUsers": "Usuarios de la plataforma",
-    "auditLog": "Registro de auditoría",
-    "queues": "Colas y workers"
-  },
-  "workspaceSwitcher": {
-    "placeholder": "Elige un espacio de trabajo",
-    "heading": "Espacios de trabajo",
-    "empty": "Todavía no hay espacios de trabajo.",
-    "manageAll": "Administrar espacios de trabajo"
+    "workspaces": "Espacios de trabajo"
   },
   "userMenu": {
     "trigger": "Menú de la cuenta",
     "label": "Cuenta",
     "account": "Cuenta",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "apiKeys": "Claves de API",
+    "platformAdmin": "Administración de la plataforma"
   },
   "core": {
     "breadcrumb": "Ruta de navegación",

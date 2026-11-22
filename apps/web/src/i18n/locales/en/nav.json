@@ -1,61 +1,45 @@
 {
-  "home": "PyCaret home",
+  "home": "{{app}} home",
+  "sidebarLabel": "Sidebar",
   "mainLabel": "Main",
-  "mobileLabel": "Mobile",
-  "drawerLabel": "Navigation",
-  "openNavigation": "Open navigation",
-  "closeNavigation": "Close navigation",
-  "collapse": "Collapse",
+  "tabBar": "Main sections",
+  "more": "More",
+  "help": "Help",
   "collapseSidebar": "Collapse sidebar",
   "expandSidebar": "Expand sidebar",
   "search": "Search",
+  "searchShortcut": "Ctrl K",
   "openCommandPalette": "Open command palette",
-  "groups": {
-    "build": "Build",
-    "models": "Models",
-    "automation": "Automation",
-    "workspace": "Workspace",
-    "admin": "Admin"
+  "theme": {
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
+  "context": {
+    "menuLabel": "Switch project or workspace",
+    "triggerProject": "Project {{project}} in {{workspace}}. Switch project or workspace",
+    "triggerWorkspace": "Workspace {{workspace}}. Switch project or workspace",
+    "chooseWorkspace": "Choose a workspace",
+    "projectsIn": "Projects in {{workspace}}",
+    "noProjects": "No projects yet.",
+    "allProjects": "All projects",
+    "newProject": "New project",
+    "workspaces": "Workspaces",
+    "noWorkspaces": "No workspaces yet.",
+    "allWorkspaces": "All workspaces"
+  },
+  "palette": {
+    "project": "Project"
   },
   "items": {
-    "workspaces": "Workspaces",
-    "dashboard": "Dashboard",
-    "projects": "Projects",
-    "datasets": "Datasets",
-    "useCases": "Use cases",
-    "modelRegistry": "Model registry",
-    "deployments": "Deployments",
-    "monitoring": "Monitoring",
-    "drift": "Drift",
-    "schedules": "Schedules",
-    "templates": "Templates",
-    "webhooks": "Webhooks",
-    "approvals": "Approvals",
-    "lineage": "Lineage",
-    "git": "Git",
-    "members": "Members",
-    "usagePlan": "Usage & plan",
-    "connections": "Connections",
-    "secrets": "Secrets",
-    "llmSettings": "LLM settings",
-    "integrations": "Integrations",
-    "settings": "Settings",
-    "apiKeys": "API keys",
-    "platformUsers": "Platform users",
-    "auditLog": "Audit log",
-    "queues": "Queues & workers"
-  },
-  "workspaceSwitcher": {
-    "placeholder": "Pick a workspace",
-    "heading": "Workspaces",
-    "empty": "No workspaces yet.",
-    "manageAll": "Manage all workspaces"
+    "workspaces": "Workspaces"
   },
   "userMenu": {
     "trigger": "Account menu",
     "label": "Account",
     "account": "Account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "apiKeys": "API keys",
+    "platformAdmin": "Platform admin"
   },
   "core": {
     "breadcrumb": "Breadcrumb",

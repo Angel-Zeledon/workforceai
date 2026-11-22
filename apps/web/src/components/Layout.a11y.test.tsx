@@ -15,13 +15,9 @@ vi.mock('@/api/endpoints', async (orig) => {
     authApi: { ...actual.authApi, me: vi.fn().mockResolvedValue(null) },
     runsApi: { ...actual.runsApi, get: vi.fn().mockResolvedValue(null) },
     deploymentsApi: { ...actual.deploymentsApi, get: vi.fn().mockResolvedValue(null) },
-    llmApi: {
-      ...actual.llmApi,
-      getSettings: vi.fn().mockResolvedValue(null),
-      listConsultations: vi.fn().mockResolvedValue([]),
-    },
   };
 });
+vi.mock('@/components/AIAdvisorWidget', () => ({ AIAdvisorWidget: () => null }));
 
 function Page() {
   return <h1>Heading for {useLocation().pathname}</h1>;
@@ -43,6 +39,8 @@ function setup(path: string) {
       { id: 'w2', name: 'Beta' },
     ],
   );
+  qc.setQueryData(['workspaces', 'w1'], { id: 'w1', name: 'Alpha' });
+  qc.setQueryData(['projects', 'w1'], []);
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -73,15 +71,16 @@ describe('<Layout> accessibility', () => {
     const user = userEvent.setup();
     setup('/workspaces/w1');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    await user.click(nav.getByRole('link', { name: 'Datasets' }));
+    await user.click(nav.getByRole('link', { name: 'Data' }));
     const heading = await screen.findByRole('heading', { level: 1, name: /datasets/ });
     await waitFor(() => expect(heading).toHaveFocus());
   });
 
-  it('workspace switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {
+  it('context switcher exposes its popup state, marks the current workspace and restores focus on Escape', async () => {
     const user = userEvent.setup();
     setup('/workspaces/w1');
-    const trigger = screen.getByRole('button', { name: /Alpha/ });
+    const sidebar = within(screen.getByRole('complementary', { name: 'Sidebar' }));
+    const trigger = sidebar.getByRole('button', { name: /^Workspace Alpha/ });
     expect(trigger).toHaveAttribute('aria-haspopup', 'true');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(trigger);
@@ -89,11 +88,18 @@ describe('<Layout> accessibility', () => {
     const menu = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
     expect(menu).not.toBeNull();
     const items = within(menu!);
-    expect(items.getByRole('button', { name: /Alpha/ })).toHaveAttribute('aria-current', 'true');
-    expect(items.getByRole('button', { name: /Beta/ })).not.toHaveAttribute('aria-current');
-    items.getByRole('button', { name: /Beta/ }).focus();
+    expect(items.getByRole('link', { name: 'Alpha' })).toHaveAttribute('aria-current', 'true');
+    expect(items.getByRole('link', { name: 'Beta' })).not.toHaveAttribute('aria-current');
+    items.getByRole('link', { name: 'Beta' }).focus();
     await user.keyboard('{Escape}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+
+  it('marks exactly one sidebar item as the current page', () => {
+    setup('/workspaces/w1/datasets');
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    const current = nav.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page');
+    expect(current.map((a) => a.textContent)).toEqual(['Data']);
   });
 });
