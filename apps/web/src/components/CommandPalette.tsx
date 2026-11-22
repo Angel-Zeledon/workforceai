@@ -1,31 +1,148 @@
 /**
- * Cmd-K command palette.
+ * Ctrl/Cmd-K command palette.
  *
- * Modal launcher mounted at the layout level. Opens with ⌘/Ctrl+K and
- * shows a fuzzy-filtered list of navigation actions across the app.
- * Arrow-key navigation, Enter to invoke. Follows the ARIA combobox
- * pattern: the input owns focus (`aria-activedescendant` points at the
- * highlighted option), the results are a `listbox`, a polite live region
- * announces the result count, and focus returns to the opener on close.
- *
- * Future: integrate with workspace data so users can jump to recent
- * runs / pipelines / deployments by ID. The current version is purely
- * navigation; that's still a major UX upgrade.
+ * Modal launcher mounted by the shell. Its entries come from the route
+ * registry (`src/nav/routes.ts`): the nav items of the current level, every
+ * other page reachable with the ids in hand (project pages at project level,
+ * workspace pages and Settings sections, account, platform admin for
+ * superusers), and the projects of the current workspace. Arrow-key
+ * navigation, Enter to invoke. Follows the ARIA combobox pattern: the input
+ * owns focus (`aria-activedescendant` points at the highlighted option), the
+ * results are a `listbox`, a polite live region announces the result count,
+ * and focus returns to the opener on close.
  */
-
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
+import { projectsApi } from '@/api/endpoints';
+import type { Project } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
+import { hrefFor } from '@/nav/resolve';
+import { navItemsFor, routeById, ROUTES, SETTINGS_NAV, type NavLevel, type RouteDef } from '@/nav/routes';
 
-interface Command {
+export interface Command {
   id: string;
   label: string;
   hint?: string;
   to?: string;
   action?: () => void;
   keywords?: string;
+}
+
+/** Extra search words per route (English; matched, never shown). */
+const KEYWORDS: Record<string, string> = {
+  'workspace.data': 'datasets data sources upload files',
+  'workspace.models': 'registry register promote rollback versions',
+  'workspace.approvals': 'gate sign off promote governance',
+  'workspace.lineage': 'provenance graph dag',
+  'workspace.deployments': 'endpoints serving',
+  'workspace.monitoring': 'monitoring alerts latency health',
+  'workspace.drift': 'monitoring data quality distribution shift',
+  'workspace.connections': 'postgres s3 database backend credentials',
+  'workspace.secrets': 'password api key credentials',
+  'workspace.git': 'github gitlab yaml repository',
+  'workspace.llm': 'llm ai provider keys assistant',
+  'workspace.schedules': 'schedules cron retrain automation',
+  'workspace.billing': 'billing usage plan limits',
+  'workspace.useCases': 'templates gallery examples',
+  'project.pipelines': 'pipeline studio train',
+  'project.quickTrain': 'wizard experiment new train quick',
+  'project.runs': 'runs experiments leaderboard results',
+  'account.apiKeys': 'token credential',
+  'admin.queues': 'worker gpu cpu depth',
+  'admin.audit': 'audit log events',
+};
+
+/** Pages that only redirect or are a parametrised duplicate: never listed. */
+const SKIP = new Set(['workspace.home', 'workspace.settingsSection']);
+
+function paramsOf(r: RouteDef): string[] {
+  return [...r.path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
+}
+
+export interface PaletteContext {
+  level: NavLevel;
+  wsId?: string;
+  projectId?: string;
+  workspaceName?: string;
+  projectName?: string;
+  isSuperuser: boolean;
+  projects?: readonly Pick<Project, 'id' | 'name'>[];
+}
+
+/** The palette entries for a context, in display order (pure: tested directly). */
+export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command[] {
+  const { wsId, projectId } = ctx;
+  const ids = { wsId, projectId };
+  const crumb = (key: string) => t(`crumbs.${key}` as 'crumbs.data');
+  const out: Command[] = [];
+  const seen = new Set<string>();
+  const push = (c: Command) => {
+    if (!c.to || seen.has(c.to)) return;
+    seen.add(c.to);
+    out.push(c);
+  };
+  const levelHint = (r: RouteDef): string | undefined => {
+    if (r.parent) {
+      const p = routeById(r.parent);
+      if (typeof p.crumb === 'string') return crumb(p.crumb);
+    }
+    if (paramsOf(r).includes('projectId')) return ctx.projectName ?? crumb('project');
+    if (r.level === 'account') return crumb('account');
+    if (r.level === 'admin') return crumb('platformAdmin');
+    if (paramsOf(r).includes('wsId')) return ctx.workspaceName ?? crumb('workspace');
+    return undefined;
+  };
+
+  // 1. The nav of the current level, then Settings.
+  for (const item of [...navItemsFor(ctx.level), ...(wsId ? [SETTINGS_NAV] : [])]) {
+    const r = routeById(item.routeId);
+    push({
+      id: r.id,
+      label: t(`sections.${item.label}`),
+      hint: paramsOf(r).includes('projectId') || ctx.level === 'project' ? ctx.projectName : ctx.workspaceName,
+      to: hrefFor(r, ids, ctx.level),
+      keywords: KEYWORDS[r.id],
+    });
+  }
+
+  // 2. Every other page the ids in hand can open (static labels only).
+  const groups: RouteDef[][] = [[], [], []];
+  for (const r of ROUTES) {
+    if (SKIP.has(r.id) || r.level === 'public' || typeof r.crumb !== 'string') continue;
+    if (r.level === 'admin' && !ctx.isSuperuser) continue;
+    const need = paramsOf(r);
+    if (need.some((p) => p !== 'wsId' && p !== 'projectId')) continue;
+    if (need.includes('projectId') && !projectId) continue;
+    if (need.includes('wsId') && !wsId) continue;
+    groups[need.includes('projectId') ? 0 : need.includes('wsId') ? 1 : 2]!.push(r);
+  }
+  for (const r of groups.flat()) {
+    const lvl: NavLevel = projectId && (r.level === 'auto' || r.level === 'project') ? 'project' : 'workspace';
+    push({
+      id: r.id,
+      label: crumb(r.crumb as string),
+      hint: levelHint(r),
+      to: hrefFor(r, ids, lvl),
+      keywords: KEYWORDS[r.id],
+    });
+  }
+
+  // 3. Jump to another project of this workspace.
+  for (const p of ctx.projects ?? []) {
+    if (!wsId || p.id === projectId) continue;
+    push({
+      id: `project:${p.id}`,
+      label: p.name,
+      hint: t('palette.project'),
+      to: `/workspaces/${wsId}/projects/${p.id}`,
+      keywords: 'project open switch',
+    });
+  }
+  return out;
 }
 
 function fuzzyMatch(query: string, target: string): number {
@@ -44,7 +161,9 @@ function fuzzyMatch(query: string, target: string): number {
   return qi === q.length ? score : -1;
 }
 
-export function CommandPalette({ wsId }: { wsId?: string }) {
+export type CommandPaletteProps = Omit<PaletteContext, 'isSuperuser' | 'projects'>;
+
+export function CommandPalette({ level, wsId, projectId, workspaceName, projectName }: CommandPaletteProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -85,129 +204,21 @@ export function CommandPalette({ wsId }: { wsId?: string }) {
     };
   }, [open]);
 
-  const commands = useMemo<Command[]>(() => {
-    const list: Command[] = [
-      {
-        id: 'home',
-        label: t('items.workspaces', { ns: 'nav' }),
-        hint: t('commandPalette.commands.workspacesHint'),
-        to: '/',
-      },
-      {
-        id: 'apikeys',
-        label: t('items.apiKeys', { ns: 'nav' }),
-        hint: t('commandPalette.commands.apiKeysHint'),
-        to: '/account/api-keys',
-        keywords: 'token credential',
-      },
-    ];
-    if (isSuperuser) {
-      list.push(
-        {
-          id: 'audit',
-          label: t('items.auditLog', { ns: 'nav' }),
-          hint: t('commandPalette.commands.auditHint'),
-          to: '/admin/audit',
-        },
-        {
-          id: 'queues',
-          label: t('items.queues', { ns: 'nav' }),
-          hint: t('commandPalette.commands.queuesHint'),
-          to: '/admin/queues',
-          keywords: 'worker depth gpu cpu',
-        },
-      );
-    }
-    if (wsId) {
-      list.unshift(
-        {
-          id: 'ws-home',
-          label: t('commandPalette.commands.wsHome'),
-          hint: t('commandPalette.commands.wsHomeHint'),
-          to: `/workspaces/${wsId}/home`,
-          keywords: 'overview cockpit',
-        },
-        {
-          id: 'ws-detail',
-          label: t('commandPalette.commands.wsDetail'),
-          to: `/workspaces/${wsId}`,
-        },
-        {
-          id: 'drift',
-          label: t('commandPalette.commands.drift'),
-          hint: t('commandPalette.commands.driftHint'),
-          to: `/workspaces/${wsId}/drift`,
-          keywords: 'monitoring data quality',
-        },
-        {
-          id: 'models',
-          label: t('items.modelRegistry', { ns: 'nav' }),
-          hint: t('commandPalette.commands.modelsHint'),
-          to: `/workspaces/${wsId}/models`,
-          keywords: 'register promote rollback pipeline versions',
-        },
-        {
-          id: 'deployments',
-          label: t('items.deployments', { ns: 'nav' }),
-          to: `/workspaces/${wsId}/deployments`,
-        },
-        {
-          id: 'monitoring',
-          label: t('items.monitoring', { ns: 'nav' }),
-          hint: t('commandPalette.commands.monitoringHint'),
-          to: `/workspaces/${wsId}/monitoring`,
-          keywords: 'alerts slack email latency',
-        },
-        {
-          id: 'lineage',
-          label: t('commandPalette.commands.lineage'),
-          hint: t('commandPalette.commands.lineageHint'),
-          to: `/workspaces/${wsId}/lineage`,
-          keywords: 'provenance graph dag',
-        },
-        {
-          id: 'approvals',
-          label: t('items.approvals', { ns: 'nav' }),
-          hint: t('commandPalette.commands.approvalsHint'),
-          to: `/workspaces/${wsId}/approvals`,
-          keywords: 'gate sign off promote',
-        },
-        {
-          id: 'connections',
-          label: t('items.connections', { ns: 'nav' }),
-          hint: t('commandPalette.commands.connectionsHint'),
-          to: `/workspaces/${wsId}/connections`,
-          keywords: 'postgres backend credentials',
-        },
-        {
-          id: 'secrets',
-          label: t('items.secrets', { ns: 'nav' }),
-          hint: t('commandPalette.commands.secretsHint'),
-          to: `/workspaces/${wsId}/secrets`,
-          keywords: 'password api key pat',
-        },
-        {
-          id: 'git',
-          label: t('commandPalette.commands.git'),
-          hint: t('commandPalette.commands.gitHint'),
-          to: `/workspaces/${wsId}/git`,
-          keywords: 'github gitlab publish yaml',
-        },
-        {
-          id: 'llm',
-          label: t('items.llmSettings', { ns: 'nav' }),
-          hint: t('commandPalette.commands.llmHint'),
-          to: `/workspaces/${wsId}/llm`,
-        },
-        {
-          id: 'members',
-          label: t('commandPalette.commands.members'),
-          to: `/workspaces/${wsId}/members`,
-        },
-      );
-    }
-    return list;
-  }, [wsId, t, isSuperuser]);
+  const { t: tn } = useTranslation('nav');
+  const projects = useQuery({
+    queryKey: ['projects', wsId],
+    queryFn: () => projectsApi.list(wsId!),
+    enabled: open && !!wsId,
+    staleTime: 30_000,
+  });
+  const commands = useMemo<Command[]>(
+    () =>
+      buildCommands(
+        { level, wsId, projectId, workspaceName, projectName, isSuperuser, projects: projects.data },
+        tn,
+      ),
+    [level, wsId, projectId, workspaceName, projectName, isSuperuser, projects.data, tn],
+  );
 
   const filtered = useMemo(() => {
     if (!query) return commands;

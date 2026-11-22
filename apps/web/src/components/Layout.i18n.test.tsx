@@ -26,9 +26,12 @@ const USER = { id: 'u1', email: 'ann@example.com', display_name: 'Ann Lee', is_s
 function Providers({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(['workspaces'], [{ id: 'w1', name: 'Acme Lab' }]);
+  qc.setQueryData(['workspaces', 'w1'], { id: 'w1', name: 'Acme Lab' });
+  qc.setQueryData(['projects', 'w1', 'p1'], { id: 'p1', name: 'Juice', workspace_id: 'w1' });
+  qc.setQueryData(['projects', 'w1'], [{ id: 'p1', name: 'Juice', workspace_id: 'w1' }]);
   return (
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/workspaces/w1/home']}>
+      <MemoryRouter initialEntries={['/workspaces/w1/projects/p1/pipeline-studio']}>
         <Routes>
           <Route element={children}>
             <Route path="*" element={null} />
@@ -46,12 +49,15 @@ beforeEach(() => {
 });
 
 describe('<Layout> i18n', () => {
-  it('renders no raw literals: sidebar, user menu, workspace switcher, drawer', () => {
+  it('renders no raw literals: sidebar, breadcrumb, user menu, context switcher, More sheet', () => {
     renderPseudo(<Layout />, { wrapper: Providers });
     fireEvent.click(screen.getByRole('button', { name: pseudo('Account menu') }));
-    fireEvent.click(screen.getByRole('button', { name: 'Acme Lab' }));
-    fireEvent.click(screen.getByRole('button', { name: pseudo('Open navigation') }));
-    expectNoRawLiterals(document.body, { allow: [USER.email, USER.display_name, 'A', 'Acme Lab', '⌘K'] });
+    const sidebar = within(screen.getByRole('complementary', { name: pseudo('Sidebar') }));
+    fireEvent.click(sidebar.getByRole('button', { name: /Juice/ }));
+    fireEvent.click(screen.getByRole('button', { name: pseudo('More') }));
+    expectNoRawLiterals(document.body, {
+      allow: [USER.email, USER.display_name, 'A', 'J', 'Acme Lab', 'Juice', 'mlflow'],
+    });
   });
 
   it('switches the shell to Spanish and remembers the choice', () => {
@@ -62,14 +68,15 @@ describe('<Layout> i18n', () => {
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es');
     expect(document.documentElement.lang).toBe('es');
     const nav = within(screen.getByRole('navigation', { name: 'Principal' }));
-    expect(nav.getByRole('link', { name: 'Conjuntos de datos' })).toBeInTheDocument();
-    expect(nav.getByRole('link', { name: 'Registro de modelos' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Datos' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Ejecuciones' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Ruta de navegación' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Cerrar sesión' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('radio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true');
 
     act(() => {
       void i18n.changeLanguage('en');
     });
-    expect(nav.getByRole('link', { name: 'Datasets' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Runs' })).toBeInTheDocument();
   });
 });

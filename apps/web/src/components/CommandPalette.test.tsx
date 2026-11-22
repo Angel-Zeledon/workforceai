@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { CommandPalette } from './CommandPalette';
+import { i18n } from '@/i18n';
+import { buildCommands, CommandPalette, type PaletteContext } from './CommandPalette';
 
 function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>;
 }
 
 function renderPalette() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  qc.setQueryData(['projects', 'w1'], []);
   return render(
+    <QueryClientProvider client={qc}>
     <MemoryRouter initialEntries={['/']}>
       <button type="button">Trigger</button>
       <Routes>
@@ -17,13 +22,14 @@ function renderPalette() {
           path="*"
           element={
             <>
-              <CommandPalette wsId="w1" />
+              <CommandPalette level="workspace" wsId="w1" workspaceName="Studio demo" />
               <Where />
             </>
           }
         />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -83,5 +89,63 @@ describe('CommandPalette accessibility', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('buildCommands (from the route registry)', () => {
+  const t = i18n.getFixedT('en', 'nav');
+  const base: PaletteContext = {
+    level: 'project',
+    wsId: 'w1',
+    projectId: 'p1',
+    workspaceName: 'Studio demo',
+    projectName: 'Juice demo',
+    isSuperuser: false,
+    projects: [
+      { id: 'p1', name: 'Juice demo' },
+      { id: 'p2', name: 'Churn 2026' },
+    ],
+  };
+  const byLabel = (cmds: ReturnType<typeof buildCommands>, label: string) => cmds.find((c) => c.label === label);
+
+  it('starts with the nav of the level, then Settings', () => {
+    const cmds = buildCommands(base, t);
+    expect(cmds.slice(0, 7).map((c) => c.label)).toEqual([
+      'Overview',
+      'Data',
+      'Pipelines',
+      'Runs',
+      'Models',
+      'Deployments',
+      'Settings',
+    ]);
+    expect(byLabel(cmds, 'Data')?.to).toBe('/workspaces/w1/datasets?project=p1');
+  });
+
+  it('lists the other pages with their parent as hint, and the other projects', () => {
+    const cmds = buildCommands(base, t);
+    expect(byLabel(cmds, 'Quick train wizard')).toMatchObject({
+      to: '/workspaces/w1/projects/p1/experiments/new',
+      hint: 'Pipelines',
+    });
+    expect(byLabel(cmds, 'Members')).toMatchObject({ to: '/workspaces/w1/members', hint: 'Settings' });
+    expect(byLabel(cmds, 'Drift')).toMatchObject({ to: '/workspaces/w1/drift?project=p1', hint: 'Deployments' });
+    expect(byLabel(cmds, 'Churn 2026')).toMatchObject({ to: '/workspaces/w1/projects/p2', hint: 'Project' });
+    expect(byLabel(cmds, 'API keys')?.to).toBe('/account/api-keys');
+    // Entity pages (a run, a model) and the current project are not listed.
+    expect(cmds.some((c) => c.to?.includes(':'))).toBe(false);
+    expect(cmds.filter((c) => c.label === 'Juice demo')).toHaveLength(0);
+    // No duplicate targets.
+    expect(new Set(cmds.map((c) => c.to)).size).toBe(cmds.length);
+  });
+
+  it('platform admin pages only for superusers', () => {
+    expect(byLabel(buildCommands(base, t), 'Audit log')).toBeUndefined();
+    expect(byLabel(buildCommands({ ...base, isSuperuser: true }, t), 'Audit log')?.to).toBe('/admin/audit');
+  });
+
+  it('without a workspace only global and account pages remain', () => {
+    const cmds = buildCommands({ level: 'global', isSuperuser: false }, t);
+    expect(cmds.map((c) => c.to)).toEqual(['/', '/account', '/account/api-keys']);
   });
 });
