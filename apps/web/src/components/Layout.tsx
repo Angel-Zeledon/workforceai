@@ -206,7 +206,7 @@ export function Layout() {
               title={t('home', { app: APP_NAME })}
               className={`inline-flex rounded-[8px] ${FOCUS_RING}`}
             >
-              <BrandMark variant={collapsed ? 'mark' : 'lockup'} size={28} aria-hidden />
+              <BrandMark size={32} aria-hidden />
             </Link>
             <button
               type="button"

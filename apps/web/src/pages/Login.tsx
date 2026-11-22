@@ -9,6 +9,7 @@ import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { LegalFooter } from '@/legal/LegalFooter';
+import { BrandMark } from '@/components/BrandMark';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 
 /** Split-layout shell shared by Login and Signup. */
@@ -22,6 +23,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       >
         <NetworkAnimation />
         <div className="relative z-10 flex h-full flex-col justify-end p-12">
+          <BrandMark size={64} className="mb-5" aria-hidden />
           <h2 className="text-4xl font-semibold tracking-tight">
             <a href={SITE_URL} className="hover:underline focus-visible:underline">
               {APP_NAME}
@@ -32,9 +34,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-form">
+          <BrandMark size={40} className="mb-5 min-[900px]:hidden" aria-hidden />
           <a
             href={SITE_URL}
-            className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
+            className="mb-6 flex w-fit items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-50"
           >
             <ArrowLeft size={14} aria-hidden />
             {t('shell.backToSite', { site: SITE_HOST })}
