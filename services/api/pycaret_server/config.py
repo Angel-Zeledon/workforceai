@@ -428,6 +428,12 @@ class Settings(BaseSettings):
     # for ``demo_ip_window_days``. The IP is the one ``client_ip`` resolves,
     # so behind a proxy set PYCARET_TRUST_FORWARDED_FOR / _HOPS.
     demo_enabled: bool = False
+    # "Sign in with Google" (OAuth 2.0 / OIDC, see ``pycaret_server/google_auth.py``).
+    # Off unless both are set (``MLFLOW_GOOGLE_CLIENT_ID`` /
+    # ``MLFLOW_GOOGLE_CLIENT_SECRET``) and ``public_base_url`` is set: the
+    # redirect URI is ``<public_base_url>/api/v1/auth/google/callback``.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
     demo_ttl_hours: int = Field(24, ge=1, le=168)
     demo_ip_window_days: int = Field(365, ge=1)
     # Demos created per rolling hour across all clients (counted in the DB).

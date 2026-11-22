@@ -93,6 +93,8 @@ class AuthConfigResponse(BaseModel):
     email_verification_required: bool = False
     # True when visitors may start a temporary demo (POST /auth/demo).
     demo_enabled: bool = False
+    # True when "Continue with Google" is configured (client id + secret + base URL).
+    google_enabled: bool = False
 
 
 class DemoRequest(BaseModel):

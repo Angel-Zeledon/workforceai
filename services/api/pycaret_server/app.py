@@ -39,6 +39,7 @@ from pycaret_server.api import (
     experiments,
     external_deployments,
     git_repos,
+    google_auth,
     governance,
     llm,
     members,
@@ -280,6 +281,7 @@ def create_app() -> FastAPI:
     for router in (
         setup.router,
         auth.router,
+        google_auth.router,
         api_keys.router,
         describe.router,
         workspaces.router,
