@@ -71,6 +71,10 @@ def no_db_logger(monkeypatch) -> None:
             ],
             id="other-one-to-one-steps",
         ),
+        pytest.param(
+            [{"id": "t", "type": "target_encoding", "columns": ["state"], "params": {}}],
+            id="target-encoding-string-labels",
+        ),
     ],
 )
 def test_trial_job_fits_pipeline_spec_steps(no_db_logger, steps) -> None:
