@@ -1,5 +1,5 @@
 /**
- * /admin/queues — Phase 14 queue + worker visibility.
+ * Platform admin > Queues tab (`/admin/users?tab=queues`) — Phase 14 queue + worker visibility.
  *
  * Two cards side-by-side: per-queue depth (queued / running / 1h
  * throughput) and active workers (id, in-flight jobs, last lock).
@@ -9,9 +9,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
-import { BackButton } from '@/components/BackButton';
+import { Navigate } from 'react-router-dom';
 import { queueAdminApi } from '@/api/endpoints';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { EMPTY_VALUE, formatInteger, formatRelativeTime } from '@/i18n/format';
 
 function ageLabel(iso: string | null): string {
@@ -21,7 +20,12 @@ function ageLabel(iso: string | null): string {
   return formatRelativeTime(ts);
 }
 
+/** Legacy URL: sends `/admin/queues` to the Platform admin tab. */
 export function QueueAdmin() {
+  return <Navigate replace to="/admin/users?tab=queues" />;
+}
+
+export function QueuePanel() {
   const { t } = useTranslation('admin');
   const queues = useQuery({
     queryKey: ['admin', 'queues'],
@@ -41,11 +45,7 @@ export function QueueAdmin() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('queueAdmin.title')}
-        subtitle={t('queueAdmin.subtitle')}
-        breadcrumb={<BackButton />}
-      />
+      <p className="hint">{t('queueAdmin.subtitle')}</p>
 
       <section>
         <h2 className="h-section mb-3">{t('queueAdmin.systemTitle')}</h2>

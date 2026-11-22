@@ -1,5 +1,7 @@
 /**
- * /admin/audit — installation-wide audit log viewer, superuser only.
+ * Platform admin > Audit tab (`/admin/users?tab=audit`) — installation-wide audit
+ * log viewer, superuser only. `AuditLogViewer` keeps the legacy `/admin/audit` URL
+ * working by redirecting to the tab.
  *
  * A simple table with action / method / path / status / user / workspace
  * columns plus a filter bar (action + target_type + limit). The
@@ -13,7 +15,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { auditApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -24,7 +26,12 @@ import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 
+/** Legacy URL: sends `/admin/audit` to the Platform admin tab. */
 export function AuditLogViewer() {
+  return <Navigate replace to="/admin/users?tab=audit" />;
+}
+
+export function AuditLogPanel() {
   const me = useAuthStore((s) => s.user);
   const { t } = useTranslation('admin');
   const [action, setAction] = useState('');
@@ -53,7 +60,6 @@ export function AuditLogViewer() {
   if (me && !me.is_superuser) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">{t('auditLog.title')}</h1>
         <p className="error">
           <Trans
             t={t}
@@ -67,19 +73,7 @@ export function AuditLogViewer() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <nav className="text-xs text-ink-500 mb-2">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            {t('auditLog.breadcrumbHome')}
-          </Link>
-          <span className="mx-1">/</span>
-          <span>{t('auditLog.breadcrumbAdmin')}</span>
-          <span className="mx-1">/</span>
-          <span>{t('auditLog.title')}</span>
-        </nav>
-        <h1 className="text-xl font-semibold">{t('auditLog.title')}</h1>
-        <p className="mt-1 text-sm text-ink-500">{t('auditLog.intro')}</p>
-      </header>
+      <p className="hint">{t('auditLog.intro')}</p>
 
       <section className="card">
         <form

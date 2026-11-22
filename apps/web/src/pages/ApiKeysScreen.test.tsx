@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiKeysScreen } from './ApiKeysScreen';
+import { ApiKeysPanel } from './ApiKeysScreen';
 
 const listMock = vi.fn();
 const createMock = vi.fn();
@@ -26,10 +26,10 @@ function wrap(ui: React.ReactNode) {
   );
 }
 
-describe('<ApiKeysScreen>', () => {
+describe('<ApiKeysPanel>', () => {
   it('renders empty state hint when user has no keys', async () => {
     listMock.mockResolvedValue([]);
-    render(wrap(<ApiKeysScreen />));
+    render(wrap(<ApiKeysPanel />));
     expect(await screen.findByText(/no api keys yet/i)).toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe('<ApiKeysScreen>', () => {
       token: 'pck_abcd1234_secret_plaintext_do_not_show_again',
     });
     const user = userEvent.setup();
-    render(wrap(<ApiKeysScreen />));
+    render(wrap(<ApiKeysPanel />));
     await user.type(screen.getByLabelText(/^name/i), 'ci-bot');
     await user.click(screen.getByRole('button', { name: /create key/i }));
 
@@ -91,7 +91,7 @@ describe('<ApiKeysScreen>', () => {
         created_at: new Date().toISOString(),
       },
     ]);
-    render(wrap(<ApiKeysScreen />));
+    render(wrap(<ApiKeysPanel />));
     // Match on exact cell text to avoid collisions with key names.
     await waitFor(() =>
       expect(screen.getByText('active', { exact: true })).toBeInTheDocument(),

@@ -173,7 +173,14 @@
     "statusActive": "active",
     "statusExpired": "expired",
     "revoke": "Revoke",
-    "revokeConfirm": "Revoke key \"{{name}}\"? This cannot be undone."
+    "revokeConfirm": "Revoke key \"{{name}}\"? This cannot be undone.",
+    "usageHint": "Send the key in the header:",
+    "scopesLabel": "Scopes",
+    "scopesHint": "Leave all unchecked for a key with default access.",
+    "scope": {
+      "predict": "predict (call deployed models)",
+      "admin": "admin (platform administration)"
+    }
   },
   "usagePlan": {
     "title": "Usage & plan",

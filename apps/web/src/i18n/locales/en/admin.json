@@ -177,5 +177,15 @@
       "cancelled": "cancelled",
       "succeeded": "succeeded"
     }
+  },
+  "hub": {
+    "title": "Platform admin",
+    "subtitle": "Users, audit log and queues. Superuser-only.",
+    "tabs": {
+      "users": "Users",
+      "audit": "Audit log",
+      "queues": "Queues & workers",
+      "label": "Platform admin sections"
+    }
   }
 }
