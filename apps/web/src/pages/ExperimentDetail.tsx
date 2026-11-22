@@ -26,6 +26,7 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { displayExperimentName } from '@/nav/routes';
 import { Dialog } from '@/components/Dialog';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import type { Run, RunCreate, RunPlan, RunStatus, TaskType } from '@/api/types';
@@ -236,7 +237,7 @@ export function ExperimentDetail() {
     <div className="space-y-8">
       {/* ─── Header ──────────────────────────────────────────── */}
       <PageHeader
-        title={experiment.data?.name ?? t('states.loading', { ns: 'common' })}
+        title={experiment.data ? displayExperimentName(experiment.data.name) : t('states.loading', { ns: 'common' })}
         meta={
           experiment.data ? (
             <>
@@ -396,7 +397,7 @@ export function ExperimentDetail() {
         open={runDialogOpen}
         onClose={() => !submitRun.isPending && setRunDialogOpen(false)}
         title={t('experimentDetail.newRun.title')}
-        description={t('experimentDetail.newRun.description', { name: experiment.data?.name ?? '' })}
+        description={t('experimentDetail.newRun.description', { name: displayExperimentName(experiment.data?.name ?? '') })}
         size="md"
       >
         <div className="space-y-4">
