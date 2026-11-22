@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { i18n } from '@/i18n';
-import { buildCommands, CommandPalette, type PaletteContext } from './CommandPalette';
+import { CommandPalette } from './CommandPalette';
+import { buildCommands, type PaletteContext } from './CommandPalette.helpers';
 
 function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>;

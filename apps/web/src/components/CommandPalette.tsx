@@ -15,135 +15,11 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { TFunction } from 'i18next';
 import { ArrowDown, ArrowUp, CornerDownLeft } from 'lucide-react';
 import { projectsApi } from '@/api/endpoints';
-import type { Project } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
-import { hrefFor } from '@/nav/resolve';
-import { navItemsFor, routeById, ROUTES, SETTINGS_NAV, type NavLevel, type RouteDef } from '@/nav/routes';
-
-export interface Command {
-  id: string;
-  label: string;
-  hint?: string;
-  to?: string;
-  action?: () => void;
-  keywords?: string;
-}
-
-/** Extra search words per route (English; matched, never shown). */
-const KEYWORDS: Record<string, string> = {
-  'workspace.data': 'datasets data sources upload files',
-  'workspace.models': 'registry register promote rollback versions',
-  'workspace.approvals': 'gate sign off promote governance',
-  'workspace.lineage': 'provenance graph dag',
-  'workspace.deployments': 'endpoints serving',
-  'workspace.monitoring': 'monitoring alerts latency health',
-  'workspace.drift': 'monitoring data quality distribution shift',
-  'workspace.connections': 'postgres s3 database backend credentials',
-  'workspace.secrets': 'password api key credentials',
-  'workspace.git': 'github gitlab yaml repository',
-  'workspace.llm': 'llm ai provider keys assistant',
-  'workspace.schedules': 'schedules cron retrain automation',
-  'workspace.billing': 'billing usage plan limits',
-  'workspace.useCases': 'templates gallery examples',
-  'project.pipelines': 'pipeline studio train',
-  'project.quickTrain': 'wizard experiment new train quick',
-  'project.runs': 'runs experiments leaderboard results',
-  'account.apiKeys': 'token credential',
-  'admin.queues': 'worker gpu cpu depth',
-  'admin.audit': 'audit log events',
-};
-
-/** Pages that only redirect or are a parametrised duplicate: never listed. */
-const SKIP = new Set(['workspace.home', 'workspace.settingsSection']);
-
-function paramsOf(r: RouteDef): string[] {
-  return [...r.path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
-}
-
-export interface PaletteContext {
-  level: NavLevel;
-  wsId?: string;
-  projectId?: string;
-  workspaceName?: string;
-  projectName?: string;
-  isSuperuser: boolean;
-  projects?: readonly Pick<Project, 'id' | 'name'>[];
-}
-
-/** The palette entries for a context, in display order (pure: tested directly). */
-export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command[] {
-  const { wsId, projectId } = ctx;
-  const ids = { wsId, projectId };
-  const crumb = (key: string) => t(`crumbs.${key}` as 'crumbs.data');
-  const out: Command[] = [];
-  const seen = new Set<string>();
-  const push = (c: Command) => {
-    if (!c.to || seen.has(c.to)) return;
-    seen.add(c.to);
-    out.push(c);
-  };
-  const levelHint = (r: RouteDef): string | undefined => {
-    if (r.parent) {
-      const p = routeById(r.parent);
-      if (typeof p.crumb === 'string') return crumb(p.crumb);
-    }
-    if (paramsOf(r).includes('projectId')) return ctx.projectName ?? crumb('project');
-    if (r.level === 'account') return crumb('account');
-    if (r.level === 'admin') return crumb('platformAdmin');
-    if (paramsOf(r).includes('wsId')) return ctx.workspaceName ?? crumb('workspace');
-    return undefined;
-  };
-
-  // 1. The nav of the current level, then Settings.
-  for (const item of [...navItemsFor(ctx.level), ...(wsId ? [SETTINGS_NAV] : [])]) {
-    const r = routeById(item.routeId);
-    push({
-      id: r.id,
-      label: t(`sections.${item.label}`),
-      hint: paramsOf(r).includes('projectId') || ctx.level === 'project' ? ctx.projectName : ctx.workspaceName,
-      to: hrefFor(r, ids, ctx.level),
-      keywords: KEYWORDS[r.id],
-    });
-  }
-
-  // 2. Every other page the ids in hand can open (static labels only).
-  const groups: RouteDef[][] = [[], [], []];
-  for (const r of ROUTES) {
-    if (SKIP.has(r.id) || r.level === 'public' || typeof r.crumb !== 'string') continue;
-    if (r.level === 'admin' && !ctx.isSuperuser) continue;
-    const need = paramsOf(r);
-    if (need.some((p) => p !== 'wsId' && p !== 'projectId')) continue;
-    if (need.includes('projectId') && !projectId) continue;
-    if (need.includes('wsId') && !wsId) continue;
-    groups[need.includes('projectId') ? 0 : need.includes('wsId') ? 1 : 2]!.push(r);
-  }
-  for (const r of groups.flat()) {
-    const lvl: NavLevel = projectId && (r.level === 'auto' || r.level === 'project') ? 'project' : 'workspace';
-    push({
-      id: r.id,
-      label: crumb(r.crumb as string),
-      hint: levelHint(r),
-      to: hrefFor(r, ids, lvl),
-      keywords: KEYWORDS[r.id],
-    });
-  }
-
-  // 3. Jump to another project of this workspace.
-  for (const p of ctx.projects ?? []) {
-    if (!wsId || p.id === projectId) continue;
-    push({
-      id: `project:${p.id}`,
-      label: p.name,
-      hint: t('palette.project'),
-      to: `/workspaces/${wsId}/projects/${p.id}`,
-      keywords: 'project open switch',
-    });
-  }
-  return out;
-}
+import type { NavLevel } from '@/nav/routes';
+import { buildCommands, type Command, type PaletteContext } from '@/components/CommandPalette.helpers';
 
 function fuzzyMatch(query: string, target: string): number {
   // Simple subsequence-match score: lower = better; -1 = no match.
@@ -161,9 +37,10 @@ function fuzzyMatch(query: string, target: string): number {
   return qi === q.length ? score : -1;
 }
 
-export type CommandPaletteProps = Omit<PaletteContext, 'isSuperuser' | 'projects'>;
+export type CommandPaletteProps = Partial<Omit<PaletteContext, 'isSuperuser' | 'projects'>>;
 
-export function CommandPalette({ level, wsId, projectId, workspaceName, projectName }: CommandPaletteProps) {
+export function CommandPalette({ wsId, projectId, workspaceName, projectName, ...props }: CommandPaletteProps) {
+  const level: NavLevel = props.level ?? (projectId ? 'project' : wsId ? 'workspace' : 'global');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
