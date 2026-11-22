@@ -1,0 +1,20 @@
+# mlflow - TLS terminator. One public host, automatic HTTPS.
+# {$MLFLOW_DOMAIN} and {$MLFLOW_ACME_EMAIL} come from the caddy service
+# environment (docker-compose.yml), which reads them from .env.
+#
+# A public hostname gets a Let's Encrypt certificate (DNS must point here and
+# ports 80 + 443 must be reachable). `localhost` or an IP address is served
+# with Caddy's internal CA instead.
+{
+	email {$MLFLOW_ACME_EMAIL}
+}
+
+{$MLFLOW_DOMAIN} {
+	encode zstd gzip
+
+	# The web container's nginx already routes /api, the runs WebSocket and
+	# /healthz to the api; Caddy only forwards to that one upstream.
+	reverse_proxy web:8080 {
+		flush_interval -1
+	}
+}
