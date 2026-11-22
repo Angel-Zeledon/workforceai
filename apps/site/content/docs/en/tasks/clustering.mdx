@@ -1,45 +1,74 @@
 ---
 title: "Clustering"
 description: "Group similar rows without a target: set-up, algorithms, and how to judge the clusters."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "unsupervised/clustering"
   - "unsupervised/evaluating-clusters"
   - "features/scaling"
 ---
 
-{/*
-WRITER BRIEF (batch D4). Delete this comment when the page is done and set status: complete.
-Purpose: Group similar rows without a target: set-up, algorithms, and how to judge the clusters.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- packages/engine/pycaret/clustering/__init__.py
-- packages/engine/pycaret/containers/models/clustering.py
-- packages/engine/pycaret/containers/metrics/clustering.py
-- services/api/pycaret_server/api/plots.py
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+Clustering groups rows that look alike. There is no target column: the algorithm finds the groups by itself, and you decide whether they are useful. Typical uses are customer segments, product groupings and exploring a new dataset.
 
 ## When to use it
 
-{/* TODO */}
+Use clustering when you have no labels and want to discover structure. If you do have a label to predict, use [Classification](/docs/tasks/classification/). If you want to find the few rows that do not fit any group, use [Anomaly detection](/docs/tasks/anomaly-detection/).
 
 ## Set it up
 
-{/* TODO */}
+<Steps>
+
+### Create the pipeline
+
+Open **Pipelines**, select **New** and then **New pipeline**. Set **Task** to **Clustering**, pick the **Dataset** and select **Create pipeline**. There is no **Target column** for this task. The dataset list shows only data sources added as CSV files.
+
+### Scale the columns
+
+Most clustering algorithms use distances between rows, so a column measured in thousands outweighs one measured in fractions. Add a **Standard Scaler** (or another scaler) on the numeric columns. The **Customer segmentation** use case does exactly this on four columns before training K-Means and Agglomerative Clustering on the jewellery sample. See [Preprocessing steps](/docs/modeling/preprocessing/).
+
+### Choose algorithms
+
+Select the **Model selection** block and tick the algorithms. There is no **Cross-validation** card for clustering, because there is nothing to hold out and score. Select **Train N algorithms**.
+
+</Steps>
 
 ## Algorithms
 
-{/* TODO */}
+The catalog has K-Means, Agglomerative, Birch, Spectral, Affinity Propagation, Mean Shift, DBSCAN, OPTICS and, when the server has the library installed, K-Modes. See the [Algorithms catalog](/docs/modeling/algorithms/#clustering).
 
 ## Choosing the number of clusters
 
-{/* TODO */}
+Algorithms such as K-Means, Agglomerative, Spectral and Birch need the number of clusters in advance. Their default is 4. To change it, switch the algorithm to **Manual** and edit its cluster-count parameter (see [Hyperparameters and tuning](/docs/modeling/hyperparameters/)). Other algorithms, such as DBSCAN, OPTICS, Mean Shift and Affinity Propagation, decide the number themselves from density or similarity settings.
+
+To choose a number, train a few values and compare the **Elbow curve** and the **Silhouette score** plot described below. Look for the point where adding clusters stops improving the picture, then check that the groups make sense to someone who knows the data.
 
 ## Plots
 
-{/* TODO */}
+Clustering runs are judged mainly through plots. Open a model with **View details**.
+
+| Tab | Plots |
+|---|---|
+| **Diagnostics** | Cluster sizes, Silhouette per cluster |
+| **Curves** | Elbow curve, Silhouette score |
+| **Raw** | 2-D embedding |
+
+- **Cluster sizes** shows how many rows are in each cluster. One huge cluster and several tiny ones is a warning sign.
+- **Silhouette per cluster** shows, for every row, how much closer it is to its own cluster than to the next nearest one. Values near 1 are good; values near 0 or below 0 mean the row sits between clusters.
+- **2-D embedding** projects the rows to two dimensions and colors them by cluster.
+
+<Note>
+In the current version the leaderboard for clustering runs has no metric columns, because the training step does not produce a cross-validation table for unsupervised models. The model metrics that the engine defines (Silhouette, Calinski-Harabasz, Davies-Bouldin) are described in the [Metrics reference](/docs/modeling/metrics/#clustering), and the plots above show the silhouette values.
+</Note>
 
 ## Using the result
 
-{/* TODO */}
+The result is a model that assigns each row a cluster label such as "Cluster 0". Use the cluster as a new column to profile segments: compare the average of each column per cluster and give each cluster a name that a colleague would understand.
+
+## Next steps
+
+<CardGrid>
+<Card title="Anomaly detection" href="/docs/tasks/anomaly-detection/">Find the rows that do not fit any group.</Card>
+<Card title="Preprocessing steps" href="/docs/modeling/preprocessing/">Scalers and other steps for distance-based algorithms.</Card>
+<Card title="Algorithms catalog" href="/docs/modeling/algorithms/">Ids and families for every clustering algorithm.</Card>
+</CardGrid>

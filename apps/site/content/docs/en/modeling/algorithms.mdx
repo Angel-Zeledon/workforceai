@@ -1,8 +1,8 @@
 ---
 title: "Algorithms catalog"
 description: "Every algorithm per task, with its id, family and when it tends to work well."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "algorithms/linear-regression"
   - "algorithms/decision-trees"
@@ -10,45 +10,142 @@ lessons:
   - "algorithms/gradient-boosting"
 ---
 
-{/*
-WRITER BRIEF (batch D4). Delete this comment when the page is done and set status: complete.
-Purpose: Every algorithm per task, with its id, family and when it tends to work well.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- packages/engine/pycaret/api/catalogue.py
-- packages/engine/pycaret/containers/models/
-- services/api/pycaret_server/api/model_library.py
-- apps/web/src/components/AlgorithmsStep.tsx
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
-
 ## How to read the catalog
 
-{/* TODO */}
+The **Model selection** block in Pipeline Studio lists the algorithms for the pipeline's task. The list is grouped by **family** and has a search box; tick an algorithm to add it. Each selected algorithm gets a card with an **Automatic** or **Manual** mode (see [Hyperparameters and tuning](/docs/modeling/hyperparameters/)).
+
+In the tables below, **Id** is the short identifier used in the API and the SDK, and **Name** is the label you see in the app. The advice in the last column is general guidance about how each kind of algorithm behaves, not a promise: try several algorithms and let the leaderboard decide.
+
+The catalog lists the algorithms this server can train. An algorithm whose optional library is missing is not offered. Special wrappers (bagging, stacking, voting and calibration) are not in the list; create blends and stacks from the run page instead (see [Improve a model](/docs/guides/runs/improve-a-model/)).
+
+Families used by the app: **Trees & ensembles**, **Linear models**, **Neighbors**, **Support vector machines**, **Naive Bayes**, **Neural networks**, **Clustering**, **Anomaly detection**, **Forecasting** and **Other**.
 
 ## Classification
 
-{/* TODO */}
+| Id | Name | Family | Tends to work well when |
+|---|---|---|---|
+| `lr` | Logistic Regression | Linear models | You want a fast, readable baseline with probabilities. |
+| `ridge` | Ridge Classifier | Linear models | Many correlated columns. |
+| `lda` | Linear Discriminant Analysis | Linear models | Classes are roughly bell-shaped and similar in spread. |
+| `qda` | Quadratic Discriminant Analysis | Linear models | Classes differ in spread; needs enough rows per class. |
+| `svm` | SVM - Linear Kernel | Linear models | Many columns and a roughly linear boundary. |
+| `rbfsvm` | SVM - Radial Kernel | Support vector machines | Smaller datasets with curved boundaries; scale the columns. |
+| `knn` | K Neighbors Classifier | Neighbors | Small datasets; scale the columns. |
+| `nb` | Naive Bayes | Naive Bayes | Very fast baseline; many columns, few rows. |
+| `dt` | Decision Tree Classifier | Trees & ensembles | You need rules you can read; prone to overfit alone. |
+| `rf` | Random Forest Classifier | Trees & ensembles | A strong default for tabular data. |
+| `et` | Extra Trees Classifier | Trees & ensembles | Similar to a random forest, often faster. |
+| `ada` | Ada Boost Classifier | Trees & ensembles | Small trees boosted one after another. |
+| `gbc` | Gradient Boosting Classifier | Trees & ensembles | Accuracy on tabular data, with some tuning. |
+| `mlp` | MLP Classifier | Neural networks | Larger datasets with complex interactions; scale the columns. |
+| `gpc` | Gaussian Process Classifier | Other | Small datasets where uncertainty matters; slow on large ones. |
+| `dummy` | Dummy Classifier | Other | A reference: predicts without learning. |
 
 ## Regression
 
-{/* TODO */}
+| Id | Name | Family | Tends to work well when |
+|---|---|---|---|
+| `lr` | Linear Regression | Linear models | A fast, readable baseline. |
+| `lasso` | Lasso Regression | Linear models | Many columns, few of them useful. |
+| `ridge` | Ridge Regression | Linear models | Many correlated columns. |
+| `en` | Elastic Net | Linear models | A mix of lasso and ridge behavior. |
+| `lar` | Least Angle Regression | Linear models | Many columns, few rows. |
+| `llar` | Lasso Least Angle Regression | Linear models | Same, with lasso-style shrinkage. |
+| `omp` | Orthogonal Matching Pursuit | Linear models | A sparse model with few active columns. |
+| `br` | Bayesian Ridge | Linear models | Small noisy datasets. |
+| `ard` | Automatic Relevance Determination | Linear models | Sparse solutions with a probabilistic view. |
+| `par` | Passive Aggressive Regressor | Linear models | Streaming-style, very large datasets. |
+| `ransac` | Random Sample Consensus | Linear models | Data with many outliers. |
+| `tr` | TheilSen Regressor | Linear models | Outliers on small to medium datasets. |
+| `huber` | Huber Regressor | Linear models | A few large outliers. |
+| `kr` | Kernel Ridge | Other | Smooth non-linear relationships on smaller datasets. |
+| `svm` | Support Vector Regression | Support vector machines | Smaller datasets; scale the columns. |
+| `knn` | K Neighbors Regressor | Neighbors | Small datasets; scale the columns. |
+| `dt` | Decision Tree Regressor | Trees & ensembles | Readable rules; prone to overfit alone. |
+| `rf` | Random Forest Regressor | Trees & ensembles | A strong default for tabular data. |
+| `et` | Extra Trees Regressor | Trees & ensembles | Like a random forest, often faster. |
+| `ada` | AdaBoost Regressor | Trees & ensembles | Small trees boosted one after another. |
+| `gbr` | Gradient Boosting Regressor | Trees & ensembles | Accuracy on tabular data, with some tuning. |
+| `mlp` | MLP Regressor | Neural networks | Larger datasets; scale the columns. |
+| `dummy` | Dummy Regressor | Other | A reference: predicts the average. |
 
 ## Clustering
 
-{/* TODO */}
+| Id | Name | Tends to work well when |
+|---|---|---|
+| `kmeans` | K-Means Clustering | Round groups of similar size; you know how many. |
+| `hclust` | Agglomerative Clustering | You want a hierarchy of groups. |
+| `birch` | Birch Clustering | Large datasets. |
+| `sc` | Spectral Clustering | Groups with curved shapes on small datasets. |
+| `ap` | Affinity Propagation | You do not know how many groups; small datasets. |
+| `meanshift` | Mean Shift Clustering | Groups are dense regions; the number is found for you. |
+| `dbscan` | Density-Based Spatial Clustering | Odd shapes and noise points. |
+| `optics` | OPTICS Clustering | Like DBSCAN with groups of different density. |
+| `kmodes` | K-Modes Clustering | Categorical columns. Needs an optional library. |
+
+Algorithms that take a number of clusters use 4 by default.
 
 ## Anomaly detection
 
-{/* TODO */}
+| Id | Name | Tends to work well when |
+|---|---|---|
+| `iforest` | Isolation Forest | A fast first choice on many columns. |
+| `lof` | Local Outlier Factor | Anomalies are unusual compared with their neighbors. |
+| `knn` | K-Nearest Neighbors Detector | A simple distance-based score. |
+| `svm` | One-class SVM detector | Smaller datasets with a clear normal region. |
+| `histogram` | Histogram-based Outlier Detection | Very fast; columns treated independently. |
+| `pca` | Principal Component Analysis | Anomalies break the usual correlations. |
+| `mcd` | Minimum Covariance Determinant | Roughly bell-shaped data. |
+| `abod` | Angle-base Outlier Detection | Many columns. |
+| `cof` | Connectivity-Based Local Outlier | Anomalies near chains of points. |
+| `cluster` | Clustering-Based Local Outlier | Data with clear groups. |
+| `sod` | Subspace Outlier Detection | Anomalies visible in a few columns only. |
+| `sos` | Stochastic Outlier Selection | Small datasets. |
 
 ## Time series
 
-{/* TODO */}
+| Id | Name | Tends to work well when |
+|---|---|---|
+| `naive` | Naive Forecaster | A baseline: the last value repeats. |
+| `grand_means` | Grand Means Forecaster | A baseline: the overall average repeats. |
+| `snaive` | Seasonal Naive Forecaster | A baseline for seasonal series. |
+| `polytrend` | Polynomial Trend Forecaster | A clear trend and little else. |
+| `arima` | ARIMA | Series with autocorrelation. |
+| `auto_arima` | Auto ARIMA | ARIMA with automatic order selection; slower. |
+| `exp_smooth` | Exponential Smoothing | Trend and seasonality that change slowly. |
+| `ets` | ETS | The same family with automatic selection. |
+| `theta` | Theta Forecaster | A strong simple method for many business series. |
+| `stlf` | STLF | Seasonal series, using a seasonal decomposition. |
+| `croston` | Croston | Intermittent demand with many zeros. |
+| `bats`, `tbats` | BATS, TBATS | Multiple or complex seasonality. Optional libraries. |
+| `prophet` | Prophet | Holidays and changing trends. Optional library. |
+| `<id>_cds_dt` | "&lt;Model&gt; w/ Cond. Deseasonalize & Detrending" | Use regression models on a series: Linear, Elastic Net, Ridge, Lasso, Lasso Least Angular Regressor, Bayesian Ridge, Huber, Orthogonal Matching Pursuit, K Neighbors, Decision Tree, Random Forest, Extra Trees, Gradient Boosting, AdaBoost, plus Extreme Gradient Boosting, Light Gradient Boosting and CatBoost when installed. |
+
+Seasonal models such as `snaive` and `stlf` appear only when the series has a seasonal period greater than 1.
 
 ## Optional algorithms
 
-{/* TODO */}
+Some algorithms need a library that is not always installed on a server:
+
+- Gradient boosting: `xgboost` (Extreme Gradient Boosting), `lightgbm` (Light Gradient Boosting Machine) and `catboost` (CatBoost), for classification, regression and, wrapped, time series.
+- Deep learning: `torch_mlp` (PyTorch MLP) and `keras_mlp` (Keras MLP), for classification and regression.
+- `kmodes` for clustering, `prophet`, `bats` and `tbats` for time series.
+- All anomaly detectors need the anomaly components, and all forecasters need the time series components.
+
+An algorithm whose library is missing is simply absent from the list. If you need one, ask the person who runs your mlflow server. For a self-hosted server see [Configuration](/docs/self-hosting/configuration/).
 
 ## Model library
 
-{/* TODO */}
+In **Settings** > **General**, the **Model library** section shows the algorithms per task for the workspace, with a **Model ID**, **Name**, **Enabled** toggle and **Custom params**. Workspace administrators can change the toggles and select **Sync from engine** to add algorithms that a server update introduced.
+
+<Warning title="Display only for now">
+The **Enabled** toggles are saved, but training does not consult them yet: a disabled algorithm can still be selected and trained. The screen itself says so.
+</Warning>
+
+## Next steps
+
+<CardGrid>
+<Card title="Hyperparameters and tuning" href="/docs/modeling/hyperparameters/">Automatic and manual parameters, and search methods.</Card>
+<Card title="Preprocessing steps" href="/docs/modeling/preprocessing/">Prepare the columns each algorithm needs.</Card>
+<Card title="Metrics reference" href="/docs/modeling/metrics/">Compare algorithms on the leaderboard.</Card>
+</CardGrid>
