@@ -83,7 +83,10 @@
       "timeout": "Tiempo límite (s)",
       "timeoutAboutAria": "Acerca del tiempo límite del ajuste",
       "timeoutAbout": "Límite de tiempo real para la búsqueda, en segundos (de {{min}} a {{max}}, predeterminado {{default}}). Cuando se agota, no empieza ninguna prueba nueva; la que está en curso termina y se conserva el mejor resultado hasta ese momento. La página de la prueba muestra cuántas pruebas se ejecutaron.",
-      "folds": "Particiones de validación cruzada"
+      "folds": "Particiones de validación cruzada",
+      "gridSize": "La búsqueda en rejilla probará {{count}} combinaciones.",
+      "gridTooBig": "La búsqueda en rejilla probaría {{count}} combinaciones, más que el límite de {{max}}. Si la mantienes, el servidor hará una búsqueda aleatoria de {{trials}} intentos.",
+      "useRandom": "Usar búsqueda aleatoria ({{trials}} intentos)"
     },
     "step": {
       "selected_one": "{{count}} algoritmo seleccionado",

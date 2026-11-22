@@ -18,6 +18,19 @@ export interface AlgorithmTuningProps {
   bayesianAvailable?: boolean;
   /** Server limits and defaults (from the model card); controls stay disabled until known. */
   limits?: TuningLimits;
+  /** Option counts per searchable parameter (model card `tuning_grid.sizes`). */
+  gridSizes?: Record<string, number>;
+}
+
+/** Combinations an exhaustive grid would try: the same product the server checks,
+ *  without the parameters the user fixed by hand. */
+export function gridCombinations(sizes: Record<string, number>, fixed: string[]): number {
+  const skip = new Set(fixed);
+  let total = 1;
+  for (const [name, n] of Object.entries(sizes)) {
+    if (!skip.has(name)) total *= Math.max(n, 1);
+  }
+  return total;
 }
 
 function clampInt(text: string, low: number, high: number, fallback: number): number {
@@ -72,6 +85,7 @@ export function AlgorithmTuning({
   disabledReason,
   bayesianAvailable = false,
   limits,
+  gridSizes,
 }: AlgorithmTuningProps) {
   const { t } = useTranslation('experiments');
   const itersId = useId();
@@ -84,6 +98,10 @@ export function AlgorithmTuning({
   const inert = disabled || !limits;
   const method: TuningMethod = disabled ? 'none' : (tuning?.method ?? 'none');
   const bayesianDisabled = inert || !bayesianAvailable;
+  const fixedNames = entry.mode === 'manual' ? Object.keys(entry.params) : [];
+  const combos = gridSizes ? gridCombinations(gridSizes, fixedNames) : null;
+  const gridTooBig =
+    !inert && method === 'grid' && limits && combos !== null && combos > limits.max_grid_combinations;
 
   const update = (next: TuningConfig) => {
     if (next.method === 'none') {
@@ -202,6 +220,36 @@ export function AlgorithmTuning({
             onCommit={(n) => update({ ...tuning, method, folds: n })}
           />
         </label>
+      )}
+      {limits && method === 'grid' && combos !== null && (
+        <span
+          className={`basis-full text-xs ${gridTooBig ? 'text-amber-700 dark:text-amber-400' : 'text-ink-500 dark:text-ink-400'}`}
+          role={gridTooBig ? 'alert' : undefined}
+          data-testid="grid-size"
+        >
+          {gridTooBig
+            ? t('algorithms.tuning.gridTooBig', {
+                count: formatInteger(combos),
+                max: formatInteger(limits.max_grid_combinations),
+                trials: formatInteger(limits.grid_fallback_iter),
+              })
+            : t('algorithms.tuning.gridSize', { count: formatInteger(combos) })}
+          {gridTooBig && (
+            <button
+              type="button"
+              className="ml-2 font-medium text-accent-600 underline underline-offset-2 dark:text-accent-400"
+              onClick={() =>
+                update({
+                  method: 'random',
+                  folds: tuning?.folds ?? limits.folds.default,
+                  n_iter: limits.grid_fallback_iter,
+                })
+              }
+            >
+              {t('algorithms.tuning.useRandom', { trials: formatInteger(limits.grid_fallback_iter) })}
+            </button>
+          )}
+        </span>
       )}
       {disabled && <span className="text-ink-500 dark:text-ink-400">{disabledReason}</span>}
       {/* Disabled options never expose their `title` to keyboard or touch users, so

@@ -692,7 +692,9 @@
     "hoverBestIteration": "mejor hasta la iteración %{x}<br>%{y:.4f}",
     "noHistory": "No se registró historial de optimización para esta prueba.",
     "bestParams": "Mejores hiperparámetros",
-    "noBestParams": "Los mejores parámetros no están disponibles para esta prueba."
+    "noBestParams": "Los mejores parámetros no están disponibles para esta prueba.",
+    "gridFallback": "La rejilla era demasiado grande ({{combinations}} combinaciones, límite {{limit}}), así que se ejecutó una búsqueda aleatoria de {{n_iter}} intentos.",
+    "gridFallbackNoGrid": "Este algoritmo no tiene una rejilla discreta, así que se ejecutó una búsqueda aleatoria de {{n_iter}} intentos."
   },
   "projectRuns": {
     "title": "Ejecuciones",

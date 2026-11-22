@@ -248,8 +248,9 @@ describe('errorMessage', () => {
   };
 
   it('returns string detail as-is', () => {
+    // No code: the generic sentence for the status, with the server text kept.
     expect(errorMessage(ax({ detail: 'Email already registered' }))).toBe(
-      'Email already registered',
+      'Some of the information you entered is not valid. (Email already registered)',
     );
   });
 
@@ -268,18 +269,18 @@ describe('errorMessage', () => {
     );
     expect(typeof msg).toBe('string');
     expect(msg).toBe(
-      'email: value is not a valid email address; password: too long',
+      'Some of the information you entered is not valid. (email: value is not a valid email address; password: too long)',
     );
   });
 
   it('uses message/detail of an object detail', () => {
-    expect(errorMessage(ax({ detail: { message: 'nope' } }))).toBe('nope');
-    expect(errorMessage(ax({ detail: { detail: 'inner' } }))).toBe('inner');
+    expect(errorMessage(ax({ detail: { message: 'nope' } }))).toContain('(nope)');
+    expect(errorMessage(ax({ detail: { detail: 'inner' } }))).toContain('(inner)');
   });
 
   it('falls back to the axios message and plain errors', () => {
-    expect(errorMessage(ax({ detail: [] }))).toBe('Request failed');
-    expect(errorMessage(ax(undefined))).toBe('Request failed');
+    expect(errorMessage(ax({ detail: [] }))).toContain('(Request failed)');
+    expect(errorMessage(ax(undefined))).toContain('(Request failed)');
     expect(errorMessage(new Error('Network Error'))).toBe('Network Error');
     expect(errorMessage('boom')).toBe('boom');
   });

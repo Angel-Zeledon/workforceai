@@ -677,6 +677,8 @@ export interface ModelCard {
   tuning_methods?: Exclude<TuningMethod, 'none'>[];
   /** Limits and defaults of the tuning controls; only sent by `GET /describe/models/{id}`. */
   tuning_limits?: TuningLimits;
+  /** Discrete option count per searchable parameter (grid size = their product); only sent by `GET /describe/models/{id}`. */
+  tuning_grid?: { sizes: Record<string, number> };
 }
 
 /** An integer tuning setting: its default and inclusive range. */
@@ -690,6 +692,8 @@ export interface TuningLimit {
 export interface TuningLimits {
   /** Grid search is refused above this many combinations. */
   max_grid_combinations: number;
+  /** Random-search iterations an oversize grid falls back to. */
+  grid_fallback_iter: number;
   /** Random-search iterations. */
   n_iter: TuningLimit;
   folds: TuningLimit;
@@ -1390,6 +1394,10 @@ export interface TuningConfig {
   folds?: number;
   n_trials?: number;
   timeout?: number;
+  /** Refuse an oversize grid instead of letting the server switch to random search. */
+  strict_grid?: boolean;
+  /** Written by the server when it replaced an oversize grid with random search. */
+  fallback?: { from: 'grid'; reason: string; combinations: number | null; limit: number; n_iter: number };
 }
 
 export interface ModelSelectionEntry {

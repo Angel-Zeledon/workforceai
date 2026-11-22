@@ -53,9 +53,18 @@ whose email is not verified yet are refused with `403` and
 ## Errors
 
 Errors are JSON with a `detail` field: a message string; for request
-validation errors (`422`) a list of `{loc, msg, type}` objects; and for errors
-a client must branch on, an object `{code, message}` (today only
-`email_unverified`).
+validation errors (`422`) a list of `{loc, msg, type}` objects. Errors raised
+by the API itself also carry two sibling fields, so a client can branch on or
+translate them without parsing English:
+
+```json
+{"detail": "run not found", "code": "run_not_found", "params": {}}
+```
+
+`code` is a stable snake_case identifier; `params` holds the values the message
+interpolates (for example `{"combinations": 10002, "limit": 500}` for
+`tuning_grid_too_large`). `email_unverified` and `plan_limit` keep their older
+structured `detail` object as well.
 
 | Status | Meaning |
 |---|---|
