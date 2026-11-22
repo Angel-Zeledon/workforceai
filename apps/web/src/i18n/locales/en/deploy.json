@@ -18,7 +18,7 @@
     "subtitle": "Live prediction endpoints. Open one to test it, run a batch file or watch drift.",
     "emptyTitle": "No deployments yet",
     "emptyBody": "Deploy a registered model version to get a live prediction endpoint.",
-    "emptyNextStep": "Monitor its health",
+    "emptyNextStep": "Open a project and deploy its best model from a run",
     "emptyAction": "Open model registry",
     "listAria": "Deployments",
     "rowPredictions_one": "{{formatted}} prediction",
