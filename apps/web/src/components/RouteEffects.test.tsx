@@ -30,8 +30,8 @@ describe('config', () => {
   it('defaults the brand and the marketing site', () => {
     expect(APP_NAME).toBe('mlflow');
     expect(SITE_URL).toBe('https://mlflow.es');
-    expect(documentTitle('Runs')).toBe('Runs · mlflow');
-    expect(documentTitle()).toBe('mlflow');
+    expect(documentTitle('Runs')).toBe('Runs · Mlflow');
+    expect(documentTitle()).toBe('Mlflow');
   });
 });
 

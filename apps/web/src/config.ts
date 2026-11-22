@@ -29,9 +29,13 @@ export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow
 /** Separator between the page name and the brand in `document.title`. */
 export const TITLE_SEPARATOR = ' · ';
 
-/** `document.title` for a page: "Runs · mlflow", or the brand alone. */
+/** Brand as shown in browser tab titles: always starts with a capital letter ("Mlflow"). */
+export const TITLE_BRAND = APP_NAME.charAt(0).toUpperCase() + APP_NAME.slice(1);
+
+/** `document.title` for a page: "Runs · Mlflow", or the brand alone. */
 export function documentTitle(page?: string | null): string {
-  return page ? `${page}${TITLE_SEPARATOR}${APP_NAME}` : APP_NAME;
+  const name = page ? page.charAt(0).toUpperCase() + page.slice(1) : '';
+  return name ? `${name}${TITLE_SEPARATOR}${TITLE_BRAND}` : TITLE_BRAND;
 }
 
 /** The site's host ("mlflow.es"), for "Back to mlflow.es" links. */
