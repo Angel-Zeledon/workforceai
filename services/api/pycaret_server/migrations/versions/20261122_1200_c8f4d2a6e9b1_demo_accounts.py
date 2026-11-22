@@ -1,8 +1,8 @@
 """Temporary demo accounts: users.is_demo / demo_expires_at / demo_runs_used + demo_grants.
 
 Revision ID: c8f4d2a6e9b1
-Revises: b7d2e9c4a1f8
-Create Date: 2026-11-22 10:00:00.000000+00:00
+Revises: c9a4e1f7b305
+Create Date: 2026-11-22 12:00:00.000000+00:00
 
 Existing users get ``is_demo = false`` and ``demo_runs_used = 0`` through the
 server defaults. ``demo_grants`` holds one HMAC of a client IP per demo
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 
 revision = "c8f4d2a6e9b1"
-down_revision = "b7d2e9c4a1f8"
+down_revision = "c9a4e1f7b305"
 branch_labels = None
 depends_on = None
 

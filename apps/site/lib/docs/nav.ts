@@ -1,0 +1,152 @@
+/**
+ * Docs navigation: sections and page order. Generated from the sitemap in
+ * docs/superpowers/specs/2026-11-21-docs-learning-design.md;
+ * edit by hand from now on. Page titles come from each page's frontmatter
+ * (per locale); section titles are translated here.
+ */
+export interface DocsNavSection {
+  id: string;
+  title: { en: string; es: string };
+  /** Page slugs relative to /docs ('' is the docs home). */
+  items: string[];
+}
+
+export const DOCS_NAV: DocsNavSection[] = [
+  {
+    id: 'getting-started',
+    title: { en: 'Getting started', es: 'Primeros pasos' },
+    items: [
+      '',
+      'getting-started/what-is-mlflow',
+      'getting-started/sign-in',
+      'getting-started/tour',
+      'getting-started/quickstart',
+    ],
+  },
+  {
+    id: 'concepts',
+    title: { en: 'Concepts', es: 'Conceptos' },
+    items: [
+      'concepts/workspaces-and-projects',
+      'concepts/data',
+      'concepts/pipelines',
+      'concepts/runs-and-model-candidates',
+      'concepts/models-and-registry',
+      'concepts/deployments-and-monitoring',
+      'concepts/roles-and-permissions',
+    ],
+  },
+  {
+    id: 'guides',
+    title: { en: 'Guides', es: 'Guías' },
+    items: [
+      'guides/data/add-data',
+      'guides/data/connections',
+      'guides/data/explore',
+      'guides/pipelines/pipeline-studio',
+      'guides/pipelines/templates-and-wizard',
+      'guides/runs/read-a-run',
+      'guides/runs/improve-a-model',
+      'guides/models/registry',
+      'guides/deployments/deploy-and-test',
+      'guides/deployments/batch-predictions',
+      'guides/notebooks-and-analyses',
+      'guides/ai-advisor',
+      'guides/settings/workspace-settings',
+      'guides/settings/integrations-and-automation',
+      'guides/account',
+    ],
+  },
+  {
+    id: 'tasks',
+    title: { en: 'Machine learning tasks', es: 'Tareas de machine learning' },
+    items: [
+      'tasks/classification',
+      'tasks/regression',
+      'tasks/clustering',
+      'tasks/anomaly-detection',
+      'tasks/time-series',
+    ],
+  },
+  {
+    id: 'modeling',
+    title: { en: 'Modeling reference', es: 'Referencia de modelado' },
+    items: [
+      'modeling/preprocessing',
+      'modeling/algorithms',
+      'modeling/hyperparameters',
+      'modeling/cross-validation',
+      'modeling/metrics',
+    ],
+  },
+  {
+    id: 'deploy',
+    title: { en: 'Deploy anywhere', es: 'Despliega donde quieras' },
+    items: [
+      'deploy/overview',
+      'deploy/docker',
+      'deploy/aws',
+      'deploy/azure',
+      'deploy/gcp',
+      'deploy/kubernetes',
+      'deploy/download-model',
+    ],
+  },
+  {
+    id: 'monitoring',
+    title: { en: 'Monitoring', es: 'Monitorización' },
+    items: [
+      'monitoring/drift-and-alerts',
+      'monitoring/retraining',
+      'monitoring/external-models',
+    ],
+  },
+  {
+    id: 'api',
+    title: { en: 'REST API', es: 'API REST' },
+    items: [
+      'api/overview',
+      'api/authentication',
+      'api/api-keys',
+      'api/errors-and-rate-limits',
+      'api/pagination-and-idempotency',
+      'api/webhooks',
+    ],
+  },
+  {
+    id: 'sdks',
+    title: { en: 'SDK and MCP', es: 'SDK y MCP' },
+    items: [
+      'sdk/python',
+      'mcp/server',
+    ],
+  },
+  {
+    id: 'self-hosting',
+    title: { en: 'Self-hosting', es: 'Autoalojamiento' },
+    items: [
+      'self-hosting/install',
+      'self-hosting/configuration',
+      'self-hosting/domains-and-tls',
+      'self-hosting/backups-and-upgrades',
+      'self-hosting/kubernetes',
+      'self-hosting/platform-admin',
+    ],
+  },
+  {
+    id: 'security',
+    title: { en: 'Security', es: 'Seguridad' },
+    items: [
+      'security/overview',
+    ],
+  },
+  {
+    id: 'resources',
+    title: { en: 'Resources', es: 'Recursos' },
+    items: [
+      'resources/faq',
+      'resources/glossary',
+      'resources/changelog',
+    ],
+  },
+];

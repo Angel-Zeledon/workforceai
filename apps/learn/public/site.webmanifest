@@ -1,0 +1,11 @@
+{
+  "name": "mlflow learning",
+  "short_name": "mlflow",
+  "icons": [
+    { "src": "/brand/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "theme_color": "#0f1e45",
+  "background_color": "#0f1e45",
+  "display": "browser"
+}

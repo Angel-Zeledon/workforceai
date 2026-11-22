@@ -1,0 +1,116 @@
+---
+title: "Platform administration"
+description: "Manage users, read the audit log, watch queues and workers."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Platform administration is for the people who run an mlflow installation. It covers everything that spans all workspaces: the list of users, the audit log of the whole installation, the training queues and the state of the workers. It is separate from [workspace settings](/docs/guides/settings/workspace-settings/), where a workspace administrator manages the members of one workspace.
+
+## Platform admin
+
+Only a **superuser** can open this area. A superuser is a user with platform-wide rights; the first account created on a new installation is one. Other users do not see the entry, and if they open the address they get the message "Superuser access required."
+
+To open it, select the user menu at the bottom of the sidebar, then **Platform admin**. The page has three tabs:
+
+| Tab | What it is for |
+|---|---|
+| **Users** | Every user of the installation, and the **Backup & restore** card |
+| **Audit log** | Every change made through the API, for the whole installation |
+| **Queues & workers** | The training queues, the workers and what the server can use (Redis, GPU) |
+
+The same data is available through the API under `/api/v1/admin/...`. These endpoints need an API key with the `admin` scope, which only a superuser can create. A superuser's key without that scope is treated like an ordinary member's key. See [API keys and scopes](/docs/api/api-keys/).
+
+## Users
+
+The **Users** tab lists every user, newest first, with these columns:
+
+| Column | Meaning |
+|---|---|
+| **User** | Name and email address. Your own row is marked **(you)**. |
+| **Workspaces** | The number of workspaces the user belongs to |
+| **Joined** | The date the account was created |
+| **Active** | Clear this box to block the user: they can no longer sign in or use their API keys |
+| **Superuser** | Select this box to give the user platform administration rights |
+
+Two safeguards protect you from locking everybody out. You cannot deactivate your own account, and you cannot remove the superuser right from the last active superuser. In both cases the server answers `409`.
+
+Deactivating a user does not delete their data; their runs, models and audit entries stay. To remove a user from one workspace only, use **Members** in that workspace's settings. The list shows up to 200 users.
+
+The **Backup & restore** card on this tab downloads and restores a full backup. See [Backups and upgrades](/docs/self-hosting/backups-and-upgrades/).
+
+<Warning title="Grant superuser rights sparingly">
+A superuser can read the audit log of everything, change any user and restore a backup that replaces all data. Give the right to as few people as possible, and use ordinary accounts for daily work.
+</Warning>
+
+## Audit log
+
+The **Audit log** tab records every request that changes something: all `POST`, `PATCH`, `PUT` and `DELETE` calls to the API. Reads are not recorded. Each row shows:
+
+| Column | Meaning |
+|---|---|
+| **When** | The time of the request |
+| **Action** | A short name built from the path and method, for example `runs.create` or `deployments.delete` |
+| **Method** and **Path** | The request that was made |
+| **Status** | The HTTP status of the answer |
+| **User** | Who made the request. Requests made with an API key are attributed to the key's owner. |
+
+Select a row to open its **Payload (scrubbed)**: the request body with sensitive values removed. Fields that look like credentials (passwords, tokens, secrets, headers and similar) are replaced, and passwords inside URLs are masked. For requests that carry secrets, only the field names are kept.
+
+To find an entry, fill in the filters **action** (for example `workspaces.create`) and **target_type** (for example `workspace`), and choose how many rows to load with **limit**. The API supports more filters: `user_id`, `workspace_id`, `target_id`, `since` and `until`, and paging with `limit` and `offset` (up to 500 rows per request). See [Pagination and idempotency](/docs/api/pagination-and-idempotency/).
+
+Workspace administrators can read the audit log of their own workspace through the API at `GET /workspaces/{workspace_id}/audit-logs`.
+
+The audit log is best-effort: if writing an entry fails, the request itself still succeeds and the problem is written to the server log. It is not a replacement for logging at your proxy if you need a complete record for compliance.
+
+## Queues and workers
+
+Training and other long jobs wait in queues until a worker takes them. The **Queues & workers** tab refreshes every 5 seconds.
+
+**System capabilities** shows what the API process sees:
+
+- **Runs backend** and **Redis** (**healthy** or **unreachable**). In a production installation, jobs go through Redis; if it is unreachable, runs cannot be queued.
+- **GPU**: the number of devices found, or **none detected**.
+- **Worker queues (env)**: the queues the workers are configured to read. A `gpu` queue is shown in a warning colour when no GPU is available; jobs for that queue are released again.
+
+**Queues** has a row for each queue that has seen traffic (**default** is the usual one) with the columns **Queued**, **Running**, **Failed**, **Succeeded** and **Throughput / hr**, which counts jobs that succeeded in the last hour. If **Queued** keeps growing while **Running** stays at zero, no worker is reading that queue. A list that says "No queues have seen traffic yet" simply means nobody has started a run.
+
+**Active workers** lists the workers that are processing a job right now: the **Worker** id, the jobs **In flight** and the **Last lock** time. A worker that is idle does not appear, so an empty list does not mean the workers are down; it means none is busy. If you expect workers and runs stay queued, check the worker processes themselves (`mlflowctl logs worker` in a Docker installation).
+
+## Health and metrics
+
+Besides the app, you have these tools to watch an installation:
+
+| Tool | What it tells you |
+|---|---|
+| `GET /healthz` | Liveness. Answers `200` when the API process is up. It does not check anything else. |
+| `GET /readyz` | Readiness. Answers `200` when the database is reachable, and `503` with `{"ok": false}` when it is not. Use this for load balancers. |
+| `mlflowctl status` | The version, the state of every container and whether the application is ready (Docker installations) |
+| `pycaret-server doctor` | Checks the database, Redis and the artifact storage and exits with an error if one fails. Useful in scripts and Kubernetes init steps. |
+| `mlflowctl logs <service>` | The logs of the `api`, `worker`, `web`, `caddy`, `postgres`, `redis` or `migrate` service |
+| `GET /api/v1/admin/queues`, `/workers`, `/system` | The data behind the **Queues & workers** tab, for your own monitoring (needs the `admin` scope) |
+| `GET /api/v1/deployments/{id}/metrics` | Latency and volume of one deployment over time |
+
+The API and the workers write structured logs to standard error at the level INFO. Send them to your log system through your container runtime. To see more detail for a short time, enable debug logging in the settings (see [Configuration](/docs/self-hosting/configuration/)) and switch it off afterwards.
+
+### Scaling
+
+| What | When to add capacity |
+|---|---|
+| API replicas | The 95th percentile latency stays above about 200 ms |
+| Workers | Jobs accumulate in **Queued** |
+| Separate `gpu` workers | Tuning jobs take too long on CPU |
+| PostgreSQL | CPU stays above about 70 percent. Add CPU and memory first. |
+| Artifact storage | The volume is more than 80 percent full. Object storage grows by itself. |
+
+Workers can be dedicated to a class of work: the `default` queue for ordinary runs, `cpu-heavy` for long tuning jobs, `gpu` for nodes with a GPU, and `inference` for light, latency-sensitive prediction jobs.
+
+## Related
+
+<CardGrid>
+<Card title="Backups and upgrades" href="/docs/self-hosting/backups-and-upgrades/">Back up, restore and upgrade.</Card>
+<Card title="Configuration" href="/docs/self-hosting/configuration/">Settings of the platform.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">Superusers, workspace roles and project roles.</Card>
+<Card title="Security" href="/docs/security/overview/">How mlflow protects your data.</Card>
+</CardGrid>

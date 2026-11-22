@@ -1,0 +1,132 @@
+---
+title: "Regularization"
+description: "Penalise complexity with L1, L2 and elastic net to trade a little bias for less variance."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explain L1 and L2 penalties"
+  - "Predict the effect of the penalty strength"
+  - "Use L1 for sparse feature selection"
+prerequisites:
+  - "supervised/overfitting-bias-variance"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+tryIt:
+  section: pipelines
+  label: "Compare ridge and lasso"
+  steps:
+    - "Open Pipelines and pick a regression pipeline with a Standard Scaler step before the model."
+    - "In the Model selection block add Ridge Regression and Lasso Regression."
+    - "Train, then open the run and compare the two candidates on the leaderboard."
+    - "Open each model card and compare the Estimator hyperparameters (alpha). Train again with a larger alpha in Manual mode and watch the score."
+quiz:
+  - q: "What does increasing the penalty strength (alpha) do to a ridge model?"
+    options:
+      - "It shrinks the coefficients towards zero, which lowers variance and raises bias"
+      - "It makes the coefficients larger"
+      - "It removes rows from the data"
+      - "It has no effect on the coefficients"
+    answer: 0
+    explain: "A larger alpha puts more weight on keeping the coefficients small. The model becomes simpler and less sensitive to the training sample (less variance) but fits the training data less closely (more bias)."
+  - q: "Which penalty can set some coefficients exactly to zero, and so act as feature selection?"
+    options:
+      - "L2 (ridge)"
+      - "L1 (lasso)"
+      - "Neither"
+      - "Only elastic net with l1_ratio = 0"
+    answer: 1
+    explain: "The L1 penalty has corners on the axes, where a coefficient is exactly zero. L2 shrinks all coefficients smoothly but rarely makes any exactly zero. Elastic net mixes the two, and with l1_ratio = 0 it is pure L2."
+  - q: "In logistic regression, the parameter C is the inverse of the regularization strength. What happens when you lower C from 1 to 0.01?"
+    options:
+      - "The regularization becomes weaker"
+      - "The regularization becomes stronger"
+      - "The model becomes a different algorithm"
+      - "Nothing, C only changes the speed"
+    answer: 1
+    explain: "A small C means a strong penalty. Lower values of C shrink the coefficients more, like a larger alpha in ridge."
+---
+
+## Intuition
+
+A model that fits its training data perfectly is often a model with wild coefficients. To pass through every point it swings its weights to large positive and negative values that cancel each other out, and a small change in the data changes them a lot. This is the high-variance behaviour described in [overfitting and bias-variance](/supervised/overfitting-bias-variance/).
+
+**Regularization** adds a price tag to large weights. The model must now balance two aims: fit the data and keep the weights small. It will accept a slightly worse fit if it saves a lot of weight. The result is a simpler, steadier model.
+
+Think of a household budget. Without a limit you could spend on anything. With a spending limit you must choose, and you give up the least useful purchases first. The **penalty strength** is how tight the limit is.
+
+There are two classic penalties:
+
+- **L2 (ridge)** penalises the sum of squared weights. It shrinks all the weights smoothly, in proportion to their size. Correlated features share the weight.
+- **L1 (lasso)** penalises the sum of absolute weights. It can push weak weights all the way to zero, so the model uses only some of the features.
+
+**Elastic net** mixes the two.
+
+## Picture it
+
+<Figure caption="The best weights without a penalty are the black dot. The penalty confines the weights to a shaded region around zero: a diamond for L1, a circle for L2. The chosen weights are where the smallest loss circle touches the region. The diamond has corners on the axes, so the touch point is often a corner, where one weight is zero.">
+<RegularizationGeometry />
+</Figure>
+
+The dashed circles are lines of equal loss, growing outwards from the unpenalised best fit. The penalty makes the model stay inside the shaded area. For the circle, the closest point is a smooth spot where both weights are non-zero but smaller. For the diamond, the closest point is the corner on the horizontal axis, so the second weight is exactly zero. The picture is for illustration.
+
+## The math
+
+For a linear model with weights <M tex="w_1, \dots, w_p" /> and a training loss <M tex="\text{Loss}(w)" /> (for example squared error), the regularized objective is
+
+<MathBlock tex="\min_w \ \text{Loss}(w) + \lambda \cdot \text{Penalty}(w)" />
+
+<MathBlock tex="\text{Ridge (L2): } \ \text{Penalty} = \sum_j w_j^2 \qquad\qquad \text{Lasso (L1): } \ \text{Penalty} = \sum_j |w_j|" />
+
+The strength <M tex="\lambda" /> (called alpha in many libraries) is a hyperparameter you choose. With <M tex="\lambda = 0" /> there is no penalty. As <M tex="\lambda" /> grows, the weights shrink towards zero and the model moves from low bias and high variance towards high bias and low variance. The best value lies in between and is found with [cross-validation](/evaluation/cross-validation/).
+
+The penalty depends on the size of the weights, which depends on the scale of the features. A feature measured in small units needs a big weight and is penalised more. So **standardise the features before a penalised model**.
+
+In logistic regression, libraries often use the inverse scale: the parameter <M tex="C" /> multiplies the loss instead, so a small <M tex="C" /> means strong regularization, roughly <M tex="C \approx 1/\lambda" />.
+
+**Elastic net** uses <M tex="\lambda \big[ \rho \sum_j |w_j| + (1 - \rho) \sum_j w_j^2 \big]" /> (up to constants), where <M tex="\rho" /> is called l1_ratio: 1 is pure L1 and 0 is pure L2.
+
+## Worked example
+
+Take the simplest case, where the features are standardised and independent of each other. Without a penalty, the best weights are 2.0 and 0.3: the first feature matters, the second is weak. In this special case the penalised solutions have a closed form (using the objective: half the mean squared error, plus alpha times the sum of absolute weights for lasso, or alpha over two times the sum of squared weights for ridge):
+
+- **Ridge** divides each weight by <M tex="1 + \alpha" />.
+- **Lasso** subtracts <M tex="\alpha" /> from the absolute value of each weight, and stops at zero.
+
+| alpha | Ridge: w1, w2 | Lasso: w1, w2 |
+|---|---|---|
+| 0 | 2.00, 0.30 | 2.00, 0.30 |
+| 0.2 | 1.67, 0.25 | 1.80, 0.10 |
+| 0.5 | 1.33, 0.20 | 1.50, 0.00 |
+| 2 | 0.67, 0.10 | 0.00, 0.00 |
+
+Read it row by row:
+
+- Ridge never reaches zero. It shrinks both weights by the same factor, so their ratio stays the same (6.7 to 1).
+- Lasso removes the weak weight first. At alpha 0.5 the second feature is gone, and the model keeps only the first with weight 1.5.
+- At alpha 2 even the strong feature is switched off. Too strong a penalty underfits.
+
+Real data has correlated features, so the results are less tidy. If two features carry the same signal, lasso tends to keep one and drop the other, and which one it keeps can change with small changes in the data. Ridge splits the weight between them.
+
+The conventions for alpha differ between algorithms (the lasso and ridge loss may be scaled differently), so the same alpha does not give the same strength in the two. Compare models by their validation scores, not by their alphas.
+
+## How mlflow does it
+
+The model catalog includes the penalised linear models directly:
+
+- **Ridge Regression** (regression) and **Ridge Classifier** (classification), with the hyperparameter **alpha**.
+- **Lasso Regression** (regression), with **alpha**.
+- **Elastic Net** (regression), with **alpha** and **l1_ratio**.
+- **Logistic Regression** (classification), with **C**, plus **penalty** and **l1_ratio** for the type of penalty.
+
+Add several of them in the Model selection block and let the leaderboard show which strength of penalty works for your data. In Manual mode you can set the values yourself. Other algorithms are regularized in their own ways, with depth limits, minimum leaf sizes or learning rates, as covered in the [algorithms](/docs/modeling/algorithms/) and [hyperparameters](/docs/modeling/hyperparameters/) references.
+
+## Common mistakes
+
+- **Forgetting to scale the features.** The penalty falls unevenly on the features, and the result depends on units. Add a scaler before a penalised model.
+- **Using regularization to fix underfitting.** A penalty adds bias. If the model already underfits, make it more flexible or improve the features.
+- **Choosing alpha on the training score.** The training score always prefers alpha near 0. Choose it with cross-validation.
+- **Reading lasso's zeros as proof that a feature is useless.** With correlated features lasso keeps one of them, and the choice can seem arbitrary. A feature set to zero may carry the same signal as one that was kept.
+- **Mixing up alpha and C.** In ridge and lasso a bigger alpha means stronger regularization. In logistic regression a bigger C means weaker regularization.

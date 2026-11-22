@@ -1,0 +1,131 @@
+---
+sourceHash: "ed383c483c48"
+title: "Valores SHAP"
+description: "Explica predicciones individuales repartiendo el resultado entre las variables de forma justa."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 14
+objectives:
+  - "Explicar intuitivamente los valores de Shapley"
+  - "Leer un resumen SHAP y la explicación de una sola fila"
+  - "Conocer el costo y los límites de SHAP"
+prerequisites:
+  - "interpretability/feature-importance"
+docs:
+  - "deploy/download-model"
+tryIt:
+  section: runs
+  label: "Descarga un modelo para explicarlo"
+  steps:
+    - "Abre Ejecuciones, elige una ejecución y abre un modelo candidato."
+    - "Usa Descargar, o las opciones de exportación, para obtener el paquete del modelo."
+    - "En un notebook, carga el pipeline ajustado desde el paquete y ejecuta el fragmento SHAP de esta lección sobre algunas filas."
+quiz:
+  - q: "Un modelo predice 275 para una casa. El promedio de las predicciones es 250. Los valores SHAP son +40 (tamaño), +15 (edad) y -30 (distancia). ¿Qué es verdadero?"
+    options:
+      - "Los valores no suman la predicción"
+      - "Juntos explican la diferencia entre 250 y 275: 40 + 15 - 30 = 25"
+      - "La distancia abarató la casa en 30 frente a todas las demás casas"
+      - "El tamaño es la variable más importante para todas las casas"
+    answer: 1
+    explain: "Los valores SHAP son aditivos: el valor base más la suma de los valores de todas las variables es igual a la predicción. Explican esta fila; no dicen nada sobre otras filas."
+  - q: "¿Qué te da el valor SHAP absoluto medio de una variable, calculado sobre muchas filas?"
+    options:
+      - "Una importancia global: cuánto mueve las predicciones, en promedio"
+      - "La probabilidad de que la variable sea causal"
+      - "La correlación con el objetivo"
+      - "El número de divisiones que la usan"
+    answer: 0
+    explain: "Promediar el tamaño de las contribuciones por fila da un ranking global. Mide el efecto sobre la salida del modelo, no la causalidad."
+  - q: "¿Cuál es un límite real de SHAP?"
+    options:
+      - "Solo funciona con modelos lineales"
+      - "No puede explicar una sola predicción"
+      - "El cálculo exacto crece muy rápido con el número de variables, y con variables correlacionadas la explicación puede apoyarse en combinaciones poco realistas"
+      - "Cambia las predicciones del modelo"
+    answer: 2
+    explain: "Los valores de Shapley exactos necesitan todos los subconjuntos de variables, así que las herramientas prácticas usan atajos específicos del modelo (para árboles) o aproximaciones. Muchos métodos además completan las variables 'faltantes' con valores que quizá no aparecen juntos en datos reales."
+---
+
+## Intuición
+
+Tres colegas construyen un producto juntos y obtienen 100 de ganancia. ¿Cuánto le corresponde a cada uno? Repartir según las horas o según el cargo es arbitrario. Una idea más justa es preguntar: ¿cuánto crece la ganancia cuando esta persona se une a un equipo, promediado sobre todos los órdenes en que el equipo podría haberse formado? Ese promedio es el **valor de Shapley** de cada persona, y viene de la teoría de juegos.
+
+SHAP aplica la misma idea a una predicción. El "equipo" es el conjunto de variables, y la "ganancia" es la predicción menos una referencia. Empiezas en el **valor base**, la predicción promedio sobre tus datos. Luego preguntas cuánto empuja cada variable de esta fila en particular la predicción hacia arriba o hacia abajo. Los empujes suman exactamente la predicción.
+
+Eso da algo que la importancia por permutación no puede dar: una explicación de **una** predicción. "Esta casa se predijo en 275 porque su tamaño sumó 40, su antigüedad sumó 15 y su distancia al centro restó 30." Promediar el tamaño de esos empujes a través de muchas filas da después una visión global.
+
+## Visualízalo
+
+Una **cascada** explica una fila. Empieza en la predicción promedio, cada barra suma o resta la contribución de una variable, y la última barra es la predicción para esta fila.
+
+<Figure caption="Explicación SHAP de una predicción (valores ilustrativos): 250 + 40 + 15 - 30 = 275.">
+<ShapWaterfall base={250} baseLabel="Predicción promedio" finalLabel="Esta predicción" steps={[{ label: "Tamaño: 120 m²", value: 40 }, { label: "Edad: 5 años", value: 15 }, { label: "Distancia: 12 km", value: -30 }]} />
+</Figure>
+
+Un **gráfico resumen** apila muchas filas: un punto por fila y variable, ubicado según su valor SHAP y coloreado según el valor de la variable. Muestra tanto la importancia (qué tan dispersos están los puntos) como la dirección (los valores altos empujan hacia arriba o hacia abajo).
+
+## La matemática
+
+Para un modelo <M tex="f" />, una fila <M tex="x" /> y un conjunto de variables <M tex="F" /> con <M tex="\lvert F \rvert = M" />, sea <M tex="v(S)" /> la salida esperada del modelo cuando solo se conocen las variables del subconjunto <M tex="S" />. El valor de Shapley de la variable <M tex="i" /> es
+
+<MathBlock tex="\phi_i = \sum_{S \subseteq F \setminus \{i\}} \frac{\lvert S\rvert!\,(M-\lvert S\rvert-1)!}{M!}\,\big[v(S \cup \{i\}) - v(S)\big]" />
+
+La fracción es la proporción de órdenes en que exactamente las variables de <M tex="S" /> aparecen antes que <M tex="i" />. El corchete es la ganancia de agregar <M tex="i" />.
+
+Dos propiedades hacen confiable el resultado:
+
+- **Aditividad (precisión local).** Con <M tex="\phi_0 = v(\varnothing)" /> como valor base, <M tex="f(x) = \phi_0 + \sum_{i=1}^{M}\phi_i" />.
+- **Equidad.** Las variables que aportan lo mismo reciben el mismo valor, y una variable que nunca cambia la salida recibe cero.
+
+La suma recorre <M tex="2^{M-1}" /> subconjuntos, demasiados para decenas de variables. Por eso las herramientas usan atajos: un algoritmo exacto y rápido para modelos de árboles (TreeSHAP) y aproximaciones basadas en muestreo para los demás.
+
+## Ejemplo resuelto
+
+Dos variables: tamaño y distancia. Supón que la salida esperada con distintas variables conocidas es (ilustrativo):
+
+- no se conoce nada: 250 (el valor base)
+- solo se conoce el tamaño: 280
+- solo se conoce la distancia: 230
+- se conocen ambas: 260 (la predicción para esta casa)
+
+Con <M tex="M = 2" /> hay dos órdenes, cada uno con peso 1/2.
+
+1. **Tamaño.** Si entra primero: 280 - 250 = +30. Si entra después de la distancia: 260 - 230 = +30. El promedio es <M tex="\phi_{\text{tamaño}} = 30" />.
+2. **Distancia.** Si entra primero: 230 - 250 = -20. Si entra después del tamaño: 260 - 280 = -20. El promedio es <M tex="\phi_{\text{distancia}} = -20" />.
+3. **Comprobación.** 250 + 30 - 20 = 260, que es la predicción. Los valores suman.
+
+Aquí las contribuciones no dependían del orden. Cuando las variables interactúan, los dos órdenes dan ganancias distintas, y promediarlas es justamente lo que hace justo el reparto.
+
+## Cómo lo hace mlflow
+
+mlflow no dibuja gráficos SHAP en la app por ahora. El grupo **Explicabilidad** de la pestaña **Gráficos** tiene **Importancia de variables** e **Importancia por permutación**. Para obtener valores SHAP, descarga el modelo y calcúlalos tú.
+
+1. En la página del modelo candidato, usa las opciones de descarga o exportación. El paquete contiene un archivo llamado pipeline.joblib, que es el pipeline ajustado con su preprocesamiento.
+2. En un notebook con el paquete shap instalado, cárgalo y explica una muestra de filas:
+
+```python
+import joblib
+import shap
+
+pipe = joblib.load("pipeline.joblib")
+model = pipe[-1]                        # the estimator
+X_ready = pipe[:-1].transform(X_test)   # the data as the estimator sees it
+
+explainer = shap.Explainer(model, X_ready)
+values = explainer(X_ready[:200])
+
+shap.plots.beeswarm(values)    # summary over many rows
+shap.plots.waterfall(values[0])  # one row
+```
+
+El fragmento supone que el último paso del pipeline es el estimador y que X_test es un data frame con las columnas originales. Explica primero una muestra de unos cientos de filas, porque algunos modelos son lentos. Consulta la página de la documentación sobre descargar el modelo para conocer los formatos.
+
+## Errores comunes
+
+- **Leer SHAP como causalidad.** Los valores describen cómo el modelo usa sus entradas. Un valor grande para una variable sustituta no significa que cambiarla modifique el resultado.
+- **Explicar todo el conjunto de datos con un explicador lento.** El costo puede ser grande para modelos que no son de árboles. Muestrea filas y usa el explicador específico para árboles cuando aplique.
+- **Ignorar las variables correlacionadas.** El crédito se comparte entre copias casi idénticas, y algunos métodos evalúan combinaciones de valores poco realistas. Agrupa las variables relacionadas antes de contar una historia.
+- **Explicar en la escala equivocada.** En un clasificador, los valores pueden estar en log-odds, no en probabilidad. Indica la escala cuando muestres un número a un responsable de negocio.
+- **Explicar solo las filas de entrenamiento.** Un modelo puede comportarse distinto con datos nuevos. Explica también filas de prueba y compara.

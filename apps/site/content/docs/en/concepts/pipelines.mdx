@@ -1,0 +1,68 @@
+---
+title: "Pipelines"
+description: "A pipeline is a versioned recipe: dataset, target, preprocessing steps and algorithms."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/ml-workflow"
+  - "data/data-leakage"
+  - "features/scaling"
+---
+
+A **pipeline** is the recipe that turns a dataset into trained models. You build it visually in **Pipeline Studio**: choose the data, decide how each column is prepared, and choose the algorithms to train. This page explains what a pipeline contains and how it behaves. For the screen itself, see [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+## What a pipeline contains
+
+A pipeline has four parts, drawn from left to right on the canvas:
+
+| Block | What it holds |
+|---|---|
+| **Dataset** | The data source the pipeline reads, shown with its row and column count. |
+| **Pipeline** (steps) | An ordered list of preprocessing steps. Each step works on the columns you select and has its own parameters. |
+| **Model selection** | The algorithms to train, each in **Automatic** mode (sensible defaults) or **Manual** mode (you set the hyperparameters), plus the cross-validation settings. |
+| **Result** | Where the trained models appear. |
+
+A pipeline also has a **task**: classification, regression, clustering, anomaly detection or time series forecasting. The task is chosen when the pipeline is created, and it decides which algorithms, metrics and plots are available. Supervised tasks also have a **target column**, the value to predict.
+
+The steps come from a catalog grouped by what they do: **Structural**, **Imputation**, **Scaling**, **Encoding**, **Dimensionality**, **Feature selection**, **Outliers**, **Date & time** and **Text**. Select a step in the catalog, or drag it onto the canvas, then pick its columns. A step only accepts columns of a compatible type, and the editor tells you when it does not ("This step targets numeric columns"). Some steps need an optional component that is not installed on every server; those are shown as unavailable. Each step can be moved, duplicated, disabled or enabled without deleting it.
+
+For the full list of steps, see the [Preprocessing reference](/docs/modeling/preprocessing/).
+
+## Steps are fitted on training data only
+
+Many steps learn something from the data: a scaler learns the mean and spread of a column, an imputer learns the value to fill in, an encoder learns the categories it has seen. mlflow always learns these values from the **training rows only**, never from the rows held back for testing. The held-out rows are then transformed with what was learned from the training rows. This is what keeps the test score honest. Learning from all the rows before splitting is a form of data leakage; see the lesson [Data leakage](https://learning.mlflow.es/data/data-leakage/).
+
+The steps also become part of the model. When you deploy it, every row sent to the endpoint goes through the same steps first, so you send raw column values and not pre-processed ones.
+
+The **Validate** button checks a pipeline without training anything. It simulates how the columns change from step to step, and reports either how many columns remain after the pipeline ("Valid") or the steps with errors, such as a step that uses a column that no longer exists.
+
+## Every save is a new version
+
+A pipeline is never overwritten. Each time you save a change, mlflow creates a new version of the same pipeline (v1, v2, v3 and so on), and you can choose which version to open in the **Version** picker. Duplicating a pipeline creates an independent copy with its own history, optionally on another dataset: mlflow re-checks the column references against the new data.
+
+Deleting a pipeline hides it and all its versions from the list. **Runs that already exist keep their own snapshot** of the steps and settings that were used, so history is unaffected.
+
+You can also **Save as template** to keep the steps and model selection without any dataset, and start new pipelines from that template with **Use template**. Templates belong to the workspace, so every project can use them.
+
+## Pipelines and runs
+
+A pipeline is the plan; a **run** is one execution of it. When you train, mlflow takes the saved version, starts a run and trains every selected algorithm. Training can start in two ways:
+
+- **Train N algorithms**, in the **Model selection** block, opens a training panel and then opens the finished run.
+- **Execute**, in the page header, runs the saved selection and keeps you on the canvas, where the **Runs** list of the pipeline shows the new run.
+
+Because a run records the pipeline version it came from, you can always tell which recipe produced a model. See [Runs and model candidates](/docs/concepts/runs-and-model-candidates/).
+
+## Recommendations
+
+Next to the canvas, **Recommendations** suggests steps for your dataset. They are rule-based: mlflow looks at the data profile and applies fixed rules, such as dropping constant or ID-like columns, filling missing values, encoding high-cardinality columns or handling columns with many outliers. No model is trained and nothing is sent to an AI provider. Every suggestion has a reason that names the column and the number behind it. You can **Accept** it, **Edit columns** first, or **Dismiss** it; dismissed suggestions can be shown again with **Show dismissed**.
+
+If your workspace has an AI provider configured, **Suggest a pipeline** in the pipeline assistant proposes steps and algorithms. It is advisory: you review the changes as a difference, and nothing changes until you select **Accept**. See [AI advisor](/docs/guides/ai-advisor/) for what it sends.
+
+## Next steps
+
+<CardGrid>
+<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Build, validate and train a pipeline on the canvas.</Card>
+<Card title="Runs and model candidates" href="/docs/concepts/runs-and-model-candidates/">What training produces.</Card>
+<Card title="Preprocessing reference" href="/docs/modeling/preprocessing/">Every step and its parameters.</Card>
+</CardGrid>

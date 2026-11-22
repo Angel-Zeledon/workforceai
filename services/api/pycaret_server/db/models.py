@@ -165,6 +165,27 @@ class DemoGrant(UUIDMixin, TimestampMixin, Base):
     ip_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
 
 
+class SalesLead(UUIDMixin, TimestampMixin, Base):
+    """A "contact sales" submission from the public landing page.
+
+    Stored before any email is attempted so a lead survives an SMTP outage.
+    ``notified_at`` is set once the sales email was handed to the SMTP server.
+    """
+
+    __tablename__ = "sales_leads"
+
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    company: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    role: Mapped[str | None] = mapped_column(String(120))
+    team_size: Mapped[str] = mapped_column(String(16), nullable=False)
+    country: Mapped[str | None] = mapped_column(String(80))
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ip_hash: Mapped[str | None] = mapped_column(String(64))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class NotificationPreference(UUIDMixin, TimestampMixin, Base):
     """Per-user email notification switches (one row per user)."""
 

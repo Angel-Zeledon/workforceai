@@ -58,6 +58,7 @@
     "background": "Run in background"
   },
   "leaderboard": {
+    "baselineName": "Baseline",
     "empty": "Leaderboard will appear here once the run completes."
   },
   "plot": {

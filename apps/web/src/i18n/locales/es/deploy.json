@@ -18,7 +18,7 @@
     "subtitle": "Endpoints de predicción en vivo. Abre uno para probarlo, procesar un archivo por lotes o vigilar la deriva.",
     "emptyTitle": "Todavía no hay despliegues",
     "emptyBody": "Despliega una versión de un modelo registrado para obtener un endpoint de predicción en vivo.",
-    "emptyNextStep": "Monitorizar su salud",
+    "emptyNextStep": "Abre un proyecto y despliega su mejor modelo desde una ejecución",
     "emptyAction": "Abrir el registro de modelos",
     "listAria": "Despliegues",
     "rowPredictions_one": "{{formatted}} predicción",
@@ -254,7 +254,7 @@
     "trustWarning": "Los archivos de modelo ejecutan código al cargarse: carga solo archivos de confianza."
   },
   "anywhere": {
-    "inHouseTitle": "Desplegar en PyCaret",
+    "inHouseTitle": "Desplegar en mlflow",
     "inHouseBody": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo.",
     "inHousePromoteNote": "Sirve este modelo desde este servidor con un endpoint de predicción, versiones y monitoreo. Al desplegarlo, primero se promueve el modelo a un pipeline.",
     "promoting": "Promoviendo...",

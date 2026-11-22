@@ -1,0 +1,185 @@
+---
+title: "Configuration reference"
+description: "The environment variables that matter: secrets, database, storage, email, sign-up, limits."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+This page lists the settings of a self-hosted mlflow server. Read the next section first, because it explains which settings you can change in a stack made by the installer.
+
+## How settings reach the application
+
+The server reads its settings from environment variables whose names start with `PYCARET_`. This prefix is historical and appears only in these variable names.
+
+An installed stack keeps one file, `/opt/mlflow/.env` (readable by root only), with variables that start with `MLFLOW_`. The installer's Compose file reads them and passes the matching `PYCARET_` setting to the application. After you edit the file, run `sudo mlflowctl restart` to apply it.
+
+| Variable in `.env` | Becomes | Set by |
+|---|---|---|
+| `MLFLOW_DOMAIN` | The public address, the allowed web origin and the email link base | The installer, from `--domain` |
+| `MLFLOW_ACME_EMAIL` | Contact address for the HTTPS certificate | The installer |
+| `MLFLOW_ADMIN_EMAIL` | A record of the first administrator's email | The installer |
+| `MLFLOW_VERSION`, `MLFLOW_REGISTRY` | Which images run, and where they come from | The installer and `mlflowctl upgrade` |
+| `MLFLOW_PG_PASSWORD` | The database password | Generated once |
+| `MLFLOW_JWT_SECRET` | `PYCARET_JWT_SECRET` | Generated once |
+| `MLFLOW_SECRETS_KEY` | `PYCARET_SECRETS_KEY` | Generated once |
+| `MLFLOW_HTTP_PORT`, `MLFLOW_HTTPS_PORT` | The ports published by Caddy | Default 80 and 443 |
+| `MLFLOW_SMTP_HOST`, `MLFLOW_SMTP_PORT`, `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD`, `MLFLOW_SMTP_FROM` | The email settings | Empty until you fill them in |
+
+<Note title="Other settings need your mlflow contact">
+The installer's stack passes only the settings in the table above. The other settings described on this page are the full list that the server understands. They apply to stacks you assemble yourself, for example on [Kubernetes](/docs/self-hosting/kubernetes/). If you need one of them on an installer-based server, ask your mlflow contact for the supported way to set it.
+</Note>
+
+In the sections below, a setting is shown by its server name, for example `PYCARET_SMTP_HOST`. Where the installer has its own variable, the table above says so.
+
+## Required secrets
+
+A production server refuses to start unless it has strong secrets. Both are generated for you by the installer.
+
+| Setting | Purpose | Rules |
+|---|---|---|
+| `PYCARET_JWT_SECRET` | Signs the sign-in tokens. | At least 32 characters. The built-in development default and obvious placeholders are rejected. The installer creates 64 random hexadecimal characters. |
+| `PYCARET_SECRETS_KEY` | Encrypts stored credentials: AI provider keys and database passwords of connections. | A Fernet key (32 random bytes, URL-safe base64). Required in production. |
+| `PYCARET_ENVIRONMENT` | `dev`, `staging` or `prod`. | With `prod`, the checks above and the email checks below are enforced at start-up. The installer sets `prod`. |
+
+<Warning title="Keep the encryption key with your backups">
+Stored credentials can only be read with the key that encrypted them. If you restore a database without the original `PYCARET_SECRETS_KEY` (`MLFLOW_SECRETS_KEY` in the installer's file), every saved connection password and AI provider key becomes unreadable. Back up `/opt/mlflow/.env` separately from the data. Changing the sign-in secret signs everyone out, because tokens signed with the old secret stop being valid.
+</Warning>
+
+Generate a signing secret and an encryption key with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+## Database and queue
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_DATABASE_URL` | A local SQLite file | The database address. Use PostgreSQL for a production server, for example `postgresql+psycopg://user:password@host:5432/mlflow`. |
+| `PYCARET_RUNS_BACKEND` | `inprocess` | `inprocess` runs training inside the web process, which suits only a single-user test. `redis` sends jobs to separate workers through a queue. |
+| `PYCARET_REDIS_URL` | `redis://localhost:6379/0` | Address of the queue when the backend is `redis`. |
+| `PYCARET_WORKER_QUEUES` | `default` | The queues that a worker takes jobs from. |
+
+The installer's stack uses PostgreSQL 16 (database and user both named `mlflow`) and Redis 7 in containers, with the redis queue backend, one worker, and the database password you never need to know. A single migration job runs before the application and the worker start, so an empty database never serves traffic.
+
+## Artifact storage
+
+Datasets, trained models and run outputs are stored as artifacts.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_STORAGE_BACKEND` | `local` | `local` stores files on disk. `s3` stores them in an S3 bucket or an S3-compatible service. |
+| `PYCARET_ARTIFACT_DIR` | A folder next to the server | For `local` storage: where files go. The installer uses `/data/artifacts` on a Docker volume shared by the application and the worker. |
+| `PYCARET_STORAGE_BUCKET` | none | For `s3`: the bucket name. |
+| `PYCARET_STORAGE_REGION` | `us-east-1` | For `s3`: the region. |
+| `PYCARET_STORAGE_ACCESS_KEY`, `PYCARET_STORAGE_SECRET_KEY` | none | For `s3`: the credentials. |
+| `PYCARET_STORAGE_ENDPOINT_URL` | none | For an S3-compatible service such as MinIO or Cloudflare R2: its address. |
+| `PYCARET_STORAGE_PUBLIC_ENDPOINT_URL` | none | The address browsers can reach, if it differs. Without it, the server streams downloads itself. |
+
+The container user (ID 10001) must own the artifacts folder. The default Docker volume already does. Back up artifacts together with the database.
+
+## Email
+
+Email is used for password resets, invitations, verification links and alerts. It is off until you set a host.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_SMTP_HOST` | none | The mail server. Email stays off while this is empty. |
+| `PYCARET_SMTP_PORT` | `587` | The mail server port. |
+| `PYCARET_SMTP_USE_TLS` | `true` | Use STARTTLS (normally with port 587). |
+| `PYCARET_SMTP_SSL` | `false` | Use implicit TLS instead (normally with port 465). |
+| `PYCARET_SMTP_USERNAME`, `PYCARET_SMTP_PASSWORD` | none | Mail server login. |
+| `PYCARET_SMTP_FROM` | none | The sender address. |
+| `PYCARET_SMTP_FROM_NAME` | `mlflow` | A display name added to a bare sender address. |
+| `PYCARET_PUBLIC_BASE_URL` | none | The public address of the web app. Links in emails are built from it. |
+
+Account emails work only when both the host and `PYCARET_PUBLIC_BASE_URL` are set. A production server refuses to start with a host but no base URL. The installer sets the base URL to `https://<your domain>`. In the installer's file you fill in `MLFLOW_SMTP_HOST`, `MLFLOW_SMTP_PORT`, `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD` and `MLFLOW_SMTP_FROM`:
+
+```text title="/opt/mlflow/.env"
+MLFLOW_SMTP_HOST=smtp.example.com
+MLFLOW_SMTP_PORT=587
+MLFLOW_SMTP_USERNAME=mailer
+MLFLOW_SMTP_PASSWORD=<password>
+MLFLOW_SMTP_FROM=mlflow@example.com
+```
+
+## Sign-up and verification
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_ALLOW_PUBLIC_SIGNUP` | `false` | Lets visitors create their own account on the sign-up page. By default only administrators add people. The installer keeps it `false`. |
+| `PYCARET_REQUIRE_EMAIL_VERIFICATION` | Follows public sign-up | Makes new accounts verify their address. It is on only if public sign-up is on, unless you set it. |
+| `PYCARET_EMAIL_VERIFICATION_TTL_HOURS` | `24` | How long a verification link works (1 to 168). |
+| `PYCARET_PASSWORD_RESET_TTL_MINUTES` | `30` | How long a password-reset link works (5 to 1440). |
+| `PYCARET_PROJECT_DEFAULT_ROLE` | `editor` | The role workspace members get on a project where they have no explicit role: `none`, `viewer` or `editor`. `none` makes projects private to their members. |
+| `PYCARET_ACCESS_TOKEN_TTL_MINUTES`, `PYCARET_REFRESH_TOKEN_TTL_DAYS` | `60` and `30` | How long a sign-in lasts without activity and in total. |
+
+The first administrator is created during installation. On a server you assemble yourself, the first visit to the web app opens a setup page, **Welcome to mlflow**, where you enter the admin email, a password of at least 8 characters, a display name and a workspace name.
+
+Verification needs working email. A production server with verification on and no email configured refuses to start. See [Your account](/docs/guides/account/) for what people see.
+
+## Limits and rate limits
+
+Plan limits do not apply to a self-hosted server: every workspace is unlimited. The settings below protect the server itself. A value of `0` turns off the matching limit, except where noted.
+
+### Size limits
+
+| Setting | Default | Limits |
+|---|---|---|
+| `PYCARET_BATCH_MAX_UPLOAD_BYTES` | 64 MiB | A file uploaded for batch predictions. |
+| `PYCARET_BATCH_MAX_ROWS`, `PYCARET_BATCH_MAX_COLUMNS` | 1,000,000 and 5,000 | Rows and columns of a batch file. |
+| `PYCARET_UPLOAD_MAX_ROWS` | 10,000,000 | Rows of a dataset upload. |
+| `PYCARET_UPLOAD_MAX_DECOMPRESSED_BYTES` | 1 GiB | Size of a compressed upload (Excel, Parquet) after unpacking. |
+| `PYCARET_SQL_QUERY_MAX_ROWS` | 1,000,000 | Rows a database query can return. |
+| `PYCARET_SQL_QUERY_TIMEOUT_SECONDS` | 120 | Time allowed for one query. |
+| `PYCARET_SQL_CONNECT_TIMEOUT_SECONDS` | 10 | Time allowed to connect. |
+
+### Rate limits
+
+Requests over a limit get status 429 with a `Retry-After` header. See [Errors and rate limits](/docs/api/errors-and-rate-limits/).
+
+| Setting | Default | Limits |
+|---|---|---|
+| `PYCARET_RATE_LIMIT_ENABLED` | `true` | The switch for the limits on the public account routes (sign-in, sign-up and similar). |
+| `PYCARET_RATE_LIMIT_LOGIN_IP`, `..._LOGIN_EMAIL`, `..._LOGIN_WINDOW_SECONDS` | 10, 5 and 60 | Sign-in attempts per address and per email in a window. |
+| `PYCARET_RATE_LIMIT_SIGNUP_IP`, `..._SIGNUP_WINDOW_SECONDS` | 5 and 3600 | Sign-ups per address. |
+| `PYCARET_RATE_LIMIT_API_KEY`, `..._API_KEY_WINDOW_SECONDS` | 600 and 60 | Requests per API key. |
+| `PYCARET_RATE_LIMIT_PUBLIC_PREDICT_IP`, `..._WINDOW_SECONDS` | 60 and 60 | Calls to a public endpoint from outside its workspace, per address and endpoint. |
+| `PYCARET_RATE_LIMIT_LLM_USER`, `..._WINDOW_SECONDS` | 30 and 300 | AI advisor calls per person. |
+| `PYCARET_MONITOR_INGEST_RECORDS_PER_MINUTE` | 12,000 | Records one external deployment may send per minute. |
+
+The limits keep their counters in memory, or in Redis when the queue backend is `redis`, so they are shared by all application processes. Limits per address depend on the real client address. See [Domains, TLS and reverse proxies](/docs/self-hosting/domains-and-tls/#forwarded-headers).
+
+## Network egress
+
+People with access can connect mlflow to databases and web services, and to an AI provider with a custom address. By default the server only connects to public addresses. Private networks, loopback (`localhost`) and cloud metadata addresses are refused, so a member cannot use the server to probe your internal network.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_ALLOW_PRIVATE_EGRESS` | `false` | Allow private (10.x, 172.16-31.x, 192.168.x, 100.64.x) and loopback destinations. Turn it on when your databases or a local AI service run on your own network. |
+| `PYCARET_EGRESS_ALLOWED_HOSTS` | empty | Allow only some destinations: a comma-separated list of host names, `*.suffix` patterns, IP addresses and CIDR ranges. It works with the switch above off. A listed name is trusted with whatever it resolves to, so list only names whose DNS you control, and prefer CIDR ranges. |
+| `PYCARET_HTTP_CONNECTOR_METHODS` | `GET` | The request methods the HTTP connector may send. Add `POST` for services that take a query in the body. |
+| `PYCARET_BIGQUERY_ALLOW_ADC` | `false` | Lets BigQuery connections without a key use the server's own Google identity. |
+| `PYCARET_BIGQUERY_ADC_PROJECTS` | empty | When the option above is on, limits it to these projects (comma-separated; empty means any). |
+
+Link-local and cloud-metadata addresses stay blocked unless you list them explicitly. The HTTP connector and the AI client ignore the `HTTP_PROXY` and `ALL_PROXY` variables, because a proxy would connect past these checks. The server needs direct outbound access to the hosts it should reach. Turn on private egress only if every workspace member may reach those internal systems.
+
+## Other settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PYCARET_CORS_ORIGINS` | Local development addresses | The web origins allowed to call the API from a browser, as a JSON list. See [Domains, TLS and reverse proxies](/docs/self-hosting/domains-and-tls/#cors). |
+| `PYCARET_TRUST_FORWARDED_FOR`, `PYCARET_FORWARDED_FOR_HOPS` | `false` and `1` | How the real client address is read behind proxies. The installer sets `true` and `2`. |
+| `PYCARET_PUBLIC_URL` | The request host | The address used to build the monitor URL shown for external deployments. |
+| `PYCARET_ENABLE_DEPLOYMENTS` | `true` | Serves models from this server. |
+| `PYCARET_MCP_ENABLED` | `false` | Turns on the remote [MCP server](/docs/mcp/server/) at `/mcp`. |
+
+## Next steps
+
+<CardGrid>
+<Card title="Install with Docker Compose" href="/docs/self-hosting/install/">Install the platform in one command.</Card>
+<Card title="Domains, TLS and reverse proxies" href="/docs/self-hosting/domains-and-tls/">Serve mlflow on your own domain.</Card>
+<Card title="Backups and upgrades" href="/docs/self-hosting/backups-and-upgrades/">Keep your data and keys safe.</Card>
+</CardGrid>

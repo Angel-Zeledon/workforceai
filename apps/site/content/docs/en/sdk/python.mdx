@@ -1,0 +1,170 @@
+---
+title: "Python SDK"
+description: "Install mlflow-es, authenticate, and drive datasets, runs, models and deployments from Python."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+The Python SDK lets you do from code what you do in the app: upload data, train and compare models, register and deploy the best one, request predictions and read drift. It is a thin, typed layer over the [REST API](/docs/api/overview/), so everything it does is also possible with plain HTTP. It adds typed results, automatic retries and helpers that wait for long operations.
+
+The package is named `mlflow-es` and you import it as `mlflow_es`. It needs Python 3.11 or newer and has one runtime dependency, `httpx`.
+
+## Install
+
+```bash
+pip install mlflow-es
+```
+
+## Authenticate
+
+Create an API key in the app: open the user menu, select **API keys**, and use **Create key**. Copy the key (it starts with `pck_`); it is shown only once. See [API keys and scopes](/docs/api/api-keys/) for scopes. Give a script the narrowest scope that works: `read` to inspect, `predict` to only score data, default access to train and deploy.
+
+```python
+from mlflow_es import Client
+
+client = Client(api_key="pck_...")                                  # https://app.mlflow.es
+client = Client("https://mlflow.example.com", api_key="pck_...")    # self-hosted
+client = Client.from_env()                                          # reads environment variables
+```
+
+Prefer `Client.from_env()` in scripts and CI, so that the key stays out of your code.
+
+| Setting | Argument | Environment variable | Default |
+|---|---|---|---|
+| Server address | `base_url` | `MLFLOW_ES_URL` | `https://app.mlflow.es` |
+| API key | `api_key` | `MLFLOW_ES_API_KEY` | none |
+| Session token | `token` | `MLFLOW_ES_TOKEN` | none |
+| API prefix | `api_prefix` | `MLFLOW_ES_API_PREFIX` | `/api/v1` |
+| Header that carries the key | `api_key_header` | `MLFLOW_ES_API_KEY_HEADER` | `X-API-Key` |
+| Timeout in seconds | `timeout` | | 30 (uploads and profiles: 300) |
+| Retries | `max_retries` | | 3 |
+
+`Client.login("me@example.com", "password")` signs in with email and password and uses a short-lived session token. It is meant for interactive use only; tokens expire within the hour. Creating API keys with `client.auth.create_api_key` also needs a session, because a key cannot create keys.
+
+Use the client as a context manager (`with Client.from_env() as client:`) so that connections are closed at the end.
+
+## Train a model
+
+This example uploads a CSV file, profiles it, trains and compares three algorithms with 5-fold cross-validation and prints the leaderboard.
+
+```python
+from mlflow_es import Client
+
+with Client.from_env() as client:
+    ws = client.workspaces.list()[0]
+    project = client.projects.create(ws.id, "Churn")
+
+    ds = client.datasets.upload(ws.id, "churn.csv")        # a path, a DataFrame, bytes or a URL
+    profile = client.datasets.profile(ds.id, target_column="churned")
+    print(profile.suggested_task, profile.warnings)
+
+    run = client.train(
+        project.id, ds.id, target="churned",
+        task="classification",
+        models=["lr", "rf", "lightgbm"],       # leave out to compare the default set
+        fold_strategy="stratifiedkfold", fold=5, session_id=42,
+        wait=True,                              # waits, polling with backoff
+    )
+    for trial in client.runs.leaderboard(run.id):
+        print(trial.rank, trial.model_id, trial.metrics.get("AUC"))
+```
+
+`client.train` creates an experiment and a run in one call. With `wait=True` it returns when the run has finished and raises `RunFailedError` if the run failed or was cancelled. For full control, call `client.experiments.create(...)` and then `client.runs.create(...)`, and wait with `client.runs.wait(run.id, timeout=1800)`.
+
+`session_id` makes the run reproducible: the same data, settings and `session_id` give the same splits. See [Runs and model candidates](/docs/concepts/runs-and-model-candidates/).
+
+## Deploy and predict
+
+Register the best model, deploy it as an endpoint and score rows:
+
+```python
+    best = client.runs.best_trial(run.id)
+    model = client.models.register(run.id, best.id, name="churn")   # a new version each time
+    dep = client.deployments.create(model.pipeline_id, "churn-v1")
+
+    pred = client.deployments.predict(dep.endpoint_slug, {"tenure": 3, "plan": "basic"})
+    print(pred.values)        # one value per row; pred.predictions has the full objects
+
+    rows = [{"tenure": 1, "plan": "basic"}, {"tenure": 40, "plan": "pro"}]
+    print(client.deployments.predict(dep.endpoint_slug, rows).values)
+```
+
+`deployments.create` takes `auth_mode`: `workspace` (the default; members of the workspace), `api-key` or `public`. Only workspace administrators can create `public` endpoints, which anyone can call. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+To score a whole file, use batch predictions:
+
+```python
+job = client.deployments.batch_predict("churn-v1", "to_score.csv")
+job = client.deployments.wait_batch(job.id)
+client.deployments.download_batch(job.id, "scored.csv")
+```
+
+Other useful calls:
+
+```python
+client.runs.download_trial(run.id, best.id, "model.pkl")   # streams the file to disk
+report = client.drift.latest(dep.id)                       # latest drift report, or None
+metrics = client.deployments.metrics(dep.id)               # latency and volume over time
+client.request("GET", f"/deployments/{dep.id}/prediction-logs")   # any endpoint not wrapped yet
+```
+
+<Warning title="Only open model files you trust">
+A downloaded model is a Python pickle (joblib) file. Opening a pickle runs code, so only load files that come from a server you trust.
+</Warning>
+
+Resources that can grow long, such as `workspaces`, `projects`, `datasets`, `experiments` and `runs`, also have `.iter(...)`, for example `client.datasets.iter(ws.id, page_size=100)`. See [Pagination and idempotency](/docs/api/pagination-and-idempotency/). Every typed result keeps the full server response in `.raw`, and `.to_dict()` returns it as a dictionary.
+
+## Errors and retries
+
+All exceptions derive from `mlflow_es.MlflowEsError`.
+
+| Exception | When |
+|---|---|
+| `AuthenticationError` | `401`: the credential is missing, invalid, expired or revoked |
+| `PermissionDeniedError` | `403`: your role, a scope or a read-only key |
+| `NotFoundError`, `ConflictError`, `BadRequestError` | `404`, `409`, and `400` or `422` |
+| `PayloadTooLargeError` | `413`: a file is too large |
+| `RateLimitError` | `429` that still fails after the retries; `.retry_after` has the wait in seconds |
+| `ServerError` | `5xx` that still fails after the retries |
+| `APIConnectionError`, `APITimeoutError` | No answer from the server |
+| `RunFailedError` | `runs.wait` saw a run that `failed` or was `cancelled`; `.run` holds it |
+| `WaitTimeoutError` | A waiting helper gave up; `.last` holds the last state |
+| `ConfigurationError` | No credentials were given |
+
+API errors (`APIError` and its subclasses) have `.status_code`, `.detail` and `.request_id`.
+
+The SDK retries by itself, with exponentially growing delays, some random jitter and respect for the `Retry-After` header:
+
+- `429` and `503` are retried for every method.
+- `500`, `502`, `504` and read timeouts are retried for `GET`, `PUT` and `DELETE`, and for the two `POST` calls that the SDK sends with an `Idempotency-Key`: `runs.create` and `deployments.batch_predict`. The key is one UUID per call and is reused on every retry, so the server returns the first result instead of starting a second run.
+- Other `POST` calls (register a model, deploy, upload) are not resent after a `5xx`, because that could create a duplicate.
+
+Pass `idempotency_key=` yourself to make a scheduled job safe to run again within 24 hours.
+
+Requests made with an API key are limited to 600 per minute by default. `client.rate_limit` holds the last values of the `X-RateLimit-*` headers, for example `{"limit": 600, "remaining": 598, "reset": 41.0}`. See [Errors and rate limits](/docs/api/errors-and-rate-limits/).
+
+## Reference
+
+| Namespace | What it covers |
+|---|---|
+| `client.auth` | Who you are (`me`), and listing and revoking API keys |
+| `client.workspaces`, `client.projects` | List, get and create |
+| `client.datasets` | List, upload (file, DataFrame, bytes, URL), profile, delete |
+| `client.experiments` | Create and list experiments with a task, target and setup options |
+| `client.runs` | Create, wait, cancel, events, trials and leaderboard, best trial, download a model |
+| `client.models` | Register a trial, list registered models, versions and input schema |
+| `client.deployments` | Deploy, predict, batch prediction, logs and metrics |
+| `client.drift` | Drift reports of a deployment |
+| `client.train(...)` | Experiment and run in one call |
+| `client.request(...)` | Any REST endpoint with the same authentication, retries and errors |
+
+For a test, pass your own `httpx.Client` as `http_client`, for example one that returns canned answers, or one that talks to an application in the same process. The REST endpoints behind each call are described in the [interactive reference](/docs/api/overview/#interactive-reference) of your server.
+
+## Next steps
+
+<CardGrid>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Create a key with the narrowest scope.</Card>
+<Card title="MCP server" href="/docs/mcp/server/">Let an AI assistant do the same through your key.</Card>
+<Card title="Batch predictions" href="/docs/guides/deployments/batch-predictions/">Score files in the app or from code.</Card>
+</CardGrid>

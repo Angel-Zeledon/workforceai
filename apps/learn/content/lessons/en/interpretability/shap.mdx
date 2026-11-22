@@ -1,0 +1,130 @@
+---
+title: "SHAP values"
+description: "Explain single predictions by sharing the outcome among the features in a fair way."
+status: complete
+updated: "2026-11-22"
+level: advanced
+minutes: 14
+objectives:
+  - "Explain Shapley values intuitively"
+  - "Read a SHAP summary and a single-row explanation"
+  - "Know the cost and limits of SHAP"
+prerequisites:
+  - "interpretability/feature-importance"
+docs:
+  - "deploy/download-model"
+tryIt:
+  section: runs
+  label: "Download a model to explain"
+  steps:
+    - "Open Runs, choose a run and open a model candidate."
+    - "Use Download, or the export options, to get the model bundle."
+    - "In a notebook, load the fitted pipeline from the bundle and run the SHAP snippet from this lesson on a few rows."
+quiz:
+  - q: "A model predicts 275 for one house. The average prediction is 250. The SHAP values are +40 (size), +15 (age) and -30 (distance). What is true?"
+    options:
+      - "The values do not add up to the prediction"
+      - "Together they explain the gap between 250 and 275: 40 + 15 - 30 = 25"
+      - "Distance made the house cheaper than average by 30 compared with every other house"
+      - "Size is the most important feature for all houses"
+    answer: 1
+    explain: "SHAP values are additive: the base value plus the sum of the values for all features equals the prediction. They explain this one row; they say nothing about other rows."
+  - q: "What does the mean absolute SHAP value of a feature, across many rows, give you?"
+    options:
+      - "A global importance: how much the feature moves predictions on average"
+      - "The probability the feature is causal"
+      - "The correlation with the target"
+      - "The number of splits using it"
+    answer: 0
+    explain: "Averaging the size of the per-row contributions gives a global ranking. It measures effect on the model output, not causation."
+  - q: "Which is a real limit of SHAP?"
+    options:
+      - "It only works for linear models"
+      - "It cannot explain a single prediction"
+      - "Exact computation grows very fast with the number of features, and with correlated features the explanation may rely on unrealistic combinations"
+      - "It changes the model's predictions"
+    answer: 2
+    explain: "Exact Shapley values need all subsets of features, so practical tools use model-specific shortcuts (for trees) or approximations. Many methods also fill in 'missing' features with values that may not occur together in real data."
+---
+
+## Intuition
+
+Three colleagues build a product together and earn 100 in profit. How much of the profit is each one's? Splitting by hours or by title is arbitrary. A fairer idea is to ask: how much does the profit grow when this person joins a team, averaged over every order in which the team could have been put together? That average is a person's **Shapley value**, and it comes from game theory.
+
+SHAP applies the same idea to a prediction. The "team" is the set of features, and the "profit" is the prediction minus a reference. Start from the **base value**, the average prediction over your data. Then ask how much each feature of this particular row pushes the prediction up or down. The pushes add up exactly to the prediction.
+
+That gives something permutation importance cannot: an explanation of **one** prediction. "This house was predicted at 275 because its size added 40, its age added 15, and its distance from the centre took away 30." Averaging the sizes of these pushes across many rows then gives a global view.
+
+## Picture it
+
+A **waterfall** explains one row. It starts at the average prediction, each bar adds or subtracts the contribution of one feature, and the last bar is the prediction for this row.
+
+<Figure caption="SHAP explanation of one prediction (illustrative numbers): 250 + 40 + 15 - 30 = 275.">
+<ShapWaterfall />
+</Figure>
+
+A **summary plot** stacks many rows: one dot per row and feature, positioned by its SHAP value and coloured by the feature value. It shows both the importance (how wide the dots spread) and the direction (high values push up or down).
+
+## The math
+
+For a model <M tex="f" />, a row <M tex="x" /> and a set of features <M tex="F" /> with <M tex="\lvert F \rvert = M" />, let <M tex="v(S)" /> be the model's expected output when only the features in the subset <M tex="S" /> are known. The Shapley value of feature <M tex="i" /> is
+
+<MathBlock tex="\phi_i = \sum_{S \subseteq F \setminus \{i\}} \frac{\lvert S\rvert!\,(M-\lvert S\rvert-1)!}{M!}\,\big[v(S \cup \{i\}) - v(S)\big]" />
+
+The fraction is the share of orderings in which exactly the features of <M tex="S" /> come before <M tex="i" />. The bracket is the gain from adding <M tex="i" />.
+
+Two properties make the result trustworthy:
+
+- **Additivity (local accuracy).** With <M tex="\phi_0 = v(\varnothing)" /> as the base value, <M tex="f(x) = \phi_0 + \sum_{i=1}^{M}\phi_i" />.
+- **Fairness.** Features that contribute the same get the same value, and a feature that never changes the output gets zero.
+
+The sum runs over <M tex="2^{M-1}" /> subsets, which is too many for dozens of features. Tools therefore use shortcuts: an exact fast algorithm for tree models (TreeSHAP) and sampling-based approximations for everything else.
+
+## Worked example
+
+Two features, size and distance. Suppose the expected output with different features known is (illustrative):
+
+- nothing known: 250 (the base value)
+- only size known: 280
+- only distance known: 230
+- both known: 260 (the prediction for this house)
+
+With <M tex="M = 2" /> there are two orderings, each with weight 1/2.
+
+1. **Size.** Joining first: 280 - 250 = +30. Joining after distance: 260 - 230 = +30. The average is <M tex="\phi_{\text{size}} = 30" />.
+2. **Distance.** Joining first: 230 - 250 = -20. Joining after size: 260 - 280 = -20. The average is <M tex="\phi_{\text{distance}} = -20" />.
+3. **Check.** 250 + 30 - 20 = 260, which is the prediction. The values add up.
+
+Here the contributions did not depend on the order. When features interact, the two orderings give different gains, and averaging them is exactly what makes the split fair.
+
+## How mlflow does it
+
+mlflow does not draw SHAP plots in the app today. The **Explainability** group of the **Plots** tab has **Feature importance** and **Permutation importance**. To get SHAP values, download the model and compute them yourself.
+
+1. On the model candidate page, use the download or export options. The bundle contains a file called pipeline.joblib, which is the fitted pipeline with its preprocessing.
+2. In a notebook with the shap package installed, load it and explain a sample of rows:
+
+```python
+import joblib
+import shap
+
+pipe = joblib.load("pipeline.joblib")
+model = pipe[-1]                        # the estimator
+X_ready = pipe[:-1].transform(X_test)   # the data as the estimator sees it
+
+explainer = shap.Explainer(model, X_ready)
+values = explainer(X_ready[:200])
+
+shap.plots.beeswarm(values)    # summary over many rows
+shap.plots.waterfall(values[0])  # one row
+```
+
+The snippet assumes the last step of the pipeline is the estimator and that X_test is a data frame with the original columns. Explain a sample of a few hundred rows first, because some models are slow. See the docs page on downloading the model for the formats.
+
+## Common mistakes
+
+- **Reading SHAP as causation.** The values describe how the model uses its inputs. A large value for a proxy feature does not mean that changing it would change the outcome.
+- **Explaining the whole dataset with a slow explainer.** The cost can be large for non-tree models. Sample rows and use the tree-specific explainer where it applies.
+- **Ignoring correlated features.** Credit is shared between near copies, and some methods evaluate unrealistic combinations of feature values. Group related features before telling a story.
+- **Explaining on the wrong scale.** For a classifier the values may be in log-odds, not probability. State the scale when you show a number to a stakeholder.
+- **Explaining the training rows only.** A model can behave differently on new data. Explain held-out rows too, and compare.

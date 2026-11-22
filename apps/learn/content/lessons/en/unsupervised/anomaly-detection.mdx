@@ -1,0 +1,117 @@
+---
+title: "Anomaly detection"
+description: "Find rare, unusual rows without labels: isolation forests, local outlier factor and how to set the expected share of anomalies."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Explain how isolation forest and local outlier factor score unusual rows"
+  - "Set a contamination rate"
+  - "Evaluate anomalies without labels"
+prerequisites:
+  - "unsupervised/clustering"
+docs:
+  - "tasks/anomaly-detection"
+tryIt:
+  section: pipelines
+  label: "Create an anomaly detection pipeline"
+  steps:
+    - "Open Pipelines and click New pipeline."
+    - "Choose the task Anomaly detection and pick a dataset without a target column."
+    - "Add Isolation Forest (iforest) and Local Outlier Factor (lof) in the Model selection block and run the pipeline."
+    - "Open the best model candidate and look at the Anomaly score distribution and the Anomaly map."
+quiz:
+  - q: "In an isolation forest, why do unusual rows get a high anomaly score?"
+    options:
+      - "Because they are far from the mean in every column"
+      - "Because random cuts separate them from the rest in very few steps"
+      - "Because they have missing values"
+      - "Because they appear many times"
+    answer: 1
+    explain: "A row in a sparse region is cut off from the others by a few random splits, so its average path length is short and its score is high."
+  - q: "You set contamination to 0.02 on 1,000 rows. How many rows will be flagged as anomalies?"
+    options:
+      - "About 2"
+      - "About 20"
+      - "About 200"
+      - "None, until labels are supplied"
+    answer: 1
+    explain: "Contamination is the expected share of anomalies. The threshold on the score is set so that about 2% of 1,000 rows, that is 20, are flagged."
+  - q: "You have no labels. Which is the most sensible way to check anomaly detections?"
+    options:
+      - "Compute accuracy"
+      - "Look at the highest-scoring rows with someone who knows the data, and check whether they are real problems"
+      - "Assume all flagged rows are errors and delete them"
+      - "Raise the contamination until nothing is flagged"
+    answer: 1
+    explain: "Without labels there is no accuracy. Review the top-ranked rows with a domain expert, and adjust the threshold to the capacity you have to investigate."
+---
+
+## Intuition
+
+A bank clerk who has seen thousands of transactions notices the odd one at once: an unusual amount, in an unusual place, at an unusual hour. Nobody labelled it as fraud; it simply did not look like the rest.
+
+**Anomaly detection** (also called outlier detection) automates this. The algorithm learns what ordinary rows look like and gives every row an **anomaly score**: the higher the score, the stranger the row. It is **unsupervised**: you do not need examples of anomalies, which is useful because they are rare and often new. Typical uses are fraud, faulty sensors, data entry errors and unusual behaviour in logs.
+
+Two simple ideas drive most detectors:
+
+- **Isolation.** Unusual rows are easy to separate from the others. Cut the data with random lines and an odd row ends up alone after only a few cuts, while a row in a crowd needs many.
+- **Local density.** A row is unusual if it lives in a much sparser area than its neighbours do. This is the idea of the **local outlier factor (LOF)**: it compares a row's density with the density around its nearest neighbours, so it can find a row that is ordinary globally but odd for its neighbourhood.
+
+## Picture it
+
+<Figure caption="Random cuts (dashed lines) isolate the unusual row (dark outline) after two cuts. A row inside the dense group would need many more cuts.">
+<IsolationPath />
+</Figure>
+
+An isolation forest repeats this with many random trees and averages how many cuts each row needed. Short average path means high anomaly score.
+
+## The math
+
+**Isolation forest.** Let <M tex="h(x)" /> be the number of cuts needed to isolate row <M tex="x" /> in one random tree, and <M tex="E[h(x)]" /> its average over the trees. With a sample of <M tex="n" /> rows per tree, the normalising length is <M tex="c(n) = 2H(n-1) - 2(n-1)/n" />, where <M tex="H" /> is the harmonic number (approximately a logarithm). The score is:
+
+<MathBlock tex="s(x, n) = 2^{-E[h(x)]/c(n)}" />
+
+A score near 1 means very short paths (anomaly). A score near 0.5 means an average path. Below 0.5, the row is deep inside the data.
+
+**Local outlier factor.** Let <M tex="\operatorname{lrd}(x)" /> be the local reachability density of <M tex="x" />, roughly the inverse of the average distance to its nearest neighbours. Then:
+
+<MathBlock tex="\operatorname{LOF}(x) = \frac{\text{mean of } \operatorname{lrd}(\text{neighbours of } x)}{\operatorname{lrd}(x)}" />
+
+A value near 1 means the row is as dense as its neighbours. A value well above 1 means it is much sparser.
+
+**Contamination** is the expected proportion of anomalies. Detectors turn scores into yes/no labels by choosing the threshold so that this share of rows is flagged.
+
+## Worked example
+
+**Isolation score.** For <M tex="n = 256" /> rows per tree, <M tex="c(256) \approx 10.25" />. Then:
+
+| Average cuts E[h] | Score |
+|---|---|
+| 3 | 2 to the power of (-3 / 10.25) = 0.82 |
+| 8 | 0.58 |
+| 10.25 | 0.50 |
+| 12 | 0.44 |
+
+A row isolated in 3 cuts scores 0.82, clearly anomalous. A row that needs 12 cuts scores 0.44, ordinary.
+
+**LOF.** A row's nearest neighbours are on average 4 units away, so its density is about 1/4 = 0.25. Its neighbours each have neighbours about 1 unit away, so their density is about 1. LOF = 1 / 0.25 = **4**: the row is four times sparser than its surroundings.
+
+**Contamination.** With 1,000 rows and contamination 0.02, the threshold flags the 20 highest-scoring rows. If you set 0.10 you get 100 flagged rows, including many ordinary ones. The setting does not change the scores, only where the line is drawn.
+
+## How mlflow does it
+
+- Create a pipeline with the task **Anomaly detection**. The catalog includes isolation forest (`iforest`), local outlier factor (`lof`), k-nearest neighbours detector (`knn`), one-class SVM (`svm`), PCA-based (`pca`), minimum covariance determinant (`mcd`), angle-based (`abod`), connectivity-based (`cof`), histogram-based (`histogram`), subspace (`sod`), stochastic outlier selection (`sos`) and clustering-based (`cluster`) detectors.
+- Many detectors expose a **contamination** setting, described in the app as the proportion of outliers in the data set.
+- Plots for an anomaly model: **Anomaly score distribution** and **Anomaly map**. The score distribution helps you pick a threshold: a clear gap between a long low tail and a few high scores means an obvious cut.
+- There is no target in this task, so no accuracy-style metric. See the Anomaly detection task page.
+
+## Common mistakes
+
+- **Treating contamination as known.** It is a guess. Start with a number your team can review, and look at the score distribution before fixing it.
+- **Deleting flagged rows automatically.** An anomaly is unusual, not necessarily wrong. It might be your most valuable customer. Review before removing.
+- **Not scaling.** Distance-based detectors (LOF, kNN) are dominated by large-scale columns. Scale first.
+- **Expecting one detector to find every kind of oddity.** Isolation forest finds global outliers; LOF finds local ones. Compare two or more.
+- **Evaluating with accuracy on a few known cases.** With rare anomalies, accuracy is meaningless. Use precision of the top-ranked rows reviewed by an expert.
+- **Training on data that is full of anomalies.** If the "normal" data is contaminated, the detector learns the anomalies as normal.

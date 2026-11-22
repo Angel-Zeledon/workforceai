@@ -1,6 +1,7 @@
 # PyCaret Control Plane — TLS terminator, two hosts.
 #
 #   {$PYCARET_SITE_DOMAIN}  → site:8080  static landing (apex, e.g. mlflow.es)
+#   {$PYCARET_LEARN_DOMAIN} → learn:8080 static lessons (e.g. learning.mlflow.es)
 #   {$PYCARET_APP_DOMAIN}   → web:8080   the app (e.g. app.mlflow.es)
 #
 # docker-compose.prod.yml resolves both before Caddy sees them:
@@ -9,7 +10,8 @@
 #     serves the app there exactly as before.
 #   - PYCARET_SITE_DOMAIN falls back to `http://site.invalid`: an unroutable,
 #     plain-HTTP-only host, so no certificate is requested and nothing real
-#     is shadowed when you have no landing domain.
+#     is shadowed when you have no landing domain. PYCARET_LEARN_DOMAIN does
+#     the same with `http://learn.invalid`.
 #
 # nginx inside the `web` image already routes /api/, the /api/v1/runs/
 # WebSocket and /healthz to the api service, so Caddy forwards the app host
@@ -24,6 +26,11 @@
 {$PYCARET_SITE_DOMAIN:http://site.invalid} {
 	encode zstd gzip
 	reverse_proxy site:8080
+}
+
+{$PYCARET_LEARN_DOMAIN:http://learn.invalid} {
+	encode zstd gzip
+	reverse_proxy learn:8080
 }
 
 {$PYCARET_APP_DOMAIN:localhost} {

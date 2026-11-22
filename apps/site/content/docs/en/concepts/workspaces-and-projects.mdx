@@ -1,0 +1,67 @@
+---
+title: "Workspaces and projects"
+description: "How workspaces and projects organise people, data, pipelines and models."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/problem-framing"
+---
+
+mlflow organises everything in two levels. A **workspace** is the home of a team: its members, its data, its registered models and its deployments. A **project** is one machine learning problem inside a workspace: the pipelines you build for it and the runs that train them. Knowing which level a thing lives at tells you who can see it and where to find it.
+
+## Workspaces
+
+A workspace has a **Name** (unique across the server) and an optional description. The person who creates a workspace becomes its administrator. You can belong to many workspaces, for example one per team or per client, and you switch between them with the context switcher in the sidebar.
+
+Workspaces are the unit of:
+
+- **Membership.** People are invited to a workspace and given a role. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+- **Shared assets.** Datasets, connections and secrets, registered models and deployments belong to the workspace, so every project in it can use them.
+- **Settings.** The **Settings** hub holds **General**, **Members**, **Usage & plan**, **Connections & secrets**, **Integrations**, **Automation** and **Templates**.
+- **Limits.** On the hosted service, the plan of a workspace sets its limits (see below).
+
+The app has no button to delete a workspace. Through the API, a workspace administrator can delete a workspace, which deletes everything in it, so treat that call with care.
+
+If you have no workspace yet, the **Workspaces** page offers **Create your first workspace**. Accounts that were created through public sign-up also get a personal workspace named after the person.
+
+## Projects
+
+A project groups the work on one problem, for example "Churn prediction" or "Demand forecast". Create one on the workspace's **Projects** page with **New project**: give it a **Name** (unique inside the workspace), a description and comma-separated tags.
+
+Inside a project you find the six project pages: **Overview**, **Data**, **Pipelines**, **Runs**, **Models** and **Deployments**. The project **Overview** follows the workflow from data to monitoring and points to the next step. See the [Tour of the app](/docs/getting-started/tour/).
+
+The person who creates a project is its owner. Project owners can change who may open and edit it, from **Members and access** in the project header.
+
+The app has no button to delete a project. Through the API, a project owner can delete a project, which removes its pipelines, runs and model candidates.
+
+## What lives at which level
+
+| Item | Level | Notes |
+|---|---|---|
+| Members and roles | Workspace | Project roles are layered on top. |
+| Datasets, connections and secrets | Workspace | Shared by all projects. A project picks the datasets it uses. |
+| Registered models | Workspace | A model remembers the project it came from, and the project's **Models** page shows those. |
+| Deployments | Workspace | Each deployment points back to the run and model that it serves. |
+| Templates and use cases | Workspace | Reusable starting points. |
+| Pipelines and their versions | Project | Each pipeline belongs to one project. |
+| Runs and model candidates | Project | Created when you train a pipeline. |
+| Notebooks and analyses | Project | Opened from the project's **More actions** menu. |
+| Comments | Project | Discussion attached to runs and model candidates. |
+
+## Starting points: use cases and samples
+
+You rarely need to start from an empty project. On the **Projects** page, **Start from a use case** opens a gallery of ready-made templates. Each card shows the task, the sample dataset, the target column, the preprocessing and the algorithms. **Use this template** creates a project, adds the bundled sample dataset to the workspace and opens a ready pipeline. Using the same template twice creates a second copy rather than overwriting the first. The [Quickstart](/docs/getting-started/quickstart/) uses this route.
+
+## Plans and limits
+
+On the hosted service, each workspace is on a plan (Free, Pro or Team). A plan limits things such as the number of members, the number of datasets, the size of a dataset, storage, the number of trainings that can run at the same time, and GPU training. **Settings** > **Usage & plan** shows your current use against the limits.
+
+When a limit is reached, mlflow stops the action and shows a message such as "Limit reached" with the figure that applies. Through the API, the same case is an HTTP 402 error with the code `plan_limit`. On a server you run yourself there are no plan limits unless your administrator sets some.
+
+## Next steps
+
+<CardGrid>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">Who can see and change what.</Card>
+<Card title="Data: datasets and sources" href="/docs/concepts/data/">How data enters a workspace.</Card>
+<Card title="Pipelines" href="/docs/concepts/pipelines/">The recipe that turns data into a model.</Card>
+</CardGrid>

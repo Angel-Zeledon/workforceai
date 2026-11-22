@@ -1,0 +1,132 @@
+---
+title: "Data types: numbers, categories, text and dates"
+description: "Each column type needs different handling; spotting the right type is the first modeling decision."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Tell numeric, categorical, ordinal, text and date columns apart"
+  - "Spot numbers that are really categories"
+  - "Choose a first preprocessing step per type"
+prerequisites: []
+docs:
+  - "concepts/data"
+  - "guides/data/explore"
+tryIt:
+  section: data
+  label: "Open a dataset profile"
+  steps:
+    - "Open Data, find a dataset and choose Explore."
+    - "Open the Columns tab and read the Type chip of every column."
+    - "Find one column whose detected type is not what you would expect, such as a zip code stored as a number, and decide how it should be treated."
+quiz:
+  - q: "A column called zip_code holds values such as 28001 and 08002. How should a model treat it?"
+    options:
+      - "As a number, because it is made of digits"
+      - "As a category, because arithmetic on zip codes has no meaning"
+      - "As text, to be counted by words"
+      - "It should always be dropped"
+    answer: 1
+    explain: "Zip codes are labels for places. 28001 is not 'more' than 08002 in any useful sense, and the difference between two codes means nothing. Treat them as categories (or derive a region from them)."
+  - q: "A column 'size' has the values small, medium and large. What kind of column is it, and what is a sensible encoding?"
+    options:
+      - "Nominal; one-hot encoding is the only option"
+      - "Ordinal; map to ranks such as 1, 2 and 3 so the order is kept"
+      - "Numeric; use as it is"
+      - "Date; extract the month"
+    answer: 1
+    explain: "The values have a natural order, so the column is ordinal. Mapping them to ranks keeps that order, which a model can use. One-hot encoding would throw the order away."
+  - q: "Why is the month often encoded as a pair of sine and cosine values instead of as the numbers 1 to 12?"
+    options:
+      - "To make the column larger"
+      - "So that December (12) and January (1) end up close together, as they are in reality"
+      - "Because models cannot read integers"
+      - "To remove the year"
+    answer: 1
+    explain: "Months repeat in a cycle. As plain numbers, December and January look 11 units apart. On a circle they are neighbours, and the pair of sine and cosine values puts them there."
+---
+
+## Intuition
+
+A spreadsheet cell holds a value, but the same digits can mean very different things. The number 28001 might be a price, a number of visitors or a zip code. In the first two cases it is a quantity and averaging makes sense. As a zip code it is just a name for a place. A model that treats the zip code as a quantity will look for a pattern in "bigger zip codes", which is nonsense.
+
+That is why the first modeling decision is not the algorithm. It is deciding **what kind of thing each column is**, because the type decides which operations make sense and how the column must be prepared.
+
+Five types cover most columns:
+
+- **Numeric.** A quantity where distances and averages mean something: age, price, temperature, number of visits.
+- **Categorical (nominal).** A label from a set with no order: country, colour, product type.
+- **Ordinal.** A label with a natural order but without equal steps: small, medium, large; or a satisfaction score from "poor" to "excellent".
+- **Text.** Free-form language: reviews, comments, descriptions.
+- **Date and time.** A point in time, which carries structure inside it: year, month, weekday, hour.
+
+Two further kinds of column deserve a mention. **Booleans** (yes or no) behave like a category with two values. **Identifiers** (customer number, order id) are unique labels that name a row but say nothing about it.
+
+## Picture it
+
+<Figure caption="The five column types, an example of each, and the usual first preparation step. These are starting points, not fixed rules.">
+<DataTypeCards />
+</Figure>
+
+The traps come from columns that **look** like one type and **are** another:
+
+| Looks like | Really is | Why it matters |
+|---|---|---|
+| Zip code, phone area code | Category | Arithmetic on labels is meaningless |
+| Customer id, order number | Identifier | Unique per row; a model can only memorise it |
+| A rating of 1 to 5 | Ordinal (often treated as numeric) | The step from 1 to 2 may not equal the step from 4 to 5 |
+| A year such as 2026 | Numeric or date, depending on use | Check whether trend over time is the point |
+| 0 and 1 flags | Boolean (a category) | The mean is a share, not a typical value |
+
+## The math
+
+Preparation turns each type into numbers a model can use. Three small formulas cover the common cases.
+
+**One-hot encoding** of a category with <M tex="k" /> distinct values creates <M tex="k" /> columns of 0 and 1. A row with value <M tex="j" /> gets a 1 in column <M tex="j" /> and 0 elsewhere. There is no order between the columns, which is exactly right for nominal data.
+
+**Ordinal encoding** maps ordered values to ranks, for example small, medium, large to 1, 2, 3. It assumes that the steps are about equal, so check that this is reasonable.
+
+**Cyclic encoding** is for values that wrap around, such as the month <M tex="m" /> in a year of 12 months. Replace <M tex="m" /> with two columns:
+
+<MathBlock tex="\sin\!\left(\frac{2\pi m}{12}\right), \qquad \cos\!\left(\frac{2\pi m}{12}\right)" />
+
+Each month becomes a point on a circle, and neighbouring months are neighbouring points, including December and January. The same trick works for weekday (period 7) and hour (period 24).
+
+## Worked example
+
+Take an illustrative customer table with eight columns and decide the type and the first step for each.
+
+| Column | Example values | Type | First step |
+|---|---|---|---|
+| customer_id | C-10492 | Identifier | Exclude from the model |
+| age | 34, 61 | Numeric | Check the range; scale if the algorithm needs it |
+| zip_code | 28001, 08002 | Category | One-hot encode, or group into regions |
+| plan | basic, standard, premium | Ordinal | Map to 1, 2, 3 |
+| country | ES, FR, PT, IT | Category | One-hot encode (4 columns) |
+| signup_date | 2026-03-14 | Date | Extract month and weekday; compute days since signup |
+| comment | "slow support" | Text | Drop at first, or count words |
+| churned | yes, no | Boolean | This is the target to predict |
+
+**Check the cyclic encoding.** For month 12 (December) the pair is <M tex="(\sin 2\pi, \cos 2\pi) = (0, 1)" />. For month 1 (January) it is <M tex="(\sin 30^\circ, \cos 30^\circ) = (0.5, 0.866)" />. The straight-line distance between these two points is <M tex="\sqrt{0.5^2 + (1 - 0.866)^2} = 0.518" />, which is the same as between any two neighbouring months. December and June, on opposite sides of the circle, are at distance 2. As plain numbers, December and January would differ by 11 and be treated as far apart.
+
+**Count the columns.** After these steps the model sees: age (1), plan (1), zip_code (one column per distinct code), country (4), month as sine and cosine (2), weekday (as needed), days since signup (1). A high-cardinality column like zip_code is the one to watch, because it can add thousands of columns. Grouping rare values or using a coarser region is often better.
+
+## How mlflow does it
+
+The data profile reads every column and assigns one of five **Type** chips: **numeric**, **categorical**, **datetime**, **boolean** or **text**. To see it, open **Data**, choose a dataset and select **Explore**, then open the **Columns** tab. You can search columns, filter by type and expand a column to see statistics, top values or sample values.
+
+Things to know:
+
+- The profile guesses the type from the values. It does not know that a column of digits is a zip code, so check the chips yourself. There is no separate ordinal type; an ordered category appears as categorical, and you decide how to encode it.
+- Columns that are unique on every row are flagged **ID-like**, and columns with one value for all rows are flagged **Constant**. Neither helps a model.
+- In **Pipelines**, preprocessing steps are grouped as **Imputation**, **Scaling** and **Encoding**, which line up with the first steps in the table above.
+
+## Common mistakes
+
+- **Treating codes as numbers.** Zip codes, product codes and similar labels look numeric. A model will look for order that is not there. Convert them to categories.
+- **Leaving an identifier in.** A unique id lets a flexible model memorise rows. It looks excellent in training and fails on new customers. Exclude identifiers.
+- **One-hot encoding a column with thousands of values.** It creates a huge, sparse table and slows everything. Group rare values or use a higher-level label.
+- **Encoding ordered values as unordered.** One-hot encoding "small, medium, large" throws away the order. Use ranks when the order carries information.
+- **Using a raw date.** A timestamp as one big number is almost useless. Extract the parts that matter (month, weekday, days since an event).
+- **Trusting the detected type blindly.** Automatic detection is a first guess. A quick look at a few values per column catches the wrong ones.

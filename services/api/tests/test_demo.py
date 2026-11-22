@@ -699,12 +699,12 @@ def test_migration_is_the_single_head(tmp_path, monkeypatch) -> None:
     cfg.set_main_option("script_location", str(_SERVER_ROOT / "pycaret_server" / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     assert script.get_heads() == ["c8f4d2a6e9b1"]
-    assert script.get_revision("c8f4d2a6e9b1").down_revision == "b7d2e9c4a1f8"
+    assert script.get_revision("c8f4d2a6e9b1").down_revision == "c9a4e1f7b305"
 
     db_file = tmp_path / "mig.db"
     url = f"sqlite:///{db_file}"
     monkeypatch.setenv("ALEMBIC_URL", url)
-    _run_alembic("upgrade", "b7d2e9c4a1f8", url=url)
+    _run_alembic("upgrade", "c9a4e1f7b305", url=url)
     con = sqlite3.connect(db_file)
     con.execute(
         "INSERT INTO users (id, email, is_active, is_superuser, token_version, created_at, "
@@ -720,7 +720,7 @@ def test_migration_is_the_single_head(tmp_path, monkeypatch) -> None:
     con.close()
     assert tuple(row) == (0, 0)
     assert "demo_grants" in tables
-    _run_alembic("downgrade", "b7d2e9c4a1f8", url=url)
+    _run_alembic("downgrade", "c9a4e1f7b305", url=url)
     con = sqlite3.connect(db_file)
     cols = {r[1] for r in con.execute("PRAGMA table_info(users)")}
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}

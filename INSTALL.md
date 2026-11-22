@@ -47,6 +47,7 @@ Brings up:
 |-------------|------|
 | `caddy`     | TLS, the only service publishing ports (80/443) |
 | `site`      | static landing (apex domain, `PYCARET_SITE_DOMAIN`) |
+| `learn`     | static lessons (`PYCARET_LEARN_DOMAIN`, optional) |
 | `web`       | React UI (app domain, `PYCARET_APP_DOMAIN`) |
 | `api`       | FastAPI backend |
 | `worker`    | job worker (health: Redis ping + DB `SELECT 1`) |
@@ -66,6 +67,7 @@ PYCARET_PG_PASSWORD=...
 PYCARET_JWT_SECRET=...
 PYCARET_SECRETS_KEY=...        # Fernet key
 PYCARET_SITE_DOMAIN=example.com        # landing (optional)
+PYCARET_LEARN_DOMAIN=learning.example.com  # lessons (optional)
 PYCARET_APP_DOMAIN=app.example.com     # the app; also CORS + public base URL
 ```
 

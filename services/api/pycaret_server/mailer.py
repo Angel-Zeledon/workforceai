@@ -98,7 +98,9 @@ def _from_header(address: str) -> str:
     return formataddr((name, address))
 
 
-def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
+def send_email(
+    to: str, subject: str, text: str, html_body: str, *, reply_to: str | None = None
+) -> bool:
     """Build and deliver a multipart message; return success, never raise."""
     settings = get_settings()
     if not settings.smtp_host:
@@ -114,6 +116,12 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
             settings.smtp_from or settings.smtp_username or "mlflow@localhost"
         )
         msg["To"] = to
+        if reply_to:
+            # Callers pass a validated bare address; refuse anything that
+            # could smuggle a header (EmailMessage would also raise).
+            if reply_to != "".join(reply_to.split()) or any(c in reply_to for c in ",;<>"):
+                raise ValueError("invalid reply-to")
+            msg["Reply-To"] = reply_to
         msg.set_content(text)
         msg.add_alternative(html_body, subtype="html")
         deliver(msg)

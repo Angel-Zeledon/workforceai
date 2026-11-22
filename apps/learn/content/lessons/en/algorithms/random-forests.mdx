@@ -1,0 +1,119 @@
+---
+title: "Random forests (and extra trees)"
+description: "Train many different decision trees and let them vote: averaging cancels much of the noise that a single tree memorises."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explain how a random forest builds many different trees and combines them"
+  - "Name the main hyperparameters of a forest and their effect"
+  - "Say when a random forest is a good first choice and where it falls short"
+prerequisites:
+  - "algorithms/decision-trees"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Compare one tree with a forest"
+  steps:
+    - "Open Pipelines and pick a classification pipeline."
+    - "Select the Model selection block and add Decision Tree Classifier, Random Forest Classifier and Extra Trees Classifier."
+    - "Click Train 3 algorithms and open the run."
+    - "Compare the cross-validated scores and the training times of the three candidates."
+quiz:
+  - q: "Why are the trees in a random forest different from each other?"
+    options:
+      - "Each tree is trained on a bootstrap sample of the rows and considers a random subset of columns at each split"
+      - "Each tree is trained on a different task"
+      - "Each tree uses a different loss function"
+      - "The trees are copies of the same tree with different names"
+    answer: 0
+    explain: "Randomness in the rows (bootstrap sampling) and in the candidate columns (max_features) makes the trees disagree on details, which is what makes averaging them useful."
+  - q: "You raise n_estimators from 100 to 500. What is the most likely effect?"
+    options:
+      - "A large drop in bias"
+      - "A small, steady gain or no change in score, and longer training"
+      - "The forest starts to overfit badly"
+      - "The score always falls"
+    answer: 1
+    explain: "More trees reduce variance with diminishing returns. A forest rarely overfits because of too many trees; it just becomes slower and larger."
+  - q: "Which is a real limitation of random forests compared with a single tree or a linear model?"
+    options:
+      - "They need the features to be scaled"
+      - "They cannot handle many columns"
+      - "They are harder to explain and larger and slower to use"
+      - "They cannot be used for regression"
+    answer: 2
+    explain: "A forest of hundreds of trees is not a flowchart a person can read, and it takes more memory and time to train and to predict. It does not need scaling and works for regression too."
+---
+
+## Intuition
+
+Ask one person to guess the number of sweets in a jar and the answer may be far off. Ask a hundred people and average the guesses, and the result is usually much closer. The individual errors point in different directions and cancel out. This is the "wisdom of the crowd", and it works only if the guessers make different mistakes.
+
+A single decision tree is a very flexible but unstable guesser: change a few training rows and the tree changes a lot. A **random forest** turns that weakness into a strength. It trains many trees, each on a slightly different view of the data, and combines their answers: a majority vote for classification, an average for regression. Each tree overfits in its own way, so the combination overfits much less.
+
+There are two sources of randomness. Each tree trains on a **bootstrap sample**: rows drawn with replacement, so some rows appear twice and some not at all. And at every split, each tree may only consider a random subset of the columns. The second trick matters: without it every tree would pick the same strongest column first and the trees would look alike.
+
+## Picture it
+
+<Figure caption="Three trees, each trained on a different bootstrap sample, vote on the same row. The forest returns the majority.">
+<ForestVote />
+</Figure>
+
+One tree gets this row wrong, but the other two outvote it. The more independent the trees are, the more often the crowd is right when individuals are wrong.
+
+## The math
+
+Suppose a forest has <M tex="B" /> trees. For regression the prediction is the average of the tree predictions, and for classification it is the majority vote (or the average of the class probabilities):
+
+<MathBlock tex="\hat{y}(x) = \frac{1}{B}\sum_{b=1}^{B} T_b(x)" />
+
+where <M tex="T_b" /> is tree number <M tex="b" />. If each tree has variance <M tex="\sigma^2" /> and any two trees have correlation <M tex="\rho" />, the variance of the average is
+
+<MathBlock tex="\rho\,\sigma^{2} + \frac{1-\rho}{B}\,\sigma^{2}" />
+
+This formula explains the two main knobs. Adding trees (larger <M tex="B" />) only shrinks the second term, so there are diminishing returns. Lowering the correlation <M tex="\rho" />, by sampling fewer columns at each split (<M tex="\text{max\_features}" />), shrinks the first term, which is what limits the average from the start.
+
+A bootstrap sample of <M tex="n" /> rows drawn with replacement contains about <M tex="1 - 1/e \approx 63\%" /> of the distinct rows. The other 37% are "out of bag" for that tree and can be used to estimate its error without a separate validation set.
+
+**Extra trees** push the randomness further: instead of searching for the best threshold on a column, each candidate column gets a random threshold, and the best of those random splits is kept. The trees are more different and cheaper to train, at the cost of a little more bias.
+
+## Worked example
+
+Assume each tree has variance 1 and any two trees have correlation 0.3. The variance of the average is 0.3 + 0.7 / B.
+
+| Trees B | Variance of the average |
+|---|---|
+| 1 | 1.00 |
+| 10 | 0.37 |
+| 100 | 0.307 |
+| 1,000 | 0.3007 |
+
+Going from 1 to 10 trees removes most of the reducible variance. Going from 100 to 1,000 changes it in the third decimal. The floor is set by the correlation of 0.3, not by the number of trees.
+
+A computed comparison, on a sample dataset with 768 rows scored with 5-fold stratified cross-validation in scikit-learn (seed 42, accuracy):
+
+| Model | Accuracy |
+|---|---|
+| One decision tree, no depth limit | 0.700 |
+| Random forest, 10 trees | 0.734 |
+| Random forest, 100 trees | 0.769 |
+| Extra trees, 100 trees | 0.755 |
+
+The forest beats the single tree by seven points, and most of that gain is already there with ten trees. Your numbers on other data will differ, but the order is typical: a forest is rarely worse than one tree.
+
+## How mlflow does it
+
+The algorithms are **Random Forest Classifier** and **Random Forest Regressor** (`rf`), and **Extra Trees Classifier** and **Extra Trees Regressor** (`et`). The parameters you can tune include `n_estimators` (searched from 10 to 300), `max_depth`, `max_features`, `min_samples_leaf`, `min_samples_split`, `criterion`, `bootstrap` and, for classification, `class_weight`. Forests do not need scaled inputs. Each parameter has a tooltip that says what raising or lowering it does.
+
+## Common mistakes
+
+- **Adding more trees to fix overfitting.** More trees do not reduce the gap if each tree is deep and the columns are noisy. Limit `max_depth` or raise `min_samples_leaf` instead.
+- **Believing a forest cannot overfit.** It overfits less than a tree but can still memorise. Check the cross-validated score, not the training score.
+- **Trusting default feature importance blindly.** Impurity-based importance favours columns with many distinct values and splits credit between correlated columns. Cross-check with permutation importance.
+- **Using a forest where you need to extrapolate.** A forest predicts averages of values seen in training, so it cannot go beyond the range of the target. A linear model can.
+- **Ignoring size and speed.** Hundreds of deep trees take memory and time to predict. If latency matters, measure it before deploying.

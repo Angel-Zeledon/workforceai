@@ -1,0 +1,75 @@
+---
+title: "Models and the registry"
+description: "Registered models, versions, production status, approvals and lineage."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/reproducibility"
+  - "responsible-ml/model-documentation"
+---
+
+A model candidate lives inside a run. A **registered model** is what you keep: a named, versioned model in the workspace's registry, which deployments point at. The registry is where you decide which version is the one in use, who has to approve it, and how it can be traced back to its data. For the screens, see [Models and the registry](/docs/guides/models/registry/).
+
+## From candidate to registered model
+
+You register a model by **promoting** a model candidate:
+
+- On a run, select **Register best model** to promote the best candidate, or open any candidate and select **Promote**.
+- Give the model a **Name**. Using the name of an existing model adds a new version to it; a new name creates a new registered model.
+- Add an optional description.
+
+Promotion saves the candidate's fitted pipeline, steps and model together, as a file that never changes. A registered model remembers the project and the run it came from, so the project's **Models** page lists it and the model's page links back. The baseline row of a run is a reference model and cannot be promoted.
+
+You can also create an empty registered model with **New model** on the **Models** page, and add versions to it later.
+
+A promotion can be **withdrawn** from the candidate, as long as no deployment uses it.
+
+## Versions and statuses
+
+A registered model has one or more **versions**, numbered v1, v2, v3. A version is immutable: retraining never changes an existing version, it adds a new one. Each version has a status:
+
+| Status | Meaning |
+|---|---|
+| **staging** | Registered, not yet in use. Every new version starts here. |
+| **production** | The version that is meant to serve. A model has at most one production version at a time: moving a version to production archives the previous one. |
+| **archived** | Retired. Kept for history. |
+
+The model page marks one version as **current**: the one that the model points at by default. The page shows each version's primary metric, when it was promoted and by whom, and whether a deployment is **Live** on it.
+
+Actions on a version:
+
+- **Deploy** creates a new endpoint that serves this version. See [Deployments and monitoring](/docs/concepts/deployments-and-monitoring/).
+- **Request promote** asks for the version to move to production through an approval.
+- **Roll back to this** makes an older version the current one again. It does not retrain anything.
+- **Archive** retires a version.
+- **View lineage** opens the lineage graph focused on this version.
+
+## Approvals
+
+Moving a version to production is a sensitive change, so it goes through an **approval**:
+
+1. A member who can edit the workspace selects **Request promote** on a version. This opens a request in **Approvals**, with **0 of N signatures**. The requester's own signature is never counted automatically.
+2. A workspace administrator other than the requester selects **Approve** (or **Reject**), with an optional comment. At least one counted signature must come from a workspace administrator.
+3. When the request has enough signatures, anyone who can write in the workspace selects **Execute promotion** (or **Execute action** in the inbox). The version becomes the production version.
+
+A request is **pending**, **approved**, **executed**, **rejected** or **cancelled**. By default one signature is needed, and a workspace can require more. A requester can ask for more signatures than the workspace minimum, but never fewer. In a workspace that has a single administrator, that administrator may approve their own request, with an explicit **Approve**.
+
+Workspace administrators can also move a version to production directly, without a request. The **Approvals** tab of **Models** is the inbox where requests are listed by state.
+
+## Lineage
+
+The **Lineage** tab of **Models** draws a graph of how things are connected: a dataset, the runs and candidates trained on it, the registered model versions promoted from them and the deployments serving them. Lineage is recorded automatically as you train, promote and deploy. Select a node to focus on the part of the graph around it, and use the table below the graph to see each connection with its relation and time.
+
+Lineage answers questions that come up in audits and incidents: which data was this model trained on, and which endpoints are affected if that data was wrong?
+
+## Model cards
+
+Every candidate has a **Model card** that documents it: the task, the target, the pipeline steps and the estimator with its hyperparameters, the metrics and diagnostic plots. You can export it as a document to share with reviewers. It is generated from what was recorded during training, so it stays accurate when you retrain. The lessons [Reproducibility](https://learning.mlflow.es/mlops/reproducibility/) and [Model documentation](https://learning.mlflow.es/responsible-ml/model-documentation/) explain why this matters.
+
+## Next steps
+
+<CardGrid>
+<Card title="Models and the registry" href="/docs/guides/models/registry/">Register, approve, roll back and deploy, step by step.</Card>
+<Card title="Deployments and monitoring" href="/docs/concepts/deployments-and-monitoring/">Serve a version as an endpoint.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">Who can approve and promote.</Card>
+</CardGrid>

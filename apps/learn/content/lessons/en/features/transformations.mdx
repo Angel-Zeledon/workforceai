@@ -1,0 +1,112 @@
+---
+title: "Transformations: log, power and binning"
+description: "Reshape skewed variables so models see relationships more clearly, and learn what binning gives and costs."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Use log and power transforms on skewed data"
+  - "Know when binning helps or hurts"
+  - "Transform a target and map predictions back to the original scale"
+prerequisites:
+  - "features/scaling"
+docs:
+  - "modeling/preprocessing"
+  - "tasks/regression"
+tryIt:
+  section: pipelines
+  label: "Add a power transform"
+  steps:
+    - "Open Pipelines and pick a regression pipeline with a skewed numeric column."
+    - "In the step catalog, open the Scaling category and add Power Transformer."
+    - "Choose Yeo-Johnson, which accepts zero and negative values, and train."
+    - "Compare the run with a copy of the pipeline without the step."
+quiz:
+  - q: "A column of incomes has a long right tail. Which transform most directly compresses the large values?"
+    options:
+      - "Standard scaling"
+      - "log(1 + x)"
+      - "Min-max scaling"
+      - "Squaring"
+    answer: 1
+    explain: "A logarithm grows slowly, so large values are pulled in much more than small ones. Scaling is a linear map and does not change the shape."
+  - q: "When can Box-Cox NOT be used, while Yeo-Johnson can?"
+    options:
+      - "When the data is skewed"
+      - "When the data contains zero or negative values"
+      - "When the data has outliers"
+      - "When the data is categorical"
+    answer: 1
+    explain: "Box-Cox needs strictly positive values. Yeo-Johnson is defined for any real number."
+  - q: "You train a model on log(1 + price) and it predicts 6.9. What do you report as the price?"
+    options:
+      - "6.9"
+      - "exp(6.9) - 1, about 991"
+      - "log(6.9)"
+      - "6.9 squared"
+    answer: 1
+    explain: "Predictions live on the transformed scale and must be mapped back with the inverse, here exp(x) - 1. Note that the back-transformed value tends towards the median, not the mean, of the price."
+---
+
+## Intuition
+
+Many real quantities are not symmetric: incomes, prices, waiting times, counts. Most values are small and a few are huge. A model that assumes roughly symmetric relationships, such as linear regression, struggles with that: the few giants dominate the fit.
+
+A **transformation** applies a function to every value to change the shape of the distribution. The most common one for right-skewed positive data is the logarithm. It turns multiplication into addition: the step from 10 to 100 and the step from 1,000 to 10,000 become the same size. Large values are compressed and small values are spread out, so the variable looks more symmetric and its relationship with the target is often closer to a straight line.
+
+There are three tools to know:
+
+- **Log**: simple, interpretable, for positive skewed data.
+- **Power transforms** (Box-Cox, Yeo-Johnson): a family of transforms whose exponent is chosen from the data to make it as bell-shaped as possible.
+- **Binning**: cut a numeric column into ranges ("under 30", "30 to 50", "over 50"). It trades detail for robustness and can capture non-linear effects with a simple model, but it throws information away.
+
+## Picture it
+
+<Figure caption="A right-skewed variable before and after a log transform: the long tail shrinks and the shape becomes closer to symmetric. The bar heights are a schematic illustration.">
+<SkewTransform />
+</Figure>
+
+## The math
+
+**Log.** <M tex="x' = \log(1 + x)" /> (written <M tex="\text{log1p}" /> in code) works for <M tex="x > -1" />, and keeps 0 at 0. Its inverse is <M tex="x = e^{x'} - 1" />.
+
+**Power transforms.** Box-Cox, for strictly positive <M tex="x" />, with exponent <M tex="\lambda" />:
+
+<MathBlock tex="x' = \begin{cases} \dfrac{x^{\lambda} - 1}{\lambda} & \lambda \neq 0 \\[2mm] \ln x & \lambda = 0 \end{cases}" />
+
+Yeo-Johnson extends the same idea to zero and negative values. In both, <M tex="\lambda" /> is fitted from the training data by maximum likelihood, so it is a learned parameter, like the mean in standard scaling. When <M tex="\lambda < 1" /> large values are compressed; when <M tex="\lambda > 1" /> they are stretched.
+
+**Skewness** measures asymmetry: 0 for a symmetric variable, positive for a long right tail.
+
+**Back-transforming a target.** If the model predicts <M tex="\hat{y}'" /> on the transformed scale, the prediction on the original scale is <M tex="g^{-1}(\hat{y}')" />. For the log, <M tex="e^{\hat{y}'} - 1" />. Because the transform is non-linear, the back-transformed value is closer to the median than the mean of the distribution of possible outcomes. For many uses that is fine; if you need the mean, apply a correction or model the original scale.
+
+## Worked example
+
+Eight values of a skewed variable: 1, 2, 3, 5, 10, 20, 50, 200. (Computed with NumPy, SciPy and scikit-learn.)
+
+- The mean is 36.4 and the median 7.5: the tail drags the mean far above the middle. The skewness is **2.04**.
+- After <M tex="\log(1+x)" /> the values are 0.69, 1.10, 1.39, 1.79, 2.40, 3.04, 3.93, 5.30. The skewness falls to **0.68**.
+- A Yeo-Johnson transform fits <M tex="\lambda \approx -0.28" /> on these eight values and brings the skewness down to about **0.17**, closer to symmetric than the plain log.
+
+Target example. Suppose the price of a house in thousands is 100 and 1,000 for two houses. Their log(1 + price) values are 4.62 and 6.91. A model that predicts 6.909 for a third house gives back exp(6.909) - 1, which is 1,000.0 (to the displayed precision). The mapping is automatic when the tool undoes the transform for you; if you do it by hand, always apply the inverse.
+
+**Binning.** Age 18 to 80 cut into "under 30", "30 to 50", "over 50". A linear model can now give each band its own level, so it can capture an effect that rises, then flattens. The costs: everyone in a band is treated as identical (a person of 29 and one of 18 get the same value), the cut points are arbitrary, and a person of 30 and a person of 29 are suddenly "different". Prefer a power transform or a flexible model first; bin when the relationship is truly step-like, or for communication.
+
+## How mlflow does it
+
+- **Steps.** In Pipeline Studio, the **Scaling** category of the step catalog has **Log Transform** (log1p, for values above -1; no settings) and **Power Transformer**, with **method** set to **yeo-johnson** (the default) or **box-cox** (strictly positive values only). The **Quantile Transformer** maps values to a uniform or normal distribution.
+- **Learned on training rows.** The power transform's exponent is fitted on the training rows of each fold, like any other step.
+- **Recommendations.** The recommender looks at skew and outliers to suggest scalers; transforms are yours to add.
+- **Quick train wizard.** The **Transformation** toggle applies a Yeo-Johnson power transform to the numeric features.
+- **Time series targets.** In a forecasting pipeline, scalers, **Power Transformer** and **Log Transform** can be applied to the target series itself, and mlflow undoes the transform on the forecasts.
+- **Binning.** There is no binning step in the catalog at the moment. Prepare bands in your data before upload, using fixed, documented cut points, not ones computed from the test rows.
+
+## Common mistakes
+
+- **Using log on zero or negative values.** The plain log is undefined there. Use log(1 + x) for non-negative data, or Yeo-Johnson for any values.
+- **Transforming before splitting.** A fitted exponent uses all rows. Keep the transform in the pipeline.
+- **Forgetting to invert the target.** Reporting errors on the log scale hides the real size of the mistakes. Always evaluate in the units people understand.
+- **Expecting trees to benefit.** Tree models are unaffected by monotonic transforms of a feature, because they split on order, not on value.
+- **Binning by default.** It discards information and creates artificial jumps. Use it for step-like effects or for explanation, and choose the cut points from domain knowledge.
+- **Judging by looks only.** A transform that makes a histogram prettier may not help the model. Compare the cross-validated score with and without it.

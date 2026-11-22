@@ -1,0 +1,121 @@
+---
+title: "Outliers"
+description: "Errors, rare events or the signal itself: how to find outliers and when to treat them."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Detect outliers with IQR fences and z-scores"
+  - "Separate data errors from real extreme values"
+  - "Choose between clipping, winsorizing, transforming and keeping"
+prerequisites:
+  - "data/exploratory-data-analysis"
+docs:
+  - "modeling/preprocessing"
+  - "guides/data/explore"
+tryIt:
+  section: pipelines
+  label: "Add a winsorization step"
+  steps:
+    - "Open Pipelines and pick a pipeline."
+    - "In the step catalog, open the Outliers category and add Winsorization."
+    - "Leave the limits at 0.05, or change them, and train."
+    - "Compare the run with a copy of the pipeline that has no outlier step."
+quiz:
+  - q: "A column has values 4, 5, 5, 6, 6, 7, 7, 8, 9 and 40. Q1 is 5.25 and Q3 is 7.75. Which values fall outside the 1.5 x IQR fences?"
+    options:
+      - "None"
+      - "Only 40"
+      - "4 and 40"
+      - "Every value above the mean"
+    answer: 1
+    explain: "The IQR is 2.5, so the fences are 5.25 - 3.75 = 1.5 and 7.75 + 3.75 = 11.5. Only 40 is outside. The value 4 is inside the lower fence."
+  - q: "A delivery time of 9,000 minutes appears in a dataset where every other value is under 300. What should you do first?"
+    options:
+      - "Clip it to the 95th percentile"
+      - "Find out whether it is a data error, for example a wrong unit or a default value, before choosing a treatment"
+      - "Delete the whole column"
+      - "Leave it, because outliers never matter"
+    answer: 1
+    explain: "A value that cannot happen in the real world is an error and should be fixed or removed at the source. A value that is rare but possible is information, and treating it blindly may hide the very cases you care about."
+  - q: "Why can a z-score fail to flag a single huge outlier in a small sample?"
+    options:
+      - "Because z-scores only work on categories"
+      - "Because the outlier itself inflates the standard deviation, which shrinks its own z-score"
+      - "Because z-scores ignore the mean"
+      - "Because small samples have no variance"
+    answer: 1
+    explain: "The mean and standard deviation are both pulled by the outlier. In the worked example, the value 40 has a z-score of only about 2.8, below the common cut-off of 3. Median-based rules such as the IQR fences are more robust."
+---
+
+## Intuition
+
+Imagine you ask ten colleagues how many minutes their commute takes. Nine say between 4 and 9 minutes, and one says 40. That one answer pulls the average up, and it tells you something: perhaps that colleague lives far away, perhaps they typed the wrong number, perhaps they included a stop at the pharmacy. You cannot know from the number alone.
+
+An **outlier** is a value far from the others. The word describes a position in the data, not a cause. Three causes are common:
+
+- **An error.** A wrong unit, a typo, or a placeholder such as 9999 or -1 used for "unknown".
+- **A rare but real event.** A very large purchase, a heat wave, a machine failure.
+- **The signal.** In fraud or fault detection, the extreme values are exactly what you want to find.
+
+The right treatment depends on the cause, so the first step is always to look at the rows, not to apply a rule. Models also differ: linear models and distance-based models are pulled hard by a single extreme value, while tree-based models mostly just split around it.
+
+## Picture it
+
+<Figure caption="Ten values on a number line. The box is the middle half of the data; the dashed lines are the fences 1.5 interquartile ranges beyond the box. Only the value 40 is outside.">
+<OutlierFences />
+</Figure>
+
+Nine values sit close together. The value 40 is far outside the fences, so it is flagged. Note what the fences are built from: quartiles, which a single extreme value barely moves.
+
+## The math
+
+Two standard detection rules.
+
+**IQR fences.** Let <M tex="Q_1" /> and <M tex="Q_3" /> be the first and third quartiles (the values below which 25% and 75% of the data fall), and <M tex="\text{IQR} = Q_3 - Q_1" />. A value <M tex="x" /> is an outlier when
+
+<MathBlock tex="x < Q_1 - 1.5\,\text{IQR} \quad\text{or}\quad x > Q_3 + 1.5\,\text{IQR}" />
+
+The factor 1.5 is a convention, not a law of nature. A larger factor, such as 3, flags only extreme cases.
+
+**Z-score.** With mean <M tex="\mu" /> and standard deviation <M tex="s" />,
+
+<MathBlock tex="z = \frac{x - \mu}{s}" />
+
+and values with <M tex="|z| > 3" /> are often flagged. This rule assumes the data is roughly bell-shaped, and it uses the mean and standard deviation, which are themselves moved by outliers.
+
+Three common treatments:
+
+- **Clip** to the fences: replace any value below the lower fence by the lower fence, and any value above the upper fence by the upper fence.
+- **Winsorize** at a chosen percentile: replace values below the <M tex="p" />-th percentile and above the <M tex="(1-p)" />-th percentile by those percentiles. With <M tex="p = 0.05" />, the lowest and highest 5% are pulled in.
+- **Transform** the variable, for example with a logarithm, so that large values are compressed (see [Transformations](/features/transformations/)).
+
+## Worked example
+
+Take ten commute times in minutes: 4, 5, 5, 6, 6, 7, 7, 8, 9, 40. (We computed every number below with NumPy's default quantile method.)
+
+1. **Quartiles.** <M tex="Q_1 = 5.25" />, <M tex="Q_3 = 7.75" />, so <M tex="\text{IQR} = 2.5" />.
+2. **Fences.** Lower: <M tex="5.25 - 1.5 \times 2.5 = 1.5" />. Upper: <M tex="7.75 + 1.5 \times 2.5 = 11.5" />. Only 40 is outside.
+3. **Z-score.** The mean is 9.7 and the sample standard deviation is 10.75, so the z-score of 40 is <M tex="(40 - 9.7)/10.75 \approx 2.82" />. That is below 3: the z-score rule misses the outlier, because the outlier inflated the standard deviation.
+4. **Effect of clipping.** After clipping 40 to 11.5, the mean falls from 9.7 to 6.85. Without that value at all, the mean of the other nine is 6.33, and the median is 6.5 before and after.
+
+So the mean moved by almost 3 minutes because of one row; the median did not move. That is why robust statistics are the safer way to detect extremes.
+
+Now the decision. If 40 was typed in the wrong unit (say 4.0 hours), fix it. If it is a real long commute and you expect more of them, keep it, and prefer a model or scaling method that tolerates it. If you only want the model not to be dominated by it, clip or winsorize.
+
+## How mlflow does it
+
+- **Profile.** In the data profile, numeric columns show an **Outliers (IQR)** statistic, the count of values outside the 1.5 x IQR fences. When more than 5% of a column's rows are outliers, the profile raises an outlier warning and the **Quality** tab scores it under **Outliers**.
+- **Winsorization step.** In Pipeline Studio, the **Outliers** category of the step catalog has **Winsorization**. Its **limits** parameter (default 0.05, from 0 to 0.5) is the share clipped at each end.
+- **Outlier Treatment step.** The same category has **Outlier Treatment**, which clips values to the 1.5 x IQR fence. Clipping is the only method; it never removes rows.
+- **Fitted on training rows.** The quantiles are learned from the training rows of each fold and then applied to the rows being scored, so the step does not leak.
+- **Row removal.** The quick train wizard has a **Remove outliers** toggle that drops rows flagged by an isolation forest before training. It is off by default, with the note that outliers are sometimes signal.
+
+## Common mistakes
+
+- **Deleting outliers because they are inconvenient.** The rows may be exactly the cases the model will meet in production. Check their cause first, and remove only what is truly an error.
+- **Using z-scores on small or skewed samples.** The outlier distorts the mean and standard deviation, so it can hide itself. Prefer IQR fences or the median absolute deviation.
+- **Treating on the whole dataset before splitting.** Quantiles computed on all rows use information from the test rows. Put the step in the pipeline so it is fitted on training rows only.
+- **Clipping the target by habit.** Changing the target changes what you are predicting. Treat target outliers separately and say so in your report.
+- **Ignoring the model.** Tree ensembles are fairly tolerant of extreme values; linear models, k-nearest neighbours and anything that scales by the standard deviation are not. Decide with the algorithm in mind.

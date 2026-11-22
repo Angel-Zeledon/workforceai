@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
 import type { TaskType } from '@/api/types';
 import {
@@ -102,10 +103,15 @@ export function useRunResults(runId: string) {
   const cards = metricCards.data;
 
   const modelList = models.data;
+  const { t: tr } = useTranslation('runs');
   const nameOf = useMemo(
-    () => (t: ResultTrial) =>
-      t.name ?? (modelList ?? []).find((m) => m.id === t.model_id)?.name ?? t.model_id,
-    [modelList],
+    () => (t: ResultTrial) => {
+      if (t.is_baseline) return tr('leaderboard.baselineName');
+      const catalogue = (modelList ?? []).find((m) => m.id === t.model_id)?.name;
+      // The API falls back to the raw estimator id when a trial has no name.
+      return t.name && t.name !== t.model_id ? t.name : (catalogue ?? t.name ?? t.model_id);
+    },
+    [modelList, tr],
   );
 
   const items = useMemo(() => (trials.data?.items ?? []) as ResultTrial[], [trials.data]);

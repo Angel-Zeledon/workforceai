@@ -3,7 +3,9 @@
  *
  * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page
- * (landing).
+ * (landing and docs). One root layout serves both locales; the tiny inline
+ * script sets <html lang="es"> on /es/ pages (the docs body also carries
+ * lang), which keeps a single static 404 page and layout tree.
  */
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/geist';
@@ -70,7 +72,15 @@ export const viewport: Viewport = { themeColor: '#0f1e45' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          // Static export: one HTML shell per page, lang fixed up before paint.
+          dangerouslySetInnerHTML={{
+            __html: "if(location.pathname.indexOf('/es/')===0)document.documentElement.lang='es';",
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-surface text-ink-800 antialiased">
         <SiteHeader />
         <main className="flex-1">{children}</main>
