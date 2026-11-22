@@ -31,7 +31,7 @@ function clampInt(text: string, low: number, high: number, fallback: number): nu
 }
 
 /** Integer box that lets the user type freely and clamps on blur. */
-function IntBox({
+export function IntBox({
   id,
   value,
   low,

@@ -21,6 +21,9 @@ export interface User {
   is_active: boolean;
   is_superuser: boolean;
   created_at: string;
+  email_verified_at?: string | null;
+  /** True while the user must verify their email before using the app. */
+  email_verification_pending?: boolean;
 }
 
 export interface SetupStatus {
@@ -41,6 +44,14 @@ export interface AuthConfig {
   terms_version: string;
   /** True when the server has SMTP configured (password reset + notifications). */
   email_enabled?: boolean;
+  /** True when new accounts must verify their email (sign-up then answers 202). */
+  email_verification_required?: boolean;
+}
+
+/** Sign-up answer while email verification is on (no tokens; sign in next). */
+export interface SignupPending {
+  detail: string;
+  verification_required: true;
 }
 
 export interface NotificationPrefs {
@@ -1330,6 +1341,19 @@ export interface ForecastSettings {
   date_column?: string;
 }
 
+/** Cross-validation splitters of a classification / regression pipeline. The
+ *  group ones keep every group (see `fold_groups`) inside a single fold. */
+export type CvFoldStrategy = 'stratifiedkfold' | 'kfold' | 'groupkfold' | 'stratifiedgroupkfold';
+
+/** `model_selection.validation` of a classification / regression pipeline. */
+export interface ValidationSettings {
+  /** Number of cross-validation folds (engine default 10). */
+  fold?: number;
+  fold_strategy?: CvFoldStrategy;
+  /** Column naming each row's group (a patient, a store); not used as a feature. */
+  fold_groups?: string;
+}
+
 /** One step instance inside a `PipelineSpec.steps` array. `id` here is a
  *  per-instance identifier (assigned client-side when the block is
  *  added), distinct from `type` (the `StepCard.id` this instance is of). */
@@ -1377,6 +1401,8 @@ export interface ModelSelection {
   sort?: string | null;
   /** Time series only: horizon and cross-validation settings. */
   forecast?: ForecastSettings;
+  /** Classification / regression only: folds, fold strategy and group column. */
+  validation?: ValidationSettings;
   [key: string]: unknown;
 }
 

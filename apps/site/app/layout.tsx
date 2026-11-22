@@ -3,7 +3,7 @@
  *
  * Sets up the typography (Geist + Geist Mono via @fontsource-variable, self-hosted),
  * meta tags, and the persistent header / footer that wrap every page
- * (landing, docs, reference, blog).
+ * (landing).
  */
 import type { Metadata } from 'next';
 import '@fontsource-variable/geist';
@@ -16,16 +16,15 @@ import { SITE_URL } from '@/lib/site-url';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'PyCaret Studio — machine learning, built visually',
-    template: '%s · PyCaret',
+    default: 'mlflow — machine learning, built visually',
+    template: '%s · mlflow',
   },
   description:
-    'PyCaret Studio is an open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
+    'mlflow is a self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want, and compare, version and export the results. No code required. Platform license $20,000 USD; contact sales.',
   keywords: [
-    'pycaret',
+    'mlflow',
     'machine learning',
     'automl',
-    'python',
     'data science',
     'low-code',
     'visual machine learning',
@@ -33,8 +32,8 @@ export const metadata: Metadata = {
     'self-hosted',
     'mlops',
   ],
-  authors: [{ name: 'PyCaret contributors', url: 'https://github.com/pycaret/pycaret' }],
-  creator: 'Moez Ali',
+  authors: [{ name: 'mlflow' }],
+  creator: 'mlflow',
   openGraph: {
     // OG image comes from the file-based `app/opengraph-image.tsx`
     // convention; Next.js prerenders it to PNG at build time and
@@ -42,14 +41,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: SITE_URL,
-    siteName: 'PyCaret',
-    title: 'PyCaret Studio — machine learning, built visually',
+    siteName: 'mlflow',
+    title: 'mlflow — machine learning, built visually',
     description:
-      'Open-source, self-hosted visual machine learning platform. Connect a dataset, decide how every column is transformed, train any algorithm you want — and compare, version and export the results. No code required.',
+      'Self-hosted visual machine learning platform. Platform license $20,000 USD; contact sales.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PyCaret Studio',
+    title: 'mlflow',
     description: 'Machine learning, built visually.',
   },
   icons: {
@@ -64,7 +63,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-white text-ink-800 antialiased">
+      <body className="min-h-screen flex flex-col bg-surface text-ink-800 antialiased">
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />

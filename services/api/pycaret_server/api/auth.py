@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server import mailer, notifications
+from pycaret_server import email_verification, mailer, notifications
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
     ChangePasswordRequest,
@@ -27,12 +27,15 @@ from pycaret_server.api.schemas import (
     ProfileUpdate,
     RefreshRequest,
     ResetPasswordRequest,
+    SignupPendingResponse,
     SignupRequest,
     TokenPairResponse,
     UserResponse,
+    VerifyEmailRequest,
 )
 from pycaret_server.auth import (
     CurrentUser,
+    CurrentUserAllowUnverified,
     bump_token_version,
     create_access_token,
     create_refresh_token,
@@ -81,6 +84,7 @@ def auth_config() -> AuthConfigResponse:
         allow_public_signup=settings.allow_public_signup,
         terms_version=settings.terms_version,
         email_enabled=mailer.email_enabled(),
+        email_verification_required=email_verification.verification_required(),
     )
 
 
@@ -118,24 +122,51 @@ def _create_personal_workspace(
     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "could not allocate a workspace")
 
 
+_SIGNUP_PENDING = (
+    "Check your inbox: we sent a link to confirm your email address. Sign in, then open the link."
+)
+
+
+def _signup_pending() -> JSONResponse:
+    return JSONResponse(
+        SignupPendingResponse(detail=_SIGNUP_PENDING).model_dump(),
+        status_code=status.HTTP_202_ACCEPTED,
+    )
+
+
 @router.post(
     "/signup",
     response_model=TokenPairResponse,
     status_code=status.HTTP_201_CREATED,
+    responses={202: {"model": SignupPendingResponse}},
     dependencies=[
         Depends(limit_by_ip("signup", "rate_limit_signup_ip", "rate_limit_signup_window_seconds"))
     ],
 )
 def signup(
     payload: SignupRequest,
+    request: Request,
+    background: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
-) -> TokenPairResponse:
+) -> TokenPairResponse | JSONResponse:
     """Public self-service sign-up.
 
-    Creates a regular (non-superuser) user who accepted the current terms, a
-    personal workspace they administer, and returns the same token pair as
-    ``/auth/login``. The audit middleware scrubs ``password`` from the logged
-    body, so the secret never reaches the audit log.
+    Creates a regular (non-superuser) user who accepted the current terms
+    and a personal workspace they administer. The audit middleware scrubs
+    ``password`` from the logged body, so the secret never reaches the
+    audit log.
+
+    With email verification on, the answer is 202 with the same body for a
+    new and an already registered address (AU-6 revisited): a new account
+    gets a verification link, the owner of an existing one gets a "someone
+    tried to sign up" notice with sign-in and reset links. Mail goes out
+    after the response. No tokens are returned; the client signs in with
+    the password it just chose (an unverified user can sign in and is
+    gated). Both paths pay one bcrypt hash and share a per-email limit, so
+    a 429 says nothing either.
+
+    With verification off, the pre-verification contract stands: 201 with a
+    token pair, 409 for a taken address.
     """
     settings = get_settings()
     if not settings.allow_public_signup:
@@ -144,12 +175,24 @@ def signup(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "terms must be accepted")
 
     email = str(payload.email).lower()
+    verify = email_verification.verification_required()
+    if verify:
+        enforce_limit(
+            request,
+            "verify-mail:email",
+            normalize_email(email),
+            settings.rate_limit_verify_email,
+            settings.rate_limit_verify_window_seconds,
+        )
     # One generic message regardless of how the existing address was cased.
-    # This 409 confirms the address is registered (security audit AU-6). Accepted
-    # by owner ruling: there is no email verification, and sign-up is off by
-    # default, so there is no "already registered" email to send instead.
+    # Without verification this 409 confirms the address is registered
+    # (security audit AU-6, accepted by owner ruling for that mode).
     conflict = HTTPException(status.HTTP_409_CONFLICT, "an account with this email already exists")
     if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
+        if verify:
+            hash_password(payload.password)  # same bcrypt cost as the new-account path
+            background.add_task(email_verification.notify_existing_signup, email)
+            return _signup_pending()
         raise conflict
 
     display_name = (payload.display_name or "").strip() or None
@@ -167,10 +210,17 @@ def signup(
         db.flush()
     except IntegrityError:  # lost a race with a concurrent sign-up
         db.rollback()
+        if verify:
+            background.add_task(email_verification.notify_existing_signup, email)
+            return _signup_pending()
         raise conflict from None
 
     workspace = _create_personal_workspace(db, display_name, email, user.id)
     db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="admin"))
+    if verify:
+        db.commit()
+        background.add_task(email_verification.send_verification, user.id)
+        return _signup_pending()
 
     access_token = create_access_token(user_id=user.id, email=user.email, is_superuser=False)
     refresh_plain, refresh_hash, expires_at = create_refresh_token()
@@ -385,13 +435,79 @@ def _user_response(user: User) -> UserResponse:
         created_at=user.created_at,
         terms_accepted_at=user.terms_accepted_at,
         terms_version=user.terms_version,
+        email_verified_at=user.email_verified_at,
+        email_verification_pending=email_verification.is_pending(user),
     )
 
 
 @router.get("/me", response_model=UserResponse)
-def me(user: CurrentUser) -> UserResponse:
-    """Return the authenticated user."""
+def me(user: CurrentUserAllowUnverified) -> UserResponse:
+    """Return the authenticated user (also while their email is unverified)."""
     return _user_response(user)
+
+
+# ------------------------------------------------------- email verification
+
+
+@router.post(
+    "/verify-email",
+    dependencies=[
+        Depends(limit_by_ip("verify", "rate_limit_verify_ip", "rate_limit_verify_window_seconds"))
+    ],
+)
+def verify_email(
+    payload: VerifyEmailRequest,
+    user: CurrentUserAllowUnverified,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, bool]:
+    """Redeem a verification link as the signed-in owner of the account.
+
+    The token must have been issued to the caller for their current
+    address, unused and unexpired; it is claimed by one conditional UPDATE.
+    Requiring the session as well as the token means only someone holding
+    both the password and the inbox can verify (see
+    ``pycaret_server/email_verification.py``). Already verified callers
+    with a spent link get the same 400 as any invalid link.
+    """
+    if not email_verification.consume(db, user, payload.token):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "this verification link is invalid or expired"
+        )
+    db.commit()
+    return {"verified": True}
+
+
+@router.post(
+    "/resend-verification",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(limit_by_ip("verify", "rate_limit_verify_ip", "rate_limit_verify_window_seconds"))
+    ],
+)
+def resend_verification(
+    request: Request,
+    background: BackgroundTasks,
+    user: CurrentUserAllowUnverified,
+) -> dict[str, str]:
+    """Mail the caller a fresh verification link (older links stop working).
+
+    Signed-in only, so it cannot be aimed at someone else's address. The
+    answer is the same whether or not a mail goes out (already verified
+    callers get none). Shares the per-email limit with sign-up.
+    """
+    settings = get_settings()
+    if not mailer.email_enabled():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "email is not configured")
+    enforce_limit(
+        request,
+        "verify-mail:email",
+        normalize_email(user.email),
+        settings.rate_limit_verify_email,
+        settings.rate_limit_verify_window_seconds,
+    )
+    if user.email_verified_at is None:
+        background.add_task(email_verification.send_verification, user.id)
+    return {"detail": "If your email still needs confirming, a new link is on its way."}
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -446,6 +562,7 @@ def change_password(
     keep = hash_refresh_token(payload.refresh_token) if payload.refresh_token else None
     _revoke_sessions(db, user.id, keep_hash=keep)
     db.commit()
+    email_verification.notify_password_changed(user.email, how="changed")
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -765,7 +882,12 @@ def reset_password(
         t.used_at = now
     _revoke_sessions(db, user.id)
     bump_token_version(user)
+    # The link reached this inbox and its holder chose the password: the
+    # same proof a verification link gives, and the recovery path for an
+    # address somebody else registered first.
+    email_verification.mark_verified(db, user, now)
     db.commit()
+    email_verification.notify_password_changed(user.email, how="reset")
 
 
 # ------------------------------------------------- notification preferences

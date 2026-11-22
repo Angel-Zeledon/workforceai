@@ -90,6 +90,14 @@ def deliver(msg: EmailMessage) -> None:
         s.send_message(msg)
 
 
+def _from_header(address: str) -> str:
+    """Add the ``PYCARET_SMTP_FROM_NAME`` display name to a bare From address."""
+    name = (get_settings().smtp_from_name or "").strip()
+    if not name or "<" in address:
+        return address  # already "Name <addr>", or no name configured
+    return formataddr((name, address))
+
+
 def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
     """Build and deliver a multipart message; return success, never raise."""
     settings = get_settings()
@@ -98,10 +106,9 @@ def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
     try:
         msg = EmailMessage()
         msg["Subject"] = " ".join(subject.split())[:200]
-        sender = settings.smtp_from or settings.smtp_username or "mlflow@localhost"
-        if "<" not in sender and settings.smtp_from_name:
-            sender = formataddr((settings.smtp_from_name, sender))
-        msg["From"] = sender
+        msg["From"] = _from_header(
+            settings.smtp_from or settings.smtp_username or "mlflow@localhost"
+        )
         msg["To"] = to
         msg.set_content(text)
         msg.add_alternative(html_body, subtype="html")
@@ -140,7 +147,16 @@ _BLUE = "#2563eb"
 _FONT = "'Geist Variable', Geist, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 
-def render_html(*, heading: str, paragraphs: list[str], cta: tuple[str, str] | None = None) -> str:
+_BRAND = "mlflow"
+
+
+def render_html(
+    *,
+    heading: str,
+    paragraphs: list[str],
+    cta: tuple[str, str] | None = None,
+    brand: str = _BRAND,
+) -> str:
     """Studio v2 card layout: gradient bar, white card, blue primary button."""
     body = "".join(
         f'<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#3f3f46;">'
@@ -167,7 +183,7 @@ def render_html(*, heading: str, paragraphs: list[str], cta: tuple[str, str] | N
         '<div style="height:6px;background:linear-gradient(135deg,#2563eb,#06b6d4);"></div>'
         '<div style="padding:28px;">'
         '<p style="margin:0 0 20px;font-size:13px;font-weight:600;color:#71717a;">'
-        "mlflow</p>"
+        f"{html.escape(brand)}</p>"
         f'<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#09090b;">'
         f"{html.escape(heading)}</h1>"
         f"{body}{button}"
@@ -191,7 +207,7 @@ def password_reset_message(link: str, ttl_minutes: int) -> tuple[str, str, str]:
 
 
 def notification_message(
-    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in Studio"
+    *, heading: str, lines: list[str], link: str | None, link_label: str = "Open in mlflow"
 ) -> tuple[str, str]:
     """Return ``(text, html)`` for a notification email."""
     footer = "You can change these emails under Account settings > Notifications."
@@ -202,3 +218,72 @@ def notification_message(
         cta=(link_label, link) if link else None,
     )
     return text, page
+
+
+def verification_message(link: str, ttl_hours: int) -> tuple[str, str, str]:
+    """Return ``(subject, text, html)`` for the verify-your-email message."""
+    subject = "Verify your email for mlflow"
+    intro = "Confirm that this is your email address to finish setting up your mlflow account. You may be asked to sign in first."
+    expiry = f"This link works once and expires in {ttl_hours} hours."
+    ignore = "If you did not create an account, you can ignore this email."
+    text = f"{intro}\n\nVerify your email: {link}\n\n{expiry}\n{ignore}\n"
+    page = render_html(
+        brand=_BRAND,
+        heading="Verify your email",
+        paragraphs=[intro, expiry, ignore],
+        cta=("Verify email", link),
+    )
+    return subject, text, page
+
+
+def account_exists_message(base_url: str) -> tuple[str, str, str]:
+    """Return ``(subject, text, html)`` sent when someone signs up with a taken address.
+
+    Sign-up answers the same for new and existing addresses, so this mail is
+    how the owner of an existing account learns about the attempt.
+    """
+    subject = "Sign-up attempt for your mlflow account"
+    intro = (
+        "Someone tried to create an mlflow account with this email address, "
+        "but an account already exists for it."
+    )
+    sign_in = f"{base_url}/login"
+    reset = f"{base_url}/forgot-password"
+    hint = f"If it was you, sign in instead. Forgot your password? Reset it at {reset}"
+    ignore = "If it was not you, you can ignore this email; nothing was changed."
+    text = f"{intro}\n\nSign in: {sign_in}\n\n{hint}\n{ignore}\n"
+    page = render_html(
+        brand=_BRAND,
+        heading="You already have an account",
+        paragraphs=[intro, hint, ignore],
+        cta=("Sign in", sign_in),
+    )
+    return subject, text, page
+
+
+def password_changed_message(base_url: str, *, how: str, when: str) -> tuple[str, str, str]:
+    """Return ``(subject, text, html)`` for the password-changed security notice.
+
+    ``how`` is ``"changed"`` (from Account settings) or ``"reset"`` (from a
+    reset link); ``when`` is a human-readable UTC timestamp.
+    """
+    subject = "Your mlflow password was changed"
+    if how == "reset":
+        intro = f"The password for your mlflow account was reset with an email link on {when}."
+    else:
+        intro = f"The password for your mlflow account was changed on {when}."
+    sessions = "Other signed-in sessions were signed out. API keys keep working."
+    reset = f"{base_url}/forgot-password"
+    warn = f"If you did not do this, reset your password now and review your API keys: {reset}"
+    text = f"{intro}\n\n{sessions}\n\n{warn}\n"
+    page = render_html(
+        brand=_BRAND,
+        heading="Your password was changed",
+        paragraphs=[
+            intro,
+            sessions,
+            "If you did not do this, reset your password now and review your API keys.",
+        ],
+        cta=("Reset password", reset),
+    )
+    return subject, text, page

@@ -14,6 +14,7 @@ Subsequent calls to ``/setup/bootstrap`` return 409 — there can be only one.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -84,6 +85,8 @@ def bootstrap(
         password_hash=hash_password(payload.password),
         is_active=True,
         is_superuser=True,
+        # The operator setting up the instance is trusted; never gate them.
+        email_verified_at=datetime.now(UTC),
     )
     db.add(user)
     db.flush()  # assigns user.id

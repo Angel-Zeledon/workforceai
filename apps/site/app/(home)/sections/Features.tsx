@@ -66,15 +66,15 @@ const ITEMS: ReadonlyArray<{ icon: LucideIcon; title: string; body: string }> = 
   },
   {
     icon: ServerCog,
-    title: 'Self-hosted and open source',
+    title: 'Self-hosted and private',
     body: 'Your data stays on your servers.',
   },
 ];
 
 export function Features() {
   return (
-    <section className="bg-[#f7f7f8] py-16 md:py-24">
-      <div className="mx-auto max-w-6xl px-6">
+    <section id="features" className="scroll-mt-16 bg-canvas py-16 md:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <div className="text-xs font-semibold uppercase tracking-wider text-accent-600">
             Features
@@ -87,7 +87,7 @@ export function Features() {
           {ITEMS.map((it) => (
             <div
               key={it.title}
-              className="rounded-xl border border-[#ececef] bg-white p-6 shadow-sm"
+              className="rounded-xl border border-line bg-surface p-6 shadow-sm"
             >
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-[9px] bg-accent-50 text-accent-600">
                 <it.icon className="h-5 w-5" aria-hidden />

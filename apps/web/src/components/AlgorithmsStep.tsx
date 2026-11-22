@@ -3,7 +3,9 @@
  * configure each (Automatic / Manual) before training. Edits are held in
  * a local draft; "Cancel" discards it, "Train N algorithms" hands the
  * resulting `model_selection` to the page (`onTrain`). Time-series
- * pipelines also set the forecast horizon and cross-validation folds here.
+ * pipelines also set the forecast horizon and cross-validation folds here;
+ * classification / regression pipelines set their folds, fold strategy and
+ * an optional group column.
  */
 
 import { Play } from 'lucide-react';
@@ -15,6 +17,7 @@ import type {
   ModelSelection,
   ModelSelectionEntry,
   TaskType,
+  ValidationSettings as ValidationSettingsValue,
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { AlgorithmCard } from './AlgorithmCard';
@@ -27,6 +30,12 @@ import {
 import { ForecastSettings } from './ForecastSettings';
 import { minRowsForForecast, resolveForecast } from './ForecastSettings.helpers';
 import { Stepper } from './Stepper';
+import { ValidationSettings } from './ValidationSettings';
+import {
+  hasValidationSettings,
+  resolveValidation,
+  validationProblem,
+} from './ValidationSettings.helpers';
 
 export interface AlgorithmsStepProps {
   task: TaskType;
@@ -46,6 +55,8 @@ export interface AlgorithmsStepProps {
   dateColumns?: string[];
   /** Time series: the columns that look like dates. */
   dateCandidates?: string[];
+  /** Classification / regression: columns that may hold the CV groups. */
+  groupColumns?: string[];
 }
 
 export function AlgorithmsStep({
@@ -60,6 +71,7 @@ export function AlgorithmsStep({
   datasetRows,
   dateColumns,
   dateCandidates,
+  groupColumns,
 }: AlgorithmsStepProps) {
   const { t } = useTranslation('experiments');
   const [entries, setEntries] = useState<ModelSelectionEntry[]>(() =>
@@ -69,6 +81,14 @@ export function AlgorithmsStep({
   const [forecast, setForecast] = useState<ForecastSettingsValue>(() =>
     resolveForecast(modelSelection.forecast),
   );
+  const hasValidation = hasValidationSettings(task);
+  // Only stored once the user touches it, so untouched pipelines keep the
+  // engine defaults and their stored selection unchanged.
+  const [validation, setValidation] = useState<ValidationSettingsValue | undefined>(
+    () => modelSelection.validation,
+  );
+  const validationBlocked =
+    hasValidation && validationProblem(resolveValidation(validation, task)) !== null;
   const seriesTooShort =
     isForecast && datasetRows != null && datasetRows < minRowsForForecast(resolveForecast(forecast));
   const nameOf = (id: string) => models.find((m) => m.id === id)?.name ?? id;
@@ -106,6 +126,15 @@ export function AlgorithmsStep({
               disabled={training}
             />
           )}
+          {hasValidation && (
+            <ValidationSettings
+              task={task}
+              value={validation}
+              onChange={setValidation}
+              groupColumns={groupColumns}
+              disabled={training}
+            />
+          )}
           <p className="mb-2.5 mt-0.5 text-[12.5px] text-ink-500 dark:text-ink-400" aria-live="polite">
             {t('algorithms.step.selected', { count: n })}
           </p>
@@ -134,10 +163,15 @@ export function AlgorithmsStep({
             <Button
               variant="primary"
               icon={Play}
-              disabled={n === 0 || training || seriesTooShort}
+              disabled={n === 0 || training || seriesTooShort || validationBlocked}
               onClick={() =>
                 onTrain(
-                  selectionFromEntries(modelSelection, entries, isForecast ? forecast : undefined),
+                  selectionFromEntries(
+                    modelSelection,
+                    entries,
+                    isForecast ? forecast : undefined,
+                    hasValidation ? validation : undefined,
+                  ),
                 )
               }
             >

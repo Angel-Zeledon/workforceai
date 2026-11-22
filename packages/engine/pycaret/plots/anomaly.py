@@ -49,6 +49,11 @@ def _scores_and_labels(estimator: Any, X: Any) -> tuple[np.ndarray, np.ndarray]:
     # straight to the detector silently skips every scaler / encoder).
     if bare is not estimator and len(getattr(estimator, "steps", [])) > 1:
         X = estimator[:-1].transform(X)
+    # pyod detectors train on a NumPy copy, so their inner sklearn model has
+    # no feature names: score an array too (a DataFrame makes sklearn warn
+    # "X has feature names, but ... was fitted without feature names").
+    if not hasattr(bare, "feature_names_in_") and hasattr(X, "columns"):
+        X = X.to_numpy()
 
     # pyod convention: bare.predict(X) returns 0/1 and bare.decision_function(X)
     # returns continuous scores (higher = more anomalous).

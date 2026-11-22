@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mlflow Navigation Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Tokens: global-constraints.md (accent = Tailwind blue, ink = zinc). */
+:root{
+  --bg:#f7f7f8; --surface:#ffffff; --surface-2:#fafafa; --border:#ececef; --border-strong:#e4e4e7;
+  --text:#18181b; --text-2:#3f3f46; --muted:#71717a; --faint:#a1a1aa;
+  --accent:#2563eb; --accent-hover:#1d4ed8; --accent-soft:#eff6ff; --accent-soft-text:#1d4ed8; --accent-ring:#dbeafe;
+  --hover:#f4f4f5; --ok:#059669; --ok-soft:#ecfdf5; --warn:#b45309; --warn-soft:#fffbeb; --danger:#dc2626;
+  --shadow:0 1px 2px rgba(0,0,0,.05); --shadow-pop:0 12px 32px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);
+  --grad:linear-gradient(135deg,#2563eb,#06b6d4);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#09090b; --surface:#18181b; --surface-2:#141417; --border:#27272a; --border-strong:#3f3f46;
+    --text:#fafafa; --text-2:#d4d4d8; --muted:#a1a1aa; --faint:#71717a;
+    --accent:#3b82f6; --accent-hover:#60a5fa; --accent-soft:rgba(59,130,246,.15); --accent-soft-text:#60a5fa; --accent-ring:rgba(59,130,246,.3);
+    --hover:#27272a; --ok:#34d399; --ok-soft:rgba(52,211,153,.12); --warn:#fbbf24; --warn-soft:rgba(251,191,36,.12); --danger:#f87171;
+    --shadow:none; --shadow-pop:0 12px 32px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#09090b; --surface:#18181b; --surface-2:#141417; --border:#27272a; --border-strong:#3f3f46;
+  --text:#fafafa; --text-2:#d4d4d8; --muted:#a1a1aa; --faint:#71717a;
+  --accent:#3b82f6; --accent-hover:#60a5fa; --accent-soft:rgba(59,130,246,.15); --accent-soft-text:#60a5fa; --accent-ring:rgba(59,130,246,.3);
+  --hover:#27272a; --ok:#34d399; --ok-soft:rgba(52,211,153,.12); --warn:#fbbf24; --warn-soft:rgba(251,191,36,.12); --danger:#f87171;
+  --shadow:none; --shadow-pop:0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Geist",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* Shell */
+.app{display:flex;min-height:100vh}
+.side{width:232px;flex:none;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;font-weight:600;font-size:15px}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--grad);flex:none}
+.ctx{margin:4px 10px 8px;position:relative}
+.ctx-btn{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:7px 9px;cursor:pointer;text-align:left}
+.ctx-btn:hover{border-color:var(--border-strong)}
+.ctx-ava{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;background:#0891b2;flex:none}
+.ctx-txt{min-width:0;flex:1;line-height:1.2}
+.ctx-l1{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctx-l2{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{flex:1;padding:4px 10px;overflow-y:auto}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;color:var(--muted);font-weight:500;font-size:13.5px;margin-bottom:2px;position:relative}
+.nav a:hover{background:var(--hover);color:var(--text)}
+.nav a.on{background:var(--accent-soft);color:var(--accent-soft-text)}
+.nav a .badge{margin-left:auto;font-size:11px;background:var(--hover);color:var(--muted);border-radius:6px;padding:1px 6px}
+.nav .sep{height:1px;background:var(--border);margin:10px 4px}
+.side-foot{border-top:1px solid var(--border);padding:8px 10px}
+.side-foot a,.side-foot button.row{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border-radius:9px;color:var(--muted);font-weight:500;font-size:13.5px;border:0;background:none;cursor:pointer}
+.side-foot a:hover,.side-foot button.row:hover{background:var(--hover);color:var(--text)}
+.side-foot a.on{background:var(--accent-soft);color:var(--accent-soft-text)}
+.user-ava{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:52px;display:flex;align-items:center;gap:10px;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:20}
+.crumbs{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted);min-width:0;flex:1;overflow:hidden;white-space:nowrap}
+.crumbs a{padding:3px 6px;border-radius:6px;cursor:pointer}
+.crumbs a:hover{background:var(--hover);color:var(--text)}
+.crumbs .cur{color:var(--text);font-weight:500;padding:3px 6px;overflow:hidden;text-overflow:ellipsis}
+.crumbs .ic{width:14px;height:14px;color:var(--faint)}
+.tool.mob-up{display:none}
+.tool{height:32px;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:0 10px;color:var(--muted);font-size:12.5px;cursor:pointer}
+.tool:hover{color:var(--text);background:var(--hover)}
+.tool.icon{width:32px;padding:0;justify-content:center}
+.kbd{font-family:"Geist Mono",monospace;font-size:11px;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--faint)}
+
+.page{padding:20px 24px 96px;max-width:1240px;width:100%;margin:0 auto}
+.ph{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin-bottom:16px}
+.ph-t{min-width:0;flex:1 1 280px}
+.ph h1{font-size:21px;font-weight:600;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph .sub{font-size:13px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.ph-a{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative}
+
+.b{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:0 13px;height:34px;font-weight:500;font-size:13px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);cursor:pointer;white-space:nowrap}
+.b:hover{background:var(--hover);color:var(--text)}
+.b.p{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(37,99,235,.3)}
+.b.p:hover{background:var(--accent-hover)}
+.b.icon{width:34px;padding:0;justify-content:center}
+.b.sm{height:28px;padding:0 10px;font-size:12.5px}
+.b:disabled{opacity:.5;cursor:not-allowed}
+
+.menu{position:absolute;z-index:40;min-width:230px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-pop);padding:6px;display:none}
+.menu.open{display:block}
+.menu .mh{font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;padding:8px 10px 4px}
+.menu button,.menu a{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;font-size:13px;color:var(--text-2);cursor:pointer}
+.menu button:hover,.menu a:hover{background:var(--hover);color:var(--text)}
+.menu .hint{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.menu hr{border:0;border-top:1px solid var(--border);margin:6px 2px}
+.menu .danger{color:var(--danger)}
+.menu .chk{margin-left:auto;color:var(--accent)}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;padding:9px 12px;font-size:13.5px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.tabs .cnt{font-size:11px;background:var(--hover);border-radius:6px;padding:0 6px;color:var(--muted)}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);font-weight:600;font-size:14px}
+.card-h .lnk{margin-left:auto;font-weight:500;font-size:12.5px;color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.card-b{padding:14px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;border-radius:999px;padding:2px 8px;background:var(--hover);color:var(--muted)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.ac{background:var(--accent-soft);color:var(--accent-soft-text)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--border);cursor:pointer}
+.list li:first-child{border-top:0}
+.list li:hover{background:var(--surface-2)}
+.list .t{font-weight:500;font-size:13.5px}
+.list .s{font-size:12px;color:var(--muted);margin-top:1px}
+.list .r{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;flex:none}
+.ico-box{width:32px;height:32px;border-radius:8px;background:var(--hover);color:var(--muted);display:flex;align-items:center;justify-content:center;flex:none}
+
+/* Flow stepper (project overview) */
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.fs{position:relative;padding:14px 12px 14px 14px;border-left:1px solid var(--border)}
+.fs:first-child{border-left:0}
+.fs .n{width:22px;height:22px;border-radius:50%;border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);margin-bottom:8px}
+.fs.done .n{background:var(--text);border-color:var(--text);color:var(--surface)}
+.fs.next .n{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.fs .lbl{font-weight:600;font-size:13px}
+.fs .det{font-size:12px;color:var(--muted);margin-top:2px;min-height:32px}
+.fs.locked{opacity:.55}
+.fs .go{margin-top:8px;font-size:12.5px;color:var(--accent);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.fs.next{background:linear-gradient(180deg,var(--accent-soft),transparent)}
+
+.next-banner{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px dashed var(--border-strong);border-radius:12px;background:var(--surface);margin-top:14px;font-size:13px;color:var(--muted)}
+.next-banner b{color:var(--text);font-weight:600}
+.next-banner .b{margin-left:auto}
+
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:500;color:var(--muted);text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12px}
+td{padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--surface-2)}
+td.num{font-family:"Geist Mono",monospace;font-size:12.5px}
+.cb{width:16px;height:16px;border:1.5px solid var(--border-strong);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;cursor:pointer;background:var(--surface)}
+.cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cb .ic{width:11px;height:11px;stroke-width:3}
+
+.stat .k{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:500}
+.stat .v{font-size:20px;font-weight:600;margin-top:4px;letter-spacing:-.02em}
+.stat .d{font-size:12px;color:var(--muted);margin-top:2px}
+.code{font-family:"Geist Mono",monospace;font-size:12.5px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:9px 11px;display:flex;align-items:center;gap:10px;overflow:hidden}
+.code span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+
+/* Pipeline studio (approved look) */
+.stepper{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--faint);margin-bottom:14px;flex-wrap:wrap}
+.stepper .s{display:flex;align-items:center;gap:7px}
+.stepper .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:11px}
+.stepper .done{color:var(--text-2)}.stepper .done .n{background:var(--text);border-color:var(--text);color:var(--surface)}
+.stepper .on{color:var(--text);font-weight:500}.stepper .on .n{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.stepper .ln{width:24px;height:1px;background:var(--border-strong)}
+.studio{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px}
+.alg{display:flex;align-items:center;gap:10px;padding:7px 8px;font-size:13.5px;border-radius:8px;color:var(--text-2)}
+.alg.ck{background:var(--accent-soft);color:var(--accent-soft-text);font-weight:500}
+.grp{font-size:11px;font-weight:500;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 4px 4px}
+.pr{display:grid;grid-template-columns:140px minmax(0,1fr);gap:3px 14px;align-items:center;padding:8px 0}
+.pr .nm{font:500 12.5px "Geist Mono",monospace}
+.pr .d{grid-column:2;font-size:12px;color:var(--faint)}
+.sl{display:flex;align-items:center;gap:12px}
+.sl .tr{flex:1;height:4px;background:var(--border-strong);border-radius:4px;position:relative}
+.sl .tr i{position:absolute;left:0;top:0;height:4px;background:var(--accent);border-radius:4px}
+.sl .v{min-width:44px;border:1px solid var(--border-strong);border-radius:7px;text-align:center;font:500 12.5px "Geist Mono",monospace;padding:4px}
+.disc{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--accent);padding-top:8px;cursor:pointer;border:0;background:none}
+.disc-body{display:none;padding:6px 0 0}
+.disc-body.open{display:block}
+.seg{display:flex;background:var(--hover);border-radius:9px;padding:3px;font-size:12.5px;margin-bottom:10px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;color:var(--muted)}
+.seg .on{background:var(--surface);color:var(--text);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+.callout{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;gap:8px;align-items:flex-start}
+.screen{display:none}
+.screen.on{display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
+.toast.on{opacity:1}
+.settings{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px}
+.subnav a{display:block;padding:7px 10px;border-radius:8px;color:var(--muted);font-weight:500;font-size:13px;cursor:pointer}
+.subnav a:hover{background:var(--hover);color:var(--text)}
+.subnav a.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow);border:1px solid var(--border)}
+.legend{font-size:12px;color:var(--muted);margin-top:24px;border-top:1px dashed var(--border-strong);padding-top:12px}
+
+/* Mobile */
+.tabbar{display:none}
+.sheet-bg{display:none}
+@media (max-width:1023px){ .g4{grid-template-columns:repeat(2,minmax(0,1fr))} .flow{grid-template-columns:repeat(3,minmax(0,1fr))} .fs:nth-child(4){border-left:0} .fs:nth-child(n+4){border-top:1px solid var(--border)} }
+@media (max-width:767px){
+  .side{display:none}
+  .top{padding:0 16px;gap:8px}
+  .crumbs .full{display:none}
+  .tool.mob-up{display:inline-flex}
+  .hide-m{display:none !important}
+  .page{padding:16px 16px 92px}
+  .ph h1{font-size:19px}
+  .ph-a .sec{display:none}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}
+  .flow{grid-template-columns:minmax(0,1fr)}
+  .fs{border-left:0;border-top:1px solid var(--border);display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:10px 12px}
+  .fs:first-child{border-top:0}
+  .fs .n{margin:0}
+  .fs .det{min-height:0}
+  .fs .go{margin:0;grid-column:3;grid-row:1}
+  .studio,.settings{grid-template-columns:minmax(0,1fr)}
+  .pr{grid-template-columns:minmax(0,1fr)}
+  .pr .d{grid-column:1}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;height:64px;background:var(--surface);border-top:1px solid var(--border);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted);cursor:pointer}
+  .tabbar button .ic{width:20px;height:20px}
+  .tabbar button.on{color:var(--accent)}
+  .sheet-bg.open{display:block;position:fixed;inset:0;background:rgba(9,9,11,.45);z-index:50}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:16px 16px 0 0;padding:8px 10px 20px}
+  .sheet .grab{width:36px;height:4px;border-radius:4px;background:var(--border-strong);margin:4px auto 10px}
+  .sheet a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;font-weight:500;cursor:pointer}
+  .sheet a.on{background:var(--accent-soft);color:var(--accent-soft-text)}
+  .ctx-mob{display:inline-flex !important}
+  .toast{bottom:80px}
+}
+.ctx-mob{display:none;align-items:center;gap:6px;border:1px solid var(--border);border-radius:9px;height:32px;padding:0 8px 0 6px;background:var(--surface);font-size:13px;font-weight:600;cursor:pointer;max-width:170px}
+.ctx-mob span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx-mob .ctx-ava{width:20px;height:20px;font-size:10px;border-radius:5px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+  <symbol id="i-runs" viewBox="0 0 24 24"><path d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+  <symbol id="i-model" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0"/><path d="M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- Sidebar: context switcher + one labeled nav (6 items) + footer -->
+  <aside class="side" aria-label="Sidebar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>mlflow</div>
+    <div class="ctx">
+      <button class="ctx-btn" id="ctxBtn" aria-haspopup="true" aria-expanded="false">
+        <span class="ctx-ava" id="ctxAva">J</span>
+        <span class="ctx-txt"><span class="ctx-l1" id="ctxL1">Studio demo</span><span class="ctx-l2" id="ctxL2">Juice demo</span></span>
+        <svg class="ic" style="color:var(--faint)"><use href="#i-updown"/></svg>
+      </button>
+      <div class="menu" id="ctxMenu" style="left:0;right:0;top:calc(100% + 6px)">
+        <div class="mh">Projects in Studio demo</div>
+        <button data-go="overview"><span class="ctx-ava" style="width:20px;height:20px;font-size:10px;border-radius:5px">J</span>Juice demo<svg class="ic chk"><use href="#i-check"/></svg></button>
+        <button data-toast="Would open the Churn 2026 overview"><span class="ctx-ava" style="width:20px;height:20px;font-size:10px;border-radius:5px;background:#7c3aed">C</span>Churn 2026</button>
+        <button data-go="projects"><svg class="ic"><use href="#i-folder"/></svg>All projects</button>
+        <button data-toast="Opens the New project dialog"><svg class="ic"><use href="#i-plus"/></svg>New project</button>
+        <hr>
+        <div class="mh">Workspace</div>
+        <button data-toast="Lists your workspaces"><svg class="ic"><use href="#i-house"/></svg>Studio demo<span class="hint">Switch</span></button>
+      </div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <div class="side-foot">
+      <a data-go="settings" id="navSettings"><svg class="ic"><use href="#i-settings"/></svg>Settings</a>
+      <button class="row" data-toast="Help center and keyboard shortcuts"><svg class="ic"><use href="#i-help"/></svg>Help</button>
+      <button class="row" id="userBtn" data-toast="Account, API keys, theme, language, sign out"><span class="user-ava">D</span>Dev</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- Top bar: breadcrumb is ALWAYS here, at the same spot, on every page -->
+    <header class="top">
+      <a class="tool icon mob-up" id="upBtn" aria-label="Up one level"><svg class="ic"><use href="#i-left"/></svg></a>
+      <button class="ctx-mob" id="ctxMob" aria-label="Switch project"><span class="ctx-ava" id="ctxMobAva">J</span><span id="ctxMobTxt">Juice demo</span><svg class="ic" style="width:14px;height:14px;color:var(--faint)"><use href="#i-down"/></svg></button>
+      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+      <button class="tool hide-m" data-toast="Command palette: jump to any page, run, model or setting"><svg class="ic" style="width:14px;height:14px"><use href="#i-search"/></svg>Search<span class="kbd">Ctrl K</span></button>
+      <button class="tool icon" id="themeBtn" aria-label="Toggle light or dark theme"><svg class="ic"><use href="#i-moon" id="themeUse"/></svg></button>
+    </header>
+
+    <main class="page" id="main">
+
+      <!-- 1. PROJECTS (workspace level) -->
+      <section class="screen" data-screen="projects">
+        <div class="ph">
+          <div class="ph-t"><h1>Projects</h1><div class="sub">A project holds one problem: its pipelines, runs, models and deployments.</div></div>
+          <div class="ph-a">
+            <button class="b sec" data-toast="Opens the use-case gallery">Start from a use case</button>
+            <button class="b p" data-toast="Opens the New project dialog"><svg class="ic"><use href="#i-plus"/></svg>New project</button>
+          </div>
+        </div>
+        <div class="grid g3">
+          <div class="card" style="cursor:pointer" data-go="overview">
+            <div class="card-b">
+              <div style="display:flex;gap:10px;align-items:center"><span class="ctx-ava">J</span><div><div style="font-weight:600">Juice demo</div><div style="font-size:12px;color:var(--muted)">Classification · target Purchase</div></div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><span class="pill">2 pipelines</span><span class="pill">3 runs</span><span class="pill ok"><span class="dot"></span>1 live deployment</span></div>
+              <div style="margin-top:12px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px">Next step: <b style="color:var(--accent);font-weight:500">Deploy best model</b></div>
+            </div>
+          </div>
+          <div class="card" style="cursor:pointer" data-toast="Would open the Churn 2026 overview">
+            <div class="card-b">
+              <div style="display:flex;gap:10px;align-items:center"><span class="ctx-ava" style="background:#7c3aed">C</span><div><div style="font-weight:600">Churn 2026</div><div style="font-size:12px;color:var(--muted)">No task yet</div></div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><span class="pill">0 pipelines</span><span class="pill">0 runs</span></div>
+              <div style="margin-top:12px;font-size:12.5px;color:var(--muted)">Next step: <b style="color:var(--accent);font-weight:500">Add data</b></div>
+            </div>
+          </div>
+          <button class="card" style="border-style:dashed;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;min-height:132px;color:var(--muted);cursor:pointer" data-toast="Opens the New project dialog"><svg class="ic"><use href="#i-plus"/></svg>New project</button>
+        </div>
+      </section>
+
+      <!-- 2. PROJECT OVERVIEW -->
+      <section class="screen" data-screen="overview">
+        <div class="ph">
+          <div class="ph-t"><h1>Juice demo</h1><div class="sub"><span>Classification</span><span>·</span><span>target <b style="color:var(--text-2);font-weight:500">Purchase</b></span><span>·</span><span>3 members</span></div></div>
+          <div class="ph-a">
+            <button class="b sec" data-go="pipeline">New pipeline</button>
+            <button class="b p" data-go="deploy"><svg class="ic"><use href="#i-rocket"/></svg>Deploy best model</button>
+            <button class="b icon" data-menu="ovMenu" aria-label="More actions"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div class="menu" id="ovMenu" style="right:0;top:calc(100% + 6px)">
+              <div class="mh">Tools</div>
+              <button data-toast="Notebooks (project)"><svg class="ic"><use href="#i-copy"/></svg>Notebooks</button>
+              <button data-toast="Statistical analyses (project)"><svg class="ic"><use href="#i-activity"/></svg>Statistical analyses</button>
+              <hr>
+              <button data-toast="Project members"><svg class="ic"><use href="#i-folder"/></svg>Members</button>
+              <button data-toast="Rename project">Rename</button>
+              <button class="danger" data-toast="Archive project (confirm dialog)">Archive project</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="overflow:hidden">
+          <div class="card-h">Your workflow<span class="pill ac" style="margin-left:6px">4 of 6 done</span></div>
+          <div class="flow">
+            <div class="fs done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span><div><div class="lbl">Data</div><div class="det">juice · 1,070 rows</div></div><a class="go" data-go="data">Open<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <div class="fs done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span><div><div class="lbl">Pipeline</div><div class="det">2 pipelines · Pipeline A v3</div></div><a class="go" data-go="pipeline">Open<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <div class="fs done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span><div><div class="lbl">Train</div><div class="det">3 runs · last 2 h ago</div></div><a class="go" data-go="run">Open<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <div class="fs done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span><div><div class="lbl">Compare</div><div class="det">Best: CatBoost · AUC 0.884</div></div><a class="go" data-go="run" data-tab="compare">Open<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <div class="fs next"><span class="n">5</span><div><div class="lbl">Deploy</div><div class="det">Not deployed yet</div></div><a class="go" data-go="deploy">Deploy<svg class="ic" style="width:13px;height:13px"><use href="#i-arrow"/></svg></a></div>
+            <div class="fs locked"><span class="n"><svg class="ic" style="width:11px;height:11px"><use href="#i-lock"/></svg></span><div><div class="lbl">Monitor</div><div class="det">Available after deploy</div></div></div>
+          </div>
+        </div>
+
+        <div class="grid g2" style="margin-top:14px">
+          <div class="card">
+            <div class="card-h">Recent runs<a class="lnk" data-go="runs">All runs<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <ul class="list">
+              <li data-go="run"><span class="ico-box"><svg class="ic"><use href="#i-runs"/></svg></span><div><div class="t">Run #a1b2c3</div><div class="s">Pipeline A v3 · 7 models</div></div><div class="r"><span class="pill ok"><span class="dot"></span>Succeeded</span></div></li>
+              <li data-go="run"><span class="ico-box"><svg class="ic"><use href="#i-runs"/></svg></span><div><div class="t">Run #9f8e7d</div><div class="s">Juice purchase v1 · 3 models</div></div><div class="r"><span class="pill ok"><span class="dot"></span>Succeeded</span></div></li>
+              <li data-go="run"><span class="ico-box"><svg class="ic"><use href="#i-runs"/></svg></span><div><div class="t">Run #44c0aa</div><div class="s">Pipeline A v2 · cancelled</div></div><div class="r"><span class="pill">Cancelled</span></div></li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-h">Pipelines<a class="lnk" data-go="pipelines">All pipelines<svg class="ic" style="width:13px;height:13px"><use href="#i-right"/></svg></a></div>
+            <ul class="list">
+              <li data-go="pipeline"><span class="ico-box"><svg class="ic"><use href="#i-pipe"/></svg></span><div><div class="t">Pipeline A</div><div class="s">v3 · 4 steps · 3 algorithms</div></div><div class="r">2 h ago</div></li>
+              <li data-go="pipeline"><span class="ico-box"><svg class="ic"><use href="#i-pipe"/></svg></span><div><div class="t">Juice purchase</div><div class="s">v1 · 2 steps · AutoML</div></div><div class="r">Nov 11</div></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. DATA -->
+      <section class="screen" data-screen="data">
+        <div class="ph">
+          <div class="ph-t"><h1>Data</h1><div class="sub">Datasets are shared by every project in Studio demo.</div></div>
+          <div class="ph-a">
+            <button class="b sec" data-toast="Sample datasets gallery">Browse samples</button>
+            <button class="b p" data-toast="Upload a file or connect a database"><svg class="ic"><use href="#i-upload"/></svg>Add data</button>
+            <button class="b icon" data-menu="dataMenu" aria-label="More actions"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div class="menu" id="dataMenu" style="right:0;top:calc(100% + 6px)">
+              <button data-go="settings">Manage connections<span class="hint">Settings</span></button>
+              <button data-toast="Statistical analyses">Statistical analyses</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabs" role="tablist"><button class="on">Datasets<span class="cnt">2</span></button><button data-toast="Database tables registered through a connection">Database tables<span class="cnt">0</span></button></div>
+        <div class="card">
+          <ul class="list">
+            <li data-toast="Dataset page: Overview, Profile, Versions"><span class="ico-box"><svg class="ic"><use href="#i-data"/></svg></span><div><div class="t">juice</div><div class="s">1,070 rows · 18 columns · 76.3 KB</div></div><div class="r"><span class="pill ac">Used in this project</span><span class="hide-m">v2</span><button class="b sm hide-m" data-toast="Profile view">Profile</button></div></li>
+            <li data-toast="Dataset page: Overview, Profile, Versions"><span class="ico-box"><svg class="ic"><use href="#i-data"/></svg></span><div><div class="t">churn_2026.csv</div><div class="s">24,310 rows · 31 columns · 4.1 MB</div></div><div class="r"><span class="pill">Not used here</span><span class="hide-m">v1</span><button class="b sm hide-m" data-toast="Profile view">Profile</button></div></li>
+          </ul>
+        </div>
+        <div class="next-banner"><svg class="ic" style="color:var(--accent)"><use href="#i-arrow"/></svg><span><b>Next step:</b> build a pipeline that uses juice.</span><button class="b sm" data-go="pipeline">New pipeline</button></div>
+      </section>
+
+      <!-- 4. PIPELINES list -->
+      <section class="screen" data-screen="pipelines">
+        <div class="ph">
+          <div class="ph-t"><h1>Pipelines</h1><div class="sub">Visual recipes: data, transforms, algorithms. Every save is a new version.</div></div>
+          <div class="ph-a">
+            <button class="b p" data-menu="newPipeMenu"><svg class="ic"><use href="#i-plus"/></svg>New pipeline<svg class="ic" style="width:14px;height:14px"><use href="#i-down"/></svg></button>
+            <div class="menu" id="newPipeMenu" style="right:0;top:calc(100% + 6px)">
+              <button data-go="pipeline">Blank pipeline<span class="hint">Recommended</span></button>
+              <button data-toast="From a saved template">From a template</button>
+              <button data-toast="From the use-case gallery">From a use case</button>
+              <hr>
+              <button data-toast="Quick AutoML wizard (former New experiment)">Quick train wizard</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <ul class="list">
+            <li data-go="pipeline"><span class="ico-box"><svg class="ic"><use href="#i-pipe"/></svg></span><div><div class="t">Pipeline A</div><div class="s">juice · 4 steps · 3 algorithms</div></div><div class="r"><span class="pill ac">v3</span><span class="hide-m">2 runs</span><span class="hide-m">2 h ago</span></div></li>
+            <li data-go="pipeline"><span class="ico-box"><svg class="ic"><use href="#i-pipe"/></svg></span><div><div class="t">Juice purchase</div><div class="s">juice · 2 steps · AutoML</div></div><div class="r"><span class="pill ac">v1</span><span class="hide-m">1 run</span><span class="hide-m">Nov 11</span></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 5. PIPELINE STUDIO (editor) -->
+      <section class="screen" data-screen="pipeline">
+        <div class="ph">
+          <div class="ph-t"><h1>Pipeline A <span class="pill ac">v3</span></h1><div class="sub"><span>juice</span><span>·</span><span>Classification</span><span>·</span><span>target <b style="color:var(--text-2);font-weight:500">Purchase</b></span><span>·</span><span>Saved</span></div></div>
+          <div class="ph-a">
+            <button class="b sec" data-toast="Validates the pipeline">Validate</button>
+            <button class="b p" data-toast="Starts training, then opens the run"><svg class="ic"><use href="#i-play"/></svg>Train 3 algorithms</button>
+            <button class="b icon" data-menu="pipeMenu" aria-label="More actions"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div class="menu" id="pipeMenu" style="right:0;top:calc(100% + 6px)">
+              <button data-toast="Comments panel">Comments</button>
+              <button data-toast="Version history">Version history</button>
+              <button data-go="runs">Runs of this pipeline<span class="hint">2</span></button>
+              <hr>
+              <button data-toast="Duplicate">Duplicate</button>
+              <button data-toast="Save as template">Save as template</button>
+              <hr>
+              <button class="danger" data-toast="Delete (confirm dialog)">Delete pipeline</button>
+            </div>
+          </div>
+        </div>
+        <div class="stepper">
+          <span class="s done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span>Data</span><span class="ln"></span>
+          <span class="s done"><span class="n"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span>Transforms</span><span class="ln"></span>
+          <span class="s on"><span class="n">3</span>Algorithms</span><span class="ln"></span>
+          <span class="s"><span class="n">4</span>Results</span>
+        </div>
+        <div class="studio">
+          <div class="card card-b">
+            <div class="seg"><span class="on">Classification</span><span>Regression</span><span>Clustering</span></div>
+            <div class="grp">Trees and ensembles</div>
+            <div class="alg ck"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span>Random Forest</div>
+            <div class="alg ck"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span>CatBoost</div>
+            <div class="alg"><span class="cb"></span>Extra Trees</div>
+            <div class="grp">Linear</div>
+            <div class="alg ck"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span>Logistic Regression</div>
+            <div class="alg"><span class="cb"></span>Ridge Classifier</div>
+            <button class="disc" data-toast="Shows 9 more algorithms">Show 9 more<svg class="ic"><use href="#i-down"/></svg></button>
+          </div>
+          <div>
+            <div class="card">
+              <div class="card-h">Random Forest<span class="pill" style="margin-left:auto">Manual</span></div>
+              <div class="card-b" style="padding-top:4px">
+                <div class="pr"><span class="nm">n_estimators</span><div class="sl"><div class="tr"><i style="width:65%"></i></div><span class="v">200</span></div><span class="d">Number of trees · 10–300 · default 100</span></div>
+                <div class="pr"><span class="nm">max_depth</span><div class="sl"><div class="tr"><i style="width:70%"></i></div><span class="v">8</span></div><span class="d">Maximum depth · 1–11 · default unlimited</span></div>
+                <button class="disc" id="advBtn" aria-expanded="false"><svg class="ic"><use href="#i-sliders"/></svg>Advanced parameters (11)</button>
+                <div class="disc-body" id="advBody">
+                  <div class="pr"><span class="nm">min_samples_leaf</span><div class="sl"><div class="tr"><i style="width:10%"></i></div><span class="v">1</span></div><span class="d">Minimum samples per leaf · 1–20 · default 1</span></div>
+                  <div class="pr"><span class="nm">bootstrap</span><div class="sl"><div class="tr"><i style="width:100%"></i></div><span class="v">on</span></div><span class="d">Sample rows with replacement · default on</span></div>
+                  <div class="callout">Rarely-changed options stay behind "Advanced" everywhere: setup, deployment config, connections.</div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="margin-top:10px"><div class="card-h">CatBoost<span class="pill" style="margin-left:auto">Automatic</span></div></div>
+            <div class="card" style="margin-top:10px"><div class="card-h">Logistic Regression<span class="pill" style="margin-left:auto">Automatic</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. RUNS list -->
+      <section class="screen" data-screen="runs">
+        <div class="ph">
+          <div class="ph-t"><h1>Runs</h1><div class="sub">Every training run in Juice demo, newest first.</div></div>
+          <div class="ph-a"><button class="b p" data-go="pipelines"><svg class="ic"><use href="#i-play"/></svg>Train a pipeline</button></div>
+        </div>
+        <div class="tabs"><button class="on">All runs<span class="cnt">3</span></button><button data-toast="Scheduled retraining">Schedules<span class="cnt">0</span></button></div>
+        <div class="card tbl-wrap">
+          <table>
+            <thead><tr><th>Run</th><th>Pipeline</th><th>Status</th><th>Best model</th><th>AUC</th><th class="hide-m">Started</th></tr></thead>
+            <tbody>
+              <tr data-go="run"><td class="mono">#a1b2c3</td><td>Pipeline A v3</td><td><span class="pill ok"><span class="dot"></span>Succeeded</span></td><td>CatBoost</td><td class="num">0.884</td><td class="hide-m">2 h ago</td></tr>
+              <tr data-go="run"><td class="mono">#9f8e7d</td><td>Juice purchase v1</td><td><span class="pill ok"><span class="dot"></span>Succeeded</span></td><td>Random Forest</td><td class="num">0.861</td><td class="hide-m">Nov 11</td></tr>
+              <tr data-go="run"><td class="mono">#44c0aa</td><td>Pipeline A v2</td><td><span class="pill">Cancelled</span></td><td>—</td><td class="num">—</td><td class="hide-m">Nov 11</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 7. RUN (results + compare) -->
+      <section class="screen" data-screen="run">
+        <div class="ph">
+          <div class="ph-t"><h1>Run #a1b2c3 <span class="pill ok"><span class="dot"></span>Succeeded</span></h1><div class="sub"><a style="color:var(--accent);cursor:pointer" data-go="pipeline">Pipeline A v3</a><span>·</span><span>7 models</span><span>·</span><span>2 min 14 s</span><span>·</span><span>today 12:40</span></div></div>
+          <div class="ph-a">
+            <button class="b sec" data-go="pipeline">Train again</button>
+            <button class="b p" data-go="deploy"><svg class="ic"><use href="#i-rocket"/></svg>Deploy best model</button>
+            <button class="b icon" data-menu="runMenu" aria-label="More actions"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div class="menu" id="runMenu" style="right:0;top:calc(100% + 6px)">
+              <button data-toast="Register best model in Models">Register best model</button>
+              <button data-toast="Downloads the run artifacts">Download artifacts</button>
+              <button data-toast="Model card of the best model">Model card</button>
+              <hr>
+              <button disabled style="opacity:.5">Cancel run</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabs" id="runTabs">
+          <button class="on" data-rtab="lb">Leaderboard<span class="cnt">7</span></button>
+          <button data-rtab="compare">Compare</button>
+          <button data-rtab="log">Log</button>
+          <button data-rtab="comments">Comments</button>
+        </div>
+        <div data-rpane="lb">
+          <div class="card tbl-wrap">
+            <table>
+              <thead><tr><th style="width:36px"></th><th>Model</th><th>AUC</th><th>Accuracy</th><th>F1</th><th class="hide-m">Time</th><th></th></tr></thead>
+              <tbody id="lbBody">
+                <tr><td><span class="cb on" data-pick><svg class="ic"><use href="#i-check"/></svg></span></td><td><b style="font-weight:500">CatBoost</b> <span class="pill ok">Best</span></td><td class="num">0.884</td><td class="num">0.832</td><td class="num">0.781</td><td class="num hide-m">21.4 s</td><td><svg class="ic" style="color:var(--faint)"><use href="#i-right"/></svg></td></tr>
+                <tr><td><span class="cb on" data-pick><svg class="ic"><use href="#i-check"/></svg></span></td><td>Random Forest</td><td class="num">0.872</td><td class="num">0.818</td><td class="num">0.764</td><td class="num hide-m">8.9 s</td><td><svg class="ic" style="color:var(--faint)"><use href="#i-right"/></svg></td></tr>
+                <tr><td><span class="cb" data-pick></span></td><td>Logistic Regression</td><td class="num">0.866</td><td class="num">0.821</td><td class="num">0.770</td><td class="num hide-m">1.2 s</td><td><svg class="ic" style="color:var(--faint)"><use href="#i-right"/></svg></td></tr>
+                <tr><td><span class="cb" data-pick></span></td><td>Extra Trees</td><td class="num">0.851</td><td class="num">0.801</td><td class="num">0.742</td><td class="num hide-m">6.0 s</td><td><svg class="ic" style="color:var(--faint)"><use href="#i-right"/></svg></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+            <span style="font-size:12.5px;color:var(--muted)" id="pickCount">2 selected</span>
+            <button class="b sm" data-rtab-go="compare"><svg class="ic"><use href="#i-compare"/></svg>Compare selected</button>
+            <button class="b sm" data-toast="Blend / stack the selected models (advanced)">Combine…</button>
+          </div>
+        </div>
+        <div data-rpane="compare" hidden>
+          <div class="card tbl-wrap">
+            <table>
+              <thead><tr><th>Metric</th><th>CatBoost</th><th>Random Forest</th><th>Difference</th></tr></thead>
+              <tbody>
+                <tr><td>AUC</td><td class="num">0.884</td><td class="num">0.872</td><td class="num" style="color:var(--ok)">+0.012</td></tr>
+                <tr><td>Accuracy</td><td class="num">0.832</td><td class="num">0.818</td><td class="num" style="color:var(--ok)">+0.014</td></tr>
+                <tr><td>F1</td><td class="num">0.781</td><td class="num">0.764</td><td class="num" style="color:var(--ok)">+0.017</td></tr>
+                <tr><td>Training time</td><td class="num">21.4 s</td><td class="num">8.9 s</td><td class="num" style="color:var(--warn)">+12.5 s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout" style="margin-top:10px">Compare is a tab of the run, not a separate page: the breadcrumb stays "Runs / Run #a1b2c3".</div>
+        </div>
+        <div data-rpane="log" hidden><div class="card card-b mono" style="font-size:12px;color:var(--muted);line-height:1.7">12:40:02 run queued<br>12:40:05 setup finished · 1,070 rows · 5-fold CV<br>12:40:26 CatBoost done · AUC 0.884<br>12:42:16 run succeeded</div></div>
+        <div data-rpane="comments" hidden><div class="card card-b" style="color:var(--muted);font-size:13px">No comments yet.</div></div>
+      </section>
+
+      <!-- 8. MODELS -->
+      <section class="screen" data-screen="models">
+        <div class="ph">
+          <div class="ph-t"><h1>Models</h1><div class="sub">Registered models from Juice demo. <a style="color:var(--accent);cursor:pointer" data-toast="Toggles to all projects in the workspace">Show all projects</a></div></div>
+          <div class="ph-a"><button class="b p" data-go="deploy"><svg class="ic"><use href="#i-rocket"/></svg>Deploy a model</button></div>
+        </div>
+        <div class="tabs"><button class="on">Registry<span class="cnt">2</span></button><button data-toast="Pending promotion requests">Approvals<span class="cnt">1</span></button><button data-toast="Data to run to model to deployment graph">Lineage</button></div>
+        <div class="card">
+          <ul class="list">
+            <li data-go="deploy"><span class="ico-box"><svg class="ic"><use href="#i-model"/></svg></span><div><div class="t">juice-purchase</div><div class="s">v2 · CatBoost · from Run #a1b2c3</div></div><div class="r"><span class="pill ok"><span class="dot"></span>Production</span></div></li>
+            <li data-toast="Model page: versions, card, approvals"><span class="ico-box"><svg class="ic"><use href="#i-model"/></svg></span><div><div class="t">juice-baseline</div><div class="s">v1 · Random Forest · from Run #9f8e7d</div></div><div class="r"><span class="pill">Staging</span></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 9. DEPLOYMENT -->
+      <section class="screen" data-screen="deploy">
+        <div class="ph">
+          <div class="ph-t"><h1>juice-purchase-api <span class="pill ok"><span class="dot"></span>Live</span></h1><div class="sub"><span>v2</span><span>·</span><a style="color:var(--accent);cursor:pointer" data-go="models">juice-purchase</a><span>·</span><a style="color:var(--accent);cursor:pointer" data-go="run">Run #a1b2c3</a></div></div>
+          <div class="ph-a">
+            <button class="b sec" data-toast="Export: Docker, AWS, Azure, GCP, Kubernetes, raw model">Export</button>
+            <button class="b p" data-dtab-go="test"><svg class="ic"><use href="#i-play"/></svg>Test endpoint</button>
+            <button class="b icon" data-menu="depMenu" aria-label="More actions"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div class="menu" id="depMenu" style="right:0;top:calc(100% + 6px)">
+              <button data-toast="Deploy a newer model version">New version</button>
+              <button data-toast="Download the raw model">Download model</button>
+              <hr>
+              <button data-toast="Pause endpoint">Pause</button>
+              <button class="danger" data-toast="Delete endpoint (confirm dialog)">Delete</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabs" id="depTabs">
+          <button class="on" data-dtab="overview">Overview</button>
+          <button data-dtab="test">Test</button>
+          <button data-dtab="monitor">Monitor<span class="cnt" style="background:var(--warn-soft);color:var(--warn)">1</span></button>
+          <button data-dtab="versions">Versions<span class="cnt">2</span></button>
+        </div>
+        <div data-dpane="overview">
+          <div class="code"><svg class="ic" style="color:var(--faint)"><use href="#i-rocket"/></svg><span>POST https://app.mlflow.es/api/v1/deployments/juice-purchase-api/predict</span><button class="b sm" data-toast="Copied"><svg class="ic"><use href="#i-copy"/></svg>Copy</button></div>
+          <div class="grid g4" style="margin-top:14px">
+            <div class="card card-b stat"><div class="k">Requests 24 h</div><div class="v">1,284</div><div class="d">from the API</div></div>
+            <div class="card card-b stat"><div class="k">p95 latency</div><div class="v">42 ms</div><div class="d">target 200 ms</div></div>
+            <div class="card card-b stat"><div class="k">Error rate</div><div class="v">0.1%</div><div class="d">last 24 h</div></div>
+            <div class="card card-b stat"><div class="k">Drift</div><div class="v" style="color:var(--warn)">1 feature</div><div class="d"><a style="color:var(--accent);cursor:pointer" data-dtab-go="monitor">Review in Monitor</a></div></div>
+          </div>
+        </div>
+        <div data-dpane="test" hidden><div class="card card-b"><div style="font-weight:600;margin-bottom:8px">Try a prediction</div><div class="code"><span>{ "PriceCH": 1.86, "PriceMM": 2.18, "LoyalCH": 0.68, … }</span></div><div style="margin-top:10px;display:flex;gap:8px"><button class="b p sm">Predict</button><button class="b sm">Batch file…</button></div></div></div>
+        <div data-dpane="monitor" hidden>
+          <div class="grid g2">
+            <div class="card"><div class="card-h">Data drift<span class="pill warn" style="margin-left:auto">1 of 18 features</span></div><ul class="list"><li><div><div class="t mono" style="font-size:12.5px">LoyalCH</div><div class="s">PSI 0.27 · threshold 0.20</div></div><div class="r"><span class="pill warn">Drifting</span></div></li><li><div><div class="t mono" style="font-size:12.5px">PriceMM</div><div class="s">PSI 0.04</div></div><div class="r"><span class="pill ok">Stable</span></div></li></ul></div>
+            <div class="card"><div class="card-h">Alert rules<span class="lnk" data-toast="New alert rule">New rule</span></div><ul class="list"><li><div><div class="t">p95 latency &gt; 200 ms</div><div class="s">notify by email</div></div><div class="r"><span class="pill ok">OK</span></div></li><li><div><div class="t">Drift score &gt; 0.2</div><div class="s">open retraining suggestion</div></div><div class="r"><span class="pill warn">Firing</span></div></li></ul></div>
+          </div>
+          <div class="callout" style="margin-top:10px">Monitoring, Drift and Retraining are one "Monitor" tab here (and a "Health" tab on the Deployments list), not three sidebar items.</div>
+        </div>
+        <div data-dpane="versions" hidden><div class="card"><ul class="list"><li><div><div class="t">v2 · CatBoost</div><div class="s">Run #a1b2c3 · live since today</div></div><div class="r"><span class="pill ok">Live</span></div></li><li><div><div class="t">v1 · Random Forest</div><div class="s">Run #9f8e7d</div></div><div class="r"><button class="b sm">Roll back</button></div></li></ul></div></div>
+      </section>
+
+      <!-- 10. DEPLOYMENTS list -->
+      <section class="screen" data-screen="deployments">
+        <div class="ph">
+          <div class="ph-t"><h1>Deployments</h1><div class="sub">Live endpoints serving models from Juice demo.</div></div>
+          <div class="ph-a"><button class="b p" data-go="models"><svg class="ic"><use href="#i-rocket"/></svg>Deploy a model</button></div>
+        </div>
+        <div class="tabs"><button class="on">Endpoints<span class="cnt">1</span></button><button data-toast="Health: latency, errors, drift and alerts for all endpoints (former Monitoring + Drift pages)">Health<span class="cnt" style="background:var(--warn-soft);color:var(--warn)">1</span></button></div>
+        <div class="card"><ul class="list"><li data-go="deploy"><span class="ico-box"><svg class="ic"><use href="#i-rocket"/></svg></span><div><div class="t">juice-purchase-api</div><div class="s">juice-purchase v2 · CatBoost</div></div><div class="r"><span class="pill warn">Drift</span><span class="pill ok"><span class="dot"></span>Live</span></div></li></ul></div>
+      </section>
+
+      <!-- 11. SETTINGS hub -->
+      <section class="screen" data-screen="settings">
+        <div class="ph"><div class="ph-t"><h1>Workspace settings</h1><div class="sub">Everything that configures Studio demo, in one place.</div></div></div>
+        <div class="settings">
+          <nav class="subnav" aria-label="Settings sections">
+            <a class="on">General</a><a data-toast="Members and roles">Members</a><a data-toast="Usage and plan">Usage &amp; plan</a><a data-toast="Database connections and secrets">Connections &amp; secrets</a><a data-toast="AI assistant (LLM), Git, webhooks, integrations">Integrations</a><a data-toast="Schedules and approval rules">Automation</a><a data-toast="Pipeline and experiment templates">Templates</a>
+          </nav>
+          <div class="card card-b">
+            <div style="font-weight:600;margin-bottom:10px">General</div>
+            <div class="pr"><span class="nm" style="font-family:Geist">Name</span><div class="code"><span>Studio demo</span></div></div>
+            <div class="pr"><span class="nm" style="font-family:Geist">Default project</span><div class="code"><span>Juice demo</span></div></div>
+            <div class="callout" style="margin-top:12px">Replaces 14 sidebar items (Members, Usage &amp; plan, Connections, Secrets, LLM settings, Integrations, Settings, Schedules, Templates, Webhooks, Approvals, Lineage, Git, API keys) with one entry.</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="legend">Mockup only — numbers are illustrative. Click the sidebar, breadcrumbs, cards, tabs and the "..." menus. Resize below 768px for the mobile layout (bottom tab bar, up-arrow, compact switcher).</div>
+    </main>
+  </div>
+</div>
+
+<!-- Mobile bottom tab bar + "More" sheet -->
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="sheet-bg" id="sheetBg"><div class="sheet" role="dialog" aria-label="More"><div class="grab"></div><div id="sheetList"></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  var ICON = function(id){return '<svg class="ic"><use href="#i-'+id+'"/></svg>';};
+  // Navigation model: two levels, one rule — the sidebar shows the nav of the level named in the switcher.
+  var NAV = {
+    project:[
+      {id:'overview',label:'Overview',icon:'overview'},
+      {id:'data',label:'Data',icon:'data'},
+      {id:'pipelines',label:'Pipelines',icon:'pipe'},
+      {id:'runs',label:'Runs',icon:'runs'},
+      {id:'models',label:'Models',icon:'model'},
+      {id:'deployments',label:'Deployments',icon:'rocket'}
+    ],
+    workspace:[
+      {id:'projects',label:'Projects',icon:'folder'},
+      {id:'data',label:'Data',icon:'data'},
+      {id:'models',label:'Models',icon:'model'},
+      {id:'deployments',label:'Deployments',icon:'rocket'}
+    ]
+  };
+  // Each screen: level, which nav item is active, breadcrumb trail (last = current page).
+  var WS = {label:'Studio demo', go:'projects'}, PR = {label:'Juice demo', go:'overview'};
+  var S = {
+    projects:   {level:'workspace', nav:'projects', crumbs:[WS,{label:'Projects'}]},
+    overview:   {level:'project', nav:'overview', crumbs:[WS,PR,{label:'Overview'}]},
+    data:       {level:'project', nav:'data', crumbs:[WS,PR,{label:'Data'}]},
+    pipelines:  {level:'project', nav:'pipelines', crumbs:[WS,PR,{label:'Pipelines'}]},
+    pipeline:   {level:'project', nav:'pipelines', crumbs:[WS,PR,{label:'Pipelines',go:'pipelines'},{label:'Pipeline A'}]},
+    runs:       {level:'project', nav:'runs', crumbs:[WS,PR,{label:'Runs'}]},
+    run:        {level:'project', nav:'runs', crumbs:[WS,PR,{label:'Runs',go:'runs'},{label:'Run #a1b2c3'}]},
+    models:     {level:'project', nav:'models', crumbs:[WS,PR,{label:'Models'}]},
+    deployments:{level:'project', nav:'deployments', crumbs:[WS,PR,{label:'Deployments'}]},
+    deploy:     {level:'project', nav:'deployments', crumbs:[WS,PR,{label:'Deployments',go:'deployments'},{label:'juice-purchase-api'}]},
+    settings:   {level:'workspace', nav:'settings', crumbs:[WS,{label:'Settings'}]}
+  };
+  var cur = 'overview';
+  var $ = function(s,r){return (r||document).querySelector(s);};
+  var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+
+  function go(id, opts){
+    if(!S[id]) return;
+    cur = id;
+    var s = S[id];
+    $$('.screen').forEach(function(el){el.classList.toggle('on', el.getAttribute('data-screen')===id);});
+    // Sidebar nav for this level
+    $('#nav').innerHTML = NAV[s.level].map(function(n){
+      return '<a data-go="'+n.id+'" class="'+(n.id===s.nav?'on':'')+'"'+(n.id===s.nav?' aria-current="page"':'')+'>'+ICON(n.icon)+n.label+'</a>';
+    }).join('');
+    $('#navSettings').classList.toggle('on', s.nav==='settings');
+    // Context switcher
+    var proj = s.level==='project';
+    $('#ctxL1').textContent = proj ? 'Studio demo' : 'Workspace';
+    $('#ctxL2').textContent = proj ? 'Juice demo' : 'Studio demo';
+    $('#ctxAva').textContent = proj ? 'J' : 'S';
+    $('#ctxAva').style.background = proj ? '#0891b2' : 'var(--text)';
+    $('#ctxMobTxt').textContent = proj ? 'Juice demo' : 'Studio demo';
+    $('#ctxMobAva').textContent = proj ? 'J' : 'S';
+    $('#ctxMobAva').style.background = proj ? '#0891b2' : 'var(--text)';
+    // Breadcrumb (desktop: full trail; mobile: parent via up-arrow + current title)
+    var c = s.crumbs, html = '';
+    c.forEach(function(k,i){
+      var last = i===c.length-1;
+      if(i>0) html += '<svg class="ic full"><use href="#i-right"/></svg>';
+      html += last ? '<span class="cur" aria-current="page">'+k.label+'</span>' : '<a class="full" data-go="'+k.go+'">'+k.label+'</a>';
+    });
+    $('#crumbs').innerHTML = html;
+    var parent = c.length>1 ? c[c.length-2] : null;
+    var up = $('#upBtn');
+    up.style.visibility = parent ? 'visible' : 'hidden';
+    up.setAttribute('data-go', parent ? parent.go : '');
+    up.setAttribute('aria-label', parent ? 'Up to '+parent.label : 'Up');
+    up.title = parent ? 'Up to '+parent.label : '';
+    // Mobile tab bar: first 4 of this level + More
+    var items = NAV[s.level], main = items.slice(0,4), more = items.slice(4);
+    more = more.concat([{id:'settings',label:'Settings',icon:'settings'}]);
+    var inMore = more.some(function(m){return m.id===s.nav;});
+    $('#tabbar').innerHTML = main.map(function(n){
+      return '<button data-go="'+n.id+'" class="'+(n.id===s.nav?'on':'')+'">'+ICON(n.icon)+n.label+'</button>';
+    }).join('') + '<button id="moreBtn" class="'+(inMore?'on':'')+'">'+ICON('menu')+'More</button>';
+    $('#sheetList').innerHTML = more.map(function(n){
+      return '<a data-go="'+n.id+'" class="'+(n.id===s.nav?'on':'')+'">'+ICON(n.icon)+n.label+'</a>';
+    }).join('');
+    if(opts && opts.tab) runTab(opts.tab);
+    closeMenus();
+    $('#sheetBg').classList.remove('open');
+    document.title = (c[c.length-1].label) + ' · mlflow';
+    try{ history.replaceState(null,'','#'+id); }catch(e){}
+    window.scrollTo(0,0);
+  }
+  function runTab(t){
+    $$('#runTabs button').forEach(function(b){b.classList.toggle('on', b.getAttribute('data-rtab')===t);});
+    $$('[data-rpane]').forEach(function(p){p.hidden = p.getAttribute('data-rpane')!==t;});
+  }
+  function depTab(t){
+    $$('#depTabs button').forEach(function(b){b.classList.toggle('on', b.getAttribute('data-dtab')===t);});
+    $$('[data-dpane]').forEach(function(p){p.hidden = p.getAttribute('data-dpane')!==t;});
+  }
+  function closeMenus(){ $$('.menu.open').forEach(function(m){m.classList.remove('open');}); $('#ctxBtn').setAttribute('aria-expanded','false'); }
+  var tt;
+  function toast(msg){ var t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(function(){t.classList.remove('on');},1800); }
+
+  document.addEventListener('click', function(e){
+    var el = e.target.closest('[data-menu],[data-go],[data-toast],[data-rtab],[data-rtab-go],[data-dtab],[data-dtab-go],[data-pick],#ctxBtn,#ctxMob,#moreBtn,#themeBtn,#advBtn,#sheetBg');
+    if(!el){ closeMenus(); return; }
+    if(el.id==='sheetBg' && e.target===el){ el.classList.remove('open'); return; }
+    if(el.id==='ctxBtn' || el.id==='ctxMob'){
+      e.stopPropagation(); var m=$('#ctxMenu'); var open=!m.classList.contains('open'); closeMenus();
+      if(open){
+        if(el.id==='ctxMob'){ m.style.position='fixed'; m.style.left='16px'; m.style.right='16px'; m.style.top='56px'; }
+        else { m.style.position='absolute'; m.style.left='0'; m.style.right='0'; m.style.top='calc(100% + 6px)'; }
+        m.classList.add('open'); $('#ctxBtn').setAttribute('aria-expanded','true');
+      }
+      return;
+    }
+    if(el.hasAttribute('data-menu')){ e.stopPropagation(); var mm=$('#'+el.getAttribute('data-menu')); var o=!mm.classList.contains('open'); closeMenus(); if(o) mm.classList.add('open'); return; }
+    if(el.id==='moreBtn'){ $('#sheetBg').classList.add('open'); return; }
+    if(el.id==='themeBtn'){
+      var root=document.documentElement;
+      var dark = root.getAttribute('data-theme') ? root.getAttribute('data-theme')==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      root.setAttribute('data-theme', dark?'light':'dark');
+      $('#themeUse').setAttribute('href', dark?'#i-moon':'#i-sun');
+      return;
+    }
+    if(el.id==='advBtn'){ var b=$('#advBody'); b.classList.toggle('open'); el.setAttribute('aria-expanded', b.classList.contains('open')); return; }
+    if(el.hasAttribute('data-pick')){ e.stopPropagation(); el.classList.toggle('on'); el.innerHTML = el.classList.contains('on') ? ICON('check') : ''; $('#pickCount').textContent = $$('#lbBody .cb.on').length+' selected'; return; }
+    if(el.hasAttribute('data-rtab')){ runTab(el.getAttribute('data-rtab')); return; }
+    if(el.hasAttribute('data-rtab-go')){ runTab(el.getAttribute('data-rtab-go')); return; }
+    if(el.hasAttribute('data-dtab')){ depTab(el.getAttribute('data-dtab')); return; }
+    if(el.hasAttribute('data-dtab-go')){ depTab(el.getAttribute('data-dtab-go')); closeMenus(); return; }
+    if(el.hasAttribute('data-go') && el.getAttribute('data-go')){ go(el.getAttribute('data-go'), {tab: el.getAttribute('data-tab')}); return; }
+    if(el.hasAttribute('data-toast')){ closeMenus(); toast(el.getAttribute('data-toast')); return; }
+  });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ closeMenus(); $('#sheetBg').classList.remove('open'); } });
+  // Lead-row click on leaderboard opens the trial (model candidate) page in the real app.
+  $$('#lbBody tr').forEach(function(tr){ tr.addEventListener('click', function(ev){ if(ev.target.closest('[data-pick]')) return; toast('Opens the model page: Runs / Run #a1b2c3 / '+tr.cells[1].textContent.replace('Best','').trim()); }); });
+  var start = (location.hash||'').slice(1);
+  go(S[start] ? start : 'overview');
+})();
+</script>
+</body>
+</html>

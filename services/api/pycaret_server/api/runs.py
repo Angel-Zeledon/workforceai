@@ -1897,6 +1897,11 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
         ):
             await websocket.close(code=4401)
             return
+        from pycaret_server.email_verification import is_pending
+
+        if is_pending(user):
+            await websocket.close(code=4403)  # same gate as get_current_user
+            return
         try:
             _run_access(run_id, user, session, "viewer")
         except HTTPException:

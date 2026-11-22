@@ -580,3 +580,138 @@ def test_series_without_a_date_column_runs_in_row_order_and_says_so(client):
     (trial,) = trials
     assert trial.status == "succeeded", trial.error
     assert trial.metrics
+
+
+# ── follow-ups (GTS) ──────────────────────────────────────────────────
+
+
+def test_validate_endpoint_reports_a_step_using_the_date_column(client):
+    """The date column becomes the series' index, so a step using it is
+    reported by validate too (explicit choice, or the dataset's only date)."""
+    headers, ws_id, pid = _bootstrap(client)
+    _ds, dataset_id = _upload(client, headers, ws_id, _series(30))
+    cols = {"month": "datetime", "sales": "numeric", "promo": "numeric"}
+    two = _series(30).assign(shipped=lambda d: d["month"])
+    _ds2, two_id = _upload(client, headers, ws_id, two, name="two-dates.csv")
+    uses = [_step("s1", "standard_scaler", ["shipped"])]
+    explicit = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=uses,
+        selection={"forecast": {"date_column": "month"}},
+        dataset_id=two_id,
+    )
+    assert explicit.status_code == 201, explicit.text
+    # Saved with a step on 'shipped'; then the user picks 'shipped' as date.
+    r = client.patch(
+        f"/api/v1/pipeline-specs/{explicit.json()['id']}",
+        json={"model_selection": {"forecast": {"date_column": "shipped"}}},
+        headers=headers,
+    )
+    assert r.status_code == 422 and "uses the date column 'shipped'" in r.json()["detail"]
+
+    ok = _create(
+        client,
+        headers,
+        pid,
+        task="time_series",
+        target="sales",
+        steps=[_step("s1", "standard_scaler", ["promo"])],
+        dataset_id=dataset_id,
+    ).json()
+    r = client.post(
+        f"/api/v1/pipeline-specs/{ok['id']}/validate",
+        json={"available_columns": cols},
+        headers=headers,
+    )
+    assert r.json()["valid"] is True
+
+    # A spec saved before its dataset was known: validate checks the date
+    # column it will get (auto-detected from the linked dataset).
+    from pycaret_server.db import PipelineSpec
+    from pycaret_server.db import session as sess_mod
+
+    with sess_mod.session_factory() as db:
+        row = db.get(PipelineSpec, ok["id"])
+        row.steps_json = [_step("s1", "standard_scaler", ["month"])]
+        db.commit()
+    r = client.post(
+        f"/api/v1/pipeline-specs/{ok['id']}/validate",
+        json={"available_columns": cols},
+        headers=headers,
+    )
+    body = r.json()
+    assert body["valid"] is False
+    assert body["errors"][0]["step_id"] == "s1"
+    assert "uses the date column 'month'" in body["errors"][0]["message"]
+
+
+@pytest.mark.slow
+def test_forecaster_without_intervals_gets_point_cv_metrics(client):
+    """``polytrend`` has no prediction intervals: its trial still gets every
+    point metric, and the interval-only COVERAGE metric is left out."""
+    pytest.importorskip("sktime")
+    headers, _ws, pid = _bootstrap(client)
+    selection = {
+        "mode": "compare",
+        "models": [{"id": "polytrend"}],
+        "forecast": {"fh": 3, "fold": 2},
+    }
+    spec = _create(client, headers, pid, task="time_series", target="sales", selection=selection)
+    assert spec.status_code == 201, spec.text
+    run_id = _execute_and_wait(
+        client, headers, spec.json()["id"], {"data_inline": _series(40).to_dict(orient="records")}
+    )
+    _run, trials, _jobs = _rows(run_id)
+    (trial,) = trials
+    assert trial.status == "succeeded", trial.error
+    for name in ("MASE", "MAE", "RMSE", "MAPE"):
+        assert np.isfinite(trial.metrics[name]), (name, trial.metrics)
+    assert "COVERAGE" not in trial.metrics
+
+
+@pytest.mark.slow
+def test_anomaly_score_plot_works_for_inline_data_runs(client):
+    """Inline rows are kept on the run snapshot, so the score plot re-scores
+    exactly the rows the detector was trained on (no 404, nothing made up)."""
+    pytest.importorskip("pyod")
+    headers, _ws, pid = _bootstrap(client)
+    rng = np.random.default_rng(2)
+    df = pd.DataFrame(rng.normal(0, 1, (90, 3)), columns=["a", "b", "c"])
+    df.loc[:3, "b"] = -15.0
+    spec = _create(
+        client,
+        headers,
+        pid,
+        task="anomaly",
+        target=None,
+        steps=[_step("s1", "standard_scaler", ["a", "b"])],
+        selection={"mode": "compare", "models": [{"id": "iforest"}]},
+    )
+    assert spec.status_code == 201, spec.text
+    run_id = _execute_and_wait(
+        client, headers, spec.json()["id"], {"data_inline": df.to_dict(orient="records")}
+    )
+    _run, trials, _jobs = _rows(run_id)
+    (trial,) = trials
+    assert trial.status == "succeeded", trial.error
+
+    r = client.get(
+        f"/api/v1/runs/{run_id}/trials/{trial.id}/plots/score_distribution", headers=headers
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["rows_scored"], r.json()["rows_total"]) == (len(df), len(df))
+
+    from pycaret.plots.anomaly import _scores_and_labels
+
+    from pycaret_server.api.plots import _load_pipeline_artifact
+
+    pipe = _load_pipeline_artifact(trial.stored_path)
+    scores, _ = _scores_and_labels(pipe, df)
+    np.testing.assert_allclose(scores, pipe.steps[-1][1].decision_scores_, rtol=1e-6)
+    x = r.json()["figure"]["data"][0]["x"]
+    if isinstance(x, list):
+        np.testing.assert_allclose(sorted(x), sorted(scores), rtol=1e-6)

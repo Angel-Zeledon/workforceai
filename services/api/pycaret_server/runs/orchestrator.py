@@ -258,6 +258,11 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     pipeline_spec_steps = kwargs.pop("_pipeline_spec_steps", None)
     if pipeline_spec_steps is not None:
         initial_columns = kwargs.pop("_pipeline_spec_columns", [])
+        # The engine drops the fold-groups column from the features before
+        # the steps see the data, so the steps are compiled without it.
+        group_column = kwargs.get("fold_groups")
+        if isinstance(group_column, str):
+            initial_columns = [c for c in initial_columns if c != group_column]
         if cls is TimeSeriesExperiment:
             # Forecasting splits the steps: target-series transforms (inverted
             # on the forecasts) vs exogenous-column transforms.

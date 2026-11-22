@@ -342,10 +342,12 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str | None = None
-    # Display name put in front of ``smtp_from`` when that has none.
-    smtp_from_name: str = "mlflow"
     # Implicit TLS (SMTPS, usually port 465) instead of STARTTLS.
     smtp_ssl: bool = False
+    # Display name put in front of a bare PYCARET_SMTP_FROM address
+    # ("mlflow <no-reply@mlflow.es>"). Empty disables it; a From that already
+    # has a display name is used as is.
+    smtp_from_name: str = "mlflow"
     # Studio v2 account email (password reset + notifications) is enabled
     # exactly when ``smtp_host`` AND ``public_base_url`` are set. Links in
     # those emails are built from this absolute http(s) base URL of the *web
@@ -359,6 +361,20 @@ class Settings(BaseSettings):
     rate_limit_reset_ip: int = Field(5, ge=0)
     rate_limit_reset_email: int = Field(3, ge=0)
     rate_limit_reset_window_seconds: int = Field(3600, ge=1)
+    # Email verification (PYCARET_REQUIRE_EMAIL_VERIFICATION). Unset means
+    # "on exactly when public sign-up is on"; see
+    # :meth:`email_verification_enabled`. It is enforced only while account
+    # email works (SMTP host + public base URL); prod refuses to boot when
+    # it is on without them, dev logs a warning and does not enforce it.
+    require_email_verification: bool | None = None
+    # Lifetime of a verification link (hours).
+    email_verification_ttl_hours: int = Field(24, ge=1, le=168)
+    # Verification-mail limits: per IP on resend and verify, and one
+    # per-email bucket shared by sign-up and resend (so a 429 says nothing
+    # about whether the address has an account).
+    rate_limit_verify_ip: int = Field(10, ge=0)
+    rate_limit_verify_email: int = Field(3, ge=0)
+    rate_limit_verify_window_seconds: int = Field(3600, ge=1)
     # Paid LLM calls (consultations + test-connection), per user across all
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
@@ -367,8 +383,11 @@ class Settings(BaseSettings):
     # not counted). Responses carry X-RateLimit-* headers. 0 disables.
     rate_limit_api_key: int = Field(600, ge=0)
     rate_limit_api_key_window_seconds: int = Field(60, ge=1)
-    # How long an ``Idempotency-Key`` is remembered (seconds).
+    # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
+    # long the in-flight marker lives: a crashed request blocks retries for at
+    # most that long (long steps refresh it).
     idempotency_ttl_seconds: int = Field(86400, ge=60)
+    idempotency_pending_ttl_seconds: int = Field(120, ge=5)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing
@@ -440,6 +459,15 @@ class Settings(BaseSettings):
             )
         return v.rstrip("/")
 
+    @field_validator("require_email_verification", mode="before")
+    @classmethod
+    def _blank_means_default(cls, v: object) -> object:
+        # Compose passes ``${PYCARET_REQUIRE_EMAIL_VERIFICATION:-}`` through
+        # as an empty string: treat it as unset (follow public sign-up).
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
     @field_validator("plan_limits", mode="before")
     @classmethod
     def _merge_plan_limits(cls, v: object) -> object:
@@ -463,6 +491,16 @@ class Settings(BaseSettings):
                 raise ValueError(f"PYCARET_PLAN_LIMITS[{plan!r}] must be an object")
             merged[plan] = {**defaults, **override}
         return merged
+
+    def email_verification_enabled(self) -> bool:
+        """Whether new accounts must verify their address (before the email check).
+
+        Defaults to ``allow_public_signup``: an install where only admins
+        create accounts has nobody to verify.
+        """
+        if self.require_email_verification is not None:
+            return self.require_email_verification
+        return self.allow_public_signup
 
     @property
     def billing_enabled(self) -> bool:
@@ -513,6 +551,14 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_PUBLIC_BASE_URL is unset while PYCARET_SMTP_HOST is set; "
                 "reset links need the web app's public URL (e.g. https://studio.example.com)"
+            )
+
+        if self.email_verification_enabled() and not (self.smtp_host and self.public_base_url):
+            problems.append(
+                "email verification is on (PYCARET_REQUIRE_EMAIL_VERIFICATION, which defaults "
+                "to PYCARET_ALLOW_PUBLIC_SIGNUP) but email is not configured; set "
+                "PYCARET_SMTP_HOST and PYCARET_PUBLIC_BASE_URL, or set "
+                "PYCARET_REQUIRE_EMAIL_VERIFICATION=false"
             )
 
         def _set(v: SecretStr | None) -> bool:

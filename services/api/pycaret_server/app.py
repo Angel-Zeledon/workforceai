@@ -146,6 +146,15 @@ async def _lifespan(app: FastAPI):
             "PYCARET_SMTP_HOST is set but PYCARET_PUBLIC_BASE_URL is not: "
             "account email (password reset, notifications) is disabled"
         )
+    if settings.email_verification_enabled() and not (
+        settings.smtp_host and settings.public_base_url
+    ):
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "email verification is on but account email is not configured "
+            "(PYCARET_SMTP_HOST / PYCARET_PUBLIC_BASE_URL): new accounts are NOT verified"
+        )
 
     try:
         yield

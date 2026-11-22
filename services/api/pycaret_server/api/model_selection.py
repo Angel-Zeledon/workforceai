@@ -16,6 +16,7 @@ from pycaret.api.cards import ParameterCard, ParameterKind
 from pycaret.api.catalogue import model_card, tuning_space
 from pycaret.core.tasks import TaskType
 
+from pycaret_server.api.cv_settings import validate_validation_block
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
@@ -238,9 +239,12 @@ def min_rows_for_forecast(setup: dict[str, Any]) -> int:
 
 
 def validate_model_selection(task: str, selection: dict[str, Any] | None) -> None:
-    """Validate a model selection's ``models`` list and ``forecast`` block (422 on error)."""
+    """Validate a model selection's ``models`` list and its ``forecast`` /
+    ``validation`` blocks (422 on error)."""
     if (selection or {}).get("forecast") is not None:
         _validate_forecast(task, selection["forecast"])
+    if (selection or {}).get("validation") is not None:
+        validate_validation_block(task, selection["validation"])
     models = (selection or {}).get("models")
     if not models:
         return
@@ -290,14 +294,14 @@ def run_plan_from_selection(
 
     A non-empty ``models`` list is authoritative: it runs as a compare over
     those ids, in order, with ``model_params`` carrying only manual entries.
-    The ``forecast`` block never reaches plan params (see
-    ``forecast_setup_params``).
+    The ``forecast`` and ``validation`` blocks never reach plan params (see
+    ``forecast_setup_params`` / ``validation_setup_params``).
     """
     models = selection.get("models")
     if models:
         # Legacy include/exclude keys must not override the authoritative ids
         # (dispatch prefers ``include_models``).
-        drop = ("mode", "model_id", "models", "include", "include_models", "forecast")
+        drop = ("mode", "model_id", "models", "include", "include_models", "forecast", "validation")
         plan_params = {k: v for k, v in selection.items() if k not in drop}
         plan_params.pop("exclude", None)
         plan_params.pop("exclude_models", None)
@@ -316,5 +320,9 @@ def run_plan_from_selection(
             plan_params["model_tuning"] = model_tuning
         return "compare", None, plan_params
     mode = selection.get("mode", "single")
-    plan_params = {k: v for k, v in selection.items() if k not in ("mode", "model_id", "forecast")}
+    plan_params = {
+        k: v
+        for k, v in selection.items()
+        if k not in ("mode", "model_id", "forecast", "validation")
+    }
     return ("compare" if mode == "compare" else "create"), selection.get("model_id"), plan_params

@@ -22,6 +22,7 @@ from pycaret.steps.time_series import split_time_series_steps
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.cv_settings import check_group_settings, validation_setup_params
 from pycaret_server.api.model_selection import (
     forecast_setup_params,
     min_rows_for_forecast,
@@ -197,6 +198,42 @@ def _save_date_column(
     return date_column_from_schema(dataset.schema_json, target)
 
 
+def _dataset_column_names(
+    db: Session, dataset_id: str | None, workspace_id: str
+) -> list[str] | None:
+    """Column names of a dataset in ``workspace_id`` (``None`` when unknown)."""
+    if dataset_id is None:
+        return None
+    dataset = db.get(Dataset, dataset_id)
+    if dataset is None or dataset.workspace_id != workspace_id:
+        return None
+    names = [c["name"] for c in (dataset.schema_json or {}).get("columns") or [] if "name" in c]
+    return names or None
+
+
+def check_validation_columns(
+    task: str,
+    selection: dict[str, Any] | None,
+    *,
+    target: str | None,
+    steps: list[dict[str, Any]],
+    columns: list[str] | None = None,
+) -> None:
+    """422 when the ``validation`` block's group column is the target, is used by
+    a step, or (when ``columns`` is known) is missing from the dataset."""
+    block = (selection or {}).get("validation")
+    if not block:
+        return
+    check_group_settings(
+        task,
+        block,
+        where="model_selection.validation",
+        target=target,
+        columns=columns,
+        steps=steps,
+    )
+
+
 def validate_steps_on_dataset(
     db: Session,
     project: Project,
@@ -282,6 +319,17 @@ def create_spec_family(
             f"invalid task {task!r}; must be one of {[t.value for t in TaskType]}",
         ) from e
     validate_model_selection(task, model_selection)
+    check_validation_columns(
+        task,
+        model_selection,
+        target=target_column if validate_target else None,
+        steps=steps if validate_columns else [],
+        columns=(
+            _dataset_column_names(db, dataset_id, project.workspace_id)
+            if validate_columns
+            else None
+        ),
+    )
     if parsed == TaskType.TIME_SERIES:
         check_time_series_steps(
             steps,
@@ -358,6 +406,13 @@ def create_pipeline_spec(
             f"invalid task {payload.task!r}; must be one of {[t.value for t in TaskType]}",
         ) from e
     validate_model_selection(payload.task, payload.model_selection)
+    check_validation_columns(
+        payload.task,
+        payload.model_selection,
+        target=payload.target_column,
+        steps=list(payload.steps),
+        columns=_dataset_column_names(db, payload.dataset_id, project.workspace_id),
+    )
     if task == TaskType.TIME_SERIES:
         # Forecasting steps act on the target series alone or on exogenous
         # columns only (see ``pycaret.steps.time_series``).
@@ -508,6 +563,15 @@ def update_pipeline_spec(
 
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
+    check_validation_columns(
+        exp.task,
+        payload.model_selection
+        if payload.model_selection is not None
+        else current.model_selection_json,
+        target=exp.target,
+        steps=list(payload.steps if payload.steps is not None else current.steps_json or []),
+        columns=_dataset_column_names(db, current.dataset_id, proj.workspace_id),
+    )
     if exp.task == TaskType.TIME_SERIES.value and (
         payload.steps is not None or payload.model_selection is not None
     ):
@@ -559,13 +623,35 @@ def validate_pipeline_spec(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> PipelineSpecValidateResponse:
-    spec, exp, _proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
+    spec, exp, proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
 
     steps = list(spec.steps_json or [])
     columns = list(payload.available_columns.keys())
     dtypes = dict(payload.available_columns)
     try:
         if exp.task == TaskType.TIME_SERIES.value:
+            # The date column becomes the series' index, never a feature.
+            date_column = _save_date_column(
+                db, spec.model_selection_json, spec.dataset_id, proj.workspace_id, exp.target
+            )
+            if date_column:
+                from pycaret_server.runs.time_series import (
+                    TimeSeriesDataError,
+                    check_steps_avoid_date_column,
+                )
+
+                for step in steps:
+                    try:
+                        check_steps_avoid_date_column([step], date_column)
+                    except TimeSeriesDataError as e:
+                        return PipelineSpecValidateResponse(
+                            valid=False,
+                            errors=[
+                                PipelineSpecValidationError(
+                                    step_id=str(step.get("id")), message=str(e)
+                                )
+                            ],
+                        )
             # Target-series steps are checked apart; "remaining" lists the
             # exogenous columns the forecaster will see.
             target = exp.target or ""
@@ -610,13 +696,26 @@ def execute_pipeline_spec(
 
     model_selection = dict(spec.model_selection_json or {})
     validate_model_selection(experiment.task, model_selection)
-    # Forecast horizon / folds are experiment settings, not trial params.
-    setup_overrides = forecast_setup_params(experiment.task, model_selection)
+    check_validation_columns(
+        experiment.task,
+        model_selection,
+        target=experiment.target,
+        steps=list(spec.steps_json or []),
+        columns=_execute_columns(db, spec, experiment, payload, model_selection),
+    )
+    # Forecast horizon / folds and the CV settings are experiment settings,
+    # not trial params.
+    setup_overrides = {
+        **forecast_setup_params(experiment.task, model_selection),
+        **validation_setup_params(experiment.task, model_selection),
+    }
     if experiment.task == TaskType.TIME_SERIES.value:
         check_time_series_steps(
             list(spec.steps_json or []),
             experiment.target,
-            date_column=_date_column_of(model_selection),
+            date_column=_save_date_column(
+                db, model_selection, spec.dataset_id, _proj.workspace_id, experiment.target
+            ),
         )
         _check_time_series_data(db, spec, experiment, payload, setup_overrides)
     plan, model_id, plan_params = run_plan_from_selection(model_selection)
@@ -665,6 +764,30 @@ def _execute_frame(
             return load_sklearn_dataset(payload.sklearn_dataset)[0]
     except ValueError:
         return None
+    return None
+
+
+def _execute_columns(
+    db: Session,
+    spec: PipelineSpec,
+    experiment: Experiment,
+    payload: PipelineSpecExecuteRequest,
+    selection: dict[str, Any],
+) -> list[str] | None:
+    """Columns of the frame a run with a group column will train on (else ``None``).
+
+    Only read when the selection names a group column, so ordinary runs don't
+    pay for loading the data here.
+    """
+    if not ((selection.get("validation") or {}).get("fold_groups")):
+        return None
+    df = _execute_frame(db, experiment, payload)
+    if df is not None:
+        return [str(c) for c in df.columns]
+    dataset = db.get(Dataset, spec.dataset_id) if spec.dataset_id else None
+    if dataset is not None and payload.data_source_id in (None, dataset.data_source_id):
+        proj = db.get(Project, experiment.project_id)
+        return _dataset_column_names(db, dataset.id, proj.workspace_id) if proj else None
     return None
 
 

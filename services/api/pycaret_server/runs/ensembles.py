@@ -140,17 +140,19 @@ def unreproducible_plan_params(plan_params: dict[str, Any] | None) -> str | None
         return "holdout-only scoring (cross-validation turned off)"
     if pp.get("probability_threshold") is not None:
         return "a custom probability threshold"
-    if pp.get("groups") is not None:
-        return "group-aware folds (groups)"
     return None
 
 
 def ensemble_cv_kwargs(plan_params: dict[str, Any] | None) -> dict[str, Any]:
-    """The run's ``plan_params`` the ensemble verbs re-apply (fold / round / fit_kwargs)."""
+    """The run's ``plan_params`` the ensemble verbs re-apply (fold / groups / round /
+    fit_kwargs). Setup-level ``fold_groups`` need nothing here: the ensemble's
+    experiment is rebuilt from the run's setup params."""
     pp = plan_params or {}
     out: dict[str, Any] = {}
     if pp.get("fold") is not None:
         out["fold"] = pp["fold"]
+    if pp.get("groups") is not None:
+        out["groups"] = pp["groups"]
     if isinstance(pp.get("round"), int) and not isinstance(pp.get("round"), bool):
         out["round"] = pp["round"]
     if isinstance(pp.get("fit_kwargs"), dict):

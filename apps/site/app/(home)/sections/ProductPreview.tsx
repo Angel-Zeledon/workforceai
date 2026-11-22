@@ -50,7 +50,7 @@ function Group({ children }: { children: string }) {
 
 function Toggle({ manual }: { manual?: boolean }) {
   const base = 'rounded-md px-2.5 py-0.5';
-  const on = 'bg-white text-ink-900 shadow-sm';
+  const on = 'bg-surface text-ink-900 shadow-sm';
   return (
     <span className="inline-flex rounded-lg bg-ink-100 p-0.5 text-xs font-medium text-ink-500">
       <span className={`${base} ${manual ? '' : on}`}>Automatic</span>
@@ -61,7 +61,7 @@ function Toggle({ manual }: { manual?: boolean }) {
 
 function AutoCard({ name }: { name: string }) {
   return (
-    <div className="mb-2.5 rounded-xl border border-[#ececef] bg-white">
+    <div className="mb-2.5 rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
         <ChevronRight className={`${ic} text-ink-500`} aria-hidden />
         {name}
@@ -85,7 +85,7 @@ function Slider({ pct, value }: { pct: number; value: string }) {
           style={{ width: `${pct}%` }}
         />
         <b
-          className="absolute -top-1.5 -ml-2 h-4 w-4 rounded-full border-[1.5px] border-accent-600 bg-white shadow"
+          className="absolute -top-1.5 -ml-2 h-4 w-4 rounded-full border-[1.5px] border-accent-600 bg-surface shadow"
           style={{ left: `${pct}%` }}
         />
       </div>
@@ -116,7 +116,7 @@ function Param({
 
 function Select({ value }: { value: string }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px]">
+    <div className="flex items-center justify-between rounded-lg border border-ink-200 bg-surface px-2.5 py-1.5 text-[13px]">
       <span>
         {value} <span className="text-ink-400">· default</span>
       </span>
@@ -157,8 +157,8 @@ function Step({
 function Screen() {
   const rail = [Home, Database, Workflow, FlaskConical, Box, Rocket];
   return (
-    <div className="flex min-h-[540px] bg-[#f7f7f8] text-ink-900">
-      <div className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-[#ececef] bg-white py-3.5">
+    <div className="flex min-h-[540px] bg-canvas text-ink-900">
+      <div className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-3.5">
         <div className="mb-3 h-[30px] w-[30px] rounded-[9px] bg-gradient-to-br from-accent-600 to-cyan-500" />
         {rail.map((Icon, i) => (
           <span
@@ -188,9 +188,9 @@ function Screen() {
           <Step n={4} label="Results" />
         </div>
         <div className="grid grid-cols-[250px_1fr] gap-4 px-6 pb-6">
-          <div className="rounded-xl border border-[#ececef] bg-white p-3.5">
+          <div className="rounded-xl border border-line bg-surface p-3.5">
             <div className="mb-2.5 flex rounded-[9px] bg-ink-100 p-[3px] text-[12.5px] text-ink-500">
-              <span className="flex-1 rounded-[7px] bg-white py-1 text-center font-medium text-ink-900 shadow-sm">
+              <span className="flex-1 rounded-[7px] bg-surface py-1 text-center font-medium text-ink-900 shadow-sm">
                 Classification
               </span>
               <span className="flex-1 py-1 text-center">Regression</span>
@@ -218,7 +218,7 @@ function Screen() {
           </div>
           <div className="min-w-0">
             <div className="mb-2.5 text-[12.5px] text-ink-500">3 algorithms selected</div>
-            <div className="mb-2.5 rounded-xl border border-[#ececef] bg-white">
+            <div className="mb-2.5 rounded-xl border border-line bg-surface">
               <div className="flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
                 <ChevronDown className={`${ic} text-ink-500`} aria-hidden />
                 Random Forest
@@ -244,7 +244,7 @@ function Screen() {
             <AutoCard name="Gradient Boosting" />
             <AutoCard name="Logistic Regression" />
             <div className="flex justify-end gap-2 pt-1.5">
-              <span className="inline-flex items-center rounded-[9px] border border-ink-200 bg-white px-3 py-1.5 text-[13px] font-medium text-ink-800">
+              <span className="inline-flex items-center rounded-[9px] border border-ink-200 bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-800">
                 Cancel
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-[13px] font-medium text-white shadow-sm">
@@ -261,8 +261,8 @@ function Screen() {
 
 export function ProductPreview() {
   return (
-    <section className="py-16 md:py-24">
-      <div className="mx-auto max-w-6xl px-6">
+    <section id="product" className="scroll-mt-16 py-16 md:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <div className="text-xs font-semibold uppercase tracking-wider text-accent-600">
             The product
@@ -277,7 +277,7 @@ export function ProductPreview() {
         </div>
 
         <p className="sr-only">
-          Preview of the Algorithms step in PyCaret Studio: a list of classification
+          Preview of the Algorithms step in the mlflow app: a list of classification
           algorithms on the left with Random Forest, Gradient Boosting and Logistic
           Regression selected, and on the right one card per algorithm, where Random Forest
           is tuned manually with sliders and the others use automatic defaults.
@@ -287,13 +287,13 @@ export function ProductPreview() {
             horizontally inside the frame instead of breaking the page layout. */}
         <div
           aria-hidden
-          className="mt-12 overflow-x-auto rounded-2xl border border-ink-200 bg-white shadow-xl"
+          className="mt-12 overflow-x-auto rounded-2xl border border-ink-200 bg-surface shadow-xl"
         >
           <div className="flex items-center gap-2 border-b border-ink-200 bg-ink-50 px-4 py-3">
             <span className="block h-3 w-3 rounded-full bg-ink-300" />
             <span className="block h-3 w-3 rounded-full bg-ink-300" />
             <span className="block h-3 w-3 rounded-full bg-ink-300" />
-            <span className="ml-3 truncate rounded-md bg-white px-3 py-1 font-mono text-xs text-ink-500">
+            <span className="ml-3 truncate rounded-md bg-surface px-3 py-1 font-mono text-xs text-ink-500">
               studio.your-domain.com/pipelines/a
             </span>
           </div>
