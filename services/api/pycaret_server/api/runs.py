@@ -1388,6 +1388,7 @@ def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
     The result Trial row only exists once the action finishes, so admitted
     actions hold their slot through a ``trial_action`` Job until then.
     """
+    from pycaret_server import demo
     from pycaret_server.billing.plans import check_trial_dispatch, reserve_action_slot
     from pycaret_server.config import get_settings
 
@@ -1397,7 +1398,10 @@ def _check_action_quota(db: Session, spec: TrialActionSpec) -> None:
         requested=1,
         use_gpu=bool((spec.setup_params or {}).get("use_gpu")),
     )
-    if get_settings().billing_enabled:
+    # A demo workspace also holds a slot job, so its one-at-a-time rule sees
+    # the action; the slot's commit persists the demo budget claim.
+    is_demo_ws = demo.claim_training(db, spec.workspace_id)
+    if get_settings().billing_enabled or is_demo_ws:
         spec.slot_job_id = reserve_action_slot(db, run_id=spec.run_id)
 
 
@@ -1993,6 +1997,11 @@ async def ws_events(websocket: WebSocket, run_id: str) -> None:
 
         if is_pending(user):
             await websocket.close(code=4403)  # same gate as get_current_user
+            return
+        from pycaret_server import demo
+
+        if demo.is_expired(user):
+            await websocket.close(code=4401, reason=demo.EXPIRED_CODE)
             return
         try:
             _run_access(run_id, user, session, "viewer")

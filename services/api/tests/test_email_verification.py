@@ -535,7 +535,8 @@ def test_migration_is_the_single_head_and_backfills(tmp_path, monkeypatch):
     assert len(heads) == 1
     rev = script.get_revision("b7d2e9c4a1f8")
     assert rev.down_revision == "e3b9d4f7a2c6"
-    assert heads == ["b7d2e9c4a1f8"]
+    # Later migrations (demo accounts, c8f4d2a6e9b1) chain on top of this one.
+    assert "b7d2e9c4a1f8" in {r.revision for r in script.walk_revisions()}
 
     db_file = tmp_path / "mig.db"
     url = f"sqlite:///{db_file}"

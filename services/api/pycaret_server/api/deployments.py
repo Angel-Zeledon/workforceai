@@ -78,6 +78,9 @@ AUTH_MODES = ("workspace", "api-key", "public")
 def _validated_auth_mode(db: Session, user: User, workspace_id: str, payload: dict) -> str:
     """The requested ``auth_mode``; ``public`` is a workspace-admin opt-in."""
     auth_mode = payload.get("auth_mode", "workspace")
+    from pycaret_server import demo
+
+    demo.check_deployment_auth_mode(user, auth_mode)
     if auth_mode not in AUTH_MODES:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

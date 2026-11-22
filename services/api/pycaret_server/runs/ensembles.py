@@ -373,6 +373,9 @@ def create_ensemble_trial(
     workspace_id = members[0].workspace_id
     setup_params = {**dict(snapshot.get("setup_params") or {}), **setup_override}
     check_trial_dispatch(db, workspace_id, requested=1, use_gpu=bool(setup_params.get("use_gpu")))
+    from pycaret_server import demo
+
+    demo.claim_training(db, workspace_id)  # committed with the Trial below
     trial = Trial(
         run_id=run.id,
         experiment_id=run.experiment_id,

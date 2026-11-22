@@ -80,7 +80,11 @@ from pycaret_server.openapi import (
 )
 from pycaret_server.ratelimit import RateLimitHeadersMiddleware
 from pycaret_server.runs.orchestrator import reset_orchestrator
-from pycaret_server.scheduler import register_jobs_from_db, shutdown_scheduler
+from pycaret_server.scheduler import (
+    register_jobs_from_db,
+    schedule_demo_purge,
+    shutdown_scheduler,
+)
 from pycaret_server.serving import reset_registry
 
 
@@ -139,6 +143,12 @@ async def _lifespan(app: FastAPI):
         import logging
 
         logging.getLogger(__name__).exception("scheduler hydration failed")
+    try:
+        schedule_demo_purge()
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger(__name__).exception("demo purge scheduling failed")
 
     if settings.smtp_host and not settings.public_base_url:
         import logging

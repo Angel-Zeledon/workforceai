@@ -37,7 +37,9 @@ class TokenPairResponse(BaseModel):
 
 class UserResponse(BaseModel):
     id: str
-    email: EmailStr
+    # Plain ``str`` on output: demo accounts live on the reserved
+    # ``demo.invalid`` domain, which email validation (rightly) rejects.
+    email: str
     display_name: str | None
     is_active: bool
     is_superuser: bool
@@ -48,6 +50,10 @@ class UserResponse(BaseModel):
     # True while this user must verify their address before using the app
     # (the web app shows its verify screen instead of the shell).
     email_verification_pending: bool = False
+    # Temporary demo account (POST /auth/demo): the web shows a banner with
+    # the time left, computed from ``demo_expires_at``.
+    is_demo: bool = False
+    demo_expires_at: datetime | None = None
 
 
 def _check_bcrypt_len(v: str) -> str:
@@ -85,6 +91,35 @@ class AuthConfigResponse(BaseModel):
     email_enabled: bool = False
     # True when new accounts must verify their email (sign-up answers 202).
     email_verification_required: bool = False
+    # True when visitors may start a temporary demo (POST /auth/demo).
+    demo_enabled: bool = False
+
+
+class DemoRequest(BaseModel):
+    """Start a demo. The visitor accepts the terms, as on sign-up."""
+
+    accept_terms: Literal[True]
+
+    @field_validator("accept_terms", mode="before")
+    @classmethod
+    def _terms_is_json_true(cls, v: object) -> object:
+        if v is not True:
+            raise ValueError("accept_terms must be the boolean true")
+        return v
+
+
+class DemoInfo(BaseModel):
+    expires_at: datetime
+    workspace_id: str
+    # The seeded project and pipeline (None if the template was unavailable).
+    project_id: str | None = None
+    pipeline_spec_id: str | None = None
+
+
+class DemoSessionResponse(TokenPairResponse):
+    """A signed-in session for the new demo account, plus where to land."""
+
+    demo: DemoInfo
 
 
 class SignupPendingResponse(BaseModel):

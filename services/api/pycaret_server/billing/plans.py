@@ -272,6 +272,9 @@ def workspace_usage(db: Session, workspace_id: str) -> Usage:
 
 def check_dataset_count(db: Session, workspace_id: str) -> None:
     """Refuse a new data source when the workspace is at its dataset cap."""
+    from pycaret_server import demo
+
+    demo.check_dataset_quota(db, workspace_id)
     plan, limits = _workspace_limits(db, workspace_id)
     if limits is None or limits.max_datasets is None:
         return
@@ -288,6 +291,9 @@ def check_dataset_upload(db: Session, workspace_id: str, size_bytes: int) -> Non
     Runs after the file is staged locally (its size is only known then) and
     before it reaches the object store, so a refusal leaves nothing behind.
     """
+    from pycaret_server import demo
+
+    demo.check_dataset_quota(db, workspace_id, size_bytes)
     plan, limits = _workspace_limits(db, workspace_id)
     if limits is None:
         return

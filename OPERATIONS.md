@@ -204,6 +204,51 @@ so the mails are not junked.
 
 ---
 
+## Demo accounts
+
+"Try the demo" (`POST /api/v1/auth/demo`, linked from the landing site as
+`https://app.mlflow.es/login?demo=1`) signs a visitor straight into a
+temporary account on the reserved `demo.invalid` domain, in its own
+workspace seeded with the `PYCARET_DEMO_TEMPLATE` use-case template. Nothing
+is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `PYCARET_DEMO_ENABLED` | `false` | master switch; `/auth/config` reports it to the web app |
+| `PYCARET_DEMO_TTL_HOURS` | `24` | 1-168; after that every auth path answers 401 `demo_expired` |
+| `PYCARET_DEMO_IP_WINDOW_DAYS` | `365` | one demo per client network in this window (409 `demo_already_used`) |
+| `PYCARET_DEMO_MAX_PER_HOUR` | `20` | demos created per rolling hour, all clients (429 `demo_capacity`) |
+| `PYCARET_RATE_LIMIT_DEMO_IP` / `_WINDOW_SECONDS` | `5` / `3600` | request limit on the route per IP (0 disables) |
+| `PYCARET_DEMO_PURGE_GRACE_DAYS` | `3` | days after expiry before the account and its data are deleted |
+| `PYCARET_DEMO_PURGE_INTERVAL_MINUTES` | `60` | how often the in-process purge job runs |
+| `PYCARET_DEMO_MAX_UPLOAD_BYTES` | `5242880` | cap on any request body and on each uploaded dataset |
+| `PYCARET_DEMO_MAX_DATASETS` | `5` | data sources per demo workspace (the seeded sample counts) |
+| `PYCARET_DEMO_MAX_RUNS` | `10` | trainings (runs, tunes, ensembles) per demo |
+| `PYCARET_DEMO_MAX_CONCURRENT_RUNS` | `1` | trainings at the same time |
+| `PYCARET_DEMO_TEMPLATE` | `churn-prediction` | use-case template id seeded into the workspace |
+
+- **Client IP.** The one-per-network rule uses the same address as the
+  rate limiter: the socket peer, or the `PYCARET_FORWARDED_FOR_HOPS`-th
+  `X-Forwarded-For` entry from the right when `PYCARET_TRUST_FORWARDED_FOR`
+  is on (prod: `true` / `2`, Caddy then the web nginx). IPv6 counts per /64.
+  Without trust behind a proxy every visitor shares one address and only
+  the first ever gets a demo, so set both before enabling.
+- **Privacy.** Only `HMAC-SHA256(PYCARET_JWT_SECRET, ip)` is stored, in
+  `demo_grants`, with no link to the account; rotating the JWT secret
+  forgets every grant. Grants older than the window are deleted by the purge.
+- **Restrictions** (403 `demo_restricted`): API keys, connections, data
+  source URLs, secrets, Git, LLM features, webhooks, alert rules, email
+  notification settings, invites, schedules, retrain / drift settings,
+  external deployments, notebook sessions, billing, a second workspace, and
+  deployments in `public` / `api-key` mode. No mail is ever sent to a
+  `.invalid` address.
+- **Purge.** `system:demo-purge` runs in every API process (idempotent). It
+  deletes the workspaces the demo created (stored files included; bundled
+  samples are never touched), then the user. A demo that left rows in a
+  workspace it did not create is deactivated and anonymised instead.
+
+---
+
 ## Troubleshooting
 
 | Symptom                                                | Likely cause | Fix |

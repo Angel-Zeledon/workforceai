@@ -402,6 +402,31 @@ class Settings(BaseSettings):
     idempotency_ttl_seconds: int = Field(86400, ge=60)
     idempotency_pending_ttl_seconds: int = Field(120, ge=5)
 
+    # --- Temporary demo accounts (``POST /auth/demo``; pycaret_server/demo.py) ---
+    # Off by default. A demo is a throwaway account in its own workspace,
+    # signed in straight away, that stops working after ``demo_ttl_hours``
+    # and is deleted ``demo_purge_grace_days`` later. One demo per client
+    # network: an HMAC of the client IP (keyed with the JWT secret) is kept
+    # for ``demo_ip_window_days``. The IP is the one ``client_ip`` resolves,
+    # so behind a proxy set PYCARET_TRUST_FORWARDED_FOR / _HOPS.
+    demo_enabled: bool = False
+    demo_ttl_hours: int = Field(24, ge=1, le=168)
+    demo_ip_window_days: int = Field(365, ge=1)
+    # Demos created per rolling hour across all clients (counted in the DB).
+    demo_max_per_hour: int = Field(20, ge=1)
+    # Per-IP request limit on the demo route (on top of the one-per-IP rule).
+    rate_limit_demo_ip: int = Field(5, ge=0)
+    rate_limit_demo_window_seconds: int = Field(3600, ge=1)
+    demo_purge_grace_days: int = Field(3, ge=0)
+    demo_purge_interval_minutes: int = Field(60, ge=1)
+    # Quotas of a demo workspace.
+    demo_max_upload_bytes: int = Field(5 * _MB, ge=1)
+    demo_max_datasets: int = Field(5, ge=1)
+    demo_max_runs: int = Field(10, ge=0)
+    demo_max_concurrent_runs: int = Field(1, ge=1)
+    # Use-case template seeded into the demo workspace.
+    demo_template: str = "churn-prediction"
+
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing
     # off (the self-hosted default) every workspace reports the unlimited
