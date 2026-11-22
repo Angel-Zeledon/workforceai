@@ -264,6 +264,72 @@ is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
   samples are never touched), then the user. A demo that left rows in a
   workspace it did not create is deactivated and anonymised instead.
 
+## Payments with ONVO Pay
+
+ONVO Pay (onvopay.com) sells the hosted workspace plans (`pro`, `team`) as
+monthly subscriptions, next to Stripe or on its own. It is **off** until the
+variables below are set; with neither Stripe nor ONVO configured every
+workspace stays on the unlimited `self_hosted` plan. The $20,000 platform
+license is a sales-led contract, not sold online (the Usage & plan page says
+so); ONVO only sells what the plan model has: `pro` and `team`.
+
+| Variable (`PYCARET_` or `MLFLOW_`) | Default | Notes |
+|---|---|---|
+| `ONVO_MODE` | `test` | `test` or `live`; both keys must carry that prefix |
+| `ONVO_SECRET_KEY` | unset | `onvo_test_secret_key_...`; server only, never returned or logged |
+| `ONVO_PUBLISHABLE_KEY` | unset | `onvo_test_publishable_key_...`; sent to the browser for ONVO's frame |
+| `ONVO_WEBHOOK_SECRET` | unset | the secret ONVO shows for the webhook (sent as `X-Webhook-Secret`) |
+| `ONVO_PRICE_ID_PRO` / `_TEAM` | unset | recurring monthly ONVO price ids; a plan without one is not offered |
+| `ONVO_SYNC_INTERVAL_MINUTES` | `60` | how often live ONVO subscriptions are re-read |
+| `PLAN_PRICE_LABEL_PRO` / `_TEAM` | placeholder | the price text the plan cards show; keep it equal to the ONVO price |
+
+Prices are configured **at ONVO** (create a product and a recurring monthly
+price per plan in ONVO's dashboard, copy the price ids above). The server
+never invents an amount: receipts show the amount and currency ONVO reports.
+
+How it works:
+
+- **Checkout.** An owner / admin clicks Upgrade; the API creates the ONVO
+  customer (once) and an `incomplete` subscription with the workspace id in
+  its metadata, and the web app opens ONVO's own payment iframe
+  (`https://sdk.onvopay.com/sdk.js`). The card is typed into ONVO's frame;
+  it never reaches mlflow. A second click within 30 minutes pays the same
+  subscription.
+- **The plan changes only from ONVO's API.** ONVO webhooks carry a static
+  shared secret, not a body signature, so a delivery is only a hint of which
+  subscription to re-read with the secret key. The state is applied from
+  that read on the payer's return (`.../billing/onvo/confirm`), on a webhook
+  and on the `system:onvo-sync` job, ordered by ONVO's `updatedAt`.
+  `active` / `trialing` / `past_due` keep the paid plan; `canceled`,
+  `unpaid`, `incomplete_expired` return to `free`; `incomplete` changes
+  nothing.
+- **Webhook.** Register `https://app.mlflow.es/api/v1/billing/onvo/webhook`
+  in ONVO with the events `subscription.renewal.succeeded`,
+  `subscription.renewal.failed`, `payment-intent.succeeded` and
+  `payment-intent.failed`. Wrong or missing `X-Webhook-Secret` answers 401;
+  without `ONVO_WEBHOOK_SECRET` the route answers 503 and the sync job alone
+  applies renewals. Redeliveries are recorded once in `billing_events`.
+- **Payments and email.** Each paid period is one `billing_payments` row
+  (unique per subscription and period end), listed to owners / admins under
+  Settings > Usage & plan, and emailed once to the workspace owners and
+  admins when SMTP is configured. Plan changes and payments write `SYSTEM`
+  audit-log rows (`billing.plan_changed`, `billing.payment_received`).
+- **Cancel.** ONVO has no customer portal: owners / admins cancel at period
+  end (or undo it) from Usage & plan. Never an immediate cancellation; a
+  subscription cancelled from ONVO's dashboard returns the workspace to
+  `free` on the next read.
+- **CSP.** The web app sends no Content-Security-Policy today. If one is
+  added, allow `script-src https://sdk.onvopay.com` and
+  `frame-src https://sdk.onvopay.com`.
+
+Turning it on (test mode first): set `MLFLOW_ONVO_MODE=test`,
+`MLFLOW_ONVO_SECRET_KEY`, `MLFLOW_ONVO_PUBLISHABLE_KEY`,
+`MLFLOW_ONVO_WEBHOOK_SECRET`, `MLFLOW_ONVO_PRICE_ID_PRO` (and `_TEAM`),
+`MLFLOW_PLAN_PRICE_LABEL_PRO` (and `_TEAM`), run `pycaret-server migrate`
+(revision `d4e8a2c6f1b3`), restart the API, pay with an ONVO test card and
+check the payment under Usage & plan. Switch to live keys and
+`MLFLOW_ONVO_MODE=live` only after that.
+
 ---
 
 ## Academy (learning.mlflow.es courses)

@@ -499,6 +499,30 @@ class Settings(BaseSettings):
     # Upper bound on a Stripe webhook body, refused with 413 before parsing.
     billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 
+    # --- ONVO Pay (Costa Rica) as a second payment provider ---
+    # ONVO is on exactly when the secret AND publishable keys are set, both
+    # carry the prefix of ``onvo_mode`` (``onvo_test_...`` / ``onvo_live_...``)
+    # and at least one plan has an ONVO price id. The card is typed into
+    # ONVO's own iframe (sdk.onvopay.com); the plan changes only from the
+    # subscription read back from ONVO's API with the secret key.
+    onvo_mode: Literal["test", "live"] = "test"
+    onvo_secret_key: SecretStr | None = None
+    # Public by design: it only lets ONVO's frame pay a subscription this
+    # server created. Sent to the browser in the checkout answer.
+    onvo_publishable_key: str | None = None
+    # Shared secret ONVO sends as ``X-Webhook-Secret`` on every delivery to
+    # ``/api/v1/billing/onvo/webhook``. Optional: without it the endpoint
+    # refuses deliveries and the payer's return + the periodic sync apply
+    # the state instead.
+    onvo_webhook_secret: SecretStr | None = None
+    # Recurring ONVO price ids (``cm...``) of the paid plans. The amount and
+    # currency live at ONVO; ``plan_price_label_*`` is what the UI shows.
+    onvo_price_id_pro: str | None = None
+    onvo_price_id_team: str | None = None
+    # How often the server re-reads live ONVO subscriptions (renewals,
+    # failed charges, cancellations made from ONVO's dashboard).
+    onvo_sync_interval_minutes: int = Field(60, ge=5)
+
     @field_validator("environment", mode="before")
     @classmethod
     def _normalize_environment(cls, v: object) -> object:
@@ -585,14 +609,45 @@ class Settings(BaseSettings):
         return self.allow_public_signup
 
     @property
-    def billing_enabled(self) -> bool:
-        """True when both Stripe secrets are configured (hosted billing)."""
+    def stripe_enabled(self) -> bool:
+        """True when both Stripe secrets are configured."""
         return bool(
             self.stripe_secret_key
             and self.stripe_secret_key.get_secret_value().strip()
             and self.stripe_webhook_secret
             and self.stripe_webhook_secret.get_secret_value().strip()
         )
+
+    def onvo_problems(self) -> list[str]:
+        """Why ONVO is not usable; empty when it is (or when nothing is set)."""
+        secret = (self.onvo_secret_key.get_secret_value() if self.onvo_secret_key else "").strip()
+        public = (self.onvo_publishable_key or "").strip()
+        prices = (self.onvo_price_id_pro or "").strip() or (self.onvo_price_id_team or "").strip()
+        if not (secret or public):
+            return []
+        problems: list[str] = []
+        mode = self.onvo_mode
+        if not secret.startswith(f"onvo_{mode}_secret_key_"):
+            problems.append(f"PYCARET_ONVO_SECRET_KEY must be an onvo_{mode}_secret_key_... key")
+        if not public.startswith(f"onvo_{mode}_publishable_key_"):
+            problems.append(
+                f"PYCARET_ONVO_PUBLISHABLE_KEY must be an onvo_{mode}_publishable_key_... key"
+            )
+        if not prices:
+            problems.append("set PYCARET_ONVO_PRICE_ID_PRO and/or PYCARET_ONVO_PRICE_ID_TEAM")
+        return problems
+
+    @property
+    def onvo_enabled(self) -> bool:
+        """True when ONVO keys of ``onvo_mode`` and a price id are configured."""
+        return bool(self.onvo_secret_key and self.onvo_publishable_key) and not (
+            self.onvo_problems()
+        )
+
+    @property
+    def billing_enabled(self) -> bool:
+        """True when a payment provider (Stripe or ONVO) is configured."""
+        return self.stripe_enabled or self.onvo_enabled
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
@@ -651,6 +706,8 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"
             )
+        # Half-configured ONVO would silently leave payments off.
+        problems.extend(self.onvo_problems())
         if problems:
             raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))
         return self

@@ -1705,7 +1705,12 @@ export interface PlanOption {
   limits: PlanLimits;
   is_current: boolean;
   purchasable: boolean;
+  /** Providers that can sell this plan on this server. */
+  providers: PaymentProvider[];
 }
+
+/** Payment providers the server can be configured with. */
+export type PaymentProvider = 'stripe' | 'onvo';
 
 export interface BillingOverview {
   workspace_id: string;
@@ -1721,6 +1726,47 @@ export interface BillingOverview {
   artifact_bytes: number;
   dataset_bytes: number;
   plans: PlanOption[];
+  /** Payment providers configured on this server. */
+  providers: PaymentProvider[];
+  /** Provider of the workspace's live subscription, if any. */
+  subscription_provider: PaymentProvider | null;
+  /** End of the paid period (ONVO subscriptions). */
+  period_end: string | null;
+  cancel_at_period_end: boolean;
+  onvo_mode: 'test' | 'live' | null;
+}
+
+/** A payment a provider confirmed for the workspace. */
+export interface BillingPayment {
+  id: string;
+  provider: string;
+  plan: string;
+  plan_label: string;
+  status: string;
+  /** Minor units (cents) as the provider reported it; `null` if unknown. */
+  amount_minor: number | null;
+  currency: string | null;
+  paid_at: string;
+  period_end: string | null;
+}
+
+/** What ONVO's payment frame needs to pay the subscription the server opened. */
+export interface OnvoCheckout {
+  provider: 'onvo';
+  plan: 'pro' | 'team';
+  public_key: string;
+  subscription_id: string;
+  customer_id: string;
+  sdk_url: string;
+  mode: 'test' | 'live';
+}
+
+export interface OnvoSyncResult {
+  outcome: string;
+  plan: PlanId;
+  plan_status: string | null;
+  cancel_at_period_end: boolean;
+  period_end: string | null;
 }
 
 export type PlanLimitKey =

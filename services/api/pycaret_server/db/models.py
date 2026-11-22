@@ -10,7 +10,8 @@ Tables (v1):
 - users                     local user store
 - workspaces                top-level containers
 - workspace_members         user × workspace × role
-- billing_events            processed Stripe webhook event ids (idempotency)
+- billing_events            processed Stripe / ONVO webhook event ids (idempotency)
+- billing_payments          payments a provider confirmed (receipts list)
 - data_sources              CSV upload / S3 / Postgres connection
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
@@ -267,6 +268,21 @@ class Workspace(UUIDMixin, TimestampMixin, Base):
     # ``created`` (epoch seconds) of the last Stripe event applied to this
     # workspace; older deliveries are skipped (Stripe does not order them).
     billing_event_created: Mapped[int | None] = mapped_column(BigInteger)
+    # ONVO Pay (second provider). The customer is created by this server;
+    # the subscription is the one this workspace opened most recently (an
+    # unpaid ``incomplete`` one while the payment frame is open). State is
+    # only ever copied from the subscription read back from ONVO's API.
+    onvo_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    onvo_subscription_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    onvo_subscription_status: Mapped[str | None] = mapped_column(String(32))
+    # ONVO's ``updatedAt`` of the last state applied: older reads are skipped.
+    onvo_subscription_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    onvo_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    onvo_cancel_at_period_end: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # When the pending subscription was opened (a second click reuses it).
+    onvo_checkout_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     members: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
@@ -299,6 +315,32 @@ class BillingEvent(UUIDMixin, TimestampMixin, Base):
     workspace_id: Mapped[str | None] = mapped_column(
         ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
     )
+
+
+class BillingPayment(UUIDMixin, TimestampMixin, Base):
+    """A payment a provider confirmed for a workspace (the receipts list).
+
+    ``provider_ref`` is unique, so the same payment seen by the payer's
+    return, a webhook and the periodic sync is recorded (and emailed) once.
+    For ONVO it is the subscription id plus the paid period's end.
+    ``amount_minor`` / ``currency`` are what the provider reports; ``None``
+    when it did not say.
+    """
+
+    __tablename__ = "billing_payments"
+
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
+    )
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider_ref: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    subscription_id: Mapped[str | None] = mapped_column(String(64))
+    plan: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    amount_minor: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[str | None] = mapped_column(String(8))
+    paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WorkspaceMember(UUIDMixin, TimestampMixin, Base):
