@@ -14,9 +14,14 @@ class BootstrapRequest(BaseModel):
     """First-run admin + workspace bootstrap."""
 
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
     display_name: str | None = None
     workspace_name: str = Field(min_length=1, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _password_fits_bcrypt(cls, v: str) -> str:
+        return _check_bcrypt_len(v)
 
 
 class LoginRequest(BaseModel):
