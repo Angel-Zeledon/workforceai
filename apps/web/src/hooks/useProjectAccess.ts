@@ -19,14 +19,20 @@ export function projectAccessQuery(projectId: string | null | undefined) {
 /**
  * The caller's role on a project, for hiding actions the API would refuse.
  *
- * `canEdit` stays `true` until the role is known (and if it cannot be
- * fetched), so editors see no flicker; the API enforces roles regardless.
+ * Fail closed: `canEdit` and `canManage` are `false` until the role is known,
+ * and stay `false` if it cannot be fetched, so a viewer never sees Train,
+ * Promote or Delete flash up (or stay up after a failed fetch). `loading` is
+ * `true` while the role is unknown and still resolvable; callers show a
+ * skeleton or a disabled control then, and a plain "hidden" once it settled.
+ * The API enforces roles regardless.
  */
 export function useProjectAccess(projectId: string | null | undefined) {
   const access = useQuery(projectAccessQuery(projectId));
   return {
     access: access.data,
-    canEdit: access.data ? access.data.can_edit : true,
+    /** The role is not known yet (no project id, or the fetch is in flight). */
+    loading: !access.data && !access.isError,
+    canEdit: access.data?.can_edit === true,
     canManage: access.data?.can_manage === true,
   };
 }
