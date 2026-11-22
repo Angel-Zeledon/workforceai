@@ -233,7 +233,28 @@ services:
       args:
         NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mlflow.es}
         NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mlflow.es}}
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mlflow.es}
     image: pycaret-site:${PYCARET_VERSION:-local}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Static learning site (apps/learn export), e.g. learning.mlflow.es. Same
+  # nginx image recipe as `site`; NEXT_PUBLIC_* are build args.
+  learn:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.learn
+      args:
+        NEXT_PUBLIC_LEARN_URL: https://${PYCARET_LEARN_DOMAIN:-learning.mlflow.es}
+        NEXT_PUBLIC_SITE_URL: https://${PYCARET_SITE_DOMAIN:-mlflow.es}
+        NEXT_PUBLIC_APP_URL: https://${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-app.mlflow.es}}
+    image: pycaret-learn:${PYCARET_VERSION:-local}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz"]
       interval: 30s
@@ -254,6 +275,7 @@ services:
       # (no certificate is requested for it).
       PYCARET_APP_DOMAIN: ${PYCARET_APP_DOMAIN:-${PYCARET_DOMAIN:-localhost}}
       PYCARET_SITE_DOMAIN: ${PYCARET_SITE_DOMAIN:-http://site.invalid}
+      PYCARET_LEARN_DOMAIN: ${PYCARET_LEARN_DOMAIN:-http://learn.invalid}
       PYCARET_ACME_EMAIL: ${PYCARET_ACME_EMAIL:-admin@example.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -265,6 +287,8 @@ services:
       web:
         condition: service_healthy
       site:
+        condition: service_healthy
+      learn:
         condition: service_healthy
     healthcheck:
       # --resolve, not https://127.0.0.1/ — do not "simplify" this. Caddy's

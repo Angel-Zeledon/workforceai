@@ -1,0 +1,398 @@
+{
+  "algorithms/decision-trees": {
+    "module": "algorithms",
+    "title": {
+      "en": "Decision trees"
+    }
+  },
+  "algorithms/gradient-boosting": {
+    "module": "algorithms",
+    "title": {
+      "en": "Gradient boosting (XGBoost, LightGBM, CatBoost)"
+    }
+  },
+  "algorithms/k-nearest-neighbors": {
+    "module": "algorithms",
+    "title": {
+      "en": "k-nearest neighbours"
+    }
+  },
+  "algorithms/linear-regression": {
+    "module": "algorithms",
+    "title": {
+      "en": "Linear regression"
+    }
+  },
+  "algorithms/logistic-regression": {
+    "module": "algorithms",
+    "title": {
+      "en": "Logistic regression"
+    }
+  },
+  "algorithms/naive-bayes": {
+    "module": "algorithms",
+    "title": {
+      "en": "Naive Bayes"
+    }
+  },
+  "algorithms/neural-networks": {
+    "module": "algorithms",
+    "title": {
+      "en": "Neural networks: the basics"
+    }
+  },
+  "algorithms/random-forests": {
+    "module": "algorithms",
+    "title": {
+      "en": "Random forests"
+    }
+  },
+  "algorithms/support-vector-machines": {
+    "module": "algorithms",
+    "title": {
+      "en": "Support vector machines"
+    }
+  },
+  "craft/baselines": {
+    "module": "craft",
+    "title": {
+      "en": "Baselines: start simple"
+    }
+  },
+  "craft/ml-workflow": {
+    "module": "craft",
+    "title": {
+      "en": "The machine learning workflow"
+    }
+  },
+  "craft/problem-framing": {
+    "module": "craft",
+    "title": {
+      "en": "Framing a problem for machine learning"
+    }
+  },
+  "craft/what-is-machine-learning": {
+    "module": "craft",
+    "title": {
+      "en": "What machine learning is (and is not)"
+    }
+  },
+  "craft/working-with-stakeholders": {
+    "module": "craft",
+    "title": {
+      "en": "Working with stakeholders"
+    }
+  },
+  "data/data-leakage": {
+    "module": "data",
+    "title": {
+      "en": "Data leakage"
+    }
+  },
+  "data/data-types": {
+    "module": "data",
+    "title": {
+      "en": "Data types: numbers, categories, text and dates"
+    }
+  },
+  "data/exploratory-data-analysis": {
+    "module": "data",
+    "title": {
+      "en": "Exploratory data analysis"
+    }
+  },
+  "data/imbalanced-data": {
+    "module": "data",
+    "title": {
+      "en": "Imbalanced classes"
+    }
+  },
+  "data/missing-values": {
+    "module": "data",
+    "title": {
+      "en": "Missing values"
+    }
+  },
+  "data/outliers": {
+    "module": "data",
+    "title": {
+      "en": "Outliers"
+    }
+  },
+  "data/train-test-split": {
+    "module": "data",
+    "title": {
+      "en": "Splitting data: train, validation and test"
+    }
+  },
+  "ensembles/bagging": {
+    "module": "ensembles",
+    "title": {
+      "en": "Bagging"
+    }
+  },
+  "ensembles/blending-and-stacking": {
+    "module": "ensembles",
+    "title": {
+      "en": "Blending and stacking"
+    }
+  },
+  "ensembles/boosting": {
+    "module": "ensembles",
+    "title": {
+      "en": "Boosting"
+    }
+  },
+  "ensembles/why-ensembles-work": {
+    "module": "ensembles",
+    "title": {
+      "en": "Why ensembles work"
+    }
+  },
+  "evaluation/calibration": {
+    "module": "evaluation",
+    "title": {
+      "en": "Calibration: can you trust the probabilities"
+    }
+  },
+  "evaluation/classification-metrics": {
+    "module": "evaluation",
+    "title": {
+      "en": "Classification metrics: accuracy, precision, recall, F1"
+    }
+  },
+  "evaluation/confusion-matrix": {
+    "module": "evaluation",
+    "title": {
+      "en": "The confusion matrix"
+    }
+  },
+  "evaluation/cross-validation": {
+    "module": "evaluation",
+    "title": {
+      "en": "Cross-validation (k-fold, stratified, group, time series)"
+    }
+  },
+  "evaluation/precision-recall-curves": {
+    "module": "evaluation",
+    "title": {
+      "en": "Precision-recall curves and thresholds"
+    }
+  },
+  "evaluation/regression-metrics": {
+    "module": "evaluation",
+    "title": {
+      "en": "Regression metrics: MAE, RMSE, R2 and MAPE"
+    }
+  },
+  "evaluation/roc-auc": {
+    "module": "evaluation",
+    "title": {
+      "en": "ROC curves and AUC"
+    }
+  },
+  "features/encoding": {
+    "module": "features",
+    "title": {
+      "en": "Encoding categorical variables"
+    }
+  },
+  "features/feature-engineering": {
+    "module": "features",
+    "title": {
+      "en": "Creating features"
+    }
+  },
+  "features/feature-selection": {
+    "module": "features",
+    "title": {
+      "en": "Feature selection"
+    }
+  },
+  "features/imputation": {
+    "module": "features",
+    "title": {
+      "en": "Imputation strategies"
+    }
+  },
+  "features/pca": {
+    "module": "features",
+    "title": {
+      "en": "Principal component analysis (PCA)"
+    }
+  },
+  "features/scaling": {
+    "module": "features",
+    "title": {
+      "en": "Scaling and normalization"
+    }
+  },
+  "features/transformations": {
+    "module": "features",
+    "title": {
+      "en": "Transformations: log, power and binning"
+    }
+  },
+  "interpretability/feature-importance": {
+    "module": "interpretability",
+    "title": {
+      "en": "Feature importance"
+    }
+  },
+  "interpretability/partial-dependence": {
+    "module": "interpretability",
+    "title": {
+      "en": "Partial dependence and individual effects"
+    }
+  },
+  "interpretability/shap": {
+    "module": "interpretability",
+    "title": {
+      "en": "SHAP values"
+    }
+  },
+  "mlops/deployment": {
+    "module": "mlops",
+    "title": {
+      "en": "Deploying a model"
+    }
+  },
+  "mlops/drift": {
+    "module": "mlops",
+    "title": {
+      "en": "Data drift and concept drift"
+    }
+  },
+  "mlops/monitoring": {
+    "module": "mlops",
+    "title": {
+      "en": "Monitoring models in production"
+    }
+  },
+  "mlops/reproducibility": {
+    "module": "mlops",
+    "title": {
+      "en": "Reproducibility and versioning"
+    }
+  },
+  "mlops/retraining": {
+    "module": "mlops",
+    "title": {
+      "en": "Retraining strategies"
+    }
+  },
+  "responsible-ml/fairness": {
+    "module": "responsible-ml",
+    "title": {
+      "en": "Fairness"
+    }
+  },
+  "responsible-ml/model-documentation": {
+    "module": "responsible-ml",
+    "title": {
+      "en": "Documenting models"
+    }
+  },
+  "responsible-ml/privacy": {
+    "module": "responsible-ml",
+    "title": {
+      "en": "Privacy and sensitive data"
+    }
+  },
+  "supervised/classification-basics": {
+    "module": "supervised",
+    "title": {
+      "en": "Classification"
+    }
+  },
+  "supervised/loss-functions": {
+    "module": "supervised",
+    "title": {
+      "en": "Loss functions and gradient descent"
+    }
+  },
+  "supervised/overfitting-bias-variance": {
+    "module": "supervised",
+    "title": {
+      "en": "Overfitting and the bias-variance trade-off"
+    }
+  },
+  "supervised/regression-basics": {
+    "module": "supervised",
+    "title": {
+      "en": "Regression"
+    }
+  },
+  "supervised/regularization": {
+    "module": "supervised",
+    "title": {
+      "en": "Regularization"
+    }
+  },
+  "time-series/backtesting": {
+    "module": "time-series",
+    "title": {
+      "en": "Backtesting forecasts"
+    }
+  },
+  "time-series/components": {
+    "module": "time-series",
+    "title": {
+      "en": "Trend, seasonality and noise"
+    }
+  },
+  "time-series/forecasting-models": {
+    "module": "time-series",
+    "title": {
+      "en": "Forecasting models"
+    }
+  },
+  "time-series/stationarity": {
+    "module": "time-series",
+    "title": {
+      "en": "Stationarity and differencing"
+    }
+  },
+  "tuning/hyperparameters": {
+    "module": "tuning",
+    "title": {
+      "en": "Parameters and hyperparameters"
+    }
+  },
+  "tuning/search-strategies": {
+    "module": "tuning",
+    "title": {
+      "en": "Grid, random and Bayesian search"
+    }
+  },
+  "tuning/validation-overfitting": {
+    "module": "tuning",
+    "title": {
+      "en": "Overfitting the validation set"
+    }
+  },
+  "unsupervised/anomaly-detection": {
+    "module": "unsupervised",
+    "title": {
+      "en": "Anomaly detection"
+    }
+  },
+  "unsupervised/clustering": {
+    "module": "unsupervised",
+    "title": {
+      "en": "Clustering: k-means, hierarchical and density-based"
+    }
+  },
+  "unsupervised/dimensionality-reduction": {
+    "module": "unsupervised",
+    "title": {
+      "en": "Dimensionality reduction for exploration"
+    }
+  },
+  "unsupervised/evaluating-clusters": {
+    "module": "unsupervised",
+    "title": {
+      "en": "Evaluating clusters"
+    }
+  }
+}

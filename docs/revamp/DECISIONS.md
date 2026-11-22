@@ -4,6 +4,21 @@ ADR-style. Newest at top. Each entry: **date | decision | alternatives considere
 
 ---
 
+## 2026-11-21 · MDX docs on mlflow.es and a separate static learning site with build-time KaTeX
+
+- **Decision:** product docs live in `apps/site` under `/docs` (MDX in `content/docs/<locale>/`, compiled at build time with `next-mdx-remote-client`, `remark-gfm`, `rehype-slug`, Shiki); ML theory lessons are a new static Next.js app `apps/learn` for `learning.mlflow.es`, with the same MDX kit plus `katex` (rendered to HTML at build time through `<M tex>` / `<MathBlock tex>`, so no math JavaScript ships). Both are static exports served by nginx.
+- **Locales:** English is the source; Spanish is one MDX file per locale with the same slug and frontmatter keys (`/es/...` routes). Missing translations render the English page with a notice and `noindex`. Spanish files carry `sourceHash` so `scripts/i18n.mjs` can list missing and stale pages. Slugs stay English in both locales.
+- **Shared code:** the MDX kit (`components/mdx`) and the long-form CSS are identical copies in both apps, checked by `apps/learn/scripts/check-shared.mjs`. Each Docker build only sees its own app, and the repo has no npm workspace.
+- **Alternatives considered:**
+  - Docs inside `apps/web` (rejected: needs login, not crawlable, couples doc releases to app releases).
+  - A hosted docs product or a docs framework (Nextra, Docusaurus, Mintlify) (rejected: another dependency tree or vendor for features the 12-file kit covers; the landing already is Next.js).
+  - Lessons as a section of `apps/site` (rejected by the owner: own subdomain; also keeps math CSS and fonts off the landing).
+  - MathJax, or `remark-math` + `rehype-katex` (rejected: MathJax is heavier; the remark/rehype pair adds two packages and `$...$` syntax that collides with prices and shell snippets in prose). Client-side KaTeX (rejected: layout shift and extra JS).
+  - Algolia / Pagefind search (rejected for now: a 65-page static JSON index is a few hundred KB uncompressed and needs no service or post-build step).
+- **Cost:** `apps/site` adds 6 direct dependencies (all build-time; client JS limited to search, tabs, TOC and copy buttons). `apps/learn` adds `katex` (MIT, no runtime dependencies besides `commander` for its CLI) and its CSS/fonts (~300 KB of woff2, loaded only on the learning site).
+
+---
+
 ## 2026-11-21 · Public Python SDK `mlflow-es` (httpx) and MCP server `mlflow-es-mcp` (official `mcp` SDK)
 
 - **Decision:** two new workspace members. `packages/sdk-python` is renamed from the stale `pycaret-client` (requests-based) to the distribution **`mlflow-es`**, import name **`mlflow_es`**. Its only runtime dependency is `httpx>=0.27` (already locked at 0.28.1 for `pycaret-server` and `pycaret-monitor`); `respx` and `pytest` are its `test` extra. `packages/mcp-server` is the new distribution **`mlflow-es-mcp`** (import `mlflow_es_mcp`, console script `mlflow-es-mcp`), depending on `mlflow-es` and **`mcp>=2.3`** (locked at 2.3.0). The lock adds `mcp`, `mcp-types`, `httpx2`, `httpcore2`, `sse-starlette`, `opentelemetry-api`, `truststore`, `pywin32` (Windows only) and `httpx2-jsfetch` (emscripten only), and moves `idna` 3.13 -> 3.20 (`httpx2` requires `idna>=3.18`). Neither package is a dependency of `pycaret-server`; the API image is unchanged unless an operator installs `mlflow-es-mcp` to use the optional `/mcp` mount (`PYCARET_MCP_ENABLED`, default off). (Owner goal: expose our own APIs and MCP for customers who want the code without the app.)
