@@ -316,6 +316,7 @@
   },
   "runPage": {
     "title": "Run #{{id}}",
+    "titleNamed": "{{name}} · {{date}}",
     "loading": "Loading run…",
     "tabsAria": "Run sections",
     "tabs": {
@@ -699,20 +700,19 @@
   "projectRuns": {
     "title": "Runs",
     "subtitle": "Every training run across this project's pipelines.",
+    "runId": "Run {{id}}",
     "train": "Train",
     "filters": {
       "status": "Status",
       "allStatuses": "All statuses",
       "search": "Search runs",
-      "searchPlaceholder": "Pipeline or model"
+      "searchPlaceholder": "Pipeline, experiment or model"
     },
     "columns": {
       "run": "Run",
       "status": "Status",
-      "pipeline": "Pipeline",
       "bestModel": "Best model",
-      "metric": "Metric",
-      "started": "Started"
+      "metric": "Metric"
     },
     "emptyTitle": "No runs yet",
     "emptyBody": "Runs appear here once you train a pipeline. Open Pipelines and press Train to start your first one.",

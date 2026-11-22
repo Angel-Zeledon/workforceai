@@ -319,7 +319,7 @@ async function downloadBlob(path: string, filename: string): Promise<void> {
 export const runsApi = {
   listForProject: (
     project_id: string,
-    params: { limit?: number; offset?: number; status?: string } = {},
+    params: { limit?: number; offset?: number; status?: string; q?: string } = {},
   ) =>
     api
       .get<ProjectRunList>(`/projects/${project_id}/runs`, { params })

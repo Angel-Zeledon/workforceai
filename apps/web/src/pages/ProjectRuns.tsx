@@ -3,12 +3,15 @@
  * project, newest first. Server-paginated (`GET /projects/{id}/runs`).
  */
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { runsApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { Button } from '@/components/ui/Button';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import type { ProjectRunItem } from '@/api/types';
 import { RunStatusPill } from '@/components/ui/StatusPill';
 import { useModelNames } from '@/hooks/useModelNames';
@@ -19,7 +22,9 @@ import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
-const COLUMNS = ['run', 'status', 'pipeline', 'bestModel', 'metric', 'started'] as const;
+const COLUMNS = ['run', 'status', 'bestModel', 'metric'] as const;
+/** Wait this long after the last keystroke before asking the server. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
@@ -29,33 +34,45 @@ export function ProjectRuns() {
   const [page, setPage] = useState(0);
   const base = `/workspaces/${wsId}/projects/${projectId}`;
 
+  const { canEdit } = useProjectAccess(projectId);
+
+  // The search runs on the server so it covers every page, not only the one
+  // on screen; debounced so typing does not fire a request per keystroke.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const next = search.trim();
+      setQ((prev) => {
+        if (prev !== next) setPage(0);
+        return next;
+      });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [search]);
+
   const list = useQuery({
-    queryKey: ['project-runs', projectId, status, page],
+    queryKey: ['project-runs', projectId, status, q, page],
     queryFn: () =>
       runsApi.listForProject(projectId, {
         limit: DEFAULT_PAGE_SIZE,
         offset: page * DEFAULT_PAGE_SIZE,
         status: status || undefined,
+        q: q || undefined,
       }),
     enabled: !!projectId,
+    placeholderData: keepPreviousData,
   });
 
-  const q = search.trim().toLowerCase();
-  const items = (list.data?.items ?? []).filter(
-    (r) =>
-      !q ||
-      [r.pipeline_name, r.best_model_name, r.experiment_name]
-        .filter((v): v is string => !!v)
-        .some((v) => v.toLowerCase().includes(q)),
-  );
+  const items = list.data?.items ?? [];
   const pristine = !status && !q;
+  const train = canEdit ? { label: t('projectRuns.train'), icon: Play, to: `${base}/pipeline-studio` } : undefined;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('projectRuns.title')}
         meta={t('projectRuns.subtitle')}
-        primary={{ label: t('projectRuns.train'), icon: Play, to: `${base}/pipeline-studio` }}
+        primary={train}
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -93,17 +110,22 @@ export function ProjectRuns() {
         <div className="card text-sm text-ink-500">{t('projectRuns.loading')}</div>
       )}
       {list.isError && (
-        <div role="alert" className="card text-sm text-red-600">
-          {t('projectRuns.error')}
+        <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 text-sm text-danger-600 dark:text-danger-400">
+          <span>
+            {t('projectRuns.error')} {errorMessage(list.error)}
+          </span>
+          <Button onClick={() => void list.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
         </div>
       )}
       {list.data && items.length === 0 && pristine && (
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
           <h2 className="text-base font-semibold">{t('projectRuns.emptyTitle')}</h2>
           <p className="mt-1 text-sm text-ink-500">{t('projectRuns.emptyBody')}</p>
-          <Link className="btn-primary mt-5 inline-flex" to={`${base}/pipeline-studio`}>
-            {t('projectRuns.emptyCta')}
-          </Link>
+          {canEdit && (
+            <Link className="btn-primary mt-5 inline-flex" to={`${base}/pipeline-studio`}>
+              {t('projectRuns.emptyCta')}
+            </Link>
+          )}
         </div>
       )}
       {list.data && items.length === 0 && !pristine && (
@@ -137,19 +159,24 @@ export function ProjectRuns() {
 }
 
 function RunRow({ run }: { run: ProjectRunItem }) {
+  const { t } = useTranslation('runs');
   const { resolve } = useModelNames();
   const bestName = resolve(run.best_model_id, run.best_model_name);
   return (
     <tr className="border-b border-ink-100 last:border-0 dark:border-ink-800">
       <td className="px-4 py-2">
-        <Link to={`/runs/${run.id}`} className="font-mono text-accent-600 hover:underline">
-          {run.id.slice(0, 8)}
+        <Link
+          to={`/runs/${run.id}`}
+          title={t('projectRuns.runId', { id: run.id })}
+          className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+        >
+          {run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : run.id.slice(0, 8))}
         </Link>
+        <div className="text-xs text-ink-500 dark:text-ink-400">{formatDateTime(run.started_at ?? run.created_at)}</div>
       </td>
       <td className="px-4 py-2">
         <RunStatusPill status={run.status} />
       </td>
-      <td className="px-4 py-2">{run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : EMPTY_VALUE)}</td>
       <td className="px-4 py-2">
         {bestName ? (
           <>
@@ -167,7 +194,6 @@ function RunRow({ run }: { run: ProjectRunItem }) {
           ? `${run.primary_metric} ${formatDecimal(run.primary_metric_value, 4)}`
           : EMPTY_VALUE}
       </td>
-      <td className="px-4 py-2 text-ink-500">{formatDateTime(run.started_at ?? run.created_at)}</td>
     </tr>
   );
 }
