@@ -1,0 +1,112 @@
+---
+sourceHash: "50f088901359"
+title: "Curvas de precisión-exhaustividad y umbrales"
+description: "Elige un punto de operación cuando los positivos son raros: lee la curva precisión-exhaustividad, compárala con ROC y elige un umbral según el costo de cada error."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Leer una curva precisión-exhaustividad"
+  - "Elegir un umbral según los costos del negocio"
+  - "Comparar el AUC de PR y el AUC de ROC con datos desbalanceados"
+prerequisites:
+  - "evaluation/roc-auc"
+docs:
+  - "tasks/classification"
+tryIt:
+  section: runs
+  label: "Abre el gráfico de umbrales"
+  steps:
+    - "Abre Ejecuciones, abre una ejecución de clasificación binaria terminada y haz clic en un modelo candidato."
+    - "Abre la pestaña Gráficos y elige Barrido de umbral. Muestra precisión, exhaustividad, F1 y exactitud para umbrales de 0.05 a 0.95."
+    - "Busca el umbral donde F1 es más alto, y luego el que alcanza la exhaustividad que necesita tu problema."
+    - "Abre el gráfico Precisión–Exhaustividad y mira cuánta precisión cedes para llegar a esa exhaustividad."
+quiz:
+  - q: "En un conjunto de datos donde el 1% de las filas son positivas, ¿qué precisión obtiene en la curva precisión-exhaustividad un modelo sin habilidad?"
+    options:
+      - "0.0"
+      - "0.5"
+      - "Cerca de 0.01, la proporción de positivos"
+      - "1.0"
+    answer: 2
+    explain: "Si los puntajes no aportan información, un grupo marcado tiene la misma mezcla que el total de datos, así que la precisión iguala la proporción de positivos. La línea base de una curva PR es esa proporción, no 0.5."
+  - q: "Subir el umbral de decisión normalmente tiene qué efecto?"
+    options:
+      - "La exhaustividad sube y la precisión baja"
+      - "Ambas suben"
+      - "No cambia nada"
+      - "La precisión tiende a subir y la exhaustividad baja"
+    answer: 3
+    explain: "Un umbral más alto marca menos filas, así que las marcadas tienen más probabilidad de ser reales (precisión más alta), pero se pierden más positivos reales (exhaustividad más baja)."
+  - q: "Un fraude no detectado cuesta 100 y una falsa alarma cuesta 5. ¿Qué regla de umbral es el mejor punto de partida?"
+    options:
+      - "Elegir el umbral más alto posible"
+      - "Usar siempre 0.5"
+      - "Elegir el umbral con el costo total más bajo, que aquí será menor que 0.5"
+      - "Elegir el umbral con la exactitud más alta"
+    answer: 2
+    explain: "Como un fraude no detectado cuesta veinte veces más que una falsa alarma, conviene marcar más filas. Calcula el costo total en cada umbral y elige el más bajo."
+---
+
+## Intuición
+
+La curva ROC compara la proporción de positivos atrapados con la proporción de negativos marcados. Cuando los positivos son raros, esta segunda proporción se mide contra un grupo enorme, y puede verse pequeña aun cuando la mayoría de las alertas están mal. La **curva precisión-exhaustividad** evita ese problema. Hace dos preguntas que importan directamente a quien usa el modelo: “De los casos que marco, ¿cuántos son reales?” (precisión) y “De los casos reales, ¿cuántos encuentro?” (exhaustividad).
+
+Piensa en un analista de fraudes con un número limitado de horas. Cada transacción marcada le cuesta tiempo de revisión. La precisión le dice cuánto de ese tiempo se desperdicia. La exhaustividad le dice cuánto fraude sigue pasando. No puede tener ambas en su mejor nivel. Mover el **umbral** la desplaza por la curva: un umbral más bajo marca más transacciones (más exhaustividad, menos precisión), y uno más alto marca menos (lo contrario). Elegir un umbral es elegir un punto de esta curva, y el punto correcto sale de los costos, no de una regla como “0.5”.
+
+## Visualízalo
+
+Cada punto de la curva es un umbral. La línea punteada es la precisión de un modelo sin habilidad: la proporción de positivos en los datos.
+
+<Figure caption="Curva precisión-exhaustividad para un modelo de fraude sobre 1,000 transacciones, 50 de ellas fraudes. Se marcan cuatro umbrales. La línea punteada en 0.05 es la precisión sin habilidad.">
+<PrecisionRecallCurve />
+</Figure>
+
+## La matemática
+
+Para un umbral <M tex="t" />:
+
+<MathBlock tex="\text{precision}(t) = \frac{TP(t)}{TP(t) + FP(t)} \qquad \text{recall}(t) = \frac{TP(t)}{TP(t) + FN(t)}" />
+
+El área bajo la curva precisión-exhaustividad, a menudo calculada como **precisión promedio**, la resume en un solo número. A diferencia de ROC, su línea base no es 0.5. Un modelo sin habilidad tiene una precisión igual a la proporción de positivos, <M tex="\pi = P / (P + N)" />, así que el área de un modelo sin habilidad es aproximadamente <M tex="\pi" />. En clases raras, un área PR de 0.30 puede ser una gran mejora sobre una línea base de 0.01.
+
+Para elegir un umbral según costos, asigna un precio a cada error. Si un falso negativo cuesta <M tex="c_{FN}" /> y un falso positivo cuesta <M tex="c_{FP}" />, el costo total en el umbral <M tex="t" /> es
+
+<MathBlock tex="\text{cost}(t) = c_{FN}\cdot FN(t) + c_{FP}\cdot FP(t)" />
+
+y eliges el umbral que lo minimiza. Si las probabilidades del modelo están bien calibradas (ver la siguiente lección), la mejor regla es marcar una fila cuando su probabilidad supera <M tex="c_{FP} / (c_{FP} + c_{FN})" />.
+
+## Ejemplo resuelto
+
+Un modelo de fraude puntúa 1,000 transacciones, 50 de ellas son fraude. En cuatro umbrales contamos los resultados (números ilustrativos):
+
+| Umbral | VP | FP | FN | Precisión | Exhaustividad | F1 |
+|---|---|---|---|---|---|---|
+| 0.3 | 45 | 120 | 5 | 45/165 = 0.273 | 0.90 | 90/215 = 0.419 |
+| 0.5 | 40 | 40 | 10 | 40/80 = 0.500 | 0.80 | 80/130 = 0.615 |
+| 0.7 | 30 | 10 | 20 | 30/40 = 0.750 | 0.60 | 60/90 = 0.667 |
+| 0.9 | 15 | 1 | 35 | 15/16 = 0.938 | 0.30 | 30/66 = 0.455 |
+
+La precisión sin habilidad es 50 / 1,000 = 0.05, así que incluso el 0.273 del umbral 0.3 es más de cinco veces mejor que el azar.
+
+Ahora pon precio a los errores: un fraude no detectado cuesta 100 (dinero perdido) y una falsa alarma cuesta 5 (tiempo de revisión).
+
+- Umbral 0.3: 5 × 100 + 120 × 5 = 500 + 600 = **1,100**
+- Umbral 0.5: 10 × 100 + 40 × 5 = 1,000 + 200 = **1,200**
+- Umbral 0.7: 20 × 100 + 10 × 5 = 2,000 + 50 = **2,050**
+- Umbral 0.9: 35 × 100 + 1 × 5 = 3,500 + 5 = **3,505**
+
+El mejor F1 está en 0.7, pero el costo más bajo está en 0.3. No es una contradicción: F1 supone que la precisión y la exhaustividad importan igual, y aquí un fallo cuesta veinte veces más que una falsa alarma. La lección es decidir el umbral con tus propios costos.
+
+## Cómo lo hace mlflow
+
+La pestaña **Gráficos** de un modelo candidato (solo clasificación binaria) tiene dos gráficos para esta lección: **Precisión–Exhaustividad** y **Barrido de umbral**. El barrido de umbral dibuja precisión, exhaustividad, F1 y exactitud para 19 umbrales de 0.05 a 0.95, calculados sobre las filas de holdout. Úsalo para leer el umbral que se ajusta a tus costos. Las ejecuciones multiclase no tienen barrido de umbral. Consulta [Clasificación](/docs/tasks/classification/) para las métricas y gráficos disponibles por tarea.
+
+## Errores comunes
+
+- **Usar 0.5 por costumbre.** Solo es óptimo cuando ambos errores cuestan lo mismo y las probabilidades están calibradas. Calcula el costo en varios umbrales.
+- **Elegir el umbral con las mismas filas que reportas.** El mejor umbral en una muestra es en parte suerte. Elígelo con datos de validación y reporta con filas que no usaste.
+- **Comparar áreas PR entre conjuntos de datos.** La línea base depende de la proporción de positivos, así que un área de 0.3 significa cosas distintas en datos distintos. Compara con la línea de sin habilidad.
+- **Olvidar que la precisión depende de la mezcla de clases.** Si en producción hay menos positivos que en tus datos de prueba, la precisión será más baja allí. Estímala con la tasa de producción.
+- **Leer la curva como si fuera suave.** Con pocos positivos la curva es irregular, y una sola fila puede moverla. Mira los conteos detrás de cada punto.
