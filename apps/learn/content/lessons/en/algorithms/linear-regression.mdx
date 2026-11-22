@@ -26,11 +26,11 @@ tryIt:
 quiz:
   - q: "What does ordinary least squares choose?"
     options:
-      - "The weights that make the sum of squared residuals as small as possible"
       - "The weights that make the largest residual zero"
       - "The weights that classify the most rows correctly"
+      - "The weights that make the sum of squared residuals as small as possible"
       - "The weights that make every coefficient positive"
-    answer: 0
+    answer: 2
     explain: "A residual is the gap between the true value and the prediction. Least squares picks the line or plane with the smallest sum of squared gaps on the training rows."
   - q: "You raise the penalty strength (alpha) of a lasso model a lot. What is most likely to happen?"
     options:
@@ -42,11 +42,11 @@ quiz:
     explain: "A larger alpha shrinks coefficients harder. Lasso (an L1 penalty) can push some of them exactly to zero, which removes those columns. Too much alpha causes underfitting, not overfitting."
   - q: "Which situation is a poor fit for a plain linear model?"
     options:
+      - "The target depends on an interaction or a curve that you have not added as a feature"
       - "The target rises by a roughly constant amount for each unit of an input"
       - "You need coefficients you can explain to a stakeholder"
-      - "The target depends on an interaction or a curve that you have not added as a feature"
       - "You want a fast, stable baseline"
-    answer: 2
+    answer: 0
     explain: "A linear model can only add up straight-line effects. Curves and interactions need extra features (such as squares or products) or a different algorithm."
 ---
 

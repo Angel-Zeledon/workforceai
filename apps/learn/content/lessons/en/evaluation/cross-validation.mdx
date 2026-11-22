@@ -27,27 +27,27 @@ tryIt:
 quiz:
   - q: "You have 2,000 rows from 40 patients, several rows per patient, and the model will be used on new patients. Which strategy gives an honest estimate?"
     options:
+      - "Group k-fold with the patient id as the group column"
       - "K-fold with shuffling"
       - "Stratified k-fold"
-      - "Group k-fold with the patient id as the group column"
       - "Leave-one-row-out"
-    answer: 2
+    answer: 0
     explain: "Rows of one patient are related. If they land on both sides of a split, the model is scored partly on patients it has already seen. Grouping by patient keeps every patient on one side."
   - q: "Why does stratified k-fold suit classification with a rare class?"
     options:
       - "It trains faster"
-      - "It keeps the share of each class the same in every fold, so no fold ends up with almost no positives"
       - "It removes the rare class"
+      - "It keeps the share of each class the same in every fold, so no fold ends up with almost no positives"
       - "It shuffles the target"
-    answer: 1
+    answer: 2
     explain: "With random folds a rare class can be nearly absent from a fold, which makes that fold's score unreliable. Stratification keeps the class mix constant."
   - q: "For a sales forecast, why must every validation block come after its training block in time?"
     options:
-      - "Because shuffling time series is slower"
       - "Because otherwise the model learns from the future it is asked to predict, and the score is too optimistic"
+      - "Because shuffling time series is slower"
       - "Because time series have no target"
       - "Because sliding windows need it"
-    answer: 1
+    answer: 0
     explain: "In production the model only ever has the past. Validating on blocks that precede the training data leaks future information into training."
 ---
 

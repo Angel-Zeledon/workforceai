@@ -26,26 +26,26 @@ quiz:
   - q: "What is the main weakness of retraining on a fixed schedule with no checks?"
     options:
       - "It is always too slow"
-      - "A new model may be worse, and it would still replace the good one"
       - "It cannot use new data"
+      - "A new model may be worse, and it would still replace the good one"
       - "It needs labels in advance"
-    answer: 1
+    answer: 2
     explain: "Blind replacement trades a known model for an unknown one. A guard that compares the candidate with the current model removes that risk."
   - q: "The current model has accuracy 0.842. A candidate scores 0.851. The rule is an absolute margin of 0.01. What happens?"
     options:
-      - "The candidate is promoted, because 0.851 is higher"
       - "The current model is kept, because the improvement 0.009 is below 0.01"
+      - "The candidate is promoted, because 0.851 is higher"
       - "Both models are served"
       - "The rule is invalid"
-    answer: 1
+    answer: 0
     explain: "The margin demands a real improvement, not just a higher number. 0.851 - 0.842 = 0.009, which does not reach 0.01."
   - q: "Why must a retrain decision be logged even when the candidate is not promoted?"
     options:
       - "Logs make the model faster"
-      - "To explain later why the model did or did not change, and to spot a pattern of near misses"
       - "Because models cannot be kept without a log"
+      - "To explain later why the model did or did not change, and to spot a pattern of near misses"
       - "Only promoted models matter"
-    answer: 1
+    answer: 2
     explain: "A decision log is the audit trail. It shows what was compared and why, which is how you trust an automated process."
 ---
 

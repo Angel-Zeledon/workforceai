@@ -33,18 +33,18 @@ quiz:
   - q: "Two features have standard deviations 1 and 1,000 because of their units. You run PCA without scaling. What happens?"
     options:
       - "Nothing, PCA is unit-free"
-      - "The first component is dominated by the feature with the large scale"
       - "PCA fails with an error"
+      - "The first component is dominated by the feature with the large scale"
       - "The small feature is amplified"
-    answer: 1
+    answer: 2
     explain: "PCA maximises variance, and variance depends on units. The large-scale column swamps the others, so scale the columns before PCA."
   - q: "A PCA keeps 3 components that explain 92% of the variance of 20 columns. Which statement is correct?"
     options:
-      - "The model will certainly be more accurate"
       - "8% of the variation of the original columns is discarded, and that part may or may not matter for the target"
+      - "The model will certainly be more accurate"
       - "The 3 components are 3 of the original columns"
       - "The remaining 17 columns are all noise"
-    answer: 1
+    answer: 0
     explain: "Explained variance measures how much of the spread of the inputs is kept, not how useful it is for predicting the target. A small direction can still carry the signal, so check the effect with cross-validation."
 ---
 

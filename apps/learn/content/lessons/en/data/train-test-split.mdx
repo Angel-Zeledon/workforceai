@@ -32,19 +32,19 @@ quiz:
     explain: "Every decision made with a score (algorithm, hyperparameters, features) uses up some of the honesty of that data. The test set is kept aside so that one score stays honest."
   - q: "A dataset has 1,000 rows and only 5% are positive. Why use a stratified split?"
     options:
-      - "It makes training faster"
       - "It keeps the share of each class about the same in both parts, so the test part has its fair share of positives"
+      - "It makes training faster"
       - "It removes the minority class"
       - "It increases the number of rows"
-    answer: 1
+    answer: 0
     explain: "With a purely random 70/30 split the test part expects 15 positives, but could easily get 10 or 20. Stratification fixes the share and makes the score more reliable."
   - q: "You forecast daily sales for the next 30 days. Which split is appropriate?"
     options:
       - "A random 70/30 split of the days"
-      - "Train on the earlier days and test on the later days"
       - "Test on the earliest days and train on the rest"
+      - "Train on the earlier days and test on the later days"
       - "Any split, as long as it is shuffled"
-    answer: 1
+    answer: 2
     explain: "In production the model only has the past. The test must come after the training data, otherwise the model is scored on days it could have learned from the future."
 ---
 

@@ -27,26 +27,26 @@ quiz:
   - q: "Why does a network need a non-linear activation function such as ReLU between layers?"
     options:
       - "To make the numbers smaller"
-      - "Without it, stacked layers collapse into a single linear model"
       - "To remove missing values"
+      - "Without it, stacked layers collapse into a single linear model"
       - "To speed up the data loading"
-    answer: 1
+    answer: 2
     explain: "A weighted sum of weighted sums is still a weighted sum. The non-linear step between layers is what lets a network represent curves and interactions."
   - q: "What does one step of gradient descent do?"
     options:
       - "It picks a new random set of weights"
-      - "It nudges each weight a small amount in the direction that lowers the loss"
       - "It adds a new layer"
       - "It removes the rows with the largest errors"
-    answer: 1
+      - "It nudges each weight a small amount in the direction that lowers the loss"
+    answer: 3
     explain: "Backpropagation computes how the loss changes with each weight, and the optimiser moves each weight a small step (set by the learning rate) in the direction that reduces the loss."
   - q: "You train a small neural network on a table with columns in very different scales and the score is poor. What is the first thing to try?"
     options:
       - "Add more layers"
-      - "Scale the inputs"
       - "Remove the target"
       - "Reduce the number of rows"
-    answer: 1
+      - "Scale the inputs"
+    answer: 3
     explain: "Networks train with gradients, which are badly behaved when columns have very different scales. Scaling the inputs is the first, cheapest fix."
 ---
 

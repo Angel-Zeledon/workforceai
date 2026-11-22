@@ -26,18 +26,18 @@ quiz:
   - q: "A column has values 4, 5, 5, 6, 6, 7, 7, 8, 9 and 40. Q1 is 5.25 and Q3 is 7.75. Which values fall outside the 1.5 x IQR fences?"
     options:
       - "None"
-      - "Only 40"
       - "4 and 40"
+      - "Only 40"
       - "Every value above the mean"
-    answer: 1
+    answer: 2
     explain: "The IQR is 2.5, so the fences are 5.25 - 3.75 = 1.5 and 7.75 + 3.75 = 11.5. Only 40 is outside. The value 4 is inside the lower fence."
   - q: "A delivery time of 9,000 minutes appears in a dataset where every other value is under 300. What should you do first?"
     options:
       - "Clip it to the 95th percentile"
-      - "Find out whether it is a data error, for example a wrong unit or a default value, before choosing a treatment"
       - "Delete the whole column"
       - "Leave it, because outliers never matter"
-    answer: 1
+      - "Find out whether it is a data error, for example a wrong unit or a default value, before choosing a treatment"
+    answer: 3
     explain: "A value that cannot happen in the real world is an error and should be fixed or removed at the source. A value that is rare but possible is information, and treating it blindly may hide the very cases you care about."
   - q: "Why can a z-score fail to flag a single huge outlier in a small sample?"
     options:

@@ -25,26 +25,26 @@ quiz:
   - q: "A bootstrap sample of n rows is drawn from n training rows. How is it drawn?"
     options:
       - "Without replacement, so every row appears exactly once"
-      - "With replacement, so some rows appear several times and others not at all"
       - "Only from the rows the model got wrong"
       - "By splitting the rows into n equal folds"
-    answer: 1
+      - "With replacement, so some rows appear several times and others not at all"
+    answer: 3
     explain: "Sampling with replacement gives each bootstrap sample a different mix of rows. On average about 63% of the distinct rows appear in a sample."
   - q: "Which model benefits most from bagging?"
     options:
       - "A very simple model with high bias, such as a linear model on curved data"
-      - "A deep decision tree, which is flexible and changes a lot with the training sample"
       - "A model that always predicts the mean"
+      - "A deep decision tree, which is flexible and changes a lot with the training sample"
       - "A model trained on one row"
-    answer: 1
+    answer: 2
     explain: "Bagging lowers variance. A deep tree has high variance and low bias, so averaging many trees helps a lot. Averaging high-bias models keeps their bias."
   - q: "What does a random forest add to plain bagging of decision trees?"
     options:
       - "It trains the trees one after another"
-      - "At every split each tree considers only a random subset of the features, which makes the trees less alike"
       - "It uses the validation set to train"
+      - "At every split each tree considers only a random subset of the features, which makes the trees less alike"
       - "It removes the bootstrap step"
-    answer: 1
+    answer: 2
     explain: "Random feature subsets decorrelate the trees, which lowers the correlation term in the variance of the average."
 ---
 

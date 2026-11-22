@@ -26,18 +26,18 @@ quiz:
   - q: "A retailer wants a score for each of its 200,000 customers once a week, to choose who gets an offer. Which serving style fits best?"
     options:
       - "Real-time serving, one request per customer"
-      - "Batch scoring of the whole customer file"
       - "Retraining the model every minute"
+      - "Batch scoring of the whole customer file"
       - "No serving: copy the model by hand into a spreadsheet"
-    answer: 1
+    answer: 2
     explain: "Nobody waits for the answer, and all rows are known in advance. Scoring the whole file in one job is simpler and cheaper than running an always-on endpoint."
   - q: "Why does an mlflow deployment point at one specific model version instead of at 'the latest model'?"
     options:
       - "To make predictions slower and safer"
-      - "So that what is serving is known and a rollback means pointing back at an older fixed version"
       - "Because new versions cannot be created"
+      - "So that what is serving is known and a rollback means pointing back at an older fixed version"
       - "Because endpoints cannot be renamed"
-    answer: 1
+    answer: 2
     explain: "If an endpoint followed a moving target, you could not say which model produced a prediction. A fixed version gives a clear answer and a simple way back."
   - q: "After a new version goes live, the error rate rises sharply. What is the fastest safe first step?"
     options:

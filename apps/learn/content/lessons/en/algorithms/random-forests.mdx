@@ -34,11 +34,11 @@ quiz:
     explain: "Randomness in the rows (bootstrap sampling) and in the candidate columns (max_features) makes the trees disagree on details, which is what makes averaging them useful."
   - q: "You raise n_estimators from 100 to 500. What is the most likely effect?"
     options:
-      - "A large drop in bias"
       - "A small, steady gain or no change in score, and longer training"
+      - "A large drop in bias"
       - "The forest starts to overfit badly"
       - "The score always falls"
-    answer: 1
+    answer: 0
     explain: "More trees reduce variance with diminishing returns. A forest rarely overfits because of too many trees; it just becomes slower and larger."
   - q: "Which is a real limitation of random forests compared with a single tree or a linear model?"
     options:

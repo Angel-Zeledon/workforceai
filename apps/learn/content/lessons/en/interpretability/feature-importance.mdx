@@ -33,18 +33,18 @@ quiz:
   - q: "Two features are near copies of each other. What is likely to happen to their permutation importance?"
     options:
       - "Both look very important"
-      - "Each looks less important than it really is, because the model can use the other copy"
       - "They cancel to zero"
       - "Nothing, correlation has no effect"
-    answer: 1
+      - "Each looks less important than it really is, because the model can use the other copy"
+    answer: 3
     explain: "When one copy is shuffled, the model still has the other, so the score drops little. The shared information is hidden. Built-in importance, on the other hand, tends to split credit between the copies."
   - q: "A manager says: the top feature is the reason customers leave. What is the best reply?"
     options:
       - "Correct, importance shows causes"
-      - "Importance shows what the model uses to predict, not what causes the outcome"
       - "Importance is meaningless"
+      - "Importance shows what the model uses to predict, not what causes the outcome"
       - "Only if the feature is numeric"
-    answer: 1
+    answer: 2
     explain: "Importance describes the model, not the world. A feature can be useful for prediction because it is correlated with the cause, or because of leakage. Causal claims need other evidence."
 ---
 

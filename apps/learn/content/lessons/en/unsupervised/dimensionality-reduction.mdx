@@ -40,11 +40,11 @@ quiz:
     explain: "t-SNE does not preserve distances between clusters or their sizes. The picture also changes with the perplexity setting and the random seed."
   - q: "You keep the first two principal components, which explain 87.5% of the variance. You use them as features for a model. Which statement is correct?"
     options:
-      - "You lose all information"
       - "You lose 12.5% of the variance, and the components are mixtures of the original columns that are harder to explain"
+      - "You lose all information"
       - "The model will certainly be more accurate"
       - "PCA also removed the target"
-    answer: 1
+    answer: 0
     explain: "PCA compresses the data and loses the remaining variance. The new columns are linear combinations of the old ones, which makes the model less interpretable."
 ---
 

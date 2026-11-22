@@ -35,18 +35,18 @@ quiz:
   - q: "k is set to 1. What is the typical risk?"
     options:
       - "Underfitting, because the model is too smooth"
-      - "Overfitting, because the prediction follows every noisy neighbour"
       - "No risk"
       - "The model cannot predict"
-    answer: 1
+      - "Overfitting, because the prediction follows every noisy neighbour"
+    answer: 3
     explain: "With k = 1 the prediction is the label of a single row, noise included, so the boundary is jagged and has high variance. A larger k averages the noise out."
   - q: "One column is income in dollars (tens of thousands) and another is age in years. Without scaling, which column mostly decides who is nearest?"
     options:
       - "Age"
-      - "Income"
       - "Both equally"
       - "Neither"
-    answer: 1
+      - "Income"
+    answer: 3
     explain: "Differences in income are numerically huge compared with differences in age, so they dominate the distance. Scale the columns first."
 ---
 

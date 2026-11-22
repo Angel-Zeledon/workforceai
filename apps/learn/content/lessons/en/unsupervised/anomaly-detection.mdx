@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "In an isolation forest, why do unusual rows get a high anomaly score?"
     options:
-      - "Because they are far from the mean in every column"
       - "Because random cuts separate them from the rest in very few steps"
+      - "Because they are far from the mean in every column"
       - "Because they have missing values"
       - "Because they appear many times"
-    answer: 1
+    answer: 0
     explain: "A row in a sparse region is cut off from the others by a few random splits, so its average path length is short and its score is high."
   - q: "You set contamination to 0.02 on 1,000 rows. How many rows will be flagged as anomalies?"
     options:
       - "About 2"
-      - "About 20"
       - "About 200"
+      - "About 20"
       - "None, until labels are supplied"
-    answer: 1
+    answer: 2
     explain: "Contamination is the expected share of anomalies. The threshold on the score is set so that about 2% of 1,000 rows, that is 20, are flagged."
   - q: "You have no labels. Which is the most sensible way to check anomaly detections?"
     options:
-      - "Compute accuracy"
       - "Look at the highest-scoring rows with someone who knows the data, and check whether they are real problems"
+      - "Compute accuracy"
       - "Assume all flagged rows are errors and delete them"
       - "Raise the contamination until nothing is flagged"
-    answer: 1
+    answer: 0
     explain: "Without labels there is no accuracy. Review the top-ranked rows with a domain expert, and adjust the threshold to the capacity you have to investigate."
 ---
 

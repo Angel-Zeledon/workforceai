@@ -23,26 +23,26 @@ quiz:
   - q: "What is the main difference between a rule-based program and a machine learning model?"
     options:
       - "A rule-based program is always less accurate"
-      - "In a rule-based program a person writes the rules; in machine learning the rules are found from example data"
       - "Machine learning does not need any data"
       - "A machine learning model never makes mistakes on new data"
-    answer: 1
+      - "In a rule-based program a person writes the rules; in machine learning the rules are found from example data"
+    answer: 3
     explain: "Both turn inputs into answers. The difference is where the rules come from: a person writes them in one case, and a learning algorithm finds them in examples in the other."
   - q: "A table has the column 'bought' (yes or no) for every past customer. You want to predict 'bought' for new customers. Which kind of problem is this?"
     options:
       - "Clustering"
-      - "Anomaly detection"
       - "Classification"
+      - "Anomaly detection"
       - "Regression"
-    answer: 2
+    answer: 1
     explain: "The answer is known for past rows and it is one of a few categories, so this is supervised classification. Regression predicts a number, and clustering and anomaly detection work without a known answer."
   - q: "For which of these is machine learning the wrong tool?"
     options:
-      - "Computing sales tax from a published rate table"
       - "Estimating the price of a used car from its features"
       - "Grouping customers by purchase behaviour"
+      - "Computing sales tax from a published rate table"
       - "Flagging unusual card transactions"
-    answer: 0
+    answer: 2
     explain: "When the rule is known exactly and written down, code that applies it is simpler, cheaper and always right. Learning is for patterns you cannot write down but can show by example."
 ---
 

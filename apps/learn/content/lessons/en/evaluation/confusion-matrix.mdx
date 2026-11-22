@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "In a confusion matrix with true classes as rows and predicted classes as columns, where do you read the recall of a class?"
     options:
-      - "Along its row"
       - "On the diagonal only"
+      - "Along its row"
       - "In the bottom-right corner"
       - "Down its column"
-    answer: 0
+    answer: 1
     explain: "A row collects all rows whose true class is that class. Recall is the diagonal cell divided by the row total: how many of the real members were found."
   - q: "A cell outside the diagonal holds 12 in the row 'Dog' and the column 'Cat'. What does it mean?"
     options:
       - "The model has 12 classes"
       - "12 cats were predicted as dogs"
-      - "12 dogs were predicted as cats"
       - "12 dogs and 12 cats were found"
-    answer: 2
+      - "12 dogs were predicted as cats"
+    answer: 3
     explain: "The row is the true class and the column is the prediction. So the model said 'Cat' for 12 animals that are really dogs."
   - q: "For a class, precision is much lower than recall. What does that say about the model?"
     options:
-      - "It predicts the class too often: many of its predictions of it are wrong"
       - "The class has no members"
       - "The matrix was built from training data"
+      - "It predicts the class too often: many of its predictions of it are wrong"
       - "It misses many real members of the class"
-    answer: 0
+    answer: 2
     explain: "Precision reads down a column: of everything predicted as the class, how much is right. Low precision with high recall means the model finds the class but also predicts it for rows of other classes."
 ---
 

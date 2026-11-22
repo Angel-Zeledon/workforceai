@@ -41,10 +41,10 @@ quiz:
   - q: "Why take the log of a series whose seasonal swing grows with the level?"
     options:
       - "It makes the series longer"
-      - "It removes the date column"
       - "It turns multiplicative changes into additive ones, so the swing becomes constant"
+      - "It removes the date column"
       - "It guarantees a better score"
-    answer: 2
+    answer: 1
     explain: "Growth by a constant percentage becomes growth by a constant amount after a log. That stabilises the variance, which many models assume."
 ---
 

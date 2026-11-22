@@ -43,10 +43,10 @@ quiz:
   - q: "Compared with a random forest, which is true of gradient boosting?"
     options:
       - "Its trees are trained independently and can run in parallel"
-      - "Its trees are trained one after another, and it can overfit if it runs too long"
       - "It never needs tuning"
       - "It uses deep, fully grown trees"
-    answer: 1
+      - "Its trees are trained one after another, and it can overfit if it runs too long"
+    answer: 3
     explain: "Boosting is sequential and uses shallow trees. Because each tree chases the remaining errors, too many rounds or too large a step will start fitting noise."
 ---
 

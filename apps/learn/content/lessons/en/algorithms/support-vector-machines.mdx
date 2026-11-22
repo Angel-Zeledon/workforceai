@@ -27,26 +27,26 @@ quiz:
   - q: "What is a support vector?"
     options:
       - "Any training row"
-      - "A training row that lies on or inside the margin and defines the boundary"
       - "The average of each class"
+      - "A training row that lies on or inside the margin and defines the boundary"
       - "A column with high importance"
-    answer: 1
+    answer: 2
     explain: "Only the rows closest to the boundary (on the margin, or violating it) determine where the boundary goes. Moving a row far from the boundary changes nothing."
   - q: "You raise C a lot in an SVM with an RBF kernel. What is the most likely effect?"
     options:
-      - "A wider margin that tolerates more training errors"
       - "A narrower margin that tries to classify every training row correctly, so it may overfit"
+      - "A wider margin that tolerates more training errors"
       - "The model becomes linear"
       - "The model ignores the target"
-    answer: 1
+    answer: 0
     explain: "C is the price of a margin violation. A high price makes the model fight to classify every training row, which gives a more complex boundary that can overfit noise."
   - q: "Why should inputs be scaled before an SVM?"
     options:
-      - "Because the kernel and the margin depend on distances, so a column with big numbers would dominate"
       - "Because SVMs cannot read negative numbers"
+      - "Because the kernel and the margin depend on distances, so a column with big numbers would dominate"
       - "Because scaling makes training data larger"
       - "It should not be scaled"
-    answer: 0
+    answer: 1
     explain: "The margin and the RBF kernel are built from distances between rows. A column measured in thousands would drown a column measured in fractions unless both are scaled."
 ---
 

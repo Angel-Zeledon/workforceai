@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "Which order describes the steps shown in the mlflow project workflow?"
     options:
-      - "Deploy, Data, Train, Pipeline, Compare, Monitor"
       - "Data, Pipeline, Train, Compare, Deploy, Monitor"
+      - "Deploy, Data, Train, Pipeline, Compare, Monitor"
       - "Pipeline, Data, Monitor, Train, Deploy, Compare"
       - "Train, Data, Compare, Pipeline, Monitor, Deploy"
-    answer: 1
+    answer: 0
     explain: "You start from data, describe the preprocessing and models in a pipeline, train, compare the results, deploy the best model and monitor it."
   - q: "Why is the workflow described as a loop and not a straight line?"
     options:
-      - "Because training must be repeated until the score is perfect"
       - "Because the world and the data keep changing, so monitoring leads back to new data, a new pipeline or a new training run"
+      - "Because training must be repeated until the score is perfect"
       - "Because the deploy step deletes the data"
       - "Because every run needs a new project"
-    answer: 1
+    answer: 0
     explain: "A deployed model describes the past. When new data arrives or its patterns shift, the model has to be checked and often retrained, which restarts the cycle."
   - q: "Where in mlflow do you compare the models a training run produced?"
     options:
       - "In the Deployments screen"
-      - "In the Data profile"
       - "On the Runs screen, in the run's Leaderboard"
+      - "In the Data profile"
       - "In Settings"
-    answer: 2
+    answer: 1
     explain: "Each training run ends with a ranked list of the models it tried. You read it on the run page under Leaderboard."
 ---
 

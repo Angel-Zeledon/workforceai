@@ -25,26 +25,26 @@ quiz:
   - q: "A retailer asks: 'Which customers will stop buying from us in the next 90 days?' What is a sensible unit of prediction and target?"
     options:
       - "One purchase; the purchase amount"
-      - "One customer at a given date; whether they buy nothing in the following 90 days"
       - "One product; its average rating"
+      - "One customer at a given date; whether they buy nothing in the following 90 days"
       - "One month; total sales"
-    answer: 1
+    answer: 2
     explain: "The question is about customers and a time window, so each row is a customer at a cutoff date, and the target is a yes or no outcome in the following 90 days."
   - q: "Which task type fits 'How many units of this product will we sell next week?'"
     options:
       - "Classification"
-      - "Clustering"
       - "Regression or time series forecasting, because the answer is a number"
+      - "Clustering"
       - "Anomaly detection"
-    answer: 2
+    answer: 1
     explain: "The answer is a quantity, so it is a numeric prediction. If the data is a series ordered in time and the question is about future periods, time series forecasting is the natural choice."
   - q: "Why write the success criterion before training any model?"
     options:
       - "Because training is cheaper afterwards"
-      - "So that you cannot adjust the target after seeing the results, and so that 'good enough' is tied to the decision the model supports"
       - "Because metrics cannot be computed after training"
       - "Because the platform requires it"
-    answer: 1
+      - "So that you cannot adjust the target after seeing the results, and so that 'good enough' is tied to the decision the model supports"
+    answer: 3
     explain: "If you pick the metric after seeing scores, it is easy to choose the one that looks best. A criterion tied to the decision (for example, break-even precision) tells you whether a model is worth using at all."
 ---
 

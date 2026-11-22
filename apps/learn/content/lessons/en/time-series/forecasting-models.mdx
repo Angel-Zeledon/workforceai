@@ -34,18 +34,18 @@ quiz:
   - q: "Monthly data has a strong yearly cycle and almost no trend. Which simple model should be hard to beat?"
     options:
       - "Naive (repeat the last value)"
-      - "Grand means"
       - "Seasonal naive with period 12"
+      - "Grand means"
       - "A polynomial trend of degree 5"
-    answer: 2
+    answer: 1
     explain: "Seasonal naive repeats the value from the same month last year, which is exactly the pattern in this series. Naive ignores the cycle, and a high-degree trend chases the wrong structure."
   - q: "An AR(1) model has y(t) = 2 + 0.8 y(t-1). What happens to its forecasts many steps ahead?"
     options:
+      - "They settle at the long-run mean 2 / (1 - 0.8) = 10"
       - "They grow without limit"
       - "They fall to zero"
-      - "They settle at the long-run mean 2 / (1 - 0.8) = 10"
       - "They stay equal to the last value"
-    answer: 2
+    answer: 0
     explain: "Each step moves the forecast 80% of the way as before, and the sequence converges to the fixed point where y = 2 + 0.8 y, which is 10. Far-horizon forecasts of such models are close to the mean."
 ---
 

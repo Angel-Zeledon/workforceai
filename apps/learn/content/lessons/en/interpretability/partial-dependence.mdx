@@ -23,27 +23,27 @@ tryIt:
 quiz:
   - q: "What does a partial dependence curve show?"
     options:
-      - "The average prediction when one feature is set to each value on a grid, with the other features left as they are in the data"
       - "The correlation of the feature with the target"
       - "The training error as the feature changes"
+      - "The average prediction when one feature is set to each value on a grid, with the other features left as they are in the data"
       - "The prediction for the single most typical row"
-    answer: 0
+    answer: 2
     explain: "For every grid value, the feature is set to that value in all rows, the model predicts, and the predictions are averaged. The other features keep their real values."
   - q: "The ICE lines for a feature fan out: some rise steeply, others stay flat, while the average rises gently. What does this suggest?"
     options:
       - "The model is broken"
-      - "The feature interacts with another feature, and the average hides two behaviours"
       - "The feature is not used"
       - "The grid is too coarse"
-    answer: 1
+      - "The feature interacts with another feature, and the average hides two behaviours"
+    answer: 3
     explain: "When different rows respond differently to the same feature, the effect depends on other features. The average of steep and flat lines is a gentle slope that describes nobody."
   - q: "Why be careful with the right end of a partial dependence curve if few rows have such large values?"
     options:
       - "The plot is not drawn there"
-      - "The model is asked to predict for combinations it barely saw, so the curve is an extrapolation"
       - "Large values are always outliers"
+      - "The model is asked to predict for combinations it barely saw, so the curve is an extrapolation"
       - "The average becomes zero"
-    answer: 1
+    answer: 2
     explain: "Where there is little data, the model's answer is mostly a guess, and setting the feature to an extreme value in every row creates combinations that may not exist in reality."
 ---
 

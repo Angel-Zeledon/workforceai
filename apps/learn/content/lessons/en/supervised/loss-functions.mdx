@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "The errors of a model on four rows are 1, 1, 1 and 10. Which loss makes the single large error matter most?"
     options:
-      - "Absolute loss"
       - "Squared loss"
+      - "Absolute loss"
       - "Both the same"
       - "Neither, they ignore large errors"
-    answer: 1
+    answer: 0
     explain: "Squaring turns the error of 10 into 100, against 1 for each of the others, so that one row supplies about 97% of the total. With absolute loss it supplies 10 out of 13, about 77%."
   - q: "In gradient descent, what does the gradient tell you?"
     options:
-      - "The best value of the parameter"
       - "The direction in which the loss increases fastest, so you move the opposite way"
+      - "The best value of the parameter"
       - "How many rows to use"
       - "The final accuracy"
-    answer: 1
+    answer: 0
     explain: "The gradient points uphill. Gradient descent moves the parameters a small step in the opposite direction, which lowers the loss."
   - q: "Training with gradient descent, the loss gets larger and larger from one step to the next. What is the most likely cause?"
     options:
-      - "The learning rate is too large, so the steps overshoot the minimum"
       - "The learning rate is too small"
       - "The data has too few columns"
       - "The loss is already at its minimum"
-    answer: 0
+      - "The learning rate is too large, so the steps overshoot the minimum"
+    answer: 3
     explain: "With a learning rate that is too large, every step jumps past the bottom and lands higher on the other side. Reduce the learning rate."
 ---
 

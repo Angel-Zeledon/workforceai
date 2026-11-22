@@ -25,18 +25,18 @@ quiz:
   - q: "Why is the hour of the day usually encoded as a sin and cos pair instead of the plain numbers 0 to 23?"
     options:
       - "Because plain numbers use more memory"
-      - "Because hour 23 and hour 0 are neighbours on a clock, and the sin and cos pair keeps them close while the plain numbers put them 23 apart"
       - "Because models cannot read integers"
+      - "Because hour 23 and hour 0 are neighbours on a clock, and the sin and cos pair keeps them close while the plain numbers put them 23 apart"
       - "Because sin and cos remove outliers"
-    answer: 1
+    answer: 2
     explain: "A cycle wraps around. The pair (sin, cos) places each hour on a circle, so the distance between hour 23 and hour 0 is as small as between any two neighbouring hours."
   - q: "A loan table has the columns debt and income. Which new column most directly gives a model the idea of how heavy the debt is for each customer?"
     options:
       - "debt plus income"
-      - "debt divided by income"
       - "the row number"
+      - "debt divided by income"
       - "debt minus the mean debt"
-    answer: 1
+    answer: 2
     explain: "A ratio expresses one quantity relative to another. Many models, especially linear ones, cannot build a division by themselves from the two original columns."
   - q: "Why does TF-IDF give a word a lower weight when it appears in almost every document?"
     options:

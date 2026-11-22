@@ -40,11 +40,11 @@ quiz:
     explain: "Defaults are chosen to work reasonably on many datasets. They are rarely optimal, but they give you a number to beat, and they are often close to the best you can reach."
   - q: "You raise a regularisation strength and the training error goes up. What is the most likely explanation?"
     options:
-      - "The model is now more constrained, which usually raises training error but may reduce overfitting"
       - "The data changed"
       - "Regularisation only affects speed"
       - "The model broke"
-    answer: 0
+      - "The model is now more constrained, which usually raises training error but may reduce overfitting"
+    answer: 3
     explain: "Regularisation limits how closely the model can follow the training rows. Training error usually rises; what matters is whether the validation error improves."
 ---
 

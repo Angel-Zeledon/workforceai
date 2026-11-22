@@ -27,26 +27,26 @@ quiz:
   - q: "You have 4 hyperparameters with 5 candidate values each. How many combinations does a full grid search try?"
     options:
       - "20"
-      - "125"
       - "625"
+      - "125"
       - "5"
-    answer: 2
+    answer: 1
     explain: "A grid tries every combination: 5 × 5 × 5 × 5 = 625. The cost multiplies with every extra hyperparameter, and every combination is trained once per fold."
   - q: "Why does random search often beat grid search for the same number of trials?"
     options:
       - "It never repeats folds"
       - "It trains faster per trial"
-      - "It uses more data"
       - "Each trial tries a new value of every hyperparameter, so the important ones are explored more finely"
-    answer: 3
+      - "It uses more data"
+    answer: 2
     explain: "When only a few hyperparameters matter, a grid wastes trials repeating the same few values of the important one. Random trials give a different value each time."
   - q: "What does Bayesian (TPE) search do differently from random search?"
     options:
       - "It tries every combination"
-      - "It uses the scores of earlier trials to choose where to try next"
       - "It ignores cross-validation"
       - "It only works for tree models"
-    answer: 1
+      - "It uses the scores of earlier trials to choose where to try next"
+    answer: 3
     explain: "TPE keeps a model of which regions gave good scores and samples more from them. It needs fewer trials to find a good region when each trial is expensive."
 ---
 

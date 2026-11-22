@@ -26,27 +26,27 @@ tryIt:
 quiz:
   - q: "How does a decision tree choose the question to ask at a node?"
     options:
-      - "It picks a random column and a random value"
       - "It tries splits and keeps the one that makes the groups purest"
+      - "It picks a random column and a random value"
       - "It always splits on the first column"
       - "It asks the question that a human expert wrote"
-    answer: 1
+    answer: 0
     explain: "At each node the tree evaluates candidate splits and keeps the one that lowers impurity the most, measured by Gini impurity or entropy."
   - q: "A tree scores 100% on its training rows and 70% in cross-validation. Which change is most likely to help?"
     options:
       - "Remove max_depth so it can grow deeper"
-      - "Lower max_depth or raise min_samples_leaf"
       - "Train on fewer rows"
       - "Switch the criterion from gini to entropy and expect a large change"
-    answer: 1
+      - "Lower max_depth or raise min_samples_leaf"
+    answer: 3
     explain: "The gap shows overfitting. Limiting depth or requiring more rows per leaf makes the tree simpler and less sensitive to noise. The choice of criterion usually changes little."
   - q: "Which statement about decision trees is true?"
     options:
       - "They need all features to be scaled"
       - "They cannot capture interactions between features"
-      - "They do not need feature scaling and can capture interactions"
       - "They always generalise better than linear models"
-    answer: 2
+      - "They do not need feature scaling and can capture interactions"
+    answer: 3
     explain: "A split compares one column to a threshold, so the scale of a column does not matter. Questions asked one after another can combine columns, which captures interactions."
 ---
 

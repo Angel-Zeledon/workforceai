@@ -25,11 +25,11 @@ tryIt:
 quiz:
   - q: "You have 60 months of training data, a horizon of 6 and 3 folds with an expanding window. How many months does the first fold train on?"
     options:
-      - "36"
       - "42"
+      - "36"
       - "48"
       - "54"
-    answer: 1
+    answer: 0
     explain: "The last fold must end at month 60, so its scored block is months 55 to 60 and the blocks before it are 49 to 54 and 43 to 48. The first fold therefore trains on months 1 to 42."
   - q: "A forecast has MASE = 1.4. What does that say?"
     options:

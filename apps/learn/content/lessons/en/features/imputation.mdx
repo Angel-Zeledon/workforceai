@@ -24,27 +24,27 @@ tryIt:
 quiz:
   - q: "A salary column is strongly right-skewed with a few very high values and some missing entries. Which strategy is usually safer than the mean?"
     options:
-      - "Most frequent"
       - "Median"
+      - "Most frequent"
       - "Constant 0"
       - "Dropping the column"
-    answer: 1
+    answer: 0
     explain: "The median is not pulled by extreme values, so the filled-in values stay typical. A mean imputed into a skewed column is higher than most real values."
   - q: "What happens to the variance of a column if you fill 50% missing values with the mean?"
     options:
       - "It increases"
       - "It stays the same"
-      - "It shrinks, because the filled rows add no spread"
       - "It becomes zero"
-    answer: 2
+      - "It shrinks, because the filled rows add no spread"
+    answer: 3
     explain: "Filled rows sit exactly at the mean, so they add no deviation but add to the row count. In the worked example, the variance drops from 8 to 4. Relationships with other columns are weakened too."
   - q: "In which case is it wise to keep a record of which values were missing?"
     options:
-      - "When the data has no missing values"
       - "When the fact that a value is missing is related to the target, for example income left blank by people who default more often"
+      - "When the data has no missing values"
       - "Never, it is noise"
       - "Only for the target"
-    answer: 1
+    answer: 0
     explain: "If missingness carries information, filling it in erases that information. A separate flag column, or a constant fill that stands out, lets the model use it."
 ---
 

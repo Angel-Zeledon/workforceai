@@ -32,18 +32,18 @@ quiz:
   - q: "What does a mean baseline predict in a regression problem, and what R squared does it get on the data used to compute the mean?"
     options:
       - "The median of the inputs; R squared of 1"
-      - "The average of the training targets for every row; R squared of 0"
       - "A random number; R squared below 0"
+      - "The average of the training targets for every row; R squared of 0"
       - "The previous row; R squared of 0.5"
-    answer: 1
+    answer: 2
     explain: "The mean baseline ignores the inputs and always predicts the average target. By definition of R squared it scores 0 on the data it was computed from, so any model with R squared above 0 is doing better."
   - q: "Which comparison is a straw man?"
     options:
-      - "Comparing the model with the current rule-based process"
       - "Comparing a tuned model with an untuned, deliberately weak alternative to make the gain look large"
+      - "Comparing the model with the current rule-based process"
       - "Comparing the model with a majority-class baseline"
       - "Comparing the model with last month's value"
-    answer: 1
+    answer: 0
     explain: "A straw man is a baseline chosen to be easy to beat. Fair baselines are trivial but honest: the majority class, the mean, last period's value, or the process people use today."
 ---
 

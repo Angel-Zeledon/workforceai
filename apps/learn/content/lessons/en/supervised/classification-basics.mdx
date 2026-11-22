@@ -25,18 +25,18 @@ quiz:
   - q: "What is the difference between binary and multiclass classification?"
     options:
       - "Binary uses numbers and multiclass uses text"
-      - "Binary has two possible classes, multiclass has three or more"
       - "Binary models are always more accurate"
       - "There is no difference"
-    answer: 1
+      - "Binary has two possible classes, multiclass has three or more"
+    answer: 3
     explain: "A binary target has two values (for example buys / does not buy). A multiclass target has three or more (for example a plan: basic, plus, pro)."
   - q: "A model gives a customer a probability of 0.62 of buying. With the default threshold of 0.5, and then with a threshold of 0.7, what class does it predict?"
     options:
       - "Buys with both thresholds"
-      - "Buys with 0.5 and does not buy with 0.7"
       - "Does not buy with 0.5 and buys with 0.7"
       - "Does not buy with either"
-    answer: 1
+      - "Buys with 0.5 and does not buy with 0.7"
+    answer: 3
     explain: "The model predicts the positive class when the probability is at or above the threshold. 0.62 is above 0.5 but below 0.7."
   - q: "You raise the threshold from 0.5 to 0.8. What usually happens?"
     options:
