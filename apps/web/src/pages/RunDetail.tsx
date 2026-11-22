@@ -225,6 +225,10 @@ export function RunDetail() {
     : succeeded && trainAgain
       ? [trainAgain]
       : [];
+  const runName = spec.data?.name ?? (experiment.data ? displayExperimentName(experiment.data.name) : null);
+  const title = runName
+    ? t('runPage.titleNamed', { name: runName, date: formatDateTime(r.started_at ?? r.created_at) })
+    : t('runPage.title', { id: runId.slice(0, 6) });
   const overflow: MenuEntry[] = [
     ...(!pending ? [{ label: t('runPage.eventLog'), icon: FileText, onSelect: () => setLogOpen(true) }] : []),
     ...(succeeded
@@ -242,12 +246,12 @@ export function RunDetail() {
           },
         ]
       : []),
-    ...(canEdit
+    ...(canEdit && pending
       ? [
           {
             label: cancel.isPending ? t('runDetail.cancelling') : t('runPage.cancelRun'),
             destructive: true,
-            disabled: !pending || cancel.isPending,
+            disabled: cancel.isPending,
             onSelect: () => cancel.mutate(),
             confirm: {
               title: t('runPage.cancelTitle'),
@@ -262,7 +266,7 @@ export function RunDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t('runPage.title', { id: runId.slice(0, 6) })}
+        title={title}
         status={
           <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
             {statusKey ? t(statusKey) : r.status}

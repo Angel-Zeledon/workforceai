@@ -152,9 +152,9 @@ beforeEach(() => {
 });
 
 describe('<RunDetail> header', () => {
-  it('shows Run #id, status, a meta line linking the pipeline, and Deploy best model as primary', async () => {
+  it('titles the run by pipeline and date, shows status, a meta line linking the pipeline, and Deploy best model as primary', async () => {
     renderAt('/runs/r1abcdef');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Run #r1abcd' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Pipeline A · / })).toBeInTheDocument();
     expect(screen.getByText('succeeded')).toBeInTheDocument();
     const source = await screen.findByRole('link', { name: 'Pipeline A v3' });
     expect(source).toHaveAttribute('href', '/workspaces/w1/projects/p1/pipeline-studio/spec1');
@@ -190,6 +190,14 @@ describe('<RunDetail> header', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel run' }));
     await waitFor(() => expect(api.cancel).toHaveBeenCalledWith('r1abcdef'));
+  });
+
+  it('does not list Cancel run once the run has finished', async () => {
+    renderAt('/runs/r1abcdef');
+    await screen.findByRole('button', { name: /deploy best model/i });
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Model card' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Cancel run' })).not.toBeInTheDocument();
   });
 
   it('failed runs offer Train again as the primary action', async () => {
