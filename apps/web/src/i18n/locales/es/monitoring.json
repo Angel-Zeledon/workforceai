@@ -96,7 +96,7 @@
     },
     "reportsTitle": "Informes de deriva",
     "aboutAria": "Acerca de la gravedad de la deriva",
-    "about": "Cada informe compara las predicciones recientes con los datos de entrenamiento, variable por variable, usando el PSI (índice de estabilidad poblacional). Una variable cuenta como con deriva por encima de 0.1. Un informe es medio cuando al menos una variable supera 0.25, y alto cuando tres o más la superan.",
+    "about": "Cada informe compara las predicciones recientes con una referencia: las primeras predicciones registradas después de que el modelo entró en producción (sus datos de entrenamiento solo mientras haya muy pocas), variable por variable, usando el PSI (índice de estabilidad poblacional). En esta lista una variable cuenta como con deriva por encima de 0.1, y un informe es medio cuando al menos una variable supera 0.25 y alto cuando tres o más la superan. Las alertas usan un umbral de PSI aparte y configurable (por defecto 0.2) en Umbrales de deriva.",
     "filterLabel": "Filtrar informes",
     "filterPlaceholder": "Filtra por despliegue o ID de informe",
     "severityAria": "Gravedad",

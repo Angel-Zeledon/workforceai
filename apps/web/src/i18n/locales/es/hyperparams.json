@@ -4153,7 +4153,7 @@
       "name": "Codificación one-hot"
     },
     "ordinal_encoding": {
-      "description": "Codifica las categorías como enteros en el orden en que aparecen por primera vez.",
+      "description": "Codifica las categorías como enteros en orden alfabético; las categorías no vistas durante el ajuste se codifican como -1.",
       "name": "Codificación ordinal"
     },
     "outlier_treatment": {

@@ -37,7 +37,7 @@ class OrdinalEncodingStep(TransformStep):
     id = "ordinal_encoding"
     name = "Ordinal Encoding"
     category = "encoding"
-    description = "Integer-codes categories in the order they're first seen."
+    description = "Integer-codes categories in alphabetical (sorted) order; categories unseen at fit time become -1."
     applicable_dtypes = ["categorical"]
     changes_columns = False
 

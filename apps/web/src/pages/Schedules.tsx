@@ -8,6 +8,7 @@
  *   - Per-row toggle / delete / run-now.
  */
 
+import { buildRetrainSpec } from './scheduleSpec';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -244,11 +245,17 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
         id: string;
         name: string;
         project_name: string;
+        data_source_id: string | null;
       }> = [];
       for (const p of ps) {
         const exps = await experimentsApi.list(p.id);
         for (const e of exps) {
-          result.push({ id: e.id, name: e.name, project_name: p.name });
+          result.push({
+            id: e.id,
+            name: e.name,
+            project_name: p.name,
+            data_source_id: e.data_source_id,
+          });
         }
       }
       return result;
@@ -264,7 +271,8 @@ function NewScheduleForm({ workspaceId }: { workspaceId: string }) {
       // Build the kind-specific spec.
       let spec: Record<string, unknown> | null = null;
       if (kind === 'retrain') {
-        spec = { plan: 'compare', sklearn_dataset: 'iris' };
+        const exp = (allExperiments.data ?? []).find((e) => e.id === effectiveTargetId);
+        spec = buildRetrainSpec({ data_source_id: exp?.data_source_id ?? null });
       } else if (kind === 'batch_predict' && batchInputDsId) {
         spec = { input_data_source_id: batchInputDsId };
       }

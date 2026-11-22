@@ -978,10 +978,10 @@ class ModelLibrary(UUIDMixin, TimestampMixin, Base):
     ``pycaret.api.list_models(task)``. ``ModelLibrary`` mirrors that set into
     DB rows the workspace admin can enable/disable and override params on.
 
-    v1 semantics: rows are populated lazily on first read of a (workspace,
-    task) pair via ``sync_from_engine``. Subsequent reads serve the DB.
-    Engine-side enforcement (filtering ``compare_models`` by enabled rows)
-    is V2; for now this is a UI-driven catalog.
+    Rows are populated lazily on first read of a (workspace, task) pair via
+    ``sync_from_engine``. Subsequent reads serve the DB. Compare and search
+    runs leave out models whose row is disabled
+    (``runs.dispatch.disabled_models``).
 
     Unique on (workspace_id, task_type, model_id).
     """

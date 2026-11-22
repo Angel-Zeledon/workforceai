@@ -13,8 +13,8 @@ v1 semantics:
   Email-invite-with-account-creation is V2 (needs a mail pipeline).
 - Can't remove / demote the last admin. The UI reflects this by disabling
   the destructive action on the last-admin row.
-- Role values are restricted to ``admin`` | ``member`` for v1 (SPEC § 17.2
-  proposes a richer 6-role set; rolled forward when SSO lands).
+- Role values are every role the RBAC model defines (``VALID_ROLES`` in
+  ``api/workspaces.py``); unknown roles are rejected with 422.
 """
 
 from __future__ import annotations
@@ -35,7 +35,16 @@ router = APIRouter(
     tags=["workspace-members"],
 )
 
-Role = Literal["admin", "member"]
+Role = Literal[
+    "owner",
+    "admin",
+    "project_admin",
+    "ml_engineer",
+    "data_scientist",
+    "viewer",
+    "service_account",
+    "member",
+]
 
 
 class MemberRead(BaseModel):

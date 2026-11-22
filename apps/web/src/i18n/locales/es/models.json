@@ -71,7 +71,7 @@
   },
   "modelLibrary": {
     "taskAria": "Tarea",
-    "notice": "<strong>v1: solo informativo.</strong> Los interruptores de abajo se guardan en el catálogo, pero el motor <strong>todavía no</strong> los consulta: un algoritmo desactivado se seguirá entrenando con <code>compare_models</code>. El motor los aplicará en V2.",
+    "notice": "<strong>Los algoritmos desactivados se omiten.</strong> Un modelo que desactives aquí queda fuera cuando una ejecución compara modelos o hace una búsqueda en este espacio de trabajo. Entrenar un algoritmo concreto por su nombre no se ve afectado.",
     "title": "Biblioteca de modelos",
     "subtitle": "Catálogo de tipos de algoritmo por tarea para este espacio de trabajo. Se carga la primera vez desde <code>list_models</code> del motor.",
     "tasks": {

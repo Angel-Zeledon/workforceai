@@ -546,10 +546,82 @@ def _compute_run_plot(
         if kind == "anomaly_map":
             return p.anomaly.anomaly_map(pipeline, df)
 
+    if task == "time_series":
+        return _compute_time_series_plot(kind, pipeline, df, target, snap)
+
     raise HTTPException(
         status_code=501,
         detail=f"plot {task!r}.{kind!r} is registered but its computation isn't wired yet.",
     )
+
+
+def _compute_time_series_plot(
+    kind: str, pipeline: Any, df: Any, target: str | None, snap: dict[str, Any]
+) -> Any:
+    """Forecast / decomposition / ACF / PACF / residual plots of a forecasting run.
+
+    The series is rebuilt exactly as the run did (date column -> sorted time
+    index); the holdout is its last ``fh`` points, which the engine's
+    temporal split keeps out of training.
+    """
+    from pycaret import plots as p
+
+    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY, DEFAULT_FH
+    from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
+
+    setup = snap.get("setup_params") or {}
+    if target is None or target not in df.columns:
+        raise HTTPException(status_code=400, detail="Run snapshot is missing the target column.")
+    try:
+        frame = prepare_time_series_frame(df, target, date_column=setup.get(DATE_COLUMN_SETUP_KEY))
+    except TimeSeriesDataError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    y = frame[target].astype(float)
+    try:
+        fh = int(setup.get("fh", DEFAULT_FH))
+    except (TypeError, ValueError):
+        fh = DEFAULT_FH
+    if fh < 1 or len(y) <= fh + 1:
+        raise HTTPException(
+            status_code=400, detail="The series is too short for this forecast horizon."
+        )
+    y_train, y_test = y.iloc[:-fh], y.iloc[-fh:]
+
+    def _predict() -> Any:
+        import pandas as pd
+        from sktime.forecasting.base import ForecastingHorizon
+
+        horizon = ForecastingHorizon(list(range(1, fh + 1)), is_relative=True)
+        exog = frame.drop(columns=[target])
+        kwargs: dict[str, Any] = {"fh": horizon}
+        if exog.shape[1] > 0:
+            kwargs["X"] = exog.iloc[-fh:]
+        pred = pipeline.predict(**kwargs)
+        if isinstance(pred, pd.DataFrame):
+            pred = pred.iloc[:, 0]
+        return pred.set_axis(y_test.index) if len(pred) == len(y_test) else pred
+
+    try:
+        if kind == "forecast":
+            return p.time_series.forecast(y_test, _predict(), history=y_train)
+        if kind == "residual_diagnostics":
+            return p.time_series.residual_diagnostics(y_test, _predict())
+        if kind == "decomposition":
+            period = setup.get("seasonal_period")
+            return p.time_series.decomposition(
+                y, period=period if isinstance(period, int) and period > 1 else None
+            )
+        if kind == "acf":
+            return p.time_series.acf(y)
+        if kind == "pacf":
+            return p.time_series.pacf(y)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=400, detail=f"Could not compute the {kind} plot: {exc}"
+        ) from exc
+    raise HTTPException(status_code=400, detail=f"Unknown time-series plot kind {kind!r}.")
 
 
 # ---------------------------------------------------------------------------

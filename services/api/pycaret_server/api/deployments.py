@@ -29,6 +29,7 @@ Route surface (all under ``/api/v1``):
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import uuid
 from datetime import UTC, datetime
@@ -373,6 +374,35 @@ def delete_pipeline(
 # ---------------------------------------------------------------- deployments
 
 
+def _deployment_event_payload(d: Deployment, user: User, extra: dict | None = None) -> dict:
+    return {
+        "workspace_id": d.workspace_id,
+        "deployment_id": d.id,
+        "endpoint_slug": d.endpoint_slug,
+        "status": d.status,
+        "pipeline_id": d.pipeline_id,
+        "registered_model_version_id": d.registered_model_version_id,
+        "actor_user_id": user.id,
+        **(extra or {}),
+    }
+
+
+def _fire_webhook(event_type: str, payload: dict) -> None:
+    """Best-effort webhook fan-out; never breaks the request."""
+    try:
+        from pycaret_server.webhooks import fire_event_async
+
+        fire_event_async(event_type, payload)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("webhook %s fan-out failed", event_type)
+
+
+def _emit_deployment_event(
+    event_type: str, d: Deployment, user: User, extra: dict | None = None
+) -> None:
+    _fire_webhook(event_type, _deployment_event_payload(d, user, extra))
+
+
 @router.post(
     "/pipelines/{pipeline_id}/deployments",
     status_code=status.HTTP_201_CREATED,
@@ -437,6 +467,7 @@ def create_deployment(
     db.add(d)
     db.commit()
     db.refresh(d)
+    _emit_deployment_event("deployment.created", d, user)
     return _serialise_deployment(d, get_registry().latency_percentiles(slug))
 
 
@@ -521,6 +552,7 @@ def create_deployment_from_version(
         )
     except Exception:  # noqa: BLE001
         pass
+    _emit_deployment_event("deployment.created", d, user)
     return _serialise_deployment(d, get_registry().latency_percentiles(slug))
 
 
@@ -572,8 +604,10 @@ def delete_deployment(
     d = _get_internal_deployment(db, deployment_id)
     require_workspace_writer(user, db, d.workspace_id)
     get_registry().evict(d.endpoint_slug)
+    event_payload = _deployment_event_payload(d, user)
     db.delete(d)
     db.commit()
+    _fire_webhook("deployment.deleted", event_payload)
 
 
 @router.post("/deployments/{deployment_id}/rollback")
@@ -622,11 +656,15 @@ def rollback_deployment(
             "target pipeline is not in the same family/name as the current pipeline",
         )
 
+    previous_pipeline_id = d.pipeline_id
     d.pipeline_id = target.id
     # A new model is now serving: drift references restart from here.
     d.live_since = datetime.now(UTC)
     db.commit()
     db.refresh(d)
+    _emit_deployment_event(
+        "deployment.rollback", d, user, extra={"previous_pipeline_id": previous_pipeline_id}
+    )
     get_registry().evict(d.endpoint_slug)
 
     p50, p95 = get_registry().latency_percentiles(d.endpoint_slug)

@@ -23,6 +23,7 @@ from that table at startup. Additions / deletions go through the
 
 from __future__ import annotations
 
+import functools
 import logging
 import threading
 from datetime import UTC, datetime
@@ -126,9 +127,51 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
     )
 
 
+def _last_run_marker(job_id: str) -> tuple[datetime | None, str | None]:
+    with get_session() as s:
+        row = s.get(ScheduledJob, job_id)
+        if row is None:
+            return None, None
+        return row.last_run_at, row.last_status
+
+
+def _emit_schedule_failed(job_id: str, before: datetime | None) -> None:
+    """Fire ``schedule.failed`` when this tick ended in error (best-effort)."""
+    try:
+        with get_session() as s:
+            row = s.get(ScheduledJob, job_id)
+            if row is None or row.last_status != "error" or row.last_run_at == before:
+                return
+            payload = {
+                "workspace_id": row.workspace_id,
+                "schedule_id": row.id,
+                "kind": row.kind,
+                "target_id": row.target_id,
+                "error": row.last_error,
+            }
+        from pycaret_server.webhooks import fire_event_async
+
+        fire_event_async("schedule.failed", payload)
+    except Exception:  # noqa: BLE001 - a webhook must never break a tick
+        _log.exception("could not emit schedule.failed for %s", job_id)
+
+
+def _emits_schedule_failed(fn):
+    """Wrap a job handler so a failed tick emits the ``schedule.failed`` webhook."""
+
+    @functools.wraps(fn)
+    def wrapper(job_id: str) -> None:
+        before, _ = _last_run_marker(job_id)
+        fn(job_id)
+        _emit_schedule_failed(job_id, before)
+
+    return wrapper
+
+
 # ----------------------------------------------------------- job handlers
 
 
+@_emits_schedule_failed
 def run_drift_monitor(job_id: str) -> None:
     """Snapshot drift for the deployment configured on this job.
 
@@ -161,6 +204,7 @@ def run_drift_monitor(job_id: str) -> None:
         s.commit()
 
 
+@_emits_schedule_failed
 def run_retrain(job_id: str) -> None:
     """Re-run a configured experiment using the currently-attached data source."""
     from pycaret_server.api.schemas import RunCreate
@@ -190,7 +234,8 @@ def run_retrain(job_id: str) -> None:
             model_id=spec.get("model_id"),
             plan_params=spec.get("plan_params"),
             sklearn_dataset=spec.get("sklearn_dataset"),
-            data_source_id=spec.get("data_source_id"),
+            data_source_id=spec.get("data_source_id")
+            or (None if spec.get("sklearn_dataset") else exp.data_source_id),
         )
         try:
             # Phase 0 attribution: scheduled runs are tagged so the Run
@@ -274,6 +319,7 @@ def _spawn_worker_job(
         s.commit()
 
 
+@_emits_schedule_failed
 def run_drift_check(job_id: str) -> None:
     """Phase 9: scheduled drift-rule evaluation across a workspace.
 
@@ -294,6 +340,7 @@ def run_drift_check(job_id: str) -> None:
     )
 
 
+@_emits_schedule_failed
 def run_batch_predict(job_id: str) -> None:
     """Phase 9: scheduled batch-predict. Target is the deployment id;
     spec carries ``input_data_source_id`` (and any other knobs)."""
@@ -310,6 +357,7 @@ def run_batch_predict(job_id: str) -> None:
     )
 
 
+@_emits_schedule_failed
 def run_dataset_refresh(job_id: str) -> None:
     """Phase 9: scheduled DataSource re-introspection. Target is the
     data_source id."""
@@ -326,6 +374,7 @@ def run_dataset_refresh(job_id: str) -> None:
     )
 
 
+@_emits_schedule_failed
 def run_deployment_retrain(job_id: str) -> None:
     """Guarded retrain tick: dispatch the deployment's recipe, promote only on a win.
 
