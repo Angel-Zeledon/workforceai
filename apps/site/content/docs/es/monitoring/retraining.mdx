@@ -1,0 +1,108 @@
+---
+sourceHash: "8e3b287fb3a3"
+title: "Reentrenamiento"
+description: "Reentrenamiento con guardas: vuelve a ejecutar una receta con datos nuevos y promueve solo cuando supera al modelo actual."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/retraining"
+---
+
+Un modelo desplegado se queda desactualizado a medida que el mundo cambia. Reentrenar construye un modelo nuevo con datos frescos. El riesgo es que el modelo nuevo no sea mejor, o sea peor. El reentrenamiento con guardas elimina ese riesgo: mlflow entrena un candidato, lo compara con el modelo que está sirviendo y reemplaza el modelo desplegado solo si el candidato gana por un margen que tú eliges. Si no, el modelo actual se queda.
+
+## Cómo funciona el reentrenamiento con guardas
+
+En cada ejecución de la programación, mlflow:
+
+1. Encuentra la **receta** detrás del modelo desplegado: el pipeline que creaste en [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/), en su última versión guardada.
+2. Encuentra la versión más reciente del conjunto de datos sobre el que se construyó la receta, para que las filas nuevas se incluyan cuando actualizas el origen de datos.
+3. Entrena la receta con esos datos como una ejecución normal.
+4. Compara el mejor modelo nuevo con el desplegado según la **métrica principal**.
+5. Si el candidato gana por al menos el **margen**, crea una nueva versión del modelo y apunta el despliegue a ella. Si no, conserva el modelo actual.
+6. Escribe el resultado, con el motivo, en el **Registro de decisiones**.
+
+El modelo anterior nunca se cambia ni se elimina. Una promoción crea una versión nueva, así que la anterior sigue listada en **Versiones** y puedes revertir con un solo clic.
+
+<Note title="Lo que necesitas">
+El modelo desplegado debe provenir de una receta de Pipeline Studio, y el conjunto de datos de esa receta debe seguir existiendo. Un modelo que solo se descargó o se creó de otra forma no tiene receta que volver a ejecutar, y el registro de decisiones lo indica ("No se encontró una receta de Pipeline Studio para este despliegue"). Los modelos servidos fuera de mlflow no se pueden reentrenar ni promover desde aquí.
+</Note>
+
+## Programarlo
+
+Abre el despliegue, selecciona la pestaña **Monitorear** y busca la tarjeta **Reentrenamiento programado**. Los administradores pueden cambiarla; los demás miembros pueden leerla.
+
+<Steps>
+
+### Actívalo
+
+Activa **Reentrenar según una programación**. La tarjeta muestra el **Modelo desplegado** con su versión, con qué se **Reentrena** (la receta y la versión de su conjunto de datos), y sus **Métricas actuales**. Si el modelo no tiene métricas registradas, mlflow no puede comparar y mantendrá el modelo actual.
+
+### Elige con qué frecuencia
+
+Elige la **Frecuencia**: **Diaria**, **Semanal**, **Cada 2 semanas** o **Cada 30 días**.
+
+### Elige la métrica y el margen
+
+Define la **Métrica principal**, el **Tipo de margen** y la **Mejora requerida**. Consulta [Márgenes](#márgenes).
+
+### Elige un tiempo límite
+
+**Desistir después de (horas)** limita cuánto puede durar un reentrenamiento. Una ejecución que siga en curso después de este tiempo se cierra como fallida. El valor predeterminado es 6 horas.
+
+### Guarda
+
+Selecciona **Guardar programación**. La tarjeta muestra entonces cuándo fue la **Última ejecución**.
+
+</Steps>
+
+Para probarlo sin esperar, selecciona **Ejecutar ahora** y confirma **Iniciar reentrenamiento**. Entrena un modelo nuevo de inmediato, con las mismas reglas. El botón está disponible una vez que has guardado una programación activada y sin problemas.
+
+Puedes ver y gestionar la misma programación en **Ajustes** > **Automatización**, donde aparece como una programación de reentrenamiento del despliegue. Cada despliegue tiene como máximo una.
+
+## Márgenes
+
+El margen es cuánto mejor tiene que ser el candidato. Te protege de reemplazar un buen modelo por una diferencia pequeña que solo es ruido aleatorio.
+
+- **Métrica principal.** La métrica usada en la comparación. Déjala en **Automática** y mlflow elige una que reporte el modelo desplegado, en este orden: Accuracy, AUC, F1, R2, MAE, RMSE, MSE. También puedes elegir una específica. En las métricas de error, como RMSE o MAE, un valor menor es mejor; en las demás, un valor mayor es mejor. mlflow conoce la dirección de cada métrica.
+- **Tipo de margen.** **Absoluto (unidades de la métrica)** significa que el candidato debe ser mejor en una cantidad fija de la métrica. **Relativo (% del actual)** significa una fracción del valor actual, de hasta el 100%.
+- **Mejora requerida.** El tamaño del margen.
+
+El candidato siempre debe ser estrictamente mejor que el modelo actual, incluso si el margen es 0. Aquí tienes dos ejemplos con una métrica principal de AUC (mayor es mejor) y un valor actual de 0.850:
+
+| AUC del candidato | Margen | Requerido | Mejora | Decisión |
+|---|---|---|---|---|
+| 0.862 | Relativo, 1% | 0.850 x 0.01 = 0.0085 | 0.012 | **Promovido** |
+| 0.862 | Absoluto, 0.02 | 0.020 | 0.012 | **Se mantuvo el actual** |
+
+Con RMSE (menor es mejor), un valor actual de 4.20 y un candidato de 4.05, la mejora es 4.20 - 4.05 = 0.15. Un margen absoluto de 0.10 promueve el candidato, y uno de 0.20 mantiene el modelo actual.
+
+Elige un margen mayor que la variación normal de tu métrica entre ejecuciones. Si no la conoces, empieza con un margen relativo de entre 1% y 2%.
+
+## Decisiones y reversión
+
+El **Registro de decisiones** lista cada reentrenamiento programado o manual, del más reciente al más antiguo. Cada entrada tiene uno de estos resultados:
+
+| Resultado | Significado |
+|---|---|
+| **Entrenando** | La ejecución del reentrenamiento sigue en curso. |
+| **Decidiendo** | La ejecución terminó y se está haciendo la comparación. |
+| **Promovido** | El candidato ganó. El registro muestra los valores de la métrica y qué versión reemplazó a cuál ("reemplazado por v3"). |
+| **Se mantuvo el actual** | El candidato no ganó por el margen, o no fue posible comparar. El motivo lo explica. |
+| **Fallido** | Algo salió mal, por ejemplo la ejecución falló, superó el tiempo límite o no produjo un modelo utilizable. |
+| **Omitido** | No se inició un reentrenamiento, por ejemplo porque el anterior sigue en ejecución. |
+
+Cada entrada enlaza con la ejecución mediante **Ver ejecución**, para que puedas abrir el ranking y ver el candidato tú mismo. Cada decisión cerrada (promovida, mantenida o fallida) también envía un evento `retrain.decision` a tus webhooks. Consulta [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/).
+
+Para deshacer una promoción, abre la pestaña **Versiones** y selecciona **Volver a la v** seguido del número de la versión anterior. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/#versiones-y-reversión). Revertir también reinicia la referencia de deriva.
+
+### Combinarlo con el monitoreo de deriva
+
+Reentrenar según una programación fija funciona bien cuando los datos cambian lentamente. Cuando quieres que el reentrenamiento siga un cambio real, vigila las [alertas de deriva](/docs/monitoring/drift-and-alerts/) y usa **Ejecutar ahora** cuando se abra una, o elige una frecuencia más corta. El margen evita que un reentrenamiento con datos sin cambios reemplace un buen modelo.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Detecta cuándo han cambiado los datos.</Card>
+<Card title="Registrar y gestionar modelos" href="/docs/guides/models/registry/">Versiones, aprobaciones y linaje de los modelos promovidos.</Card>
+<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">La receta que ejecuta el reentrenamiento.</Card>
+</CardGrid>

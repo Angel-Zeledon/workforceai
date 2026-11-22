@@ -1,0 +1,96 @@
+---
+sourceHash: "62fbe1ef4946"
+title: "Ajustes del espacio de trabajo"
+description: "Ajustes generales, miembros y roles, uso y plan, biblioteca de modelos y plantillas."
+status: complete
+updated: "2026-11-22"
+---
+
+Ajustes es el lugar donde gestionas un espacio de trabajo en su conjunto: quién es miembro, en qué plan está, qué conexiones e integraciones usa y qué se ejecuta de forma programada. Esta página cubre las secciones que tratan del propio espacio de trabajo. Las conexiones, integraciones y programaciones tienen sus propias páginas.
+
+## Abrir Ajustes
+
+Selecciona **Ajustes** en la barra lateral del espacio de trabajo. La página tiene una lista de secciones a la izquierda. En una pantalla estrecha, la lista se convierte en un menú **Sección** en la parte superior.
+
+| Sección | Qué contiene | Dónde leer más |
+|---|---|---|
+| **General** | Un resumen con el número de miembros, el estado del proveedor de IA, un enlace al registro de auditoría y la biblioteca de modelos | Esta página |
+| **Miembros** | Invitar personas y gestionar roles | Esta página |
+| **Uso y plan** | Plan, límites y lo que usas ahora | Esta página |
+| **Conexiones y secretos** | Conexiones a bases de datos y credenciales guardadas | [Conectar una base de datos](/docs/guides/data/connections/) |
+| **Integraciones** | Proveedor de IA, webhooks y Git | [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/) |
+| **Automatización** | Programaciones | [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/) |
+| **Plantillas** | Plantillas de experimentos guardadas | Esta página |
+
+La mayoría de los cambios en Ajustes requieren el rol de administrador. Los demás miembros pueden abrir las secciones y leerlas, pero los botones que cambian algo están ocultos o deshabilitados.
+
+## General
+
+**General** se abre con el encabezado **Administración del espacio de trabajo** y tres tarjetas:
+
+- **Miembros** muestra cuántas personas hay en el espacio de trabajo y enlaza con la sección **Miembros**.
+- **Proveedor de LLM** muestra qué proveedor de IA está configurado y si hay una clave de API guardada. Enlaza con los ajustes del proveedor de IA dentro de **Integraciones**.
+- **Registro de auditoría** enlaza con el registro de auditoría del espacio de trabajo, donde se registra cada cambio hecho en él. La lectura de datos no se registra.
+
+Debajo de las tarjetas, el bloque desplegable **Biblioteca de modelos** contiene el catálogo de algoritmos; consulta [Biblioteca de modelos](#biblioteca-de-modelos).
+
+## Miembros y roles
+
+Abre **Miembros**. Los administradores ven el formulario **Invitar a un usuario existente** y la tabla **Todos los miembros**, con las columnas **Usuario**, **Rol**, **Estado**, **Incorporado** y **Acción**. Los demás miembros ven una lista de solo lectura.
+
+<Steps>
+
+### Invita a una persona
+
+Escribe el **Correo electrónico** de la persona, elige un **Rol** y selecciona **Invitar**. La persona debe tener ya una cuenta de mlflow: este formulario añade usuarios existentes al espacio de trabajo, no crea cuentas. Las cuentas las crea un administrador de la plataforma, porque el registro público está desactivado por defecto.
+
+### Cambia un rol
+
+En la tabla, usa el menú de rol de la fila de la persona. El cambio se aplica de inmediato.
+
+### Quita a una persona
+
+Selecciona **Quitar** en la fila y confirma. La persona pierde el acceso al espacio de trabajo y a sus proyectos.
+
+</Steps>
+
+Los roles son **Propietario**, **Administrador**, **Administrador de proyecto**, **Ingeniero de ML**, **Científico de datos**, **Miembro**, **Lector** y **Cuenta de servicio**. Los propietarios, administradores y administradores de proyecto pueden cambiar los ajustes de todo el espacio de trabajo. Lo que puede hacer cada rol en los proyectos se describe en [Roles y permisos](/docs/concepts/roles-and-permissions/).
+
+Un espacio de trabajo siempre conserva al menos un administrador: no puedes degradar ni quitar al último, y la app te lo indica ("No se puede degradar al último administrador", "No se puede quitar al último administrador"). Un miembro desactivado por un administrador de la plataforma muestra el estado **desactivado**.
+
+Si tu plan tiene un límite de miembros, invitar a más de ese número muestra un aviso con un enlace a **Uso y plan**.
+
+## Uso y plan
+
+**Uso y plan** muestra el plan del espacio de trabajo, sus límites y tu uso actual.
+
+- **Plan actual.** En un servidor propio, el plan es **Autoalojado: sin límites** y todas las cuotas están desactivadas.
+- **Límites.** En los planes alojados, la página lista el **Tamaño máximo de conjunto de datos** y si el **Entrenamiento con GPU** está incluido. Los valores vienen de tu plan; no son cifras fijas para todas las instalaciones.
+- **Uso.** Los medidores muestran **Conjuntos de datos**, **Almacenamiento**, **Pruebas simultáneas** y **Miembros** frente a los límites. Un medidor cambia a **Cerca del límite** y **Límite alcanzado** a medida que te acercas al tope. El almacenamiento cuenta los conjuntos de datos subidos y los archivos de modelos entrenados. Las pruebas simultáneas son las que están en cola o en ejecución en este momento.
+- **Planes.** Los propietarios y administradores ven los planes disponibles con botones **Mejorar a**, y **Gestionar facturación** para cambiar o cancelar una suscripción. Para los demás, la página indica que solo los propietarios y administradores del espacio de trabajo pueden cambiar el plan.
+
+Cuando una acción superaría un límite, mlflow la rechaza con el mensaje "Límite alcanzado" y un enlace de vuelta a esta página. Consulta [Errores y límites de frecuencia](/docs/api/errors-and-rate-limits/) para ver cómo aparece en la API.
+
+## Biblioteca de modelos
+
+La **Biblioteca de modelos** lista los algoritmos disponibles para cada tarea: clasificación, regresión, agrupamiento, anomalías y series temporales. Elige una tarea para ver sus algoritmos, con el ID del modelo, el nombre, un interruptor **Activado** y los **Parámetros personalizados** si los hay. Selecciona **Sincronizar desde el motor** para añadir algoritmos que faltaban en el catálogo.
+
+<Warning title="Solo de visualización por ahora">
+Los interruptores **Activado** se guardan, pero el entrenamiento todavía no los usa. Un algoritmo que desactivas sigue entrenándose en una comparación. Para elegir qué algoritmos entrenar, usa [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+</Warning>
+
+## Plantillas
+
+**Plantillas** contiene las plantillas de experimentos guardadas: una tarea más un conjunto de opciones de configuración que puedes reutilizar como punto de partida. La lista muestra **Nombre**, **Tarea**, **Descripción** y las claves de configuración guardadas en cada plantilla.
+
+Para guardar una, rellena **Nueva plantilla**: un **Nombre**, la **Tarea**, una **Descripción** opcional y las opciones de configuración en JSON, y después selecciona **Guardar plantilla**. Los administradores pueden crear y eliminar plantillas; los demás miembros pueden leerlas.
+
+Las plantillas son la forma anterior de compartir un punto de partida. Para empezar desde un pipeline ya hecho, consulta [Casos de uso, plantillas y el asistente rápido](/docs/guides/pipelines/templates-and-wizard/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Integraciones y automatización" href="/docs/guides/settings/integrations-and-automation/">Conecta un proveedor de IA, webhooks y Git, y configura programaciones.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Qué puede hacer cada rol.</Card>
+<Card title="Resumen de seguridad" href="/docs/security/overview/">Autenticación, secretos y registro de auditoría.</Card>
+</CardGrid>

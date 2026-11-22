@@ -1,0 +1,161 @@
+---
+sourceHash: "80f55d4d8423"
+title: "Glosario"
+description: "Definiciones breves de los términos usados en mlflow y en esta documentación."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/what-is-machine-learning"
+---
+
+Definiciones breves de los términos usados en mlflow y en esta documentación. Los términos en **negrita** son nombres que ves en la app.
+
+## De la A a la Z
+
+### A
+
+**Modo de acceso.** El ajuste de un despliegue que decide quién puede llamarlo: miembros del espacio de trabajo, una clave de API o cualquier usuario con sesión iniciada (público). Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+**Valor real.** El resultado real de una predicción, que se conoce después. Por ejemplo, si un cliente realmente se fue. Puedes enviar valores reales de modelos que se ejecutan fuera de mlflow.
+
+**Algoritmo.** El método que usa un modelo para aprender de los datos, como un árbol de decisión o una regresión logística. Consulta [Algoritmos](/docs/modeling/algorithms/).
+
+**Regla de alerta.** Una regla que te avisa cuando una métrica del despliegue, como la latencia o la tasa de errores, supera un límite. Consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+**Detección de anomalías.** Encontrar filas que son inusuales comparadas con el resto de los datos, sin ejemplos etiquetados. Consulta [Detección de anomalías](/docs/tasks/anomaly-detection/).
+
+**Clave de API.** Un token personal que permite al código llamar a la API de mlflow con tus derechos, opcionalmente limitado por alcances. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+**Aprobación.** Una firma requerida antes de una acción sensible, como pasar un modelo a producción.
+
+**Registro de auditoría.** El registro de cada cambio hecho en un espacio de trabajo o en el servidor: quién, cuándo y qué.
+
+**Asesor de IA.** El asistente que revisa conjuntos de datos, sugiere pipelines y explica ejecuciones. Solo aconseja; tú apruebas. Consulta [El asesor de IA](/docs/guides/ai-advisor/).
+
+### B
+
+**Modelo de referencia.** Un modelo sencillo que se usa como punto de comparación. Un modelo real debe superarlo. Los modelos de referencia no se pueden exportar ni desplegar.
+
+**Predicción por lotes.** Puntuar un archivo completo en un solo trabajo. Consulta [Predicciones por lotes](/docs/guides/deployments/batch-predictions/).
+
+**Combinación (blending).** Combinar las predicciones de varios modelos, por ejemplo promediándolas, en una sola. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+### C
+
+**Candidato.** Consulta *Candidato de modelo*.
+
+**Clasificación.** Predecir una categoría, como "sí" o "no", para cada fila. Consulta [Clasificación](/docs/tasks/classification/).
+
+**Agrupamiento.** Agrupar filas similares sin ejemplos etiquetados. Consulta [Agrupamiento](/docs/tasks/clustering/).
+
+**Conexión.** Un enlace guardado a una base de datos u otra fuente de datos, con sus credenciales guardadas como secretos. Consulta [Conectar una base de datos](/docs/guides/data/connections/).
+
+**Validación cruzada.** Probar un modelo varias veces con partes distintas de los datos, para estimar cómo se comportará con datos nuevos. Consulta [Validación cruzada](/docs/modeling/cross-validation/).
+
+**V de Cramér.** Un número de 0 a 1 que mide qué tan fuerte ha cambiado la mezcla de categorías de una característica. Se usa en las comprobaciones de deriva.
+
+### D
+
+**Deriva de datos.** Un cambio en los datos que recibe un modelo respecto a los datos con los que se entrenó. Consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+
+**Conjunto de datos.** Una tabla de datos en un espacio de trabajo, con sus versiones. En la app, **Datos** lista tus conjuntos de datos.
+
+**Despliegue.** Un endpoint de predicción activo que sirve una versión de un modelo. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+### E
+
+**Endpoint.** La dirección que sirve las predicciones de un despliegue, construida a partir de su slug.
+
+**Slug del endpoint.** El nombre único de un despliegue en su dirección: de 3 a 64 letras minúsculas, dígitos y guiones.
+
+**Despliegue externo.** Un modelo que se ejecuta fuera de mlflow y envía sus predicciones a mlflow para monitoreo. Consulta [Monitorear modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+
+### F
+
+**Característica.** Una columna de entrada de los datos que un modelo usa para predecir.
+
+### G
+
+**Reentrenamiento con guardas.** Reentrenamiento que reemplaza el modelo desplegado solo si el modelo nuevo es mejor por un margen definido. Consulta [Reentrenamiento](/docs/monitoring/retraining/).
+
+### H
+
+**Hiperparámetro.** Un ajuste que controla cómo aprende un algoritmo, elegido antes del entrenamiento, como la profundidad de un árbol. Consulta [Hiperparámetros](/docs/modeling/hyperparameters/).
+
+### I
+
+**Clave de ingesta.** La clave de un despliegue externo. Solo puede enviar predicciones y valores reales para ese despliegue.
+
+### L
+
+**Ranking.** La lista ordenada de candidatos de modelo de una ejecución. Su leyenda indica la métrica usada para ordenar.
+
+**Linaje.** La cadena que muestra de qué datos, pipeline, ejecución y modelo proviene una versión.
+
+### M
+
+**Margen.** Cuánto mejor debe ser un modelo reentrenado que el desplegado para reemplazarlo.
+
+**Miembro.** Una persona que pertenece a un espacio de trabajo, con un rol.
+
+**Métrica.** Un número que mide la calidad de un modelo, como la precisión o el RMSE. Consulta [Métricas](/docs/modeling/metrics/).
+
+**Modelo.** Una referencia registrada y versionada a un modelo entrenado que los despliegues pueden usar. En la app, **Modelos** los lista. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/).
+
+**Candidato de modelo.** Un modelo entrenado dentro de una ejecución, por ejemplo un algoritmo con sus métricas. Comparas candidatos en el ranking.
+
+**Biblioteca de modelos.** El catálogo de algoritmos del espacio de trabajo para cada tarea.
+
+### P
+
+**Pipeline.** La receta de un modelo: los pasos de preprocesamiento, los algoritmos y los ajustes de validación. Lo construyes en Pipeline Studio. Consulta [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+**Pipeline Studio.** El lienzo visual donde construyes, validas y entrenas pipelines.
+
+**Alcance predict.** Un alcance de clave de API que solo permite llamar a despliegues.
+
+**Preprocesamiento.** Preparar los datos para un modelo: rellenar valores faltantes, codificar categorías, escalar números. Consulta [Preprocesamiento](/docs/modeling/preprocessing/).
+
+**PSI (Índice de Estabilidad de la Población).** Un número que mide cuánto ha cambiado la distribución de una característica. Por debajo de 0.1 es estable, de 0.1 a 0.2 un desplazamiento moderado y por encima de 0.2 un desplazamiento significativo.
+
+### R
+
+**Referencia.** El conjunto de datos con el que se comparan las comprobaciones de deriva: las primeras predicciones registradas después de que un modelo entró en producción, o sus datos de entrenamiento.
+
+**Registro.** El lugar donde los modelos se registran y se versionan, con estados y aprobaciones.
+
+**Regresión.** Predecir un número, como un precio, para cada fila. Consulta [Regresión](/docs/tasks/regression/).
+
+**Rol.** Lo que una persona puede hacer en un espacio de trabajo o en un proyecto: por ejemplo propietario, administrador, ingeniero de ML o lector. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+
+**Reversión.** Volver a apuntar un despliegue a una versión anterior de su modelo.
+
+**Ejecución.** Un trabajo de entrenamiento que entrena muchos candidatos de modelo con un conjunto de datos y un pipeline. Consulta [Leer una ejecución](/docs/guides/runs/read-a-run/).
+
+### S
+
+**Programación.** Un trabajo que se ejecuta en un intervalo fijo, como una comprobación de deriva o un reentrenamiento. Consulta [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/).
+
+**Alcance.** Lo que una clave de API puede hacer: `read`, `write`, `predict` o `admin`.
+
+**Secreto.** Una credencial guardada cifrada, como una contraseña de base de datos o un token.
+
+**Apilamiento.** Entrenar un modelo que aprende a combinar las predicciones de otros modelos.
+
+### T
+
+**Objetivo.** La columna que un modelo aprende a predecir.
+
+**Series temporales.** Datos ordenados en el tiempo, donde predices valores futuros. Consulta [Series temporales](/docs/tasks/time-series/).
+
+**Ajuste de hiperparámetros.** Buscar mejores hiperparámetros para un algoritmo. Consulta [Mejorar un modelo](/docs/guides/runs/improve-a-model/).
+
+### V
+
+**Versión.** Un estado guardado de un conjunto de datos, un pipeline o un modelo. Una versión nueva nunca cambia las anteriores.
+
+### W
+
+**Webhook.** Un mensaje que mlflow envía a tu URL cuando ocurre un evento, como una ejecución fallida o una alerta de deriva.
+
+**Espacio de trabajo.** El espacio que contiene tus proyectos, datos, modelos, despliegues, miembros y ajustes. Consulta [Espacios de trabajo y proyectos](/docs/concepts/workspaces-and-projects/).

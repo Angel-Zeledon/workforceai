@@ -1,0 +1,119 @@
+---
+sourceHash: "e27d1aab298e"
+title: "Deriva y alertas"
+description: "Cómo mide mlflow la deriva de datos (PSI, V de Cramér), los umbrales, las alertas y las notificaciones."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/drift"
+  - "mlops/monitoring"
+---
+
+Un modelo se entrena con datos del pasado. Con el tiempo, los datos que recibe en producción pueden cambiar: los clientes se comportan de otra manera, un sensor se reemplaza, un formulario gana una opción nueva. Esto se llama deriva de datos, y a menudo reduce la precisión antes de que alguien lo note. mlflow compara los datos que recibe tu despliegue con una referencia y te avisa cuando una característica se ha alejado demasiado.
+
+El monitoreo de deriva funciona para los modelos servidos por mlflow y, con las mismas comprobaciones y alertas, para [modelos desplegados en otro lugar](/docs/monitoring/external-models/).
+
+## La pestaña Monitorear
+
+Abre un despliegue y selecciona la pestaña **Monitorear**. Tiene tres partes:
+
+- **Umbrales de deriva** y **Alertas de deriva**: con qué frecuencia se ejecutan las comprobaciones, qué tan sensibles son y las alertas que abren.
+- **Informes de deriva**: el historial de comprobaciones, con un desglose por característica.
+- **Reentrenamiento programado**: consulta [Reentrenamiento](/docs/monitoring/retraining/).
+
+Para ver un resumen de todos los despliegues, selecciona **Despliegues** en la barra lateral y abre la pestaña **Salud**. Muestra **Monitorización** (reglas de alerta y métricas) y **Monitoreo de deriva** (cada informe, filtrable por gravedad).
+
+<Screenshot src="/docs/img/drift-and-alerts-monitor.png" alt="La pestaña Monitorear de un despliegue con los umbrales de deriva y la lista de alertas de deriva" />
+
+## Cómo se mide la deriva
+
+Cada comprobación compara dos conjuntos de predicciones registrados para el despliegue:
+
+- La **referencia** son las primeras predicciones registradas después de que el modelo actual entró en producción. Es fija, así que un desplazamiento lento y constante sigue apareciendo en lugar de convertirse en la nueva normalidad. Mientras haya muy pocas predicciones registradas para esto, mlflow usa los datos de entrenamiento del modelo como referencia, si es posible cargarlos.
+- La **ventana actual** son las predicciones registradas más recientes después de la referencia.
+
+Luego se puntúa cada característica de entrada:
+
+- **Las características numéricas** usan el Índice de Estabilidad de la Población (PSI, por sus siglas en inglés). Los valores de referencia se dividen en diez intervalos de igual tamaño, y el PSI mide cuánto ha cambiado la proporción de valores en cada intervalo. Las características con solo unos pocos valores distintos, como las banderas, usan la frecuencia de cada valor.
+- **Las características categóricas** obtienen dos números: un PSI sobre la frecuencia de cada categoría, y la V de Cramér, que mide qué tan fuerte ha cambiado la mezcla de categorías (de 0 a 1).
+
+Una lectura habitual del PSI: por debajo de 0.1 es estable, de 0.1 a 0.2 es un desplazamiento moderado, por encima de 0.2 es un desplazamiento significativo.
+
+La **puntuación de deriva** de una comprobación es el promedio de las puntuaciones de las características, mostrado de 0 a 1 y etiquetado como **ninguna**, **leve**, **moderada** o **severa**.
+
+<Note title="Características que no se pueden monitorear">
+Una categoría necesita al menos el 5% de los valores de referencia para tener su propio intervalo. Una característica en la que ninguna categoría llega al 5%, como un ID o un campo de texto libre, se marca como **no monitoreada**. El PSI no puede medirla, así que se deja fuera de los conteos, del promedio y de la gravedad.
+</Note>
+
+Solo se comparan las predicciones registradas. Cada llamada al endpoint se registra, incluida la tarjeta de prueba de la pestaña **Probar**; los archivos por lotes no. Una característica necesita un número mínimo de valores en ambos lados antes de ser puntuada. Con menos, se informa que tiene muy pocos valores, y una comprobación que no puntúa ninguna característica no registra nada, así que nunca ves "sin deriva" para algo que no se midió.
+
+## Umbrales y ventanas
+
+En **Umbrales de deriva** controlas cómo se ejecutan las comprobaciones. Los administradores pueden cambiarlos; los demás miembros pueden leerlos.
+
+| Ajuste | Qué hace | Predeterminado |
+|---|---|---|
+| **Comprobaciones programadas** y **Frecuencia** | Activa o desactiva las comprobaciones y define cada cuánto se ejecutan: cada hora, cada 6 horas, diaria o semanalmente. | Cada hora |
+| **Umbral de PSI (todas las características)** | Una característica cuyo PSI esté por encima de este valor abre una alerta. | 0.2 |
+| **Umbrales por característica** | Un umbral distinto para una característica, por ejemplo uno más estricto para una entrada clave. | Ninguno |
+| **Mín. de valores por característica** | Valores que necesita cada lado antes de puntuar una característica. | 500 |
+| **Tamaño de la referencia (predicciones)** | Cuántas predicciones forman la referencia fija. | 500 |
+| **Ventana actual (predicciones)** | Cuántas predicciones recientes forman la ventana que se compara. | 500 |
+| **Comprobaciones limpias para resolver** | Comprobaciones limpias consecutivas necesarias para resolver una alerta. | 2 |
+
+El mínimo no puede ser mayor que el tamaño de la referencia o de la ventana, porque ninguna característica se puntuaría nunca. En ese caso, la página muestra un error. Mantén el mínimo en varios cientos de valores: con menos, el ruido aleatorio por sí solo puede hacer subir el PSI por encima de 0.2 en modelos con muchas características y provocar alertas falsas. Selecciona **Guardar umbrales** para aplicar tus cambios.
+
+La puntuación solo empieza después de que se hayan registrado suficientes predicciones desde que el modelo entró en producción. El panel muestra cuántas se han registrado hasta ahora y cuándo se ejecutó por última vez la comprobación programada, si falló o si no registró nada. Selecciona **Comprobar ahora** para ejecutar una comprobación de inmediato en lugar de esperar.
+
+Revertir un despliegue a otra versión reinicia la referencia, porque ahora está sirviendo otro modelo. Consulta [Desplegar y probar un modelo](/docs/guides/deployments/deploy-and-test/).
+
+## Alertas
+
+Cuando una característica supera su umbral durante una comprobación, mlflow abre una alerta de deriva. La lista **Alertas de deriva** muestra, para cada alerta:
+
+- su estado: **Abierta**, **Reconocida** o **Resuelta**,
+- las características por encima de su umbral y el **PSI máximo**,
+- cuántas veces se ha visto (**Visto una vez**, **Visto 3 veces**) y cuándo se vio por primera y última vez.
+
+Se abre una alerta por incidente. Si la deriva continúa, se actualiza la misma alerta en lugar de crear una nueva cada hora. Selecciona **Reconocer** para indicar a tu equipo que alguien la está revisando. Una alerta se resuelve sola tras el número de comprobaciones limpias consecutivas configurado, en las que cada característica está bastante por debajo de su umbral (por debajo del 80% de él).
+
+Filtra la lista por estado con **Todos los estados**, **Abierta**, **Reconocida** o **Resuelta**.
+
+### La lista de informes de deriva
+
+Cada comprobación que puntuó al menos una característica crea un informe. La lista **Informes de deriva** de la pestaña **Salud** muestra su **Gravedad**, **Despliegue**, **Fecha**, el número de **Características con deriva** y el **PSI promedio**. En esa lista, una característica cuenta como con deriva por encima de un PSI de 0.1. Un informe es **Media** cuando al menos una característica está por encima de 0.25, y **Alta** cuando son tres o más. Estas etiquetas de informe son un resumen; las alertas usan tu umbral, 0.2 por defecto.
+
+Abre un informe para ver la **Instantánea de deriva de características**: cada característica con su tipo y su puntuación. El asistente puede explicar un informe en palabras sencillas si has configurado un [proveedor de IA](/docs/guides/settings/integrations-and-automation/); solo aconseja.
+
+## Notificaciones
+
+Cuando se abre una alerta, mlflow avisa de dos maneras:
+
+- **Webhooks.** Cada webhook suscrito al evento `drift.alert` lo recibe. Consulta [Integraciones y automatización](/docs/guides/settings/integrations-and-automation/).
+- **Correo electrónico.** La persona que creó el despliegue recibe un correo si activó **Alerta de deriva** en sus notificaciones de cuenta y el servidor puede enviar correos. El correo para esto está desactivado hasta que cada persona lo activa. Consulta [Tu cuenta](/docs/guides/account/).
+
+La alerta registra lo que se envió, por ejemplo "Webhooks notificados" o "Correo no configurado".
+
+### Reglas de alerta para métricas
+
+La deriva es una señal más. También puedes recibir aviso cuando un despliegue se vuelve lento o empieza a fallar. En **Despliegues** > **Salud**, en **Monitorización**, selecciona **Nueva regla**:
+
+1. Pon un nombre a la regla, por ejemplo "latencia p95 por encima de 500 ms".
+2. Elige la **Métrica**: **Latencia p95**, **Latencia p50**, **Solicitudes / min**, **Tasa de errores** o **Puntuación de deriva**.
+3. Elige **Cuando sea** (mayor, mayor o igual, menor, menor o igual, igual a) y un **Umbral**.
+4. Define la **Ventana (segundos)**.
+5. Opcionalmente elige un **Despliegue**; por defecto la regla se aplica a **Todos los despliegues**.
+6. Elige un **Destino**: **Slack** (una dirección de webhook de un canal de Slack), **Correo** (una lista de destinatarios) o **Webhook**, y añade su **Configuración del destino** en JSON.
+
+Las reglas las evalúa la programación **Comprobación de reglas de alerta**; crea una en **Ajustes** > **Automatización** si todavía no tienes ninguna. La lista muestra cada regla como una frase, si está **Disparada** o **Desactivada**, y cuándo se **disparó por última vez**. Puedes activar o desactivar una regla y eliminarla.
+
+## Métricas del endpoint en vivo
+
+La pestaña **Resumen** de un despliegue muestra **Predicciones**, **Errores**, **Latencia p50** y **Latencia p95**, además de **Predicciones recientes**. La latencia se mide sobre las últimas 100 predicciones. En la pestaña **Salud**, **Métricas del despliegue** dibuja las métricas de un despliegue durante la última hora; elige uno en **Despliegue**.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Reentrenamiento" href="/docs/monitoring/retraining/">Reconstruye el modelo con datos nuevos y promuévelo solo si es mejor.</Card>
+<Card title="Monitorear modelos desplegados en otro lugar" href="/docs/monitoring/external-models/">Envía predicciones desde tu propia pila de servicio.</Card>
+</CardGrid>

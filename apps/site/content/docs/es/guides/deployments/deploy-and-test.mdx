@@ -1,0 +1,204 @@
+---
+sourceHash: "68f9536adb0e"
+title: "Desplegar y probar un modelo"
+description: "Crea un endpoint, elige su modo de acceso, envía una predicción de prueba y llámalo desde tu código."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+---
+
+Un despliegue es un endpoint de predicción activo. Sirve una versión del modelo en una dirección estable, cuenta cada predicción y te permite probar, monitorear y revertir desde una sola página. Esta página muestra cómo crear un endpoint, probarlo en la app y llamarlo desde tu propio código.
+
+Para desplegar necesitas el rol de editor o superior en el espacio de trabajo. Los miembros con un rol de solo lectura pueden ver los despliegues, pero no pueden crearlos, eliminarlos ni revertirlos.
+
+## Desplegar el mejor modelo de una ejecución
+
+<Steps>
+
+### Abre la ejecución
+
+Abre tu proyecto, selecciona **Ejecuciones** y abre una ejecución que haya terminado. El entrenamiento debe haber salido bien y haber producido al menos un modelo. Los modelos de referencia solo sirven como punto de comparación y no se pueden desplegar.
+
+### Selecciona Desplegar el mejor modelo
+
+En el encabezado de la ejecución, selecciona **Desplegar el mejor modelo**. Se abre un diálogo con tres pestañas: **Descargar**, **Desplegar en cualquier lugar** y **Monitorearlo**. Abre **Desplegar en cualquier lugar** y selecciona **Desplegar en mlflow**. Las demás tarjetas de esta pestaña crean paquetes para tu propia infraestructura; consulta [Desplegar en cualquier lugar](/docs/deploy/overview/).
+
+También puedes desplegar otro candidato. Abre un candidato del ranking y usa su pestaña **Desplegar y exportar**, que tiene las mismas tres pestañas.
+
+### Confirma la promoción
+
+Si el modelo todavía no es una versión de pipeline, aparece un diálogo titulado **Promover y desplegar**. Explica que desplegar primero crea una versión de pipeline (y una versión en el registro) a partir del modelo, y después pide los datos del endpoint. Selecciona **Promover y continuar**.
+
+### Asigna un nombre al endpoint
+
+En el diálogo titulado **Desplegar** seguido del nombre del modelo, escribe un **Slug del endpoint** y selecciona **Desplegar**. El slug se rellena a partir del nombre del modelo; cámbialo si quieres. El modo de acceso está oculto bajo **Control de acceso** y por defecto son los miembros del espacio de trabajo. Consulta [Slug del endpoint y modo de acceso](#slug-del-endpoint-y-modo-de-acceso).
+
+Cuando se crea el despliegue, mlflow abre su página.
+
+</Steps>
+
+<Screenshot src="/docs/img/deploy-and-test-dialog.png" alt="El diálogo Desplegar con el campo del slug del endpoint y la sección Control de acceso" />
+
+## Desplegar una versión registrada
+
+Si gestionas modelos en el registro, despliega una versión concreta.
+
+1. Selecciona **Modelos** y abre un modelo registrado.
+2. En la lista de versiones, selecciona **Desplegar** en la versión que quieras. El diálogo se titula **Desplegar v** seguido del número de versión.
+3. Escribe un **Slug del endpoint**, elige un **Modo de autenticación** y selecciona **Desplegar**.
+
+Un despliegue creado desde el registro recuerda qué versión sirve. Consulta [Registrar y gestionar modelos](/docs/guides/models/registry/) para ver versiones, estados y aprobaciones.
+
+<Note title="Modos de acceso en el diálogo del registro">
+En este diálogo, las opciones **api-key** y **public** llevan el sufijo "(V2)". El servidor acepta los tres modos y se comportan como se describe más abajo. Si quieres etiquetas más claras, despliega desde una ejecución: su diálogo nombra las opciones **Espacio de trabajo (token de miembro)**, **Clave de API** y **Público (cualquier usuario con sesión)**.
+</Note>
+
+## Slug del endpoint y modo de acceso
+
+**Slug del endpoint.** El slug es el nombre del endpoint en su dirección. Reglas:
+
+- De 3 a 64 caracteres: letras minúsculas, dígitos y guiones.
+- Debe empezar y terminar con una letra o un dígito.
+- Debe ser único en todo el servidor, no solo en tu espacio de trabajo. Si ya está ocupado, el diálogo muestra un error y debes elegir otro.
+- No puedes renombrar un endpoint. Para usar otro slug, despliega de nuevo.
+
+La dirección del endpoint es `POST /api/v1/deployments/<slug>/predict`.
+
+**Modo de acceso.** El modo de acceso decide quién puede llamar al endpoint:
+
+| Modo | Quién puede llamarlo |
+|---|---|
+| **Miembros del espacio de trabajo** (predeterminado) | Miembros con sesión iniciada del espacio de trabajo, con una sesión o una clave de API. Los demás reciben "no encontrado". |
+| **Clave de API** | Miembros del espacio de trabajo que usan una clave de API. Se rechaza una clave vinculada a otro espacio de trabajo. |
+| **Público** | Cualquier usuario de mlflow con sesión iniciada, incluidas personas fuera de tu espacio de trabajo. Solo un administrador del espacio de trabajo puede elegir este modo. |
+
+<Warning title="Público sigue requiriendo una cuenta de mlflow">
+Público significa cualquier usuario con sesión iniciada, no cualquier persona en internet. Las llamadas de personas fuera del espacio de trabajo tienen un límite de frecuencia por dirección de cliente, y no aparecen en tu registro de predicciones ni en tu monitoreo, así que nadie externo puede leer tu tráfico ni cambiar tu línea base de deriva. Para un servicio que llame a tu modelo, crea una clave de API con el alcance **predict**; consulta [Claves de API y alcances](/docs/api/api-keys/).
+</Warning>
+
+## Probar una predicción
+
+Abre el despliegue y selecciona la pestaña **Probar**. La tarjeta **Probar una predicción** ya viene rellenada.
+
+<Steps>
+
+### Revisa las filas
+
+El cuadro **Filas (arreglo JSON)** contiene un ejemplo de fila tomado de los datos con los que se entrenó el modelo. La ayuda debajo indica cuántas características espera el modelo y qué columna objetivo se excluye. Cada fila es un objeto cuyas claves son los nombres de columna usados en el entrenamiento. Puedes editar los valores o añadir más filas.
+
+### Envía la solicitud
+
+Selecciona **Enviar solicitud**. Mientras se ejecuta, el botón dice **Prediciendo…**.
+
+### Lee la respuesta
+
+El área **Respuesta** muestra la latencia en milisegundos y el ID de la solicitud, y después una tabla con una **Predicción** por fila. En los modelos de clasificación también muestra la probabilidad de cada clase, titulada **P(clase)**.
+
+</Steps>
+
+Si el JSON no es un arreglo de objetos, el cuadro muestra el error de análisis y el botón se queda deshabilitado. Si falta una columna o tiene un valor del tipo incorrecto, la respuesta muestra el error del modelo en lugar de predicciones.
+
+La misma pestaña incluye **Predicción por lotes**, que puntúa un archivo completo. Consulta [Predicciones por lotes](/docs/guides/deployments/batch-predictions/).
+
+## Llamar al endpoint
+
+Envía un cuerpo JSON con una lista `rows`. Cada solicitud necesita credenciales: un token de sesión o, desde código, una clave de API en el encabezado `X-API-Key`.
+
+<Endpoint method="POST" path="/api/v1/deployments/{slug}/predict" />
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+curl -s https://app.mlflow.es/api/v1/deployments/churn-prod/predict \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"rows": [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}]}'
+```
+
+</Tab>
+<Tab label="SDK de Python">
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+result = client.deployments.predict(
+    "churn-prod",
+    [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}],
+)
+print(result.values)
+```
+
+</Tab>
+</Tabs>
+
+Una respuesta correcta se ve así. Los valores son un ejemplo.
+
+```json
+{
+  "deployment_id": "0b6f...",
+  "endpoint_slug": "churn-prod",
+  "predictions": [
+    {"index": 0, "prediction": "yes", "probabilities": {"no": 0.31, "yes": 0.69}}
+  ],
+  "latency_ms": 12.4,
+  "request_id": "7c1d..."
+}
+```
+
+`probabilities` aparece solo en los modelos que pueden puntuar clases.
+
+Errores comunes:
+
+| Estado | Significado |
+|---|---|
+| `400` | El cuerpo no tiene una lista `rows` no vacía, o el modelo no pudo predecir con las filas (el mensaje indica por qué). |
+| `403` | La clave no tiene el alcance `predict` o está vinculada a otro espacio de trabajo. |
+| `404` | El slug no existe o no puedes verlo. |
+| `409` | El despliegue no está activo, así que no puede servir predicciones. |
+| `429` | Demasiadas llamadas desde fuera del espacio de trabajo a un endpoint público. Espera el tiempo indicado en `Retry-After`. |
+
+### Una dirección estable para la versión en producción
+
+Si el modelo está en el registro, puedes llamar a la versión que está en producción sin conocer el slug:
+
+```text
+POST /api/v1/inference/<workspace_id>/<model_name>/predict
+```
+
+El cuerpo es el mismo. Cuando promueves una versión nueva a producción y la despliegas, los clientes siguen usando la misma dirección. La llamada responde "no encontrado" hasta que un despliegue activo sirva la versión en producción.
+
+## Versiones y reversión
+
+Abre la pestaña **Versiones** para ver cada versión del modelo detrás del despliegue: su número, modelo, fecha de creación y la huella SHA-256 de su archivo. La versión que se está sirviendo aparece marcada como **activa**.
+
+Para pasar a otra versión, selecciona **Volver a la v** y el número, y confirma. El endpoint conserva su slug y su modo de acceso, y empieza a servir la versión elegida en la siguiente solicitud. Esto reinicia la línea base de deriva, porque ahora está sirviendo otro modelo.
+
+Las versiones nuevas aparecen aquí cuando promueves una ejecución con el mismo nombre de modelo que el actual. Si solo existe una versión, la pestaña lo indica y no ofrece reversión.
+
+## La lista de Despliegues
+
+Selecciona **Despliegues** en la barra lateral para ver todos los endpoints del espacio de trabajo. La pestaña **Endpoints** muestra, para cada despliegue:
+
+| Columna | Significado |
+|---|---|
+| **Endpoint** | El slug. |
+| **Estado** | **Activo**, **En pausa** o **Archivado**. Solo los despliegues activos sirven predicciones. |
+| **Acceso** | El modo de acceso. |
+| **Predicciones** y **Errores** | Totales desde que se creó el despliegue. |
+| **p50** y **p95** | Latencia típica y lenta, medida en las últimas 100 predicciones. |
+| **Última predicción** | Cuándo se llamó al endpoint por última vez. |
+
+La pestaña **Salud** muestra las reglas de alerta, las métricas y la deriva; consulta [Deriva y alertas](/docs/monitoring/drift-and-alerts/). Selecciona **Desplegar un modelo** para abrir el registro y elegir una versión.
+
+En un despliegue, la pestaña **Resumen** muestra los mismos contadores y las solicitudes más recientes en **Predicciones recientes** (todas, correctas o con errores), además de los ID del despliegue, del espacio de trabajo y del pipeline. El menú de opciones tiene **Eliminar**, que borra el endpoint pero no el modelo que hay detrás. La pestaña **Monitorear** se explica en [Deriva y alertas](/docs/monitoring/drift-and-alerts/) y [Reentrenamiento](/docs/monitoring/retraining/).
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Predicciones por lotes" href="/docs/guides/deployments/batch-predictions/">Puntúa un archivo completo con un despliegue.</Card>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Vigila los datos que recibe tu endpoint.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave solo para predicciones para tu servicio.</Card>
+</CardGrid>
