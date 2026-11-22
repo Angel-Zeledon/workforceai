@@ -164,7 +164,7 @@ def kit_dir(env, tmp_path_factory) -> Path:
 def _load_app(kit_dir: Path, monkeypatch, env_vars: dict[str, str] | None = None):
     for k, v in (env_vars or {}).items():
         monkeypatch.setenv(k, v)
-    monkeypatch.setenv("PYCARET_KIT_DIR", str(kit_dir))
+    monkeypatch.setenv("MLFLOW_KIT_DIR", str(kit_dir))
     name = f"kit_app_{uuid.uuid4().hex}"
     spec = importlib.util.spec_from_file_location(name, kit_dir / "app.py")
     mod = importlib.util.module_from_spec(spec)
@@ -454,9 +454,9 @@ def test_monitor_hook_posts_batches(env, kit_dir, monkeypatch) -> None:
             kit_dir,
             monkeypatch,
             {
-                "PYCARET_MONITOR_URL": f"http://127.0.0.1:{srv.server_port}/ingest",
-                "PYCARET_MONITOR_KEY": "secret-key",
-                "PYCARET_MONITOR_INTERVAL": "0.1",
+                "MLFLOW_MONITOR_URL": f"http://127.0.0.1:{srv.server_port}/ingest",
+                "MLFLOW_MONITOR_KEY": "secret-key",
+                "MLFLOW_MONITOR_INTERVAL": "0.1",
             },
         )
         records = _iris_feature_frame().head(3).to_dict(orient="records")
