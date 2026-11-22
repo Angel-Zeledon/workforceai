@@ -1,0 +1,118 @@
+---
+sourceHash: "9a7e82659d3a"
+title: "Árboles de decisión"
+description: "Divide los datos con preguntas de sí o no hasta que las hojas sean puras, y aprende a detenerte antes de que el árbol memorice el ruido."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar cómo un árbol de decisión elige sus preguntas y cómo hace una predicción"
+  - "Nombrar los hiperparámetros que limitan el tamaño del árbol y su efecto"
+  - "Decir cuándo un árbol único es una buena o una mala opción"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Haz crecer un árbol y luego limita su profundidad"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "Selecciona el bloque Selección de modelos, busca Decision Tree Classifier y agrégalo en modo Automático."
+    - "Agrégalo una segunda vez, cambia esa tarjeta a Manual y baja max_depth a 3."
+    - "Haz clic en Entrenar y compara los puntajes con validación cruzada de las dos tarjetas. El árbol poco profundo suele ser mejor con datos nuevos."
+quiz:
+  - q: "¿Cómo elige un árbol de decisión la pregunta que hace en un nodo?"
+    options:
+      - "Elige una columna y un valor al azar"
+      - "Prueba divisiones y se queda con la que deja los grupos más puros"
+      - "Siempre divide según la primera columna"
+      - "Hace la pregunta que escribió un experto humano"
+    answer: 1
+    explain: "En cada nodo el árbol evalúa divisiones candidatas y se queda con la que más reduce la impureza, medida con la impureza de Gini o con la entropía."
+  - q: "Un árbol obtiene 100% en sus filas de entrenamiento y 70% con validación cruzada. ¿Qué cambio es más probable que ayude?"
+    options:
+      - "Quitar max_depth para que pueda crecer más"
+      - "Bajar max_depth o subir min_samples_leaf"
+      - "Entrenar con menos filas"
+      - "Cambiar el criterio de gini a entropía y esperar un gran cambio"
+    answer: 1
+    explain: "La brecha muestra sobreajuste. Limitar la profundidad o exigir más filas por hoja hace el árbol más simple y menos sensible al ruido. La elección del criterio suele cambiar poco."
+  - q: "¿Qué afirmación sobre los árboles de decisión es verdadera?"
+    options:
+      - "Necesitan que todas las variables estén escaladas"
+      - "No pueden capturar interacciones entre variables"
+      - "No necesitan escalado de variables y pueden capturar interacciones"
+      - "Siempre generalizan mejor que los modelos lineales"
+    answer: 2
+    explain: "Una división compara una columna con un umbral, así que la escala de la columna no importa. Las preguntas hechas una tras otra pueden combinar columnas, y eso captura las interacciones."
+---
+
+## Intuición
+
+Piensa en el juego de las veinte preguntas. Para adivinar un animal preguntas "¿vuela?" y, según la respuesta, haces otra pregunta distinta. Un árbol de decisión hace lo mismo con tus filas. Hace una pregunta de sí o no sobre una columna, envía la fila por la rama "sí" o "no", y ahí vuelve a preguntar. Cuando las preguntas terminan, la fila cae en una **hoja**, y la hoja contiene la predicción: la clase mayoritaria en clasificación, o el promedio del objetivo en regresión.
+
+El árbol se **aprende**, no se escribe. En cada paso busca la pregunta que mejor separa las filas, de modo que cada grupo resultante quede lo más cerca posible de una sola clase.
+
+Los árboles se leen como un diagrama de flujo, así que son fáciles de explicar. Necesitan poca preparación: no requieren escalado y manejan distintos tipos de columnas. El precio es la estabilidad. Un árbol que puede crecer sin límite sigue haciendo preguntas hasta que cada hoja tiene unas pocas filas, y eso es memorización. Consulta [Sobreajuste y el equilibrio entre sesgo y varianza](/supervised/overfitting-bias-variance/).
+
+## Visualízalo
+
+<Figure caption="Una pregunta (antigüedad menor de 7.5 meses) divide el eje de antigüedad en dos. El grupo izquierdo es puro; el derecho todavía mezcla clases y podría dividirse de nuevo.">
+<DecisionTreeSplits />
+</Figure>
+
+Cada pregunta es un corte vertical u horizontal en el espacio de variables, así que un árbol divide el espacio en rectángulos. Con una sola entrada, los cortes son puntos sobre una recta, como en la figura. Con dos entradas, las hojas son cajas. Por eso los árboles ajustan bien los patrones escalonados y mal los patrones diagonales suaves (necesitan muchos escalones pequeños).
+
+## La matemática
+
+Para medir qué tan buena es un nodo, los árboles usan una medida de **impureza**. Para un nodo donde una fracción <M tex="p_k" /> de las filas pertenece a la clase <M tex="k" />, la **impureza de Gini** es
+
+<MathBlock tex="G = 1 - \sum_k p_k^{2}" />
+
+Vale 0 cuando el nodo es puro y es máxima cuando las clases están mezcladas por igual (0.5 para dos clases). La otra medida común es la **entropía**, <M tex="-\sum_k p_k \ln p_k" />. Ambas suelen producir árboles muy parecidos.
+
+Una división envía <M tex="n_L" /> filas a la izquierda y <M tex="n_R" /> a la derecha, de un total de <M tex="n" />. Su calidad es la impureza ponderada de los hijos:
+
+<MathBlock tex="G_{\text{split}} = \frac{n_L}{n} G_L + \frac{n_R}{n} G_R" />
+
+El árbol elige, entre todas las columnas y todos los umbrales, la división con menor <M tex="G_{\text{split}}" />, y luego repite el proceso dentro de cada hijo. En regresión, la impureza es la varianza del objetivo en el nodo, y una hoja predice la media. El crecimiento se detiene al alcanzar un límite: profundidad máxima, mínimo de filas para dividir o para estar en una hoja, o cuando ya no hay mejora.
+
+## Ejemplo resuelto
+
+Ocho clientes, con su antigüedad en meses y si abandonaron (1) o se quedaron (0):
+
+| Antigüedad | 2 | 4 | 6 | 9 | 12 | 18 | 24 | 30 |
+|---|---|---|---|---|---|---|---|---|
+| Abandonó | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+
+Abandonaron cuatro de ocho, así que la impureza de la raíz es 1 - (0.5² + 0.5²) = 0.5. Las divisiones candidatas están entre antigüedades vecinas:
+
+| División | Filas a la izquierda (abandonos) | Filas a la derecha (abandonos) | Impureza ponderada |
+|---|---|---|---|
+| menor de 3 | 1 (1) | 7 (3) | 0.43 |
+| menor de 5 | 2 (2) | 6 (2) | 0.33 |
+| menor de 7.5 | 3 (3) | 5 (1) | 0.20 |
+| menor de 10.5 | 4 (3) | 4 (1) | 0.38 |
+| menor de 21 | 6 (4) | 2 (0) | 0.33 |
+
+Para "menor de 7.5", el grupo izquierdo es puro (impureza 0) y el derecho tiene un abandono en cinco filas, con impureza 1 - (0.2² + 0.8²) = 0.32. La impureza ponderada es (3/8) x 0 + (5/8) x 0.32 = 0.20. Es la más baja, así que es la primera pregunta. La impureza bajó de 0.5 a 0.20.
+
+La pregunta que queda es si conviene dividir de nuevo el grupo derecho para perseguir al único abandono a los 18 meses. Con ocho filas eso sería memorizar a un solo cliente, justo lo que evitan los límites de profundidad y de tamaño de hoja.
+
+Una comparación calculada en un conjunto de datos de muestra con 768 filas, evaluada con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42): un árbol sin límites alcanza una exactitud de 0.70, mientras que un árbol limitado a profundidad 3 alcanza 0.75. El árbol más simple gana en las particiones no vistas.
+
+## Cómo lo hace mlflow
+
+Los algoritmos son **Decision Tree Classifier** y **Decision Tree Regressor** (`dt`). Los parámetros que puedes ajustar incluyen `max_depth` (se busca de 1 a 15), `min_samples_leaf`, `min_samples_split`, `max_features`, `criterion` (gini o entropy para clasificación) y `min_impurity_decrease`. En modo Automático el árbol usa los valores por defecto de la biblioteca, lo que significa sin límite de profundidad. Cambia la tarjeta a Manual para fijar un límite; la descripción emergente junto a cada parámetro explica qué hace subirlo o bajarlo.
+
+## Errores comunes
+
+- **Usar un solo árbol sin límites y confiar en su puntaje de entrenamiento.** Siempre alcanza una exactitud de entrenamiento casi perfecta. Evalúalo con validación cruzada y limita la profundidad.
+- **Esperar una predicción suave.** Un árbol predice funciones escalonadas. Para una relación suave, un modelo lineal o un conjunto de árboles encaja mejor.
+- **Suponer que el árbol es estable.** Un pequeño cambio en las filas de entrenamiento puede cambiar la pregunta principal y todo lo que sigue. No sobreinterpretes un solo árbol. Los bosques aleatorios resuelven esto.
+- **Codificar categorías como números arbitrarios y olvidar que el orden no tiene sentido.** Una división como "código de ciudad menor de 5" no significa nada para códigos nominales. Usa codificación one-hot cuando las categorías no tienen orden.
+- **Leer la importancia de variables de un solo árbol profundo.** Refleja el ruido de ese árbol. Usa importancia con validación cruzada o por permutación.

@@ -1,0 +1,126 @@
+---
+sourceHash: "b32677729cc7"
+title: "k vecinos más cercanos"
+description: "Predice una fila nueva a partir de las filas más parecidas a ella, y aprende por qué el escalado y la elección de k deciden todo."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 13
+objectives:
+  - "Explicar cómo los k vecinos más cercanos predicen mirando las filas de entrenamiento más cercanas"
+  - "Describir cómo k y la ponderación por distancia mueven el modelo entre el subajuste y el sobreajuste"
+  - "Explicar por qué el algoritmo necesita entradas escaladas y dónde tiene dificultades"
+prerequisites:
+  - "features/scaling"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Cambia k y observa cómo se mueve el puntaje"
+  steps:
+    - "Abre Pipelines, elige un pipeline de clasificación y agrega un paso de escalado estándar."
+    - "Selecciona el bloque Selección de modelos y agrega K Neighbors Classifier en modo Automático."
+    - "Agrégalo otra vez, cambia esa tarjeta a Manual y fija n_neighbors en 25."
+    - "Haz clic en Entrenar y compara los puntajes con validación cruzada de las dos tarjetas."
+quiz:
+  - q: "¿Qué hacen los k vecinos más cercanos cuando se entrenan?"
+    options:
+      - "Ajustan una recta a los datos"
+      - "Construyen un árbol de preguntas"
+      - "Básicamente guardan las filas de entrenamiento; el trabajo ocurre al predecir"
+      - "Aprenden un peso para cada columna"
+    answer: 2
+    explain: "kNN es un aprendiz perezoso: entrenar consiste sobre todo en conservar las filas (y a veces un índice para buscarlas rápido). Cada predicción busca las filas más cercanas."
+  - q: "Fijas k en 1. ¿Cuál es el riesgo típico?"
+    options:
+      - "Subajuste, porque el modelo es demasiado suave"
+      - "Sobreajuste, porque la predicción sigue a cada vecino ruidoso"
+      - "Ningún riesgo"
+      - "El modelo no puede predecir"
+    answer: 1
+    explain: "Con k = 1 la predicción es la etiqueta de una sola fila, con su ruido incluido, así que la frontera queda irregular y con alta varianza. Un k mayor promedia el ruido."
+  - q: "Una columna es el ingreso en dólares (decenas de miles) y otra es la edad en años. Sin escalado, ¿qué columna decide sobre todo quién es el más cercano?"
+    options:
+      - "La edad"
+      - "El ingreso"
+      - "Ambas por igual"
+      - "Ninguna"
+    answer: 1
+    explain: "Las diferencias de ingreso son numéricamente enormes comparadas con las de edad, así que dominan la distancia. Escala primero las columnas."
+---
+
+## Intuición
+
+Cuando quieres saber si una casa es cara, no necesitas una fórmula. Miras los precios de casas parecidas cercanas. Los **k vecinos más cercanos** (kNN) funcionan igual. Para predecir una fila nueva, encuentra las **k** filas de entrenamiento más parecidas a ella y deja que decidan: la clase mayoritaria en clasificación, o el valor promedio en regresión.
+
+No hay entrenamiento en el sentido habitual. El algoritmo conserva las filas de entrenamiento y hace su trabajo cuando pides una predicción. Todo depende de dos decisiones: qué significa "parecido" (la **distancia**) y cuántos vecinos consultar (**k**).
+
+Una k pequeña sigue muy de cerca los datos, así que puede perseguir el ruido. Una k grande promedia en un área amplia, así que puede borrar la estructura real. Elegir k es el equilibrio entre sesgo y varianza en su forma más clara.
+
+## Visualízalo
+
+<Figure caption="Una fila nueva (triángulo) y seis filas con etiqueta. El círculo punteado contiene sus tres vecinos más cercanos: dos rojos y uno azul, así que con k = 3 la predicción es roja.">
+<NeighborsDiagram />
+</Figure>
+
+El círculo muestra el vecindario para k = 3. Si amplías k a 5, entran más puntos azules y la respuesta cambia. La predicción depende de qué tan lejos miras, y ese es el parámetro que ajustas.
+
+## La matemática
+
+La distancia habitual es la distancia euclidiana. Para dos filas con <M tex="p" /> columnas,
+
+<MathBlock tex="d(x, x') = \sqrt{\sum_{j=1}^{p} (x_j - x'_j)^2}" />
+
+La distancia **Manhattan** suma en cambio las diferencias absolutas, <M tex="\sum_j |x_j - x'_j|" />, y ambas son casos especiales de la distancia de Minkowski. Para una fila de consulta, se buscan las <M tex="k" /> filas de entrenamiento más cercanas <M tex="N_k(x)" />. La predicción de clase es la etiqueta más frecuente entre ellas. En regresión es el promedio:
+
+<MathBlock tex="\hat{y}(x) = \frac{1}{k}\sum_{i \in N_k(x)} y_i" />
+
+Con **ponderación por distancia**, los vecinos más cercanos cuentan más, por ejemplo con peso <M tex="1/d" />, así que una fila muy cercana puede vencer a varias lejanas.
+
+Las distancias pierden capacidad informativa a medida que crece el número de columnas: en muchas dimensiones, casi todas las filas están lejos unas de otras y casi a la misma distancia. Esta "maldición de la dimensionalidad" explica por qué kNN funciona mejor con un número moderado de columnas significativas.
+
+## Ejemplo resuelto
+
+Seis filas con etiqueta y dos variables, y una fila nueva en (3, 3):
+
+| Fila | Posición | Clase | Distancia a (3, 3) |
+|---|---|---|---|
+| B | (2, 3) | roja | 1.00 |
+| F | (2, 2.5) | roja | 1.12 |
+| C | (4, 4) | azul | 1.41 |
+| E | (3, 5) | azul | 2.00 |
+| D | (5, 2) | azul | 2.24 |
+| A | (1, 1) | roja | 2.83 |
+
+- **k = 1:** la fila más cercana es B (roja), así que la predicción es roja.
+- **k = 3:** B, F y C son los más cercanos: roja, roja, azul, así que la predicción es roja.
+- **k = 5:** agrega E y D: roja, roja, azul, azul, azul, así que la predicción cambia a azul.
+
+La misma fila obtiene respuestas distintas según k, por eso k se elige con validación cruzada.
+
+Ahora el escalado. Un cliente nuevo tiene 30 años y un ingreso de 50,000. La fila B tiene 31 años y un ingreso de 52,000. La fila C tiene 60 años y un ingreso de 50,500. En unidades originales, la distancia a B es de unos 2,000 y a C de unos 501, así que C parece mucho más cercana aunque tenga 30 años más. Supón que las desviaciones estándar son 10 años y 10,000 de ingreso (ilustrativo). Al dividir cada diferencia por su desviación estándar, la distancia a B es 0.22 y a C es 3.0: B es el vecino real.
+
+Una comparación calculada en un conjunto de datos de muestra con 768 filas, con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42, exactitud):
+
+| k | Sin escalado | Con escalado estándar |
+|---|---|---|
+| 1 | 0.680 | 0.704 |
+| 5 | 0.698 | 0.728 |
+| 15 | 0.752 | 0.749 |
+| 31 | 0.742 | 0.763 |
+
+Con k pequeña el puntaje es más bajo y el escalado importa más. Una k mayor suaviza el ruido, y el mejor valor en este conjunto está en el lado alto.
+
+## Cómo lo hace mlflow
+
+Los algoritmos son **K Neighbors Classifier** y **K Neighbors Regressor** (`knn`). Los parámetros ajustables son `n_neighbors` (se busca de 1 a 50), `weights` (uniform, o distance) y `metric` (minkowski, euclidean o manhattan). Agrega un paso de escalado antes y codifica las columnas categóricas, ya que las distancias necesitan números. Cada parámetro tiene una descripción emergente que explica qué hace subirlo o bajarlo. El tiempo de predicción crece con el tamaño del conjunto de entrenamiento, algo que importa en despliegues que responden muchas solicitudes.
+
+## Errores comunes
+
+- **No escalar.** La columna con los números más grandes decide a los vecinos. Agrega un paso de escalado y ajústalo dentro de cada partición.
+- **Dejar k en 1 o en el valor por defecto sin verificar.** Ajusta k con validación cruzada, y prefiere valores impares en problemas de dos clases para evitar empates.
+- **Usar muchas columnas irrelevantes.** Cada columna suma a la distancia, así que las columnas ruidosas difuminan el vecindario. Selecciona variables o reduce dimensiones primero.
+- **Usarlo en tablas muy grandes para predicciones en tiempo real.** Cada predicción busca entre las filas guardadas. Mide la latencia antes de elegirlo.
+- **Ignorar el desbalance de clases.** Con una clase rara, la mayoría de los vecinos pertenece a la clase mayoritaria. Usa ponderación por distancia u otro algoritmo, y revisa la exhaustividad de la clase rara.

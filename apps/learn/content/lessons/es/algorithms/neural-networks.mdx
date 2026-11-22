@@ -1,0 +1,108 @@
+---
+sourceHash: "18190658ca12"
+title: "Redes neuronales: lo básico"
+description: "Apila capas de sumas ponderadas y funciones no lineales simples, y entrena todos los pesos con correcciones pequeñas y repetidas."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 15
+objectives:
+  - "Explicar cómo una red convierte las entradas en una predicción capa por capa"
+  - "Describir cómo el entrenamiento ajusta los pesos con descenso de gradiente"
+  - "Decir cuándo una red neuronal pequeña es una opción razonable para una tabla de datos y qué necesita"
+prerequisites:
+  - "supervised/loss-functions"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Entrena una red neuronal pequeña con y sin escalado"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación o de regresión."
+    - "Selecciona el bloque Selección de modelos y agrega MLP Classifier (o MLP Regressor)."
+    - "Haz clic en Entrenar 1 algoritmo y anota el puntaje con validación cruzada."
+    - "De vuelta en el pipeline, agrega un paso de escalado estándar antes del modelo y entrena de nuevo. El puntaje normalmente mejora de forma clara."
+quiz:
+  - q: "¿Por qué una red necesita una función de activación no lineal, como ReLU, entre capas?"
+    options:
+      - "Para que los números sean más pequeños"
+      - "Sin ella, las capas apiladas se reducen a un solo modelo lineal"
+      - "Para eliminar los valores faltantes"
+      - "Para acelerar la carga de datos"
+    answer: 1
+    explain: "Una suma ponderada de sumas ponderadas sigue siendo una suma ponderada. El paso no lineal entre capas es lo que permite a una red representar curvas e interacciones."
+  - q: "¿Qué hace un paso del descenso de gradiente?"
+    options:
+      - "Elige un nuevo conjunto aleatorio de pesos"
+      - "Mueve cada peso una pequeña cantidad en la dirección que baja la pérdida"
+      - "Agrega una nueva capa"
+      - "Quita las filas con los errores más grandes"
+    answer: 1
+    explain: "La retropropagación calcula cómo cambia la pérdida con cada peso, y el optimizador mueve cada peso un pequeño paso (fijado por la tasa de aprendizaje) en la dirección que reduce la pérdida."
+  - q: "Entrenas una red neuronal pequeña en una tabla cuyas columnas tienen escalas muy distintas y el puntaje es malo. ¿Qué es lo primero que conviene probar?"
+    options:
+      - "Agregar más capas"
+      - "Escalar las entradas"
+      - "Quitar el objetivo"
+      - "Reducir la cantidad de filas"
+    answer: 1
+    explain: "Las redes se entrenan con gradientes, que se comportan mal cuando las columnas tienen escalas muy distintas. Escalar las entradas es la solución primera y más barata."
+---
+
+## Intuición
+
+Una sola neurona no es más que algo que ya conoces: una suma ponderada de las entradas, más un sesgo. Una **red neuronal** conecta muchas de estas neuronas en **capas**. La primera capa lee las entradas. Cada neurona de la siguiente capa lee todas las salidas de la capa anterior, y así sucesivamente, hasta que una capa final produce la predicción.
+
+Por sí sola, eso seguiría siendo un modelo lineal. El ingrediente clave es una pequeña **función no lineal** aplicada a la suma de cada neurona, la **activación**. La opción popular, **ReLU**, simplemente reemplaza los números negativos por cero. Una neurona "se enciende" solo cuando su suma ponderada es positiva. Con muchos de estos interruptores, una red puede construir curvas, umbrales e interacciones a partir de piezas rectas. Las capas iniciales aprenden patrones simples y las capas posteriores los combinan en otros más útiles.
+
+Nadie fija los pesos a mano. Empiezan como números aleatorios pequeños y se **entrenan**: se muestra a la red un lote de filas, se mide el error con una función de pérdida, se calcula cuánto contribuyó cada peso a ese error, y se mueve cada peso un poco en la dirección que reduce el error. Se repite miles de veces.
+
+En tablas de datos, las redes pequeñas son competitivas, pero no suelen ser mejores que los árboles con boosting. Sus fortalezas aparecen en imágenes, audio y texto, que necesitan redes mucho más grandes que las que cubre esta lección.
+
+## Visualízalo
+
+<Figure caption="Una red diminuta con dos entradas, dos unidades ocultas y una salida. Los números son los del ejemplo resuelto: la primera unidad oculta está activa, la segunda queda apagada por ReLU.">
+<NetworkForward />
+</Figure>
+
+Cada línea es un peso. Las señales fluyen de izquierda a derecha, lo que se llama el **paso hacia adelante**. El entrenamiento fluye hacia atrás: el error en la salida se pasa de regreso por las líneas para indicar a cada peso cómo debe cambiar (**retropropagación**).
+
+## La matemática
+
+Una capa con entradas <M tex="x" />, una matriz de pesos <M tex="W" /> y un vector de sesgos <M tex="b" /> calcula <M tex="h = f(Wx + b)" />, donde <M tex="f" /> es la activación. Dos activaciones comunes son
+
+<MathBlock tex="\text{ReLU}(z) = \max(0, z), \qquad \sigma(z) = \frac{1}{1 + e^{-z}}" />
+
+En un clasificador, la última capa usa la sigmoide (o softmax para más de dos clases) para que la salida sea una probabilidad; en regresión, la última capa es una suma ponderada simple.
+
+El entrenamiento minimiza una pérdida, por ejemplo la pérdida logarítmica <M tex="L = -\ln p" /> cuando la clase verdadera es positiva. Para cada peso <M tex="w" />, el descenso de gradiente aplica
+
+<MathBlock tex="w \leftarrow w - \eta \,\frac{\partial L}{\partial w}" />
+
+donde <M tex="\eta" /> es la **tasa de aprendizaje** y la derivada proviene de la regla de la cadena aplicada hacia atrás por las capas. El número de pesos es fácil de contar: una capa con <M tex="m" /> entradas y <M tex="n" /> neuronas tiene <M tex="m n + n" /> parámetros. Una red con 10 entradas, capas ocultas de 64 y 32 neuronas y una salida tiene (10 x 64 + 64) + (64 x 32 + 32) + (32 + 1) = 2,817 parámetros. Con tantos parámetros, las redes sobreajustan con facilidad, así que usan una penalización sobre los pesos (`alpha`) y dejan de entrenar cuando un puntaje de validación deja de mejorar.
+
+## Ejemplo resuelto
+
+Usa la red de la figura, con pesos ilustrativos. Las entradas son x1 = 1 y x2 = 2.
+
+- **Unidad oculta 1:** pesos 0.5 y 0.25, sesgo -0.5. Suma = 0.5 x 1 + 0.25 x 2 - 0.5 = 0.5. ReLU deja 0.5.
+- **Unidad oculta 2:** pesos -1 y -0.5, sesgo 0.2. Suma = -1 - 1 + 0.2 = -1.8. ReLU lo convierte en 0.
+- **Salida:** pesos 2 y 1, sesgo -0.3. Puntaje z = 2 x 0.5 + 1 x 0 - 0.3 = 0.7. La sigmoide da p = 1 / (1 + e^-0.7) = 0.668.
+
+Si la clase verdadera es positiva, la pérdida es -ln(0.668) = 0.403. El gradiente de la pérdida respecto al puntaje de salida es p - 1 = -0.332. El peso que llega desde la unidad oculta 1 recibe el gradiente -0.332 x 0.5 = -0.166, y el sesgo de salida recibe -0.332. Con una tasa de aprendizaje de 0.1, el peso pasa de 2 a 2.017 y el sesgo de -0.3 a -0.267. (Actualizamos solo estos dos números para que el ejemplo sea corto; un paso real actualiza todos los pesos.) El nuevo puntaje es 0.741, la probabilidad sube a 0.677 y la pérdida baja a 0.390. El peso de la unidad oculta 2 no recibe gradiente para esta fila, porque esa unidad estaba apagada.
+
+Una comparación calculada muestra por qué importa el escalado. En un conjunto de datos de muestra con 768 filas, un clasificador MLP con los valores por defecto de scikit-learn (una capa oculta de 100 neuronas, ReLU, hasta 500 iteraciones) obtuvo una exactitud de 0.659 con validación cruzada estratificada de 5 particiones (semilla 42) sobre las columnas originales, y el entrenamiento no convergió del todo. Con un escalado estándar al frente, obtuvo 0.745. La regresión logística sobre las mismas particiones obtuvo 0.775, así que un modelo más grande no es automáticamente mejor.
+
+## Cómo lo hace mlflow
+
+Los algoritmos de clasificación y regresión son **MLP Classifier** y **MLP Regressor** (`mlp`), que se entrenan con hasta 500 iteraciones. Sus parámetros ajustables incluyen los tamaños de las capas ocultas, `activation`, `alpha` (la penalización de pesos) y `learning_rate`. Cuando los paquetes opcionales de aprendizaje profundo están instalados, también aparecen **PyTorch MLP** (`torch_mlp`) y **Keras MLP** (`keras_mlp`), con una configuración `hidden_layers` que por defecto es 64,32 (dos capas de 64 y 32 neuronas). Agrega un paso de escalado antes de cualquier red y codifica las columnas categóricas. Trata la red como un candidato más en la ejecución, y compárala con los modelos más simples en el ranking.
+
+## Errores comunes
+
+- **No escalar las entradas.** Los gradientes quedan desbalanceados y el entrenamiento es lento o se atasca. Escala primero.
+- **Hacer la red grande antes de probar una pequeña.** Las redes grandes sobreajustan tablas de unas pocas miles de filas. Empieza con una o dos capas pequeñas y una penalización.
+- **Juzgar por la pérdida de entrenamiento.** Casi siempre sigue bajando. Compara puntajes con validación cruzada y vigila la brecha.
+- **Ignorar las advertencias de convergencia.** Una advertencia de que el entrenamiento se detuvo en el límite de iteraciones significa que los pesos no terminaron. Sube el límite de iteraciones o escala las entradas.
+- **Esperar que una red neuronal supere por defecto al gradient boosting en una tabla.** En datos tabulares la ganancia no está garantizada. Deja que el ranking decida.

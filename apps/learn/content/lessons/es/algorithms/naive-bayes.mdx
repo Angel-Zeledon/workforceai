@@ -1,0 +1,111 @@
+---
+sourceHash: "c0293d55d57d"
+title: "Naive Bayes"
+description: "Combina una creencia previa con la evidencia de cada variable, asumiendo que las variables son independientes, para obtener un clasificador rápido y sorprendentemente sólido."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 13
+objectives:
+  - "Explicar cómo naive Bayes multiplica una probabilidad previa por la verosimilitud de cada variable para puntuar una clase"
+  - "Enunciar el supuesto de independencia y qué pasa cuando no se cumple"
+  - "Decir cuándo naive Bayes es una línea base rápida y por qué sus probabilidades requieren cuidado"
+prerequisites:
+  - "supervised/classification-basics"
+docs:
+  - "modeling/algorithms"
+  - "modeling/hyperparameters"
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Usa Naive Bayes como línea base rápida"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "Selecciona el bloque Selección de modelos y agrega Naive Bayes y Logistic Regression."
+    - "Haz clic en Entrenar 2 algoritmos y abre la ejecución."
+    - "Compara los puntajes con validación cruzada y los tiempos de entrenamiento. Revisa el gráfico de calibración de Naive Bayes antes de confiar en sus probabilidades."
+quiz:
+  - q: "¿A qué se refiere la palabra ingenuo (naive) en naive Bayes?"
+    options:
+      - "El modelo ignora el objetivo"
+      - "Supone que, dada la clase, las variables son independientes entre sí"
+      - "Usa muy pocos datos"
+      - "No se puede entrenar"
+    answer: 1
+    explain: "El modelo multiplica una verosimilitud por variable, lo cual solo es exacto si las variables son independientes dentro de cada clase. Ese supuesto rara vez se cumple, y aun así el modelo suele ordenar bien las clases."
+  - q: "Un filtro de spam solo ha visto la palabra 'premio' en correos spam, nunca en otros. Sin suavizado, ¿qué pasa con un correo nuevo que contiene 'premio'?"
+    options:
+      - "Nada especial"
+      - "La probabilidad de no spam se vuelve exactamente cero, sin importar las demás palabras"
+      - "El modelo se cae"
+      - "El correo se ignora"
+    answer: 1
+    explain: "Una verosimilitud cero multiplica todo lo demás por cero. El suavizado agrega un conteo pequeño para que ninguna verosimilitud sea exactamente cero."
+  - q: "Dos variables son casi copias una de la otra. ¿Qué efecto tiene en naive Bayes?"
+    options:
+      - "Ninguno"
+      - "La evidencia compartida se cuenta dos veces, así que las probabilidades predichas quedan demasiado seguras"
+      - "Elimina una de ellas automáticamente"
+      - "El modelo se niega a entrenar"
+    answer: 1
+    explain: "Se asume independencia, así que la misma evidencia se multiplica dos veces. El orden de las clases puede seguir siendo correcto, pero las probabilidades se empujan hacia 0 y 1."
+---
+
+## Intuición
+
+Una doctora ve a un paciente con fiebre y tos. Empieza por qué tan comunes son las enfermedades (la **probabilidad previa**), y luego pregunta con qué frecuencia cada enfermedad causa fiebre y con qué frecuencia causa tos (la **evidencia**). Una enfermedad común que explica ambos síntomas gana.
+
+**Naive Bayes** hace exactamente eso con números. Para cada clase, parte de la proporción de esa clase en los datos de entrenamiento y multiplica, una por una, qué tan típico es cada valor de variable para esa clase. La clase con el resultado más grande es la predicción.
+
+La parte "ingenua" es un supuesto simplificador: dada la clase, las variables se tratan como **independientes** entre sí. Eso casi nunca es cierto (la fiebre y la tos suelen aparecer juntas), pero el supuesto hace al modelo extremadamente barato. Solo necesita contar o promediar cada variable por separado dentro de cada clase. El modelo se entrena en una sola pasada, funciona con muy pocas filas y maneja muchas variables. Su orden predicho de las clases suele ser bueno aunque sus probabilidades no lo sean.
+
+## Visualízalo
+
+<Figure caption="Naive Bayes multiplica la probabilidad previa y una verosimilitud por cada pista, para cada clase. Aquí el puntaje de spam es unas cuatro veces y media el de no spam.">
+<BayesBars />
+</Figure>
+
+Cada clase recibe un puntaje que es un producto de números pequeños. Solo importa el tamaño relativo de los puntajes, así que al final se dividen entre su suma para obtener probabilidades.
+
+## La matemática
+
+La regla de Bayes da la probabilidad de una clase <M tex="c" /> para una fila con variables <M tex="x_1, \dots, x_p" />:
+
+<MathBlock tex="P(c \mid x) = \frac{P(c)\, P(x_1, \dots, x_p \mid c)}{P(x)}" />
+
+El supuesto ingenuo divide la verosimilitud conjunta en un producto de un factor por variable:
+
+<MathBlock tex="P(c \mid x) \;\propto\; P(c)\prod_{j=1}^{p} P(x_j \mid c)" />
+
+El símbolo <M tex="\propto" /> significa "proporcional a": el denominador <M tex="P(x)" /> es el mismo para todas las clases, así que se omite al ordenar y se recupera al normalizar al final. En la práctica, el producto se calcula como una suma de logaritmos para evitar números demasiado pequeños.
+
+La forma de estimar <M tex="P(x_j \mid c)" /> depende del tipo de variable. Para palabras o categorías es un conteo (suavizado): la proporción de filas de la clase <M tex="c" /> que contienen el valor. Para una variable numérica, **Naive Bayes gaussiano** supone una distribución normal dentro de cada clase y aprende su media <M tex="\mu_c" /> y su desviación estándar <M tex="\sigma_c" />:
+
+<MathBlock tex="P(x_j \mid c) = \frac{1}{\sqrt{2\pi}\,\sigma_c}\exp\!\left(-\frac{(x_j-\mu_c)^2}{2\sigma_c^2}\right)" />
+
+El **suavizado** evita que un valor nunca visto dé una verosimilitud exactamente cero. Para conteos, una solución común es sumar 1 a cada conteo.
+
+## Ejemplo resuelto
+
+Diez correos: 4 son spam y 6 no. La palabra "gratis" aparece en 3 de los 4 correos spam y en 1 de los 6 demás. La palabra "factura" aparece en 2 de los 4 correos spam y en 2 de los 6 demás. Un correo nuevo contiene ambas palabras.
+
+- **Spam:** probabilidad previa 4/10 = 0.40; verosimilitudes 3/4 = 0.75 y 2/4 = 0.50. El puntaje es 0.40 x 0.75 x 0.50 = 0.150.
+- **No spam:** probabilidad previa 6/10 = 0.60; verosimilitudes 1/6 = 0.167 y 2/6 = 0.333. El puntaje es 0.60 x 0.167 x 0.333 = 0.0333.
+
+Normalizando: 0.150 / (0.150 + 0.0333) = 0.82. El modelo le asigna al correo nuevo una probabilidad de 82% de ser spam.
+
+Para una variable numérica, supón que la clase A tiene media 4 y desviación estándar 1, la clase B tiene media 8 y desviación estándar 2, y ambas tienen una probabilidad previa de 0.5. Para x = 5, las densidades son 0.242 para A (a una desviación estándar) y 0.065 para B (a 1.5 desviaciones estándar). La probabilidad posterior de A es 0.242 / (0.242 + 0.065) = 0.79.
+
+Por último, un número calculado: en un conjunto de datos de muestra con 768 filas, Naive Bayes gaussiano obtuvo una exactitud de 0.755 con validación cruzada estratificada de 5 particiones en scikit-learn (semilla 42), cerca de la regresión logística con 0.775 y con casi ningún tiempo de entrenamiento. Cuando una línea base queda tan cerca, pregúntate si vale la pena la complejidad extra de un modelo más grande.
+
+## Cómo lo hace mlflow
+
+El algoritmo de clasificación es **Naive Bayes** (`nb`), la versión gaussiana, así que espera variables numéricas (codifica primero las categorías). Su único parámetro ajustable es `var_smoothing`, un número pequeño que se suma a las varianzas para dar estabilidad numérica; el valor por defecto casi siempre basta. No hay Naive Bayes para regresión. Como el supuesto de independencia suele volver las probabilidades demasiado extremas, revisa el gráfico de calibración antes de usarlas como riesgos.
+
+## Errores comunes
+
+- **Confiar en las probabilidades.** Las variables correlacionadas se cuentan dos veces, así que las probabilidades suelen quedar demasiado cerca de 0 o de 1. Usa el orden, o calibra la salida.
+- **Alimentarlo con muchas columnas casi duplicadas.** Multiplican la misma evidencia. Quita primero las variables redundantes.
+- **Suponer que una columna numérica tiene forma de campana.** La versión gaussiana ajusta una curva normal por clase. Las columnas muy asimétricas pueden necesitar una transformación, como un logaritmo.
+- **Esperar que supere a modelos ajustados con muchos datos.** Con abundantes datos, los modelos que aprenden interacciones suelen ganar. Usa naive Bayes como línea base rápida, o cuando los datos escasean.
+- **Olvidar el suavizado con conteos.** Un solo valor no visto no debe vetar una clase. Asegúrate de que el suavizado esté activo.
