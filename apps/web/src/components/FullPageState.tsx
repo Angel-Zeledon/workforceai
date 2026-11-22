@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BrandMark } from '@/components/BrandMark';
 
 /**
  * Full-viewport loading state shown while the app decides where the user
@@ -16,11 +17,7 @@ export function FullPageLoader({ label }: { label?: string }) {
       aria-label={label ?? t('app.loadingAria')}
       className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#f7f7f8] text-ink-500 dark:bg-ink-950 dark:text-ink-400"
     >
-      <span
-        aria-hidden
-        className="block h-9 w-9 rounded-[10px]"
-        style={{ background: 'linear-gradient(135deg, #2563eb, #06b6d4)' }}
-      />
+      <BrandMark size={40} aria-hidden />
       <Loader2 size={18} aria-hidden className="animate-spin motion-reduce:animate-none" />
       {label && <p className="text-sm">{label}</p>}
     </div>
@@ -44,7 +41,8 @@ export function FullPageMessage({
   role?: 'alert';
 }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f7f7f8] px-4 py-10 dark:bg-ink-950">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-[#f7f7f8] px-4 py-10 dark:bg-ink-950">
+      <BrandMark size={40} aria-hidden />
       <div
         role={role}
         className="w-full max-w-[440px] rounded-[14px] border border-[#ececef] bg-white p-6 text-center shadow-soft-1 dark:border-ink-800 dark:bg-ink-900 sm:p-8"

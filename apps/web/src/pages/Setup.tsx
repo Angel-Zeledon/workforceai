@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { setupApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
+import { BrandMark } from '@/components/BrandMark';
 import { SETUP_STATUS_KEY } from '@/components/BootstrapGate';
 import type { SetupStatus } from '@/api/types';
 
@@ -60,6 +61,7 @@ export function Setup() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-form">
         <header className="mb-8">
+          <BrandMark size={40} className="mb-4" aria-hidden />
           <h1 className="h-page">{t('setup.title')}</h1>
           <p className="mt-2 text-sm muted">{t('setup.intro')}</p>
         </header>
