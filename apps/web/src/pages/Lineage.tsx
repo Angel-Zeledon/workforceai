@@ -17,7 +17,9 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { errorMessage } from '@/api/client';
 import { lineageApi } from '@/api/endpoints';
+import { Button } from '@/components/ui/Button';
 import type { LineageEdge } from '@/api/types';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
@@ -54,7 +56,9 @@ interface LayoutedNode extends NodeKey {
   y: number;
 }
 
-function layoutGraph(edges: LineageEdge[]): {
+// Exported for the cycle unit test.
+// eslint-disable-next-line react-refresh/only-export-components
+export function layoutGraph(edges: LineageEdge[]): {
   nodes: LayoutedNode[];
   positions: Map<string, { x: number; y: number }>;
 } {
@@ -90,7 +94,9 @@ function layoutGraph(edges: LineageEdge[]): {
     const k = queue.shift()!;
     for (const t of adj.get(k) ?? []) {
       const newLevel = (level.get(k) ?? 0) + 1;
-      if (!level.has(t) || (level.get(t) ?? 0) < newLevel) {
+      // A level can never legitimately exceed nodes.size - 1; the cap makes a
+      // cyclic graph terminate instead of re-queueing forever.
+      if (newLevel < nodes.size && (!level.has(t) || (level.get(t) ?? 0) < newLevel)) {
         level.set(t, newLevel);
         queue.push(t);
       }
@@ -132,6 +138,9 @@ export function LineagePanel() {
   const { t } = useTranslation('automation');
   const [focusNode, setFocusNode] = useState<NodeKey | null>(null);
   const [edgesPageRaw, setEdgesPage] = useState(0);
+  // Unknown kinds/relations (a newer server) fall back to the raw identifier.
+  const kindLabel = (k: string) => t(`lineage.kinds.${k}`, { defaultValue: k });
+  const relationLabel = (r: string) => t(`lineage.relations.${r}`, { defaultValue: r });
 
   const graph = useQuery({
     queryKey: [
@@ -169,7 +178,7 @@ export function LineagePanel() {
     <div className="space-y-6">
       <p className="text-sm text-ink-500">
         {focusNode
-          ? t('lineage.subtitleFocus', { node: `${focusNode.kind}:${focusNode.id.slice(0, 8)}` })
+          ? t('lineage.subtitleFocus', { node: `${kindLabel(focusNode.kind)} ${focusNode.id.slice(0, 8)}` })
           : t('lineage.subtitleAll')}
       </p>
 
@@ -182,6 +191,15 @@ export function LineagePanel() {
           <ArrowLeft className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           {t('lineage.clearFocus')}
         </button>
+      )}
+
+      {graph.isError && (
+        <div className="card space-y-3" role="alert">
+          <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(graph.error)}</p>
+          <Button onClick={() => void graph.refetch()}>
+            {t('actions.retry', { ns: 'common' })}
+          </Button>
+        </div>
       )}
 
       {graph.isLoading && (
@@ -240,7 +258,7 @@ export function LineagePanel() {
                     className="fill-ink-500 dark:fill-ink-400"
                     textAnchor="middle"
                   >
-                    {e.relation}
+                    {relationLabel(e.relation)}
                   </text>
                 </g>
               );
@@ -250,7 +268,16 @@ export function LineagePanel() {
                 key={nodeKeyStr(n)}
                 transform={`translate(${n.x},${n.y})`}
                 style={{ cursor: 'pointer' }}
+                role="button"
+                tabIndex={0}
+                aria-label={t('lineage.nodeAria', { kind: kindLabel(n.kind), id: n.id.slice(0, 8) })}
                 onClick={() => setFocusNode({ kind: n.kind, id: n.id })}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    setFocusNode({ kind: n.kind, id: n.id });
+                  }
+                }}
               >
                 <rect
                   x={0}
@@ -262,7 +289,7 @@ export function LineagePanel() {
                   fillOpacity={0.1}
                 />
                 <text x={10} y={16} fontSize="10" className="fill-ink-600 dark:fill-ink-400">
-                  {n.kind}
+                  {kindLabel(n.kind)}
                 </text>
                 <text
                   x={10}
@@ -303,15 +330,15 @@ export function LineagePanel() {
                   >
                     <td className="px-3 py-1.5">
                       <code className="text-xs">
-                        {e.source.kind}:{e.source.id.slice(0, 8)}…
+                        {kindLabel(e.source.kind)} {e.source.id.slice(0, 8)}…
                       </code>
                     </td>
                     <td className="px-3 py-1.5">
-                      <span className="pill-neutral">{e.relation}</span>
+                      <span className="pill-neutral">{relationLabel(e.relation)}</span>
                     </td>
                     <td className="px-3 py-1.5">
                       <code className="text-xs">
-                        {e.target.kind}:{e.target.id.slice(0, 8)}…
+                        {kindLabel(e.target.kind)} {e.target.id.slice(0, 8)}…
                       </code>
                     </td>
                     <td className="px-3 py-1.5 text-ink-500">

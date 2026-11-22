@@ -396,6 +396,8 @@ export interface RegisteredModel {
   name: string;
   description: string | null;
   current_version_id: string | null;
+  /** Version number of `current_version_id` (e.g. 3), when set. */
+  current_version?: number | null;
   tags: string[];
   owner_user_id: string | null;
   created_at: string | null;
