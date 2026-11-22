@@ -298,32 +298,38 @@ describe('no raw literals', () => {
     const KERNELS = ['python3', 'R (ir)', 'Julia 1.9'];
     renderPseudo(...at('/workspaces/w1/projects/p1/notebooks', '/workspaces/:wsId/projects/:projectId/notebooks', <Notebooks />));
     await screen.findByText('eda.ipynb');
-    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE] });
+    // v2 header: the trail comes from the route registry (no Back button).
+    const crumbs = await screen.findByRole('navigation', { name: pseudo('Breadcrumb') });
+    expect(await within(crumbs).findByRole('link', { name: PROJECT.name })).toHaveAttribute('href', '/workspaces/w1/projects/p1');
+    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE, WS.name, PROJECT.name] });
 
     await userEvent.click(screen.getByRole('button', { name: pseudo('New notebook') }));
     expect(await screen.findByText(pseudo('Kernel'), { selector: 'span' })).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE] });
+    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE, WS.name, PROJECT.name] });
     await userEvent.click(screen.getByRole('button', { name: pseudo('Cancel') }));
 
     api.startSession.mockResolvedValue({ id: 'abcdef123456', url: 'pycaret://local-notebook', token: 't' });
     await userEvent.click(screen.getByRole('button', { name: pseudo('Open') }));
     await screen.findByText(pseudo('Notebook backend unavailable.'));
-    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE] });
+    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', ...KERNELS, DATE, WS.name, PROJECT.name] });
   });
 
   it('notebooks empty state and the embedded session', async () => {
     api.notebooks.mockResolvedValue([]);
     const { unmount } = renderPseudo(...at('/workspaces/w1/projects/p1/notebooks', '/workspaces/:wsId/projects/:projectId/notebooks', <Notebooks />));
     await screen.findByText(pseudo('No notebooks yet'));
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow: [WS.name, PROJECT.name] });
     unmount();
 
     api.notebooks.mockResolvedValue([{ id: 'n1', name: 'eda.ipynb', kernel: 'python3', last_modified_at: null }]);
     api.startSession.mockResolvedValue({ id: 'abcdef123456', url: 'http://jupyter.local/lab', token: 't' });
     renderPseudo(...at('/workspaces/w1/projects/p1/notebooks', '/workspaces/:wsId/projects/:projectId/notebooks', <Notebooks />));
     await userEvent.click(await screen.findByRole('button', { name: pseudo('Open') }));
-    expect(await screen.findByRole('link')).toHaveAttribute('href', 'http://jupyter.local/lab');
-    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', 'python3', 'R (ir)', 'Julia 1.9'] });
+    expect(await within(await screen.findByRole('dialog')).findByRole('link')).toHaveAttribute(
+      'href',
+      'http://jupyter.local/lab',
+    );
+    expectNoRawLiterals(document.body, { allow: ['eda.ipynb', 'python3', 'R (ir)', 'Julia 1.9', WS.name, PROJECT.name] });
   });
 
   it('analyses list, wizard and result pane', async () => {

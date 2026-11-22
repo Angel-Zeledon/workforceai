@@ -12,9 +12,9 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { notebooksApi } from '@/api/endpoints';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import type { Notebook, NotebookSessionStart } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -67,13 +67,8 @@ export function Notebooks() {
     <div className="space-y-6">
       <PageHeader
         title={t('notebooks.title')}
-        subtitle={t('notebooks.subtitle')}
-        actions={
-          <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-            {t('notebooks.newButton')}
-          </button>
-        }
-        breadcrumb={<BackButton />}
+        meta={t('notebooks.subtitle')}
+        primary={{ label: t('notebooks.newButton'), icon: Plus, onClick: () => setCreateOpen(true) }}
       />
 
       {list.isLoading && <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>}
@@ -270,8 +265,7 @@ function NotebookSessionDialog({
   );
 }
 
-// Helper to keep the BackButton link sane when this page is opened
-// from the project detail page. Exported for unit tests.
+// Path of this page for a project. Exported for unit tests.
 // eslint-disable-next-line react-refresh/only-export-components
 export function notebooksPathFor(wsId: string, projectId: string): string {
   return `/workspaces/${wsId}/projects/${projectId}/notebooks`;

@@ -16,6 +16,11 @@ export interface TabsProps<T extends string> {
   className?: string;
   /** Panel content for the active tab. */
   children?: ReactNode;
+  /**
+   * Id prefix shared with a panel rendered elsewhere (`useUrlTab`): the
+   * panel must be `id="<idBase>-panel"`, `aria-labelledby="<idBase>-tab-<value>"`.
+   */
+  idBase?: string;
 }
 
 /**
@@ -29,8 +34,11 @@ export function Tabs<T extends string>({
   'aria-label': ariaLabel,
   className = '',
   children,
+  idBase,
 }: TabsProps<T>) {
-  const uid = useId();
+  const generated = useId();
+  const uid = idBase ?? generated;
+  const hasPanel = children !== undefined || idBase !== undefined;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const enabled = tabs.map((t, i) => (t.disabled ? -1 : i)).filter((i) => i >= 0);
 
@@ -66,7 +74,7 @@ export function Tabs<T extends string>({
               role="tab"
               id={`${uid}-tab-${t.value}`}
               aria-selected={selected}
-              aria-controls={`${uid}-panel`}
+              aria-controls={hasPanel ? `${uid}-panel` : undefined}
               tabIndex={selected ? 0 : -1}
               disabled={t.disabled}
               onClick={() => onChange(t.value)}
