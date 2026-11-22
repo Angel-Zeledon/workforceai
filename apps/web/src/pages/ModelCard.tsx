@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { useTranslation } from 'react-i18next';
 
 import { plotsApi, runsApi } from '../api/endpoints';
@@ -246,9 +247,12 @@ function PromoteDialog({
 
 function NoPipelineEmptyState({
   onPromote,
+  canPromote,
   runId,
 }: {
   onPromote: () => void;
+  /** Viewers cannot promote: the button is replaced by a note. */
+  canPromote: boolean;
   runId: string;
 }) {
   const { t } = useTranslation('runs');
@@ -264,10 +268,15 @@ function NoPipelineEmptyState({
         {t('modelCard.notPromotedTitle')}
       </h3>
       <p className="mt-2 text-sm text-ink-500 dark:text-ink-400 max-w-xl mx-auto">{t('modelCard.notPromotedBody')}</p>
+      {!canPromote && (
+        <p className="mt-2 text-sm text-ink-500 dark:text-ink-400">{t('modelCard.promoteViewerOnly')}</p>
+      )}
       <div className="mt-6 flex items-center justify-center gap-2">
-        <button type="button" onClick={onPromote} className="btn-primary">
-          {t('modelCard.promoteTitle')}
-        </button>
+        {canPromote && (
+          <button type="button" onClick={onPromote} className="btn-primary">
+            {t('modelCard.promoteTitle')}
+          </button>
+        )}
         <Link to={`/runs/${runId}`} className="btn-ghost">
           {t('modelCard.backToRun')}
         </Link>
@@ -300,6 +309,8 @@ export function ModelCardPanel({
     queryFn: () => runsApi.get(runId),
     enabled: !!runId,
   });
+  // Promoting changes the workspace registry: editors only.
+  const { canEdit } = useProjectAccess(run.data?.project_id);
 
   const registry = useQuery<PlotRegistry, Error>({
     queryKey: ['plots', 'registry'],
@@ -364,8 +375,11 @@ export function ModelCardPanel({
   }, [needsPromotion, onNeedsPromotion]);
 
   const handlePromoteSuccess = () => {
-    // Re-fetch all plots for this run + the registry.
+    // Re-fetch all plots for this run + the registry, and the lists that show
+    // the new pipeline (same set as the trial page's promote).
     qc.invalidateQueries({ queryKey: ['runs', runId] });
+    qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+    qc.invalidateQueries({ queryKey: ['pipelines'] });
     qc.invalidateQueries({
       predicate: (q) => {
         const k = q.queryKey;
@@ -384,6 +398,7 @@ export function ModelCardPanel({
         <NoPipelineEmptyState
           runId={runId}
           onPromote={() => setPromoteOpen(true)}
+          canPromote={canEdit}
         />
       ) : tabs.length > 0 ? (
         <>
@@ -426,7 +441,7 @@ export function ModelCardPanel({
 
       <PromoteDialog
         runId={runId}
-        open={promoteOpen}
+        open={promoteOpen && canEdit}
         onClose={() => setPromoteOpen(false)}
         onSuccess={handlePromoteSuccess}
       />
