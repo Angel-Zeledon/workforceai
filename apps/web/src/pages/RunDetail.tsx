@@ -1,39 +1,53 @@
 /**
- * /runs/:runId — dedicated run detail screen.
+ * /runs/:runId — the run page (spec 2.2 / 2.4): one header and URL tabs
  *
- * Three concerns:
- *  1. Status header + actions (cancel if pending, promote if succeeded).
- *  2. Live event stream (WebSocket) + leaderboard (when available).
- *  3. Config snapshot — exactly what was submitted, for reproducibility.
+ *   Leaderboard  best model, ranked trials, Blend / Stack / Compare picks
+ *   Compare      two trials side by side (`&a=<trial>&b=<trial>`)
+ *   Log          live progress, worker load, event log, failure diagnosis
+ *                and the frozen request snapshot
+ *   Comments     discussion thread
+ *   Forecast     forecast workbench (time-series runs only)
  *
- * Polls the run row every 2s while status is queued/running, so the header
- * + leaderboard stay fresh even if the WebSocket drops. Once the run is
- * terminal, polling stops.
+ * Without `?tab=` the tab follows the run's state: Log while it is queued,
+ * running or failed, Leaderboard once it is done. The run row polls every 2s
+ * while pending, so the header and tabs stay fresh even if the WebSocket
+ * drops; polling stops once the run is terminal.
  */
 
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { Download, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
-import { EventLogDrawer } from '@/components/EventLogDrawer';
-import { RunExplainerCard } from '@/components/RunExplainerCard';
-import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
-import { TrialsCard } from '@/components/TrialsCard';
-import { RunRunningCard } from '@/components/RunRunningCard';
-import { WorkerLoadCard } from '@/components/WorkerLoadCard';
-import { effectiveRunTab, runTabs } from './runDetail.helpers';
-import { TrainingChart } from '@/components/TrainingChart';
-import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
-import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { useEffect, useState } from 'react';
-import type { Run, Pipeline } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import type { Pipeline } from '@/api/types';
 import { CommentsPanel } from '@/components/CommentsPanel';
+import { DeployFromPipelineDialog } from '@/components/DeployFromPipelineDialog';
+import { Dialog } from '@/components/Dialog';
+import { EventLogDrawer } from '@/components/EventLogDrawer';
+import { FailureDebuggerCard } from '@/components/FailureDebuggerCard';
+import { RunExplainerCard } from '@/components/RunExplainerCard';
+import { RunRunningCard } from '@/components/RunRunningCard';
+import { TrainingChart } from '@/components/TrainingChart';
+import { WorkerLoadCard } from '@/components/WorkerLoadCard';
+import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import type { MenuEntry } from '@/components/ui/OverflowMenu';
+import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
+import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
-import { Tabs } from '@/components/ui/Tabs';
-import { formatDuration, formatInteger } from '@/i18n/format';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
+import { displayExperimentName } from '@/nav/routes';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { ForecastPanel } from './ForecastWorkbench';
+import { RunLeaderboard, forecastSummary, isRunPending, useRunResults } from './RunResults';
+import { TrialComparePanel } from './TrialCompare';
+
+/** `?tab=` values of the run page (old sibling URLs redirect here). */
+export type RunTabId = 'leaderboard' | 'compare' | 'log' | 'comments' | 'forecast';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -42,10 +56,6 @@ const STATUS_PILL: Record<string, string> = {
   failed: 'pill-danger',
   cancelled: 'pill-warn',
 };
-
-function isPending(r: Run | undefined): boolean {
-  return !!r && (r.status === 'queued' || r.status === 'running');
-}
 
 const RUN_STATUS = {
   queued: 'runStatus.queued',
@@ -56,49 +66,48 @@ const RUN_STATUS = {
 } as const;
 type RunStatusKey = (typeof RUN_STATUS)[keyof typeof RUN_STATUS];
 
+/** The tab shown without `?tab=`: what the user needs in this state. */
+export function defaultRunTab(status: string | undefined): RunTabId {
+  return status && (isRunPending(status) || status === 'failed') ? 'log' : 'leaderboard';
+}
+
 export function RunDetail() {
   const { t } = useTranslation('runs');
   const { runId = '' } = useParams<{ runId: string }>();
   const qc = useQueryClient();
-
-  const run = useQuery({
-    queryKey: ['runs', runId],
-    queryFn: () => runsApi.get(runId),
-    enabled: !!runId,
-    refetchInterval: (q) => (isPending(q.state.data) ? 2000 : false),
-  });
+  const data = useRunResults(runId);
+  const { run, experiment, spec, snap, task, items, best, trainAgainPath } = data;
+  const r = run.data;
+  const pending = isRunPending(r?.status);
+  const succeeded = r?.status === 'succeeded';
+  // Viewers of the project see the run but not the actions that change it.
+  const { canEdit } = useProjectAccess(r?.project_id);
 
   const cancel = useMutation({
     mutationFn: () => runsApi.cancel(runId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['runs', runId] }),
   });
 
-  const r = run.data;
-  // Viewers of the project see the run but not the actions that change it.
-  const { canEdit } = useProjectAccess(r?.project_id);
-  const snapshot = (r?.snapshot ?? {}) as Record<string, unknown>;
-  const snapshotEntries = Object.entries(snapshot);
-  const [userTab, setTab] = useState<string | null>(null);
-  const tabDefs = [
-    ...runTabs(r?.status, !!r?.workspace_id, snapshotEntries.length),
-    { value: 'comments', label: 'runDetail.tabs.comments' as const },
+  const tabItems: TabItem<RunTabId>[] = [
+    { value: 'leaderboard', label: t('runPage.tabs.leaderboard'), badge: items.length || undefined },
+    { value: 'compare', label: t('runPage.tabs.compare') },
+    { value: 'log', label: t('runPage.tabs.log') },
+    { value: 'comments', label: t('runPage.tabs.comments') },
+    ...(task === 'time_series'
+      ? [{ value: 'forecast' as const, label: t('runPage.tabs.forecast') }]
+      : []),
   ];
-  const tab = effectiveRunTab(userTab, tabDefs, r?.status);
-  const tabs = tabDefs.map((d) => ({ ...d, label: t(d.label) }));
-  const statusKey = r?.status
-    ? (RUN_STATUS as Record<string, RunStatusKey | undefined>)[r.status]
-    : undefined;
+  const tab = useUrlTab<RunTabId>({
+    tabs: tabItems,
+    defaultValue: defaultRunTab(r?.status),
+    'aria-label': t('runPage.tabsAria'),
+  });
 
-  // Event log drawer state — auto-opens once when the run starts running
-  // so users see live activity without having to discover the button.
-  // Open the drawer on the very first render when ``?log=1`` is in the
-  // URL — callers from TrialDetail (tune / ensemble submit) navigate
-  // here with that flag so the user immediately sees their action's
-  // events stream into the run's log without having to click anything.
+  // Event log drawer — auto-opens once when the run starts running so users
+  // see live activity without having to discover the button. ``?log=1``
+  // (TrialDetail after a tune / ensemble submit) opens it on first render.
   const [searchParams, setSearchParams] = useSearchParams();
-  const [logOpen, setLogOpen] = useState(
-    () => searchParams.get('log') === '1',
-  );
+  const [logOpen, setLogOpen] = useState(() => searchParams.get('log') === '1');
   const [autoOpened, setAutoOpened] = useState(false);
   useEffect(() => {
     if (r && !autoOpened && r.status === 'running') {
@@ -106,8 +115,7 @@ export function RunDetail() {
       setLogOpen(true);
     }
   }, [r, autoOpened]);
-  // Strip the ``?log=1`` flag from the URL once we've consumed it so
-  // subsequent navigations don't reopen the drawer.
+  // Strip the ``?log=1`` flag once consumed so later navigations don't reopen it.
   useEffect(() => {
     if (searchParams.get('log') === '1') {
       const next = new URLSearchParams(searchParams);
@@ -118,210 +126,290 @@ export function RunDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [deployOpen, setDeployOpen] = useState(false);
+
+  const openCompare = (a: string, b: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', 'compare');
+        next.set('a', a);
+        next.set('b', b);
+        return next;
+      },
+      { replace: true },
+    );
+
+  if (run.isLoading) {
+    return <p className="py-6 text-sm text-ink-500 dark:text-ink-400">{t('runPage.loading')}</p>;
+  }
+  if (run.isError || !r) {
+    return (
+      <div className="space-y-3 py-6">
+        <p className="text-sm text-red-600 dark:text-red-400">
+          {run.error ? errorMessage(run.error) : t('runResults.runError')}
+        </p>
+        <Button onClick={() => void run.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
+      </div>
+    );
+  }
+
+  const statusKey = (RUN_STATUS as Record<string, RunStatusKey | undefined>)[r.status];
+
+  // ── Meta line: where the run came from, what it trained, when.
+  const sourceHref = trainAgainPath;
+  const source = spec.data ? (
+    <Link to={sourceHref ?? '#'} className="text-accent-600 hover:underline dark:text-accent-400">
+      {r.pipeline_spec_version != null
+        ? t('runPage.pipelineVersion', { name: spec.data.name, version: r.pipeline_spec_version })
+        : spec.data.name}
+    </Link>
+  ) : experiment.data && r.workspace_id && r.project_id ? (
+    <Link
+      to={`/workspaces/${r.workspace_id}/projects/${r.project_id}/experiments/${r.experiment_id}`}
+      className="text-accent-600 hover:underline dark:text-accent-400"
+    >
+      {displayExperimentName(experiment.data.name)}
+    </Link>
+  ) : null;
+  const target =
+    snap.sklearn_dataset ??
+    (experiment.data?.target ? t('runResults.target', { target: experiment.data.target }) : null);
+  const metaParts: ReactNode[] = [
+    source,
+    task ? t(`taskType.${task}`, { defaultValue: task }) : null,
+    target,
+    task === 'time_series' ? forecastSummary(snap.setup_params, t) : null,
+    items.length > 0 ? t('runPage.models', { count: items.length, n: formatInteger(items.length) }) : null,
+    r.duration_ms != null ? (
+      <Trans
+        t={t}
+        i18nKey="runDetail.ranFor"
+        values={{ duration: formatDuration(r.duration_ms) }}
+        components={{ d: <span className="font-mono text-ink-700 dark:text-ink-300" /> }}
+      />
+    ) : null,
+    r.started_at ? t('runResults.started', { date: formatDateTime(r.started_at) }) : null,
+  ].filter((p) => p !== null && p !== undefined && p !== '');
+  const meta = metaParts.length ? (
+    <>
+      {metaParts.map((p, i) => (
+        <span key={i} className="inline-flex items-center gap-x-2.5">
+          {i > 0 && (
+            <span aria-hidden className="text-ink-300 dark:text-ink-600">
+              ·
+            </span>
+          )}
+          <span>{p}</span>
+        </span>
+      ))}
+    </>
+  ) : undefined;
+
+  // ── Actions (spec 2.4): one primary, at most two secondary, the rest in "...".
+  const trainAgain: HeaderAction | null = trainAgainPath
+    ? { label: t('runPage.trainAgain'), icon: RotateCcw, to: trainAgainPath }
+    : null;
+  const eventLog: HeaderAction = {
+    label: t('runPage.eventLog'),
+    icon: FileText,
+    onClick: () => setLogOpen(true),
+  };
+  const primary: HeaderAction | undefined = succeeded
+    ? { label: t('runPage.deployBest'), icon: Rocket, onClick: () => setDeployOpen(true) }
+    : !pending && trainAgain
+      ? trainAgain
+      : undefined;
+  const secondary: HeaderAction[] = pending
+    ? [eventLog]
+    : succeeded && trainAgain
+      ? [trainAgain]
+      : [];
+  const overflow: MenuEntry[] = [
+    ...(!pending ? [{ label: t('runPage.eventLog'), icon: FileText, onSelect: () => setLogOpen(true) }] : []),
+    ...(succeeded
+      ? [{ label: t('runPage.modelCard'), icon: ListTree, to: `/runs/${runId}/model-card` }]
+      : []),
+    ...(best?.has_artifact
+      ? [
+          {
+            label: t('runPage.downloadBest'),
+            icon: Download,
+            onSelect: () => void runsApi.trialDownload(runId, best.id, `${best.model_id}.pkl`),
+          },
+        ]
+      : []),
+    ...(canEdit
+      ? [
+          {
+            label: cancel.isPending ? t('runDetail.cancelling') : t('runPage.cancelRun'),
+            destructive: true,
+            disabled: !pending || cancel.isPending,
+            onSelect: () => cancel.mutate(),
+            confirm: {
+              title: t('runPage.cancelTitle'),
+              body: t('runPage.cancelBody'),
+              confirmLabel: t('runPage.cancelRun'),
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t('runDetail.title')}
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2 align-middle">
-            {r?.status && (
-              <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
-                {statusKey ? t(statusKey) : r.status}
-              </span>
-            )}
-            {r?.duration_ms != null && (
-              <span>
-                <Trans
-                  t={t}
-                  i18nKey="runDetail.ranFor"
-                  values={{ duration: formatDuration(r.duration_ms) }}
-                  components={{ d: <span className="font-mono text-ink-700 dark:text-ink-300" /> }}
-                />
-              </span>
-            )}
+        title={t('runPage.title', { id: runId.slice(0, 6) })}
+        status={
+          <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} capitalize`}>
+            {statusKey ? t(statusKey) : r.status}
           </span>
         }
-        breadcrumb={
-          <>
-            <BackButton />
-            <nav className="text-xs text-ink-500 dark:text-ink-400">
-          <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-            {t('items.workspaces', { ns: 'nav' })}
-          </Link>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <span className="text-ink-700 dark:text-ink-300 font-mono">
-            {t('runDetail.breadcrumb', { id: runId })}
-          </span>
-        </nav>
-          </>
-        }
-        actions={
-          <>
-            <button
-              type="button"
-              className="btn-secondary inline-flex items-center gap-2"
-              onClick={() => setLogOpen(true)}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="M4 6h16M4 12h16M4 18h10" />
-              </svg>
-              {t('eventStream.title')}
-              {r && isPending(r) && (
-                <span className="ml-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
-              )}
-            </button>
-            {r?.status === 'succeeded' && (
-              <Link
-                to={`/runs/${runId}/model-card`}
-                className="btn-secondary"
-                title={t('runDetail.bestTrialHint')}
-              >
-                {t('runDetail.bestTrial')}
-              </Link>
-            )}
-            {r?.status === 'succeeded' &&
-              ((r.snapshot ?? {}) as Record<string, unknown>).task === 'time_series' && (
-                <Link to={`/runs/${runId}/forecast`} className="btn-secondary">
-                  {t('runDetail.forecastWorkbench')}
-                </Link>
-              )}
-            {r && isPending(r) && canEdit && (
-              <button
-                className="btn-danger"
-                onClick={() => cancel.mutate()}
-                disabled={cancel.isPending}
-              >
-                {cancel.isPending ? t('runDetail.cancelling') : t('actions.cancel', { ns: 'common' })}
-              </button>
-            )}
-          </>
-        }
+        meta={meta}
+        primary={primary}
+        secondary={secondary}
+        overflow={overflow}
+        tabs={<Tabs {...tab.tabsProps} />}
       />
-      {r?.error && (
-        <pre className="card text-xs whitespace-pre-wrap text-danger-600 dark:text-danger-500">
-          {r.error}
-        </pre>
-      )}
-      {run.error && <p className="error">{errorMessage(run.error)}</p>}
       {cancel.error && <p className="error">{errorMessage(cancel.error)}</p>}
 
-      <Tabs
-        aria-label={t('runDetail.sectionsAria')}
-        value={tab}
-        onChange={setTab}
-        tabs={tabs}
-      >
-        {tab === 'results' && (
-        <div className="space-y-5">
-        {/* ────────── While pending: animated progress card */}
-        {r && isPending(r) && (
-          <RunRunningCard
+      <div {...tab.panelProps} className="space-y-5">
+        {tab.value === 'leaderboard' && (
+          <>
+            <RunLeaderboard data={data} onCompare={openCompare} />
+            {succeeded && <RunExplainerCard runId={runId} />}
+            {succeeded && r.workspace_id && (
+              <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
+            )}
+          </>
+        )}
+        {tab.value === 'compare' && <TrialComparePanel data={data} />}
+        {tab.value === 'log' && (
+          <RunLogPanel
             runId={runId}
-            status={r.status as 'queued' | 'running'}
+            status={r.status}
+            error={r.error}
             startedAt={r.started_at ?? r.created_at}
+            snapshot={(r.snapshot ?? {}) as Record<string, unknown>}
+            onOpenEvents={() => setLogOpen(true)}
           />
         )}
-
-        {/* ────────── Live worker load — per-trial status grid + ETA.
-             Renders while trials are in flight AND after they finish so
-             the user has a summary of per-trial timings. */}
-        {runId && <WorkerLoadCard runId={runId} runIsTerminal={!!r && !isPending(r)} />}
-
-        {/* ────────── Live training chart — per-trial primary metric
-             as the engine emits ``model.created`` events. */}
-        {runId && <TrainingChart runId={runId} />}
-
-        {/* ────────── Trials / leaderboard — succeeded runs */}
-        {r?.status === 'succeeded' && runId && (
-          <TrialsCard
-            runId={runId}
-            canEdit={canEdit}
-            onActionSubmitted={() => setLogOpen(true)}
-          />
+        {tab.value === 'comments' && (
+          <CommentsPanel target="run" targetId={runId} projectId={r.project_id} />
         )}
+        {tab.value === 'forecast' && <ForecastPanel runId={runId} succeeded={succeeded} />}
+      </div>
 
+      <Dialog
+        open={deployOpen}
+        onClose={() => setDeployOpen(false)}
+        title={t('runPage.deployBest')}
+        description={t('runPage.deployDescription')}
+        size="lg"
+      >
+        <DeployExportPanel
+          runId={runId}
+          workspaceId={r.workspace_id}
+          trials={items}
+          defaultTrialId={best?.id}
+        />
+      </Dialog>
+
+      {/* Event log drawer — slides in from the right. */}
+      <EventLogDrawer runId={runId} open={logOpen} onClose={() => setLogOpen(false)} />
+    </div>
+  );
+}
+
+// ─── Log tab ─────────────────────────────────────────────────────
+
+function RunLogPanel({
+  runId,
+  status,
+  error,
+  startedAt,
+  snapshot,
+  onOpenEvents,
+}: {
+  runId: string;
+  status: string;
+  error: string | null;
+  startedAt: string;
+  snapshot: Record<string, unknown>;
+  onOpenEvents: () => void;
+}) {
+  const { t } = useTranslation('runs');
+  const pending = isRunPending(status);
+  const entries = Object.entries(snapshot);
+  return (
+    <div className="space-y-5">
+      {error && (
+        <pre className="card text-xs whitespace-pre-wrap break-words text-danger-600 dark:text-danger-500">
+          {error}
+        </pre>
+      )}
+      {status === 'failed' && <FailureDebuggerCard runId={runId} />}
+
+      {/* While pending: animated progress card. */}
+      {pending && (
+        <RunRunningCard runId={runId} status={status as 'queued' | 'running'} startedAt={startedAt} />
+      )}
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
+              {t('runPage.eventLog')}
+              {pending && (
+                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
+              )}
+            </h2>
+            <p className="mt-0.5 text-[12.5px] text-ink-500 dark:text-ink-400">{t('eventLog.subtitle')}</p>
+          </div>
+          <Button icon={FileText} onClick={onOpenEvents}>
+            {t('runPage.openEventLog')}
+          </Button>
         </div>
-        )}
+      </Card>
 
-        {tab === 'insights' && (
-        <div className="space-y-5">
-        {r?.status === 'succeeded' && runId && <RunExplainerCard runId={runId} />}
-        {r?.status === 'failed' && runId && <FailureDebuggerCard runId={runId} />}
-        </div>
-        )}
+      {/* Live worker load — per-trial status grid + ETA, also a timing summary afterwards. */}
+      <WorkerLoadCard runId={runId} runIsTerminal={!pending} />
 
-        {/* ────────── Snapshot */}
-        {tab === 'request' && (
-        <section>
-          <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
-          <p className="text-xs text-ink-500 dark:text-ink-400 mb-3">{t('runDetail.snapshotHint')}</p>
-          {snapshotEntries.length === 0 ? (
-            <p className="text-sm text-ink-500 dark:text-ink-400">{t('runDetail.snapshotEmpty')}</p>
-          ) : (
-            <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
-              {snapshotEntries.map(([k, v]) => (
-                <div
-                  key={k}
-                  className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm"
-                >
-                  <dt className="text-ink-500 dark:text-ink-400 font-mono text-xs col-span-1 truncate">
-                    {k}
-                  </dt>
-                  <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
-                    {v == null
-                      ? <span className="text-ink-500 dark:text-ink-400">—</span>
-                      : typeof v === 'object'
-                        ? JSON.stringify(v)
-                        : String(v)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
-        )}
+      {/* Live training chart — per-trial primary metric as ``model.created`` events land. */}
+      <TrainingChart runId={runId} />
 
-        {/* ────────── Promoted pipelines (when any) — sits below the
-            request snapshot since it's a downstream artifact, not part of
-            the run's own state. */}
-        {tab === 'comments' && runId && (
-          <CommentsPanel target="run" targetId={runId} projectId={r?.project_id} />
+      {/* Request snapshot — exactly what was submitted, for reproducibility. */}
+      <section>
+        <h2 className="h-section">{t('runDetail.tabs.request')}</h2>
+        <p className="text-xs text-ink-500 dark:text-ink-400 mb-3">{t('runDetail.snapshotHint')}</p>
+        {entries.length === 0 ? (
+          <p className="text-sm text-ink-500 dark:text-ink-400">{t('runDetail.snapshotEmpty')}</p>
+        ) : (
+          <dl className="card divide-y divide-ink-100 dark:divide-ink-800 p-0">
+            {entries.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-3 gap-4 px-4 py-2.5 text-sm">
+                <dt className="text-ink-500 dark:text-ink-400 font-mono text-xs col-span-1 truncate">{k}</dt>
+                <dd className="text-ink-900 dark:text-ink-50 font-mono text-xs col-span-2 break-all">
+                  {v == null ? (
+                    <span className="text-ink-500 dark:text-ink-400">—</span>
+                  ) : typeof v === 'object' ? (
+                    JSON.stringify(v)
+                  ) : (
+                    String(v)
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
-
-        {tab === 'promoted' && r?.status === 'succeeded' && r.workspace_id && (
-          <PromotedPipelinesSection runId={runId} workspaceId={r.workspace_id} />
-        )}
-      </Tabs>
-
-      {/* ────────── Event log drawer — slides in from the right. */}
-      <EventLogDrawer
-        runId={runId}
-        open={logOpen}
-        onClose={() => setLogOpen(false)}
-      />
+      </section>
     </div>
   );
 }
 
 // ─── Promoted pipelines for this run ─────────────────────────────
 
-function PromotedPipelinesSection({
-  runId,
-  workspaceId,
-}: {
-  runId: string;
-  workspaceId: string;
-}) {
+function PromotedPipelinesSection({ runId, workspaceId }: { runId: string; workspaceId: string }) {
   const { t } = useTranslation('runs');
   const list = useQuery({
     queryKey: ['pipelines', 'by-workspace', workspaceId],
@@ -329,9 +417,7 @@ function PromotedPipelinesSection({
     enabled: !!workspaceId,
     staleTime: 30_000,
   });
-  const fromThisRun = (list.data ?? []).filter(
-    (p) => p.origin_run_id === runId,
-  );
+  const fromThisRun = (list.data ?? []).filter((p) => p.origin_run_id === runId);
 
   const [deployTarget, setDeployTarget] = useState<Pipeline | null>(null);
   const { canWrite } = useWorkspaceAccess(workspaceId);
@@ -343,11 +429,7 @@ function PromotedPipelinesSection({
         <h2 className="h-section mb-3">{t('runDetail.tabs.promoted')}</h2>
         <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 px-6 py-8 text-center">
           <p className="text-sm text-ink-500 dark:text-ink-400">
-            <Trans
-              t={t}
-              i18nKey="runDetail.promotedEmpty"
-              components={{ b: <span className="font-medium" /> }}
-            />
+            <Trans t={t} i18nKey="runDetail.promotedEmpty" components={{ b: <span className="font-medium" /> }} />
           </p>
         </div>
       </section>
@@ -372,10 +454,7 @@ function PromotedPipelinesSection({
       </div>
       <ul className="rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
         {fromThisRun.map((p) => (
-          <li
-            key={p.id}
-            className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap"
-          >
+          <li key={p.id} className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
             <div className="min-w-0 flex items-center gap-3">
               <span className="pill-accent">{t('runDetail.version', { version: p.version })}</span>
               <div className="min-w-0">
@@ -386,14 +465,10 @@ function PromotedPipelinesSection({
                   {p.name}
                 </Link>
                 {p.model_id && (
-                  <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-mono">
-                    {p.model_id}
-                  </span>
+                  <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-mono">{p.model_id}</span>
                 )}
                 {p.description && (
-                  <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 truncate">
-                    {p.description}
-                  </p>
+                  <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 truncate">{p.description}</p>
                 )}
               </div>
             </div>
@@ -402,11 +477,7 @@ function PromotedPipelinesSection({
                 {t('runDetail.openInRegistry')}
               </Link>
               {canWrite && (
-                <button
-                  type="button"
-                  className="btn-primary text-sm"
-                  onClick={() => setDeployTarget(p)}
-                >
+                <button type="button" className="btn-primary text-sm" onClick={() => setDeployTarget(p)}>
                   {t('runDetail.deploy')}
                 </button>
               )}

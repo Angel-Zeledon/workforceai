@@ -1,0 +1,296 @@
+/**
+ * The merged run page: URL tabs (Leaderboard / Compare / Log / Comments /
+ * Forecast), the default tab per run state, the spec 2.4 header and the old
+ * sibling URLs that now land on a tab.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  trials: vi.fn(),
+  trial: vi.fn(),
+  trialPlot: vi.fn(),
+  cancel: vi.fn(),
+  ensembleOptions: vi.fn(),
+  plotForRun: vi.fn(),
+}));
+
+vi.mock('@/api/endpoints', () => ({
+  runsApi: {
+    get: api.get,
+    trials: api.trials,
+    trial: api.trial,
+    trialPlot: api.trialPlot,
+    cancel: api.cancel,
+    ensembleOptions: api.ensembleOptions,
+    trialDownload: vi.fn(),
+    createEnsemble: vi.fn(),
+  },
+  experimentsApi: {
+    get: () => Promise.resolve({ id: 'e1', name: 'pipeline-studio:Juice', task: 'classification', target: 'y' }),
+  },
+  pipelineSpecsApi: { get: () => Promise.resolve({ id: 'spec1', name: 'Pipeline A', model_selection: { mode: 'compare' } }) },
+  describeApi: { models: () => Promise.resolve([]), metrics: () => Promise.resolve([]) },
+  plotsApi: { forRun: api.plotForRun },
+  pipelinesApi: { list: () => Promise.resolve([]) },
+  workspacesApi: { get: () => Promise.resolve({ id: 'w1', name: 'Studio demo' }) },
+  projectsApi: { get: () => Promise.resolve({ id: 'p1', name: 'Juice demo', tags: [] }) },
+  projectMembersApi: { access: () => Promise.resolve({ can_edit: true, can_manage: true }) },
+}));
+vi.mock('react-plotly.js', () => ({ default: () => null }));
+// Heavy children with their own tests.
+vi.mock('@/components/WorkerLoadCard', () => ({ WorkerLoadCard: () => <div>worker-load</div> }));
+vi.mock('@/components/TrainingChart', () => ({ TrainingChart: () => <div>training-chart</div> }));
+vi.mock('@/components/RunRunningCard', () => ({ RunRunningCard: () => <div>running-card</div> }));
+vi.mock('@/components/FailureDebuggerCard', () => ({ FailureDebuggerCard: () => <div>failure-debugger</div> }));
+vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => <div>run-explainer</div> }));
+vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => <div>comments-panel</div> }));
+vi.mock('@/components/EventLogDrawer', () => ({
+  EventLogDrawer: ({ open }: { open: boolean }) => (open ? <div>event-drawer</div> : null),
+}));
+vi.mock('@/components/deploy/DeployExportPanel', () => ({ DeployExportPanel: () => <div>deploy-export</div> }));
+vi.mock('@/components/PipelineDiagram', () => ({ PipelineDiagram: () => <div>pipeline-diagram</div> }));
+vi.mock('@/components/PlotlyFigure', () => ({
+  PlotlyFigure: ({ title }: { title?: string }) => <div>plot:{title}</div>,
+}));
+
+import { RunDetail } from './RunDetail';
+import { RunResults } from './RunResults';
+import { TrialCompare } from './TrialCompare';
+import { ForecastWorkbench } from './ForecastWorkbench';
+
+const RUN = {
+  id: 'r1abcdef',
+  experiment_id: 'e1',
+  project_id: 'p1',
+  workspace_id: 'w1',
+  status: 'succeeded',
+  started_at: '2026-11-01T10:00:00Z',
+  finished_at: '2026-11-01T10:05:00Z',
+  created_at: '2026-11-01T10:00:00Z',
+  duration_ms: 300_000,
+  error: null,
+  snapshot: { task: 'classification', fold: 5 },
+  pipeline_spec_id: 'spec1',
+  pipeline_spec_version: 3,
+};
+
+const trial = (id: string, accuracy: number, over: Record<string, unknown> = {}) => ({
+  id,
+  run_id: 'r1abcdef',
+  model_id: id,
+  name: id,
+  rank: null,
+  metrics: { Accuracy: accuracy },
+  is_best: false,
+  status: 'succeeded',
+  duration_ms: 1500,
+  error: null,
+  has_artifact: true,
+  size_bytes: 2048,
+  kind: 'compare',
+  ...over,
+});
+
+function Where() {
+  const loc = useLocation();
+  return <div data-testid="where">{`${loc.pathname}${loc.search}`}</div>;
+}
+
+function renderAt(path: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/runs/:runId/results" element={<RunResults />} />
+          <Route path="/runs/:runId/compare" element={<TrialCompare />} />
+          <Route path="/runs/:runId/forecast" element={<ForecastWorkbench />} />
+          <Route
+            path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
+            element={<div>studio-page</div>}
+          />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
+const selectedTab = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.get.mockResolvedValue(RUN);
+  api.trials.mockResolvedValue({
+    run_id: 'r1abcdef',
+    items: [trial('lr', 0.95), trial('ridge', 0.9), trial('nb', 0.8)],
+  });
+  api.ensembleOptions.mockResolvedValue({
+    supported: true,
+    reason: null,
+    task: 'classification',
+    min_members: 2,
+    max_members: 10,
+    blend_methods: [],
+    meta_learners: [],
+    trials: ['lr', 'ridge', 'nb'].map((id) => ({ id, eligible: true, reason: null, supports_proba: true })),
+  });
+  api.trial.mockImplementation((_run: string, id: string) =>
+    Promise.resolve({
+      id,
+      model_id: id,
+      task: 'classification',
+      rank: id === 'lr' ? 1 : 2,
+      is_best: id === 'lr',
+      metrics: { Accuracy: id === 'lr' ? 0.95 : 0.9 },
+      pipeline_tree: null,
+    }),
+  );
+  api.trialPlot.mockResolvedValue({ figure: { data: [], layout: {} } });
+  api.plotForRun.mockResolvedValue({ figure: { data: [], layout: {} } });
+});
+
+describe('<RunDetail> header', () => {
+  it('shows Run #id, status, a meta line linking the pipeline, and Deploy best model as primary', async () => {
+    renderAt('/runs/r1abcdef');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Run #r1abcd' })).toBeInTheDocument();
+    expect(screen.getByText('succeeded')).toBeInTheDocument();
+    const source = await screen.findByRole('link', { name: 'Pipeline A v3' });
+    expect(source).toHaveAttribute('href', '/workspaces/w1/projects/p1/pipeline-studio/spec1');
+    expect(await screen.findByText('3 models')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /deploy best model/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('deploy-export')).toBeInTheDocument();
+  });
+
+  it('Train again is a secondary link to the pipeline spec', async () => {
+    renderAt('/runs/r1abcdef');
+    await userEvent.click(await screen.findByRole('link', { name: /train again/i }));
+    expect(await screen.findByText('studio-page')).toBeInTheDocument();
+  });
+
+  it('hides Train again when the run has no pipeline spec', async () => {
+    api.get.mockResolvedValue({ ...RUN, pipeline_spec_id: null });
+    renderAt('/runs/r1abcdef');
+    await screen.findByRole('button', { name: /deploy best model/i });
+    expect(screen.queryByRole('link', { name: /train again/i })).not.toBeInTheDocument();
+  });
+
+  it('cancel run asks first and is only enabled while the run is pending', async () => {
+    api.get.mockResolvedValue({ ...RUN, status: 'running', finished_at: null, duration_ms: null });
+    api.cancel.mockResolvedValue({});
+    renderAt('/runs/r1abcdef');
+    await screen.findByText('running');
+    // No primary while training; the event log is the secondary action.
+    expect(screen.queryByRole('button', { name: /deploy best model/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel run' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel run' }));
+    await waitFor(() => expect(api.cancel).toHaveBeenCalledWith('r1abcdef'));
+  });
+
+  it('failed runs offer Train again as the primary action', async () => {
+    api.get.mockResolvedValue({ ...RUN, status: 'failed', error: 'ValueError: boom' });
+    renderAt('/runs/r1abcdef');
+    expect(await screen.findByText('ValueError: boom')).toBeInTheDocument();
+    expect(screen.getByText('failure-debugger')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /train again/i })).toHaveClass('bg-accent-600');
+  });
+});
+
+describe('<RunDetail> tabs', () => {
+  it('done: Leaderboard by default; no Forecast tab for a non-time-series run', async () => {
+    renderAt('/runs/r1abcdef');
+    expect(await screen.findByText('run-explainer')).toBeInTheDocument();
+    expect(tabNames()).toEqual(['Leaderboard3', 'Compare', 'Log', 'Comments']);
+    expect(selectedTab()).toHaveTextContent('Leaderboard');
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('running: Log by default, with live progress and the snapshot; the drawer auto-opens', async () => {
+    api.get.mockResolvedValue({ ...RUN, status: 'running', finished_at: null, duration_ms: null });
+    renderAt('/runs/r1abcdef');
+    expect(await screen.findByText('running-card')).toBeInTheDocument();
+    expect(selectedTab()).toHaveTextContent('Log');
+    expect(screen.getByText('worker-load')).toBeInTheDocument();
+    expect(screen.getByText('fold')).toBeInTheDocument();
+    expect(screen.getByText('event-drawer')).toBeInTheDocument();
+  });
+
+  it('switches tabs through ?tab= (Comments) and keeps the run page', async () => {
+    renderAt('/runs/r1abcdef');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Comments' }));
+    expect(screen.getByText('comments-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/runs/r1abcdef?tab=comments');
+  });
+
+  it('?log=1 opens the event log drawer and is stripped from the URL', async () => {
+    renderAt('/runs/r1abcdef?log=1');
+    expect(await screen.findByText('event-drawer')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/runs\/r1abcdef$/));
+  });
+
+  it('Compare: defaults to the two best models, switches with the pickers and shows diagnostics', async () => {
+    renderAt('/runs/r1abcdef?tab=compare');
+    expect(await screen.findByText('Rank #1 · Best')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Model A' })).toHaveValue('lr');
+    expect(screen.getByRole('combobox', { name: 'Model B' })).toHaveValue('ridge');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Model B' }), 'nb');
+    expect(screen.getByTestId('where')).toHaveTextContent('tab=compare&a=lr&b=nb');
+    await userEvent.click(screen.getByRole('radio', { name: /pipeline structure/i }));
+    expect(screen.getAllByText('pipeline-diagram')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('radio', { name: /diagnostics/i }));
+    expect((await screen.findAllByText(/^plot:/)).length).toBeGreaterThan(0);
+  });
+
+  it('Compare needs two trained models', async () => {
+    api.trials.mockResolvedValue({ run_id: 'r1abcdef', items: [trial('lr', 0.95)] });
+    renderAt('/runs/r1abcdef?tab=compare');
+    expect(await screen.findByText(/compare needs two trained models/i)).toBeInTheDocument();
+  });
+
+  it('Leaderboard picks of exactly two models open Compare', async () => {
+    renderAt('/runs/r1abcdef');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select lr for an ensemble' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select nb for an ensemble' }));
+    const bar = screen.getByRole('region', { name: /ensemble actions/i });
+    await userEvent.click(within(bar).getByRole('button', { name: 'Compare' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('tab=compare&a=lr&b=nb');
+    expect(selectedTab()).toHaveTextContent('Compare');
+  });
+
+  it('time-series runs get a Forecast tab with the workbench views', async () => {
+    api.get.mockResolvedValue({ ...RUN, snapshot: { task: 'time_series' } });
+    renderAt('/runs/r1abcdef?tab=forecast');
+    expect(await screen.findByText('plot:Forecast vs. actual')).toBeInTheDocument();
+    expect(tabNames()).toContain('Forecast');
+    await userEvent.click(screen.getByRole('radio', { name: 'ACF / PACF' }));
+    expect(await screen.findByText('plot:Partial autocorrelation')).toBeInTheDocument();
+  });
+
+  it('?tab=forecast on a non-time-series run falls back to the default tab', async () => {
+    renderAt('/runs/r1abcdef?tab=forecast');
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(selectedTab()).toHaveTextContent('Leaderboard');
+  });
+});
+
+describe('old run URLs land on a tab', () => {
+  it.each([
+    ['/runs/r1abcdef/results', '/runs/r1abcdef?tab=leaderboard'],
+    ['/runs/r1abcdef/compare?a=lr&b=nb', '/runs/r1abcdef?a=lr&b=nb&tab=compare'],
+    ['/runs/r1abcdef/forecast', '/runs/r1abcdef?tab=forecast'],
+  ])('%s -> %s', async (from, to) => {
+    renderAt(from);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(to));
+  });
+});

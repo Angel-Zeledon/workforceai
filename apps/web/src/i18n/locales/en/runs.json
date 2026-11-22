@@ -308,6 +308,37 @@
     "failed": "failed",
     "cancelled": "cancelled"
   },
+  "runPage": {
+    "title": "Run #{{id}}",
+    "loading": "Loading run…",
+    "tabsAria": "Run sections",
+    "tabs": {
+      "leaderboard": "Leaderboard",
+      "compare": "Compare",
+      "log": "Log",
+      "comments": "Comments",
+      "forecast": "Forecast"
+    },
+    "deployBest": "Deploy best model",
+    "deployDescription": "Download the model, get a deployment kit, deploy it on this server or register an external deployment.",
+    "trainAgain": "Train again",
+    "eventLog": "Event log",
+    "openEventLog": "Open event log",
+    "modelCard": "Model card",
+    "downloadBest": "Download best model",
+    "cancelRun": "Cancel run",
+    "cancelTitle": "Cancel this run?",
+    "cancelBody": "Training stops now. Models that have not finished are not kept.",
+    "models_one": "{{n}} model",
+    "models_other": "{{n}} models",
+    "pipelineVersion": "{{name}} v{{version}}",
+    "compareSelected": "Compare",
+    "compare": {
+      "needTwo": "Compare needs two trained models in this run.",
+      "pickA": "Model A",
+      "pickB": "Model B"
+    }
+  },
   "runDetail": {
     "title": "Run",
     "tabs": {

@@ -22,10 +22,17 @@ vi.mock('@/api/endpoints', () => ({
   experimentsApi: { get: vi.fn() },
   describeApi: { models: vi.fn(), metrics: vi.fn() },
   pipelineSpecsApi: { get: vi.fn() },
+  pipelinesApi: { list: () => Promise.resolve([]) },
+  workspacesApi: { get: () => Promise.resolve({ id: 'w1', name: 'WS' }) },
+  projectsApi: { get: () => Promise.resolve({ id: 'p1', name: 'Proj', tags: [] }) },
+  projectMembersApi: { access: () => Promise.resolve({ can_edit: true, can_manage: true }) },
 }));
+// Run-page children with their own tests.
+vi.mock('@/components/RunExplainerCard', () => ({ RunExplainerCard: () => null }));
+vi.mock('@/components/EventLogDrawer', () => ({ EventLogDrawer: () => null }));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import { RunResults } from './RunResults';
+import { RunDetail } from './RunDetail';
 
 const trial = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -74,9 +81,9 @@ function setup(task: string, snapshot: Record<string, unknown>, items: unknown[]
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/runs/r1/results']}>
+      <MemoryRouter initialEntries={['/runs/r1']}>
         <Routes>
-          <Route path="/runs/:runId/results" element={<RunResults />} />
+          <Route path="/runs/:runId" element={<RunDetail />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -90,7 +97,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
-describe('<RunResults> for anomaly and time-series runs', () => {
+describe('Run page Leaderboard for anomaly and time-series runs', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('shows the anomaly-score distribution from the API for the picked detector', async () => {

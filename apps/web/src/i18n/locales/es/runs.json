@@ -308,6 +308,37 @@
     "failed": "fallida",
     "cancelled": "cancelada"
   },
+  "runPage": {
+    "title": "Ejecución #{{id}}",
+    "loading": "Cargando ejecución…",
+    "tabsAria": "Secciones de la ejecución",
+    "tabs": {
+      "leaderboard": "Ranking",
+      "compare": "Comparar",
+      "log": "Registro",
+      "comments": "Comentarios",
+      "forecast": "Pronóstico"
+    },
+    "deployBest": "Desplegar el mejor modelo",
+    "deployDescription": "Descarga el modelo, obtén un kit de despliegue, despliégalo en este servidor o registra un despliegue externo.",
+    "trainAgain": "Entrenar de nuevo",
+    "eventLog": "Registro de eventos",
+    "openEventLog": "Abrir registro de eventos",
+    "modelCard": "Ficha del modelo",
+    "downloadBest": "Descargar el mejor modelo",
+    "cancelRun": "Cancelar ejecución",
+    "cancelTitle": "¿Cancelar esta ejecución?",
+    "cancelBody": "El entrenamiento se detiene ahora. Los modelos que no hayan terminado no se conservan.",
+    "models_one": "{{n}} modelo",
+    "models_other": "{{n}} modelos",
+    "pipelineVersion": "{{name}} v{{version}}",
+    "compareSelected": "Comparar",
+    "compare": {
+      "needTwo": "Para comparar hacen falta dos modelos entrenados en esta ejecución.",
+      "pickA": "Modelo A",
+      "pickB": "Modelo B"
+    }
+  },
   "runDetail": {
     "title": "Ejecución",
     "tabs": {

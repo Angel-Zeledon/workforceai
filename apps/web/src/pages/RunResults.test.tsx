@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('@/api/endpoints', () => ({
@@ -20,7 +20,13 @@ vi.mock('@/api/endpoints', () => ({
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import { RunResults } from './RunResults';
+import { RunLeaderboard, useRunResults } from './RunResults';
+
+/** The run page's Leaderboard tab body (the page header has its own tests). */
+function Leaderboard() {
+  const { runId = '' } = useParams();
+  return <RunLeaderboard data={useRunResults(runId)} />;
+}
 
 const trial = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -80,13 +86,9 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/runs/r1/results']}>
+      <MemoryRouter initialEntries={['/runs/r1']}>
         <Routes>
-          <Route path="/runs/:runId/results" element={<RunResults />} />
-          <Route
-            path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
-            element={<div>studio-page</div>}
-          />
+          <Route path="/runs/:runId" element={<Leaderboard />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -102,7 +104,7 @@ function rowNames(): string[] {
     .map((r) => within(r).queryAllByRole('cell')[1]?.textContent ?? '');
 }
 
-describe('<RunResults>', () => {
+describe('<RunLeaderboard>', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setRun();
@@ -237,38 +239,10 @@ describe('<RunResults>', () => {
     expect(screen.getByText('+2 more')).toBeInTheDocument();
   });
 
-  it('tabs: All models by default; Deploy & export swaps the panel and back', async () => {
-    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
+  it('shows a loading state while the trials load', async () => {
+    vi.mocked(runsApi.trials).mockReturnValue(new Promise(() => {}) as never);
     renderPage();
-    expect(await screen.findByRole('table')).toBeInTheDocument();
-    const deploy = screen.getByRole('tab', { name: /deploy & export/i });
-    await userEvent.click(deploy);
-    expect(deploy).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /all models/i }));
-    expect(await screen.findByRole('table')).toBeInTheDocument();
-  });
-
-  it('Train again goes to the pipeline studio spec', async () => {
-    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: /train again/i }));
-    expect(await screen.findByText('studio-page')).toBeInTheDocument();
-  });
-
-  it('hides Train again when the run has no pipeline spec', async () => {
-    setRun({ pipeline_spec_id: null });
-    setTrials([trial('a', { metrics: { R2: 0.9 } })]);
-    renderPage();
-    await screen.findByText('Best model');
-    expect(screen.queryByRole('button', { name: /train again/i })).not.toBeInTheDocument();
-  });
-
-  it('shows a loading state', () => {
-    vi.mocked(runsApi.get).mockReturnValue(new Promise(() => {}) as never);
-    setTrials([]);
-    renderPage();
-    expect(screen.getByText(/loading results/i)).toBeInTheDocument();
+    expect(await screen.findByText(/loading results/i)).toBeInTheDocument();
   });
 
   it('shows an error state with retry when trials fail to load', async () => {
@@ -289,7 +263,7 @@ describe('<RunResults>', () => {
   });
 });
 
-describe('<RunResults> ensembles', () => {
+describe('<RunLeaderboard> ensembles', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setRun({ snapshot: { task: 'classification' } });
