@@ -500,7 +500,8 @@
       "plots": "Gráficos",
       "predict": "Predecir",
       "validation": "Validación",
-      "artifact": "Artefacto"
+      "artifact": "Artefacto",
+      "modelCard": "Ficha del modelo"
     },
     "rankBest": "{{rank}} · Mejor",
     "builtFrom_one": "Creado a partir de {{count}} prueba de origen",
@@ -576,7 +577,9 @@
       "derived": "Derivado de"
     },
     "delta": "Δ",
-    "sha256": "SHA-256"
+    "sha256": "SHA-256",
+    "improve": "Mejorar",
+    "deploy": "Desplegar"
   },
   "modelCardExport": {
     "title": "Ficha del modelo — {{model}}",

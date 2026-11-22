@@ -145,7 +145,8 @@ const tab = (name: string) =>
   within(tablist()).getByRole('tab', {
     name: new RegExp(`^${pseudo(name).replace(/[[\]().]/g, '\\$&')}`),
   });
-const panel = () => within(tablist().closest('section') as HTMLElement);
+const panel = () =>
+  within(document.querySelector<HTMLElement>('[role="tabpanel"]') as HTMLElement);
 
 /** Render, wait for the header, and open tab `name` (if given). */
 async function openTab(name?: string, trial?: Record<string, unknown>) {

@@ -2,7 +2,7 @@
  * Model Card — per-model deep-dive at /runs/:runId/model-card.
  *
  * Layout:
- *   [breadcrumb] · h1 · description
+ *   h1 · description (breadcrumb comes from the nav registry)
  *   [KPI strip from leaderboard]
  *   [Tabs: Diagnostics | Explainability | Curves | Raw]
  *   [grid of <PlotlyFigure> cards]
@@ -21,7 +21,6 @@ import { useTranslation } from 'react-i18next';
 
 import { plotsApi, runsApi } from '../api/endpoints';
 import { errorMessage } from '../api/client';
-import { BackButton } from '../components/BackButton';
 import { PlotlyFigure } from '../components/PlotlyFigure';
 import { Dialog } from '../components/Dialog';
 import type { PlotEnvelope, PlotRegistry } from '../api/types';
@@ -279,10 +278,20 @@ function NoPipelineEmptyState({
 
 // ─── Main page ────────────────────────────────────────────────────
 
-export function ModelCard() {
+/**
+ * The model-card body (KPI strip + plot tabs, or the not-promoted empty
+ * state), reusable as a tab panel. `onNeedsPromotion` lets the page header
+ * hide its "back to run" button while the empty state shows its own.
+ */
+export function ModelCardPanel({
+  runId,
+  onNeedsPromotion,
+}: {
+  runId: string;
+  onNeedsPromotion?: (needs: boolean) => void;
+}) {
   const { t } = useTranslation('runs');
   const qc = useQueryClient();
-  const { runId = '' } = useParams<{ runId: string }>();
   const [tab, setTab] = useState<Tab>('diagnostics');
   const [promoteOpen, setPromoteOpen] = useState(false);
 
@@ -350,6 +359,9 @@ export function ModelCard() {
   });
 
   const needsPromotion = probe.isError && isNoPipelineError(probe.error);
+  useEffect(() => {
+    onNeedsPromotion?.(needsPromotion);
+  }, [needsPromotion, onNeedsPromotion]);
 
   const handlePromoteSuccess = () => {
     // Re-fetch all plots for this run + the registry.
@@ -364,44 +376,6 @@ export function ModelCard() {
 
   return (
     <div className="space-y-8">
-      {/* ─── Hero ─────────────────────────────────────────────── */}
-      <PageHeader
-        title={t('modelCard.title')}
-        subtitle={
-          run.data?.status === 'succeeded'
-            ? t('modelCard.subtitle', { id: runId.slice(0, 8) })
-            : t('forecastWorkbench.awaiting')
-        }
-        actions={
-          <>
-            {!needsPromotion && (
-              <Link to={`/runs/${runId}`} className="btn-secondary shrink-0">
-                {t('modelCard.backToRun')}
-              </Link>
-            )}
-          </>
-        }
-        breadcrumb={
-          <>
-          <BackButton />
-          <nav className="text-xs text-ink-500 dark:text-ink-400">
-              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors">
-                {t('items.workspaces', { ns: 'nav' })}
-              </Link>
-              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <Link
-                to={`/runs/${runId}`}
-                className="hover:text-ink-900 dark:hover:text-ink-50 transition-colors"
-              >
-                {t('forecastWorkbench.runCrumb', { id: runId.slice(0, 8) })}
-              </Link>
-              <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-              <span className="text-ink-700 dark:text-ink-300">{t('modelCard.title')}</span>
-            </nav>
-          </>
-        }
-      />
-
       {/* ─── KPI strip ────────────────────────────────────────── */}
       <KpiStrip leaderboard={run.data?.leaderboard} />
 
@@ -456,6 +430,35 @@ export function ModelCard() {
         onClose={() => setPromoteOpen(false)}
         onSuccess={handlePromoteSuccess}
       />
+    </div>
+  );
+}
+
+// ─── Standalone page (/runs/:runId/model-card) ────────────────────
+// Kept for the old URL (N2 redirects it to the trial's Model card tab).
+
+export function ModelCard() {
+  const { t } = useTranslation('runs');
+  const { runId = '' } = useParams<{ runId: string }>();
+  const [needsPromotion, setNeedsPromotion] = useState(false);
+  const run = useQuery({
+    queryKey: ['runs', runId],
+    queryFn: () => runsApi.get(runId),
+    enabled: !!runId,
+  });
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title={t('modelCard.title')}
+        meta={
+          run.data?.status === 'succeeded'
+            ? t('modelCard.subtitle', { id: runId.slice(0, 8) })
+            : t('forecastWorkbench.awaiting')
+        }
+        secondary={needsPromotion ? [] : [{ label: t('modelCard.backToRun'), to: `/runs/${runId}` }]}
+      />
+      <ModelCardPanel runId={runId} onNeedsPromotion={setNeedsPromotion} />
     </div>
   );
 }

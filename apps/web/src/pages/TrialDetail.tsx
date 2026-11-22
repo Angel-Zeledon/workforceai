@@ -25,7 +25,18 @@
  * headers and 401s.
  */
 
-import { ArrowRight, Check, Star } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Download,
+  FileText,
+  GitCompare,
+  Rocket,
+  ScrollText,
+  Sparkles,
+  Star,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -34,15 +45,11 @@ import { Trans, useTranslation } from 'react-i18next';
 import { LazyPlot as Plot } from '@/components/LazyPlot';
 import {
   describeApi,
-  experimentsApi,
   pipelinesApi,
   plotsApi,
-  projectsApi,
   runsApi,
-  workspacesApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import {
   EnsembleDialog,
@@ -58,6 +65,9 @@ import type { PipelineNode, PlotEnvelope, TaskType } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
+import type { MenuEntry } from '@/components/ui/OverflowMenu';
+import { useUrlTab } from '@/nav/useUrlTab';
+import { ModelCardPanel } from './ModelCard';
 import { PLOT_COLORS, usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import {
@@ -79,6 +89,7 @@ type Tab =
   | 'plots'
   | 'predict'
   | 'validation'
+  | 'modelCard'
   | 'artifact'
   | 'deploy';
 type PlotCategory = 'diagnostics' | 'explainability' | 'curves' | 'raw';
@@ -210,7 +221,22 @@ export function TrialDetail() {
     return card?.name ?? id;
   }, [models.data, trial.data?.model_id]);
 
-  const [tab, setTab] = useState<Tab>('overview');
+  // Sections are URL tabs (`?tab=`), so a section (e.g. Model card) is linkable.
+  const tdForTabs = trial.data;
+  const tab = useUrlTab<Tab>({
+    tabs: [
+      { value: 'overview', label: t('trialDetail.tabs.overview') },
+      { value: 'pipeline', label: t('trialDetail.tabs.pipeline'), badge: tdForTabs?.pipeline_steps?.length || 0 },
+      { value: 'params', label: t('trialDetail.tabs.params'), badge: Object.keys(tdForTabs?.params ?? {}).length },
+      { value: 'plots', label: t('trialDetail.tabs.plots'), badge: tdForTabs?.available_plots?.length || 0 },
+      { value: 'predict', label: t('trialDetail.tabs.predict') },
+      { value: 'validation', label: t('trialDetail.tabs.validation') },
+      { value: 'modelCard', label: t('trialDetail.tabs.modelCard') },
+      { value: 'artifact', label: t('trialDetail.tabs.artifact') },
+      { value: 'deploy', label: t('runResults.deployTab') },
+    ],
+    'aria-label': t('trialDetail.sectionsAria'),
+  });
 
   // For "vs Best" deltas: pull all trials of this run and locate the
   // winner. Cheap — same query the parent run page uses.
@@ -308,6 +334,7 @@ export function TrialDetail() {
   }
 
   const td = trial.data;
+  const canRunActions = td.has_artifact && run.data?.status === 'succeeded';
   const numericMetrics = Object.entries(td.metrics).filter(
     ([, v]) => typeof v === 'number',
   ) as [string, number][];
@@ -316,29 +343,12 @@ export function TrialDetail() {
     a.localeCompare(b),
   );
 
-  const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'overview', label: t('trialDetail.tabs.overview') },
-    { id: 'pipeline', label: t('trialDetail.tabs.pipeline'), count: td.pipeline_steps?.length || 0 },
-    { id: 'params', label: t('trialDetail.tabs.params'), count: finalEstimatorParams.length },
-    { id: 'plots', label: t('trialDetail.tabs.plots'), count: td.available_plots?.length || 0 },
-    { id: 'predict', label: t('trialDetail.tabs.predict') },
-    { id: 'validation', label: t('trialDetail.tabs.validation') },
-    { id: 'artifact', label: t('trialDetail.tabs.artifact') },
-    { id: 'deploy', label: t('runResults.deployTab') },
-  ];
-
   return (
     <div className="space-y-8">
-      {/* ─── Header ─── */}
+      {/* ─── Header: one primary, Compare + Improve, the rest in the overflow ─── */}
       <PageHeader
-        breadcrumb={
-          <>
-            <BackButton to={`/runs/${runId}`} />
-            <Lineage run={run.data} runId={runId} trialModelId={td.model_id} />
-          </>
-        }
         title={friendlyName || td.model_id}
-        subtitle={
+        status={
           <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             <span className={`pill-${td.is_best ? 'success' : 'neutral'} capitalize`}>
               {td.is_best
@@ -360,115 +370,93 @@ export function TrialDetail() {
             {td.fitted_pipeline_id && (
               <span className="pill-accent">{t('trialDetail.promoted')}</span>
             )}
-            <span className="font-mono">{td.model_id}</span>
           </span>
         }
-        actions={
-          <>
-            <ModelCardExportButton trial={td} modelName={friendlyName || td.model_id} />
-            <button
-              type="button"
-              className="btn-secondary inline-flex items-center gap-2"
-              onClick={() => setLogOpen(true)}
-              title={t('trialDetail.eventLogHint')}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="M4 6h16M4 12h16M4 18h10" />
-              </svg>
-              {t('eventStream.title')}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setCompareOpen(true)}
-              disabled={(trialsList.data?.items?.length ?? 0) <= 1}
-              title={t('trialDetail.compareHint')}
-            >
-              {t('trialDetail.compare')}
-            </button>
-            {canEdit && (
-              <>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setTuneOpen(true)}
-              disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
-              title={t('trialDetail.tuneHint')}
-            >
-              {t('trialDetail.tune')}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setEnsembleOpen(true)}
-              disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
-              title={t('trialDetail.ensembleHint')}
-            >
-              {t('trialDetail.ensemble')}
-            </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => download.mutate()}
-              disabled={!td.has_artifact || download.isPending}
-              title={
-                !td.has_artifact ? t('trialDetail.noArtifact') : undefined
-              }
-            >
-              {download.isPending ? t('trialDetail.downloading') : t('trialDetail.download')}
-            </button>
-            {!canEdit ? null : td.fitted_pipeline_id ? (
-              <>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    if (
-                      window.confirm(t('trialDetail.withdrawConfirm'))
-                    ) {
-                      unpromote.mutate();
-                    }
-                  }}
-                  disabled={unpromote.isPending}
-                  title={t('trialDetail.withdrawHint')}
-                >
-                  {unpromote.isPending ? t('trialDetail.withdrawing') : t('trialDetail.withdraw')}
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled
-                  title={t('trialDetail.alreadyPromotedHint')}
-                >
-                  {t('trialDetail.alreadyPromoted')}
-                  <Check className="ml-1 inline h-3.5 w-3.5" aria-hidden />
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => setPromoteOpen(true)}
-                disabled={!td.has_artifact || run.data?.status !== 'succeeded'}
-                title={t('trialDetail.promoteHint')}
-              >
-                {t('trialDetail.promote')}
-              </button>
-            )}
-          </>
+        meta={<span className="font-mono">{td.model_id}</span>}
+        primary={
+          !canEdit
+            ? undefined
+            : td.fitted_pipeline_id
+              ? { label: t('trialDetail.deploy'), icon: Rocket, onClick: () => tab.setValue('deploy') }
+              : {
+                  label: t('trialDetail.promote'),
+                  icon: Check,
+                  onClick: () => setPromoteOpen(true),
+                  disabled: !canRunActions,
+                  title: t('trialDetail.promoteHint'),
+                }
         }
+        secondary={[
+          {
+            label: t('trialDetail.compare'),
+            icon: GitCompare,
+            onClick: () => setCompareOpen(true),
+            disabled: (trialsList.data?.items?.length ?? 0) <= 1,
+            title: t('trialDetail.compareHint'),
+          },
+          ...(canEdit
+            ? [
+                {
+                  label: t('trialDetail.improve'),
+                  icon: Sparkles,
+                  menu: [
+                    {
+                      label: t('trialDetail.tune'),
+                      hint: t('trialDetail.tuneHint'),
+                      disabled: !canRunActions,
+                      onSelect: () => setTuneOpen(true),
+                    },
+                    {
+                      label: t('trialDetail.ensemble'),
+                      hint: t('trialDetail.ensembleHint'),
+                      disabled: !canRunActions,
+                      onSelect: () => setEnsembleOpen(true),
+                    },
+                  ] satisfies MenuEntry[],
+                },
+              ]
+            : []),
+        ]}
+        overflow={[
+          {
+            label: download.isPending ? t('trialDetail.downloading') : t('trialDetail.download'),
+            icon: Download,
+            hint: !td.has_artifact ? t('trialDetail.noArtifact') : undefined,
+            disabled: !td.has_artifact || download.isPending,
+            onSelect: () => download.mutate(),
+          },
+          {
+            label: t('trialDetail.exportCard'),
+            icon: FileText,
+            hint: t('trialDetail.exportCardHint'),
+            onSelect: () => exportModelCard(td, friendlyName || td.model_id, t),
+          },
+          {
+            label: t('eventStream.title'),
+            icon: ScrollText,
+            hint: t('trialDetail.eventLogHint'),
+            onSelect: () => setLogOpen(true),
+          },
+          ...(canEdit && td.fitted_pipeline_id
+            ? ([
+                { type: 'separator' },
+                {
+                  label: unpromote.isPending ? t('trialDetail.withdrawing') : t('trialDetail.withdraw'),
+                  icon: Undo2,
+                  hint: t('trialDetail.withdrawHint'),
+                  destructive: true,
+                  disabled: unpromote.isPending,
+                  onSelect: () => unpromote.mutate(),
+                  confirm: {
+                    title: t('trialDetail.withdraw'),
+                    body: t('trialDetail.withdrawConfirm'),
+                    confirmLabel: t('trialDetail.withdraw'),
+                  },
+                },
+              ] satisfies MenuEntry[])
+            : []),
+        ]}
+        tabs={<Tabs {...tab.tabsProps} />}
       />
       {td.parent_trial_ids && td.parent_trial_ids.length > 0 && (
         <ParentLineage runId={runId} parentTrialIds={td.parent_trial_ids} kind={td.kind} />
@@ -521,17 +509,11 @@ export function TrialDetail() {
         </section>
       )}
 
-      {/* ─── Tabs ─── */}
+      {/* ─── Tab panel (the tab bar lives in the header) ─── */}
       <section>
-        <Tabs
-          tabs={tabs.map((tt) => ({ value: tt.id, label: tt.label, badge: tt.count }))}
-          value={tab}
-          onChange={setTab}
-          aria-label={t('trialDetail.sectionsAria')}
-        />
-        <div className="pt-4">
+        <div {...tab.panelProps} className="pt-1">
 
-        {tab === 'overview' && (
+        {tab.value === 'overview' && (
           <OverviewTab
             runId={runId}
             trialId={trialId}
@@ -549,9 +531,9 @@ export function TrialDetail() {
             parentTrialIds={td.parent_trial_ids ?? []}
           />
         )}
-        {tab === 'pipeline' && <PipelineTab steps={td.pipeline_steps ?? []} />}
-        {tab === 'params' && <ParamsTab entries={finalEstimatorParams} />}
-        {tab === 'plots' && (
+        {tab.value === 'pipeline' && <PipelineTab steps={td.pipeline_steps ?? []} />}
+        {tab.value === 'params' && <ParamsTab entries={finalEstimatorParams} />}
+        {tab.value === 'plots' && (
           <PlotsTab
             runId={runId}
             trialId={trialId}
@@ -559,7 +541,7 @@ export function TrialDetail() {
             task={td.task ?? task ?? null}
           />
         )}
-        {tab === 'predict' && (
+        {tab.value === 'predict' && (
           <PredictTab
             runId={runId}
             trialId={trialId}
@@ -567,15 +549,16 @@ export function TrialDetail() {
             inputSchema={td.input_schema ?? null}
           />
         )}
-        {tab === 'validation' && (
+        {tab.value === 'validation' && (
           <ValidationTab
             runId={runId}
             trialId={trialId}
             task={td.task ?? task ?? null}
           />
         )}
-        {tab === 'artifact' && <ArtifactTab trial={td} />}
-        {tab === 'deploy' && (
+        {tab.value === 'modelCard' && <ModelCardPanel runId={runId} />}
+        {tab.value === 'artifact' && <ArtifactTab trial={td} />}
+        {tab.value === 'deploy' && (
           <DeployExportPanel
             runId={runId}
             workspaceId={run.data?.workspace_id ?? td.workspace_id}
@@ -1299,100 +1282,6 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
   );
 }
 
-// ─── Lineage breadcrumb ──────────────────────────────────────────
-
-function Lineage({
-  run,
-  runId,
-  trialModelId,
-}: {
-  run:
-    | {
-        workspace_id?: string | null;
-        project_id?: string | null;
-        experiment_id?: string | null;
-      }
-    | undefined;
-  runId: string;
-  trialModelId: string;
-}) {
-  const { t } = useTranslation('runs');
-  const wsId = run?.workspace_id ?? null;
-  const projId = run?.project_id ?? null;
-  const expId = run?.experiment_id ?? null;
-
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId!),
-    enabled: !!wsId,
-    staleTime: 5 * 60 * 1000,
-  });
-  const proj = useQuery({
-    queryKey: ['projects', wsId, projId],
-    queryFn: () => projectsApi.get(wsId!, projId!),
-    enabled: !!wsId && !!projId,
-    staleTime: 5 * 60 * 1000,
-  });
-  const exp = useQuery({
-    queryKey: ['experiments', projId, expId],
-    queryFn: () => experimentsApi.get(projId!, expId!),
-    enabled: !!projId && !!expId,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  return (
-    <nav className="text-xs text-ink-500 dark:text-ink-400 mb-2 flex items-center flex-wrap gap-y-0.5">
-      <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-        {t('items.workspaces', { ns: 'nav' })}
-      </Link>
-      {wsId && (
-        <>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <Link
-            to={`/workspaces/${wsId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {ws.data?.name ?? wsId.slice(0, 8)}
-          </Link>
-        </>
-      )}
-      {wsId && projId && (
-        <>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <Link
-            to={`/workspaces/${wsId}/projects/${projId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {proj.data?.name ?? projId.slice(0, 8)}
-          </Link>
-        </>
-      )}
-      {wsId && projId && expId && (
-        <>
-          <span className="mx-1.5 text-ink-300">/</span>
-          <Link
-            to={`/workspaces/${wsId}/projects/${projId}/experiments/${expId}`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {exp.data?.name ?? expId.slice(0, 8)}
-          </Link>
-        </>
-      )}
-      <span className="mx-1.5 text-ink-300">/</span>
-      <Link
-        to={`/runs/${runId}`}
-        className="hover:text-ink-900 dark:hover:text-ink-50 font-mono"
-      >
-        {t('runDetail.breadcrumb', { id: runId.slice(0, 8) })}
-      </Link>
-      <span className="mx-1.5 text-ink-300">/</span>
-      <span className="text-ink-700 dark:text-ink-300 font-mono">
-        {t('trialDetail.breadcrumb', { model: trialModelId })}
-      </span>
-    </nav>
-  );
-}
-
 // ─── Promote history badge ──────────────────────────────────────
 
 function PromoteHistoryCard({
@@ -1645,37 +1534,18 @@ function buildModelCardMarkdown(tr: ExportTrial, modelName: string, t: TFunction
   return lines.join('\n');
 }
 
-function ModelCardExportButton({
-  trial,
-  modelName,
-}: {
-  trial: ExportTrial;
-  modelName: string;
-}) {
-  const { t } = useTranslation('runs');
-  const handleExport = () => {
-    const md = buildModelCardMarkdown(trial, modelName, t);
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safe = (modelName || 'model').replace(/[^a-zA-Z0-9._-]/g, '_');
-    a.href = url;
-    a.download = `${safe}-model-card.md`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  };
-  return (
-    <button
-      type="button"
-      className="btn-secondary"
-      onClick={handleExport}
-      title={t('trialDetail.exportCardHint')}
-    >
-      {t('trialDetail.exportCard')}
-    </button>
-  );
+function exportModelCard(trial: ExportTrial, modelName: string, t: TFunction<'runs'>) {
+  const md = buildModelCardMarkdown(trial, modelName, t);
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safe = (modelName || 'model').replace(/[^a-zA-Z0-9._-]/g, '_');
+  a.href = url;
+  a.download = `${safe}-model-card.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 // ─── Compare picker ─────────────────────────────────────────────
