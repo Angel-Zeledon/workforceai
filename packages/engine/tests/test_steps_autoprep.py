@@ -5,8 +5,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
-from sklearn.linear_model import LogisticRegression
-
 from pycaret.steps.compiler import (
     AUTO_PREP_STEP,
     StepDtypeError,
@@ -14,6 +12,7 @@ from pycaret.steps.compiler import (
     simulate_schema,
 )
 from pycaret.steps.dtypes import infer_kind, kind_from_schema_column
+from sklearn.linear_model import LogisticRegression
 
 
 @pytest.fixture

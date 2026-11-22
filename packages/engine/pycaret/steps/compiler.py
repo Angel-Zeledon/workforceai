@@ -13,10 +13,9 @@ from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline as SkPipeline
 
-from pycaret.steps.base import canonical_step_type, get_step
 from pycaret.steps.autoprep import AutoFeaturePrep, BoolToInt
+from pycaret.steps.base import canonical_step_type, get_step
 from pycaret.steps.dtypes import EMPTY, accepted_kinds, infer_kind, step_accepts
-
 
 #: Name of the trailing automatic-preparation stage of every compiled pipeline.
 AUTO_PREP_STEP = "auto_prepare"

@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
+import { validationErrorText } from '@/api/errors';
 import type { TFunction } from 'i18next';
 import {
   describeApi,
@@ -388,7 +389,7 @@ export function PipelineStudio() {
 
   const errorsByStepId = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const e of validation?.errors ?? []) m[e.step_id] = e.message;
+    for (const e of validation?.errors ?? []) m[e.step_id] = validationErrorText(e);
     return m;
   }, [validation]);
 
@@ -575,6 +576,7 @@ export function PipelineStudio() {
         <StepCatalogPanel
           className="max-h-[50vh] lg:max-h-none lg:h-full"
           catalog={stepCatalog}
+          datasetColumns={profile.data ? datasetColumns : undefined}
           onAddStep={(card) => handleAddStep(card)}
           disabled={save.isPending}
         />

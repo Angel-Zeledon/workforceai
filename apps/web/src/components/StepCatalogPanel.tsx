@@ -26,9 +26,12 @@ import type { StepCard } from '@/api/types';
 import { useCatalogLocalizer } from '@/i18n/hyperparams';
 import { categoryLabel, getCategoryMeta } from './stepCategoryStyle';
 import { STEP_DND_MIME } from './PipelineStudio.helpers';
+import { isStepOffered } from './stepCompatibility';
 
 export interface StepCatalogPanelProps {
   catalog: StepCard[];
+  /** Dataset columns: steps no column can feed are not offered. */
+  datasetColumns?: { name: string; kind: string }[];
   onAddStep: (card: StepCard) => void;
   disabled?: boolean;
   className?: string;
@@ -44,6 +47,7 @@ function missingExtraHint(card: StepCard, t: TFunction<'studio'>): string | null
 
 export function StepCatalogPanel({
   catalog,
+  datasetColumns,
   onAddStep,
   disabled,
   className = '',
@@ -56,7 +60,8 @@ export function StepCatalogPanel({
 
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const localized = catalog.map(stepCard);
+    const offered = datasetColumns ? catalog.filter((c) => isStepOffered(c, datasetColumns)) : catalog;
+    const localized = offered.map(stepCard);
     const filtered = q
       ? localized.filter(
           (c) =>
@@ -72,7 +77,7 @@ export function StepCatalogPanel({
       byCategory.set(card.category, bucket);
     }
     return [...byCategory.entries()];
-  }, [catalog, search, stepCard]);
+  }, [catalog, datasetColumns, search, stepCard]);
 
   const searching = search.trim().length > 0;
   const firstCategory = catalog[0]?.category;

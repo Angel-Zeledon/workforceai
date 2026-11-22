@@ -302,6 +302,7 @@
     "spec_min_samples_min_samples_cannot_exceed": "spec.min_samples ({{min_samples}}) cannot exceed spec.{{key2}} ({{size3}}): a window of {{size3}} one-row predictions holds at most {{size3}} values per feature, so no feature would ever be scored. Raise {{key2}} or lower min_samples.",
     "spec_resolve_ratio_must_be_in_0": "spec.resolve_ratio must be in (0, 1].",
     "status_must_be_one_of_alert_statuses": "Status must be one of {{alert_statuses}}",
+    "step_step_id_cannot_run_on_column": "Step {{step_id}}: {{step_type}} cannot run on column '{{column}}' (a {{dtype}} column). It accepts {{accepted}} columns.",
     "step_step_id_message": "Step {{step_id}}: {{message_}}",
     "table_name_must_be_a_list_of": "Table '{{name}}' must be a list of row objects.",
     "target_column_is_required_for_task_when": "target_column is required for {{task}} when a dataset is given.",

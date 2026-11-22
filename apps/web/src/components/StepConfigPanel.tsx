@@ -15,6 +15,7 @@ import type { DatasetColumn } from '@/api/endpoints';
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 import { stepParamKey, useHyperparamLocalizer } from '@/i18n/hyperparams';
 import { StepParamInput } from './StepParamInput';
+import { acceptedKinds, isKindCompatible } from './stepCompatibility';
 
 export interface StepConfigPanelProps {
   step: PipelineSpecStep;
@@ -47,11 +48,13 @@ export function StepConfigPanel({
   const columnNames = useMemo(() => datasetColumns.map((c) => c.name), [datasetColumns]);
 
   const matchesDtype = useMemo(() => {
-    const applicable = card?.applicable_dtypes ?? ['any'];
-    if (applicable.includes('any')) return () => true;
-    const allowed = new Set(applicable);
-    return (col: DatasetColumn) => allowed.has(col.kind);
-  }, [card]);
+    if (!card) return () => true;
+    return (col: DatasetColumn) => isKindCompatible(card, col.kind, step.params);
+  }, [card, step.params]);
+  const acceptedList = useMemo(
+    () => (card ? [...(acceptedKinds(card, step.params) ?? [])] : []),
+    [card, step.params],
+  );
 
   const grouped = useMemo(() => {
     const params = card?.param_schema ?? [];
@@ -147,7 +150,7 @@ export function StepConfigPanel({
                         }`}
                         title={
                           mismatch
-                            ? t('config.dtypeMismatch', { dtypes: (card?.applicable_dtypes ?? []).join('/') })
+                            ? t('config.dtypeMismatch', { dtypes: acceptedList.join('/') })
                             : undefined
                         }
                       >
