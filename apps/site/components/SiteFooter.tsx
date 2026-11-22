@@ -6,6 +6,7 @@ import { APP_URL, LOGIN_URL, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
 
 const LINKS = [
   { href: '/#pricing', label: 'Pricing' },
+  { href: '/#contact', label: 'Contact' },
   { href: SALES_URL, label: SALES_EMAIL },
   { href: LOGIN_URL, label: 'Sign in' },
   { href: `${APP_URL}/legal/terms`, label: 'Terms' },

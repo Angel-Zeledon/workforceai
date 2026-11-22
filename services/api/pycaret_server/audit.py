@@ -62,6 +62,8 @@ SKIP_PATH_PREFIXES = (
     "/api/v1/auth/refresh",
     # Stripe deliveries: signed customer data, recorded in billing_events.
     "/api/v1/billing/stripe/webhook",
+    # Sales leads live in sales_leads; never copy message bodies into the log.
+    "/api/v1/public/contact",
     "/healthz",
     "/openapi.json",
     "/docs",

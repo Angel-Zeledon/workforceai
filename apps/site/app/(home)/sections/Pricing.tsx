@@ -1,6 +1,6 @@
 import { ArrowRight, Check } from 'lucide-react';
 
-import { LICENSE_PRICE, SALES_EMAIL, SALES_URL } from '@/lib/app-url';
+import { LICENSE_PRICE, SALES_EMAIL } from '@/lib/app-url';
 
 const INCLUDED = [
   'Upload files or connect PostgreSQL, MySQL, SQL Server, Oracle, BigQuery or Snowflake',
@@ -39,13 +39,13 @@ export function Pricing() {
               Contact our sales team to purchase your license.
             </p>
             <a
-              href={SALES_URL}
+              href="#contact"
               className="mt-6 inline-flex items-center justify-center gap-2 rounded-[9px] bg-accent-600 px-5 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
             >
               Contact sales
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
-            <a href={SALES_URL} className="mt-3 text-center text-xs text-ink-500 hover:text-ink-700">
+            <a href="#contact" className="mt-3 text-center text-xs text-ink-500 hover:text-ink-700">
               {SALES_EMAIL}
             </a>
           </div>

@@ -6,7 +6,7 @@ The marketing landing page at mlflow.es. Single page, static export.
 
 ```
 app/page.tsx                 composes the sections
-app/(home)/sections/         Hero, ProductPreview, Features, Pricing, Faq
+app/(home)/sections/         Hero, ProductPreview, Features, Pricing, Contact, Faq
 components/                  SiteHeader, SiteFooter, Wordmark
 lib/app-url.ts               APP_URL, LOGIN_URL, SALES_URL, LICENSE_PRICE
 ```

@@ -170,6 +170,23 @@ never logged; a failed send logs the exception type only.
 | `PYCARET_SMTP_FROM` | the username | sender address |
 | `PYCARET_SMTP_FROM_NAME` | `mlflow` | display name put in front of a bare `SMTP_FROM` |
 | `PYCARET_PUBLIC_BASE_URL` | unset | required for any account email |
+| `PYCARET_SALES_EMAIL` | `sales@mlflow.es` | inbox that receives landing-page "contact sales" leads (see below) |
+
+### Sales contact form
+
+`POST /api/v1/public/contact` (no auth) backs the landing page's "Talk to
+sales" form. Each submission is stored in `sales_leads` first (so nothing is
+lost if SMTP is down), then emailed to `PYCARET_SALES_EMAIL` with
+Reply-To set to the submitter, plus a short acknowledgement to the
+submitter. Needs `PYCARET_SMTP_HOST` for the emails (not
+`PYCARET_PUBLIC_BASE_URL`). Limits per client IP: 3 per hour
+(`PYCARET_RATE_LIMIT_CONTACT_IP_HOUR`), 10 per day
+(`PYCARET_RATE_LIMIT_CONTACT_IP_DAY`), and a global
+`PYCARET_RATE_LIMIT_CONTACT_GLOBAL_DAY` (200). Behind the reverse proxy set
+`PYCARET_TRUST_FORWARDED_FOR=true` so the limit sees the visitor, not the proxy.
+CORS for this path only allows `https://mlflow.es` and `https://www.mlflow.es`
+(`PYCARET_CONTACT_CORS_ORIGINS`). Message bodies are not logged or audited.
+Unsent leads: `SELECT * FROM sales_leads WHERE notified_at IS NULL`.
 
 The server certificate and hostname are always verified, in both modes.
 

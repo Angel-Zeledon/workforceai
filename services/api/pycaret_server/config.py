@@ -190,6 +190,19 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3020", "http://127.0.0.1:3020"]
     )
 
+    # --- public sales contact form (POST /api/v1/public/contact) ---
+    # Lead notifications go to ``sales_email`` (PYCARET_SALES_EMAIL). Browsers on
+    # these origins (the landing) may call the endpoint; no other route gets
+    # these CORS headers.
+    sales_email: str = "sales@mlflow.es"
+    contact_cors_origins: list[str] = Field(
+        default_factory=lambda: ["https://mlflow.es", "https://www.mlflow.es"]
+    )
+    rate_limit_contact_ip_hour: int = Field(3, ge=0)
+    rate_limit_contact_ip_day: int = Field(10, ge=0)
+    rate_limit_contact_global_day: int = Field(200, ge=0)
+    contact_min_fill_seconds: float = Field(3.0, ge=0)
+
     # --- external-deployment monitoring ingestion ---
     # Per-key token bucket (records per minute; also the burst size) and the
     # hard cap on a request body, both enforced before any DB work.

@@ -6,13 +6,14 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import { Wordmark } from '@/components/Wordmark';
-import { LOGIN_URL, SALES_URL } from '@/lib/app-url';
+import { LOGIN_URL } from '@/lib/app-url';
 
 const NAV = [
   { href: '/#product', label: 'Product' },
   { href: '/#features', label: 'Features' },
   { href: '/#pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' },
+  { href: '/#contact', label: 'Contact' },
 ] as const;
 
 export function SiteHeader() {
@@ -44,7 +45,7 @@ export function SiteHeader() {
             Sign in
           </a>
           <a
-            href={SALES_URL}
+            href="/#contact"
             className="inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
           >
             Contact sales
