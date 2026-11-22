@@ -195,7 +195,7 @@ export function RunDetail() {
       {metaParts.map((p, i) => (
         <span key={i} className="inline-flex items-center gap-x-2.5">
           {i > 0 && (
-            <span aria-hidden className="text-ink-300 dark:text-ink-600">
+            <span aria-hidden className="hidden text-ink-300 sm:inline dark:text-ink-600">
               ·
             </span>
           )}

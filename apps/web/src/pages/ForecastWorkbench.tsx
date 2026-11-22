@@ -63,7 +63,7 @@ export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: 
         <SegmentedControl
           aria-label={t('forecastWorkbench.tabsAria')}
           className="w-fit max-w-full overflow-x-auto"
-          buttonClassName="shrink-0"
+          buttonClassName="shrink-0 whitespace-nowrap"
           value={view}
           onChange={setView}
           options={[

@@ -168,7 +168,7 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
           <SegmentedControl
             aria-label={t('trialCompare.sectionsAria')}
             className="w-fit max-w-full overflow-x-auto"
-            buttonClassName="shrink-0"
+            buttonClassName="shrink-0 whitespace-nowrap"
             options={views}
             value={activeView}
             onChange={setView}
