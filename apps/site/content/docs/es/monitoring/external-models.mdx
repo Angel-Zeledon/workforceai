@@ -1,0 +1,156 @@
+---
+sourceHash: "fd63b1d49674"
+title: "Monitorear modelos desplegados en otro lugar"
+description: "Envía predicciones y resultados reales de un modelo que ejecutas fuera de mlflow y monitoréalo aquí."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/monitoring"
+---
+
+Puedes servir un modelo en tu propia plataforma, por ejemplo con un contenedor en un servicio en la nube o un clúster de Kubernetes (consulta [Desplegar en cualquier lugar](/docs/deploy/overview/)), y aun así vigilarlo en mlflow. Tu código de servicio envía cada predicción a mlflow. mlflow aplica entonces el mismo monitoreo que a sus propios endpoints: conteos, comprobaciones de deriva, alertas y notificaciones. Más adelante también puedes enviar los resultados reales (los valores reales) de las mismas predicciones.
+
+mlflow solo recibe registros. No llama a tu modelo y no puede reentrenar ni promover un modelo que se ejecuta en otro lugar.
+
+## Registrar un despliegue externo
+
+Registras un despliegue externo para un candidato de modelo, para que mlflow sepa con qué datos de entrenamiento comparar.
+
+<Steps>
+
+### Abre el candidato de modelo
+
+Abre una ejecución y, desde el ranking, abre el modelo que desplegaste.
+
+### Abre Monitorearlo
+
+Selecciona **Desplegar y exportar** y después la pestaña **Monitorearlo**. El texto de ahí te recuerda que registres el modelo para obtener una clave de ingesta.
+
+### Regístralo
+
+Escribe un **Nombre** para el despliegue, elige la **Plataforma** en la que se ejecuta (por ejemplo **Docker**, **AWS ECS**, **Kubernetes** u **Otra**) y selecciona **Registrar despliegue**. Necesitas el rol de editor o superior en el proyecto.
+
+### Copia la clave
+
+La tarjeta **Copia esta clave ahora: no volverás a verla.** muestra la **Clave de ingesta**, la **URL de monitoreo**, las **Variables de entorno** y un **fragmento de SDK de Python**. Copia lo que necesites y después selecciona **Ya guardé la clave**.
+
+</Steps>
+
+<Screenshot src="/docs/img/external-models-register.png" alt="La pestaña Monitorearlo con la clave de ingesta de un solo uso, la URL de monitoreo y el fragmento del SDK" />
+
+Los despliegues registrados aparecen en **Despliegues registrados para este modelo**, con la plataforma, el prefijo de la clave y el número de registros recibidos.
+
+## La clave de monitoreo
+
+La clave de ingesta es independiente de tus claves de API personales. Empieza con `pcm_`, funciona solo para un despliegue externo y solo puede enviar predicciones y resultados reales. Si se filtra, lo peor que puede pasar es que alguien añada registros falsos a ese despliegue, así que guárdala en el almacén de secretos de tu entorno de servicio.
+
+- La clave se muestra una sola vez. mlflow solo guarda una huella digital de ella.
+- Selecciona **Rotar clave** para obtener una nueva. La clave anterior deja de funcionar de inmediato, así que actualiza tu entorno de servicio enseguida.
+- Eliminar el despliegue (**Eliminar despliegue**) borra el registro y todos los registros enviados para él, y la clave deja de funcionar.
+
+Si una clave está revocada o es incorrecta, la dirección de ingesta responde `401`.
+
+## Enviar predicciones y resultados reales
+
+Puedes usar el SDK de Python o llamar a la API REST desde cualquier lenguaje.
+
+<Tabs group="client">
+<Tab label="SDK de Python">
+
+El SDK de monitoreo es un paquete pequeño sin dependencias pesadas. Define las dos variables de entorno de la tarjeta de registro en tu entorno de servicio y después registra desde tu función de predicción:
+
+```python
+import os
+from pycaret_monitor import Monitor
+
+monitor = Monitor(
+    "https://app.mlflow.es/api/v1/external-deployments/<id>/predictions",
+    os.environ["PYCARET_MONITOR_KEY"],
+)
+
+def predict(row: dict):
+    pred = model.predict(row)
+    monitor.log(row, pred, request_id="order-123")  # nunca lanza excepciones
+    return pred
+
+# Más adelante, cuando se conoce el resultado real:
+monitor.log_actual("order-123", actual=1)
+monitor.close()  # envía lo que siga en cola
+```
+
+`log` solo añade el registro a una cola en memoria. Un hilo en segundo plano envía los registros por lotes y reintenta con un retardo creciente, así que el monitoreo nunca ralentiza ni rompe tus predicciones. Si la cola se desborda, los registros más antiguos se descartan con una advertencia.
+
+</Tab>
+<Tab label="curl">
+
+<Endpoint method="POST" path="/api/v1/external-deployments/{id}/predictions" />
+
+```bash
+curl -s -X POST "$MONITOR_URL" \
+  -H "X-PyCaret-Monitor-Key: $MONITOR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"records": [
+        {"request_id": "order-123",
+         "features": {"tenure": 14, "plan": "basic", "monthly_charges": 53.5},
+         "prediction": "yes",
+         "probabilities": {"no": 0.31, "yes": 0.69}}
+      ]}'
+```
+
+<Endpoint method="POST" path="/api/v1/external-deployments/{id}/actuals" />
+
+```bash
+curl -s -X POST "$MONITOR_URL_ACTUALS" \
+  -H "X-PyCaret-Monitor-Key: $MONITOR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"records": [{"request_id": "order-123", "actual": "no"}]}'
+```
+
+Aquí `MONITOR_URL_ACTUALS` es la URL de monitoreo con `/actuals` al final en lugar de `/predictions`.
+
+</Tab>
+</Tabs>
+
+Un registro tiene estos campos:
+
+| Campo | Obligatorio | Notas |
+|---|---|---|
+| `features` | Sí | Un objeto con las columnas de entrada del modelo y sus valores. |
+| `prediction` | Sí | Lo que predijo tu modelo. |
+| `probabilities` | No | Un objeto o una lista con las probabilidades de cada clase. |
+| `actual` | No | El resultado real, si ya lo conoces. |
+| `request_id` | No | Tu propio ID, de 1 a 64 caracteres. mlflow crea uno si lo omites. Úsalo para adjuntar los resultados reales más adelante. |
+| `timestamp` | No | Una hora ISO 8601. Por defecto, la hora actual. No puede estar a más de 5 minutos en el futuro ni tener más de 30 días. |
+
+Reglas y límites:
+
+- Envía hasta 1,000 registros por solicitud. El cuerpo de una solicitud puede ser de hasta 5 MB, y hay un límite de registros por minuto por despliegue (12,000 por defecto). Si lo superas, recibes `429` con un tiempo `Retry-After`.
+- Las `features` deben coincidir con las columnas con las que se entrenó el modelo. Un registro con columnas que faltan o sobran se rechaza, y la respuesta indica cuáles.
+- `NaN` e infinito no son válidos en JSON. Envía `null` en su lugar.
+- Enviar el mismo `request_id` dos veces guarda el registro una sola vez, así que los reintentos son seguros.
+
+La respuesta te indica qué pasó: `accepted`, `rejected`, `duplicates` y una lista `errors` con el índice de cada registro rechazado y el motivo. Un registro malo no bloquea a los demás.
+
+Una solicitud de resultados reales necesita `request_id` y `actual` en cada registro, y responde con cuántas predicciones actualizó.
+
+## Leer los resultados
+
+El despliegue registrado se comporta como cualquier otro en las pantallas de monitoreo, aunque no aparezca en tu lista de **Despliegues**.
+
+- En la fila del despliegue registrado, selecciona **Monitorización** para ver las métricas y **Deriva** para ver los informes de deriva.
+- Selecciona **Alertas de deriva** para definir umbrales, ejecutar **Comprobar ahora** y ver las alertas. Estas funcionan exactamente como se describe en [Deriva y alertas](/docs/monitoring/drift-and-alerts/).
+- **Detalles de conexión** muestra de nuevo la **URL de monitoreo**, las variables de entorno y el fragmento del SDK (la clave en sí nunca se vuelve a mostrar).
+
+Los registros cuentan como predicciones, así que **Predicciones** sube con cada registro aceptado. La latencia no está disponible, porque mlflow no ve cuánto tardó tu modelo. Las comprobaciones de deriva comparan tus registros recientes con los primeros recibidos, o con los datos de entrenamiento mientras haya muy pocos.
+
+<Note title="Los resultados reales se guardan, no se puntúan">
+mlflow guarda los resultados reales que envías junto a cada predicción. Por ahora, la deriva y las alertas usan las características; mlflow no calcula la precisión a partir de los resultados reales por ti.
+</Note>
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Deriva y alertas" href="/docs/monitoring/drift-and-alerts/">Define umbrales y notificaciones para el modelo registrado.</Card>
+<Card title="Desplegar en cualquier lugar" href="/docs/deploy/overview/">Obtén un kit para ejecutar el modelo en tu propia plataforma.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Las claves personales son independientes de las claves de monitoreo.</Card>
+</CardGrid>
