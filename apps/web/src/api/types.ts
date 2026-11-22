@@ -590,6 +590,9 @@ export interface AnalysisResult {
   ci_high: number | null;
   table: Array<Record<string, unknown>>;
   interpretation: string;
+  /** Language-neutral reading (see `analysisInterpretation`); absent on old results. */
+  interpretation_code?: string | null;
+  interpretation_params?: Record<string, number | string>;
   figure: PlotlyFigure | null;
   extra: Record<string, unknown>;
 }

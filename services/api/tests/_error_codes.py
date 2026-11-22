@@ -19,7 +19,14 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1] / "pycaret_server"
 #: Wrappers whose first argument is the code and second the message.
-HELPERS = {"_unprocessable", "_bad", "_too_large", "_forbidden", "_auth_error"}
+HELPERS = {
+    "_unprocessable",
+    "_bad",
+    "_too_large",
+    "_forbidden",
+    "_auth_error",
+    "AnalysisProcedureError",
+}
 #: Codes raised through constants / subclasses the scan cannot see literally.
 NON_LITERAL = {"UNVERIFIED_CODE": "email_unverified"}
 EXTRA = {"plan_limit": None}  # PlanLimitExceeded builds its own message.
