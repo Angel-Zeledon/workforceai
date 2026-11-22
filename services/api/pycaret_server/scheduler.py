@@ -190,7 +190,8 @@ def run_retrain(job_id: str) -> None:
             model_id=spec.get("model_id"),
             plan_params=spec.get("plan_params"),
             sklearn_dataset=spec.get("sklearn_dataset"),
-            data_source_id=spec.get("data_source_id"),
+            data_source_id=spec.get("data_source_id")
+            or (None if spec.get("sklearn_dataset") else exp.data_source_id),
         )
         try:
             # Phase 0 attribution: scheduled runs are tagged so the Run
