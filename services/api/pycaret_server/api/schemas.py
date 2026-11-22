@@ -423,7 +423,8 @@ class RunCreate(BaseModel):
         description="One of: setup | create | compare.",
     )
     model_id: str | None = Field(
-        default=None, description="Required when plan='create'; PyCaret model id (e.g. 'lr')."
+        default=None,
+        description="Required when plan='create'; model id (e.g. 'lr'; see GET /describe/models).",
     )
     plan_params: dict = Field(default_factory=dict)
 

@@ -6,12 +6,13 @@ Two authentication shapes are accepted by every protected route:
    token in the ``Authorization: Bearer <jwt>`` header, with refresh rotation
    via ``/auth/refresh``.
 
-2. **API key** — programmatic fallback for CI pipelines + scripts. A personal
-   key (see ``api_keys.py``) passed in the ``X-PyCaret-Key`` header. We look
-   up the SHA-256 hash, reject revoked / expired rows, bump ``last_used_at``.
-   Scopes are enforced here (AU-4): a key whose ``scopes`` lack ``write``
-   may only make safe (GET / HEAD / OPTIONS) requests. Workspace-bound keys
-   are not supported yet and fail closed.
+2. **API key** — programmatic access for SDKs, CI pipelines + scripts. A
+   personal key (see ``api_keys.py``) passed in the ``X-API-Key`` header
+   (``X-PyCaret-Key`` is the legacy alias, still accepted). We look up the
+   SHA-256 hash, reject revoked / expired rows, bump ``last_used_at``. The
+   key's scopes, the superuser-bypass rule and the per-key rate limit live
+   in ``auth.scopes.apply_api_key_policy`` (AU-4 + public API). Workspace-bound
+   keys are not supported yet and fail closed.
 
 An access token's ``tv`` claim must equal ``User.token_version`` (AU-3):
 password change / reset and refresh-token reuse bump the counter, which
@@ -33,19 +34,36 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, Header, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request, Security, status
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
 from pycaret_server.db import ApiKey, User, get_db
 
-_bearer = HTTPBearer(auto_error=False)
-
-#: The API key scope vocabulary. ``write`` implies ``read``.
-API_KEY_SCOPES = frozenset({"read", "write"})
-_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    bearerFormat="JWT",
+    description="Short-lived access token from `POST /api/v1/auth/login` (web sessions).",
+)
+#: API key header. ``X-PyCaret-Key`` is the legacy name, still accepted.
+API_KEY_HEADER = "X-API-Key"
+LEGACY_API_KEY_HEADER = "X-PyCaret-Key"
+_api_key_header = APIKeyHeader(
+    name=API_KEY_HEADER,
+    auto_error=False,
+    scheme_name="ApiKeyAuth",
+    description="Personal API key (`pck_...`) created in the app under Account > API keys.",
+)
+_legacy_api_key_header = APIKeyHeader(
+    name=LEGACY_API_KEY_HEADER,
+    auto_error=False,
+    scheme_name="LegacyApiKeyAuth",
+    description=f"Deprecated alias of `{API_KEY_HEADER}`; kept for existing scripts.",
+)
 
 
 def token_is_current(user: User, payload: TokenPayload) -> bool:
@@ -67,7 +85,7 @@ def _auth_error(detail: str) -> HTTPException:
 
 
 def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
-    """Validate an ``X-PyCaret-Key`` and return the associated user and key.
+    """Validate an API key header value and return the associated user and key.
 
     Checks (in order): key exists, not revoked, not expired, not
     workspace-bound, user exists and is active. Updates ``last_used_at``
@@ -109,28 +127,12 @@ def _resolve_api_key(db: Session, header_value: str) -> tuple[User, ApiKey]:
     return user, key
 
 
-def _enforce_key_scopes(key: ApiKey, method: str) -> None:
-    """403 unless the key may make a ``method`` request.
-
-    No scopes means full rights (keys minted before scopes existed). Any
-    other list without ``write`` -- including unknown legacy values -- is
-    read-only.
-    """
-    scopes = set(key.scopes or [])
-    if not scopes or "write" in scopes:
-        return
-    if method.upper() not in _SAFE_METHODS:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="this API key is read-only (scope 'write' required)",
-        )
-
-
 def get_current_user_allow_unverified(
     request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     db: Annotated[Session, Depends(get_db)],
-    x_pycaret_key: Annotated[str | None, Header(alias="X-PyCaret-Key")] = None,
+    api_key: Annotated[str | None, Security(_api_key_header)] = None,
+    x_pycaret_key: Annotated[str | None, Security(_legacy_api_key_header)] = None,
 ) -> User:
     """Resolve the authenticated user, verified email or not.
 
@@ -139,7 +141,8 @@ def get_current_user_allow_unverified(
     :func:`get_current_user`.
 
     Accepts either ``Authorization: Bearer <jwt>`` (primary) or
-    ``X-PyCaret-Key: <pck_…>`` (programmatic). If both are present, the
+    ``X-API-Key: <pck_…>`` (programmatic; ``X-PyCaret-Key`` is the legacy
+    alias). If both are present, the
     bearer JWT takes precedence — matches the common developer pattern of
     having a long-lived key in their env plus a short-lived session token
     while they're clicking around in the UI.
@@ -168,13 +171,30 @@ def get_current_user_allow_unverified(
         return user
 
     # 2) Fall back to the API key header.
-    if x_pycaret_key:
-        user, key = _resolve_api_key(db, x_pycaret_key)
-        _enforce_key_scopes(key, request.method)
+    raw_key = api_key or x_pycaret_key
+    if raw_key:
+        user, key = _resolve_api_key(db, raw_key)
+        # A key never stands in for a verified email, not even on the
+        # verify / resend routes (those are a browser-session flow).
+        _require_verified(user)
+        apply_api_key_policy(request, user, key)
         request.state.audit_user = user
         return user
 
-    raise _auth_error("missing Authorization or X-PyCaret-Key header")
+    raise _auth_error("missing Authorization or X-API-Key header")
+
+
+def _require_verified(user: User) -> None:
+    from pycaret_server.email_verification import UNVERIFIED_CODE, is_pending
+
+    if is_pending(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": UNVERIFIED_CODE,
+                "message": "Verify your email address to continue.",
+            },
+        )
 
 
 def get_current_user(
@@ -189,16 +209,7 @@ def get_current_user(
     403 carries ``detail.code == "email_unverified"`` so the web app can
     show its verify screen instead of a generic error.
     """
-    from pycaret_server.email_verification import UNVERIFIED_CODE, is_pending
-
-    if is_pending(user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": UNVERIFIED_CODE,
-                "message": "Verify your email address to continue.",
-            },
-        )
+    _require_verified(user)
     return user
 
 

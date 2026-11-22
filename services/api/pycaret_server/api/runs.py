@@ -22,8 +22,10 @@ from typing import Annotated, BinaryIO
 from fastapi import (
     APIRouter,
     Depends,
+    Header,
     HTTPException,
     Query,
+    Request,
     WebSocket,
     WebSocketDisconnect,
     status,
@@ -33,6 +35,7 @@ from pycaret.core.tasks import TaskType
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from pycaret_server import idempotency
 from pycaret_server.api.project_access import (
     ProjectRole,
     require_experiment_role,
@@ -149,10 +152,37 @@ def submit_run(
     payload: RunCreate,
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
+    response: Response,
+    idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
 ) -> RunResponse:
-    """Enqueue a run. Returns 202 with a Run row in status='queued'."""
+    """Enqueue a run. Returns 202 with a Run row in status='queued'.
+
+    Send an ``Idempotency-Key`` header to make retries safe: a repeat with the
+    same key and body returns the run the first call queued (current state,
+    ``Idempotent-Replayed: true``) instead of queuing another.
+    """
     e = _experiment_access(experiment_id, user, db, "editor")
-    return _serialise_run(dispatch_run(db, e, payload, user_id=user.id), db)
+    idem = idempotency.begin(
+        request,
+        user_id=user.id,
+        route=f"runs:{experiment_id}",
+        key=idempotency_key,
+        fingerprint=payload.model_dump(mode="json"),
+    )
+    if idem.replay_id is not None:
+        replayed = db.get(Run, idem.replay_id)
+        if replayed is not None:
+            response.headers[idempotency.REPLAYED_HEADER] = "true"
+            return _serialise_run(replayed, db)
+        idem.reclaim()  # the run it created was deleted: queue a new one
+    try:
+        run = dispatch_run(db, e, payload, user_id=user.id)
+    except BaseException:
+        idem.release()
+        raise
+    idem.complete(run.id)
+    return _serialise_run(run, db)
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunResponse)

@@ -127,7 +127,7 @@ class Settings(BaseSettings):
     )
 
     # --- app identity ---
-    app_name: str = "PyCaret Server"
+    app_name: str = "mlflow"
     environment: Environment = Field(default="dev", description="dev | staging | prod")
     debug: bool = False
 
@@ -379,6 +379,15 @@ class Settings(BaseSettings):
     # /llm routes (audit LL-3). 0 disables.
     rate_limit_llm_user: int = Field(30, ge=0)
     rate_limit_llm_window_seconds: int = Field(300, ge=1)
+    # Public API: requests per API key per window (every route; sessions are
+    # not counted). Responses carry X-RateLimit-* headers. 0 disables.
+    rate_limit_api_key: int = Field(600, ge=0)
+    rate_limit_api_key_window_seconds: int = Field(60, ge=1)
+    # How long a completed ``Idempotency-Key`` is remembered (seconds), and how
+    # long the in-flight marker lives: a crashed request blocks retries for at
+    # most that long (long steps refresh it).
+    idempotency_ttl_seconds: int = Field(86400, ge=60)
+    idempotency_pending_ttl_seconds: int = Field(120, ge=5)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing

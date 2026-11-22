@@ -1,0 +1,174 @@
+"""API key scopes: which scope each route needs, and how a key is checked.
+
+A route's required scope is derived from the matched route, so new routers
+are covered without opting in:
+
+* ``admin`` -- installation-admin routes (``/api/v1/admin/*`` and any route
+  depending on :func:`pycaret_server.auth.deps.require_admin`);
+* ``read`` -- ``GET`` / ``HEAD`` / ``OPTIONS``;
+* ``write`` -- every other method;
+
+then :data:`ROUTE_SCOPE_OVERRIDES` pins the exceptions: deployment inference
+(``predict``), ``POST`` routes that only read (``read``) and account / billing
+routes that an API key must never reach (``session``: interactive login only).
+
+Granted scopes expand as ``write`` -> ``read`` + ``write`` + ``predict``; a key
+minted before scopes existed (``scopes`` empty) holds ``read`` + ``write`` +
+``predict`` but not ``admin``; a list of only unknown legacy values is
+read-only. ``admin`` is orthogonal (it implies nothing else) and only a
+platform superuser may mint it.
+
+Keys act as their owning user, so the workspace / project role checks of
+every route still apply (a key never sees more than its user). The one
+privilege a key does not inherit by default is the superuser bypass: a
+superuser's key without the ``admin`` scope is treated as a regular member
+for the rest of the request (:func:`apply_api_key_policy`).
+"""
+
+from __future__ import annotations
+
+import weakref
+from typing import Any
+
+from fastapi import HTTPException, Request, status
+from sqlalchemy import event
+from sqlalchemy.orm.attributes import set_committed_value
+
+from pycaret_server.db import User
+
+#: The scope vocabulary accepted when minting a key.
+API_KEY_SCOPES = frozenset({"read", "write", "predict", "admin"})
+
+#: Pseudo-scope of routes that refuse API keys altogether.
+SESSION_ONLY = "session"
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_EXPANDS = {
+    "read": {"read"},
+    "write": {"read", "write", "predict"},
+    "predict": {"predict"},
+    "admin": {"admin"},
+}
+_LEGACY_FULL = frozenset({"read", "write", "predict"})
+_ADMIN_PREFIX = "/api/v1/admin/"
+
+#: ``(method, route path) -> accepted scopes`` exceptions to the method rule.
+#: A route listing several scopes accepts a key holding any one of them.
+ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
+    # Deployment inference: what a ``predict`` key exists for.
+    ("POST", "/api/v1/deployments/{endpoint_slug}/predict"): frozenset({"predict"}),
+    ("POST", "/api/v1/inference/{workspace_id}/{model_name}/predict"): frozenset({"predict"}),
+    ("POST", "/api/v1/deployments/{deployment_ref}/batch"): frozenset({"predict"}),
+    # What a predict-only client needs to follow its batch jobs and shape rows.
+    ("GET", "/api/v1/deployments/{deployment_ref}/batch-jobs"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/batch-jobs/{batch_id}"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/batch-jobs/{batch_id}/download"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/pipelines/{pipeline_id}/input-schema"): frozenset({"read", "predict"}),
+    # POST routes that change nothing.
+    ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
+    ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),
+    # Account, credential and billing routes: interactive session only. A key
+    # that could mint keys would survive its own revocation.
+    ("POST", "/api/v1/auth/api-keys"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/auth/change-password"): frozenset({SESSION_ONLY}),
+    ("DELETE", "/api/v1/auth/me"): frozenset({SESSION_ONLY}),
+    # Full personal-data export: an account action, not a data API.
+    ("GET", "/api/v1/auth/me/export"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/billing/checkout"): frozenset({SESSION_ONLY}),
+    ("POST", "/api/v1/workspaces/{workspace_id}/billing/portal"): frozenset({SESSION_ONLY}),
+}
+
+_admin_route_cache: dict[int, bool] = {}
+
+# User instances authenticated by a key without ``admin`` in this request.
+# Weak, so it empties itself when the request's session and objects go.
+_SUPERUSER_DROPPED: weakref.WeakSet[User] = weakref.WeakSet()
+
+
+def drop_superuser_bypass(user: User) -> None:
+    """Treat ``user`` as a non-superuser for as long as this instance lives.
+
+    ``set_committed_value`` never marks the column dirty, so nothing is
+    written back; the ``refresh`` listener below re-applies it whenever the
+    row is reloaded (``db.refresh``, or the lazy reload after a rollback or
+    ``expire``), so a route cannot accidentally restore the bypass.
+    """
+    _SUPERUSER_DROPPED.add(user)
+    set_committed_value(user, "is_superuser", False)
+
+
+@event.listens_for(User, "refresh")
+def _keep_superuser_dropped(target: User, _context: Any, attrs: Any) -> None:
+    if target in _SUPERUSER_DROPPED and (attrs is None or "is_superuser" in attrs):
+        set_committed_value(target, "is_superuser", False)
+
+
+def granted_scopes(key_scopes: list[str] | None) -> frozenset[str]:
+    """Effective scopes of a key whose stored ``scopes`` are ``key_scopes``."""
+    if not key_scopes:
+        return _LEGACY_FULL
+    out: set[str] = set()
+    for s in key_scopes:
+        out |= _EXPANDS.get(s, set())
+    # Only unknown legacy values (e.g. ``runs:read``): read-only, as before.
+    return frozenset(out) or frozenset({"read"})
+
+
+def _depends_on_require_admin(route: Any) -> bool:
+    cached = _admin_route_cache.get(id(route))
+    if cached is not None:
+        return cached
+    from pycaret_server.auth.deps import require_admin
+
+    found = False
+    stack = list(getattr(getattr(route, "dependant", None), "dependencies", []))
+    while stack and not found:
+        dep = stack.pop()
+        found = dep.call is require_admin
+        stack.extend(dep.dependencies)
+    _admin_route_cache[id(route)] = found
+    return found
+
+
+def required_scopes(method: str, path: str, route: Any = None) -> frozenset[str]:
+    """Scopes accepted by ``method path`` (``path`` is the route template)."""
+    method = method.upper()
+    override = ROUTE_SCOPE_OVERRIDES.get((method, path))
+    if override is not None:
+        return override
+    if path.startswith(_ADMIN_PREFIX) or (route is not None and _depends_on_require_admin(route)):
+        return frozenset({"admin"})
+    return frozenset({"read"}) if method in _SAFE_METHODS else frozenset({"write"})
+
+
+def _forbidden(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def enforce_key_scopes(request: Request, key_scopes: list[str] | None) -> None:
+    """403 unless a key holding ``key_scopes`` may call the matched route."""
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or request.url.path
+    needed = required_scopes(request.method, path, route)
+    if SESSION_ONLY in needed:
+        raise _forbidden("this endpoint needs an interactive session; API keys are not accepted")
+    if not needed & granted_scopes(key_scopes):
+        wanted = " or ".join(f"'{s}'" for s in sorted(needed))
+        raise _forbidden(f"this API key lacks the required scope ({wanted})")
+
+
+def apply_api_key_policy(request: Request, user: Any, key: Any) -> None:
+    """Everything an API key adds on top of resolving its user.
+
+    Enforces the key's scopes for the matched route, drops the superuser
+    bypass for keys without ``admin`` (:func:`drop_superuser_bypass`) and
+    applies the per-key rate limit.
+    """
+    enforce_key_scopes(request, key.scopes)
+    if user.is_superuser and "admin" not in granted_scopes(key.scopes):
+        drop_superuser_bypass(user)
+    request.state.api_key_id = key.id
+
+    from pycaret_server.ratelimit import enforce_api_key_limit
+
+    enforce_api_key_limit(request, key.id)

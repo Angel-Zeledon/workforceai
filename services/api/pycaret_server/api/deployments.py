@@ -654,7 +654,8 @@ def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) ->
     key without a workspace binding is a personal key: its owner's
     membership (checked separately) is what counts.
     """
-    raw = request.headers.get("x-pycaret-key")
+    # Same precedence as ``get_current_user``: X-API-Key, then the legacy name.
+    raw = request.headers.get("x-api-key") or request.headers.get("x-pycaret-key")
     if not raw or request.headers.get("authorization"):
         return False
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()

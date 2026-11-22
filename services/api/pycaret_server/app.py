@@ -70,6 +70,14 @@ from pycaret_server.db import Base
 from pycaret_server.db.bootstrap import ensure_schema
 from pycaret_server.ingest_limit import IngestBodyLimitMiddleware
 from pycaret_server.llm.router import reset_router as reset_llm_router
+from pycaret_server.openapi import (
+    API_DESCRIPTION,
+    API_TITLE,
+    DOCS_URL,
+    OPENAPI_URL,
+    install_openapi,
+)
+from pycaret_server.ratelimit import RateLimitHeadersMiddleware
 from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.scheduler import register_jobs_from_db, shutdown_scheduler
 from pycaret_server.serving import reset_registry
@@ -169,15 +177,14 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title=settings.app_name,
+        title=API_TITLE,
         version=__version__,
-        description=(
-            "PyCaret 4.0 application-platform backend. "
-            "See https://github.com/pycaret/pycaret/blob/main/docs/revamp/PLATFORM_PLAN.md"
-        ),
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        description=API_DESCRIPTION,
+        # Docs + schema are added by ``install_openapi`` under /api/ (reachable
+        # through the web container's /api/ proxy) with root-path aliases.
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
         lifespan=_lifespan,
     )
 
@@ -196,6 +203,8 @@ def create_app() -> FastAPI:
     # Outermost of the two: refuse oversize ingestion bodies before anything
     # (audit included) reads them.
     app.add_middleware(IngestBodyLimitMiddleware)
+    # X-RateLimit-* on API-key responses (state set by the API-key auth path).
+    app.add_middleware(RateLimitHeadersMiddleware)
 
     # Mount all /api/v1/* routers.
     for router in (
@@ -267,8 +276,8 @@ def create_app() -> FastAPI:
         return {
             "app": settings.app_name,
             "version": __version__,
-            "docs": "/docs",
-            "openapi": "/openapi.json",
+            "docs": DOCS_URL,
+            "openapi": OPENAPI_URL,
         }
 
     @app.get("/healthz", tags=["meta"])
@@ -326,6 +335,7 @@ def create_app() -> FastAPI:
 
     register_email_notifier(email_notifier)
 
+    install_openapi(app)
     return app
 
 

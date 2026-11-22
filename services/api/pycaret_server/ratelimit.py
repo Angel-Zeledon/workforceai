@@ -25,6 +25,12 @@ records without checking, so a caller can count only failed attempts (the
 login route's per-(email, IP) failure throttle and its soft per-email
 backoff).
 
+Public API (per API key): :func:`enforce_api_key_limit` is called by the
+API-key auth path and uses :meth:`RateLimiter.consume`, which also reports
+the remaining budget; :class:`RateLimitHeadersMiddleware` copies that onto
+the response as ``X-RateLimit-Limit`` / ``-Remaining`` / ``-Reset`` (seconds
+until a slot frees up), and a 429 adds ``Retry-After``.
+
 Task 25 (password reset) should apply it to its routes like this:
 
 * ``POST /auth/password-reset/request`` (and any "forgot password" route):
@@ -49,6 +55,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from threading import Lock
 from typing import Any
 
@@ -90,6 +97,33 @@ redis.call('ZADD', key, now, member)
 redis.call('EXPIRE', key, math.ceil(window) + 1)
 return nil
 """
+
+# Consume one slot and report the window state: {allowed, count, oldest}.
+_LUA_CONSUME = """
+local key, now, window, limit, member = KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), ARGV[4]
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
+local count = redis.call('ZCARD', key)
+local allowed = 0
+if count < limit then
+  redis.call('ZADD', key, now, member)
+  redis.call('EXPIRE', key, math.ceil(window) + 1)
+  count = count + 1
+  allowed = 1
+end
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+return {allowed, count, tostring(oldest[2] or now)}
+"""
+
+
+@dataclass(frozen=True)
+class RateLimitState:
+    """Outcome of :meth:`RateLimiter.consume`, enough for ``X-RateLimit-*``."""
+
+    allowed: bool
+    limit: int
+    remaining: int
+    #: Seconds until the oldest counted hit leaves the window (>= 1).
+    reset_after: int
 
 
 class RateLimiter:
@@ -160,6 +194,48 @@ class RateLimiter:
                     logger.info("rate limiter: redis recovered")
                 return result
         return self._hit_memory(key, limit, window, mode)
+
+    def consume(self, key: str, limit: int, window: float) -> RateLimitState:
+        """Record a hit when below ``limit`` and report the window state."""
+        if self._redis is not None and self._cooldown_clock() >= self._redis_down_until:
+            try:
+                now = self._redis_clock()
+                rkey = "pycaret:rl:" + hashlib.sha256(key.encode()).hexdigest()
+                allowed, count, oldest = self._redis.eval(
+                    _LUA_CONSUME, 1, rkey, now, window, limit, uuid.uuid4().hex
+                )
+                if isinstance(oldest, bytes):
+                    oldest = oldest.decode()
+                return RateLimitState(
+                    allowed=bool(int(allowed)),
+                    limit=limit,
+                    remaining=max(0, limit - int(count)),
+                    reset_after=max(1, math.ceil(float(oldest) + window - now)),
+                )
+            except Exception:  # noqa: BLE001 - degrade to memory
+                self._redis_down_until = self._cooldown_clock() + self._REDIS_COOLDOWN
+                if not self._outage_logged:
+                    self._outage_logged = True
+                    logger.warning("rate limiter: redis error, using memory", exc_info=True)
+        now = self._mem_clock()
+        with self._lock:
+            entry = self._hits.pop(key, None)
+            q = entry[0] if entry else deque()
+            while q and q[0] <= now - window:
+                q.popleft()
+            allowed = len(q) < limit
+            if allowed:
+                q.append(now)
+            self._hits[key] = (q, window)
+            while len(self._hits) > self._max_keys:
+                self._hits.pop(next(iter(self._hits)))
+            oldest = q[0] if q else now
+            return RateLimitState(
+                allowed=allowed,
+                limit=limit,
+                remaining=max(0, limit - len(q)),
+                reset_after=max(1, math.ceil(oldest + window - now)),
+            )
 
     def _hit_redis(self, key: str, limit: int, window: float, mode: str = "hit") -> int:
         now = self._redis_clock()
@@ -312,3 +388,67 @@ def limit_by_ip(scope: str, limit_setting: str, window_setting: str) -> Callable
         )
 
     return dependency
+
+
+def _rate_limit_headers(state: RateLimitState) -> dict[str, str]:
+    return {
+        "X-RateLimit-Limit": str(state.limit),
+        "X-RateLimit-Remaining": str(state.remaining),
+        "X-RateLimit-Reset": str(state.reset_after),
+    }
+
+
+def enforce_api_key_limit(request: Request, key_id: str) -> None:
+    """Count one request for API key ``key_id``; 429 once its window is full.
+
+    The window state is left on ``request.state.rate_limit_headers`` for
+    :class:`RateLimitHeadersMiddleware` to put on the response.
+    """
+    settings = get_settings()
+    limit = settings.rate_limit_api_key
+    if not settings.rate_limit_enabled or limit <= 0:
+        return
+    state = get_rate_limiter(request).consume(
+        f"apikey:{key_id}", limit, settings.rate_limit_api_key_window_seconds
+    )
+    headers = _rate_limit_headers(state)
+    request.state.rate_limit_headers = headers
+    if not state.allowed:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "API key rate limit exceeded, retry after the Retry-After delay",
+            headers={**headers, "Retry-After": str(state.reset_after)},
+        )
+
+
+class RateLimitHeadersMiddleware:
+    """Pure ASGI middleware adding ``X-RateLimit-*`` to API-key responses.
+
+    Reads what :func:`enforce_api_key_limit` stored in the request state
+    (``scope["state"]``, shared with ``request.state``); headers already set
+    on the response (the 429 carries its own) are left alone. Pure ASGI so
+    streaming and file responses get the headers too.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        state = scope.setdefault("state", {})
+
+        async def send_with_headers(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                extra = state.get("rate_limit_headers")
+                if extra:
+                    raw = list(message.get("headers", []))
+                    present = {k.lower() for k, _ in raw}
+                    for name, value in extra.items():
+                        if name.lower().encode() not in present:
+                            raw.append((name.lower().encode(), value.encode()))
+                    message = {**message, "headers": raw}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
