@@ -42,7 +42,7 @@ from fastapi import (
     status,
 )
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.project_access import require_workspace_writer
@@ -68,7 +68,7 @@ from pycaret_server.datasources.uploads import (
     upload_stamp,
     upload_uri,
 )
-from pycaret_server.db import DataSource, Workspace, get_db
+from pycaret_server.db import Analysis, DataSource, Experiment, ScheduledJob, Workspace, get_db
 from pycaret_server.errors import ApiError
 
 router = APIRouter(tags=["data-sources"])
@@ -609,6 +609,52 @@ def get_data_source(
         raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
     membership = _require_access(user, db, ds.workspace_id)
     return _serialise(ds, reveal_headers=_can_edit_config(user, membership))
+
+
+@router.get("/data-sources/{data_source_id}/usage")
+def get_data_source_usage(
+    data_source_id: str,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Count what still points at this data source.
+
+    Deleting a source detaches its experiments and analyses (the FK is
+    ``SET NULL``) and any retrain schedule on those experiments then has no
+    data to run on, so the UI warns with these counts before confirming.
+    """
+    ds = db.get(DataSource, data_source_id)
+    if ds is None:
+        raise ApiError(status.HTTP_404_NOT_FOUND, "data_source_not_found", "data source not found")
+    _require_access(user, db, ds.workspace_id)
+    experiment_ids = list(
+        db.scalars(select(Experiment.id).where(Experiment.data_source_id == ds.id))
+    )
+    analyses = (
+        db.scalar(
+            select(func.count()).select_from(Analysis).where(Analysis.data_source_id == ds.id)
+        )
+        or 0
+    )
+    schedules = 0
+    if experiment_ids:
+        schedules = (
+            db.scalar(
+                select(func.count())
+                .select_from(ScheduledJob)
+                .where(
+                    ScheduledJob.kind == "retrain",
+                    ScheduledJob.workspace_id == ds.workspace_id,
+                    ScheduledJob.target_id.in_(experiment_ids),
+                )
+            )
+            or 0
+        )
+    return {
+        "experiments": len(experiment_ids),
+        "analyses": int(analyses),
+        "schedules": int(schedules),
+    }
 
 
 def _require_profile_access(user: Any, db: Session, ds: DataSource) -> None:
