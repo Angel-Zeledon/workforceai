@@ -66,7 +66,7 @@ def test_excel_extension_comes_from_content_not_filename(client, filename):  # n
         data={"name": f"ds-{filename}"},
     )
     assert r.status_code == 201, r.text
-    assert _stored_path(r.json()["id"]).endswith(".xlsx")
+    assert _stored_path(r.json()["id"]).endswith(".csv")  # normalised at ingest
 
 
 def test_excel_upload_rejects_content_that_is_not_a_workbook(client):  # noqa: F811
@@ -77,7 +77,8 @@ def test_excel_upload_rejects_content_that_is_not_a_workbook(client):  # noqa: F
         files={"file": ("book.xlsx", b"a,b\n1,2\n", "application/vnd.ms-excel")},
         data={"name": "csv-in-disguise"},
     )
-    assert r.status_code == 400, r.text
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "excel_corrupt"
 
 
 # ------------------------------------------------------------------ FL-2
@@ -87,7 +88,7 @@ def test_upload_parsing_runs_off_the_event_loop(client, monkeypatch):  # noqa: F
     from pycaret_server.api import data_sources
 
     on_loop: list[bool] = []
-    for name in ("_csv_summary", "_excel_summary", "_parquet_summary"):
+    for name in ("_csv_summary", "excel_to_csv", "parquet_to_csv"):
         real = getattr(data_sources, name)
 
         def _spy(*a, _real=real, **kw):
@@ -113,16 +114,10 @@ def test_upload_parsing_runs_off_the_event_loop(client, monkeypatch):  # noqa: F
             data={"name": f"ds-{route}"},
         )
         assert r.status_code == 201, r.text
-    assert on_loop == [False, False, False]
+    assert on_loop == [False] * 5
 
 
-def test_parquet_upload_reads_metadata_not_the_whole_file(client, monkeypatch):  # noqa: F811
-    from pycaret_server.api import data_sources
-
-    def _no_full_read(*_a, **_kw):
-        raise AssertionError("the whole Parquet file was decoded")
-
-    monkeypatch.setattr(data_sources.pd, "read_parquet", _no_full_read)
+def test_parquet_upload_is_normalised_to_csv(client):  # noqa: F811
     w = make_world(client)
     df = pd.DataFrame({"a": range(50), "b": ["x"] * 50})
     r = client.post(
@@ -133,6 +128,7 @@ def test_parquet_upload_reads_metadata_not_the_whole_file(client, monkeypatch): 
     )
     assert r.status_code == 201, r.text
     cfg = r.json()["config"]
+    assert r.json()["kind"] == "csv_upload"
     assert cfg["rows"] == 50
     assert cfg["columns"] == ["a", "b"]
 

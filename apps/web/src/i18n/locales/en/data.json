@@ -43,11 +43,10 @@
     "parquetMissing": "Parquet support isn't installed on this server. Ask an administrator to install the parquet extra (pycaret-server[parquet]).",
     "pickFileFirst": "Pick a file first.",
     "dropHint": "Drag a file here, or choose one from disk.",
-    "formatsHint": "CSV, Excel (.xlsx, .xls) or Parquet.",
+    "formatsHint": "CSV, Excel (.xlsx), Parquet or JSON. Everything is stored as a table, so every feature works the same.",
     "fileAria": "Data file",
     "chooseFile": "Choose file",
     "chooseOther": "Choose a different file",
-    "excelFirstSheet": "Excel workbooks are read from their first sheet.",
     "namePlaceholder": "my-dataset",
     "progressAria": "Upload progress",
     "uploadingPercent": "Uploading {{percent}}",
@@ -79,7 +78,11 @@
     "add": "Add data source",
     "adding": "Adding…",
     "previewCount": "showing the first {{shown}}",
-    "previewCountTotal": "{{total}} rows total · showing the first {{shown}}"
+    "previewCountTotal": "{{total}} rows total · showing the first {{shown}}",
+    "readingSheets": "Reading the workbook's sheets…",
+    "sheetLabel": "Sheet",
+    "sheetOption": "{{name}} ({{rows}} rows, {{columns}} columns)",
+    "sheetHint": "The first row is used as the header. Formulas are read as their last saved values."
   },
   "sources": {
     "title": "Data sources",

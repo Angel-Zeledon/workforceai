@@ -91,9 +91,6 @@
     "could_not_load_the_holdout_dataset": "Could not load the holdout dataset.",
     "could_not_load_the_holdout_dataset_to": "Could not load the holdout dataset to score.",
     "could_not_parse_csv_exc": "Could not parse CSV: {{exc}}",
-    "could_not_parse_excel_file_exc": "Could not parse Excel file: {{exc}}",
-    "could_not_parse_excel_file_it_is": "Could not parse Excel file: it is not an .xlsx or .xls workbook.",
-    "could_not_parse_parquet_file_exc": "Could not parse Parquet file: {{exc}}",
     "could_not_read_csv_exc": "Could not read CSV: {{exc}}",
     "could_not_read_the_header_of_sample": "Could not read the header of sample dataset '{{name}}': {{exc}}",
     "could_not_read_the_uploaded_csv_check": "Could not read the uploaded CSV; check the file or upload it again.",
@@ -432,6 +429,15 @@
     "your_workspace_role_cannot_edit_pipelines": "Your workspace role cannot edit pipelines.",
     "your_workspace_role_cannot_run_llm_consultations": "Your workspace role cannot run LLM consultations.",
     "your_workspace_role_cannot_run_queries_against": "Your workspace role cannot run queries against connections.",
-    "your_workspace_role_is_read_only": "Your workspace role is read-only."
+    "your_workspace_role_is_read_only": "Your workspace role is read-only.",
+    "excel_password_protected": "This workbook is password-protected. Remove the password in Excel and upload it again.",
+    "excel_xls_not_supported": "Legacy .xls files are not supported. Open the file in Excel, save it as .xlsx and upload it again.",
+    "excel_corrupt": "We could not read this Excel file. It may be damaged or not a real .xlsx workbook.",
+    "excel_empty": "This workbook has no data. Pick a sheet that has a header row and at least one row of data.",
+    "excel_sheet_not_found": "The sheet '{{sheet}}' does not exist in this workbook.",
+    "parquet_unreadable": "We could not read this Parquet file. It may be damaged.",
+    "json_unreadable": "We could not read this JSON file. Use a list of records or JSON Lines (one record per line).",
+    "file_empty": "This file has no data.",
+    "file_unreadable": "We could not read this file: {{exc}}"
   }
 }

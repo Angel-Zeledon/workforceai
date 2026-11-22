@@ -1763,18 +1763,30 @@ export const auditApi = {
       .then((r) => r.data),
 };
 
+export interface ExcelSheet {
+  name: string;
+  rows: number;
+  columns: number;
+}
+export interface ExcelInspection {
+  sheets: ExcelSheet[];
+  default_sheet: string;
+}
+
 function uploadFile(
   workspace_id: string,
-  route: 'upload' | 'upload-excel' | 'upload-parquet',
+  route: 'upload' | 'upload-excel' | 'upload-parquet' | 'upload-json',
   file: File,
   name: string,
   description?: string,
   onProgress?: (fraction: number) => void,
+  sheetName?: string,
 ) {
   const fd = new FormData();
   fd.append('file', file);
   fd.append('name', name);
   if (description) fd.append('description', description);
+  if (sheetName) fd.append('sheet_name', sheetName);
   return api
     .post<DataSource>(`/workspaces/${workspace_id}/data-sources/${route}`, fd, {
       onUploadProgress: (e) => {
@@ -1802,14 +1814,31 @@ export const dataSourcesApi = {
     description?: string,
     onProgress?: (fraction: number) => void,
   ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress),
-  /** Excel upload (.xlsx/.xls). The server reads the first sheet. */
+  /** Excel upload (.xlsx). The chosen sheet (default: first non-empty) is stored as CSV. */
   uploadExcel: (
     workspace_id: string,
     file: File,
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress),
+    sheetName?: string,
+  ) =>
+    uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress, sheetName),
+  /** Sheets of a workbook (nothing is stored) so the user can pick one. */
+  inspectExcel: (workspace_id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api
+      .post<ExcelInspection>(`/workspaces/${workspace_id}/data-sources/inspect-excel`, fd)
+      .then((r) => r.data);
+  },
+  uploadJson: (
+    workspace_id: string,
+    file: File,
+    name: string,
+    description?: string,
+    onProgress?: (fraction: number) => void,
+  ) => uploadFile(workspace_id, 'upload-json', file, name, description, onProgress),
   uploadParquet: (
     workspace_id: string,
     file: File,
