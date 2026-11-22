@@ -1,8 +1,8 @@
 ---
 title: "The confusion matrix"
-description: "Count every kind of right and wrong answer in one table."
-status: stub
-updated: "2026-11-21"
+description: "Count every kind of right and wrong answer in one table, derive precision and recall from it, and read where a multiclass model confuses one class with another."
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -17,33 +17,89 @@ tryIt:
   section: runs
   label: "Open the confusion matrix plot"
   steps:
-    - "Runs > run > model candidate > Plots > Confusion matrix"
-quiz: []
+    - "Open Runs, open a finished classification run and click a model candidate."
+    - "Open the Plots tab and choose Confusion matrix."
+    - "Find the biggest number that is not on the diagonal. Those are the two classes the model mixes up most."
+    - "Compute the recall of one class (its diagonal cell divided by its row total) and compare it with the leaderboard."
+quiz:
+  - q: "In a confusion matrix with true classes as rows and predicted classes as columns, where do you read the recall of a class?"
+    options:
+      - "Along its row"
+      - "On the diagonal only"
+      - "In the bottom-right corner"
+      - "Down its column"
+    answer: 0
+    explain: "A row collects all rows whose true class is that class. Recall is the diagonal cell divided by the row total: how many of the real members were found."
+  - q: "A cell outside the diagonal holds 12 in the row 'Dog' and the column 'Cat'. What does it mean?"
+    options:
+      - "The model has 12 classes"
+      - "12 cats were predicted as dogs"
+      - "12 dogs were predicted as cats"
+      - "12 dogs and 12 cats were found"
+    answer: 2
+    explain: "The row is the true class and the column is the prediction. So the model said 'Cat' for 12 animals that are really dogs."
+  - q: "For a class, precision is much lower than recall. What does that say about the model?"
+    options:
+      - "It predicts the class too often: many of its predictions of it are wrong"
+      - "The class has no members"
+      - "The matrix was built from training data"
+      - "It misses many real members of the class"
+    answer: 0
+    explain: "Precision reads down a column: of everything predicted as the class, how much is right. Low precision with high recall means the model finds the class but also predicts it for rows of other classes."
 ---
-
-{/*
-WRITER BRIEF (batch L5). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow plot: confusion_matrix.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+A single score hides what kind of mistakes a model makes. Imagine a teacher who gives a class one grade, "81 percent". It tells you nothing about which students struggled with which topics. A marking table that lists, for each real answer, what the student wrote instead, tells you much more.
+
+The **confusion matrix** is that table for a classifier. It has one row per true class and one column per predicted class. Each cell counts how many rows have that true class and got that prediction. Correct predictions sit on the diagonal. Everything off the diagonal is a mistake, and its position tells you which mistake: the row says what it really was, the column says what the model claimed.
 
 ## Picture it
 
-{/* TODO */}
+With two classes there are four cells, and each has a name. Calling one class "positive" (the one you want to find), the names are true positive (TP), false negative (FN), false positive (FP) and true negative (TN). The first word says whether the model was right; the second says what it predicted.
+
+With more classes the idea is the same, only bigger. Here is a three-class example with 100 images.
+
+<Figure caption="Confusion matrix for 100 animal photos. The solid outline is the Dog row (recall reads along it). The dashed outline is the Dog column (precision reads down it).">
+<ConfusionMatrix matrix={[[42, 6, 2], [5, 22, 3], [1, 2, 17]]} labels={['Cat', 'Dog', 'Bird']} highlightRow={1} highlightCol={1} />
+</Figure>
 
 ## The math
 
-{/* TODO */}
+For a class <M tex="c" />, let <M tex="n_{ij}" /> be the cell in row <M tex="i" /> (true class) and column <M tex="j" /> (predicted class). Then:
+
+<MathBlock tex="\text{recall}_c = \frac{n_{cc}}{\sum_j n_{cj}} \qquad \text{precision}_c = \frac{n_{cc}}{\sum_i n_{ic}} \qquad \text{accuracy} = \frac{\sum_c n_{cc}}{\sum_{i,j} n_{ij}}" />
+
+In words: recall is the diagonal cell divided by its **row** total, precision is the diagonal cell divided by its **column** total, and accuracy is the sum of the diagonal divided by everything. In the two-class case, the row total of the positive class is TP + FN and its column total is TP + FP, which gives the formulas from the previous lesson.
 
 ## Worked example
 
-{/* TODO */}
+Take the matrix in the figure. Rows are the true class, columns the prediction:
+
+| True \ Predicted | Cat | Dog | Bird | Row total |
+|---|---|---|---|---|
+| Cat | 42 | 6 | 2 | 50 |
+| Dog | 5 | 22 | 3 | 30 |
+| Bird | 1 | 2 | 17 | 20 |
+| Column total | 48 | 30 | 22 | 100 |
+
+- **Accuracy** = (42 + 22 + 17) / 100 = **0.81**.
+- **Recall**: Cat 42 / 50 = 0.84, Dog 22 / 30 = 0.733, Bird 17 / 20 = 0.85.
+- **Precision**: Cat 42 / 48 = 0.875, Dog 22 / 30 = 0.733, Bird 17 / 22 = 0.773.
+- **F1** (using 2 × diagonal / (row total + column total)): Cat 84 / 98 = 0.857, Dog 44 / 60 = 0.733, Bird 34 / 42 = 0.810.
+
+Macro F1 is the plain mean, (0.857 + 0.733 + 0.810) / 3 = **0.80**. The weighted F1 weights by row totals: (50 × 0.857 + 30 × 0.733 + 20 × 0.810) / 100 = **0.81**.
+
+What does the matrix say that the scores do not? Dog is the weak class on both sides. The model misses 8 real dogs (5 called cats, 3 called birds), and 8 other animals are wrongly called dogs (6 cats, 2 birds). The biggest off-diagonal cell is 6 cats predicted as dogs, so the first thing to look at is what makes cats and dogs look alike in your features. That is a much more useful next step than "improve accuracy".
+
+## How mlflow does it
+
+On a model candidate page, the **Plots** tab offers **Confusion matrix** for classification runs. It is computed on the held-out test rows, which the model never trained on, and shows counts as a heatmap with the true class on the vertical axis and the predicted class on the horizontal axis. Hover over a cell to see the true class, the predicted class and the count. Note that classes appear in sorted order, so check the axis labels to find which class is "positive". See [Read a run](/docs/guides/runs/read-a-run/) for the other plots.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Reading rows and columns the wrong way round.** Some tools put the true class on the columns. Always check the axis titles before computing precision or recall.
+- **Judging by raw counts when classes have very different sizes.** A big class always has bigger numbers. Divide by the row total to compare recall between classes.
+- **Looking only at the diagonal.** A high diagonal can still hide a class with poor recall. Check each row.
+- **Building the matrix from training rows.** The model has already seen them, so the matrix looks too clean. Use held-out rows or cross-validated predictions.
+- **Ignoring which mistakes matter.** Ten false negatives and ten false positives are rarely equally costly. Say which cell you want to shrink before you tune the model.

@@ -1,8 +1,8 @@
 ---
 title: "Overfitting the validation set"
-description: "Tune long enough and you fit the folds; how to keep an honest final estimate."
-status: stub
-updated: "2026-11-21"
+description: "Tune long enough and you start fitting the folds. See why the best score is optimistic and how a final hold-out keeps the estimate honest."
+status: complete
+updated: "2026-11-22"
 level: advanced
 minutes: 12
 objectives:
@@ -17,33 +17,93 @@ tryIt:
   section: runs
   label: "Compare CV and hold-out scores"
   steps:
-    - "Runs > run > model candidate"
-quiz: []
+    - "Open Runs, open a finished classification run and note the cross-validated Accuracy of its best model on the leaderboard."
+    - "Open that model candidate, go to the Plots tab and open Confusion matrix. It is computed on the hold-out rows the model never trained on."
+    - "Compute the accuracy from the matrix (the diagonal divided by the total) and compare it with the leaderboard value."
+    - "Repeat for a tuned candidate. If the tuned model gains on the leaderboard but not on the hold-out, the gain was partly noise."
+quiz:
+  - q: "You try 200 hyperparameter combinations and report the best cross-validated score. Why is this number too optimistic?"
+    options:
+      - "The folds were too large"
+      - "Cross-validation is always biased upward"
+      - "The best of many noisy scores is likely to be lucky, so it overstates the model's true quality"
+      - "More trials make the model overfit the training rows"
+    answer: 2
+    explain: "Each score has random error. Picking the maximum of many of them selects the ones whose error happened to be positive. The more trials, the larger this selection bias."
+  - q: "What is the purpose of a final hold-out set?"
+    options:
+      - "To give one estimate from rows that played no part in training, tuning or choosing"
+      - "To replace cross-validation"
+      - "To speed up the search"
+      - "To train a larger model"
+    answer: 0
+    explain: "Because nothing was chosen using the hold-out rows, their score is not inflated by selection. Use it once, at the end."
+  - q: "When is nested cross-validation worth its cost?"
+    options:
+      - "When all models use default settings"
+      - "Never"
+      - "When the dataset is small and you need an honest estimate of the whole tuning procedure"
+      - "Only for time series"
+    answer: 2
+    explain: "With little data, a hold-out is itself noisy, and nested CV tunes inside each outer fold so the outer score is unbiased. With plenty of data, a plain hold-out is simpler and enough."
 ---
-
-{/*
-WRITER BRIEF (batch L5). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow hold-out (train_size) vs CV score on the leaderboard.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Suppose 100 students each take the same test by guessing, and you pick the student with the highest score for an important job. That score is high only because you picked the maximum of 100 random results. If the student retakes the test, the result will drop back toward the average. The choice itself created the optimism.
+
+Hyperparameter search does the same to models. Every trial gives a cross-validated score with some random error, because the folds are one finite sample of the data. If you try many settings and keep the one with the best score, you are partly picking the settings whose errors happened to be favourable. The score you report is then too high for new data. This is **selection bias**, and it is how you "overfit the validation set": not by training on it, but by choosing on it, again and again.
+
+The defence is simple. Keep some rows that played no role in training, tuning or choosing, and score the final model on them once.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="Illustrative expected values: 100 candidates that are all truly 0.80 accurate, with a cross-validation score noise of 0.02. The best score found keeps rising with the number of candidates, while the true quality does not move.">
+<SelectionBias />
+</Figure>
 
 ## The math
 
-{/* TODO */}
+Say each candidate has true quality <M tex="\mu" /> and its cross-validated score has random error with standard deviation <M tex="\sigma" />. If you try <M tex="n" /> candidates that are equally good and keep the best score, the expected result is about
+
+<MathBlock tex="\mathbb{E}[\text{best of } n] = \mu + \sigma \cdot m_n" />
+
+where <M tex="m_n" /> is the expected maximum of <M tex="n" /> standard normal values. It grows slowly: about 1.54 for 10 candidates, 2.25 for 50 and 2.51 for 100. The bias grows with the number of trials and with the noise <M tex="\sigma" />, and noise is larger when the dataset is smaller.
+
+An honest estimate needs rows that took no part in the choice. The hold-out score from <M tex="n_h" /> rows has a standard error for accuracy of about
+
+<MathBlock tex="\text{SE} \approx \sqrt{\frac{p(1-p)}{n_h}}" />
+
+so a small hold-out is honest but imprecise.
+
+**Nested cross-validation** gets both honesty and precision from limited data. An outer loop splits the data into folds. For each outer fold, an inner loop does the whole tuning on the remaining rows only, and the chosen model is scored on the outer fold. The mean of the outer scores estimates the quality of the whole procedure "tune, then fit".
 
 ## Worked example
 
-{/* TODO */}
+You try 100 settings of a model. Unknown to you, all of them have a true accuracy of 0.80, and the cross-validated score of each has a noise of 0.02.
+
+- **Reported best score**: 0.80 + 2.508 × 0.02 = 0.80 + 0.050 = **0.850**.
+- **True quality of the winner**: 0.80.
+- A hold-out of 1,000 rows gives a score around 0.80, with a standard error of sqrt(0.8 × 0.2 / 1000) = sqrt(0.00016) = **0.013**. So you will see something like 0.79 to 0.82, and it exposes the 0.85.
+
+In real life, the settings are not all equal, so some of the gain is real. The point is that you cannot tell which part, unless you test on rows not used to choose.
+
+The cost of nested cross-validation: with 5 outer folds and an inner search of 20 trials with 5 folds each, the tuning runs 5 × 20 × 5 = **500** fits, plus 5 fits to score the chosen models. That is five times the cost of a single search, which is why it is worth it mainly for small datasets, where a hold-out would be noisy.
+
+## How mlflow does it
+
+mlflow first keeps part of your data aside as a **hold-out** set (by default 70 percent of the rows train and 30 percent are held out; with a group column, the share counts groups). It then cross-validates every algorithm on the training part. Two consequences:
+
+- The **leaderboard scores are cross-validated averages**, so they are exposed to the selection effect described above, and more so after you tune or pick the winner among many models.
+- The **plots** of a model candidate (confusion matrix, ROC curve, residuals and others) and the sample row on the Predict tab come from the hold-out rows, which no model trained on. So the hold-out is where you check the leaderboard's promise. The model page's **Validation** tab can also show the fold-by-fold scores, so you can see the spread behind an average.
+
+Tuning inside mlflow uses the same training part, so the hold-out stays untouched by the search. As a rule, tune as little as is useful, look at the hold-out once you have chosen a final candidate, and do not keep tuning after looking at it: that turns the hold-out into just another validation set. See [Cross-validation and group folds](/docs/modeling/cross-validation/) for the split settings.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Reporting the best cross-validation score as the expected performance.** The maximum of many noisy scores is optimistic. Report the hold-out score, or a nested estimate.
+- **Peeking at the hold-out repeatedly.** Each time you adjust the model after looking at it, you leak information, and the hold-out slowly becomes a validation set. Use it for the final check only.
+- **Treating tiny differences as real.** If two settings differ by less than the fold-to-fold spread, they are tied. Prefer the simpler model.
+- **Using a hold-out that is too small.** With 50 rows the standard error is large, so the check is nearly useless. Use more rows, or nested cross-validation.
+- **Tuning on data that includes the test period.** For time-ordered data, keep the final hold-out as the most recent period, so the check looks like real use.
+- **Skipping the check because the gap was small once.** The bias grows with the number of trials. Check again whenever you run a much larger search.

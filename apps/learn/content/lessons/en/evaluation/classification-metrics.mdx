@@ -1,8 +1,8 @@
 ---
 title: "Classification metrics: accuracy, precision, recall, F1"
-description: "Accuracy is only the start; precision and recall tell you which errors you make."
-status: stub
-updated: "2026-11-21"
+description: "Accuracy is only the start. Learn what precision, recall and F1 measure, how to compute them from counts, and how to choose by the cost of each kind of error."
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -18,33 +18,91 @@ tryIt:
   section: runs
   label: "Sort a classification leaderboard"
   steps:
-    - "Runs > a run > Leaderboard > sort by F1"
-quiz: []
+    - "Open Runs and open a finished classification run."
+    - "On the leaderboard, sort by Accuracy and note the top model."
+    - "Now sort by Recall, then by F1. Does the top model change?"
+    - "If it changes, ask which kind of error is more expensive for your problem and rank by that metric."
+quiz:
+  - q: "A disease affects 1 in 100 patients. A model that predicts 'healthy' for everyone has which accuracy and recall?"
+    options:
+      - "Accuracy 99 percent, recall 99 percent"
+      - "Accuracy 1 percent, recall 100 percent"
+      - "Accuracy 50 percent, recall 50 percent"
+      - "Accuracy 99 percent, recall 0 percent"
+    answer: 3
+    explain: "It is right for the 99 healthy patients and misses every sick one. Accuracy is 99 percent, but recall (the share of sick patients found) is 0. This is why accuracy alone misleads on rare classes."
+  - q: "A spam filter must almost never send a real email to the spam folder. Which metric should you protect?"
+    options:
+      - "Recall of the spam class"
+      - "Precision of the spam class"
+      - "Accuracy"
+      - "Training time"
+    answer: 1
+    explain: "Precision is the share of flagged emails that really are spam. High precision means few real emails are wrongly flagged. Recall would matter more if missing spam were the bigger problem."
+  - q: "In a three-class problem, macro F1 is 0.80 and weighted F1 is 0.92. What does the gap suggest?"
+    options:
+      - "The metrics are computed on different data"
+      - "Weighted F1 can never exceed macro F1"
+      - "The model is perfect"
+      - "A small class has a low F1 that the weighted average hides"
+    answer: 3
+    explain: "Macro averages the classes equally, so a weak small class pulls it down. Weighted averages by class size, so large well-predicted classes dominate."
 ---
-
-{/*
-WRITER BRIEF (batch L5). Delete this comment when the lesson is done and set status: complete.
-Notes: Leaderboard columns for classification (Accuracy, AUC, Recall, Prec., F1, Kappa, MCC).
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Accuracy answers one question: "What share of predictions were right?" It is easy to understand and often misleading. If 99 of 100 customers do not churn, a model that always says "will not churn" scores 99 percent and is useless.
+
+The fix is to ask separate questions about the two kinds of mistake. Imagine a smoke alarm. It can fail in two ways: it rings when there is no fire (a false alarm) or it stays silent during a fire (a miss). **Precision** asks: "When the alarm rings, how often is there really a fire?" **Recall** asks: "Of all real fires, how many did the alarm catch?" A very nervous alarm has high recall and low precision. A very cautious one has the opposite. **F1** is a single number that is high only when both are reasonably high.
+
+Which one you care about depends on what each mistake costs. Missing a fraud costs money; blocking a good customer costs goodwill. You choose the metric from that trade-off, not from habit.
 
 ## Picture it
 
-{/* TODO */}
+All of these metrics are built from four counts: true positives (TP), false negatives (FN), false positives (FP) and true negatives (TN). The table of those counts is the confusion matrix. Rows are the true class, columns the predicted class.
+
+<Figure caption="A spam filter on 200 emails (40 are spam). The outlined row holds all real spam: recall reads along it, 30 of 40.">
+<ConfusionMatrix highlightRow={0} />
+</Figure>
 
 ## The math
 
-{/* TODO */}
+With the positive class being the one you want to find:
+
+<MathBlock tex="\text{accuracy} = \frac{TP + TN}{TP + TN + FP + FN} \qquad \text{precision} = \frac{TP}{TP + FP} \qquad \text{recall} = \frac{TP}{TP + FN}" />
+
+<MathBlock tex="F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}} = \frac{2\,TP}{2\,TP + FP + FN}" />
+
+F1 is the harmonic mean of precision and recall. A harmonic mean is pulled toward the smaller value, so you cannot get a high F1 by excelling at one and ignoring the other.
+
+For more than two classes, compute the metric for each class (treating it as "positive" and all others as "negative") and then average:
+
+- **Macro average**: the plain mean over classes. Every class counts equally, so a weak small class is visible.
+- **Weighted average**: the mean weighted by how many true rows each class has. It follows overall performance but can hide a small class.
 
 ## Worked example
 
-{/* TODO */}
+A spam filter checks 200 emails, 40 of them spam. It flags 35 emails: 30 are spam, 5 are not. So TP = 30, FP = 5, FN = 40 - 30 = 10 and TN = 200 - 30 - 5 - 10 = 155.
+
+- Accuracy = (30 + 155) / 200 = **0.925**.
+- Precision = 30 / 35 = **0.857**: when it says spam, it is right 86 percent of the time.
+- Recall = 30 / 40 = **0.75**: it catches three quarters of the spam.
+- F1 = 2 × 30 / (60 + 5 + 10) = 60 / 75 = **0.80**.
+
+Compare with a lazy filter that never flags anything: accuracy = 160 / 200 = 0.80, recall = 0. Accuracy alone makes the real filter look only a little better.
+
+Now score the "not spam" class the same way. Its precision is 155 / 165 = 0.939, recall 155 / 160 = 0.969 and F1 = 310 / 325 = 0.954. The **macro F1** is (0.80 + 0.954) / 2 = **0.877**. The **weighted F1** is (40 × 0.80 + 160 × 0.954) / 200 = **0.923**. The weighted value is higher because the easy majority class has four times the weight.
+
+## How mlflow does it
+
+For classification runs, the leaderboard shows **Accuracy**, **AUC**, **Recall**, **Prec.**, **F1**, **Kappa** and **MCC**. With two classes, Recall, Prec. and F1 score the positive class (the second class in sorted order). With more than two classes they are **weighted** averages, and AUC is computed one class against the rest and weighted. In all of them, higher is better. Click a column header to rank by it. See the [metrics reference](/docs/modeling/metrics/) for the definitions.
+
+Kappa and MCC are single-number summaries that correct for chance agreement and stay informative when classes are unbalanced.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Trusting accuracy on imbalanced data.** The majority class hides failure on the rare class. Look at recall and precision for the class you care about, or at F1.
+- **Optimizing F1 when the costs are not equal.** F1 treats precision and recall as equally important. Decide which error is costlier and rank by that metric, or move the threshold (see the precision-recall lesson).
+- **Reading weighted averages as per-class quality.** A weak small class disappears in them. Check macro averages and the confusion matrix too.
+- **Not knowing which class is positive.** Precision and recall of the other class are different numbers. Check which class a score refers to.
+- **Comparing scores from different data splits.** A test set with a different class mix changes precision. Compare models on the same folds.
