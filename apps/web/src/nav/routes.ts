@@ -146,7 +146,6 @@ export const ROUTES: readonly RouteDef[] = [
 
   // ── workspace level
   { id: 'workspace.projects', path: W, level: 'workspace', section: 'projects', title: 'app.pageTitles.workspace', crumb: 'projects' },
-  { id: 'workspace.home', path: `${W}/home`, level: 'workspace', section: 'projects', title: 'app.pageTitles.dashboard', crumb: 'projects' },
   { id: 'workspace.useCases', path: `${W}/use-cases`, level: 'workspace', section: 'projects', title: 'app.pageTitles.useCases', crumb: 'useCases' },
 
   { id: 'workspace.data', path: `${W}/datasets`, level: 'auto', section: 'data', title: 'app.pageTitles.datasets', crumb: 'data' },
@@ -171,8 +170,6 @@ export const ROUTES: readonly RouteDef[] = [
     crumb: ({ entities, t }) => entities.model?.name ?? t('model'),
     parent: 'workspace.models',
   },
-  { id: 'workspace.approvals', path: `${W}/approvals`, level: 'auto', section: 'models', title: 'app.pageTitles.approvals', crumb: 'approvals', parent: 'workspace.models' },
-  { id: 'workspace.lineage', path: `${W}/lineage`, level: 'auto', section: 'models', title: 'app.pageTitles.lineage', crumb: 'lineage', parent: 'workspace.models' },
 
   { id: 'workspace.deployments', path: `${W}/deployments`, level: 'auto', section: 'deployments', title: 'app.pageTitles.deployments', crumb: 'deployments' },
   {
@@ -184,8 +181,6 @@ export const ROUTES: readonly RouteDef[] = [
     crumb: ({ entities, t }) => entities.deployment?.endpoint_slug ?? t('deployment'),
     parent: 'workspace.deployments',
   },
-  { id: 'workspace.monitoring', path: `${W}/monitoring`, level: 'auto', section: 'deployments', title: 'app.pageTitles.monitoring', crumb: 'health', parent: 'workspace.deployments' },
-  { id: 'workspace.drift', path: `${W}/drift`, level: 'auto', section: 'deployments', title: 'app.pageTitles.drift', crumb: 'drift', parent: 'workspace.deployments' },
 
   // Settings hub: /settings/:settingsTab = general, members, usage, connections, integrations, automation, templates.
   { id: 'workspace.settings', path: `${W}/settings`, level: 'workspace', section: 'settings', title: 'app.pageTitles.settings', crumb: 'settings' },
@@ -199,17 +194,6 @@ export const ROUTES: readonly RouteDef[] = [
       isSettingsSection(params.settingsTab) ? t(SETTINGS_SECTION_LABELS[params.settingsTab] as CrumbKey) : t('settings'),
     parent: 'workspace.settings',
   },
-  { id: 'workspace.admin', path: `${W}/admin`, level: 'workspace', section: 'settings', title: 'app.pageTitles.workspaceSettings', crumb: 'general', parent: 'workspace.settings' },
-  { id: 'workspace.integrations', path: `${W}/admin/integrations`, level: 'workspace', section: 'settings', title: 'app.pageTitles.integrations', crumb: 'integrations', parent: 'workspace.settings' },
-  { id: 'workspace.members', path: `${W}/members`, level: 'workspace', section: 'settings', title: 'app.pageTitles.members', crumb: 'members', parent: 'workspace.settings' },
-  { id: 'workspace.billing', path: `${W}/billing`, level: 'workspace', section: 'settings', title: 'app.pageTitles.usagePlan', crumb: 'usagePlan', parent: 'workspace.settings' },
-  { id: 'workspace.connections', path: `${W}/connections`, level: 'workspace', section: 'settings', title: 'app.pageTitles.connections', crumb: 'connections', parent: 'workspace.settings' },
-  { id: 'workspace.secrets', path: `${W}/secrets`, level: 'workspace', section: 'settings', title: 'app.pageTitles.secrets', crumb: 'secrets', parent: 'workspace.settings' },
-  { id: 'workspace.llm', path: `${W}/llm`, level: 'workspace', section: 'settings', title: 'app.pageTitles.llm', crumb: 'llm', parent: 'workspace.settings' },
-  { id: 'workspace.webhooks', path: `${W}/webhooks`, level: 'workspace', section: 'settings', title: 'app.pageTitles.webhooks', crumb: 'webhooks', parent: 'workspace.settings' },
-  { id: 'workspace.git', path: `${W}/git`, level: 'workspace', section: 'settings', title: 'app.pageTitles.git', crumb: 'git', parent: 'workspace.settings' },
-  { id: 'workspace.schedules', path: `${W}/schedules`, level: 'workspace', section: 'settings', title: 'app.pageTitles.schedules', crumb: 'automation', parent: 'workspace.settings' },
-  { id: 'workspace.templates', path: `${W}/templates`, level: 'workspace', section: 'settings', title: 'app.pageTitles.templates', crumb: 'templates', parent: 'workspace.settings' },
 
   // ── project level
   { id: 'project.overview', path: P, level: 'project', section: 'overview', title: 'app.pageTitles.project', crumb: 'overview' },
@@ -239,9 +223,6 @@ export const ROUTES: readonly RouteDef[] = [
   },
   // Runs have flat URLs; the project comes from the loaded run.
   { id: 'project.run', path: '/runs/:runId', level: 'auto', section: 'runs', title: 'app.pageTitles.run', crumb: runLabel, parent: 'project.runs' },
-  { id: 'project.runResults', path: '/runs/:runId/results', level: 'auto', section: 'runs', title: 'app.pageTitles.runResults', crumb: 'results', parent: 'project.run' },
-  { id: 'project.runCompare', path: '/runs/:runId/compare', level: 'auto', section: 'runs', title: 'app.pageTitles.compareTrials', crumb: 'compare', parent: 'project.run' },
-  { id: 'project.runForecast', path: '/runs/:runId/forecast', level: 'auto', section: 'runs', title: 'app.pageTitles.forecast', crumb: 'forecast', parent: 'project.run' },
   { id: 'project.runModelCard', path: '/runs/:runId/model-card', level: 'auto', section: 'runs', title: 'app.pageTitles.modelCard', crumb: 'modelCard', parent: 'project.run' },
   {
     id: 'project.trial',
@@ -255,13 +236,10 @@ export const ROUTES: readonly RouteDef[] = [
 
   // ── account (user menu)
   { id: 'account.profile', path: '/account', level: 'account', section: 'account', title: 'app.pageTitles.account', crumb: 'account' },
-  { id: 'account.apiKeys', path: '/account/api-keys', level: 'account', section: 'account', title: 'app.pageTitles.apiKeys', crumb: 'apiKeys', parent: 'account.profile' },
 
   // ── platform admin (superusers, user menu)
   { id: 'admin.hub', path: '/admin', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
   { id: 'admin.users', path: '/admin/users', level: 'admin', section: 'admin', title: 'app.pageTitles.platformUsers', crumb: 'platformUsers' },
-  { id: 'admin.audit', path: '/admin/audit', level: 'admin', section: 'admin', title: 'app.pageTitles.auditLog', crumb: 'auditLog' },
-  { id: 'admin.queues', path: '/admin/queues', level: 'admin', section: 'admin', title: 'app.pageTitles.queues', crumb: 'queues' },
 ];
 
 const BY_ID = new Map(ROUTES.map((r) => [r.id, r]));

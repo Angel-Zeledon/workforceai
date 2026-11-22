@@ -64,7 +64,7 @@ describe('CommandPalette accessibility', () => {
     await user.type(input, 'drift');
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/drift');
+    expect(screen.getByTestId('where')).toHaveTextContent('/workspaces/w1/deployments');
   });
 
   it('announces an empty result and keeps Tab inside', async () => {
@@ -131,10 +131,10 @@ describe('buildCommands (from the route registry)', () => {
       to: '/workspaces/w1/projects/p1/experiments/new',
       hint: 'Pipelines',
     });
-    expect(byLabel(cmds, 'Members')).toMatchObject({ to: '/workspaces/w1/members', hint: 'Settings' });
-    expect(byLabel(cmds, 'Drift')).toMatchObject({ to: '/workspaces/w1/drift?project=p1', hint: 'Deployments' });
+    expect(byLabel(cmds, 'Members')).toMatchObject({ to: '/workspaces/w1/settings/members', hint: 'Settings' });
+    expect(byLabel(cmds, 'Health')).toMatchObject({ to: '/workspaces/w1/deployments?project=p1&tab=health', hint: 'Deployments' });
     expect(byLabel(cmds, 'Churn 2026')).toMatchObject({ to: '/workspaces/w1/projects/p2', hint: 'Project' });
-    expect(byLabel(cmds, 'API keys')?.to).toBe('/account/api-keys');
+    expect(byLabel(cmds, 'API keys')?.to).toBe('/account?tab=api-keys');
     // Entity pages (a run, a model) and the current project are not listed.
     expect(cmds.some((c) => c.to?.includes(':'))).toBe(false);
     expect(cmds.filter((c) => c.label === 'Juice demo')).toHaveLength(0);
@@ -144,11 +144,11 @@ describe('buildCommands (from the route registry)', () => {
 
   it('platform admin pages only for superusers', () => {
     expect(byLabel(buildCommands(base, t), 'Audit log')).toBeUndefined();
-    expect(byLabel(buildCommands({ ...base, isSuperuser: true }, t), 'Audit log')?.to).toBe('/admin/audit');
+    expect(byLabel(buildCommands({ ...base, isSuperuser: true }, t), 'Audit log')?.to).toBe('/admin/users?tab=audit');
   });
 
   it('without a workspace only global and account pages remain', () => {
     const cmds = buildCommands({ level: 'global', isSuperuser: false }, t);
-    expect(cmds.map((c) => c.to)).toEqual(['/', '/account', '/account/api-keys']);
+    expect(cmds.map((c) => c.to)).toEqual(['/', '/workspaces', '/account', '/account?tab=api-keys']);
   });
 });
