@@ -12,7 +12,7 @@ function envString(value: string | undefined, fallback: string): string {
 }
 
 /** Product / brand name. Not translated. */
-export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow.es Studio');
+export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow');
 
 /** Marketing site URL (no trailing slash). */
 export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow.es').replace(
@@ -23,7 +23,7 @@ export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow
 /** Separator between the page name and the brand in `document.title`. */
 export const TITLE_SEPARATOR = ' · ';
 
-/** `document.title` for a page: "Runs · mlflow.es Studio", or the brand alone. */
+/** `document.title` for a page: "Runs · mlflow", or the brand alone. */
 export function documentTitle(page?: string | null): string {
   return page ? `${page}${TITLE_SEPARATOR}${APP_NAME}` : APP_NAME;
 }
