@@ -1,0 +1,134 @@
+---
+sourceHash: "ebc2ac28098b"
+title: "Validación cruzada (k-fold, estratificada, por grupos, series de tiempo)"
+description: "Estima qué tan bien funcionará un modelo con datos nuevos, entrenándolo y evaluándolo varias veces con particiones distintas, y elige la partición que coincida con cómo se usará el modelo."
+status: complete
+updated: "2026-11-21"
+level: intermediate
+minutes: 15
+objectives:
+  - "Explicar por qué una sola partición entrenamiento-validación da una estimación ruidosa y cómo la validación cruzada k-fold la reduce"
+  - "Elegir entre particiones k-fold, estratificadas, por grupos y ordenadas en el tiempo para un conjunto de datos dado"
+  - "Detectar la fuga de información causada por una estrategia de particiones equivocada"
+prerequisites:
+  - "data/train-test-split"
+  - "supervised/overfitting-bias-variance"
+docs:
+  - "modeling/cross-validation"
+  - "guides/pipelines/pipeline-studio"
+  - "tasks/time-series"
+tryIt:
+  section: pipelines
+  label: "Cambia la estrategia de particiones y observa cómo se mueve el puntaje"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación."
+    - "Selecciona el bloque Selección de modelos y busca la tarjeta Validación cruzada."
+    - "Entrena una vez con K-fold estratificada; luego elige una Columna de grupo, cambia a K-fold por grupos y entrena de nuevo."
+    - "Compara las dos ejecuciones: si el puntaje por grupos es más bajo, la primera estimación estaba inflada por filas relacionadas."
+quiz:
+  - q: "Tienes 2,000 filas de 40 pacientes, con varias filas por paciente, y el modelo se usará con pacientes nuevos. ¿Qué estrategia da una estimación honesta?"
+    options:
+      - "K-fold con mezcla aleatoria"
+      - "K-fold estratificada"
+      - "K-fold por grupos con el id del paciente como columna de grupo"
+      - "Dejar una fila fuera"
+    answer: 2
+    explain: "Las filas de un mismo paciente están relacionadas. Si caen a ambos lados de una partición, el modelo se evalúa en parte con pacientes que ya vio. Agrupar por paciente mantiene a cada paciente de un solo lado."
+  - q: "¿Por qué la K-fold estratificada es adecuada para clasificación con una clase rara?"
+    options:
+      - "Entrena más rápido"
+      - "Mantiene la proporción de cada clase igual en todas las particiones, así que ninguna partición queda con casi ningún positivo"
+      - "Elimina la clase rara"
+      - "Mezcla el objetivo"
+    answer: 1
+    explain: "Con particiones aleatorias, una clase rara puede casi desaparecer de una partición, lo que vuelve poco confiable el puntaje de esa partición. La estratificación mantiene constante la mezcla de clases."
+  - q: "En un pronóstico de ventas, ¿por qué cada bloque de validación debe ir después de su bloque de entrenamiento en el tiempo?"
+    options:
+      - "Porque mezclar series de tiempo es más lento"
+      - "Porque, de lo contrario, el modelo aprende del futuro que debe predecir y el puntaje queda demasiado optimista"
+      - "Porque las series de tiempo no tienen objetivo"
+      - "Porque las ventanas deslizantes lo requieren"
+    answer: 1
+    explain: "En producción el modelo solo tiene el pasado. Validar en bloques anteriores a los datos de entrenamiento filtra información del futuro hacia el entrenamiento."
+---
+
+## Intuición
+
+Para saber qué tan bien funcionará un modelo con datos nuevos, lo evalúas con datos con los que no se entrenó. La forma más simple es reservar un único conjunto de validación. El problema es que el puntaje depende de qué filas cayeron en ese conjunto: una partición afortunada favorece al modelo, una desafortunada lo perjudica. Con unos pocos miles de filas, dos particiones aleatorias pueden diferir fácilmente en varios puntos de exactitud.
+
+La **validación cruzada** repite el experimento. Divides las filas de entrenamiento en *k* partes llamadas **particiones** (*folds*). Entrenas con *k - 1* particiones y evalúas con la restante; repites esto *k* veces para que cada partición sea el conjunto de validación una vez; y promedias los *k* puntajes. Cada fila se usa para validar exactamente una vez y para entrenar *k - 1* veces. El promedio es mucho más estable que cualquier división única, y la dispersión entre particiones te dice cuánto confiar en él.
+
+La regla que decide *cómo* hacer las particiones es simple de enunciar: **cada partición de validación debe parecerse a los datos que el modelo enfrentará en producción, en relación con lo que aprendió.** Si en producción llegan clientes nuevos, una partición debe contener clientes que el modelo nunca vio. Si en producción se predice el mes siguiente, una partición debe ir después de los datos de entrenamiento en el tiempo. Equivocarse en esto no produce ningún mensaje de error; produce en silencio un puntaje demasiado bueno.
+
+## Visualízalo
+
+Partición k-fold simple: las filas se mezclan y se cortan en cinco particiones iguales; cada ronda valida con una distinta.
+
+<Figure caption="Validación cruzada de 5 particiones. Cada ronda entrena con cuatro particiones y valida con la quinta.">
+<CrossValidationFolds variant="kfold" roundLabel="Ronda" trainLabel="Entrenar" validLabel="Validar" unusedLabel="Aún no se usa" timeLabel="Tiempo" />
+</Figure>
+
+**K-fold estratificada** hace lo mismo, pero reparte las filas de modo que cada partición tenga la misma proporción de cada clase (los puntos marcan una clase minoritaria).
+
+<Figure caption="5 particiones estratificadas: la clase minoritaria se reparte de forma pareja, así que cada partición puede evaluarse de manera justa.">
+<CrossValidationFolds variant="stratified" roundLabel="Ronda" trainLabel="Entrenar" validLabel="Validar" unusedLabel="Aún no se usa" timeLabel="Tiempo" />
+</Figure>
+
+**K-fold por grupos** mantiene todas las filas de un grupo (un paciente, una tienda, un usuario) en la misma partición, así que el modelo siempre se valida con grupos que nunca vio. Las particiones pueden tener tamaños distintos porque los grupos también los tienen.
+
+<Figure caption="5 particiones por grupos sobre siete grupos: un grupo nunca se divide entre entrenamiento y validación.">
+<CrossValidationFolds variant="group" roundLabel="Ronda" trainLabel="Entrenar" validLabel="Validar" unusedLabel="Aún no se usa" timeLabel="Tiempo" />
+</Figure>
+
+**Particiones ordenadas en el tiempo** nunca miran hacia atrás. Con una ventana expansiva, cada ronda entrena con toda la historia hasta un punto de corte y valida con el período inmediatamente posterior; el futuro más allá queda sin usar.
+
+<Figure caption="Particiones de ventana expansiva para una serie de tiempo: la validación siempre va después del entrenamiento.">
+<CrossValidationFolds variant="timeseries" roundLabel="Ronda" trainLabel="Entrenar" validLabel="Validar" unusedLabel="Aún no se usa" timeLabel="Tiempo" />
+</Figure>
+
+## La matemática
+
+Sea <M tex="L(\hat{f}, D)" /> el puntaje de un modelo <M tex="\hat{f}" /> sobre los datos <M tex="D" />. Divide los datos de entrenamiento en particiones <M tex="D_1, \dots, D_k" />, y sea <M tex="\hat{f}_{-i}" /> el modelo entrenado con todas las particiones excepto <M tex="D_i" />. La estimación de validación cruzada es el promedio de los puntajes por partición:
+
+<MathBlock tex="\text{CV}_k = \frac{1}{k}\sum_{i=1}^{k} L\big(\hat{f}_{-i},\, D_i\big)" />
+
+y su dispersión es la desviación estándar entre particiones:
+
+<MathBlock tex="s = \sqrt{\frac{1}{k-1}\sum_{i=1}^{k}\big(L(\hat{f}_{-i}, D_i) - \text{CV}_k\big)^2}" />
+
+Se siguen dos consecuencias:
+
+- **La estimación es ligeramente pesimista.** Cada <M tex="\hat{f}_{-i}" /> entrena con una fracción <M tex="(k-1)/k" /> de los datos, un poco menos de lo que tendrá el modelo final. Con <M tex="k = 10" /> son el 90%, y el sesgo suele ser pequeño.
+- **Los puntajes por partición no son independientes**, porque los conjuntos de entrenamiento se solapan. Así que <M tex="s / \sqrt{k}" /> subestima la incertidumbre real. Considera empatados dos modelos cuyos promedios difieren en menos de aproximadamente una desviación estándar entre particiones.
+
+Un *k* mayor significa más datos de entrenamiento por ronda y una estimación menos pesimista, pero *k* veces más cómputo. Valores entre 5 y 10 son el compromiso habitual.
+
+## Ejemplo resuelto
+
+Supón que predices si una visita al hospital termina en reingreso. Los datos tienen 6,000 visitas de 900 pacientes; los pacientes frecuentes aparecen muchas veces, y el modelo se usará con pacientes que son nuevos para el hospital. (Los puntajes de abajo son ilustrativos; el tamaño de la brecha varía de un conjunto de datos a otro, pero su dirección es típica.)
+
+1. **Primer intento: 10 particiones estratificadas.** El reingreso es raro (alrededor del 12% de las visitas), así que la estratificación tiene sentido. El AUC de validación cruzada es 0.86.
+2. **Cuestiona las particiones.** Con particiones aleatorias, la mayoría de los pacientes tiene visitas a ambos lados de cada división. Un modelo flexible puede aprender particularidades de cada paciente (una combinación inusual de medicamentos, por ejemplo) y reconocer al mismo paciente en la partición de validación. Esa no es una habilidad que tendrá con pacientes nuevos.
+3. **Segundo intento: 10 particiones estratificadas por grupos, agrupadas por id de paciente.** Ahora las visitas de cada paciente quedan en una misma partición, y el balance de clases se mantiene. El AUC de validación cruzada baja a 0.79.
+
+El modelo no empeoró; la estimación se volvió honesta. La diferencia de 0.07 es la parte del primer puntaje que venía de reconocer pacientes en lugar de predecir el reingreso. Si hubieras desplegado con el 0.86 como respaldo, los primeros meses en producción habrían parecido una caída misteriosa.
+
+Lo mismo aplica al tiempo: un modelo validado con particiones mezcladas de ventas diarias ha visto días del "futuro" de cada partición de validación, y se verá mejor en las pruebas de lo que jamás se verá en producción. Usa particiones ordenadas en el tiempo para cualquier cosa que haga pronósticos.
+
+## Cómo lo hace mlflow
+
+- **Conjunto de prueba y particiones.** mlflow primero reserva parte de los datos como conjunto de prueba (por defecto, el 70% de las filas se usa para entrenar y el 30% queda reservado), y luego aplica validación cruzada a cada algoritmo sobre la parte de entrenamiento. El ranking muestra los promedios de validación cruzada.
+- **Estrategias de particiones.** En Pipeline Studio, la tarjeta **Validación cruzada** del bloque **Selección de modelos** tiene **Folds de CV** (de 2 a 20, por defecto 10) y **Estrategia de folds**. La clasificación ofrece **K-fold estratificada** (la predeterminada), **K-fold**, **K-fold por grupos** y **K-fold estratificada por grupos**; la regresión ofrece **K-fold** (la predeterminada) y **K-fold por grupos**.
+- **Columna de grupo.** Elegir una **Columna de grupo** mantiene a cada grupo completo, en una misma partición y de un solo lado de la división entrenamiento-prueba; la columna no se usa como variable, no puede ser el objetivo ni puede ser usada por ningún paso. Con una columna de grupo, la proporción del conjunto de prueba cuenta grupos en lugar de filas, y necesitas al menos tantos grupos como particiones.
+- **Series de tiempo.** Los pipelines de pronóstico muestran **Configuración del pronóstico** en su lugar: una **Columna de fecha**, un **Horizonte de pronóstico** y **Folds de CV**, con una estrategia de particiones **Expansiva** o **Deslizante**. Cada partición entrena con el pasado y se evalúa sobre el siguiente horizonte de períodos; la columna de grupo no está disponible para series de tiempo.
+- **El preprocesamiento queda dentro.** Los pasos de un pipeline forman parte del modelo, así que se ajustan solo con las filas de entrenamiento y nunca aprenden de las filas con las que se evalúan.
+- El clustering y la detección de anomalías no tienen un objetivo contra el cual puntuar, así que no tienen configuración de validación cruzada.
+
+## Errores comunes
+
+- **Preprocesar antes de dividir.** Escalar, imputar o seleccionar variables sobre el conjunto completo deja que información de las filas de validación entre al entrenamiento. Ajusta cada transformación dentro de las particiones; en mlflow, ponla en el pipeline y no en el archivo subido.
+- **Particiones aleatorias con filas relacionadas.** Las mediciones repetidas de la misma persona, tienda, máquina o documento deben caer en la misma partición. Usa una estrategia por grupos siempre que el modelo vaya a encontrar grupos nuevos.
+- **Mezclar el tiempo.** Cualquier división aleatoria de una serie de tiempo valida sobre el pasado usando el futuro. Usa particiones ordenadas en el tiempo.
+- **Leer el promedio e ignorar la dispersión.** Si los puntajes por partición van de 0.70 a 0.88, una diferencia de 0.01 entre dos modelos no significa nada.
+- **Ajustar con las particiones y reportar esas mismas particiones.** Una vez que las particiones se usaron para elegir hiperparámetros, su puntaje es optimista. Confirma la elección final con el conjunto de prueba.
+- **Muy pocas filas por partición.** Con conjuntos de datos muy pequeños o clases raras, un *k* grande deja particiones con apenas unos pocos positivos. Reduce *k* o usa estratificación.

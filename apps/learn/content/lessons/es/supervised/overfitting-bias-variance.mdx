@@ -1,0 +1,120 @@
+---
+sourceHash: "5a9b4148d960"
+title: "Sobreajuste y el compromiso sesgo-varianza"
+description: "Por qué un modelo perfecto con sus datos de entrenamiento puede fallar con datos nuevos, y cómo encontrar el nivel de complejidad que generaliza."
+status: complete
+updated: "2026-11-21"
+level: intermediate
+minutes: 15
+objectives:
+  - "Reconocer el subajuste y el sobreajuste a partir de los puntajes de entrenamiento y de validación"
+  - "Explicar el error en datos nuevos como sesgo al cuadrado, más varianza, más ruido"
+  - "Elegir un nivel de complejidad del modelo con datos de validación en lugar de datos de entrenamiento"
+prerequisites:
+  - "supervised/regression-basics"
+  - "data/train-test-split"
+docs:
+  - "concepts/runs-and-model-candidates"
+  - "modeling/hyperparameters"
+  - "modeling/cross-validation"
+tryIt:
+  section: pipelines
+  label: "Haz que un árbol de decisión sobreajuste y luego ponle freno"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación o de regresión (sirve el caso de uso Churn prediction)."
+    - "Selecciona el bloque Selección de modelos, añade Decision Tree en modo Automático (sin límite de profundidad) y entrénalo."
+    - "De vuelta en el pipeline, cambia Decision Tree a Manual, pon max_depth en 3 y entrena de nuevo."
+    - "Compara los puntajes de validación cruzada de las dos ejecuciones en la página Ejecuciones."
+quiz:
+  - q: "Un modelo obtiene 99% de exactitud con sus datos de entrenamiento y 71% en las particiones de validación. ¿Cuál es el diagnóstico más probable?"
+    options:
+      - "Subajuste: el modelo es demasiado simple"
+      - "Sobreajuste: el modelo aprendió el ruido de los datos de entrenamiento"
+      - "Los datos de validación están rotos"
+      - "El modelo está bien calibrado"
+    answer: 1
+    explain: "Una brecha grande entre los puntajes de entrenamiento y de validación es la señal del sobreajuste (varianza alta). Un modelo subajustado obtiene malos puntajes en ambos."
+  - q: "¿Qué cambio suele reducir la varianza sin cambiar la familia del algoritmo?"
+    options:
+      - "Agregar más variables polinómicas"
+      - "Dejar que un árbol de decisión crezca sin límite de profundidad"
+      - "Una regularización más fuerte o una profundidad máxima menor"
+      - "Quitar el conjunto de validación"
+    answer: 2
+    explain: "Restringir el modelo (una penalización, un límite de profundidad, menos variables) lo hace menos sensible a la muestra de entrenamiento particular, que es lo que mide la varianza. Puede aumentar un poco el sesgo."
+  - q: "¿Por qué nunca se puede llegar a error cero en datos nuevos, incluso con un modelo perfecto?"
+    options:
+      - "Porque la validación cruzada siempre agrega error"
+      - "Por el ruido irreducible: el objetivo tiene aleatoriedad que las entradas no pueden explicar"
+      - "Porque el sesgo nunca puede ser cero"
+      - "Porque las computadoras redondean los números"
+    answer: 1
+    explain: "El término de ruido de la descomposición viene de los propios datos. Establece un piso que ningún modelo puede superar."
+---
+
+## Intuición
+
+Imagina que estudias para un examen memorizando palabra por palabra las respuestas del año pasado. Sacarías buena nota en el examen del año pasado, pero te costaría con el de este año, porque aprendiste preguntas concretas en lugar de la materia. Un modelo puede hacer lo mismo: puede ajustarse tanto a las filas con las que se entrenó que aprende sus accidentes (ruido de medición, coincidencias raras) en lugar del patrón que se va a repetir.
+
+Eso es el **sobreajuste**. Su opuesto es el **subajuste**: un modelo demasiado simple para capturar el patrón real, que lo hace mal en todas partes, como un estudiante que solo hojeó los títulos de los capítulos.
+
+Dos cantidades explican ambos fracasos:
+
+- El **sesgo** es el error que viene de suposiciones equivocadas. Una recta ajustada a una relación curva está mal de forma sistemática, sin importar cuántos datos le des.
+- La **varianza** es el error que viene de la sensibilidad a la muestra de entrenamiento. Un modelo muy flexible ajustado a dos muestras distintas del mismo problema da respuestas muy distintas.
+
+Hacer un modelo más flexible reduce el sesgo y aumenta la varianza. El oficio está en encontrar el punto intermedio donde el error en datos **nuevos** es menor. Ese punto no se puede encontrar mirando el error de entrenamiento, porque el error de entrenamiento sigue bajando a medida que el modelo gana flexibilidad.
+
+## Visualízalo
+
+<Figure caption="Los mismos doce puntos ajustados por un modelo demasiado simple, uno más o menos adecuado y uno lo bastante flexible como para pasar por todos los puntos.">
+<FitComparison labels={['Subajuste: muy simple', 'Buen ajuste', 'Sobreajuste: memoriza ruido']} />
+</Figure>
+
+La recta plana no capta la subida y bajada evidente: sesgo alto. La línea ondulante pasa por todos los puntos, así que su error de entrenamiento es casi cero, pero su forma entre los puntos la dicta el ruido: varianza alta. Si dibujas doce puntos nuevos del mismo proceso, la curva del medio será la que mejor los prediga.
+
+<Figure caption="A medida que crece la complejidad, el sesgo baja y la varianza sube. El error en datos nuevos es menor donde su suma es mínima, mientras el error de entrenamiento sigue bajando.">
+<BiasVarianceCurve xLabel="Complejidad del modelo" yLabel="Error" biasLabel="Sesgo al cuadrado" varianceLabel="Varianza" testLabel="Error en datos nuevos" trainLabel="Error en datos de entrenamiento" underLabel="Subajuste" overLabel="Sobreajuste" bestLabel="Punto óptimo" />
+</Figure>
+
+## La matemática
+
+Tomemos un problema de regresión donde el objetivo es una función verdadera más ruido, <M tex="y = f(x) + \varepsilon" />, con ruido de media cero y varianza <M tex="\sigma^2" />. Entrenamos un modelo <M tex="\hat{f}" /> con una muestra aleatoria de entrenamiento. Para un punto nuevo <M tex="x" />, el error cuadrático esperado, promediado sobre todas las muestras de entrenamiento que pudiéramos haber tomado y sobre el ruido, se separa en tres partes:
+
+<MathBlock tex="\mathbb{E}\big[(y - \hat{f}(x))^2\big] = \underbrace{\big(\mathbb{E}[\hat{f}(x)] - f(x)\big)^2}_{\text{bias}^2} + \underbrace{\mathbb{E}\big[(\hat{f}(x) - \mathbb{E}[\hat{f}(x)])^2\big]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{noise}}" />
+
+- **Sesgo al cuadrado**: qué tan lejos está el modelo *promedio* (sobre muchas muestras de entrenamiento) de la verdad.
+- **Varianza**: cuánto se dispersa un modelo individual alrededor de ese promedio.
+- **Ruido**: la parte de <M tex="y" /> que ninguna función de <M tex="x" /> puede predecir. Es el piso.
+
+La descomposición es exacta para el error cuadrático. Para otras funciones de pérdida, como la exactitud de clasificación, no hay una separación limpia en tres términos, pero el mismo compromiso se mantiene: los modelos flexibles siguen su muestra de entrenamiento, los modelos simples ignoran parte de la señal.
+
+El error de entrenamiento no aparece en la fórmula. El error de un modelo sobre las filas con las que aprendió es una estimación sesgada y optimista de su error sobre filas nuevas, y cuanto más flexible es el modelo, más optimista es. Por eso la elección del modelo debe usar datos que el modelo no entrenó: un conjunto de prueba aparte o, mejor aún, [validación cruzada](/evaluation/cross-validation/).
+
+## Ejemplo resuelto
+
+Tomamos 30 puntos de <M tex="y = \sin(2\pi x) + \varepsilon" /> con desviación estándar del ruido de 0.3, y luego ajustamos polinomios de grado 1, 3 y 15. Medimos la raíz del error cuadrático medio (RMSE) de tres formas: sobre los 30 puntos de entrenamiento, con validación cruzada de 5 particiones sobre esos mismos 30 puntos, y sobre 1,000 puntos nuevos del mismo proceso.
+
+| Grado | RMSE de entrenamiento | RMSE de validación cruzada (5 particiones) | RMSE sobre 1,000 puntos nuevos |
+|---|---|---|---|
+| 1 (una recta) | 0.49 | 0.52 | 0.57 |
+| 3 | 0.25 | 0.27 | 0.35 |
+| 15 | 0.20 | 3.29 | 0.38 |
+
+Léelo columna por columna:
+
+- **El error de entrenamiento siempre mejora** con el grado. Juzgado con datos de entrenamiento, el grado 15 gana.
+- **La validación cruzada no está de acuerdo.** El grado 15 es muy inestable: en algunas particiones la curva ajustada se aleja mucho de los puntos de validación, lo que infla el promedio. El grado 3 tiene el mejor puntaje de validación cruzada.
+- **Los datos nuevos coinciden con la validación cruzada.** El grado 3 es el mejor y está cerca del piso de ruido de 0.3; nada puede hacer mucho mejor. La recta subajusta (sesgo); el grado 15 sobreajusta (varianza).
+
+La lección no es "usa grado 3". Es: **elige la complejidad con datos que el modelo no ha visto**, y espera que el puntaje de entrenamiento favorezca al modelo más flexible.
+
+En mlflow, cada puntaje del ranking de una ejecución ya es un puntaje de validación cruzada, así que ordenar modelos en el ranking es ordenarlos sobre particiones no vistas. Los controles que mueven un modelo a lo largo del eje de complejidad son sus hiperparámetros: `max_depth` para los árboles, la fuerza de la penalización para ridge y lasso, el número de vecinos para k-nearest neighbors.
+
+## Errores comunes
+
+- **Elegir un modelo por su puntaje de entrenamiento.** El modelo más flexible siempre se ve mejor con sus propios datos de entrenamiento. Compara puntajes de validación o de validación cruzada.
+- **Tomar una brecha grande entre entrenamiento y validación como mala suerte.** Una brecha que persiste en todas las particiones es varianza. Restringe el modelo, agrega datos o quita variables ruidosas.
+- **Suponer que, con suficientes datos, más complejidad siempre es mejor.** Más datos bajan la varianza, así que permiten más complejidad, pero no hacen nada por el sesgo ni por el ruido.
+- **Ajustar hasta que el puntaje de validación deja de mejorar y reportar ese mismo puntaje.** Después de muchas pruebas, las particiones de validación ya se usaron para elegir, así que su puntaje también es optimista. Guarda un conjunto de prueba final con el que nunca ajustes; consulta [Sobreajuste del conjunto de validación](/tuning/validation-overfitting/).
+- **Tratar la regularización como solución del subajuste.** Una penalización cambia un poco de sesgo por menos varianza. Si un modelo subajusta, hazlo más flexible o dale mejores variables.
