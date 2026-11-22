@@ -165,8 +165,10 @@
     "templateMeta_other": "{{task}} · {{count}} pasos"
   },
   "list": {
-    "title": "Pipeline Studio",
+    "title": "Pipelines",
     "subtitle": "Recetas visuales de preprocesamiento y modelos. Cada vez que guardas se crea una nueva versión; nada se sobrescribe.",
+    "new": "Nuevo",
+    "quickTrain": "Asistente de entrenamiento rápido",
     "newPipeline": "Nuevo pipeline",
     "emptyTitle": "Aún no hay pipelines",
     "emptyBody": "Arma una cadena de pasos de preprocesamiento y una selección de modelos, y luego ejecútala sobre un conjunto de datos.",

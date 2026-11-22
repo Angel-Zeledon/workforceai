@@ -165,8 +165,10 @@
     "templateMeta_other": "{{task}} · {{count}} steps"
   },
   "list": {
-    "title": "Pipeline Studio",
+    "title": "Pipelines",
     "subtitle": "Visual preprocessing and model recipes. Every save creates a new version; nothing is overwritten.",
+    "new": "New",
+    "quickTrain": "Quick train wizard",
     "newPipeline": "New pipeline",
     "emptyTitle": "No pipelines yet",
     "emptyBody": "Assemble a chain of preprocessing steps and a model selection, then run it against a dataset.",

@@ -34,7 +34,6 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { BackButton } from '@/components/BackButton';
 import { StepCatalogPanel } from '@/components/StepCatalogPanel';
 import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
 import { StepConfigPanel } from '@/components/StepConfigPanel';
@@ -62,6 +61,7 @@ import type {
   StepCard,
 } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { displayExperimentName } from '@/nav/routes';
 import { Dialog } from '@/components/Dialog';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import { MessageSquare } from 'lucide-react';
@@ -447,8 +447,8 @@ export function PipelineStudio() {
     <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
       <header className="space-y-2 shrink-0">
         <PageHeader
-          title={spec.data.name}
-          subtitle={
+          title={displayExperimentName(spec.data.name)}
+          meta={
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
                 <select
@@ -477,59 +477,31 @@ export function PipelineStudio() {
               )}
             </span>
           }
-          breadcrumb={
-            <>
-              <BackButton />
-              <nav className="text-xs text-ink-500 dark:text-ink-400">
-          <Link
-            to={`/workspaces/${wsId}/projects/${projectId}/pipeline-studio`}
-            className="hover:text-ink-900 dark:hover:text-ink-50"
-          >
-            {t('list.title')}
-          </Link>
-          <span className="mx-1.5 text-ink-300 dark:text-ink-700">/</span>
-          <span className="text-ink-700 dark:text-ink-300">{spec.data.name}</span>
-        </nav>
-            </>
-          }
-          actions={
-            <>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setCommentsOpen(true)}
-              title={t('editor.commentsHint')}
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden />
-              {t('editor.comments')}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={!dirty || save.isPending}
-              onClick={() => save.mutate({ steps })}
-            >
-              {save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' })}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={validateAction.isPending}
-              onClick={() => validateAction.mutate()}
-            >
-              {validateAction.isPending ? t('editor.validating') : t('editor.validate')}
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={!canExecute || executeAction.isPending}
-              onClick={() => executeAction.mutate()}
-              title={!canExecute ? t('editor.pickAlgorithmFirst') : undefined}
-            >
-              {executeAction.isPending ? t('editor.starting') : t('editor.execute')}
-            </button>
-            </>
-          }
+          primary={{
+            label: executeAction.isPending ? t('editor.starting') : t('editor.execute'),
+            disabled: !canExecute || executeAction.isPending,
+            title: !canExecute ? t('editor.pickAlgorithmFirst') : undefined,
+            onClick: () => executeAction.mutate(),
+          }}
+          secondary={[
+            {
+              label: save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.save', { ns: 'common' }),
+              disabled: !dirty || save.isPending,
+              onClick: () => save.mutate({ steps }),
+            },
+            {
+              label: validateAction.isPending ? t('editor.validating') : t('editor.validate'),
+              disabled: validateAction.isPending,
+              onClick: () => validateAction.mutate(),
+            },
+          ]}
+          overflow={[
+            {
+              label: t('editor.comments'),
+              icon: MessageSquare,
+              onSelect: () => setCommentsOpen(true),
+            },
+          ]}
         />
         {backgroundRunId && (
           <TrainingChip runId={backgroundRunId} onDismiss={() => setBackgroundRunId(null)} />
