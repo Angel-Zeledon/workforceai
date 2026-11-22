@@ -1,8 +1,8 @@
 ---
 title: "The machine learning workflow"
 description: "Data, pipeline, train, compare, deploy, monitor: the loop every project follows."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -18,34 +18,108 @@ tryIt:
   section: overview
   label: "Open your project Overview"
   steps:
-    - "Read the workflow stepper"
-    - "Follow the Next step button"
-quiz: []
+    - "Open a project and go to Overview."
+    - "Read the workflow stepper: each of the six steps shows (done), (next step) or (not started)."
+    - "Follow the Next step button and see which screen it opens."
+quiz:
+  - q: "Which order describes the steps shown in the mlflow project workflow?"
+    options:
+      - "Deploy, Data, Train, Pipeline, Compare, Monitor"
+      - "Data, Pipeline, Train, Compare, Deploy, Monitor"
+      - "Pipeline, Data, Monitor, Train, Deploy, Compare"
+      - "Train, Data, Compare, Pipeline, Monitor, Deploy"
+    answer: 1
+    explain: "You start from data, describe the preprocessing and models in a pipeline, train, compare the results, deploy the best model and monitor it."
+  - q: "Why is the workflow described as a loop and not a straight line?"
+    options:
+      - "Because training must be repeated until the score is perfect"
+      - "Because the world and the data keep changing, so monitoring leads back to new data, a new pipeline or a new training run"
+      - "Because the deploy step deletes the data"
+      - "Because every run needs a new project"
+    answer: 1
+    explain: "A deployed model describes the past. When new data arrives or its patterns shift, the model has to be checked and often retrained, which restarts the cycle."
+  - q: "Where in mlflow do you compare the models a training run produced?"
+    options:
+      - "In the Deployments screen"
+      - "In the Data profile"
+      - "On the Runs screen, in the run's Leaderboard"
+      - "In Settings"
+    answer: 2
+    explain: "Each training run ends with a ranked list of the models it tried. You read it on the run page under Leaderboard."
 ---
-
-{/*
-WRITER BRIEF (batch L1). Delete this comment when the lesson is done and set status: complete.
-Notes: Diagram: the six-step loop (matches the Overview stepper).
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+A machine learning project is closer to running a garden than to building a bridge. A bridge is designed, built and finished. A garden is planted, watched, adjusted after each season and never really done. A model is the same: it is built from past data, and the moment it is used, the world starts to drift away from the data it learned from.
+
+The work follows six steps, and the last one points back to the first:
+
+1. **Data.** Collect and load the examples, and check their quality.
+2. **Pipeline.** Describe how raw columns become model inputs (cleaning, encoding, scaling) and which algorithms to try.
+3. **Train.** Fit the candidate models and measure each one on data it did not train on.
+4. **Compare.** Read the results, including a trivial baseline, and choose a model, or decide to go back and improve.
+5. **Deploy.** Make the chosen model available to answer new cases.
+6. **Monitor.** Watch what goes in and what comes out, and notice when the model stops being reliable.
+
+Most of the time is spent going backwards. Training shows that a column is full of gaps, so you return to data. A comparison shows that the model is not better than a baseline, so you rethink the pipeline or even the problem framing. This is normal: the loop is the method, not a sign that something went wrong.
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="The six steps of the workflow. The dashed arrow is the part people forget: what you learn while monitoring sends you back to data, pipeline or training.">
+<WorkflowLoop />
+</Figure>
+
+Where does the effort go? In practice, the first two steps usually take the largest share of the time, and the choice of algorithm the smallest. Better data and better framing tend to help more than a cleverer algorithm.
 
 ## The math
 
-{/* TODO */}
+A workflow has little formula, but it has one important rule about numbers: **each stage must be judged on data the earlier stages did not use**. Three roles for data keep estimates honest:
+
+- **Training data** is used to fit the models.
+- **Validation data** (folds, in cross-validation) is used to compare models and settings. After many comparisons it is slightly optimistic.
+- **Test data** is touched once, at the end, to report the result.
+
+The loop needs one more number, a **trigger** for going back. If the score you measured when the model went live is <M tex="s_0" />, and <M tex="s_t" /> is the same score measured later, then retraining is worth considering when:
+
+<MathBlock tex="s_0 - s_t > \delta" />
+
+where <M tex="\delta" /> is the drop you agreed to tolerate. Choosing <M tex="\delta" /> is a business decision (it depends on what a worse model costs), not a statistical one, which is why it belongs in the framing step.
 
 ## Worked example
 
-{/* TODO */}
+A model goes live with a quality score of <M tex="s_0 = 0.82" />. The team agrees to tolerate a drop of <M tex="\delta = 0.05" />, so the alarm level is <M tex="0.82 - 0.05 = 0.77" />. (The weekly scores below are illustrative.)
+
+| Week | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Score | 0.82 | 0.81 | 0.82 | 0.79 | 0.76 |
+| Drop from 0.82 | 0.00 | 0.01 | 0.00 | 0.03 | 0.06 |
+
+Weeks 1 to 4 are within tolerance: small moves up and down are noise, and 0.79 is a drop of 0.03, less than 0.05. In week 5 the drop is 0.06, above the tolerance. That sends the team back around the loop: look at the new data (is something different about the customers?), update the pipeline if needed, train again, compare the new candidate with the model in production, and deploy only if it is clearly better.
+
+Notice that no step could have been skipped to save the project. A model that is never monitored would still be producing answers in week 5, silently worse.
+
+## How mlflow does it
+
+The project **Overview** has a **workflow stepper** with the same six steps: **Data**, **Pipeline**, **Train**, **Compare**, **Deploy** and **Monitor**. Each step shows whether it is done, is the next step, or has not started, and the **Next step** button opens the right screen. The button label changes with the state of the project, for example **Add data**, **New pipeline**, **Train a pipeline**, **Deploy best model** or **Open deployment**.
+
+Each stage has a home in the navigation:
+
+| Stage | Where in mlflow |
+|---|---|
+| Data | **Data**: upload a file or connect a database, then explore the data profile |
+| Pipeline | **Pipelines**: build preprocessing steps and pick algorithms |
+| Train | **Pipelines**: train from the pipeline; progress shows in a training overlay |
+| Compare | **Runs**: open a run and read its **Leaderboard** |
+| Deploy | **Models** to register a version, **Deployments** to serve it |
+| Monitor | **Deployments**: the deployment's **Monitor** tab, plus alert rules |
+
+The pipeline versions, run history and model versions are all kept, so going around the loop again never overwrites what you had before.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Treating deployment as the finish line.** Without monitoring, a model degrades unnoticed. Plan the Monitor step and a tolerance before you deploy.
+- **Skipping the baseline.** If you never compare against a trivial reference, you cannot tell whether the whole workflow added value. See [Baselines: start simple](/craft/baselines/).
+- **Jumping to algorithms.** Spending days on model choice while the data has gaps, leaks or the wrong target is the most common waste. Look at the data and the framing first.
+- **Judging the model on the data it was trained on.** Scores must come from data the model did not see, otherwise every stage looks better than reality.
+- **Reading a bad result as a failure of the loop.** A poor comparison is information. Go back one step, change one thing, and run again so that you know which change helped.
+- **Changing many things at once.** If you alter the data, the pipeline and the algorithm together, you will not know what moved the score. Change one thing per pass.
