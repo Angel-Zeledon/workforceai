@@ -1,45 +1,103 @@
 ---
 title: "Sign in and your account"
 description: "Sign in, reset a forgotten password, verify your email and understand how accounts are created."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons: []
 ---
 
-{/*
-WRITER BRIEF (batch D1). Delete this comment when the page is done and set status: complete.
-Purpose: Sign in, reset a forgotten password, verify your email and understand how accounts are created.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/pages/Login.tsx
-- apps/web/src/pages/Signup.tsx
-- apps/web/src/pages/ForgotPassword.tsx
-- apps/web/src/pages/VerifyEmail.tsx
-- services/api/pycaret_server/api/auth.py
-- services/api/pycaret_server/email_verification.py
-- apps/web/src/i18n/locales/en/auth.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+You need an account to use mlflow. This page covers signing in, resetting a password you forgot, confirming your email address, and how accounts are created in the first place.
 
 ## Sign in
 
-{/* TODO */}
+Open [app.mlflow.es](https://app.mlflow.es), or the address of your own server, and fill in:
+
+- **Email**: the address of your account.
+- **Password**: your password.
+
+Select **Sign in**. If the email or the password is wrong, the form shows an error and nothing else happens.
+
+If you were sent to the sign-in page from a link inside the app, mlflow takes you back to that page after you sign in.
+
+You may also see one of two messages above the form:
+
+- **Your session expired. Sign in again to continue.** Your session ended because it was not renewed in time.
+- **You signed out in another tab.** You chose **Sign out** in another browser tab, which signs out all tabs.
+
+<Note>
+Too many failed attempts in a short time are blocked for a while. By default, one address can try 5 times per minute from the same computer, and an account that collects 100 failures from all computers within 15 minutes is paused until the window passes. The message is the same whether or not the account exists. Your administrator can change these limits on a server they run.
+</Note>
 
 ## Where you land after signing in
 
-{/* TODO */}
+If there is no page to return to, mlflow opens the place you worked in last:
+
+1. The last **project** you visited, if you can still open it.
+2. Otherwise the **Projects** page of the last workspace you visited.
+3. Otherwise the list of workspaces. If you belong to a single workspace, you go straight to it.
+
+This memory is stored in your browser, per account. In a private window, or after clearing site data, mlflow simply starts from the workspace list. Selecting the mlflow logo or opening a workspace uses the same memory.
+
+A brand-new account has no workspaces yet. Select **Create your first workspace**; see [Workspaces and projects](/docs/concepts/workspaces-and-projects/).
 
 ## Forgot your password
 
-{/* TODO */}
+On the sign-in page, select **Forgot password?**, enter your email and select **Send reset link**.
+
+mlflow always answers "If an account exists for that email, a reset link is on its way", so nobody can use the form to find out which addresses have accounts. The link in the email:
+
+- works once;
+- expires in 30 minutes by default;
+- opens **Choose a new password**, where you fill in **New password** and **Confirm new password** and select **Set new password**.
+
+A new password needs at least 10 characters and at most 72 bytes. Long passwords and characters outside the Latin alphabet use more than one byte each, so a very long passphrase may hit the byte limit before the character limit.
+
+When the password is saved, mlflow signs out all your other sessions. **Your API keys are not revoked.** Open **Account** > **API keys** and review them; see [API keys and scopes](/docs/api/api-keys/).
+
+If the sign-in page shows "Forgot your password? Ask your workspace administrator to reset it", email is not set up on that server. Ask the person who runs mlflow to reset your password.
 
 ## Verify your email
 
-{/* TODO */}
+Some servers require you to confirm your email address before you use the app. This is on by default when public sign-up is on and email is set up, and an administrator can change it.
+
+When verification is required and your address is not confirmed yet:
+
+1. You can sign in, but mlflow shows **Check your inbox** instead of the app.
+2. Open the email and select the link. The link works once, and only the newest link you were sent is valid.
+3. The link opens mlflow, confirms the address and takes you into the app. You must be signed in as the same account when you open it.
+
+If the email does not arrive, check your spam folder, then select **Resend email**. There is a short wait between resends, shown as "Resend in N s". Select **I've verified my email** after you confirm from another device.
+
+The link is valid for 24 hours by default. A link that is old, already used or replaced shows **This link doesn't work**; select **Resend email** to get a new one.
+
+Resetting your password also confirms your address, because only the owner of the inbox can complete a reset.
 
 ## How accounts are created
 
-{/* TODO */}
+There are three ways, depending on how the server is set up.
+
+| Way | Who it applies to |
+|---|---|
+| **First run** | The first time a new server starts, a setup page asks for an **Admin email**, a password and a **Workspace name**. This creates the platform administrator and the first workspace. |
+| **An administrator creates it** | The default on every server. Sign-up is off, and an administrator creates your account. If you open the sign-up page, you see **Sign-up is closed**. |
+| **Public sign-up** | Only if the administrator turns it on. A **Create one** link appears on the sign-in page. The form asks for **Name**, **Email**, **Password**, **Confirm password** and agreement to the Terms of Use and Privacy Policy. A new account also gets its own personal workspace, named after you. |
+
+On the hosted service, ask your organisation's administrator for an account unless you were told that public sign-up is open.
 
 ## Sessions and signing out
 
-{/* TODO */}
+When you sign in, mlflow gives your browser a short-lived access token (60 minutes by default) and a longer-lived refresh token (30 days by default). Your browser renews the first one automatically, so you stay signed in while you keep using mlflow.
+
+To sign out, open the user menu and select **Sign out**. This ends the session on that browser. Other browsers where you are signed in stay signed in until their refresh token expires, you reset your password, or you sign out there too.
+
+<Tip>
+For scripts, CI and assistants, do not use your password. Create an API key under **Account** > **API keys** instead.
+</Tip>
+
+## Next steps
+
+<CardGrid>
+<Card title="Tour of the app" href="/docs/getting-started/tour/">Workspaces, projects, the sidebar and the workflow stepper.</Card>
+<Card title="Quickstart: your first model" href="/docs/getting-started/quickstart/">Train, compare and deploy a model in about ten minutes.</Card>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Credentials for scripts and CI.</Card>
+</CardGrid>
