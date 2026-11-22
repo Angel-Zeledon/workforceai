@@ -1,7 +1,7 @@
 """ONVO Pay billing: workspace ONVO subscription columns + billing_payments.
 
 Revision ID: d4e8a2c6f1b3
-Revises: c8f4d2a6e9b1
+Revises: d5b8a3c7e2f4
 Create Date: 2026-11-22 14:00:00.000000+00:00
 
 Adds the ONVO customer / subscription state to ``workspaces`` (all nullable,
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 
 revision = "d4e8a2c6f1b3"
-down_revision = "c8f4d2a6e9b1"
+down_revision = "d5b8a3c7e2f4"
 branch_labels = None
 depends_on = None
 
