@@ -27,17 +27,19 @@
   "detail": {
     "breadcrumb": "Workspaces",
     "newProject": "New project",
-    "statProjects": "Projects",
-    "statDataSources": "Data sources",
-    "statModelVersions": "Model versions",
-    "statDeployments": "Deployments",
-    "tabsAria": "Workspace sections",
     "tabProjects": "Projects",
-    "tabDataSources": "Data sources",
     "emptyTitle": "No projects yet",
     "emptyBody": "A project groups experiments, runs, pipelines, and deployments around one ML problem. Create your first one to get started.",
     "emptyCta": "Create your first project",
-    "createdAgo": "Created {{when}}"
+    "createdAgo": "Created {{when}}",
+    "fromUseCase": "Start from a use case",
+    "next": {
+      "data": "Next: add data and build a pipeline",
+      "train": "Next: train your first model",
+      "running": "Training in progress",
+      "fix": "Next: review failed runs",
+      "compare": "Next: compare results and deploy"
+    }
   },
   "newProject": {
     "title": "New project",
@@ -47,46 +49,6 @@
     "tagsPlaceholder": "comma, separated",
     "submit": "Create project",
     "submitting": "Creating…"
-  },
-  "home": {
-    "titleFallback": "Workspace",
-    "subtitle": "Overview of activity, models, and deployments.",
-    "kpiProjects": "Projects",
-    "kpiExperiments": "Experiments",
-    "kpiRuns7d": "Runs (7d)",
-    "kpiModelVersions": "Model versions",
-    "kpiDeployments": "Deployments",
-    "recentRuns": "Recent runs",
-    "runsEmptyTitle": "No runs yet",
-    "runsEmptyBody": "Train algorithms on a dataset and your runs will show up here.",
-    "runsEmptyCta": "Start a pipeline",
-    "durationSeconds": "{{value}}s",
-    "shortcutsTitle": "Shortcuts",
-    "status": {
-      "succeeded": "Succeeded",
-      "running": "Running",
-      "queued": "Queued",
-      "failed": "Failed",
-      "cancelled": "Cancelled"
-    },
-    "shortcuts": {
-      "data": "Datasets & projects",
-      "dataDesc": "Upload CSVs, organise projects",
-      "models": "Model registry",
-      "modelsDesc": "Named, versioned, governance-tracked models",
-      "deployments": "Deployments",
-      "deploymentsDesc": "Live serving endpoints",
-      "drift": "Drift dashboard",
-      "driftDesc": "Distribution shift over time",
-      "schedules": "Schedules",
-      "schedulesDesc": "Cron-style monitors + retraining",
-      "webhooks": "Webhooks",
-      "webhooksDesc": "Outgoing event hooks",
-      "llm": "LLM settings",
-      "llmDesc": "Configure AI provider",
-      "members": "Members",
-      "membersDesc": "Roles + invitations"
-    }
   },
   "project": {
     "readOnly": "Read-only",

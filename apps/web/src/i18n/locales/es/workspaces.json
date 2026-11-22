@@ -27,17 +27,19 @@
   "detail": {
     "breadcrumb": "Espacios de trabajo",
     "newProject": "Nuevo proyecto",
-    "statProjects": "Proyectos",
-    "statDataSources": "Fuentes de datos",
-    "statModelVersions": "Versiones de modelo",
-    "statDeployments": "Despliegues",
-    "tabsAria": "Secciones del espacio de trabajo",
     "tabProjects": "Proyectos",
-    "tabDataSources": "Fuentes de datos",
     "emptyTitle": "Aún no hay proyectos",
     "emptyBody": "Un proyecto agrupa experimentos, ejecuciones, pipelines y despliegues en torno a un problema de ML. Crea el primero para empezar.",
     "emptyCta": "Crear tu primer proyecto",
-    "createdAgo": "Creado {{when}}"
+    "createdAgo": "Creado {{when}}",
+    "fromUseCase": "Empezar desde un caso de uso",
+    "next": {
+      "data": "Siguiente: añade datos y crea un pipeline",
+      "train": "Siguiente: entrena tu primer modelo",
+      "running": "Entrenamiento en curso",
+      "fix": "Siguiente: revisa las ejecuciones fallidas",
+      "compare": "Siguiente: compara resultados y despliega"
+    }
   },
   "newProject": {
     "title": "Nuevo proyecto",
@@ -47,46 +49,6 @@
     "tagsPlaceholder": "separadas, por comas",
     "submit": "Crear proyecto",
     "submitting": "Creando…"
-  },
-  "home": {
-    "titleFallback": "Espacio de trabajo",
-    "subtitle": "Resumen de actividad, modelos y despliegues.",
-    "kpiProjects": "Proyectos",
-    "kpiExperiments": "Experimentos",
-    "kpiRuns7d": "Ejecuciones (7 d)",
-    "kpiModelVersions": "Versiones de modelo",
-    "kpiDeployments": "Despliegues",
-    "recentRuns": "Ejecuciones recientes",
-    "runsEmptyTitle": "Aún no hay ejecuciones",
-    "runsEmptyBody": "Entrena algoritmos con un conjunto de datos y tus ejecuciones aparecerán aquí.",
-    "runsEmptyCta": "Iniciar un pipeline",
-    "durationSeconds": "{{value}} s",
-    "shortcutsTitle": "Accesos directos",
-    "status": {
-      "succeeded": "Completada",
-      "running": "En curso",
-      "queued": "En cola",
-      "failed": "Fallida",
-      "cancelled": "Cancelada"
-    },
-    "shortcuts": {
-      "data": "Conjuntos de datos y proyectos",
-      "dataDesc": "Sube CSV y organiza proyectos",
-      "models": "Registro de modelos",
-      "modelsDesc": "Modelos con nombre, versionados y con gobernanza",
-      "deployments": "Despliegues",
-      "deploymentsDesc": "Endpoints en producción",
-      "drift": "Panel de deriva",
-      "driftDesc": "Cambios de distribución en el tiempo",
-      "schedules": "Programaciones",
-      "schedulesDesc": "Monitores tipo cron + reentrenamiento",
-      "webhooks": "Webhooks",
-      "webhooksDesc": "Webhooks de eventos salientes",
-      "llm": "Configuración de LLM",
-      "llmDesc": "Configura el proveedor de IA",
-      "members": "Miembros",
-      "membersDesc": "Roles + invitaciones"
-    }
   },
   "project": {
     "readOnly": "Solo lectura",
