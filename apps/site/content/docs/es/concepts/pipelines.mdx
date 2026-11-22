@@ -1,0 +1,69 @@
+---
+sourceHash: "b7b7600597fa"
+title: "Pipelines"
+description: "Un pipeline es una receta versionada: conjunto de datos, objetivo, pasos de preprocesamiento y algoritmos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/ml-workflow"
+  - "data/data-leakage"
+  - "features/scaling"
+---
+
+Un **pipeline** es la receta que convierte un conjunto de datos en modelos entrenados. Lo construyes visualmente en **Pipeline Studio**: eliges los datos, decides cómo se prepara cada columna y eliges los algoritmos a entrenar. Esta página explica qué contiene un pipeline y cómo se comporta. Para la pantalla en sí, consulta [Pipeline Studio](/docs/guides/pipelines/pipeline-studio/).
+
+## Qué contiene un pipeline
+
+Un pipeline tiene cuatro partes, dibujadas de izquierda a derecha en el lienzo:
+
+| Bloque | Qué contiene |
+|---|---|
+| **Conjunto de datos** | La fuente de datos que lee el pipeline, mostrada con su número de filas y columnas. |
+| **Pipeline** (pasos) | Una lista ordenada de pasos de preprocesamiento. Cada paso trabaja sobre las columnas que seleccionas y tiene sus propios parámetros. |
+| **Selección de modelos** | Los algoritmos a entrenar, cada uno en modo **Automático** (valores predeterminados razonables) o **Manual** (tú fijas los hiperparámetros), más la configuración de validación cruzada. |
+| **Resultado** | Dónde aparecen los modelos entrenados. |
+
+Un pipeline también tiene una **tarea**: clasificación, regresión, clustering, detección de anomalías o pronóstico de series temporales. La tarea se elige al crear el pipeline, y decide qué algoritmos, métricas y gráficas están disponibles. Las tareas supervisadas también tienen una **columna objetivo**, el valor a predecir.
+
+Los pasos vienen de un catálogo agrupado por lo que hacen: **Estructurales**, **Imputación**, **Escalado**, **Codificación**, **Dimensionalidad**, **Selección de variables**, **Valores atípicos**, **Fecha y hora** y **Texto**. Selecciona un paso en el catálogo, o arrástralo al lienzo, y luego elige sus columnas. Un paso solo acepta columnas de un tipo compatible, y el editor te avisa cuando no lo es ("Este paso se aplica a columnas numéricas"). Algunos pasos necesitan un componente opcional que no está instalado en todos los servidores; esos aparecen como no disponibles. Cada paso se puede mover, duplicar, desactivar o activar sin borrarlo.
+
+Para la lista completa de pasos, consulta la [Referencia de preprocesamiento](/docs/modeling/preprocessing/).
+
+## Los pasos se ajustan solo con datos de entrenamiento
+
+Muchos pasos aprenden algo de los datos: un escalador aprende la media y la dispersión de una columna, un imputador aprende el valor con el que rellenar, un codificador aprende las categorías que ha visto. mlflow siempre aprende estos valores **solo de las filas de entrenamiento**, nunca de las filas reservadas para prueba. Luego, las filas reservadas se transforman con lo aprendido de las filas de entrenamiento. Esto es lo que mantiene honesta la puntuación de prueba. Aprender de todas las filas antes de dividir es una forma de fuga de datos; consulta la lección [Fuga de datos](https://learning.mlflow.es/data/data-leakage/).
+
+Los pasos también pasan a formar parte del modelo. Cuando lo despliegas, cada fila enviada al endpoint pasa primero por los mismos pasos, así que envías valores de columna sin procesar y no valores ya preprocesados.
+
+El botón **Validar** revisa un pipeline sin entrenar nada. Simula cómo cambian las columnas de paso a paso, e informa cuántas columnas quedan después del pipeline ("Válido") o los pasos con errores, como un paso que usa una columna que ya no existe.
+
+## Cada guardado es una versión nueva
+
+Un pipeline nunca se sobrescribe. Cada vez que guardas un cambio, mlflow crea una nueva versión del mismo pipeline (v1, v2, v3 y así sucesivamente), y puedes elegir qué versión abrir en el selector **Versión**. Duplicar un pipeline crea una copia independiente con su propio historial, opcionalmente sobre otro conjunto de datos: mlflow vuelve a verificar las referencias a columnas con los datos nuevos.
+
+Eliminar un pipeline lo oculta, junto con todas sus versiones, en la lista. **Las ejecuciones que ya existen conservan su propia copia** de los pasos y ajustes que se usaron, así que el historial no se ve afectado.
+
+También puedes **Guardar como plantilla** para conservar los pasos y la selección de modelos sin ningún conjunto de datos, y empezar pipelines nuevos desde esa plantilla con **Usar plantilla**. Las plantillas pertenecen al espacio de trabajo, así que cualquier proyecto puede usarlas.
+
+## Pipelines y ejecuciones
+
+Un pipeline es el plan; una **ejecución** es una corrida de ese plan. Cuando entrenas, mlflow toma la versión guardada, inicia una ejecución y entrena cada algoritmo seleccionado. El entrenamiento puede empezar de dos maneras:
+
+- **Entrenar N algoritmos**, en el bloque **Selección de modelos**, abre un panel de entrenamiento y luego abre la ejecución terminada.
+- **Ejecutar**, en el encabezado de la página, corre la selección guardada y te deja en el lienzo, donde la lista **Ejecuciones** del pipeline muestra la nueva ejecución.
+
+Como una ejecución registra la versión del pipeline de la que procede, siempre puedes saber qué receta produjo un modelo. Consulta [Ejecuciones y candidatos a modelo](/docs/concepts/runs-and-model-candidates/).
+
+## Recomendaciones
+
+Junto al lienzo, **Recomendaciones** sugiere pasos para tu conjunto de datos. Son basadas en reglas: mlflow mira el perfil de datos y aplica reglas fijas, como eliminar columnas constantes o tipo ID, rellenar valores faltantes, codificar columnas de alta cardinalidad o tratar columnas con muchos valores atípicos. No se entrena ningún modelo y nada se envía a un proveedor de IA. Cada sugerencia tiene una razón que nombra la columna y el número detrás de ella. Puedes **Aceptar** la sugerencia, **Editar columnas** antes, o **Descartar**; las sugerencias descartadas se pueden volver a mostrar con **Mostrar descartadas**.
+
+Si tu espacio de trabajo tiene configurado un proveedor de IA, **Sugerir un pipeline** en el asistente de pipelines propone pasos y algoritmos. Es orientativo: revisas los cambios como una diferencia, y nada cambia hasta que seleccionas **Aceptar**. Consulta [Asesor de IA](/docs/guides/ai-advisor/) para saber qué envía.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Pipeline Studio" href="/docs/guides/pipelines/pipeline-studio/">Construye, valida y entrena un pipeline en el lienzo.</Card>
+<Card title="Ejecuciones y candidatos a modelo" href="/docs/concepts/runs-and-model-candidates/">Lo que produce el entrenamiento.</Card>
+<Card title="Referencia de preprocesamiento" href="/docs/modeling/preprocessing/">Cada paso y sus parámetros.</Card>
+</CardGrid>
