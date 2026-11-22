@@ -173,6 +173,7 @@
     "emptyTitle": "Aún no hay pipelines",
     "emptyBody": "Arma una cadena de pasos de preprocesamiento y una selección de modelos, y luego ejecútala sobre un conjunto de datos.",
     "emptyCta": "Crea tu primer pipeline",
+    "emptyNextStep": "Entrénalo",
     "steps_one": "{{count}} paso",
     "steps_other": "{{count}} pasos",
     "version": "v{{version}}",

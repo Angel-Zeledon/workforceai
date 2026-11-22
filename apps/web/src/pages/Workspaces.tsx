@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Plus } from 'lucide-react';
+import { FolderKanban, Plus } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { workspacesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
@@ -52,13 +53,11 @@ export function Workspaces() {
 
       {list.data && count === 0 && (
         <EmptyState
-          icon={<HomeIcon />}
+          icon={FolderKanban}
           title={t('list.emptyTitle')}
           description={t('list.emptyBody')}
-          cta={{
-            label: t('list.emptyCta'),
-            onClick: () => setCreateOpen(true),
-          }}
+          action={{ label: t('list.emptyCta'), icon: Plus, onClick: () => setCreateOpen(true) }}
+          nextStep={{ label: t('list.emptyNextStep'), onClick: () => setCreateOpen(true) }}
         />
       )}
 
@@ -103,38 +102,6 @@ export function Workspaces() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
       />
-    </div>
-  );
-}
-
-// ─── Empty-state primitive ────────────────────────────────────────
-
-function EmptyState({
-  icon,
-  title,
-  description,
-  cta,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  cta: { label: string; onClick: () => void };
-}) {
-  return (
-    <div className="rounded-xl bg-white dark:bg-ink-900 border border-dashed border-ink-300 dark:border-ink-700 px-6 py-14 text-center">
-      <div className="mx-auto h-12 w-12 rounded-xl bg-accent-50 dark:bg-accent-500/15 text-accent-600 dark:text-accent-400 flex items-center justify-center mb-4">
-        {icon}
-      </div>
-      <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-        {title}
-      </h2>
-      <p className="mt-2 text-sm text-ink-500 max-w-md mx-auto">
-        {description}
-      </p>
-      <button type="button" onClick={cta.onClick} className="btn-primary mt-6">
-        <PlusIcon />
-        {cta.label}
-      </button>
     </div>
   );
 }
@@ -242,13 +209,6 @@ const sx = {
   'aria-hidden': true,
 };
 
-function PlusIcon() {
-  return (
-    <svg {...sx}>
-      <path d="M12 5v14 M5 12h14" />
-    </svg>
-  );
-}
 function HomeIcon() {
   return (
     <svg {...{ ...sx, width: '18', height: '18' }}>

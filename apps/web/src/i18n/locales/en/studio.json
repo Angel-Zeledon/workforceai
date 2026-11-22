@@ -173,6 +173,7 @@
     "emptyTitle": "No pipelines yet",
     "emptyBody": "Assemble a chain of preprocessing steps and a model selection, then run it against a dataset.",
     "emptyCta": "Create your first pipeline",
+    "emptyNextStep": "Train it",
     "steps_one": "{{count}} step",
     "steps_other": "{{count}} steps",
     "version": "v{{version}}",
