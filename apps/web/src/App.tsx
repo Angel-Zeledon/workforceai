@@ -39,6 +39,7 @@ const WorkspaceSettings = lazy(() => import('@/pages/WorkspaceSettings').then((m
 const Deployments = lazy(() => import('@/pages/Deployments').then((m) => ({ default: m.Deployments })));
 const DeploymentDetail = lazy(() => import('@/pages/DeploymentDetail').then((m) => ({ default: m.DeploymentDetail })));
 const AccountSettings = lazy(() => import('@/pages/AccountSettings').then((m) => ({ default: m.AccountSettings })));
+const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then((m) => ({ default: m.WorkspaceAuditLogs })));
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
@@ -150,6 +151,7 @@ function AppRoutes() {
             element={<Redirect to={settingsPath(':wsId', section)} hash={hash} />}
           />
         ))}
+        <Route path="/workspaces/:wsId/audit-logs" element={<WorkspaceAuditLogs />} />
         <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
         <Route
           path="/workspaces/:wsId/projects/:projectId"

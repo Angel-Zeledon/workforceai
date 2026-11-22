@@ -32,6 +32,12 @@ function UsersPanel() {
     queryFn: () => adminApi.listUsers({ limit: 200 }),
   });
   const page = clampPage(rawPage, data?.items.length ?? 0);
+  // A role/status change waits here until the admin confirms it.
+  const [pending, setPending] = useState<{
+    user_id: string;
+    email: string;
+    patch: { is_superuser?: boolean; is_active?: boolean };
+  } | null>(null);
 
   const patch = useMutation({
     mutationFn: (vars: {
@@ -39,11 +45,44 @@ function UsersPanel() {
       patch: { is_superuser?: boolean; is_active?: boolean };
     }) => adminApi.patchUser(vars.user_id, vars.patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+    onSettled: () => setPending(null),
   });
+  const pendingKey = pending
+    ? pending.patch.is_superuser !== undefined
+      ? pending.patch.is_superuser
+        ? 'confirmPromote'
+        : 'confirmDemote'
+      : pending.patch.is_active
+        ? 'confirmActivate'
+        : 'confirmDeactivate'
+    : null;
 
   return (
     <div className="space-y-5">
       <p className="hint">{t('adminUsers.subtitle')}</p>
+
+      {patch.error && (
+        <p className="error" role="alert">
+          {errorMessage(patch.error)}
+        </p>
+      )}
+      {pending && pendingKey && (
+        <div role="alertdialog" aria-label={t(`adminUsers.${pendingKey}`, { email: pending.email })} className="card space-y-3">
+          <p className="text-sm text-ink-800 dark:text-ink-100">{t(`adminUsers.${pendingKey}`, { email: pending.email })}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn-primary"
+              disabled={patch.isPending}
+              onClick={() => patch.mutate({ user_id: pending.user_id, patch: pending.patch })}
+            >
+              {t('adminUsers.confirm')}
+            </button>
+            <button className="btn-secondary" onClick={() => setPending(null)}>
+              {t('adminUsers.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {isPending ? (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
@@ -90,9 +129,11 @@ function UsersPanel() {
                         type="checkbox"
                         checked={u.is_active}
                         disabled={isMe || patch.isPending}
+                        aria-label={t('adminUsers.toggleActive')}
                         onChange={(e) =>
-                          patch.mutate({
+                          setPending({
                             user_id: u.id,
+                            email: u.email,
                             patch: { is_active: e.target.checked },
                           })
                         }
@@ -103,10 +144,13 @@ function UsersPanel() {
                       <input
                         type="checkbox"
                         checked={u.is_superuser}
-                        disabled={patch.isPending}
+                        disabled={isMe || patch.isPending}
+                        title={isMe ? t('adminUsers.cantDemoteSelf') : t('adminUsers.toggleSuperuser')}
+                        aria-label={t('adminUsers.toggleSuperuser')}
                         onChange={(e) =>
-                          patch.mutate({
+                          setPending({
                             user_id: u.id,
+                            email: u.email,
                             patch: { is_superuser: e.target.checked },
                           })
                         }
@@ -128,10 +172,6 @@ function UsersPanel() {
       )}
 
       <BackupRestoreCard />
-
-      {patch.error && (
-        <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(patch.error)}</p>
-      )}
     </div>
   );
 }
