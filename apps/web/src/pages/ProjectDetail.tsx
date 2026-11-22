@@ -51,11 +51,11 @@ const STATUS_PILL: Record<string, string> = {
   cancelled: 'pill-warn',
 };
 const STATUS_KEY = {
-  succeeded: 'home.status.succeeded',
-  running: 'home.status.running',
-  queued: 'home.status.queued',
-  failed: 'home.status.failed',
-  cancelled: 'home.status.cancelled',
+  succeeded: 'overview.status.succeeded',
+  running: 'overview.status.running',
+  queued: 'overview.status.queued',
+  failed: 'overview.status.failed',
+  cancelled: 'overview.status.cancelled',
 } as const;
 
 function byNewest<T extends { created_at: string }>(a: T, b: T) {
@@ -297,7 +297,7 @@ export function ProjectDetail() {
                           <span className="block text-xs text-ink-500">{formatDate(r.created_at, 'date')}</span>
                         </span>
                         <span className={`${STATUS_PILL[r.status] ?? 'pill-neutral'} shrink-0`}>
-                          {t(STATUS_KEY[r.status] ?? 'home.status.queued')}
+                          {t(STATUS_KEY[r.status] ?? 'overview.status.queued')}
                         </span>
                       </Link>
                     </li>

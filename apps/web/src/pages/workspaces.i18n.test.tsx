@@ -238,7 +238,7 @@ describe('no raw literals', () => {
     expect(screen.getByTestId('flow-pipeline')).toHaveAttribute('data-state', 'done');
     expect(screen.getByTestId('flow-deploy')).toHaveAttribute('data-state', 'todo');
     expectNoRawLiterals(document.body, {
-      allow: ['Acme ML', 'Churn', WHO_LEAVES, 'tabular', 'q4', 'retention', 'extra', 'Pipe A', 'exp-one', 'exp-two', 'exp-three', 'exp-four', 'left', DATE, /v\d+/],
+      allow: ['Acme ML', 'Churn', WHO_LEAVES, 'Who leaves', 'run-aa', 'run-bb', 'tabular', 'q4', 'retention', 'extra', 'Pipe A', 'exp-one', 'exp-two', 'exp-three', 'exp-four', 'left', DATE, /v\d+/],
     });
   });
 
@@ -249,7 +249,7 @@ describe('no raw literals', () => {
     await screen.findByText(pseudo('No runs yet'));
     expect(screen.getByTestId('flow-data')).toHaveAttribute('data-state', 'next');
     expect(screen.getByRole('link', { name: pseudo('Add data') })).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'tabular', 'q4', 'retention', 'extra'] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'Who leaves', 'tabular', 'q4', 'retention', 'extra'] });
   });
 
   it('project overview read-only has no create action; members open in a dialog', async () => {
@@ -259,7 +259,7 @@ describe('no raw literals', () => {
     await screen.findByText(pseudo('No runs yet'));
     expect(screen.getByText(pseudo('Read-only'))).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: pseudo('New pipeline') })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('button', { name: pseudo('More actions') }));
     await userEvent.click(screen.getByRole('menuitem', { name: pseudo('Members and access') }));
     const dialog = await screen.findByRole('dialog');
     const row = await within(dialog).findByTestId('member-u2');
@@ -276,11 +276,11 @@ describe('no raw literals', () => {
     });
     api.experimentsList.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('button', { name: pseudo('More actions') }));
     await userEvent.click(screen.getByRole('menuitem', { name: pseudo('Members and access') }));
     await screen.findByTestId('member-u3');
     expect(screen.getByText(pseudo('No access'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'q4', 'retention', 'extra', 'Cy', /cy@example\.com·?/, '@cy'] });
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'Who leaves', 'tabular', 'q4', 'retention', 'extra', 'Cy', /cy@example\.com·?/, '@cy'] });
   });
 
   it('use-case templates', async () => {
