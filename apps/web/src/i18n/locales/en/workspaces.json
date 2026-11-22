@@ -82,7 +82,9 @@
       "cancelled_other": "{{count}} cancelled",
       "cancelledCount_one": "cancelled · {{count}}",
       "cancelledCount_other": "cancelled · {{count}}"
-    }
+    },
+    "tools": "Tools",
+    "membersAccess": "Members and access"
   },
   "useCases": {
     "title": "Use cases",
@@ -242,5 +244,45 @@
       "service_account": "service account",
       "member": "member"
     }
+  },
+  "flow": {
+    "aria": "Project workflow",
+    "nextStep": "Next step:",
+    "steps": {
+      "data": "Data",
+      "pipeline": "Pipeline",
+      "train": "Train",
+      "compare": "Compare",
+      "deploy": "Deploy",
+      "monitor": "Monitor"
+    },
+    "state": {
+      "done": "(done)",
+      "next": "(next step)",
+      "todo": "(not started)"
+    },
+    "primary": {
+      "data": "Add data",
+      "pipeline": "New pipeline",
+      "train": "Train a pipeline",
+      "trainAgain": "Train again",
+      "watch": "Watch training",
+      "deploy": "Deploy best model",
+      "monitor": "Open deployment",
+      "allRuns": "View runs"
+    }
+  },
+  "overview": {
+    "recentRuns": "Recent runs",
+    "allRuns": "All runs",
+    "runsEmptyTitle": "No runs yet",
+    "runsEmptyBody": "Train a pipeline to see results here.",
+    "openPipelines": "Open pipelines",
+    "recentPipelines": "Recent pipelines",
+    "allPipelines": "All pipelines",
+    "pipelinesEmptyTitle": "No pipelines yet",
+    "pipelinesEmptyBody": "Build a pipeline from your data.",
+    "pipelineMeta_one": "v{{version}} · {{count}} step",
+    "pipelineMeta_other": "v{{version}} · {{count}} steps"
   }
 }

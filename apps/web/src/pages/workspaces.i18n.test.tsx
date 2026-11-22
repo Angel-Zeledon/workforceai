@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   projectGet: vi.fn(),
   dataSourcesList: vi.fn(),
   pipelinesList: vi.fn(),
+  specsList: vi.fn(),
   deploymentsList: vi.fn(),
   experimentsList: vi.fn(),
   runsForExperiment: vi.fn(),
@@ -47,6 +48,7 @@ vi.mock('@/api/endpoints', () => ({
   projectsApi: { list: api.projectsList, get: api.projectGet, create: vi.fn() },
   dataSourcesApi: { list: api.dataSourcesList },
   pipelinesApi: { list: api.pipelinesList },
+  pipelineSpecsApi: { listForProject: api.specsList },
   deploymentsApi: { list: api.deploymentsList },
   experimentsApi: { list: api.experimentsList },
   runsApi: { listForExperiment: api.runsForExperiment },
@@ -150,6 +152,7 @@ beforeEach(() => {
   api.projectGet.mockResolvedValue(PROJECT);
   api.dataSourcesList.mockResolvedValue([{ id: 'd1', name: 'iris.csv', kind: 'csv_upload' }]);
   api.pipelinesList.mockResolvedValue([]);
+  api.specsList.mockResolvedValue([]);
   api.deploymentsList.mockResolvedValue([]);
   api.experimentsList.mockResolvedValue(EXPERIMENTS);
   api.runsForExperiment.mockResolvedValue([
@@ -224,29 +227,43 @@ describe('no raw literals', () => {
     expectNoRawLiterals(document.body, { allow: [/api down/] });
   });
 
-  it('project detail: experiments with every run-stats state', async () => {
+  it('project overview: stepper, recent runs and pipelines', async () => {
+    api.specsList.mockResolvedValue([
+      { id: 's1', name: 'Pipe A', version: 2, steps: [{}, {}], created_at: '2026-01-02T10:00:00Z' },
+    ]);
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
-    await screen.findByText('exp-one');
-    expect(screen.getByText(pseudo('Classification'))).toBeInTheDocument();
-    expect(screen.getByText(pseudo('no runs'))).toBeInTheDocument();
+    await screen.findByText('Pipe A');
+    expect(screen.getByText(pseudo('Recent runs'))).toBeInTheDocument();
+    expect(screen.getByTestId('flow-data')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('flow-pipeline')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('flow-deploy')).toHaveAttribute('data-state', 'todo');
     expectNoRawLiterals(document.body, {
-      allow: ['Acme ML', 'Churn', WHO_LEAVES, 'tabular', 'q4', 'retention', 'extra', 'exp-one', 'exp-two', 'exp-three', 'exp-four', 'left', /✓ \d+/, /✗ \d+/, DATE],
+      allow: ['Acme ML', 'Churn', WHO_LEAVES, 'tabular', 'q4', 'retention', 'extra', 'Pipe A', 'exp-one', 'exp-two', 'exp-three', 'exp-four', 'left', DATE, /v\d+/],
     });
   });
 
-  it('project detail read-only and empty, then the members tab', async () => {
+  it('project overview with no data: add data is the next step', async () => {
+    api.dataSourcesList.mockResolvedValue([]);
+    api.experimentsList.mockResolvedValue([]);
+    renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
+    await screen.findByText(pseudo('No runs yet'));
+    expect(screen.getByTestId('flow-data')).toHaveAttribute('data-state', 'next');
+    expect(screen.getByRole('link', { name: pseudo('Add data') })).toBeInTheDocument();
+    expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'tabular', 'q4', 'retention', 'extra'] });
+  });
+
+  it('project overview read-only has no create action; members open in a dialog', async () => {
     api.projectGet.mockResolvedValue({ ...PROJECT, tags: [], my_role: 'viewer' });
     api.experimentsList.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
-    await screen.findByText(pseudo('Nothing has been created in this project yet.'));
+    await screen.findByText(pseudo('No runs yet'));
     expect(screen.getByText(pseudo('Read-only'))).toBeInTheDocument();
-    const allow = ['Acme ML', 'Churn', 'Who leaves'];
-    const EMAIL = /\w+@example\.com·?/;
-    expectNoRawLiterals(document.body, { allow });
-    await userEvent.click(screen.getByRole('tab', { name: pseudo('Members') }));
-    const row = await screen.findByTestId('member-u2');
+    expect(screen.queryByRole('link', { name: pseudo('New pipeline') })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: pseudo('Members and access') }));
+    const dialog = await screen.findByRole('dialog');
+    const row = await within(dialog).findByTestId('member-u2');
     expect(within(row).getByText(pseudo('inactive'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: [...allow, 'Ann Lee', EMAIL, '@ann', '@bob'] });
   });
 
   it('project members for a non-owner on a private instance', async () => {
@@ -259,7 +276,8 @@ describe('no raw literals', () => {
     });
     api.experimentsList.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
-    await userEvent.click(await screen.findByRole('tab', { name: pseudo('Members') }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: pseudo('Members and access') }));
     await screen.findByTestId('member-u3');
     expect(screen.getByText(pseudo('No access'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'q4', 'retention', 'extra', 'Cy', /cy@example\.com·?/, '@cy'] });
