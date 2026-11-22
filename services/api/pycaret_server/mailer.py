@@ -105,6 +105,10 @@ def send_email(
     settings = get_settings()
     if not settings.smtp_host:
         return False
+    # ``.invalid`` is reserved and never deliverable (RFC 2606): demo and
+    # deleted accounts live there, so never hand those to the relay.
+    if to.strip().lower().rstrip(">").endswith(".invalid"):
+        return False
     try:
         msg = EmailMessage()
         msg["Subject"] = " ".join(subject.split())[:200]

@@ -259,4 +259,7 @@ def test_migration_has_single_head() -> None:
     root = Path(pycaret_server.__file__).resolve().parents[1]
     cfg = Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "pycaret_server" / "migrations"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["c9a4e1f7b305"]
+    script = ScriptDirectory.from_config(cfg)
+    assert len(script.get_heads()) == 1
+    # Later migrations (demo accounts, c8f4d2a6e9b1) chain on top of this one.
+    assert "c9a4e1f7b305" in {r.revision for r in script.walk_revisions()}

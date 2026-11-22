@@ -49,7 +49,7 @@ Role = Literal[
 
 class MemberRead(BaseModel):
     user_id: str
-    email: EmailStr
+    email: str  # output only; may be a reserved ``demo.invalid`` address
     display_name: str | None
     role: Role
     is_active: bool

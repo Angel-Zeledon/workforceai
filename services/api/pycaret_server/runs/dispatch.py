@@ -199,6 +199,11 @@ def dispatch_run(
             disabled=disabled_models(db, project.workspace_id, experiment.task),
         )
         check_trial_dispatch(db, project.workspace_id, requested=requested, use_gpu=use_gpu)
+        # Demo workspaces: one training at a time, a fixed budget (demo.py).
+        # The claim is committed together with the Run row below.
+        from pycaret_server import demo
+
+        demo.claim_training(db, project.workspace_id)
 
     r = Run(
         experiment_id=experiment.id,

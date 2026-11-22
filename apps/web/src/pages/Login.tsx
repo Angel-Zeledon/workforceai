@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
+import { DemoEnded, DemoStart } from '@/components/Demo';
 import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
@@ -66,6 +67,11 @@ export function Login() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // The landing site links here with ?demo=1: offer the demo up front (it
+  // still starts only on a click).
+  const demoRequested = new URLSearchParams(loc.search).get('demo') === '1';
+  const demoEnabled = !!config.data?.demo_enabled;
+  const allowSignup = !!config.data?.allow_public_signup;
 
   const login = useMutation({
     mutationFn: () => authApi.login({ email, password }),
@@ -76,8 +82,17 @@ export function Login() {
     },
   });
 
+  if (sessionEnd === 'demoExpired') {
+    return (
+      <AuthShell>
+        <DemoEnded allowSignup={allowSignup} />
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell>
+      {demoEnabled && demoRequested && <DemoStart featured allowSignup={allowSignup} />}
       <header className="mb-8">
         <h1 className="h-page">{t('login.title')}</h1>
         <p className="mt-2 text-sm muted">{t('login.welcome')}</p>
@@ -135,6 +150,12 @@ export function Login() {
           {login.isPending ? t('login.submitting') : t('login.submit')}
         </button>
       </form>
+      {demoEnabled && !demoRequested && (
+        <div className="mt-5">
+          <p className="mb-3 text-center text-xs uppercase tracking-wide muted">{t('demo.or')}</p>
+          <DemoStart allowSignup={allowSignup} />
+        </div>
+      )}
       <div className="mt-5 space-y-2 text-center text-sm muted">
         {config.data?.allow_public_signup && (
           <p>

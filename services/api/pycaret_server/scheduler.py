@@ -414,3 +414,38 @@ JOB_HANDLERS = {
     "dataset_refresh": run_dataset_refresh,
     "deployment_retrain": run_deployment_retrain,
 }
+
+
+# ------------------------------------------------------------ system jobs
+
+#: APScheduler id of the built-in demo purge (not a ``ScheduledJob`` row).
+DEMO_PURGE_JOB_ID = "system:demo-purge"
+
+
+def run_demo_purge() -> None:
+    """Delete demo accounts past their expiry + grace period (``pycaret_server.demo``)."""
+    from pycaret_server.demo import purge_expired
+
+    try:
+        purge_expired()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("demo purge failed")
+
+
+def schedule_demo_purge() -> None:
+    """Run :func:`run_demo_purge` every ``PYCARET_DEMO_PURGE_INTERVAL_MINUTES``.
+
+    Registered even while the demo is switched off, so accounts created
+    before an operator turned it off are still cleaned up. The purge is
+    idempotent, so several API processes running it is harmless.
+    """
+    from pycaret_server.config import get_settings
+
+    get_scheduler().add_job(
+        run_demo_purge,
+        IntervalTrigger(minutes=get_settings().demo_purge_interval_minutes),
+        id=DEMO_PURGE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )

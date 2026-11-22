@@ -1,3 +1,4 @@
+import { DemoBanner } from '@/components/Demo';
 import { Suspense } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -284,6 +285,7 @@ export function Layout() {
 
         {/* ─── Main column ─────────────────────────────────────────── */}
         <div className="flex-1 flex flex-col min-w-0">
+          <DemoBanner user={me.data ?? user} />
           <TopBar mobileSwitcher={switcher('chip')} />
 
           <main

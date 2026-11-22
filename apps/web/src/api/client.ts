@@ -28,6 +28,7 @@ const NO_REFRESH_PATHS = [
   '/auth/refresh',
   '/auth/login',
   '/auth/signup',
+  '/auth/demo',
   '/auth/logout',
   '/auth/forgot-password',
   '/auth/reset-password',

@@ -11,6 +11,7 @@ import { returnPath } from '@/state/sessionRouting';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { CheckInbox } from '@/pages/VerifyEmail';
+import { DemoStart } from '@/components/Demo';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD_BYTES = 72;
@@ -91,6 +92,11 @@ export function Signup() {
         >
           {t('backToSignIn')}
         </Link>
+        {config.data.demo_enabled && (
+          <div className="mt-8">
+            <DemoStart allowSignup={false} />
+          </div>
+        )}
       </AuthShell>
     );
   }
@@ -214,6 +220,12 @@ export function Signup() {
           {signup.isPending ? t('signup.submitting') : t('signup.submit')}
         </button>
       </form>
+      {config.data?.demo_enabled && (
+        <div className="mt-5">
+          <p className="mb-3 text-center text-xs uppercase tracking-wide muted">{t('demo.or')}</p>
+          <DemoStart allowSignup />
+        </div>
+      )}
     </AuthShell>
   );
 }

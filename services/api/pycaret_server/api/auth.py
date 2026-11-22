@@ -15,11 +15,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from pycaret_server import email_verification, mailer, notifications
+from pycaret_server import demo, email_verification, mailer, notifications
 from pycaret_server.api.schemas import (
     AuthConfigResponse,
     ChangePasswordRequest,
     DeleteAccountRequest,
+    DemoInfo,
+    DemoRequest,
+    DemoSessionResponse,
     ForgotPasswordRequest,
     LoginRequest,
     NotificationPrefs,
@@ -85,6 +88,7 @@ def auth_config() -> AuthConfigResponse:
         terms_version=settings.terms_version,
         email_enabled=mailer.email_enabled(),
         email_verification_required=email_verification.verification_required(),
+        demo_enabled=settings.demo_enabled,
     )
 
 
@@ -299,6 +303,8 @@ def login(
         raise _fail()
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "user inactive")
+    if demo.is_expired(user):
+        raise demo.expired_error()
 
     access_token = create_access_token(
         user_id=user.id,
@@ -320,6 +326,58 @@ def login(
         access_token=access_token,
         refresh_token=refresh_plain,
         expires_in=settings.access_token_ttl_minutes * 60,
+    )
+
+
+@router.post(
+    "/demo",
+    response_model=DemoSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        404: {"description": "The demo is switched off (`PYCARET_DEMO_ENABLED`)."},
+        409: {"description": "`demo_already_used`: this network already had its demo."},
+        429: {"description": "`demo_capacity` or the per-IP request limit."},
+    },
+    dependencies=[
+        Depends(limit_by_ip("demo", "rate_limit_demo_ip", "rate_limit_demo_window_seconds"))
+    ],
+)
+def start_demo(
+    payload: DemoRequest,  # noqa: ARG001 - validated consent (accept_terms is true)
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> DemoSessionResponse:
+    """Create a temporary demo account and sign the caller in.
+
+    No credentials are involved: the answer is a session for a fresh
+    account on the reserved ``demo.invalid`` domain, in its own workspace
+    seeded with a sample project. It expires after ``PYCARET_DEMO_TTL_HOURS``
+    and is limited to one per client network (see ``pycaret_server/demo.py``).
+    """
+    settings = get_settings()
+    account = demo.create_demo(db, request)
+    user = account.user
+    refresh_plain, refresh_hash, expires_at = create_refresh_token()
+    db.add(
+        UserSession(
+            user_id=user.id,
+            refresh_token_hash=refresh_hash,
+            expires_at=demo.session_expiry(user, expires_at),
+        )
+    )
+    db.commit()
+    return DemoSessionResponse(
+        access_token=create_access_token(
+            user_id=user.id, email=user.email, is_superuser=False, token_version=0
+        ),
+        refresh_token=refresh_plain,
+        expires_in=settings.access_token_ttl_minutes * 60,
+        demo=DemoInfo(
+            expires_at=user.demo_expires_at,
+            workspace_id=account.workspace_id,
+            project_id=account.project_id,
+            pipeline_spec_id=account.pipeline_spec_id,
+        ),
     )
 
 
@@ -377,6 +435,15 @@ def refresh(
     if expires is not None and expires.tzinfo is None:
         expires = expires.replace(tzinfo=UTC)
     now_naive_safe = now.replace(tzinfo=now.tzinfo) if expires is None else now
+    # An ended demo says so (401 ``demo_expired``) whatever state its session
+    # is in: the session itself expires with the demo, and the web app shows
+    # its "demo ended" screen only on this code.
+    owner = db.get(User, session.user_id) if session is not None else None
+    if owner is not None and demo.is_expired(owner):
+        if session.revoked_at is None:
+            session.revoked_at = now
+            db.commit()
+        raise demo.expired_error()
     if session is not None and session.revoked_at is not None:
         _refresh_reuse_detected(db, session, now)
     if session is None or session.revoked_at is not None or expires <= now_naive_safe:
@@ -395,7 +462,7 @@ def refresh(
         UserSession(
             user_id=user.id,
             refresh_token_hash=new_hash,
-            expires_at=new_expires,
+            expires_at=demo.session_expiry(user, new_expires),
         )
     )
     db.commit()
@@ -437,6 +504,8 @@ def _user_response(user: User) -> UserResponse:
         terms_version=user.terms_version,
         email_verified_at=user.email_verified_at,
         email_verification_pending=email_verification.is_pending(user),
+        is_demo=bool(user.is_demo),
+        demo_expires_at=demo.as_utc(user.demo_expires_at) if user.is_demo else None,
     )
 
 
