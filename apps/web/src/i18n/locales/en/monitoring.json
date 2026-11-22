@@ -96,7 +96,7 @@
     },
     "reportsTitle": "Drift reports",
     "aboutAria": "About drift severity",
-    "about": "Each report compares recent predictions with the training data, feature by feature, using PSI (population stability index). A feature counts as drifted above 0.1. A report is medium when at least one feature is above 0.25, and high when three or more are.",
+    "about": "Each report compares recent predictions with a reference: the first predictions logged after the model went live (its training data only while there are too few), feature by feature, using PSI (population stability index). In this list a feature counts as drifted above 0.1, and a report is medium when at least one feature is above 0.25 and high when three or more are. Alerts use a separate, configurable PSI threshold (default 0.2) set under Drift thresholds.",
     "filterLabel": "Filter reports",
     "filterPlaceholder": "Filter by deployment or report id",
     "severityAria": "Severity",

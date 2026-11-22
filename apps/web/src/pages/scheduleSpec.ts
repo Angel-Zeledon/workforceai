@@ -3,7 +3,8 @@
 export function buildRetrainSpec(experiment: {
   data_source_id: string | null;
 }): Record<string, unknown> {
-  const spec: Record<string, unknown> = { plan: 'compare' };
-  if (experiment.data_source_id) spec.data_source_id = experiment.data_source_id;
+  const spec: Record<string, unknown> = { plan: "compare" };
+  if (experiment.data_source_id)
+    spec.data_source_id = experiment.data_source_id;
   return spec;
 }
