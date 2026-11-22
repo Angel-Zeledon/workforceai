@@ -65,3 +65,13 @@ def test_binary_encoding_produces_log2_columns(cat_df):
     out = np.asarray(tr.transform(cat_df))
     # 3 categories -> ceil(log2(3)) = 2 binary columns
     assert out.shape[1] == 2
+
+
+def test_ordinal_encoding_sorts_categories_and_description_says_so():
+    step = get_step("ordinal_encoding")
+    assert "first seen" not in step.description
+    assert "alphabetical" in step.description
+    tr = step.build({})
+    tr.fit(pd.DataFrame({"c": ["z", "a", "m"]}))
+    out = np.asarray(tr.transform(pd.DataFrame({"c": ["a", "m", "z", "new"]}))).ravel()
+    assert out.tolist() == [0.0, 1.0, 2.0, -1.0]

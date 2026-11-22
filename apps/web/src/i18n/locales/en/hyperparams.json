@@ -4153,7 +4153,7 @@
       "name": "One-Hot Encoding"
     },
     "ordinal_encoding": {
-      "description": "Integer-codes categories in the order they're first seen.",
+      "description": "Integer-codes categories in alphabetical (sorted) order; categories unseen at fit time become -1.",
       "name": "Ordinal Encoding"
     },
     "outlier_treatment": {
