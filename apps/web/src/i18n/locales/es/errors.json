@@ -257,6 +257,7 @@
     "public_sign_up_is_disabled": "El registro público está desactivado.",
     "read_only_role_cannot_acknowledge_alerts": "Un rol de solo lectura no puede reconocer alertas.",
     "registered_model_has_a_version_in_production": "El modelo registrado tiene una versión en producción. Archívala primero.",
+    "registered_model_has_deployments": "El modelo registrado tiene {{count}} despliegue(s). Bórralos primero.",
     "registered_model_name_already_exists_in_workspac": "Ya existe un modelo registrado llamado «{{name}}» en el espacio de trabajo.",
     "registered_model_not_found": "No se encontró el modelo registrado.",
     "registered_model_version_has_active_deployments": "La versión del modelo registrado tiene despliegues activos. Bórralos primero y luego retira la promoción.",
