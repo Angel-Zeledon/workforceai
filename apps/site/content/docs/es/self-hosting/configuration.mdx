@@ -1,5 +1,5 @@
 ---
-sourceHash: "7fca520937ab"
+sourceHash: "f7137a6d7073"
 title: "Referencia de configuración"
 description: "Las variables de entorno que importan: secretos, base de datos, almacenamiento, correo, registro público y límites."
 status: complete
@@ -11,27 +11,34 @@ Esta página enumera los ajustes de un servidor mlflow autoalojado. Lee primero 
 
 ## Cómo llegan los ajustes a la aplicación
 
-El servidor lee sus ajustes de variables de entorno cuyos nombres empiezan por `PYCARET_`. Este prefijo es histórico y solo aparece en los nombres de estas variables.
+Cada ajuste es una variable de entorno cuyo nombre empieza por `MLFLOW_`, por ejemplo `MLFLOW_SMTP_HOST`. Un stack instalado las lee de dos archivos en `/opt/mlflow`, ambos legibles solo por root:
 
-Un stack instalado mantiene un archivo, `/opt/mlflow/.env` (legible solo por root), con variables que empiezan por `MLFLOW_`. El archivo Compose del instalador las lee y pasa el ajuste `PYCARET_` correspondiente a la aplicación. Después de editar el archivo, ejecuta `sudo mlflowctl restart` para aplicarlo.
+- `.env` contiene lo que gestiona el instalador: el dominio, las versiones, los puertos y los secretos generados. Rara vez lo editas.
+- `config.env` contiene tus ajustes avanzados opcionales. El instalador lo crea a partir de una plantilla en la que cada ajuste compatible aparece listado y comentado. Descomenta y edita solo lo que necesites.
 
-| Variable en `.env` | Se convierte en | La define |
+Los valores de `config.env` se pasan a la aplicación y al worker, y tienen prioridad sobre los valores por defecto que define el instalador. Las actualizaciones nunca sobrescriben el archivo.
+
+```bash
+sudo mlflowctl config edit       # abre config.env en $EDITOR y luego lo comprueba
+sudo mlflowctl config validate   # lo comprueba: nombres desconocidos, tipos de valor incorrectos
+sudo mlflowctl config apply      # valida y luego recrea la aplicación y el worker
+```
+
+`validate` avisa de un nombre que no conoce y sugiere el compatible más parecido ("¿querías decir `MLFLOW_SMTP_HOST`?"). Informa de un error cuando un valor es de un tipo incorrecto, por ejemplo texto donde se espera un número. `apply` se niega a cambiar nada mientras haya errores.
+
+| Variable en `.env` | Significado | La define |
 |---|---|---|
 | `MLFLOW_DOMAIN` | La dirección pública, el origen web permitido y la base de los enlaces de correo | El instalador, a partir de `--domain` |
 | `MLFLOW_ACME_EMAIL` | Dirección de contacto para el certificado HTTPS | El instalador |
 | `MLFLOW_ADMIN_EMAIL` | Registro del correo del primer administrador | El instalador |
 | `MLFLOW_VERSION`, `MLFLOW_REGISTRY` | Qué imágenes se ejecutan, y de dónde vienen | El instalador y `mlflowctl upgrade` |
 | `MLFLOW_PG_PASSWORD` | La contraseña de la base de datos | Se genera una vez |
-| `MLFLOW_JWT_SECRET` | `PYCARET_JWT_SECRET` | Se genera una vez |
-| `MLFLOW_SECRETS_KEY` | `PYCARET_SECRETS_KEY` | Se genera una vez |
+| `MLFLOW_JWT_SECRET`, `MLFLOW_SECRETS_KEY` | El secreto de firma y la clave de cifrado (ver más abajo) | Se generan una vez |
 | `MLFLOW_HTTP_PORT`, `MLFLOW_HTTPS_PORT` | Los puertos publicados por Caddy | Por defecto 80 y 443 |
-| `MLFLOW_SMTP_HOST`, `MLFLOW_SMTP_PORT`, `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD`, `MLFLOW_SMTP_FROM` | Los ajustes de correo | Vacíos hasta que los completes |
 
-<Note title="Otros ajustes requieren a tu contacto de mlflow">
-El stack basado en el instalador solo pasa los ajustes de la tabla anterior. Los demás ajustes que describe esta página son la lista completa que entiende el servidor. Se aplican a stacks que ensamblas tú, por ejemplo en [Kubernetes](/docs/self-hosting/kubernetes/). Si necesitas uno de ellos en un servidor basado en el instalador, pide a tu contacto de mlflow la forma compatible de configurarlo.
-</Note>
+No repitas estas variables en `config.env`: `validate` avisa cuando lo haces. Los ajustes de correo (`MLFLOW_SMTP_*`) pueden estar en cualquiera de los dos archivos; si un nombre aparece en ambos, gana `config.env`.
 
-En las secciones siguientes, un ajuste se muestra por su nombre en el servidor, por ejemplo `PYCARET_SMTP_HOST`. Cuando el instalador tiene su propia variable, la tabla anterior lo indica.
+En un stack que ensamblas tú, por ejemplo en [Kubernetes](/docs/self-hosting/kubernetes/), define las mismas variables `MLFLOW_` en el entorno del contenedor.
 
 ## Secretos obligatorios
 
@@ -39,12 +46,12 @@ Un servidor de producción se niega a arrancar si no tiene secretos seguros. El 
 
 | Ajuste | Propósito | Reglas |
 |---|---|---|
-| `PYCARET_JWT_SECRET` | Firma los tokens de inicio de sesión. | Al menos 32 caracteres. Se rechazan el valor por defecto de desarrollo y los marcadores obvios. El instalador crea 64 caracteres hexadecimales aleatorios. |
-| `PYCARET_SECRETS_KEY` | Cifra las credenciales guardadas: claves de proveedores de IA y contraseñas de base de datos de las conexiones. | Una clave Fernet (32 bytes aleatorios, en base64 apta para URL). Obligatoria en producción. |
-| `PYCARET_ENVIRONMENT` | `dev`, `staging` o `prod`. | Con `prod`, se aplican las comprobaciones anteriores y las de correo de más abajo al arrancar. El instalador define `prod`. |
+| `MLFLOW_JWT_SECRET` | Firma los tokens de inicio de sesión. | Al menos 32 caracteres. Se rechazan el valor por defecto de desarrollo y los marcadores obvios. El instalador crea 64 caracteres hexadecimales aleatorios. |
+| `MLFLOW_SECRETS_KEY` | Cifra las credenciales guardadas: claves de proveedores de IA y contraseñas de base de datos de las conexiones. | Una clave Fernet (32 bytes aleatorios, en base64 apta para URL). Obligatoria en producción. |
+| `MLFLOW_ENVIRONMENT` | `dev`, `staging` o `prod`. | Con `prod`, se aplican las comprobaciones anteriores y las de correo de más abajo al arrancar. El instalador define `prod`. |
 
 <Warning title="Guarda la clave de cifrado junto con tus copias de seguridad">
-Las credenciales guardadas solo se pueden leer con la clave que las cifró. Si restauras una base de datos sin la `PYCARET_SECRETS_KEY` original (`MLFLOW_SECRETS_KEY` en el archivo del instalador), cada contraseña de conexión y cada clave de proveedor de IA guardadas quedan ilegibles. Haz copia de `/opt/mlflow/.env` por separado de los datos. Cambiar el secreto de inicio de sesión cierra la sesión de todo el mundo, porque los tokens firmados con el secreto anterior dejan de ser válidos.
+Las credenciales guardadas solo se pueden leer con la clave que las cifró. Si restauras una base de datos sin la `MLFLOW_SECRETS_KEY` original, cada contraseña de conexión y cada clave de proveedor de IA guardadas quedan ilegibles. Haz copia de `/opt/mlflow/.env` (y de `config.env`) por separado de los datos. Cambiar el secreto de inicio de sesión cierra la sesión de todo el mundo, porque los tokens firmados con el secreto anterior dejan de ser válidos.
 </Warning>
 
 Genera una clave de firma y una clave de cifrado con:
@@ -58,10 +65,10 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_DATABASE_URL` | Un archivo SQLite local | La dirección de la base de datos. Usa PostgreSQL en un servidor de producción, por ejemplo `postgresql+psycopg://user:password@host:5432/mlflow`. |
-| `PYCARET_RUNS_BACKEND` | `inprocess` | `inprocess` ejecuta el entrenamiento dentro del proceso web, lo que solo es adecuado para una prueba de un solo usuario. `redis` envía los trabajos a workers separados a través de una cola. |
-| `PYCARET_REDIS_URL` | `redis://localhost:6379/0` | Dirección de la cola cuando el backend es `redis`. |
-| `PYCARET_WORKER_QUEUES` | `default` | Las colas de las que toma trabajos un worker. |
+| `MLFLOW_DATABASE_URL` | Un archivo SQLite local | La dirección de la base de datos. Usa PostgreSQL en un servidor de producción, por ejemplo `postgresql+psycopg://user:password@host:5432/mlflow`. |
+| `MLFLOW_RUNS_BACKEND` | `inprocess` | `inprocess` ejecuta el entrenamiento dentro del proceso web, lo que solo es adecuado para una prueba de un solo usuario. `redis` envía los trabajos a workers separados a través de una cola. |
+| `MLFLOW_REDIS_URL` | `redis://localhost:6379/0` | Dirección de la cola cuando el backend es `redis`. |
+| `MLFLOW_WORKER_QUEUES` | `default` | Las colas de las que toma trabajos un worker. |
 
 El stack del instalador usa PostgreSQL 16 (base de datos y usuario llamados `mlflow`) y Redis 7 en contenedores, con el backend de cola redis, un worker, y la contraseña de la base de datos que nunca necesitas conocer. Un único trabajo de migración se ejecuta antes de que arranquen la aplicación y el worker, así que una base de datos vacía nunca atiende tráfico.
 
@@ -71,13 +78,13 @@ Los conjuntos de datos, los modelos entrenados y las salidas de las ejecuciones 
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_STORAGE_BACKEND` | `local` | `local` guarda los archivos en disco. `s3` los guarda en un bucket de S3 o en un servicio compatible con S3. |
-| `PYCARET_ARTIFACT_DIR` | Una carpeta junto al servidor | Para almacenamiento `local`: dónde van los archivos. El instalador usa `/data/artifacts` en un volumen Docker compartido por la aplicación y el worker. |
-| `PYCARET_STORAGE_BUCKET` | ninguno | Para `s3`: el nombre del bucket. |
-| `PYCARET_STORAGE_REGION` | `us-east-1` | Para `s3`: la región. |
-| `PYCARET_STORAGE_ACCESS_KEY`, `PYCARET_STORAGE_SECRET_KEY` | ninguno | Para `s3`: las credenciales. |
-| `PYCARET_STORAGE_ENDPOINT_URL` | ninguno | Para un servicio compatible con S3, como MinIO o Cloudflare R2: su dirección. |
-| `PYCARET_STORAGE_PUBLIC_ENDPOINT_URL` | ninguno | La dirección a la que pueden acceder los navegadores, si es distinta. Sin ella, el servidor transmite las descargas por sí mismo. |
+| `MLFLOW_STORAGE_BACKEND` | `local` | `local` guarda los archivos en disco. `s3` los guarda en un bucket de S3 o en un servicio compatible con S3. |
+| `MLFLOW_ARTIFACT_DIR` | Una carpeta junto al servidor | Para almacenamiento `local`: dónde van los archivos. El instalador usa `/data/artifacts` en un volumen Docker compartido por la aplicación y el worker. |
+| `MLFLOW_STORAGE_BUCKET` | ninguno | Para `s3`: el nombre del bucket. |
+| `MLFLOW_STORAGE_REGION` | `us-east-1` | Para `s3`: la región. |
+| `MLFLOW_STORAGE_ACCESS_KEY`, `MLFLOW_STORAGE_SECRET_KEY` | ninguno | Para `s3`: las credenciales. |
+| `MLFLOW_STORAGE_ENDPOINT_URL` | ninguno | Para un servicio compatible con S3, como MinIO o Cloudflare R2: su dirección. |
+| `MLFLOW_STORAGE_PUBLIC_ENDPOINT_URL` | ninguno | La dirección a la que pueden acceder los navegadores, si es distinta. Sin ella, el servidor transmite las descargas por sí mismo. |
 
 El usuario del contenedor (ID 10001) debe ser propietario de la carpeta de artefactos. El volumen Docker por defecto ya lo es. Haz copia de seguridad de los artefactos junto con la base de datos.
 
@@ -87,18 +94,18 @@ El correo se usa para restablecer contraseñas, invitaciones, enlaces de verific
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_SMTP_HOST` | ninguno | El servidor de correo. El correo sigue desactivado mientras esté vacío. |
-| `PYCARET_SMTP_PORT` | `587` | El puerto del servidor de correo. |
-| `PYCARET_SMTP_USE_TLS` | `true` | Usar STARTTLS (normalmente con el puerto 587). |
-| `PYCARET_SMTP_SSL` | `false` | Usar TLS implícito en su lugar (normalmente con el puerto 465). |
-| `PYCARET_SMTP_USERNAME`, `PYCARET_SMTP_PASSWORD` | ninguno | Inicio de sesión en el servidor de correo. |
-| `PYCARET_SMTP_FROM` | ninguno | La dirección del remitente. |
-| `PYCARET_SMTP_FROM_NAME` | `mlflow` | Un nombre visible que se añade a una dirección de remitente sin nombre. |
-| `PYCARET_PUBLIC_BASE_URL` | ninguno | La dirección pública de la aplicación web. Los enlaces de los correos se construyen a partir de ella. |
+| `MLFLOW_SMTP_HOST` | ninguno | El servidor de correo. El correo sigue desactivado mientras esté vacío. |
+| `MLFLOW_SMTP_PORT` | `587` | El puerto del servidor de correo. |
+| `MLFLOW_SMTP_USE_TLS` | `true` | Usar STARTTLS (normalmente con el puerto 587). |
+| `MLFLOW_SMTP_SSL` | `false` | Usar TLS implícito en su lugar (normalmente con el puerto 465). |
+| `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD` | ninguno | Inicio de sesión en el servidor de correo. |
+| `MLFLOW_SMTP_FROM` | ninguno | La dirección del remitente. |
+| `MLFLOW_SMTP_FROM_NAME` | `mlflow` | Un nombre visible que se añade a una dirección de remitente sin nombre. |
+| `MLFLOW_PUBLIC_BASE_URL` | ninguno | La dirección pública de la aplicación web. Los enlaces de los correos se construyen a partir de ella. |
 
-Los correos de cuenta solo funcionan cuando están definidos tanto el servidor como `PYCARET_PUBLIC_BASE_URL`. Un servidor de producción se niega a arrancar con un servidor de correo pero sin base URL. El instalador define la base URL como `https://<tu dominio>`. En el archivo del instalador completas `MLFLOW_SMTP_HOST`, `MLFLOW_SMTP_PORT`, `MLFLOW_SMTP_USERNAME`, `MLFLOW_SMTP_PASSWORD` y `MLFLOW_SMTP_FROM`:
+Los correos de cuenta solo funcionan cuando están definidos tanto el servidor como `MLFLOW_PUBLIC_BASE_URL`. Un servidor de producción se niega a arrancar con un servidor de correo pero sin base URL. El instalador define la base URL como `https://<tu dominio>`. En un servidor instalado, añade estas líneas a `config.env` y luego ejecuta `sudo mlflowctl config apply`:
 
-```text title="/opt/mlflow/.env"
+```text title="/opt/mlflow/config.env"
 MLFLOW_SMTP_HOST=smtp.example.com
 MLFLOW_SMTP_PORT=587
 MLFLOW_SMTP_USERNAME=mailer
@@ -110,12 +117,12 @@ MLFLOW_SMTP_FROM=mlflow@example.com
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_ALLOW_PUBLIC_SIGNUP` | `false` | Permite que los visitantes creen su propia cuenta en la página de registro. Por defecto, solo los administradores añaden personas. El instalador lo mantiene en `false`. |
-| `PYCARET_REQUIRE_EMAIL_VERIFICATION` | Sigue al registro público | Obliga a las cuentas nuevas a verificar su dirección. Solo está activo si el registro público está activo, salvo que lo definas. |
-| `PYCARET_EMAIL_VERIFICATION_TTL_HOURS` | `24` | Cuánto tiempo funciona un enlace de verificación (de 1 a 168). |
-| `PYCARET_PASSWORD_RESET_TTL_MINUTES` | `30` | Cuánto tiempo funciona un enlace de restablecimiento de contraseña (de 5 a 1440). |
-| `PYCARET_PROJECT_DEFAULT_ROLE` | `editor` | El rol que reciben los miembros del espacio de trabajo en un proyecto donde no tienen un rol explícito: `none`, `viewer` o `editor`. `none` hace que los proyectos sean privados para sus miembros. |
-| `PYCARET_ACCESS_TOKEN_TTL_MINUTES`, `PYCARET_REFRESH_TOKEN_TTL_DAYS` | `60` y `30` | Cuánto dura un inicio de sesión sin actividad y en total. |
+| `MLFLOW_ALLOW_PUBLIC_SIGNUP` | `false` | Permite que los visitantes creen su propia cuenta en la página de registro. Por defecto, solo los administradores añaden personas. El instalador lo mantiene en `false`. |
+| `MLFLOW_REQUIRE_EMAIL_VERIFICATION` | Sigue al registro público | Obliga a las cuentas nuevas a verificar su dirección. Solo está activo si el registro público está activo, salvo que lo definas. |
+| `MLFLOW_EMAIL_VERIFICATION_TTL_HOURS` | `24` | Cuánto tiempo funciona un enlace de verificación (de 1 a 168). |
+| `MLFLOW_PASSWORD_RESET_TTL_MINUTES` | `30` | Cuánto tiempo funciona un enlace de restablecimiento de contraseña (de 5 a 1440). |
+| `MLFLOW_PROJECT_DEFAULT_ROLE` | `editor` | El rol que reciben los miembros del espacio de trabajo en un proyecto donde no tienen un rol explícito: `none`, `viewer` o `editor`. `none` hace que los proyectos sean privados para sus miembros. |
+| `MLFLOW_ACCESS_TOKEN_TTL_MINUTES`, `MLFLOW_REFRESH_TOKEN_TTL_DAYS` | `60` y `30` | Cuánto dura un inicio de sesión sin actividad y en total. |
 
 El primer administrador se crea durante la instalación. En un servidor que ensamblas tú, la primera visita a la aplicación web abre una página de configuración, **Bienvenido a mlflow**, donde introduces el correo del administrador, una contraseña de al menos 8 caracteres, un nombre visible y un nombre de espacio de trabajo.
 
@@ -129,13 +136,13 @@ Los límites de los planes no se aplican a un servidor autoalojado: cada espacio
 
 | Ajuste | Valor por defecto | Límites |
 |---|---|---|
-| `PYCARET_BATCH_MAX_UPLOAD_BYTES` | 64 MiB | Un archivo subido para predicciones por lotes. |
-| `PYCARET_BATCH_MAX_ROWS`, `PYCARET_BATCH_MAX_COLUMNS` | 1,000,000 y 5,000 | Filas y columnas de un archivo por lotes. |
-| `PYCARET_UPLOAD_MAX_ROWS` | 10,000,000 | Filas de una subida de conjunto de datos. |
-| `PYCARET_UPLOAD_MAX_DECOMPRESSED_BYTES` | 1 GiB | Tamaño de una subida comprimida (Excel, Parquet) después de descomprimirla. |
-| `PYCARET_SQL_QUERY_MAX_ROWS` | 1,000,000 | Filas que puede devolver una consulta a la base de datos. |
-| `PYCARET_SQL_QUERY_TIMEOUT_SECONDS` | 120 | Tiempo permitido para una consulta. |
-| `PYCARET_SQL_CONNECT_TIMEOUT_SECONDS` | 10 | Tiempo permitido para conectar. |
+| `MLFLOW_BATCH_MAX_UPLOAD_BYTES` | 64 MiB | Un archivo subido para predicciones por lotes. |
+| `MLFLOW_BATCH_MAX_ROWS`, `MLFLOW_BATCH_MAX_COLUMNS` | 1,000,000 y 5,000 | Filas y columnas de un archivo por lotes. |
+| `MLFLOW_UPLOAD_MAX_ROWS` | 10,000,000 | Filas de una subida de conjunto de datos. |
+| `MLFLOW_UPLOAD_MAX_DECOMPRESSED_BYTES` | 1 GiB | Tamaño de una subida comprimida (Excel, Parquet) después de descomprimirla. |
+| `MLFLOW_SQL_QUERY_MAX_ROWS` | 1,000,000 | Filas que puede devolver una consulta a la base de datos. |
+| `MLFLOW_SQL_QUERY_TIMEOUT_SECONDS` | 120 | Tiempo permitido para una consulta. |
+| `MLFLOW_SQL_CONNECT_TIMEOUT_SECONDS` | 10 | Tiempo permitido para conectar. |
 
 ### Límites de peticiones
 
@@ -143,13 +150,13 @@ Las solicitudes por encima de un límite reciben el estado 429 con un encabezado
 
 | Ajuste | Valor por defecto | Límites |
 |---|---|---|
-| `PYCARET_RATE_LIMIT_ENABLED` | `true` | El interruptor de los límites en las rutas públicas de cuenta (inicio de sesión, registro y similares). |
-| `PYCARET_RATE_LIMIT_LOGIN_IP`, `..._LOGIN_EMAIL`, `..._LOGIN_WINDOW_SECONDS` | 10, 5 y 60 | Intentos de inicio de sesión por dirección y por correo en una ventana de tiempo. |
-| `PYCARET_RATE_LIMIT_SIGNUP_IP`, `..._SIGNUP_WINDOW_SECONDS` | 5 y 3600 | Registros por dirección. |
-| `PYCARET_RATE_LIMIT_API_KEY`, `..._API_KEY_WINDOW_SECONDS` | 600 y 60 | Solicitudes por clave de API. |
-| `PYCARET_RATE_LIMIT_PUBLIC_PREDICT_IP`, `..._WINDOW_SECONDS` | 60 y 60 | Llamadas a un endpoint público desde fuera de su espacio de trabajo, por dirección y endpoint. |
-| `PYCARET_RATE_LIMIT_LLM_USER`, `..._WINDOW_SECONDS` | 30 y 300 | Llamadas al asesor de IA por persona. |
-| `PYCARET_MONITOR_INGEST_RECORDS_PER_MINUTE` | 12,000 | Registros por minuto que puede enviar un despliegue externo. |
+| `MLFLOW_RATE_LIMIT_ENABLED` | `true` | El interruptor de los límites en las rutas públicas de cuenta (inicio de sesión, registro y similares). |
+| `MLFLOW_RATE_LIMIT_LOGIN_IP`, `..._LOGIN_EMAIL`, `..._LOGIN_WINDOW_SECONDS` | 10, 5 y 60 | Intentos de inicio de sesión por dirección y por correo en una ventana de tiempo. |
+| `MLFLOW_RATE_LIMIT_SIGNUP_IP`, `..._SIGNUP_WINDOW_SECONDS` | 5 y 3600 | Registros por dirección. |
+| `MLFLOW_RATE_LIMIT_API_KEY`, `..._API_KEY_WINDOW_SECONDS` | 600 y 60 | Solicitudes por clave de API. |
+| `MLFLOW_RATE_LIMIT_PUBLIC_PREDICT_IP`, `..._WINDOW_SECONDS` | 60 y 60 | Llamadas a un endpoint público desde fuera de su espacio de trabajo, por dirección y endpoint. |
+| `MLFLOW_RATE_LIMIT_LLM_USER`, `..._WINDOW_SECONDS` | 30 y 300 | Llamadas al asesor de IA por persona. |
+| `MLFLOW_MONITOR_INGEST_RECORDS_PER_MINUTE` | 12,000 | Registros por minuto que puede enviar un despliegue externo. |
 
 Los límites mantienen sus contadores en memoria, o en Redis cuando el backend de cola es `redis`, así que todos los procesos de la aplicación los comparten. Los límites por dirección dependen de la dirección real del cliente. Consulta [Dominios, TLS y proxies inversos](/docs/self-hosting/domains-and-tls/#forwarded-headers).
 
@@ -159,11 +166,11 @@ Las personas con acceso pueden conectar mlflow a bases de datos, a servicios web
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_ALLOW_PRIVATE_EGRESS` | `false` | Permite destinos privados (10.x, 172.16-31.x, 192.168.x, 100.64.x) y de bucle local. Actívalo cuando tus bases de datos o un servicio de IA local se ejecutan en tu propia red. |
-| `PYCARET_EGRESS_ALLOWED_HOSTS` | vacío | Permite solo algunos destinos: una lista separada por comas de nombres de host, patrones `*.sufijo`, direcciones IP y rangos CIDR. Funciona aunque el interruptor anterior esté desactivado. Un nombre listado es de confianza para cualquier cosa a la que resuelva, así que incluye solo nombres cuyo DNS controles, y prefiere rangos CIDR. |
-| `PYCARET_HTTP_CONNECTOR_METHODS` | `GET` | Los métodos de solicitud que puede enviar el conector HTTP. Añade `POST` para servicios que reciben una consulta en el cuerpo. |
-| `PYCARET_BIGQUERY_ALLOW_ADC` | `false` | Permite que las conexiones a BigQuery sin clave usen la identidad de Google del propio servidor. |
-| `PYCARET_BIGQUERY_ADC_PROJECTS` | vacío | Cuando la opción anterior está activa, la limita a estos proyectos (separados por comas; vacío significa cualquiera). |
+| `MLFLOW_ALLOW_PRIVATE_EGRESS` | `false` | Permite destinos privados (10.x, 172.16-31.x, 192.168.x, 100.64.x) y de bucle local. Actívalo cuando tus bases de datos o un servicio de IA local se ejecutan en tu propia red. |
+| `MLFLOW_EGRESS_ALLOWED_HOSTS` | vacío | Permite solo algunos destinos: una lista separada por comas de nombres de host, patrones `*.sufijo`, direcciones IP y rangos CIDR. Funciona aunque el interruptor anterior esté desactivado. Un nombre listado es de confianza para cualquier cosa a la que resuelva, así que incluye solo nombres cuyo DNS controles, y prefiere rangos CIDR. |
+| `MLFLOW_HTTP_CONNECTOR_METHODS` | `GET` | Los métodos de solicitud que puede enviar el conector HTTP. Añade `POST` para servicios que reciben una consulta en el cuerpo. |
+| `MLFLOW_BIGQUERY_ALLOW_ADC` | `false` | Permite que las conexiones a BigQuery sin clave usen la identidad de Google del propio servidor. |
+| `MLFLOW_BIGQUERY_ADC_PROJECTS` | vacío | Cuando la opción anterior está activa, la limita a estos proyectos (separados por comas; vacío significa cualquiera). |
 
 Las direcciones de enlace local y de metadatos de la nube siguen bloqueadas a menos que las incluyas explícitamente. El conector HTTP y el cliente de IA ignoran las variables `HTTP_PROXY` y `ALL_PROXY`, porque un proxy eludiría estas comprobaciones. El servidor necesita acceso saliente directo a los hosts a los que debe llegar. Activa la salida a redes privadas solo si todos los miembros del espacio de trabajo pueden alcanzar esos sistemas internos.
 
@@ -171,11 +178,11 @@ Las direcciones de enlace local y de metadatos de la nube siguen bloqueadas a me
 
 | Ajuste | Valor por defecto | Significado |
 |---|---|---|
-| `PYCARET_CORS_ORIGINS` | Direcciones de desarrollo local | Los orígenes web permitidos para llamar a la API desde un navegador, como lista JSON. Consulta [Dominios, TLS y proxies inversos](/docs/self-hosting/domains-and-tls/#cors). |
-| `PYCARET_TRUST_FORWARDED_FOR`, `PYCARET_FORWARDED_FOR_HOPS` | `false` y `1` | Cómo se lee la dirección real del cliente detrás de proxies. El instalador define `true` y `2`. |
-| `PYCARET_PUBLIC_URL` | El host de la solicitud | La dirección usada para construir la URL de monitoreo que se muestra en los despliegues externos. |
-| `PYCARET_ENABLE_DEPLOYMENTS` | `true` | Sirve modelos desde este servidor. |
-| `PYCARET_MCP_ENABLED` | `false` | Activa el [servidor MCP](/docs/mcp/server/) remoto en `/mcp`. |
+| `MLFLOW_CORS_ORIGINS` | Direcciones de desarrollo local | Los orígenes web permitidos para llamar a la API desde un navegador, como lista JSON. Consulta [Dominios, TLS y proxies inversos](/docs/self-hosting/domains-and-tls/#cors). |
+| `MLFLOW_TRUST_FORWARDED_FOR`, `MLFLOW_FORWARDED_FOR_HOPS` | `false` y `1` | Cómo se lee la dirección real del cliente detrás de proxies. El instalador define `true` y `2`. |
+| `MLFLOW_PUBLIC_URL` | El host de la solicitud | La dirección usada para construir la URL de monitoreo que se muestra en los despliegues externos. |
+| `MLFLOW_ENABLE_DEPLOYMENTS` | `true` | Sirve modelos desde este servidor. |
+| `MLFLOW_MCP_ENABLED` | `false` | Activa el [servidor MCP](/docs/mcp/server/) remoto en `/mcp`. |
 
 ## Siguientes pasos
 
