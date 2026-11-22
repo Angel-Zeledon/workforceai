@@ -1,19 +1,100 @@
 ---
 title: "Changelog"
 description: "What changed in mlflow, newest first."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons: []
 ---
 
-{/*
-WRITER BRIEF (batch D6). Delete this comment when the page is done and set status: complete.
-Purpose: What changed in mlflow, newest first.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- docs/revamp/release_notes_pycaret4.md (Studio v2 session block; rewrite in product language)
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+This page lists what changed in mlflow, newest first. Each entry says what is new, what works differently and what was fixed.
 
 ## 2026-11
 
-{/* TODO */}
+### Breaking changes
+
+- **Drift alert webhooks are sent once per incident.** The `drift.alert` webhook is now sent when a feature's drift first goes above its threshold and opens an alert. It is no longer sent after every check, and it is not repeated while the alert stays open. The payload keeps its earlier fields and adds the alert id, the threshold, the highest PSI and the list of features over their threshold. If your integration counted on one message per check, change it. See [Webhooks](/docs/api/webhooks/).
+- **API keys without scopes cannot use the administration endpoints.** A key created without scopes still has `read`, `write` and `predict`. The endpoints under `/admin` (users, backup and restore, queues, workers, audit logs) now need a key created with the `admin` scope. See [API keys and scopes](/docs/api/api-keys/).
+
+### New
+
+**Developer tools**
+
+- **Python SDK.** The `mlflow-es` package drives datasets, experiments, runs, models, deployments, batch predictions and drift from Python, with typed results, retries and waiting helpers. See [Python SDK](/docs/sdk/python/).
+- **MCP server.** `mlflow-es-mcp` lets AI assistants such as Claude list data, train, register, deploy and predict through your API key, with previews for the actions that cost money. See [MCP server](/docs/mcp/server/).
+- **A documented, versioned REST API.** An interactive reference at `/api/docs`, an OpenAPI schema, key scopes (`read`, `write`, `predict`, `admin`), a rate limit per key with `X-RateLimit-*` headers, and `Idempotency-Key` for creating runs and batch jobs. See [REST API overview](/docs/api/overview/).
+- **Documentation and a learning site.** These docs, and learning.mlflow.es, which teaches machine learning concepts and links to the matching screens of the app.
+
+**Building models**
+
+- **Pipeline Studio.** Build a pipeline on a canvas: pick preprocessing steps, choose algorithms and cross-validation settings, validate, and train. It supports time series and anomaly detection, and group-aware cross-validation.
+- **Suggestions.** Deterministic step recommendations, and an optional AI assistant that proposes a pipeline. The assistant is advisory: you approve every change.
+- **Algorithms with all hyperparameters.** Choose algorithms one by one, set their hyperparameters by hand, and read help for each hyperparameter, in English and Spanish.
+- **Tuning, blending and stacking.** Tune a model with random or Bayesian search, and blend or stack the best candidates from the results screen.
+- **Baseline model.** Every classification and regression comparison now includes a baseline, so you can see what each algorithm adds. The best model ignores the baseline.
+- **Neural networks and text.** Neural-network estimators, and an optional step that turns text columns into numeric features.
+- **Explainability.** Per-model explanations for a trained candidate.
+
+**Data**
+
+- **Add data dialog.** Upload CSV, Excel and Parquet files or add a sample dataset from one place.
+- **Quality signals.** The data profile shows automatic findings about the quality of a dataset, and warns you in New experiment.
+- **Connectors.** A catalogue of data connectors, including paged HTTP sources.
+- **Use cases and first run.** A gallery of ready-made use cases, and a first-run checklist that guides new users.
+
+**Results and deployment**
+
+- **Deploy and export.** A panel on the Results and model pages to deploy a model or export it.
+- **Portable model bundle** and **deployment kits**, to run a model outside mlflow.
+- **External deployments.** Monitor a model that runs somewhere else.
+- **Batch predictions.** Score a whole file against a deployment and download the results.
+
+**Monitoring**
+
+- **Drift thresholds and alerts.** Set a threshold for each feature and each deployment, and get an alert when it is crossed.
+- **Guarded scheduled retraining.** Retrain a deployment on a schedule; a new model replaces the current one only if it is better by a margin you set.
+
+**Accounts and teams**
+
+- **Sign-up, sign-in and legal pages**, and **password reset by email**.
+- **Email verification** for self-service accounts, with a security notice when a password is changed or reset.
+- **Account page.** Profile, password, notifications, data export and API keys in one place.
+- **Email notifications.** Choose which emails you receive: a failed run is on by default, a finished run and a drift alert are off until you switch them on.
+- **Project roles and comments.** Control who can see and change each project, and discuss results with comments.
+- **Plans and quotas.** Workspaces can have a plan with limits and a Usage and plan page. Self-hosted installations have no limits.
+- **Rate limits** on sign-in, sign-up and password reset.
+
+**The app**
+
+- **New navigation and design.** Overview, Data, Pipelines, Runs, Models and Deployments, with a Settings hub for each workspace and an Account page.
+- **English and Spanish** across the whole app.
+
+### Improved
+
+- The leaderboard and the model metrics now show the mean over all cross-validation folds. Before, they showed the first fold.
+- Drift reports include the PSI value for every feature, including categorical ones. A feature that PSI cannot measure is shown as not monitored, instead of as 0.000.
+- Reloading a page, or opening a link directly, no longer signs you out.
+- Error messages explain what is wrong, for example when a name is not valid or when a connection test fails.
+- Time series cross-validation scores the point forecast, and models without prediction intervals now get cross-validation metrics.
+
+### Fixed
+
+- A finished run no longer sends its webhook and its email twice.
+- Two checks that ran at the same time no longer open the same drift alert twice.
+- A failed blend or stack no longer changes the status of the run.
+- The getting-started checklist now counts Excel, Parquet and database sources as datasets.
+- Several smaller problems in the web app, in dark mode and in time series and anomaly charts.
+
+### Security
+
+- Sign-in, password reset and email verification are rate limited. Responses do not reveal whether an account exists.
+- Refresh tokens rotate, and the reuse of an old one revokes every session of that user.
+- Uploads, restores and downloads are checked for size and structure, and downloads from a URL accept only public addresses.
+- AI features send less data, and keys stored for them are encrypted.
+
+## Related
+
+<CardGrid>
+<Card title="Backups and upgrades" href="/docs/self-hosting/backups-and-upgrades/">Upgrade a self-hosted installation.</Card>
+<Card title="Quickstart" href="/docs/getting-started/quickstart/">Train and deploy your first model.</Card>
+<Card title="REST API overview" href="/docs/api/overview/">Build on the API.</Card>
+</CardGrid>

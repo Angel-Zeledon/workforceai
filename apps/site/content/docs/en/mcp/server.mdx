@@ -1,36 +1,166 @@
 ---
 title: "MCP server for AI assistants"
 description: "Let Claude and other MCP clients list data, train, deploy and predict with mlflow-es-mcp."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons: []
 ---
 
-{/*
-WRITER BRIEF (batch D6). Delete this comment when the page is done and set status: complete.
-Purpose: Let Claude and other MCP clients list data, train, deploy and predict with mlflow-es-mcp.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- packages/mcp-server/README.md
-- packages/mcp-server/mlflow_es_mcp/server.py
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+The Model Context Protocol (MCP) is an open standard that lets an AI assistant use tools. The `mlflow-es-mcp` server gives an assistant such as Claude a set of tools for your mlflow workspace. You can then ask in plain language: "List my datasets, profile churn.csv with target `churned`, compare models with stratified 5-fold cross-validation and show me the leaderboard."
 
 ## What it does
 
-{/* TODO */}
+The server finds and uploads datasets, trains and compares models, registers and deploys the best one, requests predictions and reads drift reports.
+
+It is built on the [Python SDK](/docs/sdk/python/). Every tool call is an ordinary REST call made with **your API key**, so everything the platform enforces still applies: workspace roles, key scopes and plan limits. The server stores no credentials of its own.
+
+### Tools
+
+| Tool | What it does | Scope needed |
+|---|---|---|
+| `list_projects` | Lists workspaces and their projects | `read` |
+| `list_datasets` | Lists the datasets of a workspace: rows, columns, whether they can be used for training | `read` |
+| `describe_dataset` | Profiles a dataset: types, missing values, quality, leakage, suggested task | `read` |
+| `upload_dataset` | Creates a dataset from a URL, from CSV text, or from a local file (local mode only) | `write` |
+| `start_training_run` | Creates an experiment and starts a compare run: task, target, algorithms, fold strategy | `write` |
+| `get_run_status` | Shows the status of a run and the progress of each trial | `read` |
+| `get_leaderboard` | Shows the ranked trials with their cross-validation metrics, and the best trial | `read` |
+| `register_model` | Registers a trial (the best one by default) as a model version | `write` (the preview needs `read`) |
+| `deploy_model` | Creates an online endpoint for a registered pipeline | `write` (the preview needs `read`; the `public` access mode also needs the workspace administrator role) |
+| `predict` | Scores up to 1000 rows against an endpoint | `predict` or `write` |
+| `get_drift_report` | Shows the latest drift report and the score history of a deployment | `read` |
+
+There are no tools that delete anything.
 
 ## Install for Claude Code and Claude Desktop
 
-{/* TODO */}
+First create an API key: open the user menu in the app, select **API keys**, and create a key. See [API keys and scopes](/docs/api/api-keys/). Choose the narrowest scope that does the job:
+
+- a key with only `read` can explore and monitor;
+- `read` with `predict` can also score data;
+- only a key with `write` (or default access) can upload, train, register or deploy.
+
+### Claude Code
+
+```bash
+claude mcp add mlflow-es --env MLFLOW_ES_API_KEY=pck_... -- uvx mlflow-es-mcp
+```
+
+For a self-hosted server, add `--env MLFLOW_ES_URL=https://mlflow.example.com`. The command starts the server on your computer when needed (this is the `stdio` mode). It needs the `uv` tool; you can also install the package with `pip install mlflow-es-mcp` and use `mlflow-es-mcp` as the command.
+
+### Claude Desktop
+
+Open **Settings**, then **Developer**, then **Edit config**, and add the server to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "command": "uvx",
+      "args": ["mlflow-es-mcp"],
+      "env": {
+        "MLFLOW_ES_API_KEY": "pck_...",
+        "MLFLOW_ES_URL": "https://app.mlflow.es"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop. The tools of `mlflow-es` then appear in the tools list.
+
+### Settings
+
+| Variable | Used by | Default |
+|---|---|---|
+| `MLFLOW_ES_URL` | both modes | `https://app.mlflow.es` |
+| `MLFLOW_ES_API_KEY` | local mode | required |
+| `MLFLOW_ES_API_PREFIX` | both modes | `/api/v1` |
+| `MLFLOW_ES_API_KEY_HEADER` | both modes | `X-API-Key` |
+| `MLFLOW_ES_MCP_ALLOWED_HOSTS` | remote mode | Local addresses only. A comma-separated list of host names the server accepts; other hosts get `421`. Set it to your public host name when the server is behind a proxy. |
+| `MLFLOW_ES_MCP_ALLOWED_ORIGINS` | remote mode | Local addresses only. Browser origins to accept; others get `403`. Requests without an origin (non-browser clients) are accepted. |
 
 ## Remote (HTTP) mode
 
-{/* TODO */}
+In remote mode the server runs on a machine you control and clients connect to it over HTTPS, sending their key with every request. This suits a team that does not want to install anything on each computer.
 
-## Tools
+<Note title="No shared hosted endpoint yet">
+mlflow does not run a shared MCP endpoint for everyone. The addresses below use `https://mlflow.example.com/mcp` as a placeholder for your own deployment. Until you set one up, use the local mode above, which works with `https://app.mlflow.es` and with any self-hosted server.
+</Note>
 
-{/* TODO */}
+**Run the server.** This starts it on port 8765, with the endpoint `/mcp`:
+
+```bash
+MLFLOW_ES_URL=https://app.mlflow.es MLFLOW_ES_MCP_ALLOWED_HOSTS=mcp.example.com \
+  mlflow-es-mcp --transport http --host 0.0.0.0 --port 8765
+```
+
+The server answers `401` when a request has no bearer key. The platform address always comes from the server's environment, never from the request. A bearer value that starts with `pck_` is forwarded as an API key; any other value is forwarded as a session token. Put the server behind a proxy that provides HTTPS.
+
+**Self-hosted option.** On a self-hosted installation, the platform API itself can serve `/mcp`. It is switched off by default, is not enabled on `app.mlflow.es`, and needs the package in the API image and the settings `PYCARET_MCP_ENABLED=true` and `PYCARET_MCP_ALLOWED_HOSTS=<your public host>`. Ask whoever runs your installation, or see [Configuration](/docs/self-hosting/configuration/).
+
+**Connect from Claude Code:**
+
+```bash
+claude mcp add --transport http mlflow-es https://mlflow.example.com/mcp \
+  --header "Authorization: Bearer pck_..."
+```
+
+Or commit a project file `.mcp.json` that reads the key from each developer's environment, so that no key is stored in the repository:
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "type": "http",
+      "url": "https://mlflow.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${MLFLOW_ES_API_KEY}" }
+    }
+  }
+}
+```
+
+**Connect from Claude Desktop** through the `mcp-remote` bridge, because Claude Desktop's built-in remote connectors expect a sign-in flow that this server does not offer yet. Keep the header value in an environment variable and the argument free of spaces; on Windows, Claude Desktop splits arguments that contain a space.
+
+```json
+{
+  "mcpServers": {
+    "mlflow-es": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://mlflow.example.com/mcp",
+               "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer pck_..." }
+    }
+  }
+}
+```
 
 ## Confirmations and scopes
 
-{/* TODO */}
+Three tools can change things or cost money: `start_training_run`, `register_model` and `deploy_model`. They do nothing unless they are called with `confirm: true`. Without it they return a **preview** of what would happen; the deploy preview also checks that the pipeline exists and that the endpoint name is free. That gives you a chance to approve before the assistant acts.
+
+<Warning title="Confirm is a convenience, not a security control">
+`confirm` is an ordinary tool argument. It asks the assistant to show you the consequence first, but an assistant or a client can send `confirm: true` on the first call. What a caller can really do is decided by the platform on every call: the key's scopes (a `read`-only key cannot train, register or deploy), the workspace role (only administrators can create `public` endpoints) and the plan limits.
+</Warning>
+
+Good practice:
+
+- Give the assistant the **least privileged key** that does the job, for example `read` for exploring, and create a separate key if you want it to train.
+- Keep your client's approval prompts for tool calls switched on, especially for the three tools above.
+- Revoke the key when you stop using it. See [API keys and scopes](/docs/api/api-keys/).
+
+Each tool also declares the scope it needs, and the API enforces it. A missing scope comes back to the assistant as an error that quotes the API's `403` message.
+
+### Security notes
+
+- Uploading a local file (`path`) works only in local mode, where "local" is your own computer. It is refused in remote mode.
+- When you upload from a URL, the **server** downloads the file, without your credentials. It follows at most three redirects, accepts only public internet addresses, ignores proxy settings, refuses files over 200 MB and stops slow downloads.
+- A deployment with access mode `public` can be called by anyone. The preview warns about this, and only workspace administrators can create one.
+
+## Related
+
+<CardGrid>
+<Card title="API keys and scopes" href="/docs/api/api-keys/">Create a narrow key for an assistant.</Card>
+<Card title="Python SDK" href="/docs/sdk/python/">The same operations from your own code.</Card>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">What the deploy tool does in the app.</Card>
+</CardGrid>
