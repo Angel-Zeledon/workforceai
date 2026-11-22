@@ -13,7 +13,13 @@ export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const out: MetadataRoute.Sitemap = [
-    { url: `${SITE}/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 1 },
+    ...(['', '/es'] as const).map((p) => ({
+      url: `${SITE}${p}/`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly' as const,
+      priority: 1,
+      alternates: { languages: { en: `${SITE}/`, es: `${SITE}/es/` } },
+    })),
   ];
   for (const slug of allSlugs()) {
     const locales = LOCALES.filter((l) => hasTranslation(l, slug) && getDoc(l, slug)?.frontmatter.status !== 'stub');

@@ -77,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           // Static export: one HTML shell per page, lang fixed up before paint.
           dangerouslySetInnerHTML={{
-            __html: "if(location.pathname.indexOf('/es/')===0)document.documentElement.lang='es';",
+            __html: "if(/^\\/es(\\/|$)/.test(location.pathname))document.documentElement.lang='es';",
           }}
         />
       </head>
