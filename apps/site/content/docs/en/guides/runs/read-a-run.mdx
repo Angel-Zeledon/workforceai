@@ -1,8 +1,8 @@
 ---
 title: "Read a run"
 description: "Follow training live, read the leaderboard, compare candidates and inspect the log."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "evaluation/classification-metrics"
   - "evaluation/regression-metrics"
@@ -10,50 +10,123 @@ lessons:
   - "evaluation/roc-auc"
 ---
 
-{/*
-WRITER BRIEF (batch D2). Delete this comment when the page is done and set status: complete.
-Purpose: Follow training live, read the leaderboard, compare candidates and inspect the log.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/pages/RunDetail.tsx
-- apps/web/src/pages/RunResults.tsx
-- apps/web/src/pages/runResults.helpers.ts
-- apps/web/src/pages/TrialCompare.tsx
-- apps/web/src/pages/ProjectRuns.tsx
-- apps/web/src/components/RunRunningCard.tsx
-- services/api/pycaret_server/api/runs.py
-- services/api/pycaret_server/api/plots.py
-- apps/web/src/i18n/locales/en/runs.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+A **run** is one training job. When you train a pipeline, mlflow fits every algorithm you selected, scores each one with cross-validation and ranks them. Each fitted algorithm is a **model candidate** (the app also calls it a trial). The run keeps all of them, so you can compare, tune and register the one you choose.
 
 ## The Runs list
 
-{/* TODO */}
+Select **Runs** in the project sidebar. The page lists every run of the project's pipelines.
+
+| Column | What it shows |
+|---|---|
+| **Run** | The run's short id. Select it to open the run |
+| **Status** | `queued`, `running`, `succeeded`, `failed` or `cancelled` |
+| **Pipeline** | The pipeline and the version that was trained |
+| **Best model** | The top candidate of the run |
+| **Metric** | The best candidate's score on the ranking metric |
+| **Started** | When the run began |
+
+Use **Status** to filter and **Search runs** to find a pipeline or model by name. The **Train** button takes you to Pipelines to start a new run. If the list is empty, you see **No runs yet** with a link to **Pipelines**.
 
 ## While a run trains
 
-{/* TODO */}
+A run opens on its **Log** tab while it is queued or running. The card at the top shows:
+
+- the state: **Queued - waiting for a worker** or **Training models**;
+- the current stage, for example **Preprocessing complete** or **Comparing models**;
+- **Elapsed** time and, when mlflow can estimate it, the time remaining;
+- the progress, for example `3 of 8 models trained`, and how many failed so far;
+- a live chart of the main metric for each candidate as it finishes.
+
+You do not have to stay on the page. The run continues on the server if you close the tab. Select **Open event log** to see each engine event as it happens, with filters **All**, **Success** and **Failed**.
+
+To stop a run, open the **...** menu and select **Cancel run**. Training stops at once, and candidates that did not finish are not kept.
+
+<Screenshot src="/docs/img/read-a-run-training.png" alt="A run in progress, with the progress card and the live metric chart" />
 
 ## The leaderboard
 
-{/* TODO */}
+When the run finishes, it opens on the **Leaderboard** tab. The tab has a **Best model** card and a table with **All models**.
 
-## The best model
+### The best model
 
-{/* TODO */}
+The **Best model** card shows the winning candidate, its main metrics, its **Training time** and **Model size**. Select **View details** to open the candidate page, or the download button to get the fitted pipeline.
+
+### The table
+
+**All models** lists every candidate, with one column for each metric, plus **Training time** and **Model size**. Click a column heading to sort. The caption states the metric the table is ranked by, for example `ranked by Accuracy`. Read that caption: it tells you which metric decided the order, and it can differ by task and by pipeline. The table marks the best candidate with **Best**.
+
+Two rows have special meaning:
+
+- **Baseline** is a dummy reference model, for example one that always predicts the most common class. It is never ranked. If a candidate does not beat the baseline clearly, the model has learned little.
+- A candidate built by blending, stacking, tuning or bagging shows its kind, for example `blended from 3 sources`.
+
+Higher is better for most metrics (accuracy, AUC, R2). Lower is better for error metrics (MAE, RMSE, MAPE) and for time. The table knows the direction and sorts accordingly.
+
+<Tip title="Do not read only the top row">
+A score is an average across cross-validation folds. If the top two candidates are very close, prefer the simpler or faster one. Also look at training time and model size: a tiny gain is not worth a model that is ten times slower.
+</Tip>
+
+For what each metric means, read the lessons on [classification metrics](https://learning.mlflow.es/evaluation/classification-metrics/) and [regression metrics](https://learning.mlflow.es/evaluation/regression-metrics/).
+
+### Failed models
+
+If a candidate failed, its row shows **Failed**. Select **Show error** to read **Why this model failed**. The message names the cause. A failed candidate does not stop the others.
+
+If the whole run failed, the **Log** tab shows the error. Select **Diagnose** on the **AI diagnosis** card to ask the AI advisor for an explanation and a suggested fix. This card appears only when an AI provider is set up. See [The AI advisor](/docs/guides/ai-advisor/).
 
 ## Compare two candidates
 
-{/* TODO */}
+Open the **Compare** tab, or select two models in the table and use **Compare**. Pick **Model A** and **Model B**, which must both have trained. The tab has up to three views:
 
-## Plots
+- **Metrics**: each metric for A and B, the difference (B minus A) and a **Winner** column. Ties show **tie**.
+- **Pipeline structure**: the steps and the algorithm of each candidate, side by side.
+- **Diagnostics**: the main plots for each candidate next to each other. For classification these are the confusion matrix, the ROC curve and the precision-recall curve. For regression they are predicted versus actual values and the residuals.
 
-{/* TODO */}
+You need at least two trained models in the run to compare.
+
+## Plots and model details
+
+Select **View details** on a candidate to open its page. The **Plots** tab draws diagnostics for the task, grouped as **Diagnostics**, **Explainability**, **Curves** and **Raw**. For example:
+
+| Task | Plots |
+|---|---|
+| Classification | **Confusion matrix**, **ROC curve**, **Precision-Recall**, **Calibration**, **Threshold sweep**, **Lift**, **Gain**, **Class distribution** |
+| Regression | **Residuals vs. predicted**, **Residuals distribution**, **Predicted vs. actual**, **Learning curve** |
+| Both | **Feature importance**, **Permutation importance** |
+| Clustering | **Cluster sizes**, **Elbow curve**, **Silhouette score**, **2-D embedding** |
+| Anomaly detection | **Anomaly score distribution**, **Anomaly map** |
+| Time series | **Forecast vs. actual**, **Decomposition**, **Autocorrelation** and residual diagnostics, under the **Forecast** tab of the run |
+
+Every chart has a **View as table** option, which shows the numbers behind it.
+
+The candidate page also has the tabs **Overview**, **Pipeline**, **Hyperparameters**, **Predict** (try the model on a row), **Validation** and **Artifact**. See [Improve a model](/docs/guides/runs/improve-a-model/).
 
 ## Log and event log
 
-{/* TODO */}
+The **Log** tab keeps the record of the run after it ends:
 
-## When a model fails
+- The error, if the run failed.
+- The **Request snapshot**: a frozen copy of every parameter mlflow used when the run started. Use it to reproduce a result.
+- The **Event log**, a timeline of what the engine did: setup, each model trained or failed, tuning and warnings.
 
-{/* TODO */}
+The **Comments** tab holds a discussion thread for the run, shared with your team.
+
+## After the run
+
+From the run header and the **...** menu you can:
+
+- **Deploy best model** opens the deploy dialog (download the model, get a deployment kit, deploy it on this server or register an external deployment).
+- **Register best model** adds the best candidate to the model registry. See [Register and manage models](/docs/guides/models/registry/).
+- **Model card** opens a one-page summary of the model.
+- **Download best model** saves the fitted pipeline.
+- **Train again** goes back to the pipeline to change it and run again.
+
+On the **Leaderboard** tab, the **AI explanation** card can summarise what happened and propose next experiments. It is advisory: you decide what to run.
+
+## Next steps
+
+<CardGrid>
+<Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune, blend or stack your best candidates.</Card>
+<Card title="Register and manage models" href="/docs/guides/models/registry/">Promote a candidate to the model registry.</Card>
+<Card title="Build a pipeline" href="/docs/guides/pipelines/pipeline-studio/">Change the steps and train again.</Card>
+</CardGrid>

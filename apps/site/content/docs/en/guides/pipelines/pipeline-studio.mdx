@@ -1,8 +1,8 @@
 ---
 title: "Build a pipeline in Pipeline Studio"
 description: "Create a pipeline, add preprocessing steps on the canvas, pick algorithms and train."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "features/scaling"
   - "features/encoding"
@@ -10,54 +10,145 @@ lessons:
   - "evaluation/cross-validation"
 ---
 
-{/*
-WRITER BRIEF (batch D2). Delete this comment when the page is done and set status: complete.
-Purpose: Create a pipeline, add preprocessing steps on the canvas, pick algorithms and train.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/pages/PipelineStudio.tsx
-- apps/web/src/pages/PipelineStudioList.tsx
-- apps/web/src/components/PipelineStudioCanvas.tsx
-- apps/web/src/components/StepCatalogPanel.tsx
-- apps/web/src/components/AlgorithmsStep.tsx
-- apps/web/src/components/ValidationSettings.tsx
-- apps/web/src/components/TrainingOverlay.tsx
-- services/api/pycaret_server/api/pipeline_specs.py
-- apps/web/src/i18n/locales/en/studio.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+A **pipeline** is a recipe: a dataset, an ordered list of preprocessing steps and a selection of algorithms to compare. Pipeline Studio is where you build it visually. You drag steps onto a canvas, check that the recipe is valid, and train. Every training starts a [run](/docs/guides/runs/read-a-run/).
+
+Pipelines are saved in versions. Each time you save, mlflow creates the next version and nothing is overwritten, so you can always go back to an earlier recipe.
+
+<Note>
+You need the Editor role in the project to create or change a pipeline. Viewers can open pipelines and read them.
+</Note>
 
 ## Create a pipeline
 
-{/* TODO */}
+<Steps>
+
+### Open Pipelines
+
+Open a project and select **Pipelines** in the sidebar. The page lists the project's pipelines, with their number of steps, their task and their latest version (`v1`, `v2`).
+
+### Select New
+
+Select **New**, then **New pipeline**. The other choice, **Quick train wizard**, is covered in [Use cases, templates and the quick wizard](/docs/guides/pipelines/templates-and-wizard/).
+
+### Fill in the dialog
+
+- **Name**: for example `customer churn recipe`.
+- **Task**: **Classification**, **Regression**, **Clustering**, **Anomaly detection** or **Time series forecasting**.
+- **Dataset**: pick a data source of the workspace.
+- **Target column**: the column the model must predict. Classification and regression need it. For time series forecasting it is the series to forecast; a single date column becomes the time index. Clustering and anomaly detection do not need a target.
+
+Select **Create pipeline**. The editor opens.
+
+</Steps>
+
+<Warning title="Only CSV data sources are listed today">
+The **Dataset** list shows data sources that came from CSV files. If you see **No CSV data sources in this workspace yet - upload one first**, [upload a CSV](/docs/guides/data/add-data/). Excel and Parquet uploads cannot be used here yet.
+</Warning>
 
 ## The canvas
 
-{/* TODO */}
+The editor has three areas:
+
+- On the left, the **step catalog**: every preprocessing step available on your server, grouped by category (**Structural**, **Imputation**, **Scaling**, **Encoding**, **Dimensionality**, **Feature selection**, **Outliers**, **Date & time**, **Text**). Use **Search steps** to find one.
+- In the middle, the **canvas**: your dataset at the top (name, rows and columns), then the steps in order, then the **Model selection** block and the **Result**.
+- On the right, the **configuration panel** of the selected block.
+
+<Screenshot src="/docs/img/pipeline-studio-canvas.png" alt="Pipeline Studio with the step catalog, a canvas with three steps and the configuration panel" />
+
+The header shows the version you are editing. If the pipeline has several versions, the version selector lets you open an older one. The label **unsaved changes** appears when you have edits that are not saved yet.
 
 ## Add and configure steps
 
-{/* TODO */}
+<Steps>
+
+### Add a step
+
+Drag a step from the catalog onto the canvas, or select the **Add** button on its row. A step that needs an optional component that is not installed on your server stays in the list, with the label **Needs ... extra**, but you cannot add it.
+
+### Choose its columns
+
+Select the step on the canvas. Under **Columns**, choose which columns it applies to, or select **Select all matching** to take every column of a suitable type. If a step targets a type of column that your selection does not contain, the panel warns you.
+
+### Set its parameters
+
+Under **Parameters**, set the options of the step. Required parameters are marked. Leave a parameter alone to use its default.
+
+### Order and manage
+
+Steps run from top to bottom. Each block has controls to **Move up**, **Move down**, **Duplicate** and **Disable** (a disabled block stays on the canvas, marked **disabled**, but does not run). Order matters: for example, fill missing values before you scale.
+
+</Steps>
+
+For the ideas behind common steps, read the lessons on [imputation](https://learning.mlflow.es/features/imputation/), [scaling](https://learning.mlflow.es/features/scaling/) and [encoding](https://learning.mlflow.es/features/encoding/).
+
+### Time series pipelines
+
+In a time series pipeline, a step on the target column changes the series itself, and mlflow undoes the change on the forecasts. Only scalers, power transforms and log transforms are allowed there. Steps on other columns prepare the extra inputs. The date column orders the series, so no step can use it.
 
 ## Recommendations and the assistant
 
-{/* TODO */}
+Above the canvas, two panels can help you choose steps.
+
+**Recommendations** are rules computed from your data. They are not a trained model and nothing is sent to an AI service. For example, the rules can suggest dropping a constant column, scaling a skewed one or imputing a column with missing values. Each recommendation explains itself with the column names and the numbers that triggered it. For each one you can:
+
+- **Accept** to add the step to the canvas.
+- **Edit columns** to adjust the columns first.
+- **Dismiss** to hide it. Dismissals are saved for you, per pipeline and dataset. Select **Show dismissed** to see them again.
+
+The **Pipeline assistant** appears only when an administrator has set up an AI provider for the workspace (see [The AI advisor](/docs/guides/ai-advisor/)). Select **Suggest a pipeline** and the assistant proposes steps and algorithms. You see the proposal as a list of what would be **Added**, **Removed** and **Unchanged**, and nothing changes until you select **Accept**. The proposal is checked against the real catalog first, and invented steps are discarded. **Reject** throws it away. After you accept, save to keep the result as a new version.
+
+The assistant sends a summary of the data profile to your workspace's AI provider: column names, types, missing values and general statistics. It does not send rows or individual values. Select the information icon next to the title to read exactly what is sent.
 
 ## Validate
 
-{/* TODO */}
+Select **Validate**. mlflow saves your edits if needed and checks the recipe against the real dataset. You see one of two results:
+
+- **Valid - N columns remain after this pipeline.** The recipe works, and N is the number of columns the model will receive.
+- **N errors found - see the flagged blocks below.** The flagged blocks name the problem, for example a column that an earlier step already removed.
+
+Validate as often as you like. It does not train anything.
 
 ## Choose algorithms
 
-{/* TODO */}
+Select the **Model selection** block. The **Algorithms** page opens. A small stepper at the top shows the stages: **Data**, **Transforms**, **Algorithms**, **Results**.
 
-## Cross-validation settings
+- On the left, the list of algorithms for the pipeline's task, grouped by family, with a search box. Select the ones you want to compare.
+- On the right, one card per selected algorithm. Each card has a mode: **Automatic** (default parameters) or **Manual** (you set the parameters under **Advanced parameters**). **Reset to defaults** goes back.
+- Each card can also have **Tuning**: **None**, **Random search**, **Grid search** or **Bayesian**. Tuning searches the algorithm's hyperparameters after training. See [Improve a model](/docs/guides/runs/improve-a-model/).
 
-{/* TODO */}
+Pick several algorithms. The point of a run is to compare them on equal terms.
+
+### Cross-validation settings
+
+For classification and regression, the **Cross-validation** card sets how models are scored:
+
+- **CV folds**: how many parts the training data is split into. The range is 2 to 20 and the default is 10. More folds give a steadier score and take longer.
+- **Fold strategy**: **Stratified k-fold** (keeps each class's share the same in every fold, classification only), **K-fold**, **Group k-fold** or **Stratified group k-fold**.
+- **Group column**: pick one when several rows belong to the same patient, store or customer, so that all the rows of a group stay together. The group strategies need it. The group column is not used as a feature.
+
+Time series pipelines have forecast settings instead, because their folds follow time order. For the theory, read [cross-validation](https://learning.mlflow.es/evaluation/cross-validation/).
 
 ## Train
 
-{/* TODO */}
+Select **Train N algorithms** at the bottom of the Algorithms page. A **Training** screen shows **Algorithm i of N** and an estimate of the time left. You can wait, or select **Run in background** and keep working. When training ends, the run opens with its leaderboard. See [Read a run](/docs/guides/runs/read-a-run/).
+
+If training fails, the screen says **Training failed** with two actions: **View run log** and **Back to algorithms**.
+
+<Note title="Execute and Train">
+The **Execute** button in the editor header runs the saved selection and keeps you on the canvas; the run appears at the bottom, under **Runs**. **Train** opens the training screen and then the run. It is disabled until you pick at least one algorithm (**Pick at least one algorithm first**).
+</Note>
 
 ## Versions
 
-{/* TODO */}
+- **Save** creates the next version. The new version opens right away.
+- The version selector in the header lists all the versions of the pipeline. A run always keeps the version it used, so editing later never changes a past run.
+- In the pipeline list you can **Duplicate** a pipeline (an independent copy with its own history, optionally on another dataset), **Save as template** (steps and algorithms without a dataset) and delete it. Deleting a pipeline does not delete its runs.
+- **Comments** opens one discussion thread per pipeline, shared by all versions.
+
+## Next steps
+
+<CardGrid>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Follow training and compare the candidates.</Card>
+<Card title="Templates and the quick wizard" href="/docs/guides/pipelines/templates-and-wizard/">Start from a template instead of an empty canvas.</Card>
+<Card title="Improve a model" href="/docs/guides/runs/improve-a-model/">Tune, blend and stack the best candidates.</Card>
+</CardGrid>
