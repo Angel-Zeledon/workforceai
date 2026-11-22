@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import threading
 from datetime import UTC, datetime
 from typing import Any
@@ -127,6 +128,38 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
     )
 
 
+#: ``last_error`` text written when a retrain tick cannot find its experiment.
+_EXPERIMENT_MISSING = "experiment not found"
+_EXC_PREFIX = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Exit|Warning)): ")
+
+
+def classify_last_error(
+    last_status: str | None, last_error: str | None
+) -> tuple[str | None, dict[str, Any]]:
+    """Stable ``(code, params)`` for a job's last outcome, or ``(None, {})``.
+
+    ``last_error`` is English prose written by the handlers (and by the
+    drift/retrain services); the web app shows a translated sentence for the
+    code and keeps the raw text as the technical detail. Codes (snake_case):
+
+    ``schedule_experiment_missing``
+        a retrain tick found its experiment deleted.
+    ``schedule_run_failed``
+        the tick raised; ``error_type`` is the exception class when known.
+    ``schedule_skipped``
+        the tick ran but had nothing to do (``last_error`` says why).
+    """
+    if last_status == "skipped":
+        return "schedule_skipped", {}
+    if last_status != "error":
+        return None, {}
+    text = (last_error or "").strip()
+    if text == _EXPERIMENT_MISSING:
+        return "schedule_experiment_missing", {}
+    m = _EXC_PREFIX.match(text)
+    return "schedule_run_failed", ({"error_type": m.group(1)} if m else {})
+
+
 def _last_run_marker(job_id: str) -> tuple[datetime | None, str | None]:
     with get_session() as s:
         row = s.get(ScheduledJob, job_id)
@@ -223,7 +256,7 @@ def run_retrain(job_id: str) -> None:
         if exp is None:
             _log.warning("retrain job %s: experiment %s missing", job_id, experiment_id)
             job.last_status = "error"
-            job.last_error = "experiment not found"
+            job.last_error = _EXPERIMENT_MISSING
             job.last_run_at = datetime.now(UTC)
             s.commit()
             return
