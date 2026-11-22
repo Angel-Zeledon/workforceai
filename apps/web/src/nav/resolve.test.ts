@@ -186,6 +186,15 @@ describe('buildBreadcrumbs', () => {
     ]);
   });
 
+  it('settings hub sections', () => {
+    expect(crumbsFor('/workspaces/w1/settings', { workspace: ws }).map((c) => c.label)).toEqual(['Studio demo', 'Settings']);
+    expect(crumbsFor('/workspaces/w1/settings/usage', { workspace: ws }).map((c) => c.label)).toEqual([
+      'Studio demo',
+      'Settings',
+      'Usage & plan',
+    ]);
+  });
+
   it('project-level deployment list links carry ?project=', () => {
     const deployment = { id: 'd1', workspace_id: 'w1', run_id: 'a1b2c3d4', endpoint_slug: 'juice-api' } as Deployment;
     const crumbs = crumbsFor('/deployments/d1', { workspace: ws, project, run, deployment });

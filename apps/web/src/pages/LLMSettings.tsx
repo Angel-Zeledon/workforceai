@@ -20,12 +20,12 @@
 import { Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { llmApi, workspacesApi } from '@/api/endpoints';
+import { llmApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { LLMProviderName } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
 
 type ProviderChoice = {
@@ -56,11 +56,6 @@ export function LLMSettings() {
   const { wsId = '' } = useParams<{ wsId: string }>();
   const qc = useQueryClient();
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
   const settings = useQuery({
     queryKey: ['llm', 'settings', wsId],
     queryFn: () => llmApi.getSettings(wsId),
@@ -126,23 +121,7 @@ export function LLMSettings() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={t('llmSettings.title')}
-        subtitle={t('llmSettings.subtitle')}
-        breadcrumb={
-          <nav className="text-xs text-ink-500 mb-2">
-            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-              {t('items.workspaces', { ns: 'nav' })}
-            </Link>
-            <span className="mx-1">/</span>
-            <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-              {ws.data?.name ?? '…'}
-            </Link>
-            <span className="mx-1">/</span>
-            <span>{t('llmSettings.breadcrumb')}</span>
-          </nav>
-        }
-      />
+      <SectionHeader title={t('llmSettings.title')} description={t('llmSettings.subtitle')} />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <div className="space-y-4">

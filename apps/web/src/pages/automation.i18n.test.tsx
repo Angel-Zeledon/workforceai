@@ -247,7 +247,7 @@ describe('Spanish', () => {
   it('schedules render in Spanish', async () => {
     await act(() => setLanguage('es'));
     renderAt(<Schedules />, 'schedules', false);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Programaciones' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Programaciones' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Crear programación' })).toBeInTheDocument();
   });
 });

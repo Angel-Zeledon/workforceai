@@ -21,10 +21,6 @@ vi.mock('@/api/client', () => {
   };
 });
 
-import { Schedules } from './Schedules';
-import { Webhooks } from './Webhooks';
-import { ExperimentTemplates } from './ExperimentTemplates';
-import { Secrets } from './Secrets';
 import { Approvals } from './Approvals';
 import { QueueAdmin } from './QueueAdmin';
 import { Workspaces } from './Workspaces';
@@ -43,16 +39,6 @@ function renderAt(el: ReactElement, path: string, route: string) {
 }
 
 const CASES: [string, ReactElement, string, string, RegExp][] = [
-  ['Schedules', <Schedules />, '/workspaces/ws-1/schedules', '/workspaces/:workspaceId/schedules', /^Schedules$/],
-  ['Webhooks', <Webhooks />, '/workspaces/ws-1/webhooks', '/workspaces/:workspaceId/webhooks', /^Webhooks$/],
-  [
-    'ExperimentTemplates',
-    <ExperimentTemplates />,
-    '/workspaces/ws-1/templates',
-    '/workspaces/:workspaceId/templates',
-    /^Experiment templates$/,
-  ],
-  ['Secrets', <Secrets />, '/workspaces/ws-1/secrets', '/workspaces/:wsId/secrets', /^Secrets$/],
   ['Approvals', <Approvals />, '/workspaces/ws-1/approvals', '/workspaces/:wsId/approvals', /^Approvals$/],
   ['QueueAdmin', <QueueAdmin />, '/admin/queues', '/admin/queues', /^Queues & workers$/],
   ['Workspaces', <Workspaces />, '/', '/', /^Workspaces$/],

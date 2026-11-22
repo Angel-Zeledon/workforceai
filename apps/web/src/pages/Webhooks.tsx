@@ -14,7 +14,7 @@ import { webhooksApi, type Webhook } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
 
 const EVENT_TYPES = [
@@ -64,10 +64,7 @@ export function Webhooks() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('webhooks.title')}
-        subtitle={t('webhooks.subtitle')}
-      />
+      <SectionHeader title={t('webhooks.title')} description={t('webhooks.subtitle')} />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <NewWebhookForm workspaceId={workspaceId} />

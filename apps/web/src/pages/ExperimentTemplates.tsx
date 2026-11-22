@@ -15,7 +15,7 @@ import { templatesApi, type ExperimentTemplate } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 
 const TASKS = ['classification', 'regression', 'clustering', 'anomaly', 'time_series'];
 
@@ -55,10 +55,7 @@ export function ExperimentTemplates() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('experimentTemplates.title')}
-        subtitle={t('experimentTemplates.subtitle')}
-      />
+      <SectionHeader title={t('experimentTemplates.title')} description={t('experimentTemplates.subtitle')} />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <NewTemplateForm workspaceId={workspaceId} />

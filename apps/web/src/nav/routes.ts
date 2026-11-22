@@ -26,6 +26,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { en } from '@/i18n/resources';
+import { SETTINGS_SECTION_LABELS, isSettingsSection } from '@/nav/settingsSections';
 import type {
   DataSource,
   Deployment,
@@ -188,7 +189,16 @@ export const ROUTES: readonly RouteDef[] = [
 
   // Settings hub: /settings/:settingsTab = general, members, usage, connections, integrations, automation, templates.
   { id: 'workspace.settings', path: `${W}/settings`, level: 'workspace', section: 'settings', title: 'app.pageTitles.settings', crumb: 'settings' },
-  { id: 'workspace.settingsSection', path: `${W}/settings/:settingsTab`, level: 'workspace', section: 'settings', title: 'app.pageTitles.settings', crumb: 'settings' },
+  {
+    id: 'workspace.settingsSection',
+    path: `${W}/settings/:settingsTab`,
+    level: 'workspace',
+    section: 'settings',
+    title: 'app.pageTitles.settings',
+    crumb: ({ params, t }) =>
+      isSettingsSection(params.settingsTab) ? t(SETTINGS_SECTION_LABELS[params.settingsTab] as CrumbKey) : t('settings'),
+    parent: 'workspace.settings',
+  },
   { id: 'workspace.admin', path: `${W}/admin`, level: 'workspace', section: 'settings', title: 'app.pageTitles.workspaceSettings', crumb: 'general', parent: 'workspace.settings' },
   { id: 'workspace.integrations', path: `${W}/admin/integrations`, level: 'workspace', section: 'settings', title: 'app.pageTitles.integrations', crumb: 'integrations', parent: 'workspace.settings' },
   { id: 'workspace.members', path: `${W}/members`, level: 'workspace', section: 'settings', title: 'app.pageTitles.members', crumb: 'members', parent: 'workspace.settings' },

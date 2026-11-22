@@ -15,7 +15,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
 import { connectionsApi, secretsApi } from '@/api/endpoints';
@@ -27,7 +26,7 @@ import {
   useMaturity,
 } from '@/components/connectionForm.helpers';
 import type { Connection } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
@@ -63,18 +62,13 @@ export function Connections() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('connections.title')}
-        subtitle={t('connections.subtitle')}
-        actions={
+      <SectionHeader title={t('connections.title')} description={t('connections.subtitle')} action={
           canWrite ? (
             <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
               {t('connections.newButton')}
             </button>
           ) : undefined
-        }
-        breadcrumb={<BackButton />}
-      />
+        } />
 
       {list.isLoading && (
         <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>

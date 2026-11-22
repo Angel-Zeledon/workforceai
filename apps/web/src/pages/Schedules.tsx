@@ -24,7 +24,7 @@ import {
 import { errorMessage } from '@/api/client';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateTime } from '@/i18n/format';
 
 export function Schedules() {
@@ -62,10 +62,7 @@ export function Schedules() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('schedules.title')}
-        subtitle={t('schedules.subtitle')}
-      />
+      <SectionHeader title={t('schedules.title')} description={t('schedules.subtitle')} />
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <NewScheduleForm workspaceId={workspaceId} />

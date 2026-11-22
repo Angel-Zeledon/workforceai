@@ -10,11 +10,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { BackButton } from '@/components/BackButton';
 import { Dialog } from '@/components/Dialog';
 import { gitApi, projectsApi, secretsApi } from '@/api/endpoints';
 import type { GitProvider, GitRepository, PublishResult } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime } from '@/i18n/format';
@@ -66,18 +65,13 @@ export function GitRepositories() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('gitRepositories.title')}
-        subtitle={t('gitRepositories.subtitle')}
-        actions={
+      <SectionHeader title={t('gitRepositories.title')} description={t('gitRepositories.subtitle')} action={
           canWrite ? (
             <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
               {t('gitRepositories.linkButton')}
             </button>
           ) : undefined
-        }
-        breadcrumb={<BackButton />}
-      />
+        } />
 
       {lastPublish && (
         <div

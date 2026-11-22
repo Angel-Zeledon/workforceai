@@ -9,13 +9,13 @@
 
 import { useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { membersApi, workspacesApi } from '@/api/endpoints';
+import { membersApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { ADMIN_WORKSPACE_ROLES, type MemberRead, type WorkspaceRole } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
@@ -50,11 +50,6 @@ export function WorkspaceMembers() {
   const me = useAuthStore((s) => s.user);
   const { t } = useTranslation('admin');
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
   const members = useQuery({
     queryKey: ['members', wsId],
     queryFn: () => membersApi.list(wsId),
@@ -115,22 +110,9 @@ export function WorkspaceMembers() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
+      <SectionHeader
         title={t('workspaceMembers.title')}
-        subtitle={isAdmin ? t('workspaceMembers.subtitleAdmin') : t('workspaceMembers.subtitleReadOnly')}
-        breadcrumb={
-          <nav className="text-xs text-ink-500 mb-2">
-              <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-50">
-                {t('workspaceMembers.breadcrumbWorkspaces')}
-              </Link>
-              <span className="mx-1">/</span>
-              <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-50">
-                {ws.data?.name ?? '…'}
-              </Link>
-              <span className="mx-1">/</span>
-              <span>{t('workspaceMembers.title')}</span>
-            </nav>
-        }
+        description={isAdmin ? t('workspaceMembers.subtitleAdmin') : t('workspaceMembers.subtitleReadOnly')}
       />
 
       {/* ────────── invite form (admins only) */}
