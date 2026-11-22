@@ -461,6 +461,32 @@ class RunResponse(BaseModel):
     pipeline_spec_version: int | None = None
 
 
+class ProjectRunItem(BaseModel):
+    """One row of the project-wide runs list (``GET /projects/{id}/runs``)."""
+
+    id: str
+    experiment_id: str
+    experiment_name: str | None = None
+    status: str
+    pipeline_spec_id: str | None = None
+    pipeline_name: str | None = None
+    best_model_id: str | None = None
+    best_model_name: str | None = None
+    primary_metric: str | None = None
+    primary_metric_value: float | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    duration_ms: float | None = None
+    created_at: datetime
+
+
+class ProjectRunListResponse(BaseModel):
+    items: list[ProjectRunItem]
+    total: int
+    limit: int
+    offset: int
+
+
 class EventResponse(BaseModel):
     id: str
     run_id: str

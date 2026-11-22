@@ -292,3 +292,47 @@ def test_ws_rejects_unauth(client: TestClient) -> None:
         with client.websocket_connect(f"/api/v1/runs/{run_id}/events/ws"):
             pass
     assert excinfo.value.code == 4401
+
+
+def test_list_project_runs(client: TestClient) -> None:
+    from pycaret_server.db import Experiment, Run, Trial
+    from pycaret_server.db import session as sess_mod
+
+    tokens = _bootstrap(client)
+    headers = _headers(tokens)
+    exp_id = _make_classification_experiment(client, headers)
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    with sess_mod.session_factory() as db:
+        exp = db.get(Experiment, exp_id)
+        project_id = exp.project_id
+        ws_id = exp.project.workspace_id
+        for i, st in enumerate(["succeeded", "failed", "queued"]):
+            run = Run(experiment_id=exp_id, status=st, created_by=me["id"])
+            db.add(run)
+            db.flush()
+            if i == 0:
+                db.add(
+                    Trial(
+                        run_id=run.id,
+                        experiment_id=exp_id,
+                        workspace_id=ws_id,
+                        model_id="lr",
+                        name="Logistic Regression",
+                        status="succeeded",
+                        is_best=True,
+                        rank=1,
+                        metrics={"Accuracy": 0.93, "AUC": 0.9},
+                    )
+                )
+        db.commit()
+    r = client.get(f"/api/v1/projects/{project_id}/runs?limit=2", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["total"] == 3 and len(body["items"]) == 2
+    r = client.get(f"/api/v1/projects/{project_id}/runs?status=succeeded", headers=headers)
+    item = r.json()["items"][0]
+    assert item["best_model_name"] == "Logistic Regression"
+    assert item["primary_metric"] and item["primary_metric_value"] is not None
+    assert item["experiment_name"] == "baseline"
+    assert client.get("/api/v1/projects/nope/runs", headers=headers).status_code == 404
+    assert client.get(f"/api/v1/projects/{project_id}/runs").status_code in (401, 403)
