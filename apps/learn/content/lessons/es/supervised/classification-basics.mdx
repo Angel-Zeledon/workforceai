@@ -1,0 +1,118 @@
+---
+sourceHash: "a9b8c9d61d77"
+title: "Clasificación"
+description: "Predecir una categoría: fronteras de decisión, probabilidades y umbrales."
+status: complete
+updated: "2026-11-22"
+level: beginner
+minutes: 10
+objectives:
+  - "Definir la clasificación binaria y la multiclase"
+  - "Explicar puntajes, probabilidades y umbrales"
+  - "Leer una frontera de decisión"
+prerequisites:
+  - "craft/problem-framing"
+docs:
+  - "tasks/classification"
+tryIt:
+  section: pipelines
+  label: "Entrena un pipeline de clasificación"
+  steps:
+    - "Abre Pipelines y elige Nuevo pipeline."
+    - "Pon Task en Classification, elige un conjunto de datos (por ejemplo, la muestra de jugo, donde el objetivo Purchase indica cuál de dos marcas compró un cliente) y elige la columna objetivo (Target column)."
+    - "Abre el pipeline, agrega el bloque Selección de modelos con algunos algoritmos y entrena."
+    - "Abre la ejecución y compara los algoritmos en la tabla de posiciones."
+quiz:
+  - q: "¿Cuál es la diferencia entre la clasificación binaria y la multiclase?"
+    options:
+      - "La binaria usa números y la multiclase usa texto"
+      - "La binaria tiene dos clases posibles, la multiclase tiene tres o más"
+      - "Los modelos binarios siempre son más exactos"
+      - "No hay ninguna diferencia"
+    answer: 1
+    explain: "Un objetivo binario tiene dos valores (por ejemplo, compra / no compra). Un objetivo multiclase tiene tres o más (por ejemplo, un plan: básico, plus, pro)."
+  - q: "Un modelo le da a un cliente una probabilidad de 0.62 de comprar. Con el umbral por defecto de 0.5, y luego con un umbral de 0.7, ¿qué clase predice?"
+    options:
+      - "Compra con ambos umbrales"
+      - "Compra con 0.5 y no compra con 0.7"
+      - "No compra con 0.5 y compra con 0.7"
+      - "No compra con ninguno de los dos"
+    answer: 1
+    explain: "El modelo predice la clase positiva cuando la probabilidad es igual o mayor que el umbral. 0.62 está por encima de 0.5 pero por debajo de 0.7."
+  - q: "Subes el umbral de 0.5 a 0.8. ¿Qué suele pasar?"
+    options:
+      - "Hay más predicciones positivas, con mayor exhaustividad (recall)"
+      - "Hay menos predicciones positivas, con mayor precisión y menor exhaustividad (recall)"
+      - "El modelo se vuelve a entrenar"
+      - "Las probabilidades cambian"
+    answer: 1
+    explain: "Un umbral más alto hace al modelo más exigente antes de decir positivo. Hace menos predicciones positivas, y esas aciertan más seguido, pero se pierden más positivos reales."
+---
+
+## Intuición
+
+La **clasificación** es la tarea de predecir una categoría: spam o no spam, cuál de dos marcas comprará un cliente, a cuál de cinco especies pertenece una flor. El objetivo toma valores de una lista corta de **clases**.
+
+- **La clasificación binaria** tiene dos clases, normalmente llamadas positiva y negativa. La clase positiva es la que te interesa encontrar, como "el cliente se irá".
+- **La clasificación multiclase** tiene tres o más clases, y cada fila pertenece a exactamente una.
+
+La mayoría de los modelos no producen una clase directamente. Producen un **puntaje** para cada clase, que a menudo se convierte en una **probabilidad** entre 0 y 1. Una probabilidad de 0.8 para "compra" significa que el modelo está bastante seguro. Para obtener una clase necesitas una regla, y la regla más simple es un **umbral**: predecir la clase positiva cuando su probabilidad es al menos el umbral (0.5 por defecto).
+
+El umbral es una decisión de negocio, no un detalle técnico. Si perder a un cliente que se va es costoso, baja el umbral para atrapar más de ellos, aceptando más falsas alarmas. Si cada alarma dispara una acción costosa, súbelo.
+
+## Visualízalo
+
+<Figure caption="Dos clases en un espacio de dos variables. La línea es la frontera de decisión, donde la probabilidad es un medio. La franja sombreada es donde el modelo tiene incertidumbre.">
+<DecisionBoundary classA="Clase A" classB="Clase B" boundaryLabel="frontera de decisión" uncertainLabel="franja de incertidumbre" xLabel="variable 1" yLabel="variable 2" title="Una frontera de decisión entre dos clases" />
+</Figure>
+
+Un modelo con dos entradas divide el plano en regiones. Los puntos de un lado de la frontera se predicen como clase A y los del otro lado como clase B. Mientras más lejos está un punto de la frontera, más seguro está el modelo. Una frontera recta es propia de modelos simples como la regresión logística. Los modelos flexibles, como los árboles y los vecinos, dibujan fronteras curvas y fragmentadas, que pueden seguir los datos de cerca y también sobreajustarse (ve [sobreajuste y el compromiso sesgo-varianza](/supervised/overfitting-bias-variance/)).
+
+## La matemática
+
+Una forma común de obtener probabilidades es calcular un puntaje <M tex="z" /> como suma ponderada de las entradas y comprimirlo con la función **sigmoide**:
+
+<MathBlock tex="p = \sigma(z) = \frac{1}{1 + e^{-z}}" />
+
+La sigmoide convierte cualquier número en el rango de 0 a 1. Un puntaje de 0 da 0.5, los puntajes positivos grandes dan valores cercanos a 1, y los puntajes negativos grandes dan valores cercanos a 0. La frontera de decisión está donde <M tex="z = 0" />, que para una suma ponderada es una línea recta (o una superficie plana con más entradas).
+
+Para problemas multiclase la misma idea se extiende con la función **softmax**, que convierte un puntaje por clase en probabilidades que suman 1.
+
+La clase predicha para un umbral <M tex="t" /> es
+
+<MathBlock tex="\hat{y} = \begin{cases} 1 & \text{si } p \ge t \\ 0 & \text{en otro caso} \end{cases}" />
+
+Cambiar <M tex="t" /> mueve la decisión, no el modelo. Las probabilidades siguen igual.
+
+## Ejemplo resuelto
+
+Un modelo asigna a seis clientes una puntuación de probabilidad de compra (1 = compra). Los números son ilustrativos.
+
+| Cliente | Probabilidad | Compró realmente |
+|---|---|---|
+| A | 0.90 | sí |
+| B | 0.80 | sí |
+| C | 0.65 | no |
+| D | 0.40 | sí |
+| E | 0.30 | no |
+| F | 0.10 | no |
+
+Tres umbrales dan tres conjuntos distintos de predicciones. VP es un comprador predicho que sí compró, FP un comprador predicho que no compró, FN un comprador que se nos escapó y VN un "no" correcto.
+
+| Umbral | Compradores predichos | VP | FP | FN | VN | Exactitud | Precisión | Exhaustividad (recall) |
+|---|---|---|---|---|---|---|---|---|
+| 0.35 | A, B, C, D | 3 | 1 | 0 | 2 | 5/6 = 0.83 | 3/4 = 0.75 | 3/3 = 1.00 |
+| 0.50 | A, B, C | 2 | 1 | 1 | 2 | 4/6 = 0.67 | 2/3 = 0.67 | 2/3 = 0.67 |
+| 0.70 | A, B | 2 | 0 | 1 | 3 | 5/6 = 0.83 | 2/2 = 1.00 | 2/3 = 0.67 |
+
+La precisión es VP / (VP + FP): de los clientes que marcamos, cuántos compraron. La exhaustividad (recall) es VP / (VP + FN): de los clientes que compraron, cuántos encontramos. Bajar el umbral a 0.35 encuentra a todos los compradores (recall 1.00) a costa de una falsa alarma. Subirlo a 0.70 no da falsas alarmas (precisión 1.00) pero pierde al cliente D. El valor por defecto de 0.5 no es el mejor para ninguna de las medidas aquí. Esta compensación es el tema de las [curvas de precisión-exhaustividad](/evaluation/precision-recall-curves/).
+
+La exactitud por sí sola no habría contado la historia: 0.83 aparece dos veces con comportamientos muy distintos.
+
+## Errores comunes
+
+- **Tratar 0.5 como una ley.** Es un valor por defecto. Elige el umbral a partir del costo de cada tipo de error, usando datos de validación.
+- **Leer un puntaje como si fuera una probabilidad.** Algunos modelos dan puntajes sin calibrar: "0.9" no significa que el 90% de esos casos sean positivos. Ve [calibración](/evaluation/calibration/).
+- **Juzgar por la exactitud con datos desbalanceados.** Si el 95% de las filas son negativas, predecir siempre "negativo" tiene 95% de exactitud y no sirve de nada. Mira la precisión y la exhaustividad, y ve [datos desbalanceados](/data/imbalanced-data/).
+- **Codificar clases sin orden como los números 1, 2, 3.** Un modelo puede leer un orden en ellos. Pásalas como categorías y usa un método multiclase.
+- **Elegir el umbral con el conjunto de prueba.** Eso hace optimista el puntaje de prueba. Elígelo con datos de validación y guarda las filas de prueba para la verificación final.
