@@ -1,47 +1,132 @@
 ---
 title: "Register and manage models"
 description: "Register a candidate, manage versions, request approvals, follow lineage and roll back."
-status: stub
-updated: "2026-11-21"
+status: complete
+updated: "2026-11-22"
 lessons:
   - "mlops/reproducibility"
   - "responsible-ml/model-documentation"
 ---
 
-{/*
-WRITER BRIEF (batch D2). Delete this comment when the page is done and set status: complete.
-Purpose: Register a candidate, manage versions, request approvals, follow lineage and roll back.
-Read before writing (be accurate against the code; quote UI labels from apps/web/src/i18n/locales/en):
-- apps/web/src/pages/RegisteredModels.tsx
-- apps/web/src/pages/RegisteredModelDetail.tsx
-- apps/web/src/pages/Approvals.tsx
-- apps/web/src/pages/Lineage.tsx
-- services/api/pycaret_server/api/registry.py
-- services/api/pycaret_server/api/governance.py
-- apps/web/src/i18n/locales/en/models.json
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 7. Exemplars: getting-started/quickstart.mdx, api/api-keys.mdx.
-*/}
+The **model registry** is the list of models your team has decided to keep. A run holds many candidates, most of which you will never use again. When you pick one, you register it. A registered model has a name, numbered versions that never change, and a status for each version, so everyone knows which version is in use.
+
+Select **Models** in the sidebar to open the registry. The page has three tabs: **Registry**, **Approvals** and **Lineage**.
+
+<Note>
+Registering and deploying need a workspace role that can write. Approving a promotion to production needs a workspace admin. See [Roles and permissions](/docs/concepts/roles-and-permissions/).
+</Note>
 
 ## Register a model
 
-{/* TODO */}
+You register a model from a run.
+
+<Steps>
+
+### Choose the candidate
+
+Open a finished run. To register the winner, open the **...** menu of the run and select **Register best model**. To register another candidate, open its page and select **Promote**.
+
+### Name it
+
+Enter a name, for example `churn-classifier`, and an optional description. Select **Register** (or **Promote**).
+
+### Check the registry
+
+The model appears under **Models**, with its first version. If you use a name that already exists, mlflow adds a new version to that model instead of creating a second model.
+
+</Steps>
+
+<Screenshot src="/docs/img/registry-model-detail.png" alt="A registered model with three versions and their statuses" />
+
+Registering saves the fitted pipeline together with its metrics, parameters and a checksum, and records which run and candidate it came from. This copy never changes.
+
+You can also select **New model** on the **Registry** tab to create an empty model with a name and a description, and add versions to it later.
 
 ## Versions and statuses
 
-{/* TODO */}
+Open a model to see its **Versions**. Each version shows its number (`v1`, `v2`), its status, who registered it and when, its main metric and the first characters of its id. The **current** version is the one marked as the model's active version.
+
+A version has one of three statuses:
+
+| Status | Meaning |
+|---|---|
+| **staging** | Registered, being checked. This is the status of every new version |
+| **production** | The approved version for real use. A model has at most one |
+| **archived** | Retired. It is kept for the record and can be restored |
+
+When one version moves to **production**, the previous production version moves to **archived** automatically.
+
+A version that is live shows a green link for each deployment that serves it, with the endpoint name.
+
+You can **Deploy** a version from its row. The dialog asks for an **Endpoint slug** (3 to 64 characters: lowercase letters, digits and dashes, unique across the platform) and an **Auth mode**. See [Deploy and test a model](/docs/guides/deployments/deploy-and-test/).
+
+<Note title="Auth modes">
+The deploy dialog lists **workspace** (a signed-in workspace member), and marks **api-key** and **public** with "(V2)". The API accepts all three modes today. Use the API if you need an api-key or a public endpoint.
+</Note>
 
 ## Promote to production
 
-{/* TODO */}
+Moving a version to production is a decision, so mlflow asks for a second pair of eyes.
+
+<Steps>
+
+### Request the promotion
+
+On a version that is not in production, open its row menu and select **Request promote**. (On the page of the model, **Request promote** is also in the header.) This opens an approval request. The page shows **Promotion pending approval** with the number of signatures it needs.
+
+### A workspace admin approves
+
+A workspace admin other than you must approve the request in the **Approvals** inbox. In a workspace that has only one admin, that admin may approve their own request. The workspace sets the minimum number of approvals, and a request can ask for more but never fewer.
+
+### Execute the promotion
+
+When the signatures are complete, the page shows **Promotion approved** and **Execute promotion**. Select it. The version becomes **production** and the model's current version, and the previous production version is archived.
+
+</Steps>
+
+<Warning title="Admins can skip the approval">
+A workspace admin can move a version to production directly through the API, which does not use the approval flow. Everyone else must use a request. Archiving a production version does not change deployments that already serve it.
+</Warning>
 
 ## Approvals
 
-{/* TODO */}
+The **Approvals** tab is the inbox of requests. Filter by **pending**, **approved**, **executed**, **rejected**, **cancelled** or **all**. Select a request to see its target, its **Signatures** and the **request payload**.
+
+- **Approve** adds your signature, with an optional comment. You cannot sign twice, and for a promotion only workspace admins can sign.
+- **Reject** closes the request.
+- **Execute action** runs the approved action. Only an approved request can be executed.
+
+A request opened under older rules, or one whose signer has since lost the admin role, is refused at execution with a message that it needs an approval from an admin other than the requester.
 
 ## Lineage
 
-{/* TODO */}
+The **Lineage** tab shows how things in your workspace are connected as a graph. Each node is a data source, dataset, experiment, run, trial, registered model, model version, deployment or analysis. Each edge says one produced or used the other. Select a node to **focus** on it: the graph shows its neighbours up to two steps away. Select **clear focus** to see everything. Under the graph, a table lists every edge with its **Source**, **Relation**, **Target** and **When**.
+
+Use lineage to answer questions like: which data was this production model trained on? Which deployments use this version? Edges are recorded automatically when runs finish, models are promoted and deployments are created. A new workspace shows **No edges yet**.
+
+In a model's page, **View lineage** in the **...** menu opens this tab.
+
+<Tip>
+Lineage and the immutable versions together make a model reproducible: you can find the exact data, pipeline version and run behind any deployment. For more, read the lessons on [reproducibility](https://learning.mlflow.es/mlops/reproducibility/) and [model documentation](https://learning.mlflow.es/responsible-ml/model-documentation/).
+</Tip>
 
 ## Roll back
 
-{/* TODO */}
+If a new production version misbehaves, go back to an earlier one without retraining.
+
+1. Open the model and find the older version. It will be **archived**.
+2. Open its row menu and select **Roll back to this**. Only workspace admins see this action.
+
+The older version becomes **production** and the current version again, and the version it replaces is archived. No new file is created: the same stored model is used. Deployments that point at a specific version keep serving that version until you change them, so deploy the restored version if you need the endpoint to follow.
+
+## Delete a model
+
+The API can delete a registered model, but it refuses while one of its versions is in production. Archive the production version first.
+
+## Next steps
+
+<CardGrid>
+<Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">Serve a version behind an endpoint.</Card>
+<Card title="Read a run" href="/docs/guides/runs/read-a-run/">Find the candidate worth registering.</Card>
+<Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">Who can register, approve and deploy.</Card>
+</CardGrid>
