@@ -578,6 +578,7 @@
     "pipelineHint": "Color-coded by step category. Click any leaf to inspect its params.",
     "promotion": "Promotion",
     "notes": "Notes",
+    "dataNotes": "Data adjustments",
     "runContext": "Run context",
     "vsBest": "vs Best",
     "vsBestHint": "(this trial − rank #1)",

@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pycaret.core.tasks import TaskType
 from pycaret.steps.compiler import StepValidationError, simulate_schema
 from pycaret.steps.time_series import split_time_series_steps
+from pycaret.steps.validation import check_step_specs
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -47,6 +48,7 @@ from pycaret_server.api.schemas import (
     RunCreate,
     RunResponse,
 )
+from pycaret_server.api.step_errors import step_api_error
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
 from pycaret_server.errors import ApiError
@@ -118,13 +120,15 @@ def _dtype_kind(dtype: str) -> str | None:
 
 
 def _step_error(e: StepValidationError) -> HTTPException:
-    return ApiError(
-        status.HTTP_422_UNPROCESSABLE_ENTITY,
-        "step_step_id_message",
-        f"step {e.step_id}: {e.message}",
-        step_id=e.step_id,
-        message_=e.message,
-    )
+    return step_api_error(e)
+
+
+def check_spec_steps(steps: list[dict[str, Any]]) -> None:
+    """422 (coded, per step) when the step list is malformed or a parameter is invalid."""
+    try:
+        check_step_specs(steps)
+    except StepValidationError as e:
+        raise step_api_error(e) from e
 
 
 def check_time_series_steps(
@@ -427,6 +431,7 @@ def create_pipeline_spec(
             task=payload.task,
             value=[t.value for t in TaskType],
         ) from e
+    check_spec_steps(list(payload.steps))
     validate_model_selection(payload.task, payload.model_selection)
     check_validation_columns(
         payload.task,
@@ -586,6 +591,8 @@ def update_pipeline_spec(
     """Editing never mutates — it inserts the next version in the family."""
     current, exp, proj = _live_spec(db, spec_id, user, "editor")
 
+    if payload.steps is not None:
+        check_spec_steps(list(payload.steps))
     if payload.model_selection is not None:
         validate_model_selection(exp.task, payload.model_selection)
     check_validation_columns(
@@ -689,9 +696,14 @@ def validate_pipeline_spec(
         else:
             remaining = simulate_schema(steps, columns, column_dtypes=dtypes)
     except StepValidationError as e:
+        err = step_api_error(e)
         return PipelineSpecValidateResponse(
             valid=False,
-            errors=[PipelineSpecValidationError(step_id=e.step_id, message=e.message)],
+            errors=[
+                PipelineSpecValidationError(
+                    step_id=e.step_id, message=e.message, code=err.code, params=err.params
+                )
+            ],
         )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
 

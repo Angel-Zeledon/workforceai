@@ -23,6 +23,7 @@ from sklearn.pipeline import Pipeline as SkPipeline
 
 from pycaret.steps.base import get_step
 from pycaret.steps.compiler import StepValidationError, compile_pipeline_spec, simulate_schema
+from pycaret.steps.validation import check_step_specs
 
 #: Step types that may transform the target series: value-only and invertible.
 TARGET_STEP_TYPES: frozenset[str] = frozenset(
@@ -79,6 +80,7 @@ def split_time_series_steps(
     columns, when its type is not valid for the side it acts on, or when an
     exogenous step references a column that does not exist at that point.
     """
+    check_step_specs(steps)
     exogenous: list[dict[str, Any]] = []
     on_target: list[dict[str, Any]] = []
     for step in steps:

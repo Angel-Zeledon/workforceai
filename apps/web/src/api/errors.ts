@@ -139,3 +139,29 @@ export function errorMessage(err: unknown): string {
   const l = localizeError(err);
   return l.details && l.details !== l.message ? `${l.message} (${l.details})` : l.message;
 }
+
+/** A failed trial's reason in the interface language: the coded `params._error` the worker stores, else its raw text. */
+export function trialErrorText(trial: { error: string | null; params?: Record<string, unknown> | null }): string | null {
+  const coded = trial.params?._error;
+  if (isRecord(coded) && typeof coded.code === 'string' && i18n.exists(`errors:codes.${coded.code}`)) {
+    return i18n.t(
+      `errors:codes.${coded.code}` as 'errors:status.default',
+      interpolable(isRecord(coded.params) ? coded.params : {}),
+    );
+  }
+  return trial.error;
+}
+
+/** The repairs and caveats the worker recorded for a trial (`params._notes`), each as a sentence. */
+export function trialNotes(params: Record<string, unknown> | null | undefined): string[] {
+  const raw = params?._notes;
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const n of raw) {
+    if (!isRecord(n) || typeof n.code !== 'string' || !i18n.exists(`errors:notes.${n.code}`)) continue;
+    out.push(
+      i18n.t(`errors:notes.${n.code}` as 'errors:status.default', interpolable(isRecord(n.params) ? n.params : {})),
+    );
+  }
+  return out;
+}

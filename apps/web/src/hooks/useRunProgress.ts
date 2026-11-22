@@ -10,6 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { runsApi } from '@/api/endpoints';
+import { trialErrorText } from '@/api/errors';
 import type { RunStatus } from '@/api/types';
 
 export interface ProgressTrial {
@@ -78,7 +79,10 @@ export function computeProgress(
     algoIndex: Math.min(user.length, userFinished + 1),
     etaMs,
     status,
-    firstTrialError: trials.find((t) => t.status === 'failed' && t.error)?.error ?? null,
+    firstTrialError: (() => {
+      const bad = trials.find((t) => t.status === 'failed' && t.error);
+      return bad ? trialErrorText(bad) : null;
+    })(),
   };
 }
 

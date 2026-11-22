@@ -578,6 +578,7 @@
     "pipelineHint": "Con colores según la categoría del paso. Haz clic en cualquier hoja para ver sus parámetros.",
     "promotion": "Promoción",
     "notes": "Notas",
+    "dataNotes": "Ajustes a los datos",
     "runContext": "Contexto de la ejecución",
     "vsBest": "vs. la mejor",
     "vsBestHint": "(esta prueba − puesto #1)",

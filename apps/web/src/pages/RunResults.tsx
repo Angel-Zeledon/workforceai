@@ -22,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
+import { trialErrorText } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
@@ -447,7 +448,7 @@ export function RunLeaderboard({
                               {t('runResults.whyFailed')}
                             </p>
                             <pre className="whitespace-pre-wrap break-words font-mono text-[12px] text-ink-800 dark:text-ink-100">
-                              {trial.error ?? t('runResults.noErrorMessage')}
+                              {trialErrorText(trial) ?? t('runResults.noErrorMessage')}
                             </pre>
                           </td>
                         </tr>

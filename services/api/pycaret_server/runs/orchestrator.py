@@ -23,7 +23,7 @@ import math
 import threading
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,7 @@ from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
+from pycaret_server.errors import ApiError
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
@@ -45,6 +46,7 @@ from pycaret_server.runs.plans import (
     load_inline,
     load_sklearn_dataset,
 )
+from pycaret_server.runs.preflight import preflight_supervised, sanitize_metrics
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
@@ -93,6 +95,8 @@ class RunSpec:
     data_source_path: str | None = None  # resolved CSV path from DataSource.config
     # Override target column (e.g. data source didn't embed one).
     target_override: str | None = None
+    # Repairs the data preflight made before training (``{"code", "params"}``).
+    preflight_notes: list[dict[str, Any]] = field(default_factory=list)
     # Cooperative cancellation: submit() stamps this; the worker checks it
     # between stages. The API route's cancel endpoint sets it.
     cancel_event: Any | None = None
@@ -1135,6 +1139,8 @@ def _fit_experiment_from_payload(
         pipeline_spec_steps=payload.get("pipeline_spec_steps"),
     )
     df, target = get_orchestrator()._load_data(spec)  # noqa: SLF001
+    pre = preflight_supervised(df, target or spec.target, spec.task.value, spec.setup_params)
+    df, spec.setup_params, spec.preflight_notes = pre.df, pre.setup_params, pre.notes
     setup_params = dict(spec.setup_params)
     if spec.pipeline_spec_steps is not None:
         setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
@@ -1243,7 +1249,7 @@ def execute_trial_job(job_id: str) -> None:
             ):
                 tune_kwargs: dict[str, Any] = {
                     "search_algorithm": tuning["method"],
-                    "fold": int(tuning.get("folds") or DEFAULT_TUNING_FOLDS),
+                    "fold": _tuning_folds(tuning, spec),
                     "fixed_params": list(payload.get("fixed_params") or []),
                     "max_grid_size": MAX_GRID_COMBINATIONS,
                     "optimize": _configured_metric(
@@ -1293,15 +1299,23 @@ def execute_trial_job(job_id: str) -> None:
                             for k, v in tm.loc["Mean"].to_dict().items()
                         }
 
+            # The trial's leaderboard metrics are the CV mean of its fold table.
+            # An empty or fully undefined table fails the trial (coded) instead
+            # of "succeeding" with nothing to rank; partly undefined ones are
+            # nulled and flagged.
+            metrics_dict, metric_notes = sanitize_metrics(
+                tuned_metrics or _cv_mean_metrics(outcome.leaderboard), spec.task.value
+            )
+
             # The baseline shares model_id "dummy" with a user-selected dummy
             # trial; key its artifact on "baseline" so they never collide.
             artifact = orchestrator._save_trial_artifact(  # noqa: SLF001
                 run_id, "baseline" if trial.is_baseline else trial.model_id, model
             )
 
-            # The trial's leaderboard metrics are the CV mean of its fold table.
-            metrics_dict = tuned_metrics or _cv_mean_metrics(outcome.leaderboard)
             trial_params = dict(artifact["params"] or {})
+            if spec.preflight_notes or metric_notes:
+                trial_params["_notes"] = [*spec.preflight_notes, *metric_notes]
             if tuning_skipped is not None:
                 trial_params["_tuning_skipped"] = tuning_skipped
             if isinstance(tuning.get("fallback"), dict):
@@ -1347,12 +1361,13 @@ def execute_trial_job(job_id: str) -> None:
             _log.exception("trial job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
+            failure = _failure_values(exc, trial)
             if _finish_trial_if_active(
                 session,
                 trial_id,
                 {
                     "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
+                    **failure,
                     "finished_at": finished,
                     "duration_ms": _duration_ms(trial.started_at, finished),
                 },
@@ -1377,6 +1392,35 @@ def execute_trial_job(job_id: str) -> None:
 
 
 TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _tuning_folds(tuning: dict[str, Any], spec: RunSpec) -> int:
+    """Tuning folds, never more than the preflight allowed for this data."""
+    folds = int(tuning.get("folds") or DEFAULT_TUNING_FOLDS)
+    if any(
+        str(n.get("code", "")).startswith("preflight_folds_reduced") for n in spec.preflight_notes
+    ):
+        folds = min(folds, int(spec.setup_params.get("fold") or folds))
+    return folds
+
+
+def _failure_values(exc: Exception, trial: Trial) -> dict[str, Any]:
+    """The ``error`` text (and coded ``_error`` param) of a failed trial.
+
+    An invalid step spec or a data problem arrives as a coded error; the same
+    code and params the HTTP 422 would carry are stored, so the web shows the
+    failure in the user's language. Anything else keeps ``Type: message``.
+    """
+    from pycaret.steps.compiler import StepValidationError
+
+    from pycaret_server.api.step_errors import step_api_error
+
+    coded = step_api_error(exc) if isinstance(exc, StepValidationError) else exc
+    if isinstance(coded, ApiError):
+        params = dict(trial.params or {})
+        params["_error"] = {"code": coded.code, "params": coded.params}
+        return {"error": f"{coded.code}: {coded.detail}", "params": params}
+    return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def _finish_trial_if_active(session, trial_id: str, values: dict[str, Any]) -> bool:
