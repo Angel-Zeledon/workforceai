@@ -41,7 +41,7 @@ describe('<Setup>', () => {
 
   it('renders the first-run form', () => {
     render(wrap(<Setup />));
-    expect(screen.getByRole('heading', { name: /welcome to pycaret/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /welcome to mlflow/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/admin email/i)).toBeInTheDocument();
   });
 

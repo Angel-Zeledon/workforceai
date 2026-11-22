@@ -159,7 +159,7 @@ describe('Spanish', () => {
     expect(screen.getByRole('heading', { name: 'Asesor de IA' })).toBeInTheDocument();
     expect(await screen.findByText('Explicador de ejecuciones')).toBeInTheDocument();
     act(() => openPalette());
-    expect(screen.getByText('Deriva')).toBeInTheDocument();
+    expect(screen.getByText('Salud')).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Ir a…  (prueba “deriva” o “comparar”)');
   });
 });

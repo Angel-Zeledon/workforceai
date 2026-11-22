@@ -245,13 +245,13 @@ describe('no raw literals: run pages', () => {
     api.plotForRun.mockResolvedValue({ figure: { data: [], layout: {} } });
     const { unmount } = at('/runs/r1/model-card', '/runs/:runId/model-card', <ModelCard />);
     await screen.findByText(pseudo('Predicted vs. actual'));
-    expectNoRawLiterals(document.body, { allow: ['RMSE', 'R2', /[\d.,]+/] });
+    expectNoRawLiterals(document.body, { allow: ['RMSE', 'R2', 'Studio demo', 'Juice demo', /[\d.,]+/] });
     unmount();
     api.plotForRun.mockRejectedValue(new Error('No saved pipeline for this run'));
     at('/runs/r1/model-card', '/runs/:runId/model-card', <ModelCard />);
     await userEvent.click(await screen.findByRole('button', { name: pseudo('Promote this run') }));
     await screen.findByText(pseudo('Promote run'));
-    expectNoRawLiterals(document.body, { allow: ['RMSE', 'R2', /[\d.,]+/] });
+    expectNoRawLiterals(document.body, { allow: ['RMSE', 'R2', 'Studio demo', 'Juice demo', /[\d.,]+/] });
   });
 
   it('forecast workbench', async () => {

@@ -149,6 +149,6 @@ describe('buildCommands (from the route registry)', () => {
 
   it('without a workspace only global and account pages remain', () => {
     const cmds = buildCommands({ level: 'global', isSuperuser: false }, t);
-    expect(cmds.map((c) => c.to)).toEqual(['/', '/workspaces', '/account', '/account?tab=api-keys']);
+    expect(cmds.map((c) => c.to)).toEqual(['/', '/account', '/account?tab=api-keys']);
   });
 });

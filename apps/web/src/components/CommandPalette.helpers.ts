@@ -38,7 +38,7 @@ const SETTINGS_KEYWORDS: Record<string, string> = {
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */
-const SKIP = new Set(['workspace.settingsSection']);
+const SKIP = new Set(['workspace.settingsSection', 'global.workspacesList']);
 
 function paramsOf(r: RouteDef): string[] {
   return [...r.path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
