@@ -13,6 +13,7 @@
     "emptyTitle": "Aún no hay espacios de trabajo",
     "emptyBody": "Crea tu primer espacio de trabajo para empezar a organizar proyectos, conjuntos de datos y experimentos de ML.",
     "emptyCta": "Crear tu primer espacio de trabajo",
+    "emptyNextStep": "Luego crea tu primer proyecto",
     "noDescription": "Sin descripción",
     "created": "Creado el {{date}}"
   },
@@ -92,6 +93,7 @@
     "loadingAria": "Cargando plantillas",
     "emptyTitle": "No hay plantillas disponibles",
     "emptyBody": "El servidor no tiene plantillas de casos de uso registradas.",
+    "emptyNextStep": "Crear un proyecto vacío",
     "sampleDataset": "Conjunto de datos de ejemplo:",
     "target": "Variable objetivo:",
     "algorithms": "Algoritmos:",

@@ -10,7 +10,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { CommandPalette } from '@/components/CommandPalette';
 import { AIAdvisorWidget } from '@/components/AIAdvisorWidget';
-import { BackButton } from '@/components/BackButton';
 import { InfoIcon } from '@/components/InfoIcon';
 import { i18n, setLanguage } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
@@ -134,15 +133,13 @@ describe('no raw literals', () => {
     expectNoRawLiterals();
   });
 
-  it('back button and info icon defaults', () => {
+  it('info icon defaults', () => {
     renderPseudo(
       <>
-        <BackButton />
         <InfoIcon>{pseudo('help')}</InfoIcon>
       </>,
       { wrapper: at('/') },
     );
-    expect(screen.getByRole('button', { name: pseudo('Back') })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: pseudo('More info') })).toBeInTheDocument();
     expectNoRawLiterals();
   });
@@ -162,7 +159,7 @@ describe('Spanish', () => {
     expect(screen.getByRole('heading', { name: 'Asesor de IA' })).toBeInTheDocument();
     expect(await screen.findByText('Explicador de ejecuciones')).toBeInTheDocument();
     act(() => openPalette());
-    expect(screen.getByText('Deriva')).toBeInTheDocument();
+    expect(screen.getByText('Salud')).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Ir a…  (prueba “deriva” o “comparar”)');
   });
 });

@@ -5,6 +5,7 @@
 import type { TFunction } from 'i18next';
 import type { Project } from '@/api/types';
 import { hrefFor } from '@/nav/resolve';
+import { SETTINGS_SECTIONS, SETTINGS_SECTION_LABELS, settingsPath } from '@/nav/settingsSections';
 import { navItemsFor, routeById, ROUTES, SETTINGS_NAV, type NavLevel, type RouteDef } from '@/nav/routes';
 
 export interface Command {
@@ -20,28 +21,24 @@ export interface Command {
 const KEYWORDS: Record<string, string> = {
   'workspace.data': 'datasets data sources upload files',
   'workspace.models': 'registry register promote rollback versions',
-  'workspace.approvals': 'gate sign off promote governance',
-  'workspace.lineage': 'provenance graph dag',
   'workspace.deployments': 'endpoints serving',
-  'workspace.monitoring': 'monitoring alerts latency health',
-  'workspace.drift': 'monitoring data quality distribution shift',
-  'workspace.connections': 'postgres s3 database backend credentials',
-  'workspace.secrets': 'password api key credentials',
-  'workspace.git': 'github gitlab yaml repository',
-  'workspace.llm': 'llm ai provider keys assistant',
-  'workspace.schedules': 'schedules cron retrain automation',
-  'workspace.billing': 'billing usage plan limits',
   'workspace.useCases': 'templates gallery examples',
   'project.pipelines': 'pipeline studio train',
   'project.quickTrain': 'wizard experiment new train quick',
   'project.runs': 'runs experiments leaderboard results',
-  'account.apiKeys': 'token credential',
-  'admin.queues': 'worker gpu cpu depth',
-  'admin.audit': 'audit log events',
+};
+
+const SETTINGS_KEYWORDS: Record<string, string> = {
+  connections: 'postgres s3 database backend credentials secrets password',
+  integrations: 'llm ai provider keys assistant webhooks git github gitlab yaml repository',
+  automation: 'schedules cron retrain',
+  usage: 'billing usage plan limits',
+  members: 'people invite roles',
+  templates: 'templates',
 };
 
 /** Pages that only redirect or are a parametrised duplicate: never listed. */
-const SKIP = new Set(['workspace.home', 'workspace.settingsSection']);
+const SKIP = new Set(['workspace.settingsSection', 'global.workspacesList']);
 
 function paramsOf(r: RouteDef): string[] {
   return [...r.path.matchAll(/:(\w+)/g)].map((m) => m[1]!);
@@ -117,6 +114,33 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
       to: hrefFor(r, ids, lvl),
       keywords: KEYWORDS[r.id],
     });
+  }
+
+  // 2b. Tabs of the hubs (real routes, addressed by `?tab=` or the settings slug).
+  const tabbed = (routeId: string, tab: string, label: string, hint: string, kw: string) => {
+    const base = hrefFor(routeById(routeId), ids, ctx.level);
+    if (!base) return;
+    push({ id: `${routeId}#${tab}`, label, hint, to: `${base}${base.includes('?') ? '&' : '?'}tab=${tab}`, keywords: kw });
+  };
+  if (wsId) {
+    tabbed('workspace.models', 'approvals', crumb('approvals'), crumb('models'), 'gate sign off promote governance');
+    tabbed('workspace.models', 'lineage', crumb('lineage'), crumb('models'), 'provenance graph dag');
+    tabbed('workspace.deployments', 'health', crumb('health'), crumb('deployments'), 'monitoring alerts latency drift data quality');
+    for (const section of SETTINGS_SECTIONS) {
+      if (section === 'general') continue;
+      push({
+        id: `settings:${section}`,
+        label: crumb(SETTINGS_SECTION_LABELS[section]!),
+        hint: crumb('settings'),
+        to: settingsPath(wsId, section),
+        keywords: SETTINGS_KEYWORDS[section],
+      });
+    }
+  }
+  push({ id: 'account.apiKeys', label: crumb('apiKeys'), hint: crumb('account'), to: '/account?tab=api-keys', keywords: 'token credential' });
+  if (ctx.isSuperuser) {
+    push({ id: 'admin.audit', label: crumb('auditLog'), hint: crumb('platformAdmin'), to: '/admin/users?tab=audit', keywords: 'audit log events' });
+    push({ id: 'admin.queues', label: crumb('queues'), hint: crumb('platformAdmin'), to: '/admin/users?tab=queues', keywords: 'worker gpu cpu depth' });
   }
 
   // 3. Jump to another project of this workspace.

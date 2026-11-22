@@ -19,7 +19,6 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { lineageApi } from '@/api/endpoints';
 import type { LineageEdge } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatInteger } from '@/i18n/format';
@@ -125,17 +124,6 @@ function layoutGraph(edges: LineageEdge[]): {
     layouted.push({ ...node, level: level.get(k) ?? 0, ...pos });
   }
   return { nodes: layouted, positions };
-}
-
-/** Standalone page (legacy URL). The Models page shows `LineagePanel` as a tab. */
-export function Lineage() {
-  const { t } = useTranslation('automation');
-  return (
-    <div className="space-y-6">
-      <PageHeader title={t('lineage.title')} />
-      <LineagePanel />
-    </div>
-  );
 }
 
 /** Lineage graph body (no page header): the Models > Lineage tab. */

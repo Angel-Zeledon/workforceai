@@ -112,7 +112,7 @@ describe('<Layout> sidebar', () => {
   });
 
   it('settings pages highlight the footer Settings item', () => {
-    setup('/workspaces/w1/members');
+    setup('/workspaces/w1/settings/members');
     const settings = sidebar().getByRole('link', { name: 'Settings' });
     expect(settings).toHaveAttribute('aria-current', 'page');
     expect(settings).toHaveAttribute('href', '/workspaces/w1/settings');
@@ -287,7 +287,7 @@ describe('<Layout> mobile tab bar', () => {
   });
 
   it('workspace level: Projects, Data, Models, Deployments; More holds Settings', () => {
-    setup('/workspaces/w1/members');
+    setup('/workspaces/w1/settings/members');
     expect(tabBar().getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Projects',
       'Data',

@@ -77,8 +77,8 @@ vi.mock('@/components/monitoring/DriftAlertsPanel', () => ({
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => <div>plotly-figure</div> }));
 
 import { Deployments } from './Deployments';
-import { DriftDashboard } from './DriftDashboard';
-import { Monitoring } from './Monitoring';
+import { DriftBody } from '@/components/monitoring/DriftBody';
+import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
 
 function renderAt(el: ReactElement, path: string, route: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -122,9 +122,9 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(screen.queryByRole('link', { name: 'churn-prod' })).toBeNull();
   });
 
-  it('DriftDashboard: counts severities and filters by severity', async () => {
+  it('DriftBody: counts severities and filters by severity', async () => {
     const user = userEvent.setup();
-    renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
+    renderAt(<DriftBody wsId="ws-1" />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
     expect(await screen.findByText('drift-alert-list')).toBeInTheDocument();
     const table = await screen.findByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(3); // header + 2 reports
@@ -150,7 +150,7 @@ describe('production pages (Studio v2 restyle)', () => {
         },
       },
     ]);
-    renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
+    renderAt(<DriftBody wsId="ws-1" />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
     const table = await screen.findByRole('table');
     expect(within(table).getByText('0 / 1')).toBeInTheDocument();
     expect(within(table).getByText('3 not monitored')).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('production pages (Studio v2 restyle)', () => {
         },
       },
     ]);
-    renderAt(<DriftDashboard />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
+    renderAt(<DriftBody wsId="ws-1" />, '/workspaces/ws-1/drift', '/workspaces/:wsId/drift');
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Not monitored')).toBeInTheDocument();
     expect(within(table).queryByText('Low')).not.toBeInTheDocument();
@@ -184,9 +184,9 @@ describe('production pages (Studio v2 restyle)', () => {
     expect(within(screen.getByRole('table')).getByText('Not monitored')).toBeInTheDocument();
   });
 
-  it('Monitoring: readable rule sentence and a switch to disable it', async () => {
+  it('MonitoringBody: readable rule sentence and a switch to disable it', async () => {
     const user = userEvent.setup();
-    renderAt(<Monitoring />, '/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring');
+    renderAt(<MonitoringBody wsId="ws-1" />, '/workspaces/ws-1/monitoring', '/workspaces/:wsId/monitoring');
     expect(await screen.findByText('Slow p95')).toBeInTheDocument();
     expect(screen.getByText('Fired')).toBeInTheDocument();
     expect(screen.getByText(/over 5 min, notify by Slack/)).toBeInTheDocument();

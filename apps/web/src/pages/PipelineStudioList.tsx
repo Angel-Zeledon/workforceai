@@ -28,6 +28,7 @@ import {
 } from '@/components/PipelineManagement';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { Copy, LayoutTemplate, Plus, Trash2, Workflow } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
@@ -107,25 +108,13 @@ export function PipelineStudioList() {
       )}
 
       {specs.data && specs.data.length === 0 && (
-        <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-10 text-center">
-          <div className="mx-auto h-10 w-10 rounded-lg bg-ink-100 dark:bg-ink-800 text-ink-500 dark:text-ink-400 flex items-center justify-center mb-3">
-            <Workflow className="h-4 w-4" />
-          </div>
-          <h2 className="text-base font-semibold text-ink-900 dark:text-ink-50">
-            {t('list.emptyTitle')}
-          </h2>
-          <p className="mt-1.5 text-sm text-ink-500 dark:text-ink-400 max-w-sm mx-auto">
-            {t('list.emptyBody')}
-          </p>
-          <Button
-            variant="primary"
-            icon={Plus}
-            className="mt-5"
-            onClick={() => setCreateOpen(true)}
-          >
-            {t('list.emptyCta')}
-          </Button>
-        </div>
+        <EmptyState
+          icon={Workflow}
+          title={t('list.emptyTitle')}
+          description={t('list.emptyBody')}
+          action={{ label: t('list.emptyCta'), icon: Plus, onClick: () => setCreateOpen(true) }}
+          nextStep={{ label: t('list.emptyNextStep'), to: `/workspaces/${wsId}/projects/${projectId}/runs` }}
+        />
       )}
 
       {specs.data && specs.data.length > 0 && (

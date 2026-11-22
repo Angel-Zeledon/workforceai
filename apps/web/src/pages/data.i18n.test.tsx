@@ -62,8 +62,7 @@ vi.mock('@/api/endpoints', () => ({
   llmApi: { analyzeDataset: m.analyze },
   sampleDatasetsApi: { list: m.samples, register: vi.fn() },
 }));
-// Owned by other groups (BackButton, connection fields) or third-party (Plotly).
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
+// Owned by other groups (connection fields) or third-party (Plotly).
 vi.mock('@/components/ConnectionForm', () => ({
   ConnectionFields: () => null,
   MaturityBadge: () => null,

@@ -105,6 +105,7 @@ export function UseCaseTemplates() {
           icon={Lightbulb}
           title={t('useCases.emptyTitle')}
           description={t('useCases.emptyBody')}
+          nextStep={{ label: t('useCases.emptyNextStep'), to: `/workspaces/${wsId}?new=project` }}
         />
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

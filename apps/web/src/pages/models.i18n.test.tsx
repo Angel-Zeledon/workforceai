@@ -101,7 +101,6 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 // Owned by another page group.
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 
 import { RegisteredModels } from './RegisteredModels';
 import { RegisteredModelDetail } from './RegisteredModelDetail';

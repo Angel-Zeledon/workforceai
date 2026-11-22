@@ -13,6 +13,7 @@
     "emptyTitle": "No workspaces yet",
     "emptyBody": "Create your first workspace to start organizing projects, datasets, and ML experiments.",
     "emptyCta": "Create your first workspace",
+    "emptyNextStep": "Then create your first project",
     "noDescription": "No description",
     "created": "Created {{date}}"
   },
@@ -92,6 +93,7 @@
     "loadingAria": "Loading templates",
     "emptyTitle": "No templates available",
     "emptyBody": "The server has no use-case templates registered.",
+    "emptyNextStep": "Create an empty project instead",
     "sampleDataset": "Sample dataset:",
     "target": "Target:",
     "algorithms": "Algorithms:",

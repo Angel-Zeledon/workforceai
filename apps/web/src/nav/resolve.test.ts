@@ -65,8 +65,8 @@ describe('matchRoute', () => {
     ['/runs/r1/trials/t1', 'project.trial'],
     ['/deployments/d1', 'workspace.deployment'],
     ['/workspaces/w1/datasets/d1/profile', 'workspace.datasetProfile'],
-    ['/workspaces/w1/admin/integrations', 'workspace.integrations'],
-    ['/account/api-keys', 'account.apiKeys'],
+    ['/workspaces/w1/settings/integrations', 'workspace.settingsSection'],
+    ['/account', 'account.profile'],
   ])('%s -> %s', (path, id) => {
     expect(matchRoute(path)?.route.id).toBe(id);
   });
@@ -110,7 +110,7 @@ describe('resolveNav', () => {
   });
 
   it('workspace-level routes ignore ?project=', () => {
-    const nav = resolveNav(matchRoute('/workspaces/w1/members'), '?project=p1', {});
+    const nav = resolveNav(matchRoute('/workspaces/w1/settings/members'), '?project=p1', {});
     expect(nav).toMatchObject({ level: 'workspace', section: 'settings', projectId: undefined });
   });
 
@@ -179,7 +179,7 @@ describe('buildBreadcrumbs', () => {
 
   it('workspace page and settings page', () => {
     expect(crumbsFor('/workspaces/w1', { workspace: ws }).map((c) => c.label)).toEqual(['Studio demo', 'Projects']);
-    expect(crumbsFor('/workspaces/w1/members', { workspace: ws }).map((c) => c.label)).toEqual([
+    expect(crumbsFor('/workspaces/w1/settings/members', { workspace: ws }).map((c) => c.label)).toEqual([
       'Studio demo',
       'Settings',
       'Members',
@@ -203,8 +203,8 @@ describe('buildBreadcrumbs', () => {
   });
 
   it('account, admin, public', () => {
-    expect(crumbsFor('/account/api-keys').map((c) => c.label)).toEqual(['Account', 'API keys']);
-    expect(crumbsFor('/admin/audit').map((c) => c.label)).toEqual(['Platform admin', 'Audit log']);
+    expect(crumbsFor('/account').map((c) => c.label)).toEqual(['Account']);
+    expect(crumbsFor('/admin/users').map((c) => c.label)).toEqual(['Platform admin', 'Users']);
     expect(crumbsFor('/login')).toEqual([]);
     expect(crumbsFor('/nope')).toEqual([]);
   });

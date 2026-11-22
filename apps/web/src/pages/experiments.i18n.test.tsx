@@ -63,7 +63,6 @@ vi.mock('@/api/endpoints', () => ({
   trialsApi: { forExperiment: mocks.trials },
 }));
 // Owned by other groups: covered by their own no-literal tests.
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 vi.mock('@/components/ColumnPickerModal', () => ({ ColumnPickerModal: () => null }));
 vi.mock('@/components/PlanLimitNotice', () => ({ PlanLimitNotice: () => null }));
 
