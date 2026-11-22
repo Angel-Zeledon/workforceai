@@ -2,7 +2,7 @@
 title: "Deploy and test a model"
 description: "Create an endpoint, choose its access mode, send a test prediction and call it from code."
 status: complete
-updated: "2026-11-22"
+updated: "2026-11-23"
 lessons:
   - "mlops/deployment"
 ---
@@ -69,11 +69,11 @@ The endpoint address is `POST /api/v1/deployments/<slug>/predict`.
 | Mode | Who can call it |
 |---|---|
 | **Workspace members** (default) | Signed-in members of the workspace, with a session or an API key. Everyone else gets "not found". |
-| **API key** | Workspace members using an API key. A key that is bound to a different workspace is refused. |
-| **Public** | Any signed-in mlflow user, including people outside your workspace. Only a workspace admin can choose this mode. |
+| **API key** | Anyone holding an API key of a workspace member, sent in `X-API-Key`. The key needs the **predict** scope. Without a key the call is refused with `401`; with a key that lacks the scope, `403`. |
+| **Public** | Anyone on the internet, with no credentials. Only a workspace admin can choose this mode. |
 
-<Warning title="Public still requires an mlflow account">
-Public means any signed-in user, not anyone on the internet. Calls from people outside the workspace are rate limited per client address, and they do not appear in your prediction log or your monitoring, so strangers cannot read your traffic or change your drift baseline. For a service that calls your model, create an API key with the **predict** scope; see [API keys and scopes](/docs/api/api-keys/).
+<Warning title="Public means anyone with the URL">
+Public endpoints need no account and no key. Calls from outside the workspace are rate limited per client address, and they do not appear in your prediction log or your monitoring, so strangers cannot read your traffic or change your drift baseline. For a service that calls your model, prefer the API key mode with a key that has the **predict** scope; see [API keys and scopes](/docs/api/api-keys/).
 </Warning>
 
 ## Test a prediction
@@ -100,9 +100,23 @@ If the JSON is not an array of objects, the box shows the parse error and the bu
 
 The same tab holds **Batch predict**, which scores a whole file. See [Batch predictions](/docs/guides/deployments/batch-predictions/).
 
+## Use the endpoint from anywhere
+
+Every deployment has one stable address that works from any machine, with no browser session:
+
+```text
+https://app.mlflow.es/api/v1/deployments/<slug>/predict
+```
+
+Open the deployment and look at the **Use this endpoint** card on the **Overview** tab. It shows the full URL, the method, what the deployment's access mode requires, and copy-ready snippets for curl, Python and JavaScript. The example rows use the real column names of your model, with a sample row from its training data. On a self-hosted server the URL starts with your server's public address instead.
+
+In **API key** mode, select **Create API key with predict scope** on that card. The key is shown once, and it is already filled into the snippets. A predict key can only call predictions; it cannot read or change anything else.
+
+Browsers on any origin may call endpoints in **API key** and **public** mode (CORS is open for the predict address only, and cookies are not sent). Workspace endpoints answer only to the app itself. The request and response schema is in the [OpenAPI document](https://app.mlflow.es/api/docs) under `POST /deployments/{endpoint_slug}/predict`.
+
 ## Call the endpoint
 
-Send a JSON body with a `rows` list. Every request needs credentials: a session token or, for code, an API key in the `X-API-Key` header.
+Send a JSON body with a `rows` list. Except for public endpoints, every request needs credentials: a session token or, for code, an API key in the `X-API-Key` header.
 
 <Endpoint method="POST" path="/api/v1/deployments/{slug}/predict" />
 
@@ -114,6 +128,18 @@ curl -s https://app.mlflow.es/api/v1/deployments/churn-prod/predict \
   -H "X-API-Key: $MLFLOW_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"rows": [{"tenure": 14, "plan": "basic", "monthly_charges": 53.5}]}'
+```
+
+</Tab>
+<Tab label="JavaScript">
+
+```javascript
+const resp = await fetch("https://app.mlflow.es/api/v1/deployments/churn-prod/predict", {
+  method: "POST",
+  headers: { "X-API-Key": process.env.MLFLOW_API_KEY, "Content-Type": "application/json" },
+  body: JSON.stringify({ rows: [{ tenure: 14, plan: "basic", monthly_charges: 53.5 }] }),
+});
+console.log((await resp.json()).predictions);
 ```
 
 </Tab>
@@ -154,6 +180,7 @@ Common errors:
 | Status | Meaning |
 |---|---|
 | `400` | The body has no non-empty `rows` list, or the model could not predict on the rows (the message says why). |
+| `401` | No credentials were sent to an endpoint that needs them, or the key is invalid, expired or revoked. |
 | `403` | The key lacks the `predict` scope, or it is bound to another workspace. |
 | `404` | The slug does not exist, or you cannot see it. |
 | `409` | The deployment is not active, so it cannot serve. |

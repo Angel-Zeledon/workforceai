@@ -835,6 +835,26 @@ export interface Deployment {
   created_by: string;
 }
 
+/** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
+export interface DeploymentEndpoint {
+  deployment_id: string;
+  endpoint_slug: string;
+  status: string;
+  /** Absolute predict URL, built from the API's public base URL setting. */
+  url: string;
+  method: 'POST';
+  auth_mode: 'workspace' | 'api-key' | 'public';
+  auth_header: string | null;
+  required_scope: string | null;
+  /** Browsers on any origin may call it (public and api-key modes). */
+  cors: boolean;
+  openapi_url: string;
+  docs_url: string;
+  columns: { name: string; dtype: string }[];
+  target: string | null;
+  example_request: { rows: Record<string, unknown>[] };
+}
+
 // ──────────────────────────────────────────────────────────── batch predictions
 
 export type BatchJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';

@@ -80,6 +80,7 @@ from pycaret_server.openapi import (
     OPENAPI_URL,
     install_openapi,
 )
+from pycaret_server.predict_cors import PredictCorsMiddleware
 from pycaret_server.ratelimit import RateLimitHeadersMiddleware
 from pycaret_server.runs.orchestrator import reset_orchestrator
 from pycaret_server.scheduler import (
@@ -279,6 +280,8 @@ def create_app() -> FastAPI:
     # Outermost: landing origins may call the public contact form (that path
     # only); its preflight is answered before the global CORS policy.
     app.add_middleware(public_contact.ContactCorsMiddleware)
+    # Any origin may call predict on ``public`` / ``api-key`` deployments.
+    app.add_middleware(PredictCorsMiddleware)
 
     # Mount all /api/v1/* routers.
     for router in (

@@ -84,6 +84,23 @@ vi.mock('@/api/endpoints', () => ({
     list: () => m.deployments(),
     get: () => Promise.resolve(DEPLOYMENT),
     remove: () => Promise.resolve(),
+    endpoint: () =>
+      Promise.resolve({
+        deployment_id: 'd1',
+        endpoint_slug: 'churn-prod',
+        status: 'active',
+        url: 'https://studio.test/api/v1/deployments/churn-prod/predict',
+        method: 'POST',
+        auth_mode: 'api-key',
+        auth_header: 'X-API-Key',
+        required_scope: 'predict',
+        cors: true,
+        openapi_url: 'https://studio.test/api/v1/openapi.json',
+        docs_url: 'https://studio.test/api/docs',
+        columns: [{ name: 'age', dtype: 'int64' }],
+        target: 'churn',
+        example_request: { rows: [{ age: 41 }] },
+      }),
     create: () => Promise.resolve({ id: 'd2' }),
     rollback: () => Promise.resolve({}),
     predict: () =>
@@ -94,6 +111,7 @@ vi.mock('@/api/endpoints', () => ({
       }),
     predictionLogs: () => m.logs(),
   },
+  apiKeysApi: { create: () => Promise.resolve({ token: 'pck_test' }) },
   pipelinesApi: {
     get: () => Promise.resolve({ id: 'p1', name: 'churn-pipeline', registered_model_id: 'm1' }),
     versions: () => m.pipelineVersions(),
@@ -234,7 +252,7 @@ describe('no raw literals', () => {
     await user.click(screen.getByRole('button', { name: pseudo('Send request') }));
     expect(await screen.findByText(pseudo('Response'))).toBeInTheDocument();
     // The JSON payload in the request box and the request id are data.
-    const allow = ['Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, DATE];
+    const allow = ['https://studio.test/api/v1/deployments/churn-prod/predict', 'Acme', 'age', 'income', 'customers.csv', 'march.csv', 'april.csv', 'churn-prod', 'churn-pipeline', 'd1', 'ws-1', 'p1', 'yes', 'req-abcdefgh-9999', /^\[[\s\S]*\]$/, DATE];
     expectNoRawLiterals(document.body, { allow });
 
     await user.click(screen.getByRole('tab', { name: pseudo('Versions') }));

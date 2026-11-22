@@ -33,9 +33,10 @@ import logging
 import re
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,7 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.auth.deps import OptionalUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     ApiKey,
@@ -71,6 +73,48 @@ from pycaret_server.serving import get_registry
 _MAX_LOG_ROWS = 50
 
 router = APIRouter(tags=["deployments"])
+
+
+class PredictResponse(BaseModel):
+    """Body of a successful prediction call."""
+
+    model_config = ConfigDict(extra="allow")
+
+    deployment_id: str
+    endpoint_slug: str
+    predictions: list[Any] = Field(
+        description="One object per input row, in order: `index`, `prediction` and, "
+        "for classifiers that expose them, `probabilities`."
+    )
+    latency_ms: float | None = None
+    request_id: str
+
+
+_PREDICT_OPENAPI_EXTRA: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": {
+                    "type": "object",
+                    "required": ["rows"],
+                    "properties": {
+                        "rows": {
+                            "type": "array",
+                            "minItems": 1,
+                            "description": "Rows to score. Each is an object keyed by the "
+                            "model's feature names (see `GET /deployments/{id}/endpoint` "
+                            "for the exact columns and an example of this deployment).",
+                            "items": {"type": "object", "additionalProperties": True},
+                        }
+                    },
+                }
+            }
+        },
+    },
+    # The empty requirement: a ``public`` deployment needs no credential.
+    "security": [{"ApiKeyAuth": []}, {"BearerAuth": []}, {}],
+}
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
@@ -619,6 +663,83 @@ def get_deployment(
     return _serialise_deployment(d, get_registry().latency_percentiles(d.endpoint_slug))
 
 
+_DTYPE_EXAMPLES: tuple[tuple[str, Any], ...] = (
+    ("bool", True),
+    ("int", 1),
+    ("uint", 1),
+    ("float", 1.5),
+    ("datetime", "2026-01-01T00:00:00"),
+)
+
+
+def _example_value(dtype: str) -> Any:
+    """A type-appropriate placeholder for a column of pandas ``dtype``."""
+    d = dtype.lower()
+    for prefix, value in _DTYPE_EXAMPLES:
+        if d.startswith(prefix):
+            return value
+    return "text"
+
+
+def _example_row(schema: dict | None) -> dict[str, Any]:
+    """One example row: a real sample row when known, else dtype placeholders."""
+    if not schema:
+        return {}
+    cols = schema.get("columns") or []
+    sample = schema.get("sample_row") or {}
+    return {
+        c["name"]: sample[c["name"]] if c["name"] in sample else _example_value(str(c.get("dtype")))
+        for c in cols
+    }
+
+
+@router.get("/deployments/{deployment_id}/endpoint")
+def deployment_endpoint(
+    deployment_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Everything needed to call this deployment from outside the app.
+
+    Returns the absolute predict URL (from ``PYCARET_PUBLIC_URL`` when set,
+    else the request's own base URL), the HTTP method, the access mode and
+    what it requires, the scope a key needs, the model's feature columns and
+    an example request body built from them.
+    """
+    d = _get_internal_deployment(db, deployment_id)
+    _require_access(user, db, d.workspace_id)
+    settings = get_settings()
+    base = (settings.public_url or settings.public_base_url or str(request.base_url)).rstrip("/")
+    schema = None
+    if d.pipeline_id:
+        pipe = db.get(Pipeline, d.pipeline_id)
+        run = db.get(Run, pipe.origin_run_id) if pipe is not None and pipe.origin_run_id else None
+        if run is not None:
+            from pycaret_server.api.runs import _input_schema_for_run
+
+            try:
+                schema = _input_schema_for_run(run, db)
+            except Exception:  # noqa: BLE001 - the dataset may be gone; the URL still works
+                schema = None
+    return {
+        "deployment_id": d.id,
+        "endpoint_slug": d.endpoint_slug,
+        "status": d.status,
+        "url": f"{base}/api/v1/deployments/{d.endpoint_slug}/predict",
+        "method": "POST",
+        "auth_mode": d.auth_mode,
+        "auth_header": "X-API-Key" if d.auth_mode != "public" else None,
+        "required_scope": "predict" if d.auth_mode != "public" else None,
+        "cors": d.auth_mode in ("public", "api-key"),
+        "openapi_url": f"{base}/api/v1/openapi.json",
+        "docs_url": f"{base}/api/docs",
+        "columns": (schema or {}).get("columns", []),
+        "target": (schema or {}).get("target"),
+        "example_request": {"rows": [_example_row(schema)]},
+    }
+
+
 @router.delete("/deployments/{deployment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_deployment(
     deployment_id: str,
@@ -703,7 +824,9 @@ def rollback_deployment(
 # --------------------------------------------------------- SERVE (by slug)
 
 
-def _is_member(db: Session, user: User, workspace_id: str) -> bool:
+def _is_member(db: Session, user: User | None, workspace_id: str) -> bool:
+    if user is None:
+        return False
     if user.is_superuser:
         return True
     try:
@@ -730,20 +853,31 @@ def _key_workspace_mismatch(request: Request, db: Session, workspace_id: str) ->
     return key is not None and key.workspace_id is not None and key.workspace_id != workspace_id
 
 
-def _authorise_prediction(request: Request, db: Session, user: User, d: Deployment) -> bool:
+def _anonymous_denied() -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        "missing Authorization or X-API-Key header",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _authorise_prediction(request: Request, db: Session, user: User | None, d: Deployment) -> bool:
     """Gate a call to ``d`` by its ``auth_mode``; return whether to log it.
 
     - ``workspace`` (and any unknown mode): members of the deployment's
       workspace only.
     - ``api-key``: the same, and an API key that authenticated the call
       must be bound to this workspace (or be an unbound personal key).
-    - ``public``: any signed-in user (a workspace admin opted in). Calls
+    - ``public``: anyone, no credential needed (a workspace admin opted in).
+      A credential that is sent is still validated. Calls
       from outside the workspace are rate limited per client IP and are not
       written to ``PredictionLog``, so strangers cannot read traffic back or
       skew the owner's drift reference.
 
     Returns ``True`` when the caller is a workspace member.
     """
+    if user is None and d.auth_mode != "public":
+        raise _anonymous_denied()
     member = _is_member(db, user, d.workspace_id)
     if d.auth_mode == "public":
         if not member:
@@ -771,7 +905,7 @@ def _execute_prediction(
     *,
     d: Deployment,
     payload: dict,
-    user: User,
+    user: User | None,
     db: Session,
     request: Request,
 ) -> dict:
@@ -840,7 +974,7 @@ def _execute_prediction(
                 error=f"{type(exc).__name__}: {exc}",
                 request_sample=rows[:_MAX_LOG_ROWS],
                 response_sample=None,
-                user_id=user.id,
+                user_id=user.id if user else None,
             )
         )
         record_predict_metrics(
@@ -886,7 +1020,7 @@ def _execute_prediction(
             error=None,
             request_sample=rows[:_MAX_LOG_ROWS],
             response_sample=preds[:_MAX_LOG_ROWS],
-            user_id=user.id,
+            user_id=user.id if user else None,
         )
     )
     record_predict_metrics(
@@ -909,21 +1043,42 @@ def _execute_prediction(
     }
 
 
-@router.post("/deployments/{endpoint_slug}/predict")
+@router.post(
+    "/deployments/{endpoint_slug}/predict",
+    response_model=PredictResponse,
+    summary="Predict with a deployment",
+    openapi_extra=_PREDICT_OPENAPI_EXTRA,
+)
 def predict(
     endpoint_slug: str,
     payload: dict,
     request: Request,
-    user: CurrentUser,
+    user: OptionalUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    """Run inference against a specific deployment by its endpoint slug.
+    """Run inference against a deployment: the stable public URL of a model.
+
+    ``POST /api/v1/deployments/{endpoint_slug}/predict`` with body
+    ``{"rows": [{<feature>: <value>, ...}]}``. Callable from anywhere
+    (browser, server, notebook), depending on the deployment's access mode:
+
+    - ``public``: no credential needed (rate limited per client IP).
+    - ``api-key``: send ``X-API-Key: pck_...`` with the ``predict`` scope (a
+      ``write`` key also works). A key without it gets 403.
+    - ``workspace``: workspace members only (session or API key).
+
+    The columns the model expects and a ready-made example body for this
+    deployment come from ``GET /deployments/{deployment_id}/endpoint``.
+    Browsers on any origin may call ``public`` and ``api-key`` deployments
+    (CORS, credentials not allowed).
 
     Version-pinned: a slug always serves one specific Pipeline. For an
     "always-production" URL that survives version rollovers, see
     ``POST /inference/{workspace_id}/{model_name}/predict`` below.
     """
     d = db.scalar(select(Deployment).where(Deployment.endpoint_slug == endpoint_slug))
+    if user is None and (d is None or d.auth_mode != "public"):
+        raise _anonymous_denied()
     if d is None or d.status == "external":
         raise ApiError(status.HTTP_404_NOT_FOUND, "deployment_not_found", "deployment not found")
     return _execute_prediction(d=d, payload=payload, user=user, db=db, request=request)
@@ -932,13 +1087,18 @@ def predict(
 # ─── ALIAS-BASED INFERENCE (MLflow-style "Champion" routing) ────────────
 
 
-@router.post("/inference/{workspace_id}/{model_name}/predict")
+@router.post(
+    "/inference/{workspace_id}/{model_name}/predict",
+    response_model=PredictResponse,
+    summary="Predict with the production version of a model",
+    openapi_extra=_PREDICT_OPENAPI_EXTRA,
+)
 def predict_via_alias(
     workspace_id: str,
     model_name: str,
     payload: dict,
     request: Request,
-    user: CurrentUser,
+    user: OptionalUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     """Run inference against the current **production** version of a model.
@@ -995,6 +1155,8 @@ def predict_via_alias(
             .limit(1)
         )
     if not member and (d is None or d.auth_mode != "public"):
+        if user is None:
+            raise _anonymous_denied()
         raise ApiError(status.HTTP_404_NOT_FOUND, "model_not_found", "model not found")
     if m is None:
         raise ApiError(

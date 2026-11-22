@@ -18,6 +18,7 @@ import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
+import { UseEndpointCard } from '@/components/deploy/UseEndpointCard';
 import { BatchPredictPanel } from '@/components/deploy/BatchPredictPanel';
 import {
   authLabel,
@@ -148,6 +149,7 @@ export function DeploymentDetail() {
 
       {d && (
         <div {...tab.panelProps} className="min-w-0 space-y-5">
+          {depTab === 'overview' && <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} />}
           {depTab === 'overview' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
               <div className="min-w-0 space-y-5">
@@ -197,6 +199,7 @@ export function DeploymentDetail() {
           {/* Kept mounted (hidden) so the form state survives tab switches. */}
           {testSeen && (
             <div hidden={depTab !== 'test'} className="space-y-5">
+              <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} urlOnly />
               <PredictTester endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} />
               <BatchPredictPanel
                 deploymentId={d.id}
