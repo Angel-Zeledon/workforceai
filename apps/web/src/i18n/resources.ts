@@ -16,6 +16,7 @@ import enAutomation from '@/i18n/locales/en/automation.json';
 import enCommon from '@/i18n/locales/en/common.json';
 import enData from '@/i18n/locales/en/data.json';
 import enDeploy from '@/i18n/locales/en/deploy.json';
+import enErrors from '@/i18n/locales/en/errors.json';
 import enExperiments from '@/i18n/locales/en/experiments.json';
 import enModels from '@/i18n/locales/en/models.json';
 import enMonitoring from '@/i18n/locales/en/monitoring.json';
@@ -31,6 +32,7 @@ import esAutomation from '@/i18n/locales/es/automation.json';
 import esCommon from '@/i18n/locales/es/common.json';
 import esData from '@/i18n/locales/es/data.json';
 import esDeploy from '@/i18n/locales/es/deploy.json';
+import esErrors from '@/i18n/locales/es/errors.json';
 import esExperiments from '@/i18n/locales/es/experiments.json';
 import esModels from '@/i18n/locales/es/models.json';
 import esMonitoring from '@/i18n/locales/es/monitoring.json';
@@ -42,6 +44,7 @@ import esWorkspaces from '@/i18n/locales/es/workspaces.json';
 
 export const en = {
   common: enCommon,
+  errors: enErrors,
   nav: enNav,
   auth: enAuth,
   account: enAccount,
@@ -62,6 +65,7 @@ export type Namespace = keyof typeof en;
 
 export const es: Record<Namespace, ResourceKey> = {
   common: esCommon,
+  errors: esErrors,
   nav: esNav,
   auth: esAuth,
   account: esAccount,

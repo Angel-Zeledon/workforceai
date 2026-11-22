@@ -78,7 +78,7 @@ def check_group_settings(
     parsed = _task(task)
     if parsed == TaskType.TIME_SERIES:
         raise _unprocessable(
-            "where_ts_groups", f"{where}: {_TS_GROUPS}", where=where, TS_GROUPS=_TS_GROUPS
+            "where_ts_groups", f"{where}: {_TS_GROUPS}", where=where, ts_groups=_TS_GROUPS
         )
     if parsed not in _STRATEGIES:
         raise _unprocessable(

@@ -52,7 +52,9 @@ def _template(msg: ast.expr, kw: dict[str, str]) -> str | None:
 
 def scan() -> dict[str, dict]:
     """``{code: {"template": str | None, "params": [..], "files": [..]}}``."""
-    found: dict[str, dict] = {c: {"template": t, "params": [], "files": []} for c, t in EXTRA.items()}
+    found: dict[str, dict] = {
+        c: {"template": t, "params": [], "files": []} for c, t in EXTRA.items()
+    }
     for path in sorted(PKG.rglob("*.py")):
         if "migrations" in path.parts:
             continue
