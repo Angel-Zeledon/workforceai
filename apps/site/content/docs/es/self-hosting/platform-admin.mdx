@@ -1,0 +1,117 @@
+---
+sourceHash: "581bdfab7dde"
+title: "Administración de la plataforma"
+description: "Gestiona usuarios, lee el registro de auditoría y observa las colas y los workers."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+La administración de la plataforma es para las personas que operan una instalación de mlflow. Cubre todo lo que abarca todos los espacios de trabajo: la lista de usuarios, el registro de auditoría de toda la instalación, las colas de entrenamiento y el estado de los workers. Es independiente de la [configuración del espacio de trabajo](/docs/guides/settings/workspace-settings/), donde un administrador del espacio de trabajo gestiona los miembros de uno solo.
+
+## Administración de la plataforma
+
+Solo un **superusuario** puede abrir esta área. Un superusuario es un usuario con derechos en toda la plataforma; la primera cuenta creada en una instalación nueva es una de ellas. Los demás usuarios no ven la entrada, y si abren la dirección reciben el mensaje "Superuser access required."
+
+Para abrirla, selecciona el menú de usuario en la parte inferior de la barra lateral y luego **Platform admin**. La página tiene tres pestañas:
+
+| Pestaña | Para qué sirve |
+|---|---|
+| **Users** (Usuarios) | Cada usuario de la instalación, y la tarjeta **Backup & restore** (Copia de seguridad y restauración) |
+| **Audit log** (Registro de auditoría) | Cada cambio hecho a través de la API, para toda la instalación |
+| **Queues & workers** (Colas y workers) | Las colas de entrenamiento, los workers y lo que puede usar el servidor (Redis, GPU) |
+
+Los mismos datos están disponibles por la API en `/api/v1/admin/...`. Estos endpoints necesitan una clave de API con el alcance `admin`, que solo un superusuario puede crear. La clave de un superusuario sin ese alcance se trata como la de un miembro común. Consulta [Claves de API y alcances](/docs/api/api-keys/).
+
+## Usuarios
+
+La pestaña **Users** enumera a cada usuario, del más reciente al más antiguo, con estas columnas:
+
+| Columna | Significado |
+|---|---|
+| **User** (Usuario) | Nombre y correo electrónico. Tu propia fila aparece marcada como **(you)**. |
+| **Workspaces** (Espacios de trabajo) | Número de espacios de trabajo a los que pertenece el usuario |
+| **Joined** (Alta) | Fecha en que se creó la cuenta |
+| **Active** (Activo) | Desmarca esta casilla para bloquear al usuario: ya no puede iniciar sesión ni usar sus claves de API |
+| **Superuser** (Superusuario) | Marca esta casilla para dar al usuario derechos de administración de la plataforma |
+
+Dos salvaguardas evitan que te quedes sin acceso. No puedes desactivar tu propia cuenta, y no puedes quitar el derecho de superusuario al último superusuario activo. En ambos casos el servidor responde `409`.
+
+Desactivar a un usuario no elimina sus datos; sus ejecuciones, modelos y entradas de auditoría permanecen. Para quitar a un usuario de un solo espacio de trabajo, usa **Members** (Miembros) en la configuración de ese espacio. La lista muestra hasta 200 usuarios.
+
+La tarjeta **Backup & restore** de esta pestaña descarga y restaura una copia completa. Consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/).
+
+<Warning title="Concede el derecho de superusuario con moderación">
+Un superusuario puede leer el registro de auditoría de todo, cambiar a cualquier usuario y restaurar una copia que reemplaza todos los datos. Da este derecho a la menor cantidad de personas posible, y usa cuentas comunes para el trabajo diario.
+</Warning>
+
+## Registro de auditoría
+
+La pestaña **Audit log** registra cada solicitud que cambia algo: todas las llamadas `POST`, `PATCH`, `PUT` y `DELETE` a la API. Las lecturas no se registran. Cada fila muestra:
+
+| Columna | Significado |
+|---|---|
+| **When** (Cuándo) | La hora de la solicitud |
+| **Action** (Acción) | Un nombre corto construido a partir de la ruta y el método, por ejemplo `runs.create` o `deployments.delete` |
+| **Method** (Método) y **Path** (Ruta) | La solicitud que se hizo |
+| **Status** (Estado) | El estado HTTP de la respuesta |
+| **User** (Usuario) | Quién hizo la solicitud. Las solicitudes hechas con una clave de API se atribuyen al dueño de la clave. |
+
+Selecciona una fila para abrir su **Payload (scrubbed)** (carga útil, depurada): el cuerpo de la solicitud sin los valores sensibles. Los campos que parecen credenciales (contraseñas, tokens, secretos, encabezados y similares) se reemplazan, y las contraseñas dentro de URLs se enmascaran. En solicitudes que llevan secretos, solo se conservan los nombres de los campos.
+
+Para buscar una entrada, completa los filtros **action** (por ejemplo `workspaces.create`) y **target_type** (por ejemplo `workspace`), y elige cuántas filas cargar con **limit**. La API admite más filtros: `user_id`, `workspace_id`, `target_id`, `since` y `until`, y paginación con `limit` y `offset` (hasta 500 filas por solicitud). Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/).
+
+Los administradores del espacio de trabajo pueden leer el registro de auditoría de su propio espacio de trabajo por la API en `GET /workspaces/{workspace_id}/audit-logs`.
+
+El registro de auditoría es de mejor esfuerzo: si falla la escritura de una entrada, la solicitud en sí sigue teniendo éxito y el problema se escribe en el registro del servidor. No sustituye al registro de tu proxy si necesitas un historial completo por cumplimiento normativo.
+
+## Colas y workers
+
+El entrenamiento y otros trabajos largos esperan en colas hasta que un worker los toma. La pestaña **Queues & workers** se actualiza cada 5 segundos.
+
+**System capabilities** (Capacidades del sistema) muestra lo que ve el proceso de la API:
+
+- **Runs backend** (Backend de ejecuciones) y **Redis** (**healthy** o **unreachable**). En una instalación de producción, los trabajos pasan por Redis; si no es alcanzable, no se pueden encolar ejecuciones.
+- **GPU**: el número de dispositivos encontrados, o **none detected**.
+- **Worker queues (env)** (Colas de workers, entorno): las colas que los workers están configurados para leer. Una cola `gpu` se muestra en color de advertencia cuando no hay GPU disponible; los trabajos de esa cola se vuelven a liberar.
+
+**Queues** (Colas) tiene una fila por cada cola que haya recibido tráfico (**default** es la habitual) con las columnas **Queued** (En cola), **Running** (En ejecución), **Failed** (Fallidos), **Succeeded** (Exitosos) y **Throughput / hr** (Rendimiento por hora), que cuenta los trabajos que terminaron con éxito en la última hora. Si **Queued** sigue creciendo mientras **Running** se queda en cero, ningún worker está leyendo esa cola. Una lista que dice "No queues have seen traffic yet" simplemente significa que nadie ha iniciado una ejecución.
+
+**Active workers** (Workers activos) enumera los workers que están procesando un trabajo en este momento: el id del **Worker**, los trabajos **In flight** (En curso) y la hora del **Last lock** (Último bloqueo). Un worker inactivo no aparece, así que una lista vacía no significa que los workers estén caídos; significa que ninguno está ocupado. Si esperas workers y las ejecuciones siguen en cola, revisa los procesos de worker (`mlflowctl logs worker` en una instalación con Docker).
+
+## Salud y métricas
+
+Además de la aplicación, tienes estas herramientas para observar una instalación:
+
+| Herramienta | Qué te indica |
+|---|---|
+| `GET /healthz` | Vitalidad. Responde `200` cuando el proceso de la API está en marcha. No comprueba nada más. |
+| `GET /readyz` | Disponibilidad. Responde `200` cuando la base de datos es alcanzable, y `503` con `{"ok": false}` cuando no lo es. Úsalo para los balanceadores de carga. |
+| `mlflowctl status` | La versión, el estado de cada contenedor y si la aplicación está lista (instalaciones con Docker) |
+| `pycaret-server doctor` | Comprueba la base de datos, Redis y el almacenamiento de artefactos, y termina con error si alguno falla. Útil en scripts y en los pasos de inicialización de Kubernetes. |
+| `mlflowctl logs <service>` | Los registros del servicio `api`, `worker`, `web`, `caddy`, `postgres`, `redis` o `migrate` |
+| `GET /api/v1/admin/queues`, `/workers`, `/system` | Los datos detrás de la pestaña **Queues & workers**, para tu propia monitorización (necesita el alcance `admin`) |
+| `GET /api/v1/deployments/{id}/metrics` | Latencia y volumen de un despliegue a lo largo del tiempo |
+
+La API y los workers escriben registros estructurados en la salida de error estándar, con nivel INFO. Envíalos a tu sistema de registros a través de tu runtime de contenedores. Para ver más detalle durante un rato, activa el registro de depuración en los ajustes (consulta [Configuración](/docs/self-hosting/configuration/)) y desactívalo después.
+
+### Escalado
+
+| Qué | Cuándo agregar capacidad |
+|---|---|
+| Réplicas de la API | La latencia del percentil 95 se mantiene por encima de unos 200 ms |
+| Workers | Los trabajos se acumulan en **Queued** |
+| Workers `gpu` separados | Los trabajos de ajuste tardan demasiado en CPU |
+| PostgreSQL | La CPU se mantiene por encima de un 70 por ciento. Agrega primero CPU y memoria. |
+| Almacenamiento de artefactos | El volumen está más del 80 por ciento lleno. El almacenamiento de objetos crece por sí solo. |
+
+Los workers pueden dedicarse a una clase de trabajo: la cola `default` para ejecuciones comunes, `cpu-heavy` para trabajos de ajuste largos, `gpu` para nodos con GPU, e `inference` para trabajos de predicción ligeros y sensibles a la latencia.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Copias de seguridad y actualizaciones" href="/docs/self-hosting/backups-and-upgrades/">Haz copias, restaura y actualiza.</Card>
+<Card title="Configuración" href="/docs/self-hosting/configuration/">Ajustes de la plataforma.</Card>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Superusuarios, roles de espacio de trabajo y roles de proyecto.</Card>
+<Card title="Seguridad" href="/docs/security/overview/">Cómo mlflow protege tus datos.</Card>
+</CardGrid>
