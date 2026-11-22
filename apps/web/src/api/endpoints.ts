@@ -13,6 +13,7 @@ import type {
   AuditLogRead,
   BatchJob,
   BillingOverview,
+  BillingPayment,
   BootstrapRequest,
   DataSource,
   Deployment,
@@ -56,6 +57,8 @@ import type {
   PipelineSpecUpdate,
   PipelineSpecValidateResponse,
   PipelineTemplate,
+  OnvoCheckout,
+  OnvoSyncResult,
   PlotEnvelope,
   Project,
   ProjectAccess,
@@ -2096,5 +2099,25 @@ export const billingApi = {
   portal: (workspace_id: string) =>
     api
       .post<{ url: string }>(`/workspaces/${workspace_id}/billing/portal`)
+      .then((r) => r.data),
+  payments: (workspace_id: string) =>
+    api
+      .get<BillingPayment[]>(`/workspaces/${workspace_id}/billing/payments`)
+      .then((r) => r.data),
+  onvoCheckout: (workspace_id: string, plan: 'pro' | 'team') =>
+    api
+      .post<OnvoCheckout>(`/workspaces/${workspace_id}/billing/onvo/checkout`, { plan })
+      .then((r) => r.data),
+  onvoConfirm: (workspace_id: string, subscription_id: string) =>
+    api
+      .post<OnvoSyncResult>(`/workspaces/${workspace_id}/billing/onvo/confirm`, {
+        subscription_id,
+      })
+      .then((r) => r.data),
+  onvoCancel: (workspace_id: string, cancel_at_period_end: boolean) =>
+    api
+      .post<OnvoSyncResult>(`/workspaces/${workspace_id}/billing/onvo/cancel`, {
+        cancel_at_period_end,
+      })
       .then((r) => r.data),
 };

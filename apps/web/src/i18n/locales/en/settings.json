@@ -196,7 +196,7 @@
     "subtitle": "Your workspace's plan, its limits and what you are using now.",
     "workspaceFallback": "Workspace",
     "manageBilling": "Manage billing",
-    "checkoutComplete": "Checkout complete. Your plan changes as soon as Stripe confirms the subscription.",
+    "checkoutComplete": "Checkout complete. Your plan changes as soon as the payment provider confirms the subscription.",
     "currentPlan": "Current plan",
     "selfHostedPlan": "Self-hosted — no limits",
     "selfHostedBody": "Hosted billing is not configured on this server, so every quota is off.",
@@ -240,7 +240,48 @@
     "atLimit": "At limit",
     "meterValue": "{{current}} of {{max}}",
     "meterValueNear": "{{current}} of {{max}}, near limit",
-    "meterValueAt": "{{current}} of {{max}}, at limit"
+    "meterValueAt": "{{current}} of {{max}}, at limit",
+    "payWith": {
+      "onvo": "Pay by card",
+      "stripe": "Pay with Stripe"
+    },
+    "providerNames": {
+      "onvo": "ONVO Pay",
+      "stripe": "Stripe"
+    },
+    "billedThrough": "Billed through {{provider}}",
+    "renewsOn": "Renews on {{date}}",
+    "endsOn": "Ends on {{date}}. You keep the plan until then.",
+    "cancelAtPeriodEnd": "Cancel at period end",
+    "resumeSubscription": "Keep my subscription",
+    "switchOnvo": "To switch plans, cancel at period end and subscribe to the new plan once it ends.",
+    "licenseNote": "Need the self-hosted platform license for your own servers? It is sold by our sales team, not online.",
+    "paymentActivated": "Payment confirmed. Your workspace is now on the {{plan}} plan.",
+    "paymentPending": "Payment received. ONVO is still confirming it; your plan updates within a few minutes.",
+    "onvo": {
+      "title": "Pay by card",
+      "subtitle": "Card details go straight to ONVO Pay; mlflow never sees them.",
+      "testMode": "Test mode: use ONVO's test cards. No real charge is made.",
+      "loading": "Loading the secure payment form...",
+      "loadFailed": "The payment form could not load. Nothing was charged.",
+      "retry": "Try again",
+      "declined": "The payment was not completed and nothing was charged. You can try another card.",
+      "confirming": "Confirming the payment with ONVO...",
+      "secureNote": "Payments are processed by ONVO Pay. Your plan changes once ONVO confirms the charge."
+    },
+    "payments": {
+      "heading": "Payments",
+      "empty": "No payments yet.",
+      "date": "Date",
+      "plan": "Plan",
+      "amount": "Amount",
+      "provider": "Provider",
+      "paidThrough": "Paid through",
+      "amountUnknown": "Not reported",
+      "status": {
+        "paid": "Paid"
+      }
+    }
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"

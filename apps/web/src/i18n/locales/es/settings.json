@@ -196,7 +196,7 @@
     "subtitle": "El plan de tu espacio de trabajo, sus límites y lo que usas ahora.",
     "workspaceFallback": "Espacio de trabajo",
     "manageBilling": "Gestionar facturación",
-    "checkoutComplete": "Pago completado. Tu plan cambia en cuanto Stripe confirme la suscripción.",
+    "checkoutComplete": "Pago completado. Tu plan cambia en cuanto el proveedor de pagos confirme la suscripción.",
     "currentPlan": "Plan actual",
     "selfHostedPlan": "Autoalojado: sin límites",
     "selfHostedBody": "La facturación alojada no está configurada en este servidor, así que no hay ninguna cuota activa.",
@@ -240,7 +240,48 @@
     "atLimit": "LÃ­mite alcanzado",
     "meterValue": "{{current}} de {{max}}",
     "meterValueNear": "{{current}} de {{max}}, cerca del lÃ­mite",
-    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado"
+    "meterValueAt": "{{current}} de {{max}}, lÃ­mite alcanzado",
+    "payWith": {
+      "onvo": "Pagar con tarjeta",
+      "stripe": "Pagar con Stripe"
+    },
+    "providerNames": {
+      "onvo": "ONVO Pay",
+      "stripe": "Stripe"
+    },
+    "billedThrough": "Facturado a través de {{provider}}",
+    "renewsOn": "Se renueva el {{date}}",
+    "endsOn": "Termina el {{date}}. Conservas el plan hasta entonces.",
+    "cancelAtPeriodEnd": "Cancelar al final del período",
+    "resumeSubscription": "Mantener mi suscripción",
+    "switchOnvo": "Para cambiar de plan, cancela al final del período y suscríbete al nuevo plan cuando termine.",
+    "licenseNote": "¿Necesitas la licencia de la plataforma para tus propios servidores? La vende nuestro equipo comercial, no se compra en línea.",
+    "paymentActivated": "Pago confirmado. Tu espacio de trabajo ya está en el plan {{plan}}.",
+    "paymentPending": "Pago recibido. ONVO aún lo está confirmando; tu plan se actualiza en unos minutos.",
+    "onvo": {
+      "title": "Pagar con tarjeta",
+      "subtitle": "Los datos de la tarjeta van directo a ONVO Pay; mlflow nunca los ve.",
+      "testMode": "Modo de prueba: usa las tarjetas de prueba de ONVO. No se hace ningún cargo real.",
+      "loading": "Cargando el formulario de pago seguro...",
+      "loadFailed": "No se pudo cargar el formulario de pago. No se hizo ningún cargo.",
+      "retry": "Reintentar",
+      "declined": "El pago no se completó y no se hizo ningún cargo. Puedes probar con otra tarjeta.",
+      "confirming": "Confirmando el pago con ONVO...",
+      "secureNote": "Los pagos los procesa ONVO Pay. Tu plan cambia en cuanto ONVO confirma el cargo."
+    },
+    "payments": {
+      "heading": "Pagos",
+      "empty": "Todavía no hay pagos.",
+      "date": "Fecha",
+      "plan": "Plan",
+      "amount": "Monto",
+      "provider": "Proveedor",
+      "paidThrough": "Pagado hasta",
+      "amountUnknown": "No informado",
+      "status": {
+        "paid": "Pagado"
+      }
+    }
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"

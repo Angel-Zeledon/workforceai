@@ -1,13 +1,17 @@
 /**
  * /workspaces/:wsId/billing — the workspace's plan, its limits and real
- * usage counts from the API. When the server has no Stripe keys the plan
- * is "Self-hosted — no limits" and no upgrade actions are shown. Only
- * workspace owners / admins (server-decided `can_manage`) see Upgrade and
- * Manage billing.
+ * usage counts from the API. When the server has no payment provider the
+ * plan is "Self-hosted — no limits" and no upgrade actions are shown. Only
+ * workspace owners / admins (server-decided `can_manage`) see Upgrade,
+ * Manage billing, the ONVO cancel switch and the payments list.
+ *
+ * Providers: Stripe redirects to its hosted Checkout; ONVO Pay opens its
+ * own payment frame in a dialog (`OnvoPayDialog`). Either way the plan
+ * changes only when the server has read the paid subscription back.
  */
 
-import type { ComponentType } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type ComponentType } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -20,6 +24,7 @@ import {
   Database,
   ExternalLink,
   FileUp,
+  Receipt,
   HardDrive,
   Infinity as InfinityIcon,
   Info,
@@ -28,12 +33,33 @@ import {
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import type { BillingOverview, PlanLimits, PlanOption, UsageItem } from '@/api/types';
+import type {
+  BillingOverview,
+  BillingPayment,
+  OnvoCheckout,
+  PaymentProvider,
+  PlanLimits,
+  PlanOption,
+  UsageItem,
+} from '@/api/types';
+import { OnvoPayDialog } from '@/components/billing/OnvoPayDialog';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/pages/usagePlan.helpers';
-import { formatInteger } from '@/i18n/format';
+import { formatDate, formatInteger, formatNumber } from '@/i18n/format';
+
+type PaidPlan = 'pro' | 'team';
+
+function formatAmount(p: BillingPayment): string | null {
+  if (p.amount_minor === null || !p.currency) return null;
+  try {
+    return formatNumber(p.amount_minor / 100, { style: 'currency', currency: p.currency });
+  } catch {
+    // Unknown currency code: show the number and the code as reported.
+    return `${formatNumber(p.amount_minor / 100, { minimumFractionDigits: 2 })} ${p.currency}`;
+  }
+}
 
 function formatValue(value: number, unit: UsageItem['unit']): string {
   return unit === 'bytes' ? formatBytes(value) : formatInteger(value);
@@ -154,12 +180,13 @@ function PlanCard({
 }: {
   plan: PlanOption;
   data: BillingOverview;
-  onUpgrade: (id: 'pro' | 'team') => void;
+  onUpgrade: (id: PaidPlan, provider: PaymentProvider) => void;
   pending: boolean;
 }) {
   const { t } = useTranslation('settings');
   const canBuy =
     data.can_manage && plan.purchasable && !plan.is_current && !data.has_subscription && plan.id !== 'free';
+  const providers = plan.providers ?? [];
   return (
     <section
       className={`flex flex-col rounded-xl border bg-white p-4 dark:bg-ink-900 ${
@@ -189,15 +216,105 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      {canBuy ? (
+      {canBuy && providers.length === 1 ? (
         <Button
           variant="primary"
           className="mt-4 w-full"
           disabled={pending}
-          onClick={() => onUpgrade(plan.id as 'pro' | 'team')}
+          onClick={() => onUpgrade(plan.id as PaidPlan, providers[0])}
         >
           {t('usagePlan.upgradeTo', { plan: plan.label })}
         </Button>
+      ) : null}
+      {canBuy && providers.length > 1 ? (
+        <div className="mt-4 flex flex-col gap-2">
+          {providers.map((provider, i) => (
+            <Button
+              key={provider}
+              variant={i === 0 ? 'primary' : 'secondary'}
+              className="w-full"
+              disabled={pending}
+              aria-label={`${t('usagePlan.upgradeTo', { plan: plan.label })}: ${t(`usagePlan.payWith.${provider}`)}`}
+              onClick={() => onUpgrade(plan.id as PaidPlan, provider)}
+            >
+              {t(`usagePlan.payWith.${provider}`)}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function PaymentsList({ wsId }: { wsId: string }) {
+  const { t } = useTranslation('settings');
+  const payments = useQuery({
+    queryKey: ['billing-payments', wsId],
+    queryFn: () => billingApi.payments(wsId),
+    enabled: !!wsId,
+  });
+  const rows = payments.data ?? [];
+  return (
+    <section aria-labelledby="payments-heading" className="space-y-3">
+      <h2
+        id="payments-heading"
+        className="flex items-center gap-2 text-sm font-semibold text-ink-900 dark:text-ink-50"
+      >
+        <Receipt className="h-4 w-4 text-ink-500" aria-hidden />
+        {t('usagePlan.payments.heading')}
+      </h2>
+      {payments.error ? (
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+          {errorMessage(payments.error)}
+        </p>
+      ) : null}
+      {payments.isSuccess && rows.length === 0 ? (
+        <p className="text-sm text-ink-500 dark:text-ink-400">{t('usagePlan.payments.empty')}</p>
+      ) : null}
+      {rows.length > 0 ? (
+        <div className="overflow-x-auto rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
+          <table className="w-full min-w-[520px] text-left text-[13px]">
+            <thead className="text-xs text-ink-500 dark:text-ink-400">
+              <tr className="border-b border-[#ececef] dark:border-ink-800">
+                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.date')}</th>
+                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.plan')}</th>
+                <th scope="col" className="px-3.5 py-2 text-right font-medium">
+                  {t('usagePlan.payments.amount')}
+                </th>
+                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.provider')}</th>
+                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.paidThrough')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id} className="border-b border-[#ececef] last:border-0 dark:border-ink-800">
+                  <td className="px-3.5 py-2 tabular-nums text-ink-800 dark:text-ink-100">
+                    {formatDate(p.paid_at, 'date')}
+                  </td>
+                  <td className="px-3.5 py-2 text-ink-800 dark:text-ink-100">
+                    {p.plan_label}
+                    {p.status === 'paid' ? (
+                      <span className="pill-success ml-2">{t('usagePlan.payments.status.paid')}</span>
+                    ) : null}
+                  </td>
+                  <td className="px-3.5 py-2 text-right tabular-nums text-ink-900 dark:text-ink-50">
+                    {formatAmount(p) ?? (
+                      <span className="text-ink-500">{t('usagePlan.payments.amountUnknown')}</span>
+                    )}
+                  </td>
+                  <td className="px-3.5 py-2 text-ink-600 dark:text-ink-300">
+                    {p.provider === 'onvo' || p.provider === 'stripe'
+                      ? t(`usagePlan.providerNames.${p.provider}`)
+                      : p.provider}
+                  </td>
+                  <td className="px-3.5 py-2 tabular-nums text-ink-600 dark:text-ink-300">
+                    {p.period_end ? formatDate(p.period_end, 'date') : ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );
@@ -215,10 +332,28 @@ export function UsagePlan() {
     enabled: !!wsId,
   });
 
+  const queryClient = useQueryClient();
+  const [onvoCheckout, setOnvoCheckout] = useState<OnvoCheckout | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'activated' | 'pending'; plan: string } | null>(null);
+
   const upgrade = useMutation({
-    mutationFn: (plan: 'pro' | 'team') => billingApi.checkout(wsId, plan),
-    onSuccess: ({ url }) => window.location.assign(url),
+    mutationFn: async ({ plan, provider }: { plan: PaidPlan; provider: PaymentProvider }) => {
+      if (provider === 'onvo') {
+        setOnvoCheckout(await billingApi.onvoCheckout(wsId, plan));
+        return;
+      }
+      const { url } = await billingApi.checkout(wsId, plan);
+      window.location.assign(url);
+    },
   });
+  const onvoCancel = useMutation({
+    mutationFn: (cancel: boolean) => billingApi.onvoCancel(wsId, cancel),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['billing', wsId] }),
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['billing', wsId] });
+    void queryClient.invalidateQueries({ queryKey: ['billing-payments', wsId] });
+  };
   const portal = useMutation({
     mutationFn: () => billingApi.portal(wsId),
     onSuccess: ({ url }) => window.location.assign(url),
@@ -226,6 +361,8 @@ export function UsagePlan() {
 
   const data = billing.data;
   const selfHosted = data?.plan === 'self_hosted';
+  const subProvider = data?.subscription_provider ?? null;
+  const planLabel = (id: string) => data?.plans.find((p) => p.id === id)?.label ?? id;
 
   return (
     <div className="space-y-6">
@@ -233,7 +370,7 @@ export function UsagePlan() {
         title={t('usagePlan.title')}
         description={selfHosted ? t('usagePlan.subtitleSelfHosted') : t('usagePlan.subtitle')}
         action={
-          data?.can_manage && data.has_subscription ? (
+          data?.can_manage && data.has_subscription && subProvider === 'stripe' ? (
             <Button icon={ExternalLink} onClick={() => portal.mutate()} disabled={portal.isPending}>
               {t('usagePlan.manageBilling')}
             </Button>
@@ -248,6 +385,24 @@ export function UsagePlan() {
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>{t('usagePlan.checkoutComplete')}</span>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-accent-200 bg-accent-50 px-3.5 py-3 text-sm text-accent-900 dark:border-accent-900 dark:bg-accent-950/50 dark:text-accent-100"
+        >
+          {notice.kind === 'activated' ? (
+            <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          ) : (
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          )}
+          <span>
+            {notice.kind === 'activated'
+              ? t('usagePlan.paymentActivated', { plan: planLabel(notice.plan) })
+              : t('usagePlan.paymentPending')}
+          </span>
         </div>
       ) : null}
 
@@ -286,6 +441,30 @@ export function UsagePlan() {
                         ? t('usagePlan.noSubscription')
                         : null}
                 </p>
+                {subProvider ? (
+                  <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">
+                    {t('usagePlan.billedThrough', { provider: t(`usagePlan.providerNames.${subProvider}`) })}
+                  </p>
+                ) : null}
+                {subProvider === 'onvo' && data.period_end ? (
+                  <p className="mt-0.5 text-sm text-ink-700 dark:text-ink-300">
+                    {data.cancel_at_period_end
+                      ? t('usagePlan.endsOn', { date: formatDate(data.period_end, 'date') })
+                      : t('usagePlan.renewsOn', { date: formatDate(data.period_end, 'date') })}
+                  </p>
+                ) : null}
+                {subProvider === 'onvo' && data.can_manage ? (
+                  <Button
+                    className="mt-3"
+                    variant={data.cancel_at_period_end ? 'primary' : 'secondary'}
+                    disabled={onvoCancel.isPending}
+                    onClick={() => onvoCancel.mutate(!data.cancel_at_period_end)}
+                  >
+                    {data.cancel_at_period_end
+                      ? t('usagePlan.resumeSubscription')
+                      : t('usagePlan.cancelAtPeriodEnd')}
+                  </Button>
+                ) : null}
               </div>
               {data.limits ? (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13px]">
@@ -308,6 +487,11 @@ export function UsagePlan() {
                 </dl>
               ) : null}
             </div>
+            {onvoCancel.error ? (
+              <p role="alert" className="mt-3 text-sm text-danger-700 dark:text-danger-400">
+                {errorMessage(onvoCancel.error)}
+              </p>
+            ) : null}
             {portal.error ? (
               <p role="alert" className="mt-3 text-sm text-danger-700 dark:text-danger-400">
                 {errorMessage(portal.error)}
@@ -344,7 +528,7 @@ export function UsagePlan() {
                     plan={p}
                     data={data}
                     pending={upgrade.isPending}
-                    onUpgrade={(id) => upgrade.mutate(id)}
+                    onUpgrade={(id, provider) => upgrade.mutate({ plan: id, provider })}
                   />
                 ))}
               </div>
@@ -359,10 +543,26 @@ export function UsagePlan() {
                 </p>
               ) : data.has_subscription ? (
                 <p className="text-xs text-ink-500 dark:text-ink-400">
-                  {t('usagePlan.switchViaPortal')}
+                  {subProvider === 'onvo' ? t('usagePlan.switchOnvo') : t('usagePlan.switchViaPortal')}
                 </p>
               ) : null}
+              <p className="text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.licenseNote')}</p>
             </section>
+          ) : null}
+
+          {data.billing_enabled && data.can_manage ? <PaymentsList wsId={wsId} /> : null}
+
+          {onvoCheckout ? (
+            <OnvoPayDialog
+              workspaceId={wsId}
+              checkout={onvoCheckout}
+              onClose={() => setOnvoCheckout(null)}
+              onDone={(active) => {
+                setNotice({ kind: active ? 'activated' : 'pending', plan: onvoCheckout.plan });
+                setOnvoCheckout(null);
+                refresh();
+              }}
+            />
           ) : null}
         </>
       ) : null}
