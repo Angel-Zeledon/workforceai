@@ -21,26 +21,6 @@
     color-scheme: light;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-    --ink-50: 9 9 11;
-    --ink-100: 24 24 27;
-    --ink-200: 39 39 42;
-    --ink-300: 63 63 70;
-    --ink-400: 82 82 91;
-    --ink-500: 113 113 122;
-    --ink-600: 161 161 170;
-    --ink-700: 212 212 216;
-    --ink-800: 228 228 231;
-    --ink-900: 244 244 245;
-    --ink-950: 250 250 250;
-      --surface: 24 24 27;
-      --canvas: 9 9 11;
-      --line: 39 39 42;
-      color-scheme: dark;
-    }
-  }
-
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
