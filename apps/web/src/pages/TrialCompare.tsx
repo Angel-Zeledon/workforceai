@@ -24,7 +24,7 @@ import type { TaskType } from '@/api/types';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { EMPTY_VALUE, formatFixed } from '@/i18n/format';
-import type { RunResultsData } from './RunResults';
+import type { RunResultsData } from './useRunResults';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 

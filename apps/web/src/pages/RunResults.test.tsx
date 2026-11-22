@@ -20,7 +20,8 @@ vi.mock('@/api/endpoints', () => ({
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 
 import { describeApi, experimentsApi, pipelineSpecsApi, runsApi } from '@/api/endpoints';
-import { RunLeaderboard, useRunResults } from './RunResults';
+import { RunLeaderboard } from './RunResults';
+import { useRunResults } from './useRunResults';
 
 /** The run page's Leaderboard tab body (the page header has its own tests). */
 function Leaderboard() {

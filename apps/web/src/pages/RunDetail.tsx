@@ -43,11 +43,15 @@ import { formatDateTime, formatDuration, formatInteger } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ForecastPanel } from './ForecastWorkbench';
-import { RunLeaderboard, forecastSummary, isRunPending, useRunResults } from './RunResults';
+import { RunLeaderboard } from './RunResults';
 import { TrialComparePanel } from './TrialCompare';
-
-/** `?tab=` values of the run page (old sibling URLs redirect here). */
-export type RunTabId = 'leaderboard' | 'compare' | 'log' | 'comments' | 'forecast';
+import {
+  defaultRunTab,
+  forecastSummary,
+  isRunPending,
+  useRunResults,
+  type RunTabId,
+} from './useRunResults';
 
 const STATUS_PILL: Record<string, string> = {
   queued: 'pill-neutral',
@@ -65,11 +69,6 @@ const RUN_STATUS = {
   cancelled: 'runStatus.cancelled',
 } as const;
 type RunStatusKey = (typeof RUN_STATUS)[keyof typeof RUN_STATUS];
-
-/** The tab shown without `?tab=`: what the user needs in this state. */
-export function defaultRunTab(status: string | undefined): RunTabId {
-  return status && (isRunPending(status) || status === 'failed') ? 'log' : 'leaderboard';
-}
 
 export function RunDetail() {
   const { t } = useTranslation('runs');

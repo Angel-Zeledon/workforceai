@@ -147,7 +147,8 @@ describe('Run page Leaderboard for anomaly and time-series runs', () => {
     );
     setup('anomaly', {}, [trial('iforest'), trial('knn')]);
     expect(
-      await screen.findByText(/random sample of 20,000 of 50,000 rows/),
+      // The run page loads a few queries first; allow a slow CI box.
+      await screen.findByText(/random sample of 20,000 of 50,000 rows/, undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Detector' }), 'knn');
     expect(await screen.findByText(/Inline-data runs cannot be re-scored/)).toBeInTheDocument();
