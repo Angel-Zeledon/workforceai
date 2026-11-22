@@ -188,7 +188,6 @@ vi.mock('@/api/endpoints', () => ({
       }),
   },
 }));
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => null }));
 
 import { Monitoring } from './Monitoring';

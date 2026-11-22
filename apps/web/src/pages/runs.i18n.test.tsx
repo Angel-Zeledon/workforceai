@@ -51,7 +51,6 @@ vi.mock('@/api/endpoints', () => ({
 }));
 vi.mock('react-plotly.js', () => ({ default: () => null }));
 // Owned by other groups (or covered by the component test file).
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 vi.mock('@/components/WorkerLoadCard', () => ({ WorkerLoadCard: () => null }));
 vi.mock('@/components/CommentsPanel', () => ({ CommentsPanel: () => null }));
 vi.mock('@/components/DeployFromPipelineDialog', () => ({ DeployFromPipelineDialog: () => null }));

@@ -34,8 +34,6 @@ vi.mock('@/api/endpoints', () => ({
   dataSourcesApi: { list: vi.fn().mockResolvedValue([]) },
   secretsApi: { list: vi.fn().mockResolvedValue([{ id: 's1', name: 'gh-pat', kind: 'git_pat' }]) },
 }));
-// BackButton belongs to the shared UI group.
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 
 import { Schedules } from './Schedules';
 import { ExperimentTemplates } from './ExperimentTemplates';

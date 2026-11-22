@@ -61,7 +61,6 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 // Shared chrome owned elsewhere; this file covers the settings strings only.
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 
 function at(path: string, route: string) {
   return function Wrapper({ children }: { children: ReactNode }) {

@@ -74,7 +74,6 @@ vi.mock('@/api/endpoints', () => ({
 // Owned by other groups / the data namespace: covered by their own tests.
 vi.mock('@/components/DataSourcesSection', () => ({ DataSourcesSection: () => null }));
 vi.mock('@/components/SampleDatasetsBrowserModal', () => ({ SampleDatasetsBrowserModal: () => null }));
-vi.mock('@/components/BackButton', () => ({ BackButton: () => null }));
 vi.mock('@/components/PlotlyFigure', () => ({ PlotlyFigure: () => null }));
 
 const WS = { id: 'w1', name: 'Acme ML', description: 'Team space', created_at: '2026-01-02T10:00:00Z' };
