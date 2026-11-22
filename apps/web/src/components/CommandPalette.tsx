@@ -222,7 +222,7 @@ export function CommandPalette({ wsId, projectId, workspaceName, projectName, ..
             {t('commandPalette.toSelect')}
             <span className="ml-2">{t('commandPalette.escToClose')}</span>
           </span>
-          <span aria-hidden>⌘K</span>
+          <span aria-hidden>{tn('searchShortcut')}</span>
         </div>
       </div>
     </div>

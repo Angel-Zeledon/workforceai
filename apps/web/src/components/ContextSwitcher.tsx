@@ -115,7 +115,7 @@ export function ContextSwitcher({ wsId, projectId, workspaceName, projectName, v
             ? 'flex w-full items-center gap-2.5 rounded-[10px] border border-[#ececef] bg-[#fafafa] px-2.5 py-[7px] text-left transition-colors hover:border-ink-300 dark:border-ink-800 dark:bg-ink-950/60 dark:hover:border-ink-600'
             : variant === 'rail'
               ? 'flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-ink-100 dark:hover:bg-ink-800'
-              : 'inline-flex h-8 min-w-0 max-w-[150px] items-center gap-1.5 rounded-[9px] border border-[#ececef] bg-white pl-1.5 pr-2 text-[13px] font-semibold text-ink-900 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-50'
+              : 'inline-flex h-8 min-w-0 max-w-[128px] items-center gap-1.5 rounded-[9px] border border-[#ececef] bg-white pl-1.5 pr-2 text-[13px] font-semibold text-ink-900 dark:border-ink-800 dark:bg-ink-900 dark:text-ink-50'
         }`}
       >
         <Avatar id={avatarId} name={avatarName} size={variant === 'chip' ? 20 : 26} />

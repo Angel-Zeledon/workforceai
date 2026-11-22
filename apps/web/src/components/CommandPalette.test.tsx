@@ -121,6 +121,8 @@ describe('buildCommands (from the route registry)', () => {
       'Settings',
     ]);
     expect(byLabel(cmds, 'Data')?.to).toBe('/workspaces/w1/datasets?project=p1');
+    expect(byLabel(cmds, 'Data')?.hint).toBe('Juice demo');
+    expect(byLabel(cmds, 'Settings')?.hint).toBe('Studio demo');
   });
 
   it('lists the other pages with their parent as hint, and the other projects', () => {

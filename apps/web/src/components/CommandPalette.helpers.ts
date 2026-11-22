@@ -87,7 +87,11 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
     push({
       id: r.id,
       label: t(`sections.${item.label}`),
-      hint: paramsOf(r).includes('projectId') || ctx.level === 'project' ? ctx.projectName : ctx.workspaceName,
+      // Project pages and project-filtered workspace pages name the project.
+      hint:
+        paramsOf(r).includes('projectId') || (ctx.level === 'project' && r.level === 'auto')
+          ? ctx.projectName
+          : ctx.workspaceName,
       to: hrefFor(r, ids, ctx.level),
       keywords: KEYWORDS[r.id],
     });
