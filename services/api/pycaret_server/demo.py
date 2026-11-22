@@ -1,0 +1,532 @@
+"""Temporary demo accounts: the whole policy in one place.
+
+A visitor presses "Try the demo" and ``POST /api/v1/auth/demo`` hands back a
+signed-in session for a throwaway account (``demo-<id>@demo.invalid``, no
+password) in its own workspace, seeded from a use-case template. The rules:
+
+- **Off unless** ``PYCARET_DEMO_ENABLED=true``.
+- **One demo per network.** The client IP is resolved by
+  :func:`pycaret_server.ratelimit.client_ip` (forwarded-for only when the
+  operator trusts it, IPv6 grouped by /64) and stored only as an HMAC keyed
+  with the JWT secret, in ``demo_grants``, with no link to the account. A
+  second request from the same hash within ``demo_ip_window_days`` gets
+  409 ``demo_already_used``. A global cap (``demo_max_per_hour``, counted
+  in the database so every worker agrees) answers 429 ``demo_capacity``.
+- **Expiry.** After ``demo_expires_at`` every auth path (bearer, API key,
+  login, refresh, the run WebSocket) refuses the account with 401
+  ``demo_expired``. :func:`purge_expired` deletes the account, its
+  workspace and stored files ``demo_purge_grace_days`` later (scheduled in
+  ``pycaret_server.scheduler``).
+- **Restrictions** (403 ``demo_restricted``): the routes in
+  :data:`RESTRICTED_ROUTES` (API keys, external connections and data
+  source URLs, LLM calls, webhooks and alerts, email notifications,
+  invites, schedules, external deployment targets, notebook sessions,
+  billing), deployments other than ``workspace`` auth mode, request bodies
+  and uploads over ``demo_max_upload_bytes``, more than
+  ``demo_max_datasets`` data sources, more than ``demo_max_concurrent_runs``
+  trainings at once and more than ``demo_max_runs`` trainings in total.
+  In-app deployment and test predictions stay available.
+
+The route checks run in the auth dependency, so they are default-on for
+every route without opting in; the quota checks are called from the
+dataset and dispatch choke points (``billing.plans`` / ``runs.dispatch``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import HTTPException, Request, status
+from sqlalchemy import and_, delete, distinct, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from pycaret_server.config import get_settings
+from pycaret_server.db import (
+    DataSource,
+    DemoGrant,
+    Experiment,
+    Job,
+    Project,
+    Run,
+    Trial,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
+
+_log = logging.getLogger(__name__)
+
+#: Reserved, never-deliverable domain of demo accounts (RFC 2606).
+DEMO_EMAIL_DOMAIN = "demo.invalid"
+
+EXPIRED_CODE = "demo_expired"
+RESTRICTED_CODE = "demo_restricted"
+ALREADY_USED_CODE = "demo_already_used"
+CAPACITY_CODE = "demo_capacity"
+
+ALREADY_USED_MESSAGE = (
+    "You already used your free demo from this network. "
+    "Create an account or contact sales to continue."
+)
+EXPIRED_MESSAGE = "Your demo has ended. Create an account or contact sales to keep working."
+CAPACITY_MESSAGE = "Too many demos are running right now. Please try again in a little while."
+
+_API = "/api/v1"
+_ACTIVE = ("queued", "running")
+
+
+def as_utc(value: datetime | None) -> datetime | None:
+    """SQLite drops tz info on round-trips; treat naive values as UTC."""
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+# ------------------------------------------------------------------ identity
+
+
+def is_demo(user: Any) -> bool:
+    return bool(getattr(user, "is_demo", False))
+
+
+def is_expired(user: Any, now: datetime | None = None) -> bool:
+    """True for a demo account past its expiry (a demo without one is expired)."""
+    if not is_demo(user):
+        return False
+    expires = as_utc(user.demo_expires_at)
+    return expires is None or expires <= (now or datetime.now(UTC))
+
+
+def expired_error() -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        detail={"code": EXPIRED_CODE, "message": EXPIRED_MESSAGE},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def require_not_expired(user: Any) -> None:
+    if is_expired(user):
+        raise expired_error()
+
+
+def restricted(message: str) -> HTTPException:
+    return HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        detail={"code": RESTRICTED_CODE, "message": message},
+    )
+
+
+# --------------------------------------------------------- route restrictions
+
+_KEYS = "Demo accounts cannot create API keys. Create an account to use the API."
+_CONNECT = "Demo accounts cannot connect to external databases, services or URLs."
+_LLM = "AI assistant features are not available in the demo."
+_NOTIFY = "Demo accounts cannot send webhooks, alerts or email notifications."
+_INVITE = "Demo accounts cannot invite people. Create an account to work with your team."
+_DEPLOY = "Demo accounts can deploy inside the app only, not to external targets."
+_SCHEDULE = "Scheduled and automatic jobs are not available in the demo."
+_ACCOUNT = "This account setting is not available in the demo."
+_COMPUTE = "Notebook sessions are not available in the demo."
+_BILLING = "Demo workspaces cannot be upgraded. Contact sales to keep your work."
+
+#: ``(method, route path) -> reason``; paths are route templates under ``/api/v1``.
+RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
+    ("POST", "/auth/api-keys"): _KEYS,
+    ("POST", "/auth/change-password"): _ACCOUNT,
+    ("PUT", "/auth/me/notifications"): _NOTIFY,
+    ("POST", "/workspaces"): "Demo accounts have a single workspace.",
+    ("POST", "/workspaces/{workspace_id}/members"): _INVITE,
+    ("PATCH", "/workspaces/{workspace_id}/members/{user_id}"): _INVITE,
+    ("POST", "/projects/{project_id}/members"): _INVITE,
+    ("PATCH", "/projects/{project_id}/members/{user_id}"): _INVITE,
+    ("POST", "/workspaces/{workspace_id}/connections"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/preview"): _CONNECT,
+    ("GET", "/workspaces/{workspace_id}/connections/{connection_id}/tables"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/connections/{connection_id}/test"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/data-sources"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/data-sources/from-connection"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/secrets"): _CONNECT,
+    ("POST", "/workspaces/{workspace_id}/git-repositories"): _CONNECT,
+    ("PATCH", "/workspaces/{workspace_id}/git-repositories/{repo_id}"): _CONNECT,
+    ("POST", "/git-repositories/{repo_id}/publish"): _CONNECT,
+    ("PUT", "/workspaces/{workspace_id}/llm/settings"): _LLM,
+    ("POST", "/workspaces/{workspace_id}/llm/test-connection"): _LLM,
+    ("POST", "/workspaces/{workspace_id}/external-deployments"): _DEPLOY,
+    ("POST", "/external-deployments/{external_id}/rotate-key"): _DEPLOY,
+    ("POST", "/workspaces/{workspace_id}/webhooks"): _NOTIFY,
+    ("PATCH", "/webhooks/{webhook_id}"): _NOTIFY,
+    ("POST", "/webhooks/{webhook_id}/test"): _NOTIFY,
+    ("POST", "/workspaces/{workspace_id}/alert-rules"): _NOTIFY,
+    ("PATCH", "/alert-rules/{rule_id}"): _NOTIFY,
+    ("POST", "/workspaces/{workspace_id}/schedules"): _SCHEDULE,
+    ("PATCH", "/schedules/{job_id}"): _SCHEDULE,
+    ("POST", "/schedules/{job_id}/run-now"): _SCHEDULE,
+    ("PUT", "/deployments/{deployment_id}/retrain-settings"): _SCHEDULE,
+    ("PUT", "/deployments/{deployment_id}/drift-settings"): _SCHEDULE,
+    ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
+    ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
+}
+
+#: ``(method, path prefix) -> reason`` for whole route families.
+RESTRICTED_PREFIXES: tuple[tuple[str, str, str], ...] = (("POST", "/llm/", _LLM),)
+
+
+def route_restriction(method: str, path: str) -> str | None:
+    """Why a demo account may not call ``method path`` (route template), or None."""
+    method = method.upper()
+    rel = path[len(_API) :] if path.startswith(_API) else path
+    reason = RESTRICTED_ROUTES.get((method, rel))
+    if reason is not None:
+        return reason
+    for m, prefix, why in RESTRICTED_PREFIXES:
+        if method == m and rel.startswith(prefix):
+            return why
+    return None
+
+
+def _mb(n: int) -> str:
+    return f"{n / (1024 * 1024):.0f} MB" if n >= 1024 * 1024 else f"{n} bytes"
+
+
+def enforce_request_policy(request: Request, user: Any) -> None:
+    """Expiry, restricted routes and the body-size cap for a demo caller.
+
+    Called by the auth dependency for every authenticated request (bearer
+    and API key), so a new route is covered without anyone opting in.
+    """
+    if not is_demo(user):
+        return
+    require_not_expired(user)
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or request.url.path
+    reason = route_restriction(request.method, path)
+    if reason is not None:
+        raise restricted(reason)
+    cap = get_settings().demo_max_upload_bytes
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > cap:
+        raise restricted(f"Demo uploads are limited to {_mb(cap)}.")
+
+
+def check_deployment_auth_mode(user: Any, auth_mode: str) -> None:
+    """Demo deployments are callable only by signed-in workspace members."""
+    if is_demo(user) and auth_mode != "workspace":
+        raise restricted(_DEPLOY + " Public and API-key endpoints are not available.")
+
+
+# ------------------------------------------------------------ workspace quotas
+
+
+def demo_owner(db: Session, workspace_id: str) -> User | None:
+    """The demo account that owns ``workspace_id``, or None for a regular workspace."""
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return None
+    owner = db.get(User, ws.created_by)
+    return owner if is_demo(owner) else None
+
+
+def check_dataset_quota(db: Session, workspace_id: str, size_bytes: int | None = None) -> None:
+    """Refuse a data source over the demo's size cap or dataset count."""
+    if demo_owner(db, workspace_id) is None:
+        return
+    settings = get_settings()
+    if size_bytes is not None and size_bytes > settings.demo_max_upload_bytes:
+        raise restricted(f"Demo uploads are limited to {_mb(settings.demo_max_upload_bytes)}.")
+    count = db.scalar(
+        select(func.count()).select_from(DataSource).where(DataSource.workspace_id == workspace_id)
+    )
+    if size_bytes is None and int(count or 0) >= settings.demo_max_datasets:
+        raise restricted(f"A demo workspace holds at most {settings.demo_max_datasets} datasets.")
+
+
+def _active_trainings(db: Session, workspace_id: str) -> int:
+    """Runs with queued / running work, plus in-flight tune / ensemble actions."""
+    from pycaret_server.billing.plans import ACTION_JOB_KIND, _fresh_cutoff
+
+    cutoff = _fresh_cutoff()
+    runs = db.scalar(
+        select(func.count(distinct(Run.id)))
+        .select_from(Run)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .outerjoin(Trial, Trial.run_id == Run.id)
+        .where(
+            Project.workspace_id == workspace_id,
+            or_(
+                and_(Run.status.in_(_ACTIVE), Run.updated_at >= cutoff),
+                and_(Trial.status.in_(_ACTIVE), Trial.updated_at >= cutoff),
+            ),
+        )
+    )
+    actions = db.scalar(
+        select(func.count())
+        .select_from(Job)
+        .join(Run, Run.id == Job.run_id)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .where(
+            Project.workspace_id == workspace_id,
+            Job.kind == ACTION_JOB_KIND,
+            Job.status.in_(_ACTIVE),
+            Job.updated_at >= cutoff,
+        )
+    )
+    return int(runs or 0) + int(actions or 0)
+
+
+def claim_training(db: Session, workspace_id: str) -> bool:
+    """Admit one training (run, tune or ensemble) in a demo workspace.
+
+    Refuses while ``demo_max_concurrent_runs`` trainings are active, then
+    spends one unit of the ``demo_max_runs`` budget with a conditional
+    UPDATE (so concurrent requests cannot overspend it). The caller's commit
+    persists the claim. Returns True when the workspace is a demo one.
+    """
+    owner = demo_owner(db, workspace_id)
+    if owner is None:
+        return False
+    settings = get_settings()
+    if is_expired(owner):
+        raise restricted(EXPIRED_MESSAGE)
+    if _active_trainings(db, workspace_id) >= settings.demo_max_concurrent_runs:
+        raise restricted("A demo trains one model at a time. Wait for the current run to finish.")
+    claimed = db.execute(
+        update(User)
+        .where(User.id == owner.id, User.demo_runs_used < settings.demo_max_runs)
+        .values(demo_runs_used=User.demo_runs_used + 1)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if claimed != 1:
+        raise restricted(
+            f"This demo has used its {settings.demo_max_runs} training runs. "
+            "Create an account or contact sales to keep going."
+        )
+    return True
+
+
+# ------------------------------------------------------------------ creation
+
+
+def ip_hash(ip: str) -> str:
+    """HMAC-SHA256 of the normalised client IP, keyed with the server secret."""
+    key = get_settings().jwt_secret.encode("utf-8")
+    return hmac.new(key, f"demo-ip:{ip}".encode(), hashlib.sha256).hexdigest()
+
+
+@dataclass(frozen=True)
+class DemoAccount:
+    user: User
+    workspace_id: str
+    project_id: str | None
+    pipeline_spec_id: str | None
+
+
+def _already_used() -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        detail={"code": ALREADY_USED_CODE, "message": ALREADY_USED_MESSAGE},
+    )
+
+
+def _claim_grant(db: Session, digest: str, now: datetime) -> None:
+    """Record the grant for ``digest`` or raise 409 / 429 (not committed)."""
+    settings = get_settings()
+    window_start = now - timedelta(days=settings.demo_ip_window_days)
+    grant = db.scalar(select(DemoGrant).where(DemoGrant.ip_hash == digest))
+    if grant is not None and as_utc(grant.created_at) > window_start:
+        raise _already_used()
+    recent = db.scalar(
+        select(func.count())
+        .select_from(DemoGrant)
+        .where(DemoGrant.created_at > now - timedelta(hours=1))
+    )
+    if int(recent or 0) >= settings.demo_max_per_hour:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": CAPACITY_CODE, "message": CAPACITY_MESSAGE},
+            headers={"Retry-After": "600"},
+        )
+    try:
+        with db.begin_nested():
+            if grant is not None:  # the old grant left the window: renew it
+                grant.created_at = now
+            else:
+                db.add(DemoGrant(ip_hash=digest, created_at=now))
+            db.flush()
+    except IntegrityError:  # a concurrent request from the same network won
+        raise _already_used() from None
+
+
+def _seed(db: Session, user: User, workspace_id: str) -> tuple[str | None, str | None]:
+    """Stage the demo project from the configured template; commits everything.
+
+    A missing template or sample is logged and skipped (the demo still
+    works, with an empty workspace). Nothing is trained here: the visitor
+    starts the first run from the seeded pipeline.
+    """
+    from pycaret_server.api.sample_data import _read_catalog, _stage_quickstart
+    from pycaret_server.use_case_templates import get_template
+
+    template = get_template(get_settings().demo_template)
+    sample = {s.name: s for s in _read_catalog()}.get(template.sample_dataset) if template else None
+    if template is None or sample is None or not sample.available:
+        _log.warning("demo template %r is not available; demo left empty", template)
+        db.commit()
+        return None, None
+    res = _stage_quickstart(
+        db,
+        user.id,
+        workspace_id,
+        sample,
+        template.task,
+        target=template.target,
+        steps=template.steps_list(),
+        model_selection=template.model_selection(),
+        project_name=template.title,
+        pipeline_name=f"{template.title} v{template.version}",
+        description=f"Demo project from the {template.title} template: {template.description}",
+    )
+    return res.project_id, res.pipeline_spec_id
+
+
+def create_demo(db: Session, request: Request) -> DemoAccount:
+    """Create, seed and commit a demo account for the calling network.
+
+    The grant, the account, its workspace and the seeded project land in
+    one commit, so a refused or failed request leaves nothing behind.
+    """
+    from pycaret_server.ratelimit import client_ip
+
+    settings = get_settings()
+    if not settings.demo_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "the demo is not available")
+    now = datetime.now(UTC)
+    _claim_grant(db, ip_hash(client_ip(request, settings)), now)
+
+    suffix = secrets.token_hex(6)
+    user = User(
+        email=f"demo-{suffix}@{DEMO_EMAIL_DOMAIN}",
+        display_name="Demo user",
+        password_hash=None,  # no password: the demo is reachable only via its session
+        is_active=True,
+        is_superuser=False,
+        is_demo=True,
+        demo_expires_at=now + timedelta(hours=settings.demo_ttl_hours),
+        demo_runs_used=0,
+        email_verified_at=now,  # nothing to verify on a reserved domain
+        terms_accepted_at=now,
+        terms_version=settings.terms_version,
+    )
+    db.add(user)
+    db.flush()
+    workspace = Workspace(name=f"Demo workspace {suffix}", created_by=user.id)
+    db.add(workspace)
+    db.flush()
+    db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="admin"))
+    db.flush()
+    project_id, spec_id = _seed(db, user, workspace.id)
+    return DemoAccount(
+        user=user, workspace_id=workspace.id, project_id=project_id, pipeline_spec_id=spec_id
+    )
+
+
+def session_expiry(user: User, default: datetime) -> datetime:
+    """A demo's refresh session never outlives the demo itself."""
+    expires = as_utc(user.demo_expires_at) if is_demo(user) else None
+    return min(default, expires) if expires is not None else default
+
+
+# --------------------------------------------------------------------- purge
+
+
+def _purge_user(db: Session, user: User) -> None:
+    """Delete a demo account, its workspaces and their stored files.
+
+    Workspace rows cascade (ORM relationships plus ``ON DELETE CASCADE``
+    foreign keys) before the user row goes, so no ``RESTRICT`` reference to
+    the user is left inside them. If the account still created something
+    elsewhere (a workspace it was invited to), it is deactivated and
+    anonymised instead, like a self-deleted account.
+    """
+    from pycaret_server.db import Session as UserSession
+    from pycaret_server.storage.purge import collect_workspace_objects, purge_objects
+
+    workspaces = db.scalars(select(Workspace).where(Workspace.created_by == user.id)).all()
+    stored = collect_workspace_objects(db, [ws.id for ws in workspaces])
+    for ws in workspaces:
+        db.delete(ws)
+    db.flush()
+    try:
+        with db.begin_nested():
+            db.delete(user)
+            db.flush()
+    except IntegrityError:
+        now = datetime.now(UTC)
+        for row in db.scalars(select(UserSession).where(UserSession.user_id == user.id)):
+            row.revoked_at = row.revoked_at or now
+        db.execute(
+            delete(WorkspaceMember)
+            .where(WorkspaceMember.user_id == user.id)
+            .execution_options(synchronize_session=False)
+        )
+        user.is_active = False
+        user.password_hash = None
+        user.display_name = None
+        user.email = f"deleted-{user.id}@invalid"
+        user.demo_expires_at = None
+    db.commit()
+    purge_objects(stored)
+
+
+def purge_expired(db: Session | None = None, now: datetime | None = None) -> int:
+    """Delete demos expired more than ``demo_purge_grace_days`` ago; return the count.
+
+    Also forgets IP grants older than the reuse window. Each account is
+    purged in its own transaction; a failure is logged and the rest go on.
+    """
+    if db is None:
+        from pycaret_server.db import get_session
+
+        with get_session() as session:
+            return purge_expired(session, now)
+    settings = get_settings()
+    now = now or datetime.now(UTC)
+    cutoff = now - timedelta(days=settings.demo_purge_grace_days)
+    ids = db.scalars(
+        select(User.id).where(
+            User.is_demo.is_(True),
+            User.is_active.is_(True),
+            User.demo_expires_at.is_not(None),
+            User.demo_expires_at < cutoff,
+        )
+    ).all()
+    purged = 0
+    for user_id in ids:
+        user = db.get(User, user_id)
+        if user is None:
+            continue
+        try:
+            _purge_user(db, user)
+            purged += 1
+        except Exception:  # noqa: BLE001 - one bad account must not stop the sweep
+            db.rollback()
+            _log.exception("demo purge failed for user %s", user_id)
+    db.execute(
+        delete(DemoGrant)
+        .where(DemoGrant.created_at < now - timedelta(days=settings.demo_ip_window_days))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    if purged:
+        _log.info("purged %d expired demo account(s)", purged)
+    return purged
