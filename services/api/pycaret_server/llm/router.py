@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.crypto import decrypt as _decrypt_secret
 from pycaret_server.db import LLMConsultation, LLMProviderSetting
+from pycaret_server.llm.language import language_directive
 from pycaret_server.llm.providers import LLMProvider, get_provider
 from pycaret_server.llm.schemas import LLMAdvice
 
@@ -53,6 +54,8 @@ class ConsultationContext:
     # (e.g. strict validation of ``suggested_config_json`` against a catalogue).
     # An exception inside it is recorded as a malformed response.
     postprocess: Callable[[LLMAdvice], LLMAdvice] | None = None
+    # UI language of the caller (``en`` / ``es``); appended to the system prompt.
+    language: str | None = None
 
 
 def _egress_error(exc: BaseException) -> BaseException | None:
@@ -129,6 +132,26 @@ class LLMRouter:
             )
         )
 
+    def get_configured_setting(
+        self, session: Session, workspace_id: str
+    ) -> LLMProviderSetting | None:
+        """The row the settings screen shows: the enabled one, else the latest saved.
+
+        Unlike :meth:`get_active_setting` this also returns a row saved with
+        ``enabled=False`` (the key stays on file), so the UI can show it as
+        disabled instead of claiming nothing is configured. Callers that need
+        a *usable* provider must still check ``enabled`` and ``has_api_key``.
+        """
+        active = self.get_active_setting(session, workspace_id)
+        if active is not None:
+            return active
+        return session.scalar(
+            select(LLMProviderSetting)
+            .where(LLMProviderSetting.workspace_id == workspace_id)
+            .order_by(LLMProviderSetting.updated_at.desc(), LLMProviderSetting.created_at.desc())
+            .limit(1)
+        )
+
     def build_provider(self, setting: LLMProviderSetting) -> LLMProvider:
         if not setting.api_key_encrypted:
             raise NoLLMConfigured(f"LLM provider {setting.provider!r} has no API key set.")
@@ -170,7 +193,7 @@ class LLMRouter:
         error: str | None = None
         try:
             raw = provider.complete(
-                system=ctx.system,
+                system=ctx.system + language_directive(ctx.language),
                 user=ctx.user,
                 output_schema=ctx.output_schema,
             )

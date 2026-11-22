@@ -39,8 +39,10 @@ SYSTEM = (
     "guesses the majority class / the mean: it is never the top model; compare "
     "against it to judge whether the candidates beat guessing at all.\n"
     "\n"
-    "Output a verdict in suggested_action ('APPROVE', 'APPROVE WITH CAVEATS', "
-    "'DO NOT DEPLOY') followed by the reasoning. suggested_config_json "
+    "Set `verdict` to exactly one of: 'approve', 'caveats' (approve with "
+    "caveats), 'block' (do not deploy). Then write suggested_action as a "
+    "one-line verdict statement that agrees with `verdict`, followed by the "
+    "reasoning. suggested_config_json "
     "can hint at deployment-time config (e.g. `{'monitor': ['feature_drift'], "
     "'auth_mode': 'workspace'}`). Be direct; overestimate risks.\n"
 ) + UNTRUSTED_INPUT_RULE
@@ -49,12 +51,18 @@ OUTPUT_SCHEMA: dict = {
     "type": "object",
     "additionalProperties": False,
     "required": [
+        "verdict",
         "suggested_config_json",
         "suggested_action",
         "reasoning_summary",
         "risk_flags",
     ],
     "properties": {
+        "verdict": {
+            "type": "string",
+            "enum": ["approve", "caveats", "block"],
+            "description": "Deployment verdict code (never translated).",
+        },
         "suggested_config_json": {
             "type": "object",
             "description": "Optional deployment-time hints (monitor, auth_mode, replicas).",
@@ -63,8 +71,8 @@ OUTPUT_SCHEMA: dict = {
         "suggested_action": {
             "type": "string",
             "description": (
-                "Verdict: 'APPROVE' / 'APPROVE WITH CAVEATS: …' / "
-                "'DO NOT DEPLOY: …'. Start with the literal verdict word."
+                "One-line verdict statement (approve / approve with caveats / "
+                "do not deploy) in the response language, consistent with `verdict`."
             ),
         },
         "reasoning_summary": {
