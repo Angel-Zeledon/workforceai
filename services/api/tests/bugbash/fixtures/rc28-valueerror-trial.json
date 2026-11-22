@@ -1,0 +1,41 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "at least one array or dtype is required",
+  "frame": "pycaret/core/experiment.py:_create_model_supervised_native:1763",
+  "stage": "trial",
+  "observed_message": "at least one array or dtype is required",
+  "count": 3,
+  "example_ids": [
+   "fc-nofeatures",
+   "sp-pca-zero",
+   "sp-pca-float"
+  ]
+ },
+ "combo": {
+  "id": "fc-nofeatures",
+  "group": "frames_cls",
+  "task": "classification",
+  "profile": {
+   "n": 120,
+   "seed": 0,
+   "features": [],
+   "target": "bin",
+   "target_name": "y"
+  },
+  "steps": [],
+  "models": [
+   {
+    "id": "lr"
+   }
+  ],
+  "validation": null,
+  "forecast": null,
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "y\r\n1\r\n1\r\n1\r\n0\r\n0\r\n0\r\n1\r\n1\r\n0\r\n0\r\n0\r\n1\r\n0\r\n1\r\n0\r\n0\r\n1\r\n1\r\n0\r\n1\r\n1\r\n1\r\n0\r\n1\r\n1\r\n0\r\n0\r\n0\r\n0\r\n1\r\n0\r\n0\r\n0\r\n1\r\n1\r\n0\r\n0\r\n0\r\n1\r\n1\r\n0\r\n1\r\n1\r\n1\r\n1\r\n0\r\n1\r\n1\r\n1\r\n1\r\n1\r\n0\r\n1\r\n1\r\n0\r\n1\r\n0\r\n1\r\n0\r\n0\r\n0\r\n0\r\n1\r\n0\r\n1\r\n1\r\n1\r\n1\r\n1\r\n0\r\n0\r\n1\r\n1\r\n0\r\n1\r\n0\r\n0\r\n1\r\n0\r\n1\r\n0\r\n0\r\n0\r\n0\r\n0\r\n1\r\n1\r\n1\r\n0\r\n1\r\n0\r\n1\r\n0\r\n0\r\n1\r\n1\r\n1\r\n0\r\n0\r\n1\r\n1\r\n0\r\n0\r\n0\r\n1\r\n0\r\n0\r\n1\r\n0\r\n0\r\n0\r\n0\r\n1\r\n1\r\n1\r\n0\r\n1\r\n1\r\n0\r\n1\r\n"
+}

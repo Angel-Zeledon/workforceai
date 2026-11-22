@@ -1,0 +1,49 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "Input X contains NaN.",
+  "frame": "tests/bugbash/harness.py:_check_preds:406",
+  "stage": "predict:nan",
+  "observed_message": "Input X contains NaN.\nKMeans does not accept missing values encoded as NaN natively. For supervised learning, you might want to consider sklearn.ensemble.HistGradientBoostingClassifier and Regressor which accept missing values encoded as NaNs natively. Alternatively, it is possible to preprocess the data, for instance by using an imputer transformer in a pipeline or drop samples with missing value",
+  "count": 284,
+  "example_ids": [
+   "fc-bin-lr",
+   "fc-multi-lr",
+   "fc-str_bin-lr",
+   "fc-str_multi-lr",
+   "fc-imbalanced-lr",
+   "fc-bin_bool-lr",
+   "fc-tiny-8-bin-lr",
+   "fc-tiny-12-bin-lr"
+  ]
+ },
+ "combo": {
+  "id": "fu-tiny-clu-6",
+  "group": "frames_unsup",
+  "task": "clustering",
+  "profile": {
+   "n": 6,
+   "seed": 0,
+   "features": [
+    "num1",
+    "num2"
+   ],
+   "target": null,
+   "target_name": "y"
+  },
+  "steps": [],
+  "models": [
+   {
+    "id": "kmeans"
+   }
+  ],
+  "validation": null,
+  "forecast": null,
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "num1,num2\r\n0.1257302210933933,60.663577576717984\r\n-0.1321048632913019,72.94965609839984\r\n0.6404226504432821,54.36249914654229\r\n0.1049001171530397,93.50724237877682\r\n-0.535669373161111,81.58535541215322\r\n0.3615950549094847,0.2738500170148095\r\n"
+}

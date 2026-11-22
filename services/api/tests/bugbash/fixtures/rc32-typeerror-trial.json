@@ -1,0 +1,45 @@
+{
+ "root_cause": {
+  "exception": "TypeError",
+  "message": "'X' not supported between instances of 'X' and 'X'",
+  "frame": "pycaret/core/experiment.py:_native_setup_timeseries:1114",
+  "stage": "trial",
+  "observed_message": "'>' not supported between instances of 'str' and 'int'",
+  "count": 3,
+  "example_ids": [
+   "ft-str_target-naive",
+   "ft-str_target-ets",
+   "ft-str_target-arima"
+  ]
+ },
+ "combo": {
+  "id": "ft-str_target-naive",
+  "group": "frames_ts",
+  "task": "time_series",
+  "profile": {
+   "n": 60,
+   "seed": 0,
+   "features": [],
+   "target": "ts",
+   "target_name": "y",
+   "ts_shape": "str_target"
+  },
+  "steps": [],
+  "models": [
+   {
+    "id": "naive"
+   }
+  ],
+  "validation": null,
+  "forecast": {
+   "fh": 3,
+   "fold": 2
+  },
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "ds,y\r\n2020-01-01,a\r\n2020-02-01,b\r\n2020-03-01,a\r\n2020-04-01,b\r\n2020-05-01,a\r\n2020-06-01,b\r\n2020-07-01,a\r\n2020-08-01,b\r\n2020-09-01,a\r\n2020-10-01,b\r\n2020-11-01,a\r\n2020-12-01,b\r\n2021-01-01,a\r\n2021-02-01,b\r\n2021-03-01,a\r\n2021-04-01,b\r\n2021-05-01,a\r\n2021-06-01,b\r\n2021-07-01,a\r\n2021-08-01,b\r\n2021-09-01,a\r\n2021-10-01,b\r\n2021-11-01,a\r\n2021-12-01,b\r\n2022-01-01,a\r\n2022-02-01,b\r\n2022-03-01,a\r\n2022-04-01,b\r\n2022-05-01,a\r\n2022-06-01,b\r\n2022-07-01,a\r\n2022-08-01,b\r\n2022-09-01,a\r\n2022-10-01,b\r\n2022-11-01,a\r\n2022-12-01,b\r\n2023-01-01,a\r\n2023-02-01,b\r\n2023-03-01,a\r\n2023-04-01,b\r\n2023-05-01,a\r\n2023-06-01,b\r\n2023-07-01,a\r\n2023-08-01,b\r\n2023-09-01,a\r\n2023-10-01,b\r\n2023-11-01,a\r\n2023-12-01,b\r\n2024-01-01,a\r\n2024-02-01,b\r\n2024-03-01,a\r\n2024-04-01,b\r\n2024-05-01,a\r\n2024-06-01,b\r\n2024-07-01,a\r\n2024-08-01,b\r\n2024-09-01,a\r\n2024-10-01,b\r\n2024-11-01,a\r\n2024-12-01,b\r\n"
+}
