@@ -119,7 +119,7 @@
     "failed_one": "({{n}} failed)",
     "failed_other": "({{n}} failed)",
     "remaining": "~{{duration}} remaining",
-    "footer": "The leaderboard lands below as soon as the run finishes. Open the event log drawer for live per-model details — the run continues server-side if you close this tab."
+    "footer": "The leaderboard appears in the Leaderboard tab as soon as the run finishes. Open the event log drawer for live per-model details — the run continues server-side if you close this tab."
   },
   "liveStatus": {
     "open": "live",
@@ -170,6 +170,11 @@
     "clear": "Clear",
     "stack": "Stack",
     "blend": "Blend",
+    "combine": "Combine…",
+    "combineTitle": "Combine models",
+    "combineDescription": "Pick how to combine the selected models into a new one.",
+    "combineBlendBody": "The models vote or average their predictions.",
+    "combineStackBody": "A meta-learner is trained on their predictions.",
     "blendTitle": "Blend models",
     "blendDescription": "Combine the selected models into one that votes or averages their predictions. It trains as a new model in this run.",
     "blendSubmit": "Start blend",
@@ -325,6 +330,9 @@
     "eventLog": "Event log",
     "openEventLog": "Open event log",
     "modelCard": "Model card",
+    "registerBest": "Register best model",
+    "registerTitle": "Register best model",
+    "registerSubmit": "Register",
     "downloadBest": "Download best model",
     "cancelRun": "Cancel run",
     "cancelTitle": "Cancel this run?",

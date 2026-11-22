@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { llmApi } from '@/api/endpoints';
+import { settingsPath } from '@/nav/settingsSections';
 import { EMPTY_VALUE, formatDateTime, formatInteger } from '@/i18n/format';
 
 const TYPE_LABELS = {
@@ -226,7 +227,7 @@ function AdvisorPanel({
                 </li>
                 <li>
                   <Link
-                    to={`/workspaces/${workspaceId}/llm`}
+                    to={settingsPath(workspaceId, 'integrations', 'llm')}
                     onClick={onClose}
                     className="inline-flex items-center gap-1.5 text-accent-700 hover:underline dark:text-accent-400"
                   >
@@ -260,7 +261,7 @@ function ConnectPrompt({ workspaceId }: { workspaceId: string }) {
       <p className="text-sm text-ink-700 dark:text-ink-200">{t('aiAdvisor.connectTitle')}</p>
       <p className="hint">{t('aiAdvisor.connectBody')}</p>
       <Link
-        to={`/workspaces/${workspaceId}/llm`}
+        to={settingsPath(workspaceId, 'integrations', 'llm')}
         className="btn-primary inline-block"
       >
         {t('aiAdvisor.connectButton')}

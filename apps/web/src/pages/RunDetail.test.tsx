@@ -59,9 +59,6 @@ vi.mock('@/components/PlotlyFigure', () => ({
 }));
 
 import { RunDetail } from './RunDetail';
-import { RunResults } from './RunResults';
-import { TrialCompare } from './TrialCompare';
-import { ForecastWorkbench } from './ForecastWorkbench';
 
 const RUN = {
   id: 'r1abcdef',
@@ -108,9 +105,6 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/runs/:runId" element={<RunDetail />} />
-          <Route path="/runs/:runId/results" element={<RunResults />} />
-          <Route path="/runs/:runId/compare" element={<TrialCompare />} />
-          <Route path="/runs/:runId/forecast" element={<ForecastWorkbench />} />
           <Route
             path="/workspaces/:ws/projects/:p/pipeline-studio/:specId"
             element={<div>studio-page</div>}
@@ -281,16 +275,5 @@ describe('<RunDetail> tabs', () => {
     renderAt('/runs/r1abcdef?tab=forecast');
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(selectedTab()).toHaveTextContent('Leaderboard');
-  });
-});
-
-describe('old run URLs land on a tab', () => {
-  it.each([
-    ['/runs/r1abcdef/results', '/runs/r1abcdef?tab=leaderboard'],
-    ['/runs/r1abcdef/compare?a=lr&b=nb', '/runs/r1abcdef?a=lr&b=nb&tab=compare'],
-    ['/runs/r1abcdef/forecast', '/runs/r1abcdef?tab=forecast'],
-  ])('%s -> %s', async (from, to) => {
-    renderAt(from);
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(to));
   });
 });

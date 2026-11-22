@@ -13,7 +13,6 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { plotsApi } from '@/api/endpoints';
@@ -28,12 +27,6 @@ function usePlot(runId: string, kind: string, enabled: boolean) {
     enabled: !!runId && enabled,
     staleTime: 60_000,
   });
-}
-
-/** Old `/runs/:runId/forecast` URL: the workbench is a tab of the run page now. */
-export function ForecastWorkbench() {
-  const { runId = '' } = useParams<{ runId: string }>();
-  return <Navigate replace to={`/runs/${runId}?tab=forecast`} />;
 }
 
 type View = 'forecast' | 'decomposition' | 'residuals' | 'acf';

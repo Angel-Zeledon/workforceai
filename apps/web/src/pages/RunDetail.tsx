@@ -14,11 +14,11 @@
  * drops; polling stops once the run is terminal.
  */
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { Download, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
+import { BookMarked, Download, FileText, ListTree, Rocket, RotateCcw } from 'lucide-react';
 import { pipelinesApi, runsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Pipeline } from '@/api/types';
@@ -126,6 +126,7 @@ export function RunDetail() {
   }, []);
 
   const [deployOpen, setDeployOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
 
   const openCompare = (a: string, b: string) =>
     setSearchParams(
@@ -229,6 +230,9 @@ export function RunDetail() {
     ...(succeeded
       ? [{ label: t('runPage.modelCard'), icon: ListTree, to: `/runs/${runId}/model-card` }]
       : []),
+    ...(succeeded && best && canEdit
+      ? [{ label: t('runPage.registerBest'), icon: BookMarked, onSelect: () => setRegisterOpen(true) }]
+      : []),
     ...(best?.has_artifact
       ? [
           {
@@ -270,6 +274,14 @@ export function RunDetail() {
         overflow={overflow}
         tabs={<Tabs {...tab.tabsProps} />}
       />
+      {best && (
+        <RegisterBestDialog
+          runId={runId}
+          trialId={best.id}
+          open={registerOpen}
+          onClose={() => setRegisterOpen(false)}
+        />
+      )}
       {cancel.error && <p className="error">{errorMessage(cancel.error)}</p>}
 
       <div {...tab.panelProps} className="space-y-5">
@@ -403,6 +415,91 @@ function RunLogPanel({
         )}
       </section>
     </div>
+  );
+}
+
+// ─── Register the best model (pipeline + model registry version) ──
+
+function RegisterBestDialog({
+  runId,
+  trialId,
+  open,
+  onClose,
+}: {
+  runId: string;
+  trialId: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation('runs');
+  const qc = useQueryClient();
+  const id = useId();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const register = useMutation({
+    mutationFn: () =>
+      runsApi.trialPromote(runId, trialId, {
+        name: name.trim(),
+        description: description.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setName('');
+      setDescription('');
+      onClose();
+      void qc.invalidateQueries({ queryKey: ['runs', runId, 'trials'] });
+      void qc.invalidateQueries({ queryKey: ['pipelines'] });
+    },
+  });
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('runPage.registerTitle')}
+      description={t('trialDetail.promoteDescription')}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) register.mutate();
+        }}
+      >
+        <div>
+          <label htmlFor={`${id}-name`} className="field">
+            {t('fields.name', { ns: 'common' })}
+          </label>
+          <input
+            id={`${id}-name`}
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('trialDetail.promoteNamePlaceholder')}
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-desc`} className="field">
+            {t('trialDetail.descriptionOptional')}
+          </label>
+          <textarea
+            id={`${id}-desc`}
+            className="input"
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
+        {register.error && <p className="error">{errorMessage(register.error)}</p>}
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button onClick={onClose} data-dialog-close>
+            {t('actions.cancel', { ns: 'common' })}
+          </Button>
+          <Button type="submit" variant="primary" disabled={!name.trim() || register.isPending}>
+            {register.isPending ? t('modelCard.promoting') : t('runPage.registerSubmit')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

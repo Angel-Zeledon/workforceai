@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
+import { displayExperimentName } from '@/nav/routes';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 const COLUMNS = ['run', 'status', 'pipeline', 'bestModel', 'metric', 'started'] as const;
@@ -154,7 +155,7 @@ function RunRow({ run }: { run: ProjectRunItem }) {
           {t(`runStatus.${run.status}`, { defaultValue: run.status })}
         </span>
       </td>
-      <td className="px-4 py-2">{run.pipeline_name ?? run.experiment_name ?? EMPTY_VALUE}</td>
+      <td className="px-4 py-2">{run.pipeline_name ?? (run.experiment_name ? displayExperimentName(run.experiment_name) : EMPTY_VALUE)}</td>
       <td className="px-4 py-2">{run.best_model_name ?? EMPTY_VALUE}</td>
       <td className="px-4 py-2 tabular-nums">
         {run.primary_metric && run.primary_metric_value != null

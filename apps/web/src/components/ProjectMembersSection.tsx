@@ -20,6 +20,7 @@ import type { ProjectMember, ProjectRole } from '@/api/types';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Select } from '@/components/ui/Select';
 import { projectAccessQuery } from '@/hooks/useProjectAccess';
+import { settingsPath } from '@/nav/settingsSections';
 
 export interface ProjectMembersSectionProps {
   workspaceId: string;
@@ -117,7 +118,7 @@ export function ProjectMembersSection({ workspaceId, projectId }: ProjectMembers
               components={{
                 link: (
                   <Link
-                    to={`/workspaces/${workspaceId}/members`}
+                    to={settingsPath(workspaceId, 'members')}
                     className="text-accent-600 hover:underline dark:text-accent-400"
                   />
                 ),

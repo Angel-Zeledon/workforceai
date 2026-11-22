@@ -13,8 +13,8 @@ import { AdminIntegrations } from '@/pages/AdminIntegrations';
 import { AdminWorkspace } from '@/pages/AdminWorkspace';
 import { WorkspaceMembers } from '@/pages/WorkspaceMembers';
 import { AdminUsers } from '@/pages/AdminUsers';
-import { AuditLogViewer } from '@/pages/AuditLogViewer';
-import { QueueAdmin } from '@/pages/QueueAdmin';
+import { AuditLogPanel } from '@/pages/AuditLogViewer';
+import { QueuePanel } from '@/pages/QueueAdmin';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { useAuthStore } from '@/state/auth';
 import { setLanguage } from '@/i18n';
@@ -191,7 +191,7 @@ describe('admin: no raw literals', () => {
       },
     ]);
     const data = ['workspaces.create', 'auth.logout', 'POST', 'DELETE', '/api/v1/workspaces', '/api/v1/auth/session', 'admin-id', ...DATES];
-    const first = renderPseudo(at(<AuditLogViewer />, '/admin/audit', '/admin/audit'));
+    const first = renderPseudo(at(<AuditLogPanel />, '/admin/audit', '/admin/audit'));
     await userEvent.click(await screen.findByText('workspaces.create'));
     await userEvent.click(screen.getByText('auth.logout'));
     expect(screen.getByText(pseudo('(none)'))).toBeInTheDocument();
@@ -199,21 +199,20 @@ describe('admin: no raw literals', () => {
     first.unmount();
 
     m.audit.mockResolvedValue([]);
-    const second = renderPseudo(at(<AuditLogViewer />, '/admin/audit', '/admin/audit'));
+    const second = renderPseudo(at(<AuditLogPanel />, '/admin/audit', '/admin/audit'));
     await screen.findByText(pseudo('No matching audit rows.'));
     expectNoRawLiterals();
     second.unmount();
 
     useAuthStore.setState({ user: { ...ADMIN, is_superuser: false } as never });
-    renderPseudo(at(<AuditLogViewer />, '/admin/audit', '/admin/audit'));
-    expect(screen.getByRole('heading', { name: pseudo('Audit log') })).toBeInTheDocument();
+    renderPseudo(at(<AuditLogPanel />, '/admin/audit', '/admin/audit'));
     expect(screen.getByText('/workspaces/:id/audit')).toBeInTheDocument();
     expectNoRawLiterals();
   });
 
   it('queues and workers, loaded and empty', async () => {
     const data = ['redis', 'NVIDIA A100', 'nvidia-smi', 'cpu', 'gpu', 'default', 'w-abc123', ...DATES];
-    const { unmount } = renderPseudo(at(<QueueAdmin />, '/admin/queues', '/admin/queues'));
+    const { unmount } = renderPseudo(at(<QueuePanel />, '/admin/queues', '/admin/queues'));
     await screen.findByText('w-abc123');
     await screen.findByText(pseudo('2× devices'));
     expectNoRawLiterals(document.body, { allow: data });
@@ -227,7 +226,7 @@ describe('admin: no raw literals', () => {
       gpu: { available: false, count: 0, devices: [], source: 'none', error: null },
       worker_queues: ['gpu'],
     });
-    renderPseudo(at(<QueueAdmin />, '/admin/queues', '/admin/queues'));
+    renderPseudo(at(<QueuePanel />, '/admin/queues', '/admin/queues'));
     await screen.findByText(pseudo('No workers currently holding a lock'));
     await screen.findByText(pseudo('none detected'));
     expectNoRawLiterals(document.body, { allow: ['inline', 'gpu'] });
@@ -276,8 +275,7 @@ describe('admin: no raw literals', () => {
 describe('admin: Spanish', () => {
   it('renders the queue page in Spanish', async () => {
     await act(() => setLanguage('es'));
-    render(at(<QueueAdmin />, '/admin/queues', '/admin/queues'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Colas y workers' })).toBeInTheDocument();
+    render(at(<QueuePanel />, '/admin/queues', '/admin/queues'));
     expect(await screen.findByText('Workers activos')).toBeInTheDocument();
   });
 });

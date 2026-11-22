@@ -1,7 +1,7 @@
 /**
  * Account > API keys tab (`/account?tab=api-keys`) — personal API-key management.
- * `<ApiKeysPanel />` is the tab body; `ApiKeysScreen` keeps the legacy
- * `/account/api-keys` URL working by redirecting to the tab.
+ * `<ApiKeysPanel />` is the tab body; the old
+ * `/account/api-keys` URL redirects to the tab (see App.tsx).
  *
  * Not workspace-scoped: keys are issued against the current user. A workspace
  * scope can be attached at creation time for fine-grained access control;
@@ -16,7 +16,6 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { apiKeysApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -38,11 +37,6 @@ function isActive(k: {
 
 /** Scopes a key can be limited to. `admin` is only offered to superusers. */
 const KEY_SCOPES = ['predict', 'admin'] as const;
-
-/** Legacy URL: sends `/account/api-keys` to the Account tab. */
-export function ApiKeysScreen() {
-  return <Navigate replace to="/account?tab=api-keys" />;
-}
 
 export function ApiKeysPanel() {
   const isSuperuser = useAuthStore((s) => !!s.user?.is_superuser);

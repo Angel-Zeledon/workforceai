@@ -132,7 +132,7 @@ describe('GetStartedChecklist', () => {
     renderChecklist();
     await screen.findByText('3 of 4 complete');
     const link = screen.getByText('Review results').closest('a');
-    expect(link).toHaveAttribute('href', '/runs/r9/results');
+    expect(link).toHaveAttribute('href', '/runs/r9?tab=leaderboard');
   });
 
   it('shows an error state with retry instead of silently unticking', async () => {

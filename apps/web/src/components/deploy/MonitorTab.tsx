@@ -205,13 +205,13 @@ export function MonitorTab({
                   <div className="mt-0.5 flex gap-3 text-[12px]">
                     <Link
                       className="text-accent-700 hover:underline dark:text-accent-400"
-                      to={`/workspaces/${e.workspace_id}/monitoring`}
+                      to={`/workspaces/${e.workspace_id}/deployments?tab=health`}
                     >
                       {t('monitorTab.monitoring')}
                     </Link>
                     <Link
                       className="text-accent-700 hover:underline dark:text-accent-400"
-                      to={`/workspaces/${e.workspace_id}/drift`}
+                      to={`/workspaces/${e.workspace_id}/deployments?tab=health`}
                     >
                       {t('monitorTab.drift')}
                     </Link>

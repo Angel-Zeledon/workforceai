@@ -242,7 +242,7 @@ describe('<Layout> user menu', () => {
     fireEvent.click(btn);
     const menu = within(screen.getByRole('group', { name: 'Account' }));
     expect(menu.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account');
-    expect(menu.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account/api-keys');
+    expect(menu.getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/account?tab=api-keys');
     expect(menu.queryByRole('link', { name: 'Platform admin' })).toBeNull();
     for (const name of ['Light', 'Dark', 'System']) expect(menu.getByRole('radio', { name })).toBeInTheDocument();
     expect(menu.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/legal/terms');

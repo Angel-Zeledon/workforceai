@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { Connections } from '@/pages/Connections';
 import { Secrets } from '@/pages/Secrets';
 import { LLMSettings } from '@/pages/LLMSettings';
-import { ApiKeysScreen } from '@/pages/ApiKeysScreen';
+import { ApiKeysPanel } from '@/pages/ApiKeysScreen';
 import { UsagePlan } from '@/pages/UsagePlan';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { setLanguage } from '@/i18n';
@@ -220,7 +220,7 @@ describe('no raw literals (settings)', () => {
   });
 
   it('API keys: empty and with keys', async () => {
-    const { unmount } = renderPseudo(<ApiKeysScreen />, { wrapper: at('/account/api-keys', '/account/api-keys') });
+    const { unmount } = renderPseudo(<ApiKeysPanel />, { wrapper: at('/account/api-keys', '/account/api-keys') });
     await screen.findByText(pseudo('No API keys yet. Create one above.'));
     expectNoRawLiterals(document.body, { allow: ['ci-bot, laptop-local, ...'] });
     unmount();
@@ -230,7 +230,7 @@ describe('no raw literals (settings)', () => {
       { ...base, id: 'k1', name: 'laptop', prefix: 'pck_a', expires_at: null, revoked_at: null },
       { ...base, id: 'k2', name: 'old-ci', prefix: 'pck_b', expires_at: '2026-11-05T10:00:00Z', revoked_at: '2026-11-06T10:00:00Z' },
     ]);
-    renderPseudo(<ApiKeysScreen />, { wrapper: at('/account/api-keys', '/account/api-keys') });
+    renderPseudo(<ApiKeysPanel />, { wrapper: at('/account/api-keys', '/account/api-keys') });
     await screen.findByText('laptop');
     expectNoRawLiterals(document.body, {
       allow: ['laptop', 'old-ci', 'pck_a…', 'pck_b…', DATE, 'ci-bot, laptop-local, ...'],

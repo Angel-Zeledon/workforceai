@@ -6,6 +6,7 @@ import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { SessionSync } from '@/components/SessionSync';
 import { DocumentTitle, ScrollToTop } from '@/components/RouteEffects';
 import { NotFound } from '@/pages/NotFound';
+import { LEGACY_SETTINGS_REDIRECTS, isSettingsSection, settingsPath } from '@/nav/settingsSections';
 import { Layout } from '@/components/Layout';
 import { Setup } from '@/pages/Setup';
 import { Login } from '@/pages/Login';
@@ -30,33 +31,18 @@ const ExperimentDetail = lazy(() => import('@/pages/ExperimentDetail').then((m) 
 const ProjectRuns = lazy(() => import('@/pages/ProjectRuns').then((m) => ({ default: m.ProjectRuns })));
 const RunDetail = lazy(() => import('@/pages/RunDetail').then((m) => ({ default: m.RunDetail })));
 const TrialDetail = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialDetail })));
-const TrialCompare = lazy(() => import('@/pages/TrialCompare').then((m) => ({ default: m.TrialCompare })));
 const ModelCard = lazy(() => import('@/pages/ModelCard').then((m) => ({ default: m.ModelCard })));
 const DataProfile = lazy(() => import('@/pages/DataProfile').then((m) => ({ default: m.DataProfile })));
-const ForecastWorkbench = lazy(() => import('@/pages/ForecastWorkbench').then((m) => ({ default: m.ForecastWorkbench })));
+const WorkspaceSettings = lazy(() => import('@/pages/WorkspaceSettings').then((m) => ({ default: m.WorkspaceSettings })));
 const Deployments = lazy(() => import('@/pages/Deployments').then((m) => ({ default: m.Deployments })));
 const DeploymentDetail = lazy(() => import('@/pages/DeploymentDetail').then((m) => ({ default: m.DeploymentDetail })));
-const LLMSettings = lazy(() => import('@/pages/LLMSettings').then((m) => ({ default: m.LLMSettings })));
 const AccountSettings = lazy(() => import('@/pages/AccountSettings').then((m) => ({ default: m.AccountSettings })));
-const ApiKeysScreen = lazy(() => import('@/pages/ApiKeysScreen').then((m) => ({ default: m.ApiKeysScreen })));
-const WorkspaceMembers = lazy(() => import('@/pages/WorkspaceMembers').then((m) => ({ default: m.WorkspaceMembers })));
-const UsagePlan = lazy(() => import('@/pages/UsagePlan').then((m) => ({ default: m.UsagePlan })));
-const AuditLogViewer = lazy(() => import('@/pages/AuditLogViewer').then((m) => ({ default: m.AuditLogViewer })));
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
-const AdminWorkspace = lazy(() => import('@/pages/AdminWorkspace').then((m) => ({ default: m.AdminWorkspace })));
-const AdminIntegrations = lazy(() => import('@/pages/AdminIntegrations').then((m) => ({ default: m.AdminIntegrations })));
-const Schedules = lazy(() => import('@/pages/Schedules').then((m) => ({ default: m.Schedules })));
-const ExperimentTemplates = lazy(() => import('@/pages/ExperimentTemplates').then((m) => ({ default: m.ExperimentTemplates })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
-const Webhooks = lazy(() => import('@/pages/Webhooks').then((m) => ({ default: m.Webhooks })));
-const QueueAdmin = lazy(() => import('@/pages/QueueAdmin').then((m) => ({ default: m.QueueAdmin })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
 const Analyses = lazy(() => import('@/pages/Analyses').then((m) => ({ default: m.Analyses })));
 const RegisteredModels = lazy(() => import('@/pages/RegisteredModels').then((m) => ({ default: m.RegisteredModels })));
 const RegisteredModelDetail = lazy(() => import('@/pages/RegisteredModelDetail').then((m) => ({ default: m.RegisteredModelDetail })));
-const Secrets = lazy(() => import('@/pages/Secrets').then((m) => ({ default: m.Secrets })));
-const Connections = lazy(() => import('@/pages/Connections').then((m) => ({ default: m.Connections })));
-const GitRepositories = lazy(() => import('@/pages/GitRepositories').then((m) => ({ default: m.GitRepositories })));
 const Datasets = lazy(() => import('@/pages/Datasets').then((m) => ({ default: m.Datasets })));
 const AllDatasets = lazy(() => import('@/pages/AllDatasets').then((m) => ({ default: m.AllDatasets })));
 const PipelineStudioList = lazy(() => import('@/pages/PipelineStudioList').then((m) => ({ default: m.PipelineStudioList })));
@@ -88,52 +74,21 @@ export default function App() {
  * URL, merges `search` over the existing query and keeps the hash. Replaces
  * history so Back never loops.
  */
-function Redirect({ to, search }: { to: string; search?: Record<string, string> }) {
+function Redirect({ to, search, hash }: { to: string; search?: Record<string, string>; hash?: string }) {
   const params = useParams();
   const loc = useLocation();
   const pathname = to.replace(/:(\w+)/g, (_, k: string) => encodeURIComponent(params[k] ?? ''));
   const sp = new URLSearchParams(loc.search);
   for (const [k, v] of Object.entries(search ?? {})) sp.set(k, v);
   const qs = sp.toString();
-  return <Navigate replace to={{ pathname, search: qs ? `?${qs}` : '', hash: loc.hash }} />;
+  return <Navigate replace to={{ pathname, search: qs ? `?${qs}` : '', hash: hash ? `#${hash}` : loc.hash }} />;
 }
 
-/**
- * Settings hub. Maps each sub-page slug to the existing pages until the
- * shell with sub-nav (package N8) replaces this.
- */
-function SettingsHub() {
-  const { settingsTab = 'general' } = useParams();
-  switch (settingsTab) {
-    case 'general':
-      return <AdminWorkspace />;
-    case 'members':
-      return <WorkspaceMembers />;
-    case 'usage':
-      return <UsagePlan />;
-    case 'connections':
-      return (
-        <>
-          <Connections />
-          <Secrets />
-        </>
-      );
-    case 'integrations':
-      return (
-        <>
-          <AdminIntegrations />
-          <LLMSettings />
-          <Webhooks />
-          <GitRepositories />
-        </>
-      );
-    case 'automation':
-      return <Schedules />;
-    case 'templates':
-      return <ExperimentTemplates />;
-    default:
-      return <NotFound />;
-  }
+/** Settings hub; an unknown section slug is a 404 rather than General. */
+function SettingsRoute() {
+  const { settingsTab } = useParams();
+  if (settingsTab !== undefined && !isSettingsSection(settingsTab)) return <NotFound />;
+  return <WorkspaceSettings />;
 }
 
 function AppRoutes() {
@@ -166,8 +121,8 @@ function AppRoutes() {
           element={<ProjectRuns />}
         />
         {/* Settings hub; sub-pages by slug (see SettingsHub). */}
-        <Route path="/workspaces/:wsId/settings" element={<SettingsHub />} />
-        <Route path="/workspaces/:wsId/settings/:settingsTab" element={<SettingsHub />} />
+        <Route path="/workspaces/:wsId/settings" element={<SettingsRoute />} />
+        <Route path="/workspaces/:wsId/settings/:settingsTab" element={<SettingsRoute />} />
         {/* Platform admin and account hubs. */}
         <Route path="/admin" element={<Redirect to="/admin/users" />} />
         <Route path="/account/profile" element={<Redirect to="/account" />} />
@@ -178,17 +133,13 @@ function AppRoutes() {
         <Route path="/workspaces/:wsId/lineage" element={<Redirect to="/workspaces/:wsId/models" search={{ tab: "lineage" }} />} />
         <Route path="/workspaces/:wsId/monitoring" element={<Redirect to="/workspaces/:wsId/deployments" search={{ tab: "health" }} />} />
         <Route path="/workspaces/:wsId/drift" element={<Redirect to="/workspaces/:wsId/deployments" search={{ tab: "health" }} />} />
-        <Route path="/workspaces/:wsId/admin" element={<Redirect to="/workspaces/:wsId/settings" />} />
-        <Route path="/workspaces/:wsId/members" element={<Redirect to="/workspaces/:wsId/settings/members" />} />
-        <Route path="/workspaces/:wsId/billing" element={<Redirect to="/workspaces/:wsId/settings/usage" />} />
-        <Route path="/workspaces/:wsId/connections" element={<Redirect to="/workspaces/:wsId/settings/connections" />} />
-        <Route path="/workspaces/:wsId/secrets" element={<Redirect to="/workspaces/:wsId/settings/connections" />} />
-        <Route path="/workspaces/:wsId/llm" element={<Redirect to="/workspaces/:wsId/settings/integrations" />} />
-        <Route path="/workspaces/:wsId/admin/integrations" element={<Redirect to="/workspaces/:wsId/settings/integrations" />} />
-        <Route path="/workspaces/:wsId/webhooks" element={<Redirect to="/workspaces/:wsId/settings/integrations" />} />
-        <Route path="/workspaces/:wsId/git" element={<Redirect to="/workspaces/:wsId/settings/integrations" />} />
-        <Route path="/workspaces/:wsId/schedules" element={<Redirect to="/workspaces/:wsId/settings/automation" />} />
-        <Route path="/workspaces/:wsId/templates" element={<Redirect to="/workspaces/:wsId/settings/templates" />} />
+        {Object.entries(LEGACY_SETTINGS_REDIRECTS).map(([suffix, { section, hash }]) => (
+          <Route
+            key={suffix}
+            path={`/workspaces/:wsId${suffix}`}
+            element={<Redirect to={settingsPath(':wsId', section)} hash={hash} />}
+          />
+        ))}
         <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
         <Route
           path="/workspaces/:wsId/projects/:projectId"
@@ -216,18 +167,18 @@ function AppRoutes() {
           path="/runs/:runId/trials/:trialId"
           element={<TrialDetail />}
         />
-        <Route path="/runs/:runId/compare" element={<TrialCompare />} />
+        <Route path="/runs/:runId/compare" element={<Redirect to="/runs/:runId" search={{ tab: 'compare' }} />} />
         <Route path="/runs/:runId/model-card" element={<ModelCard />} />
         <Route
           path="/workspaces/:wsId/datasets/:dataSourceId/profile"
           element={<DataProfile />}
         />
-        <Route path="/runs/:runId/forecast" element={<ForecastWorkbench />} />
+        <Route path="/runs/:runId/forecast" element={<Redirect to="/runs/:runId" search={{ tab: 'forecast' }} />} />
         <Route path="/workspaces/:wsId/deployments" element={<Deployments />} />
         <Route path="/deployments/:deploymentId" element={<DeploymentDetail />} />
         <Route path="/account" element={<AccountSettings />} />
-        <Route path="/account/api-keys" element={<ApiKeysScreen />} />
-        <Route path="/admin/audit" element={<AuditLogViewer />} />
+        <Route path="/account/api-keys" element={<Redirect to="/account" search={{ tab: 'api-keys' }} />} />
+        <Route path="/admin/audit" element={<Redirect to="/admin/users" search={{ tab: 'audit' }} />} />
         <Route path="/admin/users" element={<AdminUsers />} />
         <Route path="/workspaces/:wsId/use-cases" element={<UseCaseTemplates />} />
         {/* Phase 7 — model registry. */}
@@ -250,7 +201,7 @@ function AppRoutes() {
           element={<Analyses />}
         />
         {/* Phase 14 — queue + worker admin. */}
-        <Route path="/admin/queues" element={<QueueAdmin />} />
+        <Route path="/admin/queues" element={<Redirect to="/admin/users" search={{ tab: 'queues' }} />} />
         {/* Phase 4 — secrets / connections / git / datasets. */}
         <Route path="/workspaces/:wsId/datasets" element={<AllDatasets />} />
         <Route

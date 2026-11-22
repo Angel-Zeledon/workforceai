@@ -110,7 +110,7 @@ export function GetStartedChecklist({ wsId }: { wsId: string }) {
       title: t('checklist.reviewTitle'),
       hint: t('checklist.reviewHint'),
       done: progress.succeeded_run_id !== null,
-      to: progress.succeeded_run_id ? `/runs/${progress.succeeded_run_id}/results` : studio,
+      to: progress.succeeded_run_id ? `/runs/${progress.succeeded_run_id}?tab=leaderboard` : studio,
       icon: LineChart,
     },
   ];

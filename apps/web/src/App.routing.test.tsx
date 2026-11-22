@@ -453,32 +453,42 @@ describe('document title', () => {
 describe('navigation redesign routes', () => {
   const cases: Array<[string, string, string]> = [
     ['/workspaces/w1/home', '/workspaces/w1', 'PAGE WorkspaceDetail'],
+    ['/workspaces/w1/home?new=project#x', '/workspaces/w1?new=project#x', 'PAGE WorkspaceDetail'],
     ['/runs/r1/results', '/runs/r1?tab=leaderboard', 'RUN RESULTS'],
     ['/runs/r1/results?x=1#h', '/runs/r1?x=1&tab=leaderboard#h', 'RUN RESULTS'],
+    ['/runs/r1/compare?a=t1&b=t2', '/runs/r1?a=t1&b=t2&tab=compare', 'RUN RESULTS'],
+    ['/runs/r1/forecast', '/runs/r1?tab=forecast', 'RUN RESULTS'],
     ['/workspaces/w1/approvals', '/workspaces/w1/models?tab=approvals', 'PAGE RegisteredModels'],
+    ['/workspaces/w1/approvals?project=p1', '/workspaces/w1/models?project=p1&tab=approvals', 'PAGE RegisteredModels'],
     ['/workspaces/w1/lineage', '/workspaces/w1/models?tab=lineage', 'PAGE RegisteredModels'],
+    ['/workspaces/w1/lineage?project=p1', '/workspaces/w1/models?project=p1&tab=lineage', 'PAGE RegisteredModels'],
     ['/workspaces/w1/monitoring', '/workspaces/w1/deployments?tab=health', 'PAGE Deployments'],
+    ['/workspaces/w1/monitoring?project=p1', '/workspaces/w1/deployments?project=p1&tab=health', 'PAGE Deployments'],
     ['/workspaces/w1/drift', '/workspaces/w1/deployments?tab=health', 'PAGE Deployments'],
+    ['/workspaces/w1/drift?project=p1', '/workspaces/w1/deployments?project=p1&tab=health', 'PAGE Deployments'],
     ['/workspaces/w1/admin', '/workspaces/w1/settings', 'PAGE AdminWorkspace'],
     ['/workspaces/w1/members', '/workspaces/w1/settings/members', 'PAGE WorkspaceMembers'],
     ['/workspaces/w1/billing', '/workspaces/w1/settings/usage', 'PAGE UsagePlan'],
-    ['/workspaces/w1/connections', '/workspaces/w1/settings/connections', 'PAGE Connections'],
-    ['/workspaces/w1/secrets', '/workspaces/w1/settings/connections', 'PAGE Secrets'],
-    ['/workspaces/w1/llm', '/workspaces/w1/settings/integrations', 'PAGE LLMSettings'],
+    ['/workspaces/w1/connections', '/workspaces/w1/settings/connections#connections', 'PAGE Connections'],
+    ['/workspaces/w1/secrets', '/workspaces/w1/settings/connections#secrets', 'PAGE Secrets'],
+    ['/workspaces/w1/llm', '/workspaces/w1/settings/integrations#llm', 'PAGE LLMSettings'],
     ['/workspaces/w1/admin/integrations', '/workspaces/w1/settings/integrations', 'PAGE AdminIntegrations'],
-    ['/workspaces/w1/webhooks', '/workspaces/w1/settings/integrations', 'PAGE Webhooks'],
-    ['/workspaces/w1/git', '/workspaces/w1/settings/integrations', 'PAGE GitRepositories'],
+    ['/workspaces/w1/webhooks', '/workspaces/w1/settings/integrations#webhooks', 'PAGE Webhooks'],
+    ['/workspaces/w1/git', '/workspaces/w1/settings/integrations#git', 'PAGE GitRepositories'],
     ['/workspaces/w1/schedules', '/workspaces/w1/settings/automation', 'PAGE Schedules'],
     ['/workspaces/w1/templates', '/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
     ['/admin', '/admin/users', 'PAGE AdminUsers'],
+    ['/admin/audit', '/admin/users?tab=audit', 'PAGE AdminUsers'],
+    ['/admin/queues', '/admin/users?tab=queues', 'PAGE AdminUsers'],
     ['/account/profile', '/account', 'PAGE AccountSettings'],
+    ['/account/api-keys', '/account?tab=api-keys', 'PAGE AccountSettings'],
   ];
 
   it.each(cases)('%s redirects to %s', async (from, to, marker) => {
     signedIn();
     renderApp(from);
     expect(await screen.findByText(new RegExp(marker))).toBeInTheDocument();
-    expect(screen.getByTestId('loc')).toHaveTextContent(to);
+    expect(screen.getByTestId('loc').textContent).toBe(to);
   });
 
   it.each([

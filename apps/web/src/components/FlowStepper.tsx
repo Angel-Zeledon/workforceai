@@ -2,66 +2,14 @@
  * Project workflow stepper (spec 2.6 / mockup `.stepper`):
  * data -> pipeline -> train -> compare -> deploy -> monitor.
  *
- * `deriveFlow` is pure: every step's state comes from counts the caller read
- * from the API (nothing is estimated). The first step that is not done is the
- * "next" step; the Overview turns it into its one primary action.
+ * The step logic (`deriveFlow`) lives in `flowSteps.ts`.
  */
 
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export type FlowStepKey = 'data' | 'pipeline' | 'train' | 'compare' | 'deploy' | 'monitor';
-export type FlowStepState = 'done' | 'next' | 'todo';
-
-export const FLOW_STEPS: readonly FlowStepKey[] = [
-  'data',
-  'pipeline',
-  'train',
-  'compare',
-  'deploy',
-  'monitor',
-];
-
-/** Real counts for one project. */
-export interface FlowCounts {
-  /** Data sources in the workspace (they are workspace-scoped). */
-  datasets: number;
-  /** Pipeline specs in the project. */
-  pipelines: number;
-  /** Runs started in the project (any status). */
-  runs: number;
-  /** Succeeded runs whose leaderboard has at least one model. */
-  comparedRuns: number;
-  /** Deployments serving a model trained by one of the project's runs. */
-  deployments: number;
-  /** Of those, deployments that have answered at least one prediction. */
-  servingDeployments: number;
-}
-
-export interface FlowStepInfo {
-  key: FlowStepKey;
-  state: FlowStepState;
-}
-
-export function deriveFlow(c: FlowCounts): { steps: FlowStepInfo[]; next: FlowStepKey | null } {
-  const done: Record<FlowStepKey, boolean> = {
-    data: c.datasets > 0,
-    pipeline: c.pipelines > 0,
-    train: c.runs > 0,
-    compare: c.comparedRuns > 0,
-    deploy: c.deployments > 0,
-    monitor: c.servingDeployments > 0,
-  };
-  const next = FLOW_STEPS.find((k) => !done[k]) ?? null;
-  return {
-    next,
-    steps: FLOW_STEPS.map((key) => ({
-      key,
-      state: done[key] ? 'done' : key === next ? 'next' : 'todo',
-    })),
-  };
-}
+import type { FlowStepInfo, FlowStepKey } from './flowSteps';
 
 export interface FlowStepperProps {
   steps: readonly FlowStepInfo[];

@@ -46,7 +46,7 @@ function mount(
               />
             }
           />
-          <Route path="/runs/:id/results" element={<p>results page</p>} />
+          <Route path="/runs/:id" element={<p>results page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -97,7 +97,7 @@ describe('TrainingOverlay', () => {
     mount({}, true);
     expect(await screen.findByText('results page')).toBeInTheDocument();
     expect(navSpy).toHaveBeenCalledTimes(1);
-    expect(navSpy).toHaveBeenCalledWith('/runs/r1/results', { replace: true });
+    expect(navSpy).toHaveBeenCalledWith('/runs/r1?tab=leaderboard', { replace: true });
   });
 
   it('on failure shows run error, first trial error, focuses heading, and Back works', async () => {
@@ -170,7 +170,7 @@ describe('TrainingChip', () => {
     const d = vi.fn();
     chip(d);
     expect(await screen.findByText('Training finished')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1/results');
+    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/runs/r1?tab=leaderboard');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(d).toHaveBeenCalled();
   });

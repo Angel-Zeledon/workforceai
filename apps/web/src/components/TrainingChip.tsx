@@ -29,7 +29,7 @@ export function TrainingChip({
     >
       <span className="text-ink-700 dark:text-ink-300">{label}</span>
       <Link
-        to={done ? `/runs/${runId}/results` : `/runs/${runId}`}
+        to={done ? `/runs/${runId}?tab=leaderboard` : `/runs/${runId}`}
         className="text-accent-600 hover:underline"
       >
         {t('actions.view', { ns: 'common' })}

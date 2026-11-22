@@ -22,7 +22,6 @@ vi.mock('@/api/client', () => {
 });
 
 import { Approvals } from './Approvals';
-import { QueueAdmin } from './QueueAdmin';
 import { Workspaces } from './Workspaces';
 
 function renderAt(el: ReactElement, path: string, route: string) {
@@ -40,7 +39,6 @@ function renderAt(el: ReactElement, path: string, route: string) {
 
 const CASES: [string, ReactElement, string, string, RegExp][] = [
   ['Approvals', <Approvals />, '/workspaces/ws-1/approvals', '/workspaces/:wsId/approvals', /^Approvals$/],
-  ['QueueAdmin', <QueueAdmin />, '/admin/queues', '/admin/queues', /^Queues & workers$/],
   ['Workspaces', <Workspaces />, '/', '/', /^Workspaces$/],
 ];
 
