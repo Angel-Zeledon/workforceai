@@ -33,20 +33,21 @@ vi.mock('react-plotly.js', () => ({
 describe('TuneHistorySection', () => {
   afterEach(() => useUIPrefs.setState({ theme: 'light' }));
 
-  it('uses dark-theme grid and text colours in dark mode', () => {
+  it('uses dark-theme grid and text colours in dark mode', async () => {
     const params = {
       _tuning: { method: 'optuna' },
       _cv_history: { mean_test_score: [0.5], std_test_score: [0], params: [{}] },
     };
     const { unmount } = render(<TuneHistorySection params={params} />);
-    expect(screen.getByTestId('colors')).toHaveTextContent('#e4e4e7 #52525b');
+    // Plotly loads lazily (LazyPlot), so await the chart.
+    expect(await screen.findByTestId('colors')).toHaveTextContent('#e4e4e7 #52525b');
     unmount();
     useUIPrefs.setState({ theme: 'dark' });
     render(<TuneHistorySection params={params} />);
-    expect(screen.getByTestId('colors')).toHaveTextContent('#3f3f46 #a1a1aa');
+    expect(await screen.findByTestId('colors')).toHaveTextContent('#3f3f46 #a1a1aa');
   });
 
-  it('plots the stored Bayesian history and summarises the run', () => {
+  it('plots the stored Bayesian history and summarises the run', async () => {
     render(
       <TuneHistorySection
         params={{
@@ -71,7 +72,7 @@ describe('TuneHistorySection', () => {
       screen.getByText(/Bayesian search \(optuna\): 3 of 5 trials ran, stopped by the 60s timeout/),
     ).toBeInTheDocument();
     expect(screen.getByText(/1 failed and not plotted/)).toBeInTheDocument();
-    expect(screen.getByTestId('x-title')).toHaveTextContent('Trial');
+    expect(await screen.findByTestId('x-title')).toHaveTextContent('Trial');
     expect(JSON.parse(screen.getByTestId('trace-CV score').textContent ?? '')).toEqual({
       x: [1, 3],
       y: [0.8, 0.9],
@@ -90,7 +91,7 @@ describe('TuneHistorySection', () => {
     expect(screen.getByText('Best params unavailable for this trial.')).toBeInTheDocument();
   });
 
-  it('keeps the iteration axis for random search', () => {
+  it('keeps the iteration axis for random search', async () => {
     render(
       <TuneHistorySection
         params={{
@@ -100,6 +101,6 @@ describe('TuneHistorySection', () => {
       />,
     );
     expect(screen.getByText('Random search')).toBeInTheDocument();
-    expect(screen.getByTestId('x-title')).toHaveTextContent('Iteration');
+    expect(await screen.findByTestId('x-title')).toHaveTextContent('Iteration');
   });
 });
