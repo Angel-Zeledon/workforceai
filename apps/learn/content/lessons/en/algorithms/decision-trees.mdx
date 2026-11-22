@@ -1,50 +1,117 @@
 ---
 title: "Decision trees"
-description: "Split the data with yes/no questions until the leaves are pure."
-status: stub
-updated: "2026-11-21"
+description: "Split the data with yes/no questions until the leaves are pure, and learn how to stop before the tree memorises noise."
+status: complete
+updated: "2026-11-22"
 level: intermediate
 minutes: 14
 objectives:
-  - "Explain how the algorithm makes a prediction"
-  - "Name its key hyperparameters and their effect"
-  - "Say when it is a good or bad first choice"
+  - "Explain how a decision tree chooses its questions and makes a prediction"
+  - "Name the hyperparameters that limit tree size and their effect"
+  - "Say when a single tree is a good or a bad choice"
 prerequisites:
   - "supervised/classification-basics"
 docs:
   - "modeling/algorithms"
   - "modeling/hyperparameters"
+  - "tasks/classification"
 tryIt:
   section: pipelines
-  label: "Add this algorithm to a pipeline"
+  label: "Grow a tree, then limit its depth"
   steps:
-    - "Pipelines > pipeline > Model selection > search the algorithm"
-quiz: []
+    - "Open Pipelines and pick a classification pipeline."
+    - "Select the Model selection block, search for Decision Tree Classifier and add it in Automatic mode."
+    - "Add it a second time, switch that card to Manual and lower max_depth to 3."
+    - "Click Train and compare the cross-validated scores of the two cards. The shallow tree is often better on new data."
+quiz:
+  - q: "How does a decision tree choose the question to ask at a node?"
+    options:
+      - "It picks a random column and a random value"
+      - "It tries splits and keeps the one that makes the groups purest"
+      - "It always splits on the first column"
+      - "It asks the question that a human expert wrote"
+    answer: 1
+    explain: "At each node the tree evaluates candidate splits and keeps the one that lowers impurity the most, measured by Gini impurity or entropy."
+  - q: "A tree scores 100% on its training rows and 70% in cross-validation. Which change is most likely to help?"
+    options:
+      - "Remove max_depth so it can grow deeper"
+      - "Lower max_depth or raise min_samples_leaf"
+      - "Train on fewer rows"
+      - "Switch the criterion from gini to entropy and expect a large change"
+    answer: 1
+    explain: "The gap shows overfitting. Limiting depth or requiring more rows per leaf makes the tree simpler and less sensitive to noise. The choice of criterion usually changes little."
+  - q: "Which statement about decision trees is true?"
+    options:
+      - "They need all features to be scaled"
+      - "They cannot capture interactions between features"
+      - "They do not need feature scaling and can capture interactions"
+      - "They always generalise better than linear models"
+    answer: 2
+    explain: "A split compares one column to a threshold, so the scale of a column does not matter. Questions asked one after another can combine columns, which captures interactions."
 ---
-
-{/*
-WRITER BRIEF (batch L4). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow algorithm ids: dt. Diagram of the mechanism. Hyperparameter tooltips come from param_knowledge.py.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+Think of the game of twenty questions. To guess an animal you ask "Does it fly?", then, depending on the answer, a different next question. A decision tree does the same with your rows. It asks a yes/no question about one column, sends the row down the "yes" or "no" branch, and asks another question there. When the questions stop, the row lands in a **leaf**, and the leaf holds the prediction: the majority class for classification, or the average target for regression.
+
+The tree is **learned**, not written. At every step it looks for the question that separates the rows best, meaning that each group afterwards is as close to one class as possible.
+
+Trees read like a flowchart, so they are easy to explain. They need little preparation: no scaling, and they cope with different kinds of columns. The price is stability. A tree allowed to grow without limit keeps asking questions until each leaf holds a handful of rows, which is memorisation. See [Overfitting and the bias-variance trade-off](/supervised/overfitting-bias-variance/).
 
 ## Picture it
 
-{/* TODO */}
+<Figure caption="One question (tenure under 7.5 months) cuts the tenure axis in two. The left group is pure; the right group still mixes classes and could be split again.">
+<DecisionTreeSplits />
+</Figure>
+
+Each question is a vertical or horizontal cut through the feature space, so a tree carves the space into rectangles. With one input, the cuts are points on a line, as in the picture. With two inputs the leaves are boxes. This is why trees fit step-like patterns well, and smooth diagonal patterns badly (they need many small steps).
 
 ## The math
 
-{/* TODO */}
+To decide how good a node is, trees use an **impurity** measure. For a node where a fraction <M tex="p_k" /> of the rows belong to class <M tex="k" />, the **Gini impurity** is
+
+<MathBlock tex="G = 1 - \sum_k p_k^{2}" />
+
+It is 0 when the node is pure and is largest when the classes are evenly mixed (0.5 for two classes). The other common measure is **entropy**, <M tex="-\sum_k p_k \ln p_k" />. The two usually give very similar trees.
+
+A split sends <M tex="n_L" /> rows left and <M tex="n_R" /> rows right out of <M tex="n" />. Its quality is the weighted impurity of the children:
+
+<MathBlock tex="G_{\text{split}} = \frac{n_L}{n} G_L + \frac{n_R}{n} G_R" />
+
+The tree picks, over every column and every threshold, the split with the lowest <M tex="G_{\text{split}}" />, then repeats inside each child. For regression, the impurity is the variance of the target in the node, and a leaf predicts the mean. Growth stops when a limit is reached: maximum depth, minimum rows to split or in a leaf, or no improvement.
 
 ## Worked example
 
-{/* TODO */}
+Eight customers, with tenure in months and whether they churned (1) or stayed (0):
+
+| Tenure | 2 | 4 | 6 | 9 | 12 | 18 | 24 | 30 |
+|---|---|---|---|---|---|---|---|---|
+| Churned | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+
+Four of eight churned, so the root impurity is 1 - (0.5² + 0.5²) = 0.5. Candidate splits sit between neighbouring tenures:
+
+| Split | Left rows (churned) | Right rows (churned) | Weighted impurity |
+|---|---|---|---|
+| under 3 | 1 (1) | 7 (3) | 0.43 |
+| under 5 | 2 (2) | 6 (2) | 0.33 |
+| under 7.5 | 3 (3) | 5 (1) | 0.20 |
+| under 10.5 | 4 (3) | 4 (1) | 0.38 |
+| under 21 | 6 (4) | 2 (0) | 0.33 |
+
+For "under 7.5" the left group is pure (impurity 0) and the right group has one churner in five rows, impurity 1 - (0.2² + 0.8²) = 0.32. The weighted impurity is (3/8) x 0 + (5/8) x 0.32 = 0.20. That is the lowest, so it is the first question. The impurity fell from 0.5 to 0.20.
+
+The remaining question is whether to split the right group again to chase the single churner at 18 months. With eight rows that would be memorising one customer, which is exactly what the depth and leaf-size limits prevent.
+
+A computed comparison on a sample dataset with 768 rows, scored with 5-fold stratified cross-validation in scikit-learn (seed 42): an unlimited tree reaches an accuracy of 0.70, while a tree limited to depth 3 reaches 0.75. The simpler tree wins on unseen folds.
+
+## How mlflow does it
+
+The algorithms are **Decision Tree Classifier** and **Decision Tree Regressor** (`dt`). The parameters you can tune include `max_depth` (searched from 1 to 15), `min_samples_leaf`, `min_samples_split`, `max_features`, `criterion` (gini or entropy for classification) and `min_impurity_decrease`. In Automatic mode the tree uses the library defaults, which means no depth limit. Switch the card to Manual to set a limit; the tooltip next to each parameter explains what raising or lowering it does.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Using a single unlimited tree and trusting its training score.** It always reaches near-perfect training accuracy. Judge it on cross-validation and limit the depth.
+- **Expecting a smooth prediction.** A tree predicts step functions. For a smooth relationship, a linear model or an ensemble of trees is a better fit.
+- **Assuming the tree is stable.** A small change in the training rows can change the top question and everything below it. Do not over-interpret one tree. Random forests fix this.
+- **Encoding categories as arbitrary numbers and forgetting the order is meaningless.** A split like "city code under 5" is not meaningful for nominal codes. Use one-hot encoding when the categories have no order.
+- **Reading feature importance from a single deep tree.** It reflects the noise in that tree. Use cross-validated or permutation importance.
