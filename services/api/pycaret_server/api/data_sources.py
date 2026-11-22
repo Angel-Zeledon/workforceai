@@ -998,6 +998,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": "Column is constant — drop before training.",
+                    "params": {},
                 }
             )
         if col_info["is_id_like"]:
@@ -1007,6 +1008,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": "Every row has a unique value — looks like an ID column.",
+                    "params": {},
                 }
             )
         if kind in ("categorical", "text") and col_info["cardinality_pct"] > 0.5 and unique > 50:
@@ -1016,6 +1018,7 @@ def _compute_dataset_profile(
                     "severity": "info",
                     "column": col_info["name"],
                     "message": f"High cardinality ({unique} unique values).",
+                    "params": {"unique": int(unique)},
                 }
             )
         if col_info["missing_pct"] > 0.5:
@@ -1025,6 +1028,7 @@ def _compute_dataset_profile(
                     "severity": "warn",
                     "column": col_info["name"],
                     "message": f"{col_info['missing_pct'] * 100:.1f}% missing.",
+                    "params": {"pct": round(col_info["missing_pct"] * 100, 1)},
                 }
             )
 
@@ -1048,6 +1052,7 @@ def _compute_dataset_profile(
                 "severity": "info",
                 "column": None,
                 "message": f"{duplicates} duplicate row{'s' if duplicates != 1 else ''}.",
+                "params": {"count": int(duplicates)},
             }
         )
 

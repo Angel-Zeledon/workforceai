@@ -1971,6 +1971,8 @@ export interface DatasetProfile {
     severity: 'info' | 'warn' | 'error';
     column: string | null;
     message: string;
+    /** Values for the localised sentence (`data:warningText.<kind>`). */
+    params?: Record<string, unknown>;
   }>;
   sample: Array<Record<string, unknown>>;
   /** Resolved supervised target, when one is known. */
@@ -1991,6 +1993,8 @@ export interface DatasetLeakageScore {
   strength: number;
   /** Name of the statistic used (e.g. "normalised mutual information"). */
   measure: string;
+  /** `pearson` or `nmi`; maps to `data:quality.measure.*`. */
+  measure_code?: string;
 }
 
 /** Cost-cap metadata: tells the UI when leakage scoring saw only a subset. */
@@ -2027,6 +2031,8 @@ export interface DatasetQualityComponent {
   /** 0-1; 1 is the full penalty. */
   penalty: number;
   detail: string;
+  /** Values for `data:quality.detail.<name>`. */
+  params?: Record<string, unknown>;
 }
 
 export interface DatasetQuality {
@@ -2042,6 +2048,9 @@ export interface DatasetSuggestedTask {
   task: TaskType | null;
   target: string | null;
   reason: string;
+  /** Stable code for `data:quality.reason.*`; `reason` is the English fallback. */
+  reason_code?: string;
+  params?: Record<string, unknown>;
 }
 
 // ──────────────────────────────────────────────────────────── plots

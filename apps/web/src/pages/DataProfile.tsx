@@ -31,7 +31,7 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { Card } from '@/components/ui/Card';
 import { DataQualityPanel } from '@/components/DataQualityPanel';
-import { warningKindLabel } from '@/components/dataQuality.helpers';
+import { warningKindLabel, warningText } from '@/components/dataQuality.helpers';
 import {
   EMPTY_VALUE,
   formatBytes,
@@ -1030,8 +1030,8 @@ function WarningsCard({
                       {w.column}
                     </span>
                   )}
-                  <span className="text-sm text-ink-900 dark:text-ink-50 flex-1" data-i18n-ignore>
-                    {w.message}
+                  <span className="text-sm text-ink-900 dark:text-ink-50 flex-1">
+                    {warningText(w, t)}
                   </span>
                   <span className="text-[10px] uppercase tracking-wide text-ink-500 dark:text-ink-400 flex-shrink-0">
                     {warningKindLabel(w.kind, t)}
