@@ -1,0 +1,108 @@
+---
+sourceHash: "5b72335877ff"
+title: "El asesor de IA"
+description: "Pide al asesor que revise un conjunto de datos, sugiera un pipeline o explique una ejecución; tú apruebas cada cambio."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/working-with-stakeholders"
+---
+
+El asesor de IA es un asistente opcional. Lee un resumen de tus datos o de tus resultados y da consejos en lenguaje simple: qué probar, qué vigilar y por qué. Está para ahorrarte tiempo, no para decidir por ti.
+
+El asesor está desactivado hasta que un administrador del espacio de trabajo conecta un proveedor de IA. Si no ves el asesor en tu espacio de trabajo, esa es la razón. Todo lo demás en mlflow funciona igual sin él.
+
+## Lo que puede hacer el asesor
+
+| Dónde | Qué pides | Qué obtienes |
+|---|---|---|
+| **Datos**, el botón **IA** de una fuente de datos (**Analizar con IA**) | Revisar este conjunto de datos | Una **Acción sugerida**, el **Razonamiento**, **Señales de riesgo** (por ejemplo, una posible fuga, una muestra pequeña o alta cardinalidad) y una **Configuración sugerida** |
+| **Pipelines**, el **Asistente de pipeline** (**Sugerir un pipeline**) | Proponer pasos y algoritmos para este conjunto de datos | Una lista de pasos y algoritmos para agregar o quitar, con señales de riesgo |
+| **Asistente de entrenamiento rápido**, **Preguntar a la IA** | Diseñar un experimento a partir de un objetivo que escribes | Una configuración sugerida para copiar en el asistente |
+| **Ejecución**, la tarjeta **Explicación con IA** (**Explicar**) | ¿Qué pasó en esta ejecución? | **Qué pasó**, **Ideas para probar**, **Siguiente paso** y **Alertas** |
+| **Ejecución**, la tarjeta **Diagnóstico con IA** (**Diagnosticar**), en una ejecución fallida | ¿Por qué falló? | Un **Diagnóstico**, un **Arreglo sugerido** y **Advertencias** |
+| **Despliegues** y **Monitoreo** | Revisar el riesgo de un despliegue, o explicar la deriva | Una revisión escrita con señales de riesgo |
+
+El consejo está escrito para una persona. Lee el razonamiento y las señales antes de actuar sobre la sugerencia.
+
+<Screenshot src="/docs/img/ai-advisor-dataset.png" alt="El asesor de datos con IA mostrando una acción sugerida, razonamiento y señales de riesgo" />
+
+## Solo consultivo
+
+El asesor nunca cambia nada por sí mismo. Es una regla de diseño de mlflow, no un ajuste:
+
+- Su salida es una **sugerencia**, que siempre se te muestra primero. En una sugerencia de pipeline ves lo que se **Agregaría**, **Quitaría** o quedaría **Sin cambios**, y nada cambia hasta que selecciones **Aceptar**. **Rechazar** deja todo como estaba.
+- Las sugerencias se comparan con el catálogo real de pasos y algoritmos. Lo que el asesor invente y no exista se descarta. Si no queda nada utilizable, verás **No hay una sugerencia utilizable**.
+- Entrenar, desplegar, eliminar y promover los hace el motor fijo de mlflow, y solo cuando tú lo inicias.
+- El asesor puede equivocarse. Trátalo como la opinión rápida de un colega: útil, y vale la pena verificarla.
+
+Las notas que aparecen en las sugerencias (**Solo consultivo**) están para recordarte esto. Por ejemplo, una configuración sugerida para un conjunto de datos es un punto de partida que copias en el asistente.
+
+## Dónde aparece
+
+Encontrarás el asesor en estos lugares, siempre como una tarjeta o un botón claramente etiquetado:
+
+- En la página **Datos**, el botón **IA** junto a **Explorar** y **Versiones**.
+- En Pipeline Studio, encima del lienzo, la tarjeta **Asistente de pipeline**.
+- En una ejecución, la tarjeta **Explicación con IA** en la pestaña Ranking y la tarjeta **Diagnóstico con IA** en la pestaña Registro de una ejecución fallida.
+
+El asistente de pipeline no se muestra para pipelines de series temporales, y no aparece en absoluto cuando no hay ningún proveedor configurado.
+
+## Configúralo (administradores)
+
+Un administrador del espacio de trabajo configura el asesor una vez por espacio de trabajo.
+
+<Steps>
+
+### Abre la configuración
+
+Abre **Configuración**, luego **Integraciones**, y busca **Configuración del proveedor de LLM**.
+
+### Elige un proveedor
+
+Elige el **Proveedor**: **Anthropic (Claude)** u **OpenAI (GPT)**. Otros proveedores aparecen como disponibles más adelante. Escribe el **Nombre del modelo** que quieres usar.
+
+### Introduce la clave
+
+Introduce la **Clave de API** del proveedor. mlflow la guarda cifrada y nunca la vuelve a mostrar; la página solo indica **Clave de API guardada**. Para cambiarla, selecciona **Rotar clave**.
+
+Para un proveedor con dirección propia, como un modelo que se ejecuta dentro de tu red, define una **URL base (opcional)**. Por defecto, solo se permiten direcciones https públicas. En un servidor autoalojado, el operador puede permitir direcciones privadas, por ejemplo para un modelo local.
+
+### Prueba y guarda
+
+Selecciona **Probar conexión**. Un mensaje muestra el proveedor y el tiempo de respuesta. Asegúrate de que **Activado** esté encendido y luego selecciona **Guardar cambios**.
+
+</Steps>
+
+Para desactivar el asesor, apaga **Activado**, o selecciona **Limpiar** para eliminar la clave y la configuración guardadas. Hasta que se guarde una clave, las funciones del asesor muestran un error en lugar de una respuesta.
+
+Pagas directamente a tu proveedor por las solicitudes. mlflow limita con qué frecuencia una persona puede llamar al asesor (30 solicitudes cada 5 minutos por defecto; el operador puede cambiarlo), para que un error no genere una factura grande.
+
+## Privacidad y límites
+
+El asesor envía **resúmenes**, no tus datos.
+
+- **La revisión de un conjunto de datos y el diseño de experimentos** envían los nombres de las columnas (los nombres largos se acortan), el tipo de cada columna, el número de valores distintos y la proporción de valores faltantes en una muestra de hasta 200 filas, además del número total de filas. No envían filas ni valores de celda.
+- **Las sugerencias de pipeline** envían el perfil del conjunto de datos: nombres, tipos, valores faltantes, cardinalidad, y el promedio y la dispersión de las columnas numéricas que tienen muchos valores distintos. Nunca envían filas, valores individuales, mínimos ni máximos.
+- **Las explicaciones y diagnósticos de ejecuciones** envían el ranking y los eventos del motor. El texto de error se limpia primero: los valores entre comillas, las direcciones de correo y los números largos se reemplazan.
+- **El texto de tus datos se trata como no confiable.** Un nombre de columna que parece una instrucción se trata como una etiqueta y no se sigue. Los enlaces de la respuesta se eliminan.
+
+Cada solicitud se guarda como un registro en el espacio de trabajo, con la pregunta enviada, la respuesta, el modelo y el tiempo que tardó, para que veas qué se compartió.
+
+Límites que conviene recordar:
+
+- Los miembros de solo lectura (lectores) no pueden usar el asesor, porque cada solicitud tiene un costo.
+- El asesor trabaja con resúmenes, así que no puede ver problemas que solo aparecen en filas individuales.
+- No reemplaza [leer el perfil de datos](/docs/guides/data/explore/) ni verificar tú mismo los resultados.
+
+<Tip>
+El asesor es una buena forma de salir de un atasco y una mala forma de evitar entender. Úsalo para aprender por qué se sugiere un paso, y luego decide. Explicar una sugerencia a tus interesados es parte del trabajo; consulta la lección sobre cómo trabajar con interesados.
+</Tip>
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Crear un pipeline" href="/docs/guides/pipelines/pipeline-studio/">Usa el asistente de pipeline en contexto.</Card>
+<Card title="Leer una ejecución" href="/docs/guides/runs/read-a-run/">Dónde aparecen las tarjetas de explicación y diagnóstico.</Card>
+<Card title="Configuración del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Otras cosas que configuran los administradores.</Card>
+</CardGrid>
