@@ -1,0 +1,145 @@
+---
+sourceHash: "5c6482276a99"
+title: "Predicciones por lotes"
+description: "Puntúa un archivo CSV, Excel o Parquet completo con un despliegue y descarga los resultados."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/deployment"
+---
+
+Una predicción por lotes puntúa un archivo completo en un solo paso. Subes un archivo con una fila por registro, el modelo desplegado añade sus predicciones como columnas nuevas y descargas el mismo archivo en el mismo formato. Úsala para ejecuciones semanales de puntuación o para listas puntuales; usa una [predicción individual](/docs/guides/deployments/deploy-and-test/) cuando una aplicación necesite la respuesta al instante.
+
+## Puntuar un archivo
+
+<Steps>
+
+### Abre el despliegue
+
+Selecciona **Despliegues**, abre un endpoint y selecciona la pestaña **Probar**. Debajo de la tarjeta **Probar una predicción** encontrarás **Predicción por lotes**. El despliegue debe estar activo. Si no lo está, el panel te indica que primero debes reactivarlo.
+
+### Revisa lo que necesita el archivo
+
+El panel lista las columnas con las que se entrenó el modelo: "Tu archivo necesita estas N columnas". Selecciona **Mostrar todas** para ver la lista completa, o **CSV de plantilla** para descargar un archivo solo con encabezados que puedas completar. La columna objetivo no es necesaria.
+
+### Añade tu archivo
+
+Suelta un archivo en el área o selecciona **buscar**. Los tipos aceptados son **CSV**, **Excel (.xlsx)** y **Parquet**. Puedes seleccionar **Quitar archivo** para elegir otro.
+
+### Elige cómo tratar las columnas extra
+
+Activa **Ignorar columnas extra** si tu archivo tiene columnas que el modelo no usa, por ejemplo un ID o un nombre. Se conservan en el archivo de resultados, pero no se envían al modelo. Si está desactivado, cualquier columna extra hace que el trabajo falle.
+
+### Ejecútalo
+
+Selecciona **Ejecutar predicción por lotes**.
+
+</Steps>
+
+<Screenshot src="/docs/img/batch-predictions-panel.png" alt="El panel Predicción por lotes con el área para soltar el archivo, la lista de columnas y Trabajos recientes" />
+
+El archivo de resultados tiene todas tus columnas originales, más una columna `prediction` y, en los modelos de clasificación que pueden puntuar clases, una columna `probability_<clase>` por cada clase. Si tu archivo ya tiene una columna con uno de estos nombres, la columna nueva recibe el sufijo `_predicted`.
+
+## Estado del trabajo y descarga
+
+La barra de progreso muestra tres pasos: **Subir archivo**, **Predecir** y **Descargar**. Un trabajo tiene uno de estos estados:
+
+| Estado | Significado |
+|---|---|
+| **En espera de inicio** | El archivo está guardado y en cola. |
+| **Prediciendo** | El modelo está puntuando las filas. |
+| **Completado** | El resultado está listo. El panel muestra "Predicciones listas" y cuántas filas se predijeron. |
+| **Fallido** | No se produjo nada. El panel muestra el motivo. |
+
+Cuando un trabajo está completado, selecciona **Descargar resultado**. El archivo lleva el nombre de tu archivo subido, con `_predictions` añadido: `customers.csv` se convierte en `customers_predictions.csv`. Selecciona **Predecir otro archivo** para empezar de nuevo.
+
+Los trabajos se ejecutan en segundo plano. Puedes salir de la página y volver: cada trabajo aparece en **Trabajos recientes** con su fecha y número de filas, y un trabajo terminado tiene ahí mismo un botón de descarga.
+
+### Cuando un trabajo falla
+
+El panel explica la causa con palabras sencillas:
+
+- **Las columnas del archivo no coinciden con el modelo.** El mensaje lista las **Columnas que faltan**, que debes añadir, y las **Columnas extra**, que puedes quitar o permitir con **Ejecutar de nuevo ignorando las columnas extra**. Selecciona **Subir otro archivo** para empezar de cero.
+- **No se pudo leer el archivo.** Comprueba que se abre en una herramienta de hojas de cálculo y que realmente es un archivo CSV, Excel o Parquet.
+- **El archivo tiene encabezados de columna pero no tiene filas.**
+- **El modelo no pudo predecir con este archivo.** Suele pasar cuando una columna tiene un valor del tipo incorrecto, por ejemplo texto donde se espera un número. Abre **Detalles técnicos** para ver el mensaje exacto.
+- **El modelo detrás de este despliegue ya no está disponible.**
+
+<Note title="Las comprobaciones de columnas pueden omitirse">
+Los nombres de columna se comparan con lo que el modelo registró durante el entrenamiento. Si el modelo no registra sus columnas de entrada, mlflow usa los datos de entrenamiento como respaldo; si tampoco están disponibles, omite la comprobación y añade una advertencia al trabajo. En ese caso, una columna incorrecta aparece como una predicción fallida.
+</Note>
+
+## Límites
+
+Estos límites son los predeterminados. En un servidor propio, un administrador puede cambiarlos.
+
+| Límite | Predeterminado |
+|---|---|
+| Tamaño del archivo | 64 MB. Una subida más grande se rechaza con el mensaje "El archivo es demasiado grande". |
+| Filas | 1,000,000 por archivo. Divide los archivos más grandes. |
+| Columnas | 5,000 por archivo. |
+| Tipos de archivo | `.csv`, `.xlsx` y `.parquet`. Cualquier otro se rechaza. |
+
+La subida no debe estar vacía. Los formatos comprimidos, como Excel y Parquet, también se comprueban según cuánto ocupan al descomprimirse, para que un archivo pequeño no agote la memoria del servidor.
+
+Necesitas el rol de editor o superior en el espacio de trabajo para iniciar un trabajo por lotes. Cualquier miembro puede ver la lista de trabajos y descargar resultados.
+
+## Desde la API
+
+<Endpoint method="POST" path="/api/v1/deployments/{slug}/batch" />
+
+Envía el archivo como un campo de formulario multiparte llamado `file`. Añade el parámetro de consulta `ignore_extra_columns=true` para permitir columnas extra. El servidor responde `202` con un trabajo; después consultas su estado y descargas el resultado. Una clave de API con el alcance `predict` basta para los cuatro pasos.
+
+<Tabs group="client">
+<Tab label="curl">
+
+```bash
+BASE=https://app.mlflow.es/api/v1
+
+# 1. Encola el trabajo
+curl -s -X POST "$BASE/deployments/churn-prod/batch" \
+  -H "X-API-Key: $MLFLOW_API_KEY" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -F file=@new_customers.csv
+
+# 2. Consulta hasta que status sea succeeded o failed
+curl -s "$BASE/batch-jobs/$JOB_ID" -H "X-API-Key: $MLFLOW_API_KEY"
+
+# 3. Descarga el resultado
+curl -s "$BASE/batch-jobs/$JOB_ID/download" \
+  -H "X-API-Key: $MLFLOW_API_KEY" -o new_customers_predictions.csv
+```
+
+</Tab>
+<Tab label="SDK de Python">
+
+```python
+from mlflow_es import Client
+
+client = Client.from_env()
+job = client.deployments.batch_predict("churn-prod", "new_customers.csv")
+job = client.deployments.wait_batch(job.id)
+if job.status == "succeeded":
+    client.deployments.download_batch(job.id, "new_customers_predictions.csv")
+else:
+    print(job.error)
+```
+
+</Tab>
+</Tabs>
+
+El objeto del trabajo tiene `status` (`queued`, `running`, `succeeded` o `failed`), `n_rows`, `error`, `error_details` (las columnas que faltan y las extra de un desajuste de esquema), `warnings` y `download_url`. Para listar los trabajos más recientes de un despliegue, llama a `GET /api/v1/deployments/{slug}/batch-jobs`.
+
+Errores al encolar un trabajo: `409` si el despliegue no está activo, `413` si el archivo supera el tamaño límite, `415` para un tipo de archivo no compatible y `400` para un archivo vacío.
+
+### Reintentar de forma segura
+
+Envía un encabezado `Idempotency-Key` con un valor único, como un UUID. Si tu cliente agota el tiempo de espera y envía la misma solicitud otra vez con la misma clave, el despliegue, el nombre del archivo, el contenido del archivo y las opciones, mlflow devuelve el trabajo que ya encoló (con el encabezado `Idempotent-Replayed: true`) en lugar de puntuar el archivo dos veces. Una clave se recuerda durante 24 horas. Reutilizar una clave para otro archivo devuelve un `422`. El SDK de Python añade una clave por ti. Consulta [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) para ver las reglas completas.
+
+## Siguientes pasos
+
+<CardGrid>
+<Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Crea el endpoint que puntúa tus archivos.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave solo para predicciones para trabajos programados.</Card>
+<Card title="Integraciones y automatización" href="/docs/guides/settings/integrations-and-automation/">Programa ejecuciones de puntuación desde un origen de datos.</Card>
+</CardGrid>
