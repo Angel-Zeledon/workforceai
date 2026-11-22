@@ -70,7 +70,7 @@ import pandas as pd
 
 pipeline = joblib.load("pipeline.joblib")
 
-row = {"age": 41, "plan": "pro", "monthly_usage": 18.5}   # usa tus propias columnas
+row = {"age": 41, "plan": "pro", "monthly_usage": 18.5}   # use your own columns
 frame = pd.DataFrame.from_records([row])
 
 predictions = pipeline.predict(frame)
@@ -104,7 +104,7 @@ import onnxruntime as ort
 import pandas as pd
 
 session = ort.InferenceSession("model.onnx")
-frame = pd.DataFrame.from_records([row])          # mismas columnas que el esquema
+frame = pd.DataFrame.from_records([row])          # same columns as the schema
 
 feed = {}
 for inp, col in zip(session.get_inputs(), frame.columns):

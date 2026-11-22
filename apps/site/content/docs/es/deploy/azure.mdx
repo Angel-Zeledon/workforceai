@@ -18,7 +18,7 @@ Crea un grupo de recursos y un registro, y luego construye la imagen en Azure. `
 ```bash
 export RG=<RESOURCE_GROUP>
 export LOCATION=<LOCATION>
-export ACR=<ACR_NAME>            # único a nivel global, letras minúsculas y dígitos
+export ACR=<ACR_NAME>            # globally unique, lowercase letters and digits
 
 az group create --name $RG --location $LOCATION
 az acr create --resource-group $RG --name $ACR --sku Basic --admin-enabled true
