@@ -229,5 +229,11 @@
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"
+  },
+  "hub": {
+    "title": "Settings",
+    "subtitle": "Members, plan, connections, integrations and automation for this workspace.",
+    "sectionsLabel": "Settings sections",
+    "sectionPicker": "Section"
   }
 }

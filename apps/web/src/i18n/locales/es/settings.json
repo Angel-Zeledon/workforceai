@@ -229,5 +229,11 @@
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"
+  },
+  "hub": {
+    "title": "Ajustes",
+    "subtitle": "Miembros, plan, conexiones, integraciones y automatización de este espacio de trabajo.",
+    "sectionsLabel": "Secciones de ajustes",
+    "sectionPicker": "Sección"
   }
 }

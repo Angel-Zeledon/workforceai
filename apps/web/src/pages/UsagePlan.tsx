@@ -8,7 +8,7 @@
 
 import type { ComponentType } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -26,10 +26,10 @@ import {
   Server,
   Users,
 } from 'lucide-react';
-import { billingApi, workspacesApi } from '@/api/endpoints';
+import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { BillingOverview, PlanLimits, PlanOption, UsageItem } from '@/api/types';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/pages/usagePlan.helpers';
@@ -209,11 +209,6 @@ export function UsagePlan() {
   const [params] = useSearchParams();
   const checkout = params.get('checkout');
 
-  const ws = useQuery({
-    queryKey: ['workspaces', wsId],
-    queryFn: () => workspacesApi.get(wsId),
-    enabled: !!wsId,
-  });
   const billing = useQuery({
     queryKey: ['billing', wsId],
     queryFn: () => billingApi.get(wsId),
@@ -234,23 +229,10 @@ export function UsagePlan() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <SectionHeader
         title={t('usagePlan.title')}
-        subtitle={selfHosted ? t('usagePlan.subtitleSelfHosted') : t('usagePlan.subtitle')}
-        breadcrumb={
-          <nav className="mb-2 text-xs text-ink-500">
-            <Link to="/" className="hover:text-ink-900 dark:hover:text-ink-100">
-              {t('items.workspaces', { ns: 'nav' })}
-            </Link>
-            <span className="mx-1">/</span>
-            <Link to={`/workspaces/${wsId}`} className="hover:text-ink-900 dark:hover:text-ink-100">
-              {ws.data?.name ?? t('usagePlan.workspaceFallback')}
-            </Link>
-            <span className="mx-1">/</span>
-            <span>{t('usagePlan.title')}</span>
-          </nav>
-        }
-        actions={
+        description={selfHosted ? t('usagePlan.subtitleSelfHosted') : t('usagePlan.subtitle')}
+        action={
           data?.can_manage && data.has_subscription ? (
             <Button icon={ExternalLink} onClick={() => portal.mutate()} disabled={portal.isPending}>
               {t('usagePlan.manageBilling')}

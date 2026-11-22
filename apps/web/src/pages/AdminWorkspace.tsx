@@ -15,7 +15,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { membersApi, llmApi } from '@/api/endpoints';
 import { ModelLibrarySection } from '@/components/ModelLibrarySection';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { settingsPath } from '@/nav/settingsSections';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { EMPTY_VALUE, formatInteger } from '@/i18n/format';
 
 export function AdminWorkspace() {
@@ -36,17 +37,14 @@ export function AdminWorkspace() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={t('adminWorkspace.title')}
-        subtitle={t('adminWorkspace.subtitle')}
-      />
+      <SectionHeader title={t('adminWorkspace.title')} description={t('adminWorkspace.subtitle')} />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <AdminTile
           title={t('adminWorkspace.membersTitle')}
           stat={members ? formatInteger(members.length) : EMPTY_VALUE}
           desc={t('adminWorkspace.membersDesc')}
-          href={`/workspaces/${workspaceId}/members`}
+          href={settingsPath(workspaceId, 'members')}
           icon={<UsersIcon />}
         />
         <AdminTile
@@ -59,7 +57,7 @@ export function AdminWorkspace() {
                 : t('adminWorkspace.llmNoKey')
               : t('adminWorkspace.llmConfigure')
           }
-          href={`/workspaces/${workspaceId}/llm`}
+          href={settingsPath(workspaceId, 'integrations', 'llm')}
           icon={<SparkIcon />}
         />
         <AdminTile

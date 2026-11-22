@@ -12,7 +12,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { llmApi } from '@/api/endpoints';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { settingsPath } from '@/nav/settingsSections';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 
 export function AdminIntegrations() {
   const { wsId } = useParams<{ wsId: string }>();
@@ -30,17 +31,14 @@ export function AdminIntegrations() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title={t('adminIntegrations.title')}
-        subtitle={t('adminIntegrations.subtitle')}
-      />
+      <SectionHeader title={t('adminIntegrations.title')} description={t('adminIntegrations.subtitle')} />
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <IntegrationCard
           title={t('adminIntegrations.llmTitle')}
           status={llm ? `${llm.provider} · ${llm.model_name}` : t('adminIntegrations.llmNotConfigured')}
           state={llm ? 'connected' : 'not_set'}
-          href={`/workspaces/${workspaceId}/llm`}
+          href={settingsPath(workspaceId, 'integrations', 'llm')}
           desc={t('adminIntegrations.llmDesc')}
           actionLabel={llm ? t('adminIntegrations.manage') : t('adminIntegrations.connect')}
         />
@@ -48,7 +46,7 @@ export function AdminIntegrations() {
           title={t('adminIntegrations.webhooksTitle')}
           status={t('adminIntegrations.webhooksStatus')}
           state="ready"
-          href={`/workspaces/${workspaceId}/webhooks`}
+          href={settingsPath(workspaceId, 'integrations', 'webhooks')}
           desc={t('adminIntegrations.webhooksDesc')}
           actionLabel={t('adminIntegrations.configure')}
         />
