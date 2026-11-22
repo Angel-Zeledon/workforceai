@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NewExperiment } from './NewExperiment';
+
+// The first render of this page is slow on a cold transform cache.
+configure({ asyncUtilTimeout: 10_000 });
 
 const profileMock = vi.fn();
 const mocks = vi.hoisted(() => ({
@@ -68,7 +71,7 @@ describe('NewExperiment task suggestion', () => {
     );
     renderPage();
     await waitFor(() => expect(pill(/^Regression/)).toHaveAttribute('aria-pressed', 'true'), {
-      timeout: 5000,
+      timeout: 15_000,
     });
     expect(screen.getByTestId('task-suggestion')).toHaveTextContent('price is continuous.');
   });
@@ -80,7 +83,7 @@ describe('NewExperiment task suggestion', () => {
     renderPage();
     await waitFor(
       () => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('No target column is recorded.'),
-      { timeout: 5000 },
+      { timeout: 15_000 },
     );
     expect(pill(/^Classification/)).toHaveAttribute('aria-pressed', 'true');
     expect(pill(/^Clustering/)).toHaveAttribute('aria-pressed', 'false');
