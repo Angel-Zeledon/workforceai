@@ -1,0 +1,68 @@
+---
+sourceHash: "7de52d5ac6f4"
+title: "Espacios de trabajo y proyectos"
+description: "Cómo los espacios de trabajo y los proyectos organizan personas, datos, pipelines y modelos."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "craft/problem-framing"
+---
+
+mlflow organiza todo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, sus datos, sus modelos registrados y sus despliegues. Un **proyecto** es un problema de machine learning dentro de un espacio de trabajo: los pipelines que construyes para él y las ejecuciones que los entrenan. Saber en qué nivel vive una cosa te dice quién puede verla y dónde encontrarla.
+
+## Espacios de trabajo
+
+Un espacio de trabajo tiene un **Nombre** (único en todo el servidor) y una descripción opcional. La persona que crea un espacio de trabajo se convierte en su administrador. Puedes pertenecer a muchos espacios de trabajo, por ejemplo uno por equipo o por cliente, y cambias entre ellos con el selector de contexto de la barra lateral.
+
+Los espacios de trabajo son la unidad de:
+
+- **Membresía.** Las personas se invitan a un espacio de trabajo y reciben un rol. Consulta [Roles y permisos](/docs/concepts/roles-and-permissions/).
+- **Recursos compartidos.** Los conjuntos de datos, las conexiones y los secretos, los modelos registrados y los despliegues pertenecen al espacio de trabajo, así que cualquier proyecto de él puede usarlos.
+- **Ajustes.** El centro de **Ajustes** contiene **General**, **Miembros**, **Uso y plan**, **Conexiones y secretos**, **Integraciones**, **Automatización** y **Plantillas**.
+- **Límites.** En el servicio alojado, el plan de un espacio de trabajo define sus límites (ver más abajo).
+
+La app no tiene un botón para eliminar un espacio de trabajo. Mediante la API, un administrador del espacio de trabajo puede eliminarlo, lo que borra todo lo que contiene, así que trata esa llamada con cuidado.
+
+Si todavía no tienes un espacio de trabajo, la página **Espacios de trabajo** ofrece **Crear tu primer espacio de trabajo**. Las cuentas creadas mediante registro público también reciben un espacio de trabajo personal con el nombre de la persona.
+
+## Proyectos
+
+Un proyecto agrupa el trabajo sobre un problema, por ejemplo "Predicción de abandono" o "Pronóstico de demanda". Créalo en la página **Proyectos** del espacio de trabajo con **Nuevo proyecto**: dale un **Nombre** (único dentro del espacio de trabajo), una descripción y etiquetas separadas por comas.
+
+Dentro de un proyecto encuentras las seis páginas del proyecto: **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos** y **Despliegues**. El **Resumen** del proyecto sigue el flujo desde los datos hasta la monitorización y señala el siguiente paso. Consulta el [Recorrido por la app](/docs/getting-started/tour/).
+
+La persona que crea un proyecto es su propietaria. Los propietarios del proyecto pueden cambiar quién puede abrirlo y editarlo, desde **Miembros y acceso** en el encabezado del proyecto.
+
+La app no tiene un botón para eliminar un proyecto. Mediante la API, un propietario del proyecto puede eliminarlo, lo que quita sus pipelines, ejecuciones y candidatos a modelo.
+
+## Qué vive en cada nivel
+
+| Elemento | Nivel | Notas |
+|---|---|---|
+| Miembros y roles | Espacio de trabajo | Los roles de proyecto se aplican encima. |
+| Conjuntos de datos, conexiones y secretos | Espacio de trabajo | Compartidos por todos los proyectos. Un proyecto elige los conjuntos que usa. |
+| Modelos registrados | Espacio de trabajo | Un modelo recuerda el proyecto del que salió, y la página **Modelos** del proyecto muestra esos. |
+| Despliegues | Espacio de trabajo | Cada despliegue apunta a la ejecución y al modelo que sirve. |
+| Plantillas y casos de uso | Espacio de trabajo | Puntos de partida reutilizables. |
+| Pipelines y sus versiones | Proyecto | Cada pipeline pertenece a un proyecto. |
+| Ejecuciones y candidatos a modelo | Proyecto | Se crean cuando entrenas un pipeline. |
+| Notebooks y análisis | Proyecto | Se abren desde el menú **Más acciones** del proyecto. |
+| Comentarios | Proyecto | Discusión adjunta a ejecuciones y candidatos a modelo. |
+
+## Puntos de partida: casos de uso y ejemplos
+
+Rara vez necesitas empezar desde un proyecto vacío. En la página **Proyectos**, **Empezar desde un caso de uso** abre una galería de plantillas listas. Cada tarjeta muestra la tarea, el conjunto de datos de ejemplo, la columna objetivo, el preprocesamiento y los algoritmos. **Usar esta plantilla** crea un proyecto, agrega al espacio de trabajo el conjunto de datos de ejemplo incluido y abre un pipeline listo. Usar la misma plantilla dos veces crea una segunda copia en lugar de sobrescribir la primera. El [Inicio rápido](/docs/getting-started/quickstart/) usa esta ruta.
+
+## Planes y límites
+
+En el servicio alojado, cada espacio de trabajo tiene un plan (Free, Pro o Team). Un plan limita cosas como el número de miembros, el número de conjuntos de datos, el tamaño de un conjunto de datos, el almacenamiento, el número de entrenamientos que pueden correr al mismo tiempo y el entrenamiento con GPU. **Ajustes** > **Uso y plan** muestra tu uso actual frente a los límites.
+
+Cuando se alcanza un límite, mlflow detiene la acción y muestra un mensaje como "Límite alcanzado" con la cifra que aplica. Mediante la API, el mismo caso es un error HTTP 402 con el código `plan_limit`. En un servidor que ejecutas tú mismo no hay límites de plan, a menos que tu administrador los configure.
+
+## Próximos pasos
+
+<CardGrid>
+<Card title="Roles y permisos" href="/docs/concepts/roles-and-permissions/">Quién puede ver y cambiar qué.</Card>
+<Card title="Datos: conjuntos y fuentes" href="/docs/concepts/data/">Cómo entran los datos a un espacio de trabajo.</Card>
+<Card title="Pipelines" href="/docs/concepts/pipelines/">La receta que convierte datos en un modelo.</Card>
+</CardGrid>
