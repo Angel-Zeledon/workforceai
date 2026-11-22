@@ -1,0 +1,114 @@
+---
+sourceHash: "4c654b45911b"
+title: "Selección de variables"
+description: "Quita variables inútiles, redundantes o dañinas con filtros de varianza, correlación e importancia."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 12
+objectives:
+  - "Aplicar filtros de baja varianza y de correlación"
+  - "Usar la importancia de un modelo para seleccionar"
+  - "Seleccionar variables dentro de la validación cruzada"
+prerequisites:
+  - "features/pca"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de selección de variables"
+  steps:
+    - "Abre Pipelines y elige un pipeline de clasificación con muchas columnas numéricas."
+    - "En el catálogo, abre el grupo Selección de variables y agrega Eliminación de baja varianza y luego Eliminación por correlación (su umbral por defecto es 0.95)."
+    - "Agrega Selección de características después de ellos para conservar solo las columnas con importancia por encima de la mediana."
+    - "Entrena desde el bloque Selección de modelos y compara el puntaje y el tiempo de entrenamiento con una ejecución que conserve todas las columnas."
+quiz:
+  - q: "Una columna numérica tiene el mismo valor en todas las filas. ¿Qué debe hacer con ella un filtro de baja varianza?"
+    options:
+      - "Conservarla, porque los valores constantes son estables"
+      - "Eliminarla, porque no puede ayudar a distinguir una fila de otra"
+      - "Reemplazarla por la media de las otras columnas"
+      - "Moverla al objetivo"
+    answer: 1
+    explain: "Una columna con varianza cero no lleva información que distinga una fila de otra. Quitarla no cuesta nada."
+  - q: "Dos columnas tienen una correlación de 0.99. ¿Qué hace un filtro de correlación con umbral de 0.95?"
+    options:
+      - "Elimina las dos columnas"
+      - "Conserva una de las dos y elimina la otra"
+      - "Promedia las dos en una sola columna"
+      - "Elimina la columna menos correlacionada con el objetivo"
+    answer: 1
+    explain: "Las dos columnas dicen casi lo mismo, así que una basta. El filtro solo mira la relación entre las entradas, no el objetivo."
+  - q: "¿Por qué una selección que usa el objetivo (como la importancia de un modelo) debe hacerse dentro de cada partición de validación cruzada?"
+    options:
+      - "Porque es más rápido"
+      - "Porque de lo contrario las filas de validación influyeron en la elección de variables, y el puntaje queda demasiado optimista"
+      - "Porque las particiones deben tener las mismas columnas que el conjunto de prueba"
+      - "Porque la importancia de un modelo cambia entre versiones de Python"
+    answer: 1
+    explain: "Si eliges variables usando todas las filas, las filas de validación ya dieron forma a la elección. El modelo entonces se ve mejor en ellas que con datos realmente nuevos. La selección es parte del modelo y debe ir dentro de la partición."
+---
+
+## Intuición
+
+Imagina armar una mochila para una caminata de un día. Una mochila más grande te deja cargar más, pero cada objeto extra pesa, y algunos (una segunda chamarra pesada, un mapa duplicado) no agregan nada. Las variables son así. Más columnas pueden darle más material a un modelo, pero las columnas inútiles tienen costos:
+
+- **Ruido.** Una columna sin relación con el objetivo aún le da al modelo oportunidades de encontrar patrones accidentales, que es el sobreajuste.
+- **Redundancia.** Dos columnas que dicen lo mismo hacen inestables a los modelos lineales y reparten el crédito entre ellas.
+- **Costo.** Más columnas significan más tiempo de entrenamiento, más memoria y un modelo más complicado de explicar y de monitorear.
+
+La **selección de variables** consiste en elegir qué columnas conservar. Tres familias de métodos van de lo barato a lo más informado:
+
+1. **Filtros que ignoran el objetivo.** Elimina las columnas que nunca cambian (baja varianza) y las que duplican a otra (correlación alta). Son rápidos y seguros.
+2. **Filtros que usan el objetivo.** Califica cada columna según su relación con el objetivo, por ejemplo con la importancia que reporta un conjunto de árboles, y conserva las mejores.
+3. **Métodos de envoltura e integrados.** Prueba subconjuntos con un modelo, o deja que la penalización propia del modelo lleve pesos a cero (ve [regularización](/supervised/regularization/)).
+
+## Visualízalo
+
+<Figure caption="Ocho columnas pasan por tres filtros. Los recuadros punteados marcan la etapa en la que se elimina una columna; las cuatro que quedan se conservan para el modelo.">
+<FeatureFilters stages={['1. Baja varianza', '2. Correlación alta', '3. Importancia baja']} inputLabel="Todas las columnas" keptLabel="Conservadas" title="Ocho columnas pasan por tres filtros" />
+</Figure>
+
+Cada etapa elimina un tipo distinto de problema, en orden desde la revisión más barata hasta la más informada. Las dos primeras etapas nunca miran el objetivo, así que no pueden filtrarlo. La última sí lo hace, por eso debe tratarse con cuidado (ve el final de esta lección).
+
+## La matemática
+
+**Filtro de varianza.** La varianza de una columna es la distancia cuadrática promedio a su media:
+
+<MathBlock tex="\text{Var}(x) = \frac{1}{n}\sum_{i=1}^{n}(x_i - \bar{x})^2" />
+
+El filtro elimina una columna cuando <M tex="\text{Var}(x) \le \tau" />, donde <M tex="\tau" /> es el umbral. Un umbral de 0 elimina solo las columnas constantes. La varianza depende de las unidades: una columna en metros tiene una varianza un millón de veces menor que la misma columna en milímetros. Por eso un umbral distinto de cero solo tiene sentido con columnas de escalas comparables.
+
+**Filtro de correlación.** La correlación de Pearson de dos columnas,
+
+<MathBlock tex="r_{xz} = \frac{\sum_i (x_i - \bar{x})(z_i - \bar{z})}{\sqrt{\sum_i (x_i - \bar{x})^2}\ \sqrt{\sum_i (z_i - \bar{z})^2}}" />
+
+está entre -1 y 1. El filtro mira el valor absoluto <M tex="|r|" /> de cada par y, cuando supera el umbral (por ejemplo 0.95), elimina una columna del par. El signo no importa: una relación negativa perfecta es tan redundante como una positiva.
+
+**Filtro de importancia.** Un conjunto de árboles puede reportar cuánto ayudó cada columna a dividir los datos, como un número por columna que suma 1. Una regla simple conserva las columnas cuya importancia es igual o mayor que la **mediana** de las importancias, lo que mantiene alrededor de la mitad de las columnas.
+
+## Ejemplo resuelto
+
+**Varianza.** Una columna tiene los valores 0.9, 1.0, 1.1, 1.0, 1.0. La media es 1.0 y la varianza es (0.01 + 0 + 0.01 + 0 + 0) / 5 = 0.004. Con un umbral de 0 la columna se conserva, porque su varianza es mayor que 0. Una columna con cinco valores iguales tiene varianza exactamente 0 y se elimina. Cuidado con la escala: la columna de ingreso 30, 45, 60, 75, 90 (en miles) tiene varianza 450, pero los mismos valores escritos en millones (0.03, 0.045, ...) tienen varianza 0.00045. Un umbral como 0.01 eliminaría por error la segunda versión, aunque la información sea idéntica.
+
+**Correlación.** Toma <M tex="x = (1,2,3,4,5)" /> y <M tex="z = (2,4,6,8,10.5)" />. La segunda columna es casi exactamente el doble de la primera. La correlación es 0.9989, por encima de 0.95, así que el filtro conserva una de las dos. El orden importa: el filtro revisa las columnas en el orden dado y elimina una columna que está muy correlacionada con una anterior, así que aquí se elimina `z` y se conserva `x`.
+
+**Importancia.** Ocho columnas tienen estas importancias (números ilustrativos): 0.30, 0.22, 0.15, 0.11, 0.09, 0.07, 0.04, 0.02. Suman 1. La mediana de los ocho valores es (0.11 + 0.09) / 2 = 0.10. Las columnas con importancia igual o mayor que 0.10 son las primeras cuatro, así que se conservan cuatro de las ocho. Juntas tienen el 78% de la importancia total (0.30 + 0.22 + 0.15 + 0.11 = 0.78). Si eliminar las otras cuatro afecta el puntaje es una pregunta empírica: compara los puntajes con validación cruzada con y sin ellas.
+
+## Cómo lo hace mlflow
+
+El grupo **Selección de variables** del catálogo tiene tres pasos, todos para columnas numéricas:
+
+- **Eliminación de baja varianza** elimina las columnas cuya varianza es igual o menor que su umbral (por defecto 0, así que solo las constantes).
+- **Eliminación por correlación** elimina una columna de cada par cuya correlación absoluta supera su umbral (por defecto 0.95).
+- **Selección de características** conserva las columnas cuya importancia, obtenida de un modelo ExtraTrees de 100 árboles, está por encima de la mediana. No tiene parámetros. El modelo interno es un bosque de clasificación, así que úsalo en pipelines de clasificación y compara el resultado con una ejecución sin él.
+
+Ponlos en este orden: primero las columnas constantes, después los duplicados y al final la importancia. La [referencia de preprocesamiento](/docs/modeling/preprocessing/) enumera todos los pasos.
+
+## Errores comunes
+
+- **Seleccionar con el objetivo usando todos los datos y luego validar.** Las filas de validación ayudaron a elegir las columnas, así que el puntaje es optimista. El efecto es grande cuando hay muchas columnas y pocas filas: puedes "encontrar" columnas que predicen ruido aleatorio. Mantén la selección dentro del pipeline para que se reajuste sobre la parte de entrenamiento de cada partición.
+- **Usar un umbral de varianza con columnas sin escalar.** El resultado depende de las unidades. Usa un umbral de 0 para las constantes, o escala las columnas primero.
+- **Confiar en la importancia de una sola ejecución.** Las importancias de un modelo tipo bosque aleatorio varían entre ejecuciones y favorecen a las columnas con muchos valores distintos. Tómalas como una pista, no como un veredicto.
+- **Eliminar una columna porque parece inútil por sí sola.** Algunas columnas solo ayudan en combinación con otras. Prueba las eliminaciones con validación cruzada en lugar de decidir a ojo.
+- **Usar la selección para corregir el sobreajuste causado por pocos datos.** Quitar columnas ayuda un poco, pero más filas o un modelo más simple suelen ayudar más. Ve [sobreajuste y el compromiso sesgo-varianza](/supervised/overfitting-bias-variance/).

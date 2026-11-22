@@ -1,0 +1,124 @@
+---
+sourceHash: "bb05b4814e2c"
+title: "Análisis de componentes principales (PCA)"
+description: "Comprime variables correlacionadas en unas cuantas direcciones que conservan la mayor parte de la varianza."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar los componentes como direcciones de máxima varianza"
+  - "Leer la varianza explicada"
+  - "Decidir cuándo PCA ayuda a un modelo"
+prerequisites:
+  - "features/scaling"
+docs:
+  - "modeling/preprocessing"
+tryIt:
+  section: pipelines
+  label: "Agrega un paso de PCA"
+  steps:
+    - "Abre Pipelines y elige un pipeline con varias columnas numéricas."
+    - "Agrega primero un paso de escalado (Escalado estándar, en el grupo Escalado del catálogo), porque PCA depende de las unidades de las columnas."
+    - "Agrega PCA desde el grupo Dimensionalidad y pon n_components, por ejemplo, en 5."
+    - "Entrena desde el bloque Selección de modelos y compara la ejecución con un pipeline que no tenga el paso de PCA."
+quiz:
+  - q: "¿Qué es el primer componente principal?"
+    options:
+      - "La columna con mayor varianza"
+      - "La dirección en el espacio de variables a lo largo de la cual los datos varían más"
+      - "La columna más correlacionada con el objetivo"
+      - "El promedio de todas las columnas"
+    answer: 1
+    explain: "El primer componente es una dirección (una mezcla ponderada de todas las columnas) elegida para capturar la mayor parte posible de la varianza de los datos. No mira el objetivo en absoluto."
+  - q: "Dos variables tienen desviaciones estándar de 1 y de 1,000 por sus unidades. Ejecutas PCA sin escalar. ¿Qué pasa?"
+    options:
+      - "Nada, PCA no depende de las unidades"
+      - "El primer componente lo domina la variable de escala grande"
+      - "PCA falla con un error"
+      - "La variable pequeña se amplifica"
+    answer: 1
+    explain: "PCA maximiza la varianza, y la varianza depende de las unidades. La columna de escala grande opaca a las demás, así que escala las columnas antes de PCA."
+  - q: "Un PCA conserva 3 componentes que explican el 92% de la varianza de 20 columnas. ¿Cuál afirmación es correcta?"
+    options:
+      - "El modelo será con seguridad más exacto"
+      - "Se descarta el 8% de la variación de las columnas originales, y esa parte puede o no importar para el objetivo"
+      - "Los 3 componentes son 3 de las columnas originales"
+      - "Las 17 columnas restantes son todas ruido"
+    answer: 1
+    explain: "La varianza explicada mide cuánta dispersión de las entradas se conserva, no qué tan útil es para predecir el objetivo. Una dirección pequeña puede seguir llevando la señal, así que comprueba el efecto con validación cruzada."
+---
+
+## Intuición
+
+Supón que registras la estatura de las personas en centímetros y también en pulgadas. Son dos columnas, pero en realidad son una sola información: si conoces una, conoces la otra. Un modelo que recibe ambas no se beneficia de la segunda, y un modelo lineal incluso puede volverse inestable porque las columnas se mueven juntas.
+
+Los datos reales rara vez son tan extremos, pero las columnas correlacionadas están en todas partes: el área de una casa y su número de habitaciones, el precio de una acción en la apertura y en el cierre. La nube de filas se parece a una elipse delgada e inclinada más que a una pelota redonda. La mayor parte de la dispersión está a lo largo de una dirección larga, y solo una parte pequeña está en sentido transversal.
+
+El **análisis de componentes principales (PCA)** encuentra esas direcciones. El primer **componente principal** es la dirección a lo largo de la cual las filas están más dispersas. El segundo es la dirección más dispersa en ángulo recto con la primera, y así sucesivamente. Cada componente es una mezcla ponderada de las columnas originales. Si conservas solo los primeros, describes cada fila con menos números perdiendo la menor dispersión posible.
+
+PCA es **no supervisado**: nunca mira el objetivo. Responde a la pregunta "¿cómo puedo describir estas entradas con menos números?", no "¿qué números predicen el objetivo?".
+
+## Visualízalo
+
+<Figure caption="Una nube de puntos inclinada. PC1 sigue la dirección larga de la nube, PC2 está en ángulo recto. Proyectar un punto sobre PC1 conserva su posición a lo largo de la dirección larga y descarta el pequeño desplazamiento lateral.">
+<PcaAxes firstLabel="PC1: mayor varianza" secondLabel="PC2" projectionLabel="proyección sobre PC1" xLabel="variable 1" yLabel="variable 2" title="Una nube de puntos y sus ejes principales" />
+</Figure>
+
+Reemplaza cada punto por su sombra sobre la línea de PC1 y tendrás un número por fila en lugar de dos. Las sombras están casi tan dispersas como los puntos originales, así que se pierde poco. Si la nube fuera redonda, ninguna dirección sería especial y la compresión perdería mucho.
+
+## La matemática
+
+Centra cada columna (resta su media). Sea <M tex="\Sigma" /> la matriz de covarianza de las columnas: las varianzas en la diagonal y las covarianzas entre columnas fuera de ella. Los componentes principales son los **autovectores** de <M tex="\Sigma" />, y la varianza a lo largo de cada uno es su **autovalor**:
+
+<MathBlock tex="\Sigma\, v_k = \lambda_k\, v_k, \qquad \lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_p" />
+
+Aquí <M tex="v_k" /> es una dirección de longitud 1 (las cargas, un peso por cada columna original), <M tex="\lambda_k" /> es la varianza de los datos a lo largo de ella y <M tex="p" /> es el número de columnas. El puntaje de una fila en el componente <M tex="k" /> es el producto punto de la fila centrada con <M tex="v_k" />.
+
+La **razón de varianza explicada** del componente <M tex="k" /> es
+
+<MathBlock tex="\frac{\lambda_k}{\lambda_1 + \lambda_2 + \dots + \lambda_p}" />
+
+La suma de todos los autovalores es igual a la varianza total de las columnas (la traza de <M tex="\Sigma" />), así que las razones suman 1. Si conservas los primeros <M tex="m" /> componentes, la suma de sus razones es la parte de la varianza total que conservas.
+
+Dos consecuencias importan en la práctica. Primero, la varianza depende de las unidades, así que una columna medida en miles domina a una medida en fracciones; escala las columnas primero. Segundo, los componentes son mezclas lineales, así que PCA no puede enderezar una nube curva, y un componente ya no tiene un significado simple como "edad".
+
+## Ejemplo resuelto
+
+Cinco filas con dos columnas, inventadas para ilustrar:
+
+| Fila | Variable 1 | Variable 2 |
+|---|---|---|
+| 1 | 2 | 1.8 |
+| 2 | 4 | 3.9 |
+| 3 | 6 | 6.5 |
+| 4 | 8 | 7.6 |
+| 5 | 10 | 10.4 |
+
+Las medias son 6 y 6.04. La matriz de covarianza de las columnas centradas (dividiendo entre 4) es
+
+<MathBlock tex="\Sigma = \begin{pmatrix} 10 & 10.45 \\ 10.45 & 11.053 \end{pmatrix}" />
+
+Las dos columnas tienen varianzas 10 y 11.05, y la covarianza 10.45 muestra que se mueven juntas (su correlación es 0.994). Los autovalores, calculados numéricamente, son <M tex="\lambda_1 = 20.99" /> y <M tex="\lambda_2 = 0.063" />. Comprobación: suman 21.05, la varianza total 10 + 11.053.
+
+- Razón de varianza explicada de PC1: 20.99 / 21.053 = **99.7%**.
+- Razón de varianza explicada de PC2: **0.3%**.
+- La primera dirección es <M tex="v_1 = (0.689,\ 0.725)" />: casi un promedio con pesos iguales de las dos columnas, como se espera de dos columnas que suben juntas.
+
+Los puntajes de las cinco filas en PC1 son -5.83, -2.93, 0.33, 2.51 y 5.92. Ahora un número por fila reemplaza a dos, y se conserva el 99.7% de la varianza. Descartar PC2 elimina el pequeño desvío de cada fila alrededor de la línea.
+
+Ahora imagina los mismos datos con la Variable 2 medida en milésimas (todos los valores multiplicados por 1,000). Su varianza pasa a ser de unos 11 millones, PC1 apunta casi exactamente a lo largo de la Variable 2, y la razón explicada de PC1 se acerca al 100% por la razón equivocada: la escala, no la estructura. Por eso un paso de escalado va primero.
+
+## Cómo lo hace mlflow
+
+El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](/docs/modeling/preprocessing/).
+
+Elige cuántos componentes usar con validación cruzada: entrena con algunos valores de n_components y compara los puntajes, en lugar de confiar solo en un umbral como "95% de la varianza".
+
+## Errores comunes
+
+- **Ejecutar PCA sobre columnas sin escalar.** Gana la columna con las unidades más grandes. Estandariza primero.
+- **Tratar la varianza explicada como valor predictivo.** El objetivo nunca entra en PCA. Una dirección de poca varianza puede ser la que separa las clases. Juzga el resultado por el puntaje validado con validación cruzada.
+- **Ajustar PCA con todos los datos antes de dividir.** Los componentes contienen entonces información de las filas de validación. Ajusta PCA dentro de cada partición de entrenamiento, algo que un pipeline hace por ti.
+- **Esperar que PCA ayude a los modelos de árboles.** Los árboles dividen una columna a la vez y manejan bien las columnas correlacionadas. PCA ayuda sobre todo a los modelos lineales, a los modelos basados en distancias, y cuando necesitas reducir el número de columnas.
+- **Intentar explicar un modelo en términos de componentes.** Un componente es una mezcla de todas las columnas. Si necesitas explicaciones claras, prefiere la [selección de características](/features/feature-selection/).

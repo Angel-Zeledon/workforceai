@@ -1,0 +1,126 @@
+---
+sourceHash: "c79ce14203cf"
+title: "Funciones de pérdida y descenso por gradiente"
+description: "Cómo aprenden los modelos: una pérdida que minimizar y pasos cuesta abajo."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Definir la pérdida cuadrática, la absoluta y la logarítmica"
+  - "Explicar el descenso por gradiente y la tasa de aprendizaje"
+  - "Relacionar la pérdida con la métrica"
+prerequisites:
+  - "supervised/regression-basics"
+docs:
+  - "modeling/hyperparameters"
+tryIt:
+  section: runs
+  label: "Mira los parámetros de un modelo"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución terminada."
+    - "En la pestaña Ranking, abre uno de los candidatos del modelo para ver su Ficha del modelo."
+    - "Lee los Hiperparámetros del estimador. Para un modelo de gradient boosting o una red neuronal, busca learning_rate (o learning_rate_init)."
+    - "Entrena de nuevo con una tasa de aprendizaje distinta en modo Manual y compara los dos puntajes."
+quiz:
+  - q: "Los errores de un modelo en cuatro filas son 1, 1, 1 y 10. ¿Qué pérdida hace que el error grande único pese más?"
+    options:
+      - "La pérdida absoluta"
+      - "La pérdida cuadrática"
+      - "Las dos son iguales"
+      - "Ninguna, ignoran los errores grandes"
+    answer: 1
+    explain: "Elevar al cuadrado convierte el error de 10 en 100, frente a 1 para cada uno de los otros, así que esa fila aporta cerca del 97% del total. Con la pérdida absoluta aporta 10 de 13, cerca del 77%."
+  - q: "En el descenso por gradiente, ¿qué te dice el gradiente?"
+    options:
+      - "El mejor valor del parámetro"
+      - "La dirección en la que la pérdida crece más rápido, así que te mueves en sentido contrario"
+      - "Cuántas filas usar"
+      - "La exactitud final"
+    answer: 1
+    explain: "El gradiente apunta cuesta arriba. El descenso por gradiente mueve los parámetros un pequeño paso en la dirección opuesta, lo que reduce la pérdida."
+  - q: "Entrenando con descenso por gradiente, la pérdida crece cada vez más de un paso al siguiente. ¿Cuál es la causa más probable?"
+    options:
+      - "La tasa de aprendizaje es demasiado grande, así que los pasos se pasan del mínimo"
+      - "La tasa de aprendizaje es demasiado pequeña"
+      - "Los datos tienen muy pocas columnas"
+      - "La pérdida ya está en su mínimo"
+    answer: 0
+    explain: "Con una tasa de aprendizaje demasiado grande, cada paso salta por encima del fondo y cae más alto del otro lado. Reduce la tasa de aprendizaje."
+---
+
+## Intuición
+
+Para aprender, un modelo necesita una forma de saber qué tan equivocado está. Ese es el trabajo de la **función de pérdida**: un número que es pequeño cuando las predicciones son buenas y grande cuando son malas. Entrenar es buscar los parámetros que hacen que la pérdida total sobre las filas de entrenamiento sea lo más pequeña posible.
+
+Imagina que estás en una ladera con niebla, tratando de llegar al punto más bajo. No ves el valle, pero sientes la pendiente bajo los pies. Una estrategia sensata es dar un paso en la dirección que baja con más inclinación, volver a sentir la pendiente y repetir. Esto es el **descenso por gradiente**. La pendiente es el **gradiente**, y el tamaño de cada paso es la **tasa de aprendizaje**.
+
+- Un paso demasiado pequeño te lleva ahí, pero muy despacio.
+- Un paso demasiado grande te puede hacer cruzar el valle y subir del otro lado.
+- Un paso bien elegido te lleva al fondo en unos cuantos movimientos.
+
+La elección de la pérdida define qué significa "equivocado". Pérdidas distintas hacen compensaciones distintas, y la pérdida usada para entrenar muchas veces no es la métrica que reportas al final.
+
+## Visualízalo
+
+<Figure caption="El mismo cuenco de pérdida con tres tasas de aprendizaje. Punto oscuro: inicio. Puntos azules: pasos sucesivos. Los pasos pequeños son lentos, una tasa buena casi llega al fondo en dos pasos, y una tasa demasiado grande se aleja más en cada paso.">
+<LossBowl labels={['Demasiado pequeña: lenta', 'Adecuada', 'Demasiado grande: se pasa']} rates={['0.05', '0.1', '0.25']} rateWord="tasa de aprendizaje" title="Descenso por gradiente con tres tasas de aprendizaje" />
+</Figure>
+
+El cuenco es la pérdida en función de un parámetro, <M tex="w" />. El fondo es el mejor valor. Los tres paneles usan el mismo modelo y los mismos datos, y solo cambia la tasa de aprendizaje.
+
+## La matemática
+
+**Pérdidas para un número.** Para una fila con valor real <M tex="y" /> y predicción <M tex="\hat{y}" />:
+
+<MathBlock tex="L_{\text{cuadrática}} = (y - \hat{y})^2, \qquad L_{\text{absoluta}} = |y - \hat{y}|" />
+
+La pérdida cuadrática castiga mucho los errores grandes y tiene forma de cuenco suave, fácil de optimizar. La pérdida absoluta trata todos los errores en proporción y es menos sensible a los valores atípicos. Promediar la pérdida cuadrática sobre las filas da el error cuadrático medio (MSE).
+
+**Pérdida para una probabilidad.** Para un objetivo binario <M tex="y \in \{0, 1\}" /> y una probabilidad predicha <M tex="p" /> de la clase 1, la **pérdida logarítmica** (también llamada entropía cruzada) es
+
+<MathBlock tex="L_{\log} = -\big[\, y \ln p + (1 - y) \ln(1 - p) \,\big]" />
+
+Cuando la clase real es 1, la pérdida es <M tex="-\ln p" />: pequeña cuando p está cerca de 1, y creciente sin límite cuando p se acerca a 0. Así, un modelo que se equivoca con mucha confianza recibe un castigo fuerte.
+
+**Descenso por gradiente.** Con parámetros <M tex="w" />, pérdida total <M tex="J(w)" /> y tasa de aprendizaje <M tex="\eta" />, cada paso es
+
+<MathBlock tex="w \leftarrow w - \eta \, \frac{\partial J}{\partial w}" />
+
+La derivada parcial es la pendiente de la pérdida respecto a ese parámetro. Con muchos parámetros, la misma regla se aplica a cada uno a la vez.
+
+**Pérdida y métrica.** Una métrica es lo que reportas (exactitud, RMSE, F1). Una pérdida es lo que optimizas. Muchas veces son distintas, porque la exactitud no sirve para el descenso: cambia a saltos, así que no tiene una pendiente útil. La pérdida logarítmica es suave, por eso se usa para entrenar, y la exactitud para reportar. Una buena pérdida es un sustituto suave de la métrica que realmente te importa.
+
+## Ejemplo resuelto
+
+Un parámetro, tres filas: <M tex="x = (1, 2, 3)" /> e <M tex="y = (2, 4, 6)" />, con el modelo <M tex="\hat{y} = w x" />. La relación real es <M tex="y = 2x" />, así que el mejor parámetro es <M tex="w = 2" />.
+
+El error cuadrático medio en función de <M tex="w" /> resulta ser <M tex="J(w) = \tfrac{14}{3}(w-2)^2" />. Al inicio, <M tex="w = 0" />, la pérdida es 14/3 × 4 = 18.67. El gradiente es <M tex="J'(w) = \tfrac{28}{3}(w - 2)" />, que vale -18.67 en <M tex="w=0" />: negativo, así que la pérdida baja si aumentamos <M tex="w" />.
+
+Cada paso multiplica la distancia al óptimo, <M tex="w - 2" />, por <M tex="1 - \eta \cdot 28/3" />. Estos son los valores de <M tex="w" /> después de cada paso, empezando en 0:
+
+| Tasa de aprendizaje | Factor | Paso 1 | Paso 2 | Paso 3 | Paso 4 | Paso 5 |
+|---|---|---|---|---|---|---|
+| 0.05 | 0.533 | 0.933 | 1.431 | 1.697 | 1.838 | 1.914 |
+| 0.10 | 0.067 | 1.867 | 1.991 | 1.999 | 2.000 | 2.000 |
+| 0.25 | -1.333 | 4.667 | -1.556 | 6.741 | -4.321 | 10.428 |
+
+- Con 0.05, la distancia al óptimo se reduce casi a la mitad en cada paso: correcto, pero todavía a 0.09 después de cinco pasos.
+- Con 0.10 el factor es pequeño, así que el parámetro llega a 2 en cuatro pasos.
+- Con 0.25 el factor tiene valor absoluto mayor que 1, así que cada paso cae más lejos que el anterior y la pérdida crece. El descenso converge solo cuando el factor está entre -1 y 1, aquí cuando <M tex="\eta < 2 / (28/3) = 0.214" />.
+
+**Valores atípicos.** Los errores 1, 1, 1 y 10 dan MSE = (1 + 1 + 1 + 100) / 4 = 25.75 y MAE = 13 / 4 = 3.25. El error de 10 es el 77% del total absoluto pero el 97% del total cuadrático, por eso un modelo entrenado con pérdida cuadrática se inclina hacia los valores atípicos.
+
+**Pérdida logarítmica.** Un verdadero positivo predicho con p = 0.9 cuesta -ln(0.9) = 0.105. Predicho con p = 0.1 cuesta -ln(0.1) = 2.303, más de veinte veces más. Con p = 0.5 cuesta 0.693.
+
+## Cómo lo hace mlflow
+
+No escribes tú la pérdida ni el descenso; cada algoritmo trae los suyos. Lo que puedes ver y configurar son los hiperparámetros de los algoritmos. Los modelos entrenados con pasos de gradiente, como gradient boosting, XGBoost, LightGBM y la red neuronal, tienen un hiperparámetro **learning_rate**, y algunos tienen una opción de **loss**. En la ficha del modelo de una ejecución, la sección **Hiperparámetros del estimador** muestra los valores que usó cada candidato. Una tasa de aprendizaje menor normalmente necesita más iteraciones o árboles para llegar al mismo ajuste. La [referencia de hiperparámetros](/docs/modeling/hyperparameters/) explica cómo cambiarlos.
+
+## Errores comunes
+
+- **Optimizar una cosa y reportar otra sin comprobarlo.** Un modelo con la mejor pérdida logarítmica puede tener un umbral o una exactitud distintos. Evalúa con la métrica que necesita tu decisión.
+- **Elegir la pérdida cuadrática cuando los datos tienen valores atípicos en los que no confías.** Una mala fila puede dominar. Revisa los errores más grandes, limpia los datos o usa una pérdida más robusta.
+- **Elegir la tasa de aprendizaje a ojo.** Si la pérdida sube u oscila, redúcela. Si casi no se mueve, auméntala o entrena con más pasos.
+- **Creer que una pérdida de entrenamiento menor significa un mejor modelo.** La pérdida de entrenamiento sigue bajando a medida que el modelo se vuelve más flexible. Compara modelos con datos de validación (ve [sobreajuste y el compromiso sesgo-varianza](/supervised/overfitting-bias-variance/)).
+- **Olvidar que las variables con escalas muy distintas frenan el descenso.** El cuenco se vuelve un valle largo y estrecho y los pasos zigzaguean. Escala primero las variables.
