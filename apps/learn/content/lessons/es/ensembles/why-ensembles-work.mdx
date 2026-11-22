@@ -1,0 +1,120 @@
+---
+sourceHash: "7f2aa278cbfe"
+title: "Por qué funcionan los ensambles"
+description: "Promediar modelos que cometen errores distintos reduce el error, y el tamaño de la mejora depende de qué tan distintos sean esos errores."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 10
+objectives:
+  - "Explicar la reducción del error al combinar modelos diversos"
+  - "Distinguir la reducción de varianza de la reducción de sesgo"
+  - "Saber cuándo un ensamble no vale la pena"
+prerequisites:
+  - "supervised/overfitting-bias-variance"
+docs:
+  - "guides/runs/improve-a-model"
+tryIt:
+  section: runs
+  label: "Selecciona candidatos para un ensamble"
+  steps:
+    - "Abre Ejecuciones y abre una ejecución terminada de clasificación o de regresión."
+    - "En el ranking, marca dos o más modelos que usen algoritmos distintos."
+    - "Observa la barra de ensamble que aparece: ofrece Combinar, Apilar y Ensamblar…."
+    - "No lo inicies todavía: primero anota el puntaje de cada modelo, para comparar después el ensamble con sus componentes."
+quiz:
+  - q: "Cinco modelos tienen cada uno varianza 1, y sus errores están casi perfectamente correlacionados (correlación 0.9). ¿Qué hace promediarlos?"
+    options:
+      - "Reduce la varianza a cerca de una quinta parte"
+      - "Casi no cambia la varianza, porque los modelos cometen los mismos errores"
+      - "Elimina todo el sesgo"
+      - "Duplica la varianza"
+    answer: 1
+    explain: "Con correlación 0.9 y cinco modelos, la varianza del promedio es 0.9 + 0.1/5 = 0.92. Promediar solo ayuda cuando los errores son distintos."
+  - q: "¿Qué afirmación sobre los ensambles es correcta?"
+    options:
+      - "Promediar modelos siempre reduce el sesgo"
+      - "Promediar modelos reduce sobre todo la varianza; reducir el sesgo requiere modelos que se corrijan entre sí, como en boosting"
+      - "Un ensamble de diez modelos idénticos es mejor que un solo modelo"
+      - "Los ensambles eliminan el ruido irreducible"
+    answer: 1
+    explain: "El promedio de muchos modelos con el mismo sesgo conserva ese sesgo. Lo que se reduce es la varianza. Boosting es la familia que ataca el sesgo."
+  - q: "¿Cuándo es menos probable que un ensamble valga su costo adicional?"
+    options:
+      - "Cuando un solo modelo simple ya puntúa dentro del ruido del mejor ensamble"
+      - "Cuando los modelos individuales sobreajustan"
+      - "Cuando los modelos vienen de familias de algoritmos distintas"
+      - "Cuando el conjunto de datos es ruidoso"
+    answer: 0
+    explain: "Un ensamble cuesta más de entrenar, almacenar y servir. Si su mejora es menor que la dispersión entre particiones, un solo modelo más simple es la mejor opción."
+---
+
+## Intuición
+
+Pide a un amigo que adivine cuántos dulces hay en un frasco, y es posible que se equivoque mucho. Pide a cincuenta amigos y promedia sus respuestas, y el resultado suele estar mucho más cerca. Algunas estimaciones son altas y otras bajas; al promediarlas, muchos de esos errores se cancelan.
+
+Un **ensamble** hace lo mismo con modelos. Entrenas varios modelos y combinas sus predicciones en una sola. El truco está en la palabra «distintos». Si todos tus amigos miran el frasco desde el mismo lugar y se copian entre sí, promediar no aporta nada. La ganancia viene de modelos cuyos errores no son los mismos errores.
+
+Importan dos tipos de error, según la [lección de sesgo-varianza](/supervised/overfitting-bias-variance/):
+
+- La **varianza** es cuánto cambia un modelo cuando cambia la muestra de entrenamiento. Promediar muchos modelos entrenados con muestras distintas suaviza ese cambio. Es la idea detrás del bagging.
+- El **sesgo** es un fallo sistemático. Promediar modelos que comparten el mismo sesgo conserva ese sesgo. Para reducirlo necesitas modelos que se construyan unos sobre otros y corrijan lo que los anteriores no vieron. Es la idea detrás del boosting.
+
+## Visualízalo
+
+<Figure caption="Cinco ajustes individuales (gris) oscilan alrededor del patrón real (punteado). Su promedio (azul) queda mucho más cerca de él.">
+<EnsembleAveraging modelsLabel="Modelos individuales" averageLabel="Promedio de los modelos" truthLabel="Patrón real" />
+</Figure>
+
+Cada curva gris es un modelo flexible que siguió el ruido de su propia muestra de entrenamiento, a su manera. Las oscilaciones apuntan en direcciones distintas, así que en buena parte se cancelan en el promedio. Si todas las curvas grises tuvieran la misma oscilación, la línea azul también la tendría.
+
+## La matemática
+
+Supón que cada uno de los <M tex="M" /> modelos hace una predicción con varianza <M tex="\sigma^2" />, y que las predicciones de dos modelos cualesquiera tienen correlación <M tex="\rho" />. La varianza de la predicción promedio es:
+
+<MathBlock tex="\operatorname{Var}\!\left(\frac{1}{M}\sum_{m=1}^{M}\hat{f}_m\right) = \rho\,\sigma^2 + \frac{1-\rho}{M}\,\sigma^2" />
+
+Lee los dos términos:
+
+- <M tex="\frac{1-\rho}{M}\sigma^2" /> se reduce al agregar modelos. Es la parte que un ensamble puede eliminar.
+- <M tex="\rho\,\sigma^2" /> no depende de <M tex="M" />. Es el piso: cuanto más correlacionados están los modelos, más alto es.
+
+Así que hay dos palancas: agregar modelos y hacer que sean menos parecidos. Después de unos pocos modelos, la segunda palanca importa más, porque el primer término ya es pequeño.
+
+El promedio tiene el mismo sesgo que el miembro típico, ya que <M tex="\mathbb{E}\big[\tfrac{1}{M}\sum_m \hat{f}_m\big]" /> es el promedio de las predicciones esperadas de los miembros. Por eso promediar ataca la varianza y no el sesgo.
+
+En la votación por mayoría para clasificación aparece la misma idea como probabilidad. Si cada uno de un número impar de clasificadores independientes acierta con probabilidad <M tex="p > 0.5" />, el voto acierta más seguido que cualquier clasificador individual.
+
+## Ejemplo resuelto
+
+Toma cinco modelos con varianza <M tex="\sigma^2 = 1" /> (la unidad es arbitraria) y compara tres niveles de correlación. Los números salen de la fórmula de arriba, con <M tex="M = 5" />:
+
+| Correlación entre modelos | Varianza del promedio |
+|---|---|
+| 0 (independientes) | 0 + 1 / 5 = 0.20 |
+| 0.3 | 0.30 + 0.7 / 5 = 0.44 |
+| 0.9 (casi copias) | 0.90 + 0.1 / 5 = 0.92 |
+
+Cinco modelos independientes reducen la varianza cinco veces. Cinco modelos que casi siempre coinciden la reducen solo un 8%. Por eso una mezcla de un modelo lineal, un modelo de árbol y un modelo de vecinos más cercanos suele superar a cinco copias del mismo árbol con semillas distintas.
+
+Un ejemplo de votación dice lo mismo. Cinco clasificadores independientes, cada uno acertado el 70% de las veces, votan. La mayoría acierta cuando al menos tres aciertan:
+
+<MathBlock tex="P = \binom{5}{3}0.7^3 0.3^2 + \binom{5}{4}0.7^4 0.3 + 0.7^5 = 0.3087 + 0.3602 + 0.1681 = 0.837" />
+
+Una exactitud de 83.7% a partir de cinco modelos de 70%. Los clasificadores reales nunca son del todo independientes, así que la ganancia real es menor, pero la dirección se mantiene. Si los cinco modelos están correlacionados, el número baja hacia 70%.
+
+## Cómo lo hace mlflow
+
+- En una ejecución terminada, puedes seleccionar de dos a diez modelos que tuvieron éxito en el ranking y combinarlos como **Combinar** o **Apilar**. El ensamble se entrena como un modelo nuevo en la misma ejecución, así que aparece junto a sus componentes y puedes comparar sus puntajes directamente.
+- En la página de un modelo individual, **Mejorar** y luego **Ensamblar** envuelve ese modelo en **Bagging** o **Boosting**. La pista de la pantalla lo resume: «Bagging reduce la varianza; Boosting reduce el sesgo.»
+- Los ensambles están disponibles para ejecuciones de clasificación y de regresión.
+
+Consulta Mejorar un modelo para ver las pantallas.
+
+## Errores comunes
+
+- **Promediar modelos casi idénticos.** Cinco modelos de gradient boosting con configuraciones ligeramente distintas están muy correlacionados, así que la ganancia es pequeña. Mezcla familias de algoritmos.
+- **Esperar que un ensamble arregle el subajuste.** Si todos los miembros son demasiado simples, el promedio también lo es. Primero agrega flexibilidad al modelo o mejores variables.
+- **Agregar miembros débiles.** Un modelo mucho peor que los demás puede arrastrar hacia abajo un promedio simple. Combina modelos que sean todos competitivos en el ranking.
+- **Ignorar el costo.** Un ensamble de diez modelos ocupa diez veces más almacenamiento y es más lento al servir. Verifica que la ganancia supere la dispersión del puntaje entre particiones antes de pagar ese costo.
+- **Juzgar el ensamble con datos que vieron sus miembros.** Compara el ensamble y sus miembros con los mismos datos de validación cruzada o de prueba, nunca con filas de entrenamiento.

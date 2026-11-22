@@ -1,0 +1,118 @@
+---
+sourceHash: "a2a212c9e7d7"
+title: "Clustering: k-means, jerárquico y basado en densidad"
+description: "Agrupa filas similares sin etiquetas, y entiende qué supone cada algoritmo sobre la forma de un grupo."
+status: complete
+updated: "2026-11-22"
+level: intermediate
+minutes: 14
+objectives:
+  - "Explicar cómo k-means, el clustering jerárquico y DBSCAN forman grupos"
+  - "Saber por qué el escalado importa en clustering"
+  - "Describir los clústeres en términos de negocio"
+prerequisites:
+  - "features/scaling"
+docs:
+  - "tasks/clustering"
+tryIt:
+  section: use-cases
+  label: "Prueba el caso de uso Customer segmentation"
+  steps:
+    - "Abre Casos de uso y elige Customer segmentation."
+    - "Crea el pipeline: usa el conjunto de datos de joyería de muestra (Age, Income, SpendingScore, Savings) con un paso de standard scaler y los algoritmos k-means y jerárquico."
+    - "Ejecútalo y abre el mejor candidato de modelo."
+    - "Revisa los tamaños de los clústeres y la proyección 2D, y luego intenta darle a cada clúster un nombre corto que un equipo de marketing entienda."
+quiz:
+  - q: "Los clientes se describen por edad (años, de 20 a 70) e ingreso (dólares, de 20,000 a 120,000). Ejecutas k-means sin escalar. ¿Qué pasa?"
+    options:
+      - "Ambas columnas cuentan por igual"
+      - "El ingreso domina las distancias, así que los clústeres son sobre todo franjas de ingreso"
+      - "La edad domina las distancias"
+      - "k-means se niega a ejecutarse"
+    answer: 1
+    explain: "Las distancias se calculan con números sin transformar. Una diferencia de 10,000 en ingreso opaca una diferencia de 10 años de edad. Escala primero las columnas."
+  - q: "Tus datos tienen una masa densa dentro de un anillo de puntos, más unos pocos puntos dispersos muy lejos. ¿Qué familia de algoritmos encaja mejor?"
+    options:
+      - "k-means, porque encuentra grupos redondos"
+      - "Clustering basado en densidad, como DBSCAN, que sigue las regiones densas y puede etiquetar los puntos aislados como ruido"
+      - "Regresión lineal"
+      - "Cualquier algoritmo; todos dan el mismo resultado"
+    answer: 1
+    explain: "k-means asigna cada punto al centroide más cercano y supone grupos compactos y redondos. DBSCAN hace crecer los clústeres a través de regiones densas, maneja formas de anillo y marca los puntos aislados como ruido."
+  - q: "¿Qué te da el clustering jerárquico que k-means no te da?"
+    options:
+      - "Un árbol de fusiones (un dendrograma) del que puedes leer agrupaciones en varios tamaños"
+      - "Un número de clústeres óptimo garantizado"
+      - "Etiquetas para cada clúster"
+      - "Resultados más rápidos en conjuntos de datos enormes"
+    answer: 0
+    explain: "El clustering aglomerativo fusiona paso a paso los grupos más cercanos y registra el orden, así que puedes cortar el árbol a distintas alturas."
+---
+
+## Intuición
+
+Entras a una tienda y normalmente puedes notar quiénes pertenecen juntos: estudiantes, familias, clientes empresariales. Nadie te dio etiquetas. Notaste similitud en lo que compraban, cuánto gastaban y qué edad aparentaban.
+
+El **clustering** es esa habilidad aplicada a datos. Dadas filas descritas con números, agrupa las filas que son similares entre sí y distintas del resto. No hay una columna objetivo que predecir, así que es aprendizaje **no supervisado**. Usos típicos: segmentos de clientes, grupos de productos similares y una primera mirada a datos que aún no entiendes.
+
+La palabra clave es *similar*, y un algoritmo la necesita como número: normalmente, la distancia. Las filas cercanas son similares. Eso tiene dos consecuencias. Las columnas con escalas grandes dominan las distancias, así que primero hay que **escalar**. Y distintos algoritmos no coinciden en qué es un «grupo», así que eliges según la forma de los grupos que esperas.
+
+## Visualízalo
+
+<Figure caption="Izquierda: k-means divide los puntos en grupos redondos alrededor de centroides (cruces). Derecha: una masa densa dentro de un anillo. Un método basado en densidad sigue las regiones densas y encuentra ambas; k-means cortaría el anillo en pedazos.">
+<KMeansClusters leftTitle="k-means: grupos redondos" rightTitle="Por densidad: cualquier forma" centroidLabel="Centroide" />
+</Figure>
+
+Las tres familias en breve:
+
+- **k-means** requiere que elijas el número de clústeres <M tex="k" />. Coloca <M tex="k" /> centroides, asigna cada fila al más cercano, mueve cada centroide a la media de sus filas y repite hasta que nada cambie. Es rápido, y lo mejor para grupos compactos, de tamaño parecido y redondos.
+- **Jerárquico (aglomerativo)** empieza con cada fila como su propio clúster y fusiona repetidamente los dos clústeres más cercanos. Obtienes un árbol y puedes cortarlo en cualquier nivel.
+- **Basado en densidad (DBSCAN, OPTICS)** hace crecer los clústeres desde regiones densas. No eliges el número de clústeres; eliges qué tan cerca es «denso». Los puntos que no están en ninguna región densa se etiquetan como ruido.
+
+## La matemática
+
+k-means minimiza la **suma de cuadrados dentro de los clústeres**, la distancia cuadrática total de cada fila al centroide de su clúster <M tex="C_j" />:
+
+<MathBlock tex="J = \sum_{j=1}^{k}\sum_{x_i \in C_j}\lVert x_i - \mu_j \rVert^2, \qquad \mu_j = \frac{1}{|C_j|}\sum_{x_i \in C_j} x_i" />
+
+Cada paso de asignación y cada paso de actualización reduce <M tex="J" /> o lo deja igual, así que el ciclo termina. Puede terminar en un mínimo local, por eso las implementaciones reinician desde varios centroides iniciales.
+
+La distancia suele ser euclidiana: <M tex="d(x, z) = \sqrt{\sum_c (x_c - z_c)^2}" />. Una columna con un rango grande aporta términos grandes. El **escalado** (por ejemplo, estandarizar cada columna a media 0 y dispersión 1) pone cada columna en condiciones comparables.
+
+DBSCAN tiene dos ajustes: un radio <M tex="\varepsilon" /> y un número mínimo de vecinos <M tex="\text{minPts}" />. Una fila con al menos <M tex="\text{minPts}" /> filas dentro de <M tex="\varepsilon" /> es una fila núcleo; los clústeres son cadenas de filas núcleo y sus vecinos.
+
+## Ejemplo resuelto
+
+**k-means a mano.** Seis valores unidimensionales: 1, 2, 4, 9, 10, 12, con <M tex="k = 2" /> y centroides iniciales 1 y 12.
+
+1. Asigna cada valor al centroide más cercano. 1, 2 y 4 van al centroide 1 (4 está a 3 de 1 y a 8 de 12). 9, 10 y 12 van al centroide 12.
+2. Actualiza los centroides: las medias son 7 / 3 = 2.333 y 31 / 3 = 10.333.
+3. Asigna otra vez. 4 está a 1.67 de 2.333 y a 6.33 de 10.333; 9 está a 6.67 de 2.333 y a 1.33 de 10.333. Nada cambia: terminó.
+
+La suma de cuadrados dentro de los clústeres es (1.78 + 0.11 + 2.78) + (1.78 + 0.11 + 2.78) = 4.67 + 4.67 = 9.33.
+
+**Por qué importa el escalado.** Tres clientes, con edad e ingreso:
+
+| Cliente | Edad | Ingreso |
+|---|---|---|
+| A | 30 | 40,000 |
+| B | 60 | 41,000 |
+| C | 31 | 80,000 |
+
+Sin escalar, la distancia de A a B es la raíz de 30 al cuadrado más 1,000 al cuadrado, unos 1,000. De A a C es unos 40,000. La edad es invisible: B, 30 años mayor, parece 40 veces más cercano a A que C. Ahora divide cada columna por una dispersión ilustrativa (15 años y 20,000 dólares). De A a B queda unos 2.0006 y de A a C unos 2.0011: casi iguales, porque B está lejos en edad y C lejos en ingreso. Ahora ambas columnas cuentan.
+
+## Cómo lo hace mlflow
+
+- El clustering es una de las tareas de un pipeline: no hay columna objetivo.
+- El catálogo incluye estos algoritmos: k-means (`kmeans`), aglomerativo o jerárquico (`hclust`), DBSCAN (`dbscan`), OPTICS (`optics`), Birch (`birch`), propagación de afinidad (`ap`), mean shift (`meanshift`), espectral (`sc`) y k-modes (`kmodes`, para columnas categóricas).
+- El caso de uso **Customer segmentation** lo configura por ti: elige Age, Income, SpendingScore y Savings del conjunto de datos de joyería de muestra, agrega un paso de standard scaler y entrena k-means y clustering jerárquico.
+- Los gráficos de las ejecuciones de clustering incluyen tamaños de clúster, la curva del codo, gráficos de silueta y una proyección 2D. Consulta [Evaluación de clústeres](/unsupervised/evaluating-clusters/) y la página de la tarea Clustering.
+
+## Errores comunes
+
+- **Agrupar columnas sin escalar.** Gana la columna con los números más grandes. Agrega un escalador al pipeline.
+- **Creer que los clústeres son «reales».** k-means siempre devuelve <M tex="k" /> clústeres, incluso con datos uniformes aleatorios. Comprueba que sean estables y significativos.
+- **Usar k-means con formas no redondas.** Anillos, medias lunas y grupos alargados requieren métodos basados en densidad o jerárquicos.
+- **Mezclar columnas numéricas y categóricas sin cuidado.** La distancia euclidiana sobre columnas one-hot es incómoda; considera k-modes para datos categóricos o codifica con cuidado.
+- **Nombrar los clústeres por su número.** «Clúster 3» no le sirve a nadie. Describe cada uno por sus columnas promedio: por ejemplo, «jóvenes, gastadores altos, ahorro bajo».
+- **Olvidar los valores atípicos.** Unas pocas filas extremas jalan los centroides. Revisa primero los atípicos, o usa un método basado en densidad que los etiquete como ruido.
