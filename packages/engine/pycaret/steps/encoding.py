@@ -11,7 +11,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
 
 from pycaret.api.cards import ParameterCard, ParameterKind
-from pycaret.steps.base import TransformStep, register_step
+from pycaret.steps.base import InputNamesMixin, TransformStep, register_step
 
 
 @register_step
@@ -37,7 +37,7 @@ class OrdinalEncodingStep(TransformStep):
     id = "ordinal_encoding"
     name = "Ordinal Encoding"
     category = "encoding"
-    description = "Integer-codes categories in the order they're first seen."
+    description = "Integer-codes categories in alphabetical (sorted) order; categories unseen at fit time become -1."
     applicable_dtypes = ["categorical"]
     changes_columns = False
 
@@ -72,8 +72,9 @@ class LabelEncodingStep(TransformStep):
         return OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
 
 
-class _FrequencyEncodingTransformer(BaseEstimator, TransformerMixin):
+class _FrequencyEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):  # noqa: N803
+        self._remember_input_names(X)
         df = pd.DataFrame(X)
         n = len(df)
         self.freq_maps_: list[dict[Any, float]] = [
@@ -89,7 +90,7 @@ class _FrequencyEncodingTransformer(BaseEstimator, TransformerMixin):
         return out
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step
@@ -110,13 +111,14 @@ class FrequencyEncodingStep(TransformStep):
         return _FrequencyEncodingTransformer()
 
 
-class _TargetEncodingTransformer(BaseEstimator, TransformerMixin):
+class _TargetEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def __init__(self, smoothing: float = 10.0) -> None:
         self.smoothing = smoothing
 
     def fit(self, X, y=None):  # noqa: N803
         if y is None:
             raise ValueError("target_encoding requires y at fit time")
+        self._remember_input_names(X)
         df = pd.DataFrame(X)
         y_arr = pd.Series(np.asarray(y), index=df.index)
         self.global_mean_ = float(y_arr.mean())
@@ -139,7 +141,7 @@ class _TargetEncodingTransformer(BaseEstimator, TransformerMixin):
         return out
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step
@@ -167,10 +169,11 @@ class TargetEncodingStep(TransformStep):
         return _TargetEncodingTransformer(smoothing=float(params.get("smoothing", 10.0)))
 
 
-class _BinaryEncodingTransformer(BaseEstimator, TransformerMixin):
+class _BinaryEncodingTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     """Ordinal-codes then expands to ceil(log2(n_categories)) binary columns."""
 
     def fit(self, X, y=None):  # noqa: N803
+        self._remember_input_names(X)
         df = pd.DataFrame(X)
         self.ordinal_ = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
         self.ordinal_.fit(df)
@@ -189,7 +192,7 @@ class _BinaryEncodingTransformer(BaseEstimator, TransformerMixin):
         return out
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        cols = list(input_features) if input_features is not None else []
+        cols = self._input_names(input_features)
         return [f"{c}_bit{b}" for c in cols for b in range(self.n_bits_)]
 
 

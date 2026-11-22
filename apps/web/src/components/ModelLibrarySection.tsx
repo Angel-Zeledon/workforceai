@@ -4,8 +4,8 @@
  * Lists every model the engine ships for a given task, with toggleable
  * ``enabled`` flags. Lazy-seeded on first read of a workspace + task pair.
  *
- * v1: enabling/disabling is informational + UI-driven; engine-side
- * enforcement (filtering ``compare_models``) lands in V2.
+ * Disabled models are skipped by compare and search runs of the workspace
+ * (``runs.dispatch.disabled_models``).
  */
 
 import { useState } from 'react';

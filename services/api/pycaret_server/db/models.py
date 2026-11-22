@@ -77,6 +77,17 @@ class User(UUIDMixin, TimestampMixin, Base):
     # When the address was proven reachable (verification link or password
     # reset). NULL = unverified; gated only while verification is enforced.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Temporary demo account (``POST /auth/demo``, pycaret_server/demo.py):
+    # refused on every auth path after ``demo_expires_at`` and deleted with
+    # its workspace after a grace period. ``demo_runs_used`` is the training
+    # budget already spent (claimed with a conditional UPDATE).
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    demo_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    demo_runs_used: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
 
     memberships: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -138,6 +149,20 @@ class EmailVerificationToken(UUIDMixin, TimestampMixin, Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DemoGrant(UUIDMixin, TimestampMixin, Base):
+    """One demo handed out to a client network.
+
+    Only an HMAC of the client IP is stored (keyed with the server secret),
+    never the address, and no link to the demo user: the row outlives the
+    purged account so the same network cannot start another demo within
+    ``demo_ip_window_days``.
+    """
+
+    __tablename__ = "demo_grants"
+
+    ip_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
 
 
 class SalesLead(UUIDMixin, TimestampMixin, Base):
@@ -978,10 +1003,10 @@ class ModelLibrary(UUIDMixin, TimestampMixin, Base):
     ``pycaret.api.list_models(task)``. ``ModelLibrary`` mirrors that set into
     DB rows the workspace admin can enable/disable and override params on.
 
-    v1 semantics: rows are populated lazily on first read of a (workspace,
-    task) pair via ``sync_from_engine``. Subsequent reads serve the DB.
-    Engine-side enforcement (filtering ``compare_models`` by enabled rows)
-    is V2; for now this is a UI-driven catalog.
+    Rows are populated lazily on first read of a (workspace, task) pair via
+    ``sync_from_engine``. Subsequent reads serve the DB. Compare and search
+    runs leave out models whose row is disabled
+    (``runs.dispatch.disabled_models``).
 
     Unique on (workspace_id, task_type, model_id).
     """

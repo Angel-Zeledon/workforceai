@@ -7,7 +7,7 @@ from typing import Any
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from pycaret.api.cards import ParameterCard, ParameterKind
-from pycaret.steps.base import TransformStep, register_step
+from pycaret.steps.base import InputNamesMixin, TransformStep, register_step
 
 
 @register_step
@@ -28,29 +28,19 @@ class DropColumnsStep(TransformStep):
         return "drop"
 
 
-class _RenameColumnsTransformer(BaseEstimator, TransformerMixin):
+class _RenameColumnsTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def __init__(self, mapping: dict[str, str]) -> None:
         self.mapping = mapping
 
     def fit(self, X, y=None):  # noqa: N803
-        # Record the fitted-on column names (sklearn convention) so
-        # ``get_feature_names_out`` has something to fall back on when
-        # called with no arguments — which is exactly how sklearn's
-        # ``set_output(transform="pandas")`` machinery calls it (see
-        # ``sklearn.utils._set_output.get_columns``).
-        if hasattr(X, "columns"):
-            self.feature_names_in_ = list(X.columns)
+        self._remember_input_names(X)
         return self
 
     def transform(self, X):  # noqa: N803
         return X.rename(columns=self.mapping)
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        if input_features is not None:
-            cols = list(input_features)
-        else:
-            cols = list(getattr(self, "feature_names_in_", []))
-        return [self.mapping.get(c, c) for c in cols]
+        return [self.mapping.get(c, c) for c in self._input_names(input_features)]
 
 
 @register_step
@@ -79,18 +69,19 @@ class RenameColumnsStep(TransformStep):
         return _RenameColumnsTransformer(mapping=dict(params.get("mapping") or {}))
 
 
-class _ChangeDtypeTransformer(BaseEstimator, TransformerMixin):
+class _ChangeDtypeTransformer(InputNamesMixin, BaseEstimator, TransformerMixin):
     def __init__(self, dtype: str) -> None:
         self.dtype = dtype
 
     def fit(self, X, y=None):  # noqa: N803
+        self._remember_input_names(X)
         return self
 
     def transform(self, X):  # noqa: N803
         return X.astype(self.dtype)
 
     def get_feature_names_out(self, input_features=None) -> list[str]:
-        return list(input_features) if input_features is not None else []
+        return self._input_names(input_features)
 
 
 @register_step

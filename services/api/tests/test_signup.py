@@ -68,6 +68,7 @@ def test_config_reflects_enabled(client) -> None:
         "terms_version": "2026-11-11",
         "email_enabled": False,
         "email_verification_required": False,
+        "demo_enabled": False,
     }
 
 

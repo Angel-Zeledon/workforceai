@@ -317,6 +317,7 @@ export function RegisteredModelDetail() {
         <DeployDialog
           modelId={modelId}
           version={deployingVersion}
+          isAdmin={isAdmin}
           onClose={() => setDeployingVersion(null)}
           onDeployed={() => {
             setDeployingVersion(null);
@@ -478,11 +479,13 @@ function DeployDialog({
   version,
   onClose,
   onDeployed,
+  isAdmin = false,
 }: {
   modelId: string;
   version: RegisteredModelVersion;
   onClose: () => void;
   onDeployed: () => void;
+  isAdmin?: boolean;
 }) {
   const { t } = useTranslation('models');
   const [slug, setSlug] = useState('');

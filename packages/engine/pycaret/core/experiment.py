@@ -595,6 +595,27 @@ class Experiment(BaseEstimator):
                 stratify=stratify,
             )
 
+        # Label encoding for classification target; pass-through for regression.
+        # Done before preprocessing so a target-aware step (target_encoding)
+        # sees the same encoded labels the model sees.
+        is_multiclass = False
+        label_encoder: LabelEncoder | None = None
+        if is_clf:
+            label_encoder = LabelEncoder()
+            # A group split can leave a class out of one side; encode over
+            # every class so the holdout still transforms.
+            label_encoder.fit(y if groups is not None else y_train)
+            y_train_encoded = label_encoder.transform(y_train)
+            y_test_encoded = label_encoder.transform(y_test)
+            y_train_transformed = _pd.Series(
+                y_train_encoded, index=y_train.index, name=y_train.name
+            )
+            y_test_transformed = _pd.Series(y_test_encoded, index=y_test.index, name=y_test.name)
+            is_multiclass = len(label_encoder.classes_) > 2
+        else:
+            y_train_transformed = y_train
+            y_test_transformed = y_test
+
         # Build preprocessing ColumnTransformer.
         # Phase 1: imputation + ordinal encoding.
         # Phase 2: optional StandardScaler (normalize) + PowerTransformer
@@ -612,7 +633,9 @@ class Experiment(BaseEstimator):
                 if isinstance(self.custom_preprocessing, SkPipeline)
                 else SkPipeline([("preprocess", self.custom_preprocessing)])
             )
-            preprocess_pipeline.fit(X_train)
+            # y is passed so target-aware steps (target_encoding) can fit; steps
+            # that ignore y are unaffected. Fit sees training rows only.
+            preprocess_pipeline.fit(X_train, y_train_transformed)
             # Post-review fix: a Pipeline whose only step is the
             # ``"passthrough"`` sentinel (e.g. `compile_pipeline_spec([], ...)`
             # — a PipelineSpec with zero enabled steps) *has*
@@ -694,25 +717,6 @@ class Experiment(BaseEstimator):
                 )
 
         X_transformed = _pd.concat([X_train_transformed, X_test_transformed]).sort_index()
-
-        # Label encoding for classification target; pass-through for regression.
-        is_multiclass = False
-        label_encoder: LabelEncoder | None = None
-        if is_clf:
-            label_encoder = LabelEncoder()
-            # A group split can leave a class out of one side; encode over
-            # every class so the holdout still transforms.
-            label_encoder.fit(y if groups is not None else y_train)
-            y_train_encoded = label_encoder.transform(y_train)
-            y_test_encoded = label_encoder.transform(y_test)
-            y_train_transformed = _pd.Series(
-                y_train_encoded, index=y_train.index, name=y_train.name
-            )
-            y_test_transformed = _pd.Series(y_test_encoded, index=y_test.index, name=y_test.name)
-            is_multiclass = len(label_encoder.classes_) > 2
-        else:
-            y_train_transformed = y_train
-            y_test_transformed = y_test
 
         y_transformed = _pd.concat([y_train_transformed, y_test_transformed]).sort_index()
 

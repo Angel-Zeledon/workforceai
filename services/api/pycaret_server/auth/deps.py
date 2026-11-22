@@ -18,6 +18,10 @@ An access token's ``tv`` claim must equal ``User.token_version`` (AU-3):
 password change / reset and refresh-token reuse bump the counter, which
 cuts off every outstanding access token with no clock-precision gap.
 
+Temporary demo accounts past their expiry get 401 ``demo_expired`` here, and
+routes a demo may not use get 403 ``demo_restricted``; see
+``pycaret_server/demo.py``.
+
 Accounts whose email still needs verifying are refused (403
 ``email_unverified``) by :func:`get_current_user`; see
 ``pycaret_server/email_verification.py``.
@@ -39,6 +43,7 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server import demo
 from pycaret_server.auth.scopes import apply_api_key_policy
 from pycaret_server.auth.tokens import TokenPayload, decode_token
 from pycaret_server.db import ApiKey, User, get_db
@@ -167,6 +172,8 @@ def get_current_user_allow_unverified(
             raise _auth_error("user not found or inactive")
         if not token_is_current(user, payload):
             raise _auth_error("access token revoked")
+        # Demo accounts: expiry (401 demo_expired) and restricted routes.
+        demo.enforce_request_policy(request, user)
         request.state.audit_user = user
         return user
 
@@ -174,6 +181,7 @@ def get_current_user_allow_unverified(
     raw_key = api_key or x_pycaret_key
     if raw_key:
         user, key = _resolve_api_key(db, raw_key)
+        demo.enforce_request_policy(request, user)
         # A key never stands in for a verified email, not even on the
         # verify / resend routes (those are a browser-session flow).
         _require_verified(user)

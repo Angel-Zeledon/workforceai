@@ -14,6 +14,12 @@ function envString(value: string | undefined, fallback: string): string {
 /** Product / brand name. Not translated. */
 export const APP_NAME = envString(import.meta.env.VITE_APP_NAME, 'mlflow');
 
+/** Learning site URL (no trailing slash). */
+export const LEARN_URL = envString(import.meta.env.VITE_LEARN_URL, 'https://learning.mlflow.es').replace(
+  /\/+$/,
+  '',
+);
+
 /** Marketing site URL (no trailing slash). */
 export const SITE_URL = envString(import.meta.env.VITE_SITE_URL, 'https://mlflow.es').replace(
   /\/+$/,
@@ -36,3 +42,9 @@ export const SITE_HOST = (() => {
     return SITE_URL;
   }
 })();
+
+/** Sales contact for demo accounts ("Contact sales to keep your work"). */
+export const SALES_EMAIL = envString(import.meta.env.VITE_SALES_EMAIL, 'sales@mlflow.es');
+
+/** `mailto:` link to {@link SALES_EMAIL}. */
+export const SALES_MAILTO = `mailto:${SALES_EMAIL}`;

@@ -1,6 +1,6 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
 
-import { LOGIN_URL, SALES_URL } from '@/lib/app-url';
+import { DEMO_URL, LOGIN_URL, SALES_URL } from '@/lib/app-url';
 
 import { NetworkCanvas } from './NetworkCanvas';
 
@@ -31,6 +31,13 @@ export function Hero() {
             >
               Contact sales
               <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
+            <a
+              href={DEMO_URL}
+              className="inline-flex items-center gap-2 rounded-[9px] border border-accent-200 bg-surface px-5 py-3 text-sm font-medium text-accent-700 transition-colors hover:border-accent-300 hover:bg-accent-50"
+            >
+              <PlayCircle className="h-4 w-4" aria-hidden />
+              Try the demo
             </a>
             <a
               href="#pricing"
