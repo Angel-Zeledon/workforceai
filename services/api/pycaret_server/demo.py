@@ -174,6 +174,9 @@ RESTRICTED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/notebooks/{notebook_id}/sessions"): _COMPUTE,
     ("POST", "/workspaces/{workspace_id}/billing/checkout"): _BILLING,
     ("POST", "/workspaces/{workspace_id}/billing/portal"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/billing/onvo/checkout"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/billing/onvo/confirm"): _BILLING,
+    ("POST", "/workspaces/{workspace_id}/billing/onvo/cancel"): _BILLING,
 }
 
 #: ``(method, path prefix) -> reason`` for whole route families.
