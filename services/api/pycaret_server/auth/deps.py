@@ -225,6 +225,30 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentUserAllowUnverified = Annotated[User, Depends(get_current_user_allow_unverified)]
 
 
+def get_optional_user(
+    request: Request,
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    db: Annotated[Session, Depends(get_db)],
+    api_key: Annotated[str | None, Security(_api_key_header)] = None,
+    x_pycaret_key: Annotated[str | None, Security(_legacy_api_key_header)] = None,
+) -> User | None:
+    """Like :func:`get_current_user`, but ``None`` when no credential is sent.
+
+    Only for routes that may be anonymous for some resources (calls to a
+    ``public`` deployment). A credential that *is* sent is still fully
+    validated (bad, expired or revoked -> 401, wrong scope -> 403), so a
+    broken key never silently downgrades to an anonymous call.
+    """
+    if creds is None and not (api_key or x_pycaret_key):
+        return None
+    user = get_current_user_allow_unverified(request, creds, db, api_key, x_pycaret_key)
+    _require_verified(user)
+    return user
+
+
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
 def require_admin(user: CurrentUser) -> User:
     """Dependency: resolve current user AND require superuser.
 

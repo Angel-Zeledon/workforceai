@@ -16,6 +16,7 @@ import type {
   BootstrapRequest,
   DataSource,
   Deployment,
+  DeploymentEndpoint,
   ExternalDeployment,
   ExternalDeploymentWithKey,
   DriftAlert,
@@ -1215,6 +1216,8 @@ export const deploymentsApi = {
       .then((r) => r.data),
   get: (deployment_id: string) =>
     api.get<Deployment>(`/deployments/${deployment_id}`).then((r) => r.data),
+  endpoint: (deployment_id: string) =>
+    api.get<DeploymentEndpoint>(`/deployments/${deployment_id}/endpoint`).then((r) => r.data),
   create: (
     pipeline_id: string,
     body: {

@@ -12,7 +12,11 @@
   "latency": "{{value}} ms",
   "deployments": {
     "deployModel": "Deploy a model",
-    "tabs": { "label": "Deployment views", "endpoints": "Endpoints", "health": "Health" },
+    "tabs": {
+      "label": "Deployment views",
+      "endpoints": "Endpoints",
+      "health": "Health"
+    },
     "breadcrumbWorkspaces": "Workspaces",
     "title": "Deployments",
     "subtitle": "Live prediction endpoints. Open one to test it, run a batch file or watch drift.",
@@ -345,5 +349,31 @@
     "deleteTitle": "Delete external deployment",
     "deleteSubmit": "Delete deployment",
     "deleteBody": "This removes {{name}} and every prediction logged for it. Its ingestion key stops working immediately."
+  },
+  "endpoint": {
+    "title": "Use this endpoint",
+    "method": "Method",
+    "url": "Endpoint URL",
+    "auth": {
+      "workspace": "Workspace mode: only members of this workspace can call it, with a signed-in session or an API key. For use from outside the app, switch the deployment to API key or public mode.",
+      "api-key": "API key mode: send your key in the X-API-Key header. The key needs the predict scope (a write key also works). Without a valid key the call returns 401, with the wrong scope 403.",
+      "public": "Public mode: no credentials needed. Anyone with the URL can call it; calls from outside the workspace are rate limited per IP and are not logged."
+    },
+    "cors": "Browsers on any origin may call this endpoint (CORS open, cookies not allowed).",
+    "noCors": "Browser calls from other origins are blocked in this mode; call it from a server or script.",
+    "createKey": "Create API key with predict scope",
+    "creatingKey": "Creating...",
+    "newKey": "Your new API key",
+    "newKeyOnce": "Shown once: copy it now. It is already filled into the snippets below.",
+    "snippetsAria": "Code language",
+    "lang": {
+      "curl": "curl",
+      "python": "Python",
+      "javascript": "JavaScript"
+    },
+    "payloadFromSchema": "The payload uses this model's real feature columns, with a sample row from its training data.",
+    "payloadNoSchema": "The model's feature columns are not available, so the payload is empty: add one key per feature.",
+    "docs": "API docs",
+    "openapi": "OpenAPI schema"
   }
 }

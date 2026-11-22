@@ -98,12 +98,16 @@ def _authenticated_routes() -> list[tuple[str, str, frozenset[str]]]:
     from fastapi.routing import APIRoute
 
     from pycaret_server.app import create_app
-    from pycaret_server.auth.deps import get_current_user, get_current_user_allow_unverified
+    from pycaret_server.auth.deps import (
+        get_current_user,
+        get_current_user_allow_unverified,
+        get_optional_user,
+    )
     from pycaret_server.auth.scopes import required_scopes
 
     # Both entry points: the verified gate and the verify-flow dependency
     # (which the gate wraps), so routes using either one are covered.
-    auth_deps = (get_current_user, get_current_user_allow_unverified)
+    auth_deps = (get_current_user, get_current_user_allow_unverified, get_optional_user)
 
     def uses_auth(dependant) -> bool:
         return any(d.call in auth_deps or uses_auth(d) for d in dependant.dependencies)

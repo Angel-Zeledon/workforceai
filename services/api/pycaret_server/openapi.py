@@ -327,7 +327,10 @@ def _decorate(schema: dict[str, Any]) -> dict[str, Any]:
             if _secured(op):
                 # Only the current names: the legacy header is documented in
                 # the components (and accepted), not offered per operation.
+                anonymous_ok = {} in (op.get("security") or [])
                 op["security"] = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
+                if anonymous_ok:  # public deployments: no credential needed
+                    op["security"].append({})
                 for code, resp in _STANDARD_ERRORS.items():
                     responses.setdefault(code, resp)
                 for code, resp in responses.items():
