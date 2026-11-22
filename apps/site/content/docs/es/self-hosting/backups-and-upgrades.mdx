@@ -1,0 +1,176 @@
+---
+sourceHash: "85e0a0088a85"
+title: "Copias de seguridad y actualizaciones"
+description: "Haz copias de seguridad y restaura la base de datos y los artefactos, y actualiza con seguridad."
+status: complete
+updated: "2026-11-22"
+lessons:
+  - "mlops/reproducibility"
+---
+
+Esta página es para quien ejecuta mlflow en su propio servidor. Explica qué respaldar, cómo hacer la copia y restaurarla, y cómo actualizar a una nueva versión con una forma de volver atrás.
+
+Los comandos usan `mlflowctl`, la herramienta de administración que el instalador coloca en tu directorio de instalación (y enlaza en `/usr/local/bin` cuando instalas como root). Si todavía no has instalado mlflow, consulta [Instalar](/docs/self-hosting/install/). Para Kubernetes, consulta las secciones que lo indican y [Instalar en Kubernetes](/docs/self-hosting/kubernetes/).
+
+## Qué respaldar
+
+mlflow guarda su estado en tres lugares. Una copia útil contiene los tres.
+
+| Qué | Dónde | Por qué importa |
+|---|---|---|
+| **La base de datos** (PostgreSQL) | El servicio `postgres` | Usuarios, espacios de trabajo, proyectos, pipelines, ejecuciones, modelos registrados, despliegues, registro de auditoría |
+| **Los artefactos** | El volumen `/data/artifacts`, o tu almacén de objetos (S3) | Modelos entrenados, conjuntos de datos, gráficos, resultados por lotes |
+| **Tus secretos** | El archivo `.env` del directorio de instalación | Incluye la clave de cifrado que protege los secretos almacenados, como contraseñas de base de datos, claves de proveedores de IA y secretos de webhooks |
+
+La base de datos y los artefactos dependen uno del otro: la base de datos dice qué artefactos existen. Haz la copia de ambos en el mismo momento. Restaurar uno sin el otro deja registros que apuntan a archivos que faltan.
+
+<Warning title="Guarda la clave de cifrado">
+Sin la clave de cifrado de `.env`, una instalación restaurada no puede descifrar los secretos almacenados. Copia `.env` por separado a un lugar seguro, o agrega `--include-env` a la copia (consulta abajo).
+</Warning>
+
+## Hacer una copia de seguridad
+
+Ejecuta esto en el servidor:
+
+```bash
+sudo mlflowctl backup
+```
+
+El comando vuelca la base de datos, comprime los artefactos y escribe un solo archivo, `mlflow-backup-<date>-<time>.tar`, en la carpeta `backups` del directorio de instalación. Contiene `db.dump`, `artifacts.tgz` y un pequeño `backup.info` con la versión y la hora. El archivo solo es legible por su propietario.
+
+| Opción | Significado |
+|---|---|
+| `--keep N` | Conserva las N copias más recientes y elimina las más antiguas. El valor predeterminado es 7. |
+| `--out DIR` | Escribe en otra carpeta, por ejemplo una unidad de red montada |
+| `--include-env` | Agrega el archivo `.env` a la copia. Entonces el archivo contiene tus secretos, así que guárdalo con el mismo cuidado que el propio `.env`. |
+
+Sin `--include-env`, `mlflowctl` te recuerda que `.env` no está en el archivo.
+
+### Programarla
+
+Haz una copia cada noche y envíala fuera del servidor. Por ejemplo, con cron:
+
+```bash
+echo '30 3 * * * root /opt/mlflow/mlflowctl backup' | sudo tee /etc/cron.d/mlflow-backup
+```
+
+Usa tu propio directorio de instalación en lugar de `/opt/mlflow`. Una copia guardada solo en el mismo disco no te protege si pierdes el servidor, así que copia los archivos a otra máquina o a almacenamiento en la nube. Prueba una restauración en un servidor de repuesto de vez en cuando; una copia que nunca has restaurado es una esperanza, no una copia de seguridad.
+
+### Hacer la copia desde la aplicación
+
+Un administrador de la plataforma también puede descargar una copia desde la aplicación: abre el menú de usuario, selecciona **Platform admin** y, en la pestaña **Users**, usa **Download backup (.tar.gz)** en la tarjeta **Backup & restore**. Contiene toda la base de datos como JSON más cada artefacto. No incluye las sesiones, así que todos tendrán que volver a iniciar sesión después de una restauración. Es práctico para instalaciones pequeñas y para mover datos entre servidores. Para copias periódicas de un servidor de producción, prefiere `mlflowctl backup`: la aplicación construye el archivo completo en memoria, lo cual es lento en instalaciones grandes.
+
+### Kubernetes y tu propia base de datos
+
+Si ejecutas PostgreSQL tú mismo o en Kubernetes, usa `pg_dump` y las herramientas propias de tu almacén de objetos:
+
+Los nombres suponen el nombre de release y el `fullnameOverride` usados en la [página de Kubernetes](/docs/self-hosting/kubernetes/).
+
+```bash
+kubectl -n mlflow exec sts/mlflow-postgres -- pg_dump -U <user> <database> | gzip > mlflow-db.sql.gz
+aws s3 sync s3://<your-artifact-bucket> ./backup/artifacts
+```
+
+Haz el volcado de la base de datos **primero** y la copia de los artefactos **después**. Una fila de la base de datos que apunta a un artefacto que todavía no se ha copiado se corrige con la siguiente copia. El orden inverso te daría una base de datos que se refiere a artefactos que no capturaste. Conserva, por ejemplo, las últimas 14 copias diarias y 6 mensuales.
+
+## Restaurar
+
+<Warning title="Una restauración reemplaza tus datos actuales">
+Restaurar sustituye la base de datos y los artefactos actuales por el contenido del archivo de copia. Todo lo ocurrido después de la copia se pierde.
+</Warning>
+
+<Steps>
+
+### Elige el archivo de copia
+
+Copia el archivo al servidor. La copia debe venir de una versión compatible; consulta [Revertir una actualización](#revertir-una-actualización).
+
+### Ejecuta la restauración
+
+```bash
+sudo mlflowctl restore /opt/mlflow/backups/mlflow-backup-20261122-033000.tar
+```
+
+`mlflowctl` muestra la fecha de la copia y te pide confirmar (agrega `--yes` para scripts). Luego hace una copia de seguridad del estado actual, detiene los servicios web, API y worker, restaura la base de datos y los artefactos, vuelve a iniciar todo y espera hasta que la aplicación esté lista.
+
+### Verifica el resultado
+
+Ejecuta `sudo mlflowctl status`. Muestra la versión y si la aplicación está lista. Inicia sesión y abre un proyecto para comprobar que tus datos están ahí.
+
+</Steps>
+
+Si el servidor es nuevo, instala primero la misma versión, vuelve a copiar tu archivo `.env` y luego restaura. En la aplicación, **Restore from file…** en la misma tarjeta **Backup & restore** restaura un archivo que se descargó desde la aplicación, tras una confirmación. No sobrescribe una instalación con datos a menos que lo confirmes.
+
+## Actualizar
+
+<Steps>
+
+### Lee las notas de la versión
+
+Revisa el [registro de cambios](/docs/resources/changelog/) para ver los cambios que requieren atención antes de actualizar.
+
+### Ejecuta la actualización
+
+```bash
+sudo mlflowctl upgrade --version <version>
+```
+
+Reemplaza `<version>` por la versión que te indicaron. Para un servidor sin acceso a internet, usa un paquete sin conexión que hayas recibido: `sudo mlflowctl upgrade --from-bundle mlflow-bundle.tar`. Si tus imágenes vienen de otro registro, agrega `--registry <address>`.
+
+El comando realiza estos pasos, en este orden, y se detiene si uno falla:
+
+1. Hace una copia de seguridad, como lo hace `mlflowctl backup`.
+2. Escribe la nueva versión en `.env` y guarda la versión anterior como `MLFLOW_PREVIOUS_VERSION`.
+3. Descarga las imágenes nuevas.
+4. Inicia la base de datos y ejecuta las migraciones.
+5. Reinicia los servicios y espera hasta 5 minutos a que la aplicación esté lista.
+
+Si falla la descarga de imágenes o la migración, la versión anterior sigue configurada. Entonces revisa el mensaje: una descarga fallida puede significar que necesitas iniciar sesión en el registro con `docker login`.
+
+### Verifica el resultado
+
+```bash
+sudo mlflowctl status
+```
+
+Muestra la nueva versión, el estado de cada servicio y si la aplicación está lista. Usa `mlflowctl logs api` para leer el registro de la API.
+
+</Steps>
+
+Las ejecuciones que están en curso cuando los servicios se reinician se interrumpen. Actualiza cuando no haya entrenamientos importantes en marcha; la página [Administración de la plataforma](/docs/self-hosting/platform-admin/) muestra las colas.
+
+### Actualizar en Kubernetes
+
+1. Haz una copia de seguridad de la base de datos y de los artefactos.
+2. Cambia la etiqueta de la imagen, por ejemplo `helm upgrade mlflow <chart> --reuse-values --set global.imageTag=<new version>`.
+3. Aplica las migraciones de la base de datos. El chart no las ejecuta por ti:
+
+   ```bash
+   kubectl -n mlflow exec deploy/mlflow-api -- pycaret-server migrate
+   ```
+
+   Las migraciones que solo agregan cosas pueden ejecutarse mientras la versión anterior sigue sirviendo. Para un cambio marcado como incompatible, detén primero la API.
+4. Reinicia los workers después de la API, para que los trabajos en curso puedan terminar primero.
+5. Ejecuta `kubectl -n mlflow exec deploy/mlflow-api -- pycaret-server doctor`. Comprueba la base de datos, Redis y el almacenamiento de artefactos.
+
+## Revertir una actualización
+
+Si la nueva versión no llega a estar lista, o encuentras un problema después de la actualización, vuelve al estado anterior:
+
+```bash
+sudo mlflowctl restore /opt/mlflow/backups/<the backup made by the upgrade>
+sudo mlflowctl upgrade --version <previous version>
+```
+
+La restauración devuelve la base de datos a la forma que tenía antes de las migraciones. Después, el comando de actualización vuelve a poner la versión anterior. El archivo más reciente de la carpeta `backups` es el que creó la actualización fallida, y `MLFLOW_PREVIOUS_VERSION` en `.env` indica la versión a la que volver. Los datos introducidos después de la actualización se pierden con una restauración. Si eso importa, pide ayuda a tu contacto de mlflow antes de restaurar.
+
+En Kubernetes, vuelve a poner la etiqueta de imagen anterior y deshaz las migraciones con `pycaret-server migrate --revision <previous revision>`. Cada migración puede revertirse. Si tienes dudas, restaura la base de datos y los artefactos desde la copia que hiciste antes de la actualización.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Instalar" href="/docs/self-hosting/install/">Instala mlflow en tu propio servidor.</Card>
+<Card title="Instalar en Kubernetes" href="/docs/self-hosting/kubernetes/">Ejecuta mlflow en un clúster.</Card>
+<Card title="Administración de la plataforma" href="/docs/self-hosting/platform-admin/">Usuarios, registro de auditoría, colas y workers.</Card>
+<Card title="Registro de cambios" href="/docs/resources/changelog/">Qué cambió en cada versión.</Card>
+</CardGrid>

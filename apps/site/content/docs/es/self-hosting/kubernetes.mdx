@@ -1,0 +1,173 @@
+---
+sourceHash: "1b1f64ba03ce"
+title: "Instalar en Kubernetes"
+description: "Instala la plataforma con el chart de Helm."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Puedes ejecutar mlflow en un clúster de Kubernetes con el chart de Helm que viene en el paquete de instalación. El chart despliega la API, los workers, la aplicación web y, si lo quieres, PostgreSQL y Redis dentro del clúster. Esta página te guía en una instalación y explica los ajustes que importan.
+
+<Warning title="Prueba primero en un clúster de staging">
+El chart es un punto de partida para operadores que conocen Kubernetes. No se ha verificado en todas las configuraciones de clúster. Instálalo en un namespace de staging y prueba el inicio de sesión, una ejecución de entrenamiento, un despliegue y la restauración de una copia antes de usarlo en producción. Si quieres la ruta compatible más corta, usa el [instalador de Docker](/docs/self-hosting/install/) en un solo servidor.
+</Warning>
+
+## Requisitos
+
+- Un clúster de Kubernetes, y `kubectl` y `helm` (versión 3) en tu computadora.
+- Un **controlador de ingress** (el chart usa por defecto la clase `nginx`) y, para certificados automáticos, **cert-manager** con un cluster issuer.
+- Un **nombre DNS** para la aplicación, por ejemplo `app.example.com`, que apunte al ingress.
+- **Almacenamiento de objetos compatible con S3** (un bucket, su endpoint y una clave de acceso y una clave secreta). Los modelos entrenados y los conjuntos de datos se guardan ahí. El chart no admite un volumen local compartido entre la API y los workers.
+- Las **imágenes de contenedor** de mlflow, del paquete o registro que recibiste: una para la API y los workers, otra para la aplicación web.
+- PostgreSQL y Redis. El chart puede ejecutar ambos dentro del clúster (el valor predeterminado), o puedes apuntarlo a servicios gestionados como una base de datos en la nube.
+
+Una instalación pequeña cabe en tres nodos con 16 GB de memoria cada uno. Los valores predeterminados del chart están dimensionados para eso.
+
+## Instalar el chart
+
+<Steps>
+
+### Crea el namespace y los secretos
+
+El chart lee sus secretos de los secretos de Kubernetes que creas primero. Por defecto espera estos nombres y claves:
+
+```bash
+kubectl create namespace mlflow
+
+# Signs session tokens. Use a long random value.
+kubectl -n mlflow create secret generic pycaret-jwt \
+  --from-literal=secret="$(openssl rand -base64 48)"
+
+# Encrypts stored secrets (database passwords, AI provider keys, webhook secrets).
+kubectl -n mlflow create secret generic pycaret-encryption \
+  --from-literal=key="$(openssl rand -base64 32)"
+
+# Password of the PostgreSQL that the chart creates.
+kubectl -n mlflow create secret generic pycaret-postgres \
+  --from-literal=password="$(openssl rand -base64 24)"
+
+# Access to your object storage.
+kubectl -n mlflow create secret generic mlflow-s3 \
+  --from-literal=accessKey="<access key>" --from-literal=secretKey="<secret key>"
+```
+
+Guarda una copia de la clave de cifrado fuera del clúster. Sin ella, los secretos almacenados no se pueden leer después de una restauración. Consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/).
+
+### Escribe tu archivo de valores
+
+Crea `values-mine.yaml` con tus ajustes. Este es un ejemplo típico:
+
+```yaml title="values-mine.yaml"
+fullnameOverride: mlflow
+
+global:
+  imageTag: "<version>"
+  domain: app.example.com
+
+api:
+  image:
+    repository: <registry>/<api image>
+web:
+  image:
+    repository: <registry>/<web image>
+worker:
+  image:
+    repository: <registry>/<api image>
+
+externalS3:
+  endpoint: https://s3.eu-west-1.amazonaws.com
+  bucket: <your bucket>
+  region: eu-west-1
+  credentialsSecretRef:
+    name: mlflow-s3
+```
+
+`fullnameOverride: mlflow` da nombres cortos a los recursos, como `mlflow-api` y `mlflow-postgres`, que usan los comandos de estas páginas.
+
+### Instala
+
+```bash
+helm install mlflow <path to the chart> -n mlflow -f values-mine.yaml
+```
+
+### Ejecuta las migraciones de la base de datos
+
+En una base de datos PostgreSQL nueva, la API no arranca hasta que exista el esquema, así que sus pods se reinician hasta que hagas esto. Ejecuta la migración una vez con la misma imagen y la misma configuración de base de datos que la API, por ejemplo como un job o pod puntual, con el comando `pycaret-server migrate`. Cuando termine, los pods de la API quedan listos. Para las actualizaciones posteriores, consulta [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
+
+### Crea la primera cuenta
+
+Abre `https://app.example.com`. En una instalación nueva, la aplicación te pide crear la primera cuenta de administrador. Después, crea tus espacios de trabajo e invita a las personas. Consulta [Iniciar sesión y tu cuenta](/docs/getting-started/sign-in/).
+
+</Steps>
+
+Revisa el estado de la instalación en cualquier momento:
+
+```bash
+kubectl -n mlflow get pods
+kubectl -n mlflow exec deploy/mlflow-api -- pycaret-server doctor
+```
+
+El comando `doctor` comprueba la base de datos, Redis y el almacenamiento de artefactos.
+
+## Valores que importan
+
+| Valor | Predeterminado | Qué hace |
+|---|---|---|
+| `global.imageTag` | la versión del chart | La versión de las imágenes de la API y los workers. Cámbiala para actualizar. |
+| `global.domain` | `pycaret.local` | El nombre de host de la aplicación. Se usa para el ingress, los orígenes de navegador permitidos y los enlaces de los correos. Configúralo siempre. |
+| `global.siteDomain` | vacío | Host opcional para una página de inicio pública. Solo se usa con `site.enabled`. |
+| `api.replicaCount` | 2 | Número de pods de la API. |
+| `worker.replicaCount` | 2 | Número de pods de workers. Los workers ejecutan los trabajos de entrenamiento. |
+| `worker.queues` | `default,cpu-heavy` | Qué colas de trabajos leen los workers. Agrega una release aparte con `gpu` para un grupo de nodos con GPU. |
+| `web.replicaCount` | 2 | Número de pods web. |
+| `postgres.enabled` | `true` | Ejecuta PostgreSQL en el clúster. Ponlo en `false` y completa `externalPostgres.url` para usar una base de datos gestionada. |
+| `postgres.persistence.size` | `20Gi` | Disco de la base de datos del clúster. |
+| `redis.enabled` | `true` | Ejecuta Redis en el clúster, para la cola de trabajos y las actualizaciones en vivo. Ponlo en `false` y completa `externalRedis.url` para usar el tuyo. |
+| `externalS3.*` | vacío | Endpoint, bucket, región y credenciales del almacenamiento de objetos. Obligatorio. |
+| `api.env` | valores de producción | Variables de entorno adicionales para la API. Consulta [Configuración](/docs/self-hosting/configuration/). |
+| `api.resources`, `worker.resources` | de 250m a 1 CPU y de 0.5 a 1 GiB para la API; de 0.5 a 2 CPU y de 1 a 4 GiB para los workers | Sube los límites de los workers para conjuntos de datos grandes. |
+| `observability.podDisruptionBudget.enabled` | `true` | Mantiene al menos un pod durante el mantenimiento de los nodos. |
+
+El PostgreSQL y el Redis del clúster son instancias únicas sin replicación. Para una instalación de producción, usa servicios gestionados para ambos, y haz copias de seguridad.
+
+Las comprobaciones de salud usan dos direcciones de la API: `/healthz` le indica a Kubernetes si el proceso está vivo, y `/readyz` si la base de datos es alcanzable. Un pod que no puede llegar a la base de datos no recibe tráfico.
+
+## Ingress y TLS
+
+El chart crea un ingress con estas rutas en el host de la aplicación:
+
+- `/api` va a la API.
+- `/` va a la aplicación web.
+
+Con los ajustes predeterminados usa la clase `nginx`, pide un certificado a cert-manager mediante el issuer `letsencrypt-prod` y lo guarda en el secreto `pycaret-tls`. Para usar otros valores:
+
+```yaml title="values-mine.yaml"
+ingress:
+  className: nginx
+  hostname: app.example.com        # defaults to global.domain
+  annotations:
+    cert-manager.io/cluster-issuer: my-issuer
+  tls:
+    enabled: true
+    secretName: mlflow-tls
+```
+
+El limitador de tasa y el registro de auditoría usan la dirección del cliente. Asegúrate de que tu ingress pase la dirección real en `X-Forwarded-For`, y lee [Dominios y TLS](/docs/self-hosting/domains-and-tls/) para los ajustes que indican a la API cuántos proxies hay delante de ella. La pantalla de progreso del entrenamiento necesita conexiones de larga duración, así que no pongas un tiempo de espera corto en la ruta `/api`.
+
+## Actualizaciones
+
+Para actualizar, haz una copia de seguridad de la base de datos y de los artefactos, cambia `global.imageTag`, ejecuta `helm upgrade` y aplica las migraciones. Los pasos exactos, el orden de los workers y la reversión están en [Copias de seguridad y actualizaciones](/docs/self-hosting/backups-and-upgrades/#actualizar-en-kubernetes).
+
+```bash
+helm upgrade mlflow <path to the chart> -n mlflow -f values-mine.yaml --set global.imageTag=<new version>
+```
+
+## Relacionado
+
+<CardGrid>
+<Card title="Copias de seguridad y actualizaciones" href="/docs/self-hosting/backups-and-upgrades/">Haz una copia antes de cambiar nada.</Card>
+<Card title="Configuración" href="/docs/self-hosting/configuration/">Todos los ajustes de la plataforma.</Card>
+<Card title="Administración de la plataforma" href="/docs/self-hosting/platform-admin/">Usuarios, registro de auditoría, colas y workers.</Card>
+<Card title="Desplegar en Kubernetes" href="/docs/deploy/kubernetes/">Ejecuta un solo modelo en Kubernetes.</Card>
+</CardGrid>

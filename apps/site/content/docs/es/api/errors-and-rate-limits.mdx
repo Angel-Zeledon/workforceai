@@ -1,0 +1,115 @@
+---
+sourceHash: "a527a54eb45d"
+title: "Errores y límites de tasa"
+description: "El cuerpo de error, los códigos de estado que debes manejar, los límites del plan y los encabezados de límite de tasa por clave."
+status: complete
+updated: "2026-11-22"
+lessons: []
+---
+
+Una solicitud que falla devuelve un código de estado HTTP de `400` o superior y un cuerpo JSON que explica el motivo. Esta página muestra cómo es ese cuerpo, qué códigos de estado debe manejar tu código y cómo funcionan los límites de tasa.
+
+## Cuerpo de error
+
+Cada cuerpo de error tiene un campo `detail`. Su tipo depende del tipo de error:
+
+| Tipo | `detail` es | Ejemplo |
+|---|---|---|
+| La mayoría de los errores | Un mensaje (texto) | `{"detail": "API key revoked"}` |
+| Errores de validación (`422`) | Una lista de objetos con `loc`, `msg` y `type` | `{"detail": [{"loc": ["body", "name"], "msg": "Field required", "type": "missing"}]}` |
+| Errores en los que tu código debe distinguir casos | Un objeto con `code` y `message` | `{"detail": {"code": "email_unverified", "message": "Verify your email address to continue."}}` |
+
+Los mensajes están escritos para personas y pueden cambiar. No hagas coincidir el texto del mensaje. Cuando existe un `code`, usa ese. Si no, usa el código de estado.
+
+## Códigos de estado
+
+| Estado | Significado | Qué hacer |
+|---|---|---|
+| `400` | La solicitud está bien formada pero no es aceptable. El mensaje indica por qué. | Corrige la solicitud. No reintentes sin cambios. |
+| `401` | La credencial falta, no es válida, caducó o fue revocada. | Inicia sesión de nuevo o crea una clave nueva. Consulta [Autenticación](/docs/api/authentication/). |
+| `402` | Se alcanzó un límite del plan (consulta [Errores estructurados](#errores-estructurados)). | Libera espacio o cambia de plan. |
+| `403` | La credencial es válida pero no está permitida: la clave no tiene un alcance, tu rol es insuficiente, la acción requiere una sesión o el correo no está verificado. | Usa una clave con el alcance correcto o un usuario con el rol correcto. |
+| `404` | No encontrado, o no visible para ti. mlflow nunca confirma que exista un id de otra organización. | Revisa el id y tu acceso. |
+| `409` | La solicitud entra en conflicto con el estado actual. Por ejemplo: el despliegue no está activo, o una `Idempotency-Key` todavía se está procesando. | Cambia el estado, o espera y reintenta. |
+| `413` | Un archivo subido es demasiado grande. | Envía un archivo más pequeño. |
+| `415` | El tipo de archivo no es compatible (para predicciones por lotes, usa `.csv`, `.xlsx` o `.parquet`). | Convierte el archivo. |
+| `422` | La validación falló, o se reutilizó una `Idempotency-Key` con una solicitud distinta. | Corrige la solicitud. |
+| `429` | Demasiadas solicitudes. | Espera `Retry-After` segundos y reintenta. |
+| `503` | Una dependencia no está disponible. El almacén de claves de idempotencia es un ejemplo. | Reintenta tras el retraso indicado en `Retry-After`. |
+
+Trata cualquier otro `5xx` como un problema temporal del servidor y reintenta con una pausa, como se describe en [Reintentar de forma segura](#reintentar-de-forma-segura).
+
+## Errores estructurados
+
+Dos errores incluyen un objeto en `detail` para que un cliente pueda reaccionar ante ellos.
+
+**Correo no verificado.** Estado `403`, `code: "email_unverified"`. La aplicación web lo usa para mostrar su pantalla de verificación. Consulta [Autenticación](/docs/api/authentication/#verificación-de-correo-electrónico).
+
+**Límite del plan.** Estado `402`, `code: "plan_limit"`. Aparece en los planes alojados cuando una acción superaría los límites del plan del espacio de trabajo:
+
+```json
+{
+  "detail": {
+    "code": "plan_limit",
+    "limit": "datasets",
+    "current": 10,
+    "max": 10,
+    "plan": "free",
+    "message": "Limit reached — Datasets: 10 of 10 on the Free plan. Upgrade on the Usage & plan page."
+  }
+}
+```
+
+`limit` es uno de `dataset_size`, `datasets`, `storage`, `concurrent_trials`, `members` y `gpu`. `current` y `max` son conteos, o bytes para `dataset_size` y `storage`. Los límites dependen del plan; consulta **Usage & plan** en la configuración del espacio de trabajo. Un servidor propio no tiene límites de plan. Los números del ejemplo son solo ilustrativos.
+
+## Límites de tasa
+
+mlflow limita la velocidad con la que un cliente puede enviar solicitudes. Todos los límites usan una ventana deslizante. La persona que opera un servidor propio puede cambiarlos; los valores de abajo son los predeterminados.
+
+### Claves de API
+
+Las solicitudes hechas con una clave de API tienen límite **por clave**: 600 solicitudes cada 60 segundos. Las solicitudes hechas con un token de sesión no cuentan para este límite.
+
+Cada respuesta a una solicitud hecha con una clave de API incluye tres encabezados:
+
+| Encabezado | Significado |
+|---|---|
+| `X-RateLimit-Limit` | Solicitudes permitidas por ventana |
+| `X-RateLimit-Remaining` | Solicitudes que quedan en la ventana actual |
+| `X-RateLimit-Reset` | Segundos hasta que se libere un espacio |
+
+Cuando la ventana está llena, la API responde `429` con el mensaje "API key rate limit exceeded", los mismos tres encabezados y un encabezado `Retry-After` con el número de segundos que debes esperar.
+
+### Otros límites
+
+Estos protegen el inicio de sesión y los endpoints públicos. Una solicitud limitada recibe `429` con `Retry-After`; estas respuestas no incluyen los encabezados `X-RateLimit-*`.
+
+| Qué | Predeterminado |
+|---|---|
+| Inicio de sesión | 10 por minuto por dirección IP; 5 por minuto por correo y dirección IP |
+| Registro | 5 por hora por dirección IP |
+| Restablecer contraseña | 5 por hora por dirección IP; 3 por hora por correo electrónico |
+| Verificación de correo | 10 por hora por dirección IP; 3 por hora por correo electrónico |
+| Endpoints públicos (modo de acceso `public`) | 60 predicciones por minuto por dirección IP |
+| Asesor de IA | 30 solicitudes cada 5 minutos por usuario |
+
+## Reintentar de forma segura
+
+Un buen cliente reintenta solo lo que es seguro reintentar.
+
+1. **`429`:** espera el número de segundos indicado en `Retry-After` y reintenta. Cualquier método puede reintentarse, porque la solicitud no se procesó.
+2. **`503`, `500`, `502`, `504`:** espera, con retrasos que crezcan exponencialmente y un poco de variación aleatoria, y luego reintenta. Reintenta solo solicitudes que sean seguras de repetir: `GET`, `PUT`, `DELETE`, y las solicitudes `POST` que llevan una `Idempotency-Key`. Sin la clave, reintentar un `POST` que agotó el tiempo podría crear dos veces la misma ejecución o el mismo job.
+3. **`409` con `Retry-After`:** la primera solicitud con esta clave de idempotencia todavía se está ejecutando. Espera y reintenta con la misma clave.
+4. **`400`, `401`, `403`, `404`, `422`:** no reintentes sin cambios; el resultado será el mismo.
+5. **Observa los encabezados.** Reduce el ritmo cuando `X-RateLimit-Remaining` se acerque a cero, en lugar de esperar a un `429`.
+
+El [SDK de Python](/docs/sdk/python/#errores-y-reintentos) implementa estas reglas por ti. [Paginación e idempotencia](/docs/api/pagination-and-idempotency/) explica la clave de idempotencia.
+
+## Relacionado
+
+<CardGrid>
+<Card title="Paginación e idempotencia" href="/docs/api/pagination-and-idempotency/">Reintenta escrituras sin duplicados.</Card>
+<Card title="Autenticación" href="/docs/api/authentication/">Los errores 401 y 403 en detalle.</Card>
+<Card title="Claves de API y alcances" href="/docs/api/api-keys/">Límites por clave y alcances.</Card>
+<Card title="Configuración del espacio de trabajo" href="/docs/guides/settings/workspace-settings/">Dónde se muestra Usage and plan.</Card>
+</CardGrid>
