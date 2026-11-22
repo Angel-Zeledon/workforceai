@@ -133,7 +133,19 @@
     "approve": "Approve",
     "reject": "Reject",
     "execute": "Execute action",
-    "commentAria": "Review comment"
+    "commentAria": "Review comment",
+    "actions": {
+      "promote_to_production": "Promote to production"
+    },
+    "targetKinds": {
+      "registered_model_version": "Model version"
+    },
+    "signer": "Signer {{n}}",
+    "actionFailed": "The action did not complete. {{message}}",
+    "rejectTitle": "Reject this request?",
+    "rejectBody": "The request is closed and nothing is executed. The requester has to open a new one.",
+    "executeTitle": "Execute this action?",
+    "executeBody": "The approved action runs now: {{action}}."
   },
   "lineage": {
     "title": "Lineage",
@@ -149,6 +161,32 @@
       "relation": "Relation",
       "target": "Target",
       "when": "When"
+    },
+    "nodeAria": "{{kind}} {{id}}. Focus the graph on this node.",
+    "kinds": {
+      "data_source": "Data source",
+      "dataset": "Dataset",
+      "experiment": "Experiment",
+      "trial": "Trial",
+      "run": "Run",
+      "registered_model": "Model",
+      "registered_model_version": "Model version",
+      "deployment": "Deployment",
+      "analysis": "Analysis",
+      "batch_predict": "Batch prediction",
+      "batch_prediction": "Batch prediction",
+      "dataset_refresh": "Dataset refresh",
+      "drift_check": "Drift check"
+    },
+    "relations": {
+      "produced": "produced",
+      "trained_on": "trained on",
+      "contains": "contains",
+      "deployed_from": "deployed from",
+      "dispatched": "dispatched",
+      "batch_predict_input": "batch input",
+      "batch_predict_output": "batch output",
+      "run_produced_model": "run produced model"
     }
   },
   "gitRepositories": {

@@ -15,7 +15,8 @@
     "submitting": "Creando…",
     "filteredBy": "Mostrando los modelos de {{project}}",
     "thisProject": "este proyecto",
-    "showAll": "Mostrar todos los proyectos"
+    "showAll": "Mostrar todos los proyectos",
+    "versionShort": "v{{version}}"
   },
   "modelDetail": {
     "currentVersion": "Versión actual: <code>{{id}}…</code>",
@@ -53,7 +54,19 @@
     "archive": "Archivar",
     "viewLineage": "Ver linaje",
     "archiveTitle": "¿Archivar esta versión?",
-    "archiveBody": "La versión sale de producción y deja de ser la actual. Los despliegues que ya la sirven no cambian."
+    "archiveBody": "La versión sale de producción y deja de ser la actual. Los despliegues que ya la sirven no cambian.",
+    "loadErrorTitle": "Modelo no disponible",
+    "actionFailed": "No se pudo completar la acción. {{message}}",
+    "rollbackTitle": "¿Volver a esta versión?",
+    "rollbackBody": "Esta versión pasa a producción y se convierte en la actual, sin paso de aprobación. Los despliegues que ya sirven otra versión no cambian.",
+    "deleteModel": "Borrar modelo",
+    "deleteTitle": "¿Borrar este modelo?",
+    "deleteBody": "Se borrará {{name}} y todas sus versiones de forma permanente. No se puede deshacer.",
+    "deleteTypeName": "Escribe el nombre del modelo para confirmar",
+    "deleteBlockedProduction": "Hay una versión en producción. Archívala antes de borrar el modelo.",
+    "deleteBlockedDeployed_one": "Este modelo tiene {{count}} despliegue. Bórralo primero.",
+    "deleteBlockedDeployed_other": "Este modelo tiene {{count}} despliegues. Bórralos primero.",
+    "deleting": "Borrando…"
   },
   "deployDialog": {
     "title": "Desplegar v{{version}}",
@@ -63,9 +76,9 @@
     "slugHint": "Letras minúsculas, dígitos y guiones. De 3 a 64 caracteres.",
     "slugInvalid": "No es válido: debe coincidir con <code>{{pattern}}</code>.",
     "authLabel": "Modo de autenticación",
-    "authWorkspace": "workspace — JWT de un miembro del espacio de trabajo",
-    "authApiKey": "api-key — quien llama envía una clave de API del espacio de trabajo",
-    "authPublic": "public — cualquier usuario con sesión (solo administradores del espacio)",
+    "authWorkspace": "Espacio de trabajo: JWT de un miembro del espacio",
+    "authApiKey": "Clave de API: quien llama envía una clave de API del espacio de trabajo",
+    "authPublic": "Público: cualquier usuario con sesión (solo administradores del espacio)",
     "submit": "Desplegar",
     "submitting": "Desplegando…"
   },

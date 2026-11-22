@@ -264,6 +264,7 @@
     "public_sign_up_is_disabled": "Public sign-up is disabled.",
     "read_only_role_cannot_acknowledge_alerts": "Read-only role cannot acknowledge alerts.",
     "registered_model_has_a_version_in_production": "Registered model has a version in production; archive it first.",
+    "registered_model_has_deployments": "Registered model has {{count}} deployment(s); delete them first.",
     "registered_model_name_already_exists_in_workspac": "Registered model '{{name}}' already exists in workspace.",
     "registered_model_not_found": "Registered model not found.",
     "registered_model_version_has_active_deployments": "Registered model version has active deployments — delete those first, then withdraw the promotion.",

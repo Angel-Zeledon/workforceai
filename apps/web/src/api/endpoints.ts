@@ -841,7 +841,7 @@ export const registryApi = {
     body: { endpoint_slug: string; auth_mode?: 'workspace' | 'api-key' | 'public' },
   ) =>
     api
-      .post(
+      .post<Deployment>(
         `/registered-models/${model_id}/versions/${version_id}/deployments`,
         body,
       )

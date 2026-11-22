@@ -133,7 +133,19 @@
     "approve": "Aprobar",
     "reject": "Rechazar",
     "execute": "Ejecutar acción",
-    "commentAria": "Comentario de la revisiÃ³n"
+    "commentAria": "Comentario de la revisión",
+    "actions": {
+      "promote_to_production": "Promover a producción"
+    },
+    "targetKinds": {
+      "registered_model_version": "Versión de modelo"
+    },
+    "signer": "Firmante {{n}}",
+    "actionFailed": "No se pudo completar la acción. {{message}}",
+    "rejectTitle": "¿Rechazar esta solicitud?",
+    "rejectBody": "La solicitud se cierra y no se ejecuta nada. Quien la pidió tendrá que abrir otra.",
+    "executeTitle": "¿Ejecutar esta acción?",
+    "executeBody": "La acción aprobada se ejecuta ahora: {{action}}."
   },
   "lineage": {
     "title": "Linaje",
@@ -149,6 +161,32 @@
       "relation": "Relación",
       "target": "Destino",
       "when": "Cuándo"
+    },
+    "nodeAria": "{{kind}} {{id}}. Enfocar el grafo en este nodo.",
+    "kinds": {
+      "data_source": "Fuente de datos",
+      "dataset": "Conjunto de datos",
+      "experiment": "Experimento",
+      "trial": "Prueba",
+      "run": "Ejecución",
+      "registered_model": "Modelo",
+      "registered_model_version": "Versión de modelo",
+      "deployment": "Despliegue",
+      "analysis": "Análisis",
+      "batch_predict": "Predicción por lotes",
+      "batch_prediction": "Predicción por lotes",
+      "dataset_refresh": "Actualización de datos",
+      "drift_check": "Comprobación de deriva"
+    },
+    "relations": {
+      "produced": "produjo",
+      "trained_on": "entrenado con",
+      "contains": "contiene",
+      "deployed_from": "desplegado desde",
+      "dispatched": "lanzó",
+      "batch_predict_input": "entrada por lotes",
+      "batch_predict_output": "salida por lotes",
+      "run_produced_model": "la ejecución produjo el modelo"
     }
   },
   "gitRepositories": {
