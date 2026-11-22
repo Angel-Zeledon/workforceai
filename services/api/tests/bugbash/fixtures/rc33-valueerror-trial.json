@@ -1,0 +1,56 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "No feature in X meets the variance threshold N",
+  "frame": "pycaret/core/experiment.py:_native_setup_supervised:638",
+  "stage": "trial",
+  "observed_message": "No feature in X meets the variance threshold 0.50000",
+  "count": 3,
+  "example_ids": [
+   "sc-low_variance_removal-allnull",
+   "sc-low_variance_removal-const",
+   "sp-lowvar-all-removed"
+  ]
+ },
+ "combo": {
+  "id": "sp-lowvar-all-removed",
+  "group": "step_params",
+  "task": "classification",
+  "profile": {
+   "n": 120,
+   "seed": 0,
+   "features": [
+    "const",
+    "cat_low"
+   ],
+   "target": "bin",
+   "target_name": "y"
+  },
+  "steps": [
+   {
+    "id": "s852",
+    "type": "low_variance_removal",
+    "columns": [
+     "const"
+    ],
+    "params": {
+     "threshold": 0.5
+    },
+    "enabled": true
+   }
+  ],
+  "models": [
+   {
+    "id": "dt"
+   }
+  ],
+  "validation": null,
+  "forecast": null,
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "const,cat_low,y\r\n7.0,c,1\r\n7.0,c,0\r\n7.0,a,1\r\n7.0,b,1\r\n7.0,c,0\r\n7.0,a,1\r\n7.0,a,1\r\n7.0,a,1\r\n7.0,a,0\r\n7.0,c,0\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,a,1\r\n7.0,c,0\r\n7.0,a,0\r\n7.0,c,1\r\n7.0,b,0\r\n7.0,c,1\r\n7.0,b,1\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,a,0\r\n7.0,b,0\r\n7.0,b,1\r\n7.0,a,1\r\n7.0,b,0\r\n7.0,b,0\r\n7.0,b,0\r\n7.0,c,0\r\n7.0,c,0\r\n7.0,b,0\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,b,1\r\n7.0,b,1\r\n7.0,a,0\r\n7.0,b,0\r\n7.0,a,1\r\n7.0,b,1\r\n7.0,a,1\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,a,1\r\n7.0,c,1\r\n7.0,b,0\r\n7.0,a,1\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,a,1\r\n7.0,b,0\r\n7.0,c,0\r\n7.0,c,0\r\n7.0,b,1\r\n7.0,c,0\r\n7.0,c,0\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,b,0\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,a,1\r\n7.0,b,0\r\n7.0,b,1\r\n7.0,a,1\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,b,1\r\n7.0,c,0\r\n7.0,c,0\r\n7.0,a,1\r\n7.0,a,1\r\n7.0,c,0\r\n7.0,b,1\r\n7.0,a,0\r\n7.0,b,0\r\n7.0,b,1\r\n7.0,b,1\r\n7.0,b,1\r\n7.0,a,1\r\n7.0,b,0\r\n7.0,b,0\r\n7.0,c,0\r\n7.0,c,0\r\n7.0,c,1\r\n7.0,a,1\r\n7.0,a,1\r\n7.0,c,0\r\n7.0,a,1\r\n7.0,b,0\r\n7.0,c,1\r\n7.0,b,1\r\n7.0,c,0\r\n7.0,a,0\r\n7.0,b,1\r\n7.0,b,1\r\n7.0,b,0\r\n7.0,b,0\r\n7.0,c,0\r\n7.0,c,1\r\n7.0,a,1\r\n7.0,a,0\r\n7.0,a,0\r\n7.0,a,1\r\n7.0,c,0\r\n7.0,a,0\r\n7.0,c,1\r\n7.0,a,0\r\n7.0,c,1\r\n7.0,b,0\r\n7.0,c,0\r\n7.0,b,0\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,c,0\r\n7.0,b,1\r\n7.0,c,1\r\n7.0,c,1\r\n7.0,a,1\r\n"
+}

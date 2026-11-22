@@ -1,0 +1,50 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "seasonal_periods must be larger than N.",
+  "frame": "pycaret/tasks/time_series.py:create_model:472",
+  "stage": "trial",
+  "observed_message": "seasonal_periods must be larger than 1.",
+  "count": 6,
+  "example_ids": [
+   "ft-no_date-ets",
+   "ft-const-ets",
+   "ft-missing-ets",
+   "ft-tiny-10",
+   "ft-tiny-14",
+   "ft-tiny-24"
+  ]
+ },
+ "combo": {
+  "id": "ft-tiny-10",
+  "group": "frames_ts",
+  "task": "time_series",
+  "profile": {
+   "n": 10,
+   "seed": 0,
+   "features": [],
+   "target": "ts",
+   "target_name": "y"
+  },
+  "steps": [],
+  "models": [
+   {
+    "id": "naive"
+   },
+   {
+    "id": "ets"
+   }
+  ],
+  "validation": null,
+  "forecast": {
+   "fh": 3,
+   "fold": 2
+  },
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "ds,y\r\n2020-01-01,10.037719066328018\r\n2020-02-01,11.56036854101261\r\n2020-03-01,12.9902030064863\r\n2020-04-01,13.331470035145912\r\n2020-05-01,12.837375399404984\r\n2020-06-01,12.108478516472845\r\n2020-07-01,10.99120001353904\r\n2020-08-01,9.484124288938771\r\n2020-09-01,7.990803217904586\r\n2020-10-01,7.520373558686185\r\n"
+}
