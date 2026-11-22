@@ -1,8 +1,8 @@
 ---
 title: "Calibration: can you trust the probabilities"
-description: "A model can rank well and still output wrong probabilities."
-status: stub
-updated: "2026-11-21"
+description: "A model can rank well and still output wrong probabilities. Read a calibration curve and learn Platt scaling and isotonic calibration."
+status: complete
+updated: "2026-11-22"
 level: advanced
 minutes: 12
 objectives:
@@ -17,33 +17,96 @@ tryIt:
   section: runs
   label: "Open the calibration curve"
   steps:
-    - "Runs > run > model candidate > Plots > Calibration"
-quiz: []
+    - "Open Runs, open a finished binary classification run and click a model candidate."
+    - "Open the Plots tab and choose Calibration."
+    - "Compare the curve with the diagonal. Points below the diagonal mean the model is over-confident; points above mean it is under-confident."
+    - "Open a second candidate (for example a linear model and a tree-based one) and compare how close each one is to the diagonal."
+quiz:
+  - q: "On a calibration curve, a point at (0.8, 0.6) means what?"
+    options:
+      - "60 percent of rows were given a probability of 0.8"
+      - "The model's AUC is 0.6"
+      - "Among rows given a probability of about 0.8, about 60 percent were positive"
+      - "The model is 80 percent accurate and 60 percent precise"
+    answer: 2
+    explain: "The horizontal axis is the probability the model predicted and the vertical axis is how often those rows were really positive. Below the diagonal means over-confident."
+  - q: "Can a model have a high AUC and poor calibration?"
+    options:
+      - "No, they always go together"
+      - "Yes, AUC only depends on the order of the scores, not on their values"
+      - "Only for regression"
+      - "Only if the data is balanced"
+    answer: 1
+    explain: "Any monotone change of the scores keeps the AUC but changes the probabilities. A model can rank perfectly and still say 0.9 when the real rate is 0.6."
+  - q: "In which case does calibration matter most?"
+    options:
+      - "When you report accuracy"
+      - "When the model has few features"
+      - "When you only need to sort customers from most to least likely"
+      - "When you multiply the probability by a cost or revenue to make a decision"
+    answer: 3
+    explain: "Ranking needs only the order. Expected-value decisions, risk limits and anything shown to a person as a percentage need the number itself to be right."
 ---
-
-{/*
-WRITER BRIEF (batch L5). Delete this comment when the lesson is done and set status: complete.
-Notes: mlflow plot: calibration_curve; CalibratedCV container.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+When a weather forecast says "70 percent chance of rain", you expect rain on about 7 out of 10 such days. If it rains on only 4 out of 10, the forecaster may still be good at telling wetter days from drier days, but the number 70 is not trustworthy. That difference is **calibration**: do the predicted probabilities match how often the event really happens?
+
+Ranking and calibration are separate skills. The AUC from the previous lesson only checks the ranking. Many strong models, such as tree ensembles, boosted trees and support vector machines, produce good rankings and scores that are not true probabilities. Others, such as logistic regression, tend to be better calibrated. If you only sort a list ("call the top 100 customers"), calibration does not matter. If you multiply the probability by money, or show it to a person as a percentage, it does.
 
 ## Picture it
 
-{/* TODO */}
+A **calibration curve**, also called a reliability diagram, groups rows into bins by predicted probability. For each bin, it plots the average predicted probability (horizontal) against the share of rows that were really positive (vertical). A perfect model lies on the diagonal.
+
+<Figure caption="An over-confident model: every point is below the diagonal. When it says 0.9, the real rate is 0.78. The vertical bars show the gaps.">
+<CalibrationCurve />
+</Figure>
+
+Points below the diagonal mean over-confidence (predicting more than happens); points above mean under-confidence. An S shape, with low probabilities too low and high ones too high, is common for models that push scores toward the extremes.
 
 ## The math
 
-{/* TODO */}
+Two numbers summarise calibration. The **Brier score** is the mean squared difference between the predicted probability <M tex="p_i" /> and the outcome <M tex="y_i \in \{0, 1\}" />. Lower is better:
+
+<MathBlock tex="\text{Brier} = \frac{1}{n}\sum_{i=1}^{n} (p_i - y_i)^2" />
+
+The **expected calibration error** groups the rows into bins <M tex="b" />, with <M tex="n_b" /> rows, mean prediction <M tex="\bar{p}_b" /> and observed rate <M tex="\bar{y}_b" />:
+
+<MathBlock tex="\text{ECE} = \sum_b \frac{n_b}{n}\,\big|\bar{p}_b - \bar{y}_b\big|" />
+
+To repair calibration, fit a small second model that maps the scores to probabilities, using rows the first model was not trained on:
+
+- **Platt scaling** fits a sigmoid to the raw score <M tex="s" />: <M tex="p = 1 / (1 + e^{A s + B})" />. It has only two numbers, so it works with little data, but it assumes the distortion has a sigmoid shape.
+- **Isotonic regression** fits a free-form step function that never decreases. It can correct any monotone distortion, but it needs more data (a rule of thumb is thousands of rows) or it overfits.
+
+Both keep the order of the scores, so they leave the ranking (and almost the AUC) unchanged.
 
 ## Worked example
 
-{/* TODO */}
+A churn model gives probabilities, which we group into five bins over 1,000 held-out customers (illustrative numbers):
+
+| Bin | Mean predicted | Observed rate | Customers | Gap times customers |
+|---|---|---|---|---|
+| 1 | 0.10 | 0.05 | 400 | 0.05 × 400 = 20 |
+| 2 | 0.30 | 0.18 | 250 | 0.12 × 250 = 30 |
+| 3 | 0.50 | 0.42 | 150 | 0.08 × 150 = 12 |
+| 4 | 0.70 | 0.58 | 120 | 0.12 × 120 = 14.4 |
+| 5 | 0.90 | 0.78 | 80 | 0.12 × 80 = 9.6 |
+
+The ECE is (20 + 30 + 12 + 14.4 + 9.6) / 1,000 = 86 / 1,000 = **0.086**. Every bin sits below the diagonal: the model is over-confident everywhere.
+
+A small Brier example for four rows: predictions 0.9, 0.8, 0.3, 0.6 and outcomes 1, 1, 0, 0 give ((0.1)² + (0.2)² + (0.3)² + (0.6)²) / 4 = (0.01 + 0.04 + 0.09 + 0.36) / 4 = **0.125**.
+
+Why it matters: a coupon costs 5 and earns a profit of 20 if the customer returns, so it pays when the probability is above 5 / 20 = 0.25. The model says 0.30 for bin 2, so the expected profit looks like 0.30 × 20 - 5 = **+1**. The real rate is 0.18, so the real expected profit is 0.18 × 20 - 5 = **-1.4**. The ranking was fine, but the decision rule was wrong because the probability was not honest. Fitting isotonic regression to these bins would map 0.30 to about 0.18 and fix the rule. As always, fit the calibrator on rows the model did not train on, and check the curve again on other rows.
+
+## How mlflow does it
+
+The **Plots** tab of a model candidate (binary classification only) has a **Calibration** plot: ten bins of predicted probability against the observed share of positives, computed on the held-out test rows. Use it to compare candidates. The app does not add a calibration step by itself. If you work with the engine library directly, a calibrated classifier wrapper is available there. See [Classification](/docs/tasks/classification/) for the plots available per task.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Equating a high AUC with trustworthy probabilities.** AUC only checks the order. Look at the calibration curve before using a probability in a calculation.
+- **Calibrating on the training rows.** The model's scores on rows it trained on are too good, so the fix learns the wrong mapping. Use separate rows or cross-validation.
+- **Using isotonic regression on a small dataset.** It builds a step function with many steps and overfits. Prefer Platt scaling when you have few rows.
+- **Reading a bumpy curve with few rows per bin.** A bin with 10 rows has a very noisy observed rate. Check how many rows each point represents.
+- **Forgetting that calibration drifts.** If the share of positives changes in production, calibrated probabilities become wrong again. Monitor the curve on fresh data.

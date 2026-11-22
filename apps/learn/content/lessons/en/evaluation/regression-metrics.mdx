@@ -1,8 +1,8 @@
 ---
 title: "Regression metrics: MAE, RMSE, R2 and MAPE"
-description: "What each regression metric rewards and punishes, and how to choose one."
-status: stub
-updated: "2026-11-21"
+description: "What MAE, RMSE, R2 and MAPE each reward and punish, how to compute them by hand, and how to choose the one that matches the cost of a wrong prediction."
+status: complete
+updated: "2026-11-22"
 level: beginner
 minutes: 10
 objectives:
@@ -18,33 +18,98 @@ tryIt:
   section: runs
   label: "Sort a regression leaderboard"
   steps:
-    - "Runs > a regression run > Leaderboard > sort by RMSE"
-quiz: []
+    - "Open Runs and open a finished regression run."
+    - "On the leaderboard, click the RMSE column header to sort by it, then click the MAE header."
+    - "Check whether the same model stays on top. If the order changes, the two metrics disagree about how much a large error matters."
+    - "Open a model candidate and read its primary metric: it says whether lower or higher is better."
+quiz:
+  - q: "Two models have the same MAE. Model A makes many small errors. Model B makes a few very large errors and many tiny ones. Which has the higher RMSE?"
+    options:
+      - "RMSE cannot be compared with MAE"
+      - "Model A"
+      - "Model B"
+      - "They have the same RMSE"
+    answer: 2
+    explain: "RMSE squares each error before averaging, so large errors count much more. For the same average absolute error, the model with a few large errors has the larger RMSE."
+  - q: "A model predicts house prices and gets R2 = 0.00 on validation data. What does this mean?"
+    options:
+      - "The model is no better than always predicting the mean price"
+      - "The model is worse than random guessing"
+      - "The errors are all zero"
+      - "The model is perfect"
+    answer: 0
+    explain: "R2 compares the model with a baseline that always predicts the mean of the target. R2 = 0 means the same squared error as that baseline. R2 = 1 is perfect, and R2 can even be negative."
+  - q: "Why is MAPE a poor choice when some true values are close to zero?"
+    options:
+      - "It is always larger than RMSE"
+      - "MAPE cannot be computed for positive numbers"
+      - "It divides each error by the true value, so tiny true values produce huge percentages"
+      - "It ignores the sign of the error"
+    answer: 2
+    explain: "A true value of 2 predicted as 12 is a 500 percent error, even though the miss is only 10 units. A few such rows can dominate the average."
 ---
-
-{/*
-WRITER BRIEF (batch L5). Delete this comment when the lesson is done and set status: complete.
-Notes: Leaderboard columns for regression; lower-is-better flags.
-Template: keep the five sections below in this order. Add one diagram component in components/diagrams/ and use it under 'Picture it'. Math with <M tex="..." /> and <MathBlock tex="..." />. Write 3 quiz questions in the frontmatter.
-Authoring rules: docs/superpowers/specs/2026-11-21-docs-learning-design.md section 8. Exemplars: supervised/overfitting-bias-variance.mdx, evaluation/cross-validation.mdx.
-*/}
 
 ## Intuition
 
-{/* TODO */}
+A regression model predicts a number, so each prediction is wrong by some amount. A metric turns the list of errors into one score. The different metrics answer different questions about the same list.
+
+Think of a delivery company that estimates how many minutes each trip will take. **MAE** asks: "On average, how many minutes are we off?" Every minute of error counts the same. **RMSE** asks the same question but reacts strongly to big misses: one trip that is 60 minutes late hurts much more than six trips that are 10 minutes late. **R2** asks: "How much better are we than a lazy guess that always says the average duration?" **MAPE** asks: "By what percentage are we off?", which helps when a 5-minute error on a 10-minute trip is worse than a 5-minute error on a 3-hour trip.
+
+None of them is the best in general. The right one depends on what a wrong prediction costs you.
 
 ## Picture it
 
-{/* TODO */}
+The key difference between MAE and RMSE is how the penalty grows with the size of one error.
+
+<Figure caption="One error of size 4 costs 4 under absolute error but 16 under squared error. RMSE is the square root of the average squared error.">
+<ErrorPenalty />
+</Figure>
+
+Absolute error grows in a straight line. Squared error grows like a bowl: small errors almost disappear, large ones dominate.
 
 ## The math
 
-{/* TODO */}
+Let <M tex="y_i" /> be the true value, <M tex="\hat{y}_i" /> the prediction and <M tex="n" /> the number of rows. Then:
+
+<MathBlock tex="\text{MAE} = \frac{1}{n}\sum_{i=1}^{n} |y_i - \hat{y}_i| \qquad \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} (y_i - \hat{y}_i)^2}" />
+
+<MathBlock tex="R^2 = 1 - \frac{\sum_i (y_i - \hat{y}_i)^2}{\sum_i (y_i - \bar{y})^2} \qquad \text{MAPE} = \frac{1}{n}\sum_{i=1}^{n} \left|\frac{y_i - \hat{y}_i}{y_i}\right|" />
+
+Here <M tex="\bar{y}" /> is the mean of the true values. MSE is RMSE before the square root. Some facts follow:
+
+- RMSE is always at least as large as MAE. They are equal only when every error has the same size. The bigger the gap, the more uneven the errors are.
+- MAE and RMSE are in the unit of the target (euros, minutes). MSE is in squared units, which is why people prefer RMSE.
+- In R2, the top sum is what the model gets wrong and the bottom sum is what the mean-only baseline gets wrong. R2 = 1 is perfect, R2 = 0 matches the baseline, and R2 below 0 is worse than the baseline.
+- MAPE is a fraction (multiply by 100 for percent). It is undefined when a true value is 0.
 
 ## Worked example
 
-{/* TODO */}
+Five houses, prices in thousands. The numbers are made up to keep the arithmetic easy.
+
+| House | True | Predicted | Error (predicted minus true) |
+|---|---|---|---|
+| 1 | 200 | 210 | +10 |
+| 2 | 250 | 240 | -10 |
+| 3 | 300 | 310 | +10 |
+| 4 | 350 | 330 | -20 |
+| 5 | 400 | 450 | +50 |
+
+- **MAE** = (10 + 10 + 10 + 20 + 50) / 5 = 100 / 5 = **20**.
+- **MSE** = (100 + 100 + 100 + 400 + 2500) / 5 = 3200 / 5 = 640, so **RMSE** = sqrt(640) = **25.3**.
+- **R2**: the mean true price is 300, so the baseline error sum is 100² + 50² + 0 + 50² + 100² = 25,000. R2 = 1 - 3200 / 25,000 = **0.872**.
+- **MAPE** = (0.05 + 0.04 + 0.033 + 0.057 + 0.125) / 5 = 0.305 / 5 = **6.1 percent**.
+
+House 5 alone contributes 2500 of the 3200 squared error. If its error were only +10, then MAE would be 12 and RMSE would be 12.6: almost equal. The gap between MAE (20) and RMSE (25.3) in the table is the sign that one prediction is far off. Look at that row before trusting the average.
+
+## How mlflow does it
+
+For regression runs, the leaderboard shows **MAE**, **MSE**, **RMSE**, **R2**, **RMSLE** and **MAPE** for every model. In all of them lower is better, except **R2**, where higher is better; the leaderboard and the model page say which direction applies to the metric you look at. Click a column header to sort by it. Scores on the leaderboard are cross-validated averages. See the [metrics reference](/docs/modeling/metrics/) in the docs for the full list.
 
 ## Common mistakes
 
-{/* TODO */}
+- **Judging a number without a baseline.** An RMSE of 25 means nothing until you know the spread of the target. Compare with the baseline model on the leaderboard, or look at R2.
+- **Using RMSE when outliers are noise.** A few corrupted rows can dominate it, and you end up tuning the model to chase bad data. Check the largest errors first and consider MAE.
+- **Using MAE when big misses are costly.** A model with rare disasters looks as good as a steady one. Pick RMSE when one large error is much worse than several small ones.
+- **Using MAPE with zeros or tiny values.** The percentage explodes or is undefined. Use MAE, or another scale-free error, for targets that touch zero.
+- **Reading R2 as accuracy.** An R2 of 0.9 can still mean unacceptable errors in euros, and a low R2 can be fine when the target is noisy. Always translate the error back to the unit you care about.
+- **Comparing metrics across different targets.** RMSE on prices and RMSE on log prices are not comparable. Compare models on the same target.
