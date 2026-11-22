@@ -161,17 +161,17 @@ describe('no raw literals', () => {
     renderPseudo(<RegisteredModels />, { wrapper: at('/workspaces/ws-1/models', '/workspaces/:wsId/models') });
     expect(await screen.findByRole('link', { name: 'churn-classifier' })).toBeInTheDocument();
     expect(screen.getByText(pseudo('Current version'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['churn-classifier', 'Weekly churn scores', 'aaaaaaaa…', DATE] });
+    expectNoRawLiterals(document.body, { allow: ['churn-classifier', 'Weekly churn scores', 'aaaaaaaa…', 'Studio demo', DATE] });
     await userEvent.click(screen.getAllByRole('button', { name: pseudo('New model') })[0]!);
     expect(await screen.findByText(pseudo('New registered model'))).toBeInTheDocument();
-    expectNoRawLiterals(document.body, { allow: ['churn-classifier', 'Weekly churn scores', 'aaaaaaaa…', DATE] });
+    expectNoRawLiterals(document.body, { allow: ['churn-classifier', 'Weekly churn scores', 'aaaaaaaa…', 'Studio demo', DATE] });
   });
 
   it('registered models: empty state', async () => {
     m.modelList.mockResolvedValue([]);
     renderPseudo(<RegisteredModels />, { wrapper: at('/workspaces/ws-1/models', '/workspaces/:wsId/models') });
     expect(await screen.findByText(pseudo('No registered models yet'))).toBeInTheDocument();
-    expectNoRawLiterals();
+    expectNoRawLiterals(document.body, { allow: ['Studio demo'] });
   });
 
   it('model detail: versions, approval banner and deploy dialog', async () => {
@@ -182,7 +182,8 @@ describe('no raw literals', () => {
     expect(await screen.findByRole('link', { name: '/churn-prod' })).toBeInTheDocument();
     const allow = [
       'churn-classifier',
-      'Weekly churn scores ·',
+      'Weekly churn scores',
+      'Studio demo',
       'Trained on Q3 data',
       '/churn-prod',
       /^[a-d]{8}…$/,
