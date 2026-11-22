@@ -1,0 +1,36 @@
+---
+sourceHash: "6636f505a814"
+title: "Iniciar una ejecución de entrenamiento"
+description: "Entrena todos los algoritmos del pipeline de bajas y sigue la ejecución mientras trabaja."
+kind: app
+minutes: 6
+app:
+  section: pipelines
+  demo: true
+theory: ["evaluation/cross-validation", "craft/baselines"]
+docs: ["guides/pipelines/pipeline-studio", "guides/runs/read-a-run"]
+checkpoint: "Deberías ver una ejecución con el estado completada y una pestaña Ranking que lista los tres algoritmos más una fila Línea base."
+---
+
+Tu pipeline es una receta: un conjunto de datos, pasos de preprocesamiento y tres algoritmos candidatos. Una **ejecución** es el momento en que mlflow cocina la receta. Ajusta cada algoritmo, lo puntúa con validación cruzada y los ordena. En este paso inicias la primera ejecución sobre el pipeline de ejemplo de bajas y la ves terminar.
+
+<Steps>
+
+1. Selecciona **Pipelines** en la barra lateral del proyecto y abre el pipeline de bajas de la demo.
+2. Selecciona **Validar**. mlflow comprueba la receta contra el conjunto de datos real y responde con un mensaje de éxito o con una lista de bloques marcados. Validar no entrena nada, así que hazlo siempre.
+3. Selecciona el bloque **Selección de modelos** para abrir la página **Algoritmos**. Comprueba que los tres algoritmos están seleccionados y mira la tarjeta **Validación cruzada**: **Folds de CV** y **Estrategia de folds**.
+4. Selecciona **Entrenar 3 algoritmos** al final de la página. Aparece una pantalla de **Entrenando** que muestra **Algoritmo 1 de 3** y una estimación del tiempo que falta.
+5. Espera, o selecciona **Ejecutar en segundo plano** y abre **Ejecuciones** en la barra lateral. La nueva ejecución muestra el estado `en cola`, luego `en ejecución` y por último `completada`.
+6. Abre la ejecución. Mientras entrena, la pestaña **Registro** muestra la etapa (por ejemplo **Comparando modelos**) y un gráfico en vivo de la métrica de cada candidato. Cuando termina, la ejecución se abre en la pestaña **Ranking**.
+
+</Steps>
+
+<Note>
+La demo permite 10 ejecuciones de entrenamiento y una a la vez, así que inicia la siguiente solo cuando esta haya terminado.
+</Note>
+
+## Por qué importa
+
+Un algoritmo sobre una única partición demuestra muy poco: una partición afortunada puede favorecer a un modelo débil. Por eso una ejecución puntúa cada candidato con validación cruzada, es decir, con el promedio de varias particiones, y por eso mantiene una fila **Baseline**, un modelo ficticio que siempre predice la clase más frecuente. Un modelo real tiene que superar claramente esa referencia; si no, apenas ha aprendido nada.
+
+Iniciar una ejecución también es una decisión de reproducibilidad. Una ejecución guarda la versión exacta del pipeline que usó, y la pestaña **Registro** contiene una **Instantánea de la solicitud** de cada parámetro, así que siempre puedes explicar cómo se produjo una puntuación.

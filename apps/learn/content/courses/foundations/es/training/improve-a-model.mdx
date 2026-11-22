@@ -1,0 +1,40 @@
+---
+sourceHash: "1354a576f8e4"
+title: "Mejorar un modelo"
+description: "Ajusta el mejor algoritmo, prueba una combinación y comprueba si supera a su mejor componente."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: true
+theory: ["tuning/search-strategies", "ensembles/blending-and-stacking"]
+docs: ["guides/runs/improve-a-model", "guides/runs/read-a-run"]
+checkpoint: "Deberías ver un nuevo candidato etiquetado como tuned o blended en el ranking, junto a los originales, con el Historial de ajuste o el Aporte de la combinación en su página."
+---
+
+Una primera ejecución te dice qué algoritmos encajan con tus datos. Mejorar significa dedicar más cómputo a los mejores, de una forma que puedas verificar. Cada acción siguiente entrena un nuevo candidato dentro de la misma ejecución y nunca reemplaza a los anteriores, así que siempre puedes comparar con el punto de partida.
+
+<Steps>
+
+1. Abre tu ejecución terminada y selecciona **Ver detalles** en el mejor candidato.
+2. Selecciona **Ajustar**. En el cuadro de diálogo, establece **Iteraciones de búsqueda** (el valor por defecto es 10) y deja **Métrica a optimizar** en la opción por defecto del motor, o elige **Recall** si perder a un cliente que se marcha es costoso. Selecciona **Iniciar ajuste**.
+3. Observa el **Registro de eventos** a la derecha. Cuando termine, aparecerá un nuevo candidato `tuned` en la ejecución. Ábrelo y lee el gráfico **Historial de ajuste** y los **Mejores hiperparámetros**.
+4. Vuelve a la pestaña **Ranking** y selecciona las casillas de dos o tres candidatos. En la barra que aparece, selecciona **Combinar**, elige el **Método** (**Automático** está bien) y selecciona **Iniciar combinación**.
+5. Abre el nuevo candidato `blended` y lee su **Aporte de la combinación**: dice **Supera al mejor modelo base por** o **Queda detrás del mejor modelo base por** y un número.
+6. Selecciona **Comparar** y enfrenta el candidato ajustado o combinado con el mejor original. Lee la columna **Ganador**.
+
+</Steps>
+
+<Note>
+Ajustar y combinar son trabajos de entrenamiento. En la demo, vigila el límite de 10 ejecuciones y espera a que cada trabajo termine antes de iniciar el siguiente.
+</Note>
+
+## Por qué importa
+
+Ajustar busca mejores hiperparámetros de un solo algoritmo. El riesgo es sobreajustar la propia búsqueda: cuantas más combinaciones pruebas, más probable es que una parezca buena por azar. Por eso la nueva puntuación procede de la validación cruzada, y por eso conviene comprobar si la mejor puntuación apareció en las últimas pruebas del **Historial de ajuste**; si es así, una búsqueda más larga aún podría ayudar.
+
+Una combinación promedia las predicciones de varios modelos, con la idea de que cometen errores distintos. Solo merece la pena si supera a su mejor componente. Si el aporte dice **Queda detrás del mejor modelo base por**, has añadido complejidad sin ganar nada, y el modelo individual más sencillo es la mejor opción.
+
+<Tip>
+Ajusta después de haber elegido el algoritmo. Comparar muchos algoritmos con los valores por defecto es barato; ajustar solo los dos primeros es más barato que ajustarlos todos.
+</Tip>

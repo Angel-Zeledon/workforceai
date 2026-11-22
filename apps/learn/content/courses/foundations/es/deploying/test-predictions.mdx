@@ -1,0 +1,37 @@
+---
+sourceHash: "817258bddfe4"
+title: "Probar predicciones"
+description: "Envía una predicción de prueba, puntúa un archivo por lotes y mira cómo es una llamada REST."
+kind: app
+minutes: 8
+app:
+  section: deployments
+  demo: true
+theory: ["mlops/deployment"]
+docs: ["guides/deployments/deploy-and-test", "guides/deployments/batch-predictions"]
+checkpoint: "Deberías ver una Respuesta con una Predicción y las probabilidades P(class), y el contador Predicciones de la pestaña Resumen subiendo."
+---
+
+Un modelo desplegado solo es digno de confianza cuando le has hecho preguntas y has leído las respuestas. Enviarás una fila desde la app, puntuarás un archivo pequeño y leerás la petición que enviaría tu propio código.
+
+<Steps>
+
+1. Selecciona **Despliegues**, abre tu endpoint y selecciona la pestaña **Probar**.
+2. En la tarjeta **Probar una predicción**, lee **Filas (arreglo JSON)**. Contiene una fila de ejemplo tomada de los datos de entrenamiento, y la sugerencia indica cuántas variables espera el modelo. Cambia un valor, por ejemplo haz que la antigüedad de un cliente sea mucho menor.
+3. Selecciona **Enviar solicitud**. En el área **Respuesta** lee la latencia en milisegundos, el ID de la solicitud y una tabla con la **Predicción** y la probabilidad de cada clase, **P(class)**.
+4. Añade un segundo objeto al arreglo con valores distintos y envía de nuevo. Compara las probabilidades de las dos filas.
+5. En **Predicción por lotes**, selecciona **Plantilla CSV** para descargar un archivo que solo tiene la cabecera. Rellena algunas filas, suéltalo en el área (se aceptan CSV, Excel o Parquet) y selecciona **Ejecutar predicción por lotes**.
+6. Cuando el trabajo muestre **Listo**, selecciona **Descargar resultado**. El archivo es tu entrada más una columna `prediction` y una columna `probability_<class>` por clase.
+7. Abre la pestaña **Resumen** y lee **Predicciones**, **Latencia p50**, **Latencia p95** y **Predicciones recientes**.
+
+</Steps>
+
+## El endpoint REST
+
+Tu propia aplicación llama al mismo modelo con `POST /api/v1/deployments/<slug>/predict`, un cuerpo JSON como `{"rows": [{...}]}` y una clave de API en la cabecera `X-API-Key`. Crear claves de API no está disponible en la demo; en una cuenta completa creas una clave con el alcance **predict**, que puede llamar a endpoints y nada más. La respuesta tiene una entrada por fila con `prediction`, `probabilities` para los modelos que puntúan clases, y `latency_ms`.
+
+## Por qué importa
+
+Probar es como detectas los fallos silenciosos: una columna con el tipo equivocado, un campo que falta, probabilidades que siempre son extremas. Enviar unas pocas filas con valores deliberadamente distintos comprueba que el modelo reacciona de forma sensata, una prueba de cordura barata antes de que alguien dependa de él.
+
+También es el primer tráfico que verá tu monitorización. Cada llamada al endpoint, incluida la tarjeta de prueba, queda registrada para las comprobaciones de deriva; los archivos por lotes no. Por eso unas pocas filas de prueba son útiles, pero no bastan para medir la deriva más adelante.
