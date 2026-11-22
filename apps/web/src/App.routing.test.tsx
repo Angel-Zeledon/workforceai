@@ -194,6 +194,31 @@ describe('signed-out users', () => {
   });
 });
 
+describe('/go/:section', () => {
+  it('signed-out users sign in and then land on the resolved section', async () => {
+    mocks.login.mockResolvedValue(pair('A1', 'R1'));
+    renderApp('/go/runs');
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Email'), 'a@b.co');
+    await user.type(screen.getByLabelText('Password'), 'secret-pass');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toMatch(/^\/workspaces/));
+  });
+
+  it('signed-in users are redirected (replace) to the section of their last project', async () => {
+    signedIn();
+    useAuthStore.setState({ user: { id: 'u1', email: 'a@b.co' } as never });
+    localStorage.setItem(
+      'mlflow.nav-memory.v1:u1',
+      JSON.stringify({ last: { wsId: 'w1', projectId: 'p1' }, lastWorkspace: 'w1', byWorkspace: { w1: 'p1' } }),
+    );
+    renderApp('/go/runs');
+    expect(await screen.findByText('PAGE ProjectRuns')).toBeInTheDocument();
+    expect(screen.getByTestId('loc').textContent).toBe('/workspaces/w1/projects/p1/runs');
+  });
+});
+
 describe('first run', () => {
   beforeEach(() => {
     mocks.status.mockResolvedValue({ is_bootstrapped: false, user_count: 0, workspace_count: 0 });

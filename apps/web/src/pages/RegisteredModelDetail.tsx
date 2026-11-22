@@ -551,12 +551,8 @@ function DeployDialog({
             }
           >
             <option value="workspace">{t('deployDialog.authWorkspace')}</option>
-            <option value="api-key" disabled>
-              {t('deployDialog.authApiKey')}
-            </option>
-            <option value="public" disabled>
-              {t('deployDialog.authPublic')}
-            </option>
+            <option value="api-key">{t('deployDialog.authApiKey')}</option>
+            {isAdmin && <option value="public">{t('deployDialog.authPublic')}</option>}
           </select>
         </div>
 

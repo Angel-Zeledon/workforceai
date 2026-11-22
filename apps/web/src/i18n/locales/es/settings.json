@@ -179,10 +179,15 @@
     "revokeConfirm": "¿Revocar la clave \"{{name}}\"? Esta acción no se puede deshacer.",
     "usageHint": "Envía la clave en la cabecera:",
     "scopesLabel": "Alcances",
-    "scopesHint": "Deja todo sin marcar para una clave con acceso por defecto.",
+    "scopesHint": "El valor por defecto es lectura + escritura + predicción. Escritura incluye lectura y predicción.",
+    "scopesColumn": "Permisos",
+    "lastUsedColumn": "Último uso",
+    "neverUsed": "Nunca",
     "scope": {
+      "read": "read (ver proyectos, ejecuciones y modelos)",
+      "write": "write (crear y modificar; incluye read y predict)",
       "predict": "predict (llamar a modelos desplegados)",
-      "admin": "admin (administración de la plataforma)"
+      "admin": "admin (administración de la plataforma, solo superusuarios)"
     }
   },
   "usagePlan": {

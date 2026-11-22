@@ -142,6 +142,8 @@ export const ROUTES: readonly RouteDef[] = [
 
   // ── global
   { id: 'global.workspaces', path: '/', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
+  // Deep links from docs/learning (`nav/go.ts`): redirects, never rendered.
+  { id: 'global.go', path: '/go/:section', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
   { id: 'global.workspacesList', path: '/workspaces', level: 'global', section: null, title: 'app.pageTitles.workspaces', crumb: 'workspaces' },
 
   // ── workspace level

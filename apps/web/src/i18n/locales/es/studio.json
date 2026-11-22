@@ -183,6 +183,7 @@
     "createBody": "Elige una tarea y un conjunto de datos para empezar. Puedes editar todo después de crearlo.",
     "namePlaceholder": "p. ej. receta de abandono de clientes",
     "taskLabel": "Tarea",
+    "csvOnlyHint": "Por ahora el entrenamiento solo lee archivos CSV. Convierte las fuentes Excel, Parquet o de base de datos a CSV y sube ese archivo.",
     "noCsvSources": "Todavía no hay fuentes de datos CSV en este espacio de trabajo; sube una primero.",
     "pickDataSource": "— elige una fuente de datos —",
     "pickColumn": "— elige una columna —",

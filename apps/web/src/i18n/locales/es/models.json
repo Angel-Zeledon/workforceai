@@ -64,8 +64,8 @@
     "slugInvalid": "No es válido: debe coincidir con <code>{{pattern}}</code>.",
     "authLabel": "Modo de autenticación",
     "authWorkspace": "workspace — JWT de un miembro del espacio de trabajo",
-    "authApiKey": "api-key — (V2)",
-    "authPublic": "public — (V2)",
+    "authApiKey": "api-key — quien llama envía una clave de API del espacio de trabajo",
+    "authPublic": "public — cualquier usuario con sesión (solo administradores del espacio)",
     "submit": "Desplegar",
     "submitting": "Desplegando…"
   },
