@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/Button';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
+const FIELD =
+  'min-w-0 flex-1 rounded-lg border border-ink-200 bg-ink-50 px-2.5 py-1.5 font-mono text-[12px] text-ink-800 dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100';
+
 /**
  * Read-only value with a copy button. Falls back to selecting the text and
  * `execCommand('copy')` when the async clipboard API is unavailable, and says
@@ -22,7 +25,7 @@ export function CopyField({
   const { t } = useTranslation('deploy');
   const id = useId();
   const [state, setState] = useState<CopyState>('idle');
-  const area = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -46,7 +49,7 @@ export function CopyField({
     } catch {
       // fall through to the selection fallback
     }
-    const el = area.current;
+    const el = field.current;
     let ok = false;
     if (el) {
       el.focus();
@@ -66,18 +69,32 @@ export function CopyField({
         {label}
       </label>
       <div className={multiline ? 'flex flex-col items-stretch gap-2' : 'flex items-start gap-2'}>
-        <textarea
-          ref={area}
-          id={id}
-          readOnly
-          rows={multiline ? Math.min(value.split('\n').length, 12) : 1}
-          value={value}
-          spellCheck={false}
-          onFocus={(e) => e.currentTarget.select()}
-          className={`min-w-0 flex-1 resize-none rounded-lg border border-ink-200 bg-ink-50 px-2.5 py-1.5 font-mono text-[12px] text-ink-800 dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100 ${
-            multiline ? 'whitespace-pre overflow-x-auto' : 'break-all'
-          }`}
-        />
+        {multiline ? (
+          <textarea
+            ref={field}
+            id={id}
+            readOnly
+            rows={Math.min(value.split('\n').length, 12)}
+            value={value}
+            spellCheck={false}
+            onFocus={(e) => e.currentTarget.select()}
+            className={`resize-none overflow-x-auto whitespace-pre ${FIELD}`}
+          />
+        ) : (
+          // One line, never cut in the middle: "..." at the end (it scrolls when
+          // focused), the whole value in the tooltip and in what Copy copies.
+          <input
+            ref={field}
+            id={id}
+            type="text"
+            readOnly
+            value={value}
+            title={value}
+            spellCheck={false}
+            onFocus={(e) => e.currentTarget.select()}
+            className={`h-[34px] truncate ${FIELD}`}
+          />
+        )}
         <Button
           icon={state === 'copied' ? Check : Copy}
           onClick={() => void copy()}

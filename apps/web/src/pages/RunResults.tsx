@@ -462,7 +462,13 @@ export function RunLeaderboard({
           }
           className="overflow-hidden"
         >
-          <div className="-mx-3.5 -my-3 overflow-x-auto">
+          {/* Scrolls sideways on its own; the model's downloads stay in view. */}
+          <div
+            role="region"
+            aria-label={t('runResults.tableAria')}
+            tabIndex={0}
+            className="-mx-3.5 -my-3 overflow-x-auto [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500"
+          >
             <table className="w-full text-sm">
               <thead>
                 <tr>
@@ -497,7 +503,9 @@ export function RunLeaderboard({
                   <th className={th}>
                     <WithHelp id="runs.trialStatus">{t('fields.status', { ns: 'common' })}</WithHelp>
                   </th>
-                  <th className={`${th} sticky right-0 bg-white text-right dark:bg-ink-900`}>
+                  <th
+                    className={`${th} sticky right-0 border-l border-[#ececef] bg-white text-right dark:border-ink-800 dark:bg-ink-900`}
+                  >
                     {t('actions.download', { ns: 'common' })}
                   </th>
                 </tr>
@@ -586,8 +594,8 @@ export function RunLeaderboard({
                         <td className="whitespace-nowrap px-3.5 py-2">
                           <StatusCell status={trial.status} />
                         </td>
-                        <td className="sticky right-0 whitespace-nowrap bg-white px-3.5 py-1.5 text-right shadow-[-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:bg-ink-900">
-                          <ModelDownloadButton compact model={asDownload(trial)} />
+                        <td className="sticky right-0 whitespace-nowrap border-l border-[#ececef] bg-white px-3.5 py-1.5 text-right shadow-[-8px_0_8px_-8px_rgba(9,9,11,0.12)] dark:border-ink-800 dark:bg-ink-900">
+                          <ModelDownloadButton compact iconOnly={links.embedded} model={asDownload(trial)} />
                         </td>
                       </tr>
                       {failed && open && (

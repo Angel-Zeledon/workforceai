@@ -16,8 +16,16 @@ import {
 } from '@/hooks/useModelDownload';
 import { useDownloadRunning } from '@/state/downloads';
 
-/** Button + format menu. `compact` (table rows) hides the text on narrow screens. */
-export function ModelDownloadButton({ model, compact = false }: { model: DownloadableModel; compact?: boolean }) {
+/** Button + format menu. `compact` (table rows) hides the text on narrow screens, `iconOnly` always. */
+export function ModelDownloadButton({
+  model,
+  compact = false,
+  iconOnly = false,
+}: {
+  model: DownloadableModel;
+  compact?: boolean;
+  iconOnly?: boolean;
+}) {
   const { t } = useTranslation('runs');
   const download = useModelDownload();
   const formats = useModelFormats();
@@ -41,7 +49,7 @@ export function ModelDownloadButton({ model, compact = false }: { model: Downloa
             aria-hidden
             className={`h-4 w-4 shrink-0 ${running ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
-          <span className={compact ? 'hidden lg:inline' : undefined}>
+          <span className={iconOnly ? 'sr-only' : compact ? 'hidden lg:inline' : undefined}>
             {running ? t('downloads.downloading') : t('actions.download', { ns: 'common' })}
           </span>
         </button>
