@@ -21,6 +21,8 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { formatDate } from '@/i18n/format';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const ROLE_OPTIONS: WorkspaceRole[] = [
   'owner',
@@ -148,9 +150,9 @@ export function WorkspaceMembers() {
             className="flex flex-wrap items-end gap-3"
           >
             <div className="flex-1 min-w-60">
-              <label className="field" htmlFor="inv-email">
+              <HelpLabel htmlFor="inv-email" help="workspace.invitation">
                 {t('workspaceMembers.emailLabel')}
-              </label>
+              </HelpLabel>
               <input
                 id="inv-email"
                 type="email"
@@ -162,9 +164,9 @@ export function WorkspaceMembers() {
               />
             </div>
             <div>
-              <label className="field" htmlFor="inv-role">
+              <HelpLabel htmlFor="inv-role" help="workspace.memberRole">
                 {t('workspaceMembers.roleLabel')}
-              </label>
+              </HelpLabel>
               <select
                 id="inv-role"
                 className="input"
@@ -214,8 +216,8 @@ export function WorkspaceMembers() {
               <thead className="bg-white text-ink-500 dark:bg-ink-900 dark:text-ink-400">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colUser')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colRole')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colStatus')}</th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.memberRole">{t('workspaceMembers.colRole')}</WithHelp></th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.memberStatus">{t('workspaceMembers.colStatus')}</WithHelp></th>
                   <th className="px-4 py-2 text-left font-medium">{t('workspaceMembers.colJoined')}</th>
                   {isAdmin && (
                     <th className="px-4 py-2 text-right font-medium">{t('workspaceMembers.colAction')}</th>

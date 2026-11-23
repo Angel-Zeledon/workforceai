@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
+
 import type helpData from '@/i18n/locales/en/help/data.json';
 import type helpDeploy from '@/i18n/locales/en/help/deploy.json';
 import type helpRuns from '@/i18n/locales/en/help/runs.json';
@@ -31,7 +31,7 @@ export interface HelpTipProps {
 export function HelpTip({ id, className }: HelpTipProps) {
   const { t } = useTranslation('help');
   // Keys are checked by `HelpId`; the entries' shape by HelpTip.test.
-  const text = t as unknown as TFunction;
+  const text = t as unknown as (key: string, options?: Record<string, unknown>) => string;
   const title = text(`${id}.title`);
   const example = text(`${id}.example`, { defaultValue: '' });
   return (

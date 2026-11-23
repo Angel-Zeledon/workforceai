@@ -1,1 +1,109 @@
-{}
+{
+  "workspace": {
+    "title": "Workspace",
+    "body": "A shared space for your team. It holds your projects, members, connections, keys and plan, and only its members can see inside.",
+    "example": "Example: one workspace per company or per team."
+  },
+  "project": {
+    "title": "Project",
+    "body": "One problem you want to solve, such as \"Customer churn\". It keeps that problem's datasets, experiments, models and deployments together."
+  },
+  "projectTags": {
+    "title": "Tags",
+    "body": "Short labels, separated by commas, that help you find a project later. They don't change how anything runs.",
+    "example": "Example: churn, marketing, 2026"
+  },
+  "memberRole": {
+    "title": "Role",
+    "body": "What a person can do in this workspace. A viewer can only look. A member can also work on projects. An admin can also manage people, keys and settings."
+  },
+  "invitation": {
+    "title": "Invitation",
+    "body": "We email a link to this address. The person joins with the role you pick when they open it. Until then they show as pending and you can cancel it."
+  },
+  "memberStatus": {
+    "title": "Status",
+    "body": "Active people can sign in and work. Pending means the invitation was sent but not accepted yet."
+  },
+  "apiKey": {
+    "title": "API key",
+    "body": "A password for programs, such as scripts or other apps, so they can use PyCaret for you without signing in. It is shown only once, so copy it when you create it."
+  },
+  "apiKeyScopes": {
+    "title": "Scopes",
+    "body": "What the key is allowed to do. Read only looks, write also creates and changes, predict only asks deployed models for predictions. Give a key the least it needs."
+  },
+  "apiKeyExpiry": {
+    "title": "Expires after",
+    "body": "Number of days until the key stops working. Leave it empty for a key that never expires. A short life is safer if the key leaks.",
+    "example": "Example: 90"
+  },
+  "apiKeyPrefix": {
+    "title": "Prefix",
+    "body": "The first characters of the key, so you can tell your keys apart. It is not enough to use the key."
+  },
+  "apiKeyLastUsed": {
+    "title": "Last used",
+    "body": "When a program last used this key. A key that says never used, or that you don't recognise, is a good one to revoke."
+  },
+  "auditLog": {
+    "title": "Audit log",
+    "body": "A record of who did what and when in this workspace: sign-ins, creations, changes and deletions. Nobody can edit it."
+  },
+  "auditTargetType": {
+    "title": "Target type",
+    "body": "The kind of thing the action touched, such as project, dataset or api_key. Use it to narrow the list."
+  },
+  "auditStatus": {
+    "title": "Result code",
+    "body": "How the action ended. 2xx worked, 4xx was refused (for example, no permission), 5xx means a server problem."
+  },
+  "llmProvider": {
+    "title": "AI provider",
+    "body": "The company whose model powers the assistant. What you ask it is sent to that provider, using your own key."
+  },
+  "llmModel": {
+    "title": "Model",
+    "body": "The exact model name at the provider. Bigger models usually answer better but are slower and cost more."
+  },
+  "llmApiKey": {
+    "title": "Provider API key",
+    "body": "Your key from the AI provider's website. It is stored on the server and not shown again. To change it, enter a new one."
+  },
+  "llmBaseUrl": {
+    "title": "Base URL",
+    "body": "The web address the assistant talks to. Leave it empty to use the provider's own. Change it only if you use a proxy or your own server."
+  },
+  "plan": {
+    "title": "Plan",
+    "body": "Your subscription level. It sets limits such as runs, members and storage."
+  },
+  "usage": {
+    "title": "Usage",
+    "body": "How much you have used compared with what your plan allows. At a limit, new work of that kind is blocked and you are told how to upgrade."
+  },
+  "paidThrough": {
+    "title": "Paid through",
+    "body": "The date until which this payment covers your plan."
+  },
+  "backup": {
+    "title": "Backup and restore",
+    "body": "A backup is a file with a copy of your data. Restoring replaces what is there now with that copy, so download a fresh backup first."
+  },
+  "superuser": {
+    "title": "Superuser",
+    "body": "An administrator of the whole installation: sees every workspace and user and can change global settings. Give it to very few people."
+  },
+  "userActive": {
+    "title": "Active",
+    "body": "An inactive user cannot sign in. Their work stays where it is, and you can turn them back on at any time."
+  },
+  "gitRepository": {
+    "title": "Git repository",
+    "body": "A code repository you connect so exports, such as notebooks or scripts, can be saved there. Use an address you have write access to."
+  },
+  "demoAccount": {
+    "title": "Demo account",
+    "body": "A temporary account with sample data so you can try the product. It expires, and you can create a real account any time."
+  }
+}

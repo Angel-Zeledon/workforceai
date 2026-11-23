@@ -130,7 +130,7 @@ function NewWorkspaceDialog({
 
   const create = useMutation({
     mutationFn: () =>
-      workspacesApi.create({ name, description: description || undefined }),
+      workspacesApi.create({ name: name.trim(), description: description || undefined }),
     onSuccess: (ws) => {
       qc.invalidateQueries({ queryKey: ['workspaces'] });
       onClose();
@@ -164,6 +164,7 @@ function NewWorkspaceDialog({
           </label>
           <input
             id="ws-name"
+            maxLength={128}
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}

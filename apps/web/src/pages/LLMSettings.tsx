@@ -31,6 +31,7 @@ import { Dialog } from '@/components/Dialog';
 import { llmSettingsKey, useLlmSettings } from '@/hooks/useLlmSettings';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { formatInteger, formatRelativeTime } from '@/i18n/format';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 
 type ProviderChoice = {
   value: LLMProviderName;
@@ -266,9 +267,9 @@ export function LLMSettings() {
           )}
           <fieldset disabled={!isAdmin} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <div>
-            <label className="field" htmlFor="provider">
+            <HelpLabel htmlFor="provider" help="workspace.llmProvider">
               {t('llmSettings.providerLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
-            </label>
+            </HelpLabel>
             <select
               id="provider"
               className="input"
@@ -296,9 +297,9 @@ export function LLMSettings() {
           </div>
 
           <div>
-            <label className="field" htmlFor="model">
+            <HelpLabel htmlFor="model" help="workspace.llmModel">
               {t('llmSettings.modelLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
-            </label>
+            </HelpLabel>
             <input
               id="model"
               className="input"
@@ -311,10 +312,10 @@ export function LLMSettings() {
 
           {needsKeyInput ? (
             <div>
-              <label className="field" htmlFor="apikey">
+              <HelpLabel htmlFor="apikey" help="workspace.llmApiKey">
                 {rotating ? t('llmSettings.newApiKeyLabel') : t('llmSettings.apiKeyLabel')}{' '}
                 <span className="text-danger-700 dark:text-danger-400">*</span>
-              </label>
+              </HelpLabel>
               <input
                 id="apikey"
                 className="input font-mono"
@@ -345,9 +346,9 @@ export function LLMSettings() {
 
           <AdvancedSection formId="llm-settings" hint={t('llmSettings.advancedHint')}>
             <div>
-              <label className="field" htmlFor="baseurl">
+              <HelpLabel htmlFor="baseurl" help="workspace.llmBaseUrl">
                 {t('llmSettings.baseUrlLabel')}
-              </label>
+              </HelpLabel>
               <input
                 id="baseurl"
                 className="input"

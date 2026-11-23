@@ -229,6 +229,9 @@
       "home": "Go to home",
       "details": "Technical details"
     },
+    "offline": {
+      "banner": "You are offline. Changes you make now will not be saved. This page reconnects by itself when your connection is back."
+    },
     "visitSite": "Visit {{site}}",
     "pageTitles": {
       "workspaces": "Workspaces",

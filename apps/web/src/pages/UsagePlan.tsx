@@ -48,6 +48,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/pages/usagePlan.helpers';
 import { formatDate, formatInteger, formatNumber } from '@/i18n/format';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 type PaidPlan = 'pro' | 'team';
 
@@ -287,7 +288,7 @@ function PaymentsList({ wsId }: { wsId: string }) {
                   {t('usagePlan.payments.amount')}
                 </th>
                 <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.provider')}</th>
-                <th scope="col" className="px-3.5 py-2 font-medium">{t('usagePlan.payments.paidThrough')}</th>
+                <th scope="col" className="px-3.5 py-2 font-medium"><WithHelp id="workspace.paidThrough">{t('usagePlan.payments.paidThrough')}</WithHelp></th>
               </tr>
             </thead>
             <tbody>
@@ -510,7 +511,7 @@ export function UsagePlan() {
 
           <section aria-labelledby="usage-heading" className="space-y-3">
             <h2 id="usage-heading" className="text-sm font-semibold text-ink-900 dark:text-ink-50">
-              {t('usagePlan.usageHeading')}
+              <WithHelp id="workspace.usage">{t('usagePlan.usageHeading')}</WithHelp>
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {data.usage.map((item) => (

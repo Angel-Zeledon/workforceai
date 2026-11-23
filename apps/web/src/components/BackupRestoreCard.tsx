@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/api/client';
 import { formatInteger } from '@/i18n/format';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 export function BackupRestoreCard() {
   const { t } = useTranslation('admin');
@@ -85,7 +86,9 @@ export function BackupRestoreCard() {
 
   return (
     <section className="card">
-      <h2 className="h-section mb-2">{t('backupRestore.title')}</h2>
+      <h2 className="h-section mb-2">
+        <WithHelp id="workspace.backup">{t('backupRestore.title')}</WithHelp>
+      </h2>
       <p className="text-sm text-ink-500 mb-4">{t('backupRestore.body')}</p>
       <div className="flex flex-wrap gap-2">
         <button

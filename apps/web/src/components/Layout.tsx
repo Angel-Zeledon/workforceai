@@ -1,4 +1,5 @@
 import { DemoBanner } from '@/components/Demo';
+import { OfflineBanner } from '@/components/workspace/OfflineBanner';
 import { Suspense } from 'react';
 import { FullPageLoader } from '@/components/FullPageState';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -279,6 +280,7 @@ export function Layout() {
         {/* ─── Main column ─────────────────────────────────────────── */}
         <div className="flex-1 flex flex-col min-w-0">
           <DemoBanner user={me.data ?? user} />
+          <OfflineBanner />
           <TopBar mobileSwitcher={switcher('chip')} />
           {nav.level === 'project' && nav.wsId && nav.projectId && nav.route ? (
             <FlowBar

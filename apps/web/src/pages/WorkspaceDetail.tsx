@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDateTime, formatRelativeTime } from '@/i18n/format';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
 
 type NextStepKind = 'data' | 'train' | 'running' | 'fix' | 'compare';
 
@@ -256,7 +257,7 @@ function NewProjectDialog({
   const create = useMutation({
     mutationFn: () =>
       projectsApi.create(workspaceId, {
-        name,
+        name: name.trim(),
         description: description || undefined,
         tags: tagsInput
           .split(',')
@@ -302,6 +303,7 @@ function NewProjectDialog({
           </label>
           <input
             id="p-name"
+            maxLength={128}
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -324,9 +326,9 @@ function NewProjectDialog({
           />
         </div>
         <div>
-          <label className="field" htmlFor="p-tags">
+          <HelpLabel htmlFor="p-tags" help="workspace.projectTags">
             {t('fields.tags', { ns: 'common' })}
-          </label>
+          </HelpLabel>
           <input
             id="p-tags"
             className="input"
