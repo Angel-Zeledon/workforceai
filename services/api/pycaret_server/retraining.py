@@ -22,7 +22,7 @@ previous version stays one click away. Every outcome, including skips and
 failures, is a ``RetrainDecision`` row with a human-readable ``reason``.
 """
 
-from __future__ import annotations
+from __future__ import math
 
 import logging
 import re
@@ -158,9 +158,9 @@ def deployment_task(db: Session, dep: Deployment) -> str | None:
 
 
 def _numeric(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
+    """A finite number (a NaN or infinite metric never wins a retrain)."""
+    v = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return v if v is not None and math.isfinite(v) else None
 
 
 # ------------------------------------------------------------- resolution
