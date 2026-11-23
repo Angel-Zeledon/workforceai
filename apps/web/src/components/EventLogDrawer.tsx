@@ -23,6 +23,7 @@ import type { WsEvent } from '@/api/types';
 import { formatDate, formatDuration, formatInteger } from '@/i18n/format';
 import { useModelNames } from '@/hooks/useModelNames';
 import { eventMessage } from './eventMessage';
+import { lockPageScroll } from '@/hooks/scrollLock';
 
 const AUTH_CLOSE_CODES = new Set([4401, 4403]);
 const TERMINAL_SENTINEL = 'run.closed';
@@ -315,11 +316,10 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
       }
     };
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlockScroll = lockPageScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlockScroll();
       if (opener && document.contains(opener)) opener.focus();
     };
   }, [open]);
