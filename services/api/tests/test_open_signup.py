@@ -194,6 +194,8 @@ def test_password_journey_end_to_end(client: TestClient, outbox: list[EmailMessa
 
     with _db() as db:
         assert db.scalars(select(Workspace)).all() == []
+    assert _signup(c, "ada@example.com", ip="203.0.113.9").status_code == 429  # 3 mails an hour
+    c.app.state.rate_limiter.reset()
     assert _signup(c, "ada@example.com", ip="203.0.113.9").status_code == 202
     assert _token(outbox[-1], "verify-email")
 
@@ -296,9 +298,9 @@ def test_aliases_of_a_mailbox_are_the_same_account(client: TestClient, outbox: l
 def test_throwaway_domains_are_refused(client: TestClient, outbox: list, monkeypatch) -> None:
     from pycaret_server.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "signup_blocked_email_domains", "bad.example; spam.test")
+    monkeypatch.setattr(get_settings(), "signup_blocked_email_domains", "bad-mail.com; spam-mail.net")
     for i, email in enumerate(
-        ("a@mailinator.com", "a@sub.yopmail.com", "a@bad.example", "a@x.spam.test")
+        ("a@mailinator.com", "a@sub.yopmail.com", "a@bad-mail.com", "a@x.spam-mail.net")
     ):
         r = _signup(client, email, f"192.0.2.{i + 1}")
         assert (r.status_code, r.json()["code"]) == (422, "email_domain_not_allowed"), email
@@ -459,6 +461,7 @@ def test_alert_rules_only_see_their_own_workspace(client: TestClient, outbox: li
                 window_seconds=3600,
                 destination_kind="email",
                 destination_config={},
+                created_by=victim.id,
             )
         )
         db.commit()
@@ -585,10 +588,16 @@ def test_admin_surface_is_closed_to_a_free_user(client: TestClient, outbox: list
         ("GET", "/admin/system"),
         ("GET", "/admin/users"),
         ("GET", "/admin/backup"),
-        ("POST", "/admin/restore"),
     ):
         r = client.request(method, API + path, headers=h)
         assert r.status_code in (403, 404, 405), (path, r.status_code)
+    r = client.post(
+        f"{API}/admin/restore",
+        files={"file": ("b.tar.gz", b"x", "application/gzip")},
+        data={"confirm": "true"},
+        headers=h,
+    )
+    assert r.status_code == 403, r.text
     r = client.post(
         f"{API}/setup/bootstrap",
         json={"email": "x@example.com", "password": PW, "workspace_name": "W"},
