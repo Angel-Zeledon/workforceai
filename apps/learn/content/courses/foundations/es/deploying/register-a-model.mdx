@@ -1,5 +1,5 @@
 ---
-sourceHash: "1f498a95c916"
+sourceHash: "830c93358170"
 title: "Registrar un modelo"
 description: "Añade el mejor candidato al registro de modelos como una versión inmutable y numerada."
 kind: app
@@ -12,25 +12,38 @@ docs: ["guides/models/registry", "guides/runs/read-a-run"]
 checkpoint: "Deberías ver tu modelo en Modelos, en la pestaña Registro, con una versión v1 cuyo estado es pruebas."
 ---
 
-Una ejecución contiene muchos candidatos y solo usarás uno. Registrar es el momento en que declaras "este es el modelo que conservamos". El registro guarda el pipeline ajustado con sus métricas, sus parámetros y una suma de comprobación, y anota de qué ejecución procede. Esa copia guardada nunca cambia.
+En este paso registrarás el mejor candidato de tu ejecución como una versión numerada en el registro de modelos y leerás su estado y su linaje. Importa porque una fila del ranking es solo un resultado; una versión registrada es algo que puedes nombrar, desplegar, auditar y a lo que puedes volver.
+
+## La idea
+
+Una ejecución contiene muchos candidatos y te quedarás con uno. El registro guarda ese candidato como una versión inmutable: el pipeline ajustado con sus métricas, sus parámetros y una suma de comprobación, vinculada a la ejecución, el conjunto de datos y la versión del pipeline de los que procede. Las versiones nunca se editan. Si registras de nuevo con el mismo nombre, se añade `v2` al mismo modelo en lugar de crear un segundo modelo.
+
+Cada versión tiene un estado: **pruebas**, **producción** o **archivada**. Una versión nueva empieza en **pruebas**, que significa "registrada, aún no aprobada". Registrar es barato; pasar a producción es una decisión. En un espacio de trabajo completo, **Solicitar promoción** abre una solicitud que un administrador del espacio distinto de ti debe aprobar en la bandeja antes de que se pueda usar **Ejecutar promoción**. **Archivar** saca una versión de producción, y **Volver a esta versión** devuelve una versión anterior a producción sin paso de aprobación. Ninguno de estos botones cambia los despliegues que ya sirven una versión.
+
+## Paso a paso
 
 <Steps>
 
-1. Abre la ejecución terminada del módulo anterior y, si quieres primero un resumen, selecciona **Ficha del modelo** en el menú **...** para ver las métricas principales y los gráficos en una sola página.
+1. Abre la ejecución terminada del módulo anterior. Si quieres primero un resumen, selecciona **Ficha del modelo** en el menú **...** para ver las métricas principales y los gráficos en una sola página.
 2. En el menú **...** de la ejecución, selecciona **Registrar el mejor modelo**. Para registrar otro candidato, abre su página y selecciona **Promover** en su lugar.
 3. Escribe un nombre como `churn-classifier` y una descripción opcional que indique qué predice el modelo y qué datos usó. Selecciona **Registrar**.
 4. Selecciona **Modelos** en la barra lateral. La pestaña **Registro** lista tu modelo con su primera versión.
-5. Abre el modelo. En **Versiones**, lee el número (`v1`), el estado, la métrica principal y quién lo registró. Una versión nueva empieza como **pruebas**.
-6. Selecciona **Ver linaje** en el menú **...**, o abre la pestaña **Linaje**, y localiza la cadena desde el conjunto de datos hasta la ejecución y hasta tu versión del modelo.
+5. Abre el modelo. En **Versiones**, lee el número (`v1`), el estado, la métrica principal y quién la registró.
+6. Selecciona **Ver linaje** en el menú **...**, o abre la pestaña **Linaje**, y sigue la cadena desde el conjunto de datos hasta la ejecución y hasta tu versión del modelo.
 
 </Steps>
 
 <Note>
-Si vuelves a registrar con el mismo nombre, mlflow añade una nueva versión (`v2`) al mismo modelo en lugar de crear un segundo modelo. Las versiones nunca se editan.
+En la demo puedes desplegar una versión en pruebas directamente. En un espacio de trabajo completo, usa **Solicitar promoción** cuando el equipo quiera una segunda opinión antes de que una versión cuente como producción.
 </Note>
 
-## Por qué importa
+## Errores comunes
 
-Una fila del ranking es un resultado; una versión registrada es un activo. Como la versión es inmutable y está vinculada a su ejecución, a su conjunto de datos y a su versión del pipeline, cualquiera puede responder más tarde: ¿con qué datos se entrenó este modelo y con qué configuración? Eso es el núcleo de la reproducibilidad, y es lo que hace posible una auditoría o una reversión.
+- Registrar con un nombre vago. El nombre lo comparten todas las versiones futuras, así que elige uno que diga qué predice el modelo.
+- Esperar que una versión cambie después de registrarla. Si el candidato no era el bueno, registra otro; la versión antigua queda como constancia.
+- Borrar un modelo que está en uso. La app lo impide: "Hay una versión en producción. Archívala antes de borrar el modelo." o "Este modelo tiene 1 despliegue. Bórralo primero."
+- Esperar una aprobación que solicitaste tú mismo. La solicitud necesita a un administrador del espacio distinto de ti.
 
-Los tres estados (**pruebas**, **producción**, **archivada**) separan "registrado" de "aprobado para uso real". En un espacio de trabajo completo, pasar una versión a producción requiere **Solicitar promoción** y la aprobación de un administrador del espacio de trabajo, así que una segunda persona confirma la decisión. No necesitas ese paso para desplegar en la demo, pero conserva la idea: registrar es barato, promover es una decisión.
+## Como científico de datos
+
+Escribe en la descripción qué predice el modelo, cómo se define el objetivo y qué periodo de datos vio; dentro de unos meses no lo recordarás. Compara la métrica principal de una versión nueva con la de producción antes de pedir la promoción. El linaje es tu respuesta cuando alguien pregunta con qué datos se produjo una predicción.

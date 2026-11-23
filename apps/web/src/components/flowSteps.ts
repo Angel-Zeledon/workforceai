@@ -118,24 +118,29 @@ export interface FlowTargets {
   pipelineId?: string | null;
   /** Run to follow while training (queued or running). */
   inFlightRunId?: string | null;
-  /** Newest succeeded run that has a best model. */
+  /** Newest succeeded run (one with a best model first). */
   resultRunId?: string | null;
+  /** Newest run, whatever its status: its pages explain a failure or a run in progress. */
+  newestRunId?: string | null;
   /** Newest live deployment of the project. */
   deploymentId?: string | null;
 }
 
 /**
- * Every step leads somewhere real. With nothing there yet it leads to the
- * list screen, whose empty state says what to do.
+ * Every step leads somewhere real: the newest thing there is. With nothing
+ * there yet it leads to the list screen, whose empty state says what to do.
+ * What the person was last on wins over this (`nav/flowMemory.ts`).
  */
 export function flowHrefs(t: FlowTargets): Record<FlowStepKey, string> {
   const base = `/workspaces/${t.wsId}/projects/${t.projectId}`;
   const q = `?project=${encodeURIComponent(t.projectId)}`;
+  const trainRun = t.inFlightRunId ?? t.newestRunId;
+  const resultRun = t.resultRunId ?? t.newestRunId;
   return {
     data: `/workspaces/${t.wsId}/datasets${q}`,
     pipeline: t.pipelineId ? `${base}/pipeline-studio/${t.pipelineId}` : `${base}/pipeline-studio`,
-    train: t.inFlightRunId ? `/runs/${t.inFlightRunId}?tab=log` : `${base}/runs`,
-    compare: t.resultRunId ? `/runs/${t.resultRunId}?tab=leaderboard` : `${base}/runs`,
+    train: trainRun ? `/runs/${trainRun}?tab=log` : `${base}/runs`,
+    compare: resultRun ? `/runs/${resultRun}?tab=leaderboard` : `${base}/runs`,
     deploy: `/workspaces/${t.wsId}/deployments${q}`,
     monitor: t.deploymentId
       ? `/deployments/${t.deploymentId}`

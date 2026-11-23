@@ -1,0 +1,46 @@
+---
+sourceHash: "c39f92b970f3"
+title: "Ensambles y explicaciones"
+description: "Combina o apila candidatos, comprueba que el ensamble se gana su sitio y mira qué columnas mueven un modelo."
+kind: app
+minutes: 8
+app:
+  section: runs
+  demo: true
+theory: ["ensembles/blending-and-stacking", "interpretability/feature-importance"]
+docs: ["guides/runs/improve-a-model", "guides/runs/read-a-run"]
+checkpoint: "Deberías ver un nuevo candidato combinado o apilado con un Aporte de la combinación (o del apilamiento) que dice Supera al mejor modelo base por o Queda detrás del mejor modelo base por, y gráficos de Importancia de variables e Importancia por permutación en Explicabilidad, dentro de la pestaña Gráficos."
+---
+
+En este paso combinarás candidatos en un ensamble, lo compararás con su mejor miembro y luego abrirás una prueba para ver qué columnas mueven sus predicciones. Importa porque un ensamble que no supera a su mejor miembro solo añade complejidad, y un modelo que no sabes explicar es difícil de defender.
+
+## La idea
+
+Un ensamble combina varios modelos con la idea de que cometen errores distintos. mlflow ofrece **Combinar** (los modelos votan o promedian sus predicciones) y **Apilar** (un metamodelo se entrena con sus predicciones y aprende cuánto confiar en cada uno). Desde un solo candidato también puedes crear versiones con **Bagging** o **Boosting** de un mismo estimador. Cada resultado es una fila nueva en la misma ejecución.
+
+Una explicación responde a "¿qué columnas empujan la predicción?". En la pestaña **Gráficos** de un candidato, **Explicabilidad** contiene **Importancia de variables** (cuánto se apoya el modelo en cada columna) e **Importancia por permutación** (cuánto cae la puntuación al barajar una columna, más cercana a una prueba real).
+
+## Paso a paso
+
+<Steps>
+
+1. En la pestaña **Ranking**, marca las casillas de dos o tres buenos candidatos. Una barra indica cuántos modelos hay seleccionados.
+2. Selecciona **Ensamblar...** y elige **Combinar modelos** o **Apilar modelos**. Para combinar, elige el **Método**: **Votación suave**, **Votación dura** o **Promedio**. Para apilar, elige el **Metamodelo**. Selecciona **Iniciar combinación** o **Iniciar apilamiento**.
+3. Cuando el registro de eventos diga **Combinación lista** o **Apilamiento listo**, abre el candidato nuevo (`combinado` o `apilado`) y lee el **Aporte de la combinación** o **Aporte del apilamiento**: **Supera al mejor modelo base por** o **Queda detrás del mejor modelo base por** un número. Quédate con el ensamble solo si supera.
+4. Para aplicar bagging o boosting a un modelo, ábrelo, elige **Mejorar**, luego **Ensamblar**, escoge **Bagging** o **Boosting** y fija el **Número de estimadores**.
+5. Abre el mejor candidato y su pestaña **Gráficos**. En **Explicabilidad**, lee **Importancia de variables** e **Importancia por permutación**. Comprueba que las columnas de arriba tienen sentido para las bajas.
+6. Abre **Validación** para ver las puntuaciones de **Validación cruzada** por fold y las **Métricas por cohorte**, que muestran cómo rinde el modelo en segmentos de una columna.
+
+</Steps>
+
+## Errores comunes
+
+- Elegir **Votación suave** con un modelo que no da probabilidades. El diálogo avisa: "La votación suave necesita probabilidades de clase" y nombra el modelo; usa **Votación dura**.
+- Mezclar modelos entrenados con preprocesamientos distintos. La app te pide elegir modelos de la misma variante.
+- Quedarte con una combinación que **Queda detrás del mejor modelo base por** un número. Usa el modelo individual.
+- Leer la importancia como causa y efecto. Muestra lo que usa el modelo, no lo que cambia las bajas.
+- Una columna arriba del todo que no se conocería al predecir. Suele ser fuga de datos; arréglalo en **Columnas**.
+
+## Como científico de datos
+
+Los ensambles compensan cuando los miembros se diferencian y la ganancia resiste la validación cruzada. La importancia es tanto una comprobación de sensatez como una explicación: una columna sorprendente arriba suele ser un problema de datos más que un descubrimiento. Haz las dos cosas antes de registrar un modelo.

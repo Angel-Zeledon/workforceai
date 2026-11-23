@@ -8,7 +8,6 @@
  * sample.
  */
 
-import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
@@ -24,6 +23,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
 import { useKindLabel } from '@/components/connectionForm.helpers';
 import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
+import { useUrlState } from '@/nav/useUrlState';
 
 export function Datasets() {
   const { wsId = '', dataSourceId = '' } = useParams<{
@@ -34,8 +34,10 @@ export function Datasets() {
   const kindLabel = useKindLabel();
   const qc = useQueryClient();
   const { t } = useTranslation('data');
-  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
-  const [versionsPageRaw, setVersionsPage] = useState(0);
+  // Version and page live in the URL: leaving and coming back keeps them.
+  const { params, patch, page: versionsPageRaw, setPage: setVersionsPage } = useUrlState();
+  const selectedVersion = params.get('version');
+  const setSelectedVersion = (id: string) => patch({ version: id });
 
   const dataSource = useQuery({
     queryKey: ['data-source', dataSourceId],

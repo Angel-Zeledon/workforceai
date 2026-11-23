@@ -53,6 +53,8 @@ export interface ColumnOpPanelProps {
   onStepId: (stepId: string) => void;
   onOpenStep: (stepId: string) => void;
   onClose: () => void;
+  /** Read-only: nothing can be changed. */
+  disabled?: boolean;
 }
 
 export function ColumnOpPanel({
@@ -73,6 +75,7 @@ export function ColumnOpPanel({
   onStepId,
   onOpenStep,
   onClose,
+  disabled,
 }: ColumnOpPanelProps) {
   const { t } = useTranslation('studio');
   const uid = useId();
@@ -139,7 +142,7 @@ export function ColumnOpPanel({
     const op = { type, params: operationParams(nextCard, preset, name) };
     // The old settings are gone with the old operation: offer the way back.
     apply(
-      replaceOperation(steps, stepId, [name], op, newStepId),
+      replaceOperation(steps, stepId, [name], op, newStepId, catalogById),
       t('undo.replaced', { op: text.name(op), previous: opName, name: row.name }),
     );
   }
@@ -196,6 +199,7 @@ export function ColumnOpPanel({
         </Button>
       </div>
 
+      <fieldset disabled={disabled} className="contents">
       {!step.enabled && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[9px] border border-warn-200 bg-warn-50 px-3 py-2 text-[12.5px] text-warn-800 dark:border-warn-500/30 dark:bg-warn-500/10 dark:text-warn-300">
           {t('opPanel.off')}
@@ -300,6 +304,7 @@ export function ColumnOpPanel({
           </>
         )}
       </div>
+      </fieldset>
     </section>
   );
 }

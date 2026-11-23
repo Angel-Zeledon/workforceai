@@ -485,6 +485,27 @@
       "pickB": "Model B"
     }
   },
+  "runState": {
+    "seeTraining": "See the training",
+    "seeHowTrained": "See how it was trained",
+    "previousResults": "Back to the results I was looking at",
+    "queued": {
+      "title": "This run is waiting to start",
+      "body": "Its models will appear here as they finish training."
+    },
+    "running": {
+      "title": "This run is still training",
+      "body": "Each model appears here as soon as it finishes; the ranking can still change."
+    },
+    "failed": {
+      "title": "This run failed, so it has no final results",
+      "body": "Any model that finished before the failure is listed below."
+    },
+    "cancelled": {
+      "title": "This run was cancelled",
+      "body": "Models that finished before it stopped are listed below."
+    }
+  },
   "runDetail": {
     "title": "Run",
     "tabs": {

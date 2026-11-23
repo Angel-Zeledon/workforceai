@@ -5,7 +5,7 @@
  * Its data comes from `useRunResults()`, shared with the run header.
  */
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FailureNote } from '@/components/FailureNote';
@@ -45,6 +45,8 @@ import {
 } from './runResults.helpers';
 import type { RunResultsData } from './useRunResults';
 import { Pagination } from '@/components/ui/Pagination';
+import { RunStateNotice } from '@/components/RunStateNotice';
+import { pageParam, useUrlState } from '@/nav/useUrlState';
 import { clampPage, paginate } from '@/components/ui/paginate';
 
 /** A metric name, or '__time' / '__size' for the built-in columns. */
@@ -119,6 +121,15 @@ function PickBox({
   );
 }
 
+/** `?sort=AUC` (ascending) or `?sort=-AUC`. */
+function parseSort(raw: string | null): { key: SortKey; desc: boolean } | null {
+  if (!raw || raw === '-') return null;
+  return raw.startsWith('-') ? { key: raw.slice(1), desc: true } : { key: raw, desc: false };
+}
+
+/** Characters of a model id kept in `?pick=` (unique within a run; keeps the URL short). */
+const PICK_CHARS = 8;
+
 const MAX_BEST_METRICS = 5;
 const sortBtn = 'inline-flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50';
 
@@ -141,7 +152,10 @@ export function RunLeaderboard({
       { defaultValue: k },
     );
 
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null);
+  // Sort, page and picks live in the URL: leaving and coming back keeps them.
+  const { params, patch, page: pageRaw, setPage: setModelsPage } = useUrlState();
+  const sortParam = params.get('sort');
+  const sort = useMemo(() => parseSort(sortParam), [sortParam]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const rows = useMemo(() => {
@@ -171,7 +185,15 @@ export function RunLeaderboard({
     () => new Map((ens?.trials ?? []).map((t) => [t.id, t])),
     [ens],
   );
-  const [picked, setPicked] = useState<string[]>([]);
+  const pickParam = params.get('pick') ?? '';
+  const picked = useMemo(() => {
+    const short = new Set(pickParam.split(',').filter(Boolean));
+    return items.filter((x) => short.has(x.id.slice(0, PICK_CHARS))).map((x) => x.id);
+  }, [pickParam, items]);
+  const setPicked = useCallback(
+    (ids: string[]) => patch({ pick: ids.map((id) => id.slice(0, PICK_CHARS)).join(',') }),
+    [patch],
+  );
   const [ensembleKind, setEnsembleKind] = useState<EnsembleKind | null>(null);
   const [combineOpen, setCombineOpen] = useState(false);
   // Only keep picks that are (still) eligible, in leaderboard order.
@@ -179,19 +201,15 @@ export function RunLeaderboard({
     .filter((t) => picked.includes(t.id) && eligibility.get(t.id)?.eligible)
     .map((t) => ({ id: t.id, name: nameOf(t) }));
   const togglePicked = (id: string) =>
-    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 
-  const [pageRaw, setModelsPage] = useState(0);
   const modelsPage = clampPage(pageRaw, rows.length);
 
   const toggleSort = (key: SortKey) => {
-    setModelsPage(0);
-    setSort((s) => {
-      if (s?.key === key) return { key, desc: !s.desc };
-      // First click: best-first for metrics, smallest-first for time/size.
-      const desc = key.startsWith('__') ? false : !isLowerBetter(key, cards);
-      return { key, desc };
-    });
+    // First click: best-first for metrics, smallest-first for time/size.
+    const desc =
+      sort?.key === key ? !sort.desc : key.startsWith('__') ? false : !isLowerBetter(key, cards);
+    patch({ sort: `${desc ? '-' : ''}${key}`, page: pageParam(0) });
   };
 
   const toggleExpanded = (id: string) =>
@@ -224,6 +242,7 @@ export function RunLeaderboard({
 
   return (
     <div className="space-y-4">
+      <RunStateNotice run={r} />
       {task === 'time_series' && snap.setup_params?._time_index === 'row_order' && (
         <p
           data-testid="no-date-notice"

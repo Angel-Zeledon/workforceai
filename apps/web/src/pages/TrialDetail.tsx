@@ -773,7 +773,7 @@ function OverviewTab({
   fittedPipelineId: string | null;
   modelName: string;
   canEdit: boolean;
-  run: { workspace_id?: string | null } | undefined;
+  run: { workspace_id?: string | null; project_id?: string | null } | undefined;
   kind: string;
   params: Record<string, unknown>;
   parentTrialIds: string[];
@@ -875,7 +875,9 @@ function OverviewTab({
                     <dd className="mt-1 font-mono text-xs text-ink-900 dark:text-ink-50 break-all">
                       {isDataset ? (
                         <Link
-                          to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile`}
+                          to={`/workspaces/${dataSourceWsId}/datasets/${value}/profile${
+                            _run?.project_id ? `?project=${_run.project_id}` : ''
+                          }`}
                           className="text-accent-600 hover:underline"
                         >
                           {formatParam(value)}
