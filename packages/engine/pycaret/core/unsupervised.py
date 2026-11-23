@@ -98,10 +98,18 @@ class UnsupervisedExperiment(Experiment):
                 init_kwargs.setdefault("contamination", fraction)
             try:
                 model = container.class_def(**init_kwargs)
-            except TypeError:
-                # Constructor doesn't accept one of our forwarded kwargs
-                # (e.g. AffinityPropagation has no n_clusters). Drop them
-                # and retry with the registry defaults.
+            except TypeError as e:
+                if estimator_kwargs:
+                    # Training with other values than the user asked for would
+                    # be a wrong result; say which settings were refused.
+                    raise ConfigurationError(
+                        f"{estimator} does not accept these settings: {e}",
+                        code="model_params_rejected",
+                        model_id=estimator,
+                        reason=str(e),
+                    ) from e
+                # Our own num_clusters / fraction shortcut does not apply to
+                # this constructor (e.g. AffinityPropagation has no n_clusters).
                 model = container.class_def(**dict(container.args))
             model_id = estimator
         elif isinstance(estimator, SkPipeline):

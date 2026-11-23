@@ -378,8 +378,16 @@ class TimeSeriesExperiment(SupervisedExperiment):
             init_kwargs.update(estimator_kwargs)
             try:
                 model = container.class_def(**init_kwargs)
-            except TypeError:
-                # Defensive: unexpected kwargs → retry with registry defaults.
+            except TypeError as e:
+                if estimator_kwargs:
+                    # Training with other values than the user asked for would
+                    # be a wrong result; say which settings were refused.
+                    raise ConfigurationError(
+                        f"{estimator} does not accept these settings: {e}",
+                        code="model_params_rejected",
+                        model_id=estimator,
+                        reason=str(e),
+                    ) from e
                 model = container.class_def(**dict(container.args))
             model_id = estimator
         elif isinstance(estimator, ForecastingPipeline):

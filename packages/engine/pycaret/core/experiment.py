@@ -1894,7 +1894,26 @@ class Experiment(BaseEstimator):
             model_id=model_id,
             metrics=metrics_df,
             params=self._safe_params(model),
+            warnings=self._cv_warnings() if cross_validation else [],
         )
+
+    def _cv_warnings(self) -> list[dict[str, Any]]:
+        """``cv_folds_failed`` for the last cross-validation, when folds failed."""
+        failures = getattr(self, "_cv_failures", None) or []
+        if not failures:
+            return []
+        from pycaret.api.param_checks import clean_reason
+
+        return [
+            {
+                "code": "cv_folds_failed",
+                "params": {
+                    "failed": len(failures),
+                    "total": getattr(self, "_cv_total", len(failures)),
+                    "reason": clean_reason(failures[0]),
+                },
+            }
+        ]
 
     def _resolve_supervised_estimator(
         self, estimator: Any, estimator_kwargs: dict
@@ -1949,6 +1968,8 @@ class Experiment(BaseEstimator):
             return None
 
         per_fold: list[dict] = []
+        failures: list[BaseException] = []
+        self._cv_failures = failures
         try:
             split_iter = cv.split(X, y)
         except TypeError:
@@ -1962,14 +1983,11 @@ class Experiment(BaseEstimator):
             m = deepcopy(model)
             try:
                 m.fit(X_tr, y_tr)
-            except Exception:
-                # A single-fold fit failure shouldn't sink the whole CV;
-                # record zeros + continue.
-                per_fold.append({})
-                continue
-            try:
                 preds = m.predict(X_val)
-            except Exception:
+            except Exception as e:  # noqa: BLE001
+                # A single-fold failure shouldn't sink the whole CV: the fold is
+                # left out of the averages and reported (``CreateResult.warnings``).
+                failures.append(e)
                 per_fold.append({})
                 continue
             try:
@@ -1989,7 +2007,13 @@ class Experiment(BaseEstimator):
             per_fold.append(scores)
 
         if not per_fold or not any(per_fold):
+            if failures and len(failures) == len(per_fold):
+                # No fold could be trained: the reason is the model's error, not
+                # "no metrics".
+                raise failures[0]
             return None
+        if failures:
+            self._cv_total = len(per_fold)
 
         df = _pd.DataFrame(per_fold)
         df.index = [f"Fold {i}" for i in range(len(df))]
