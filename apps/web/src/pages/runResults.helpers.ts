@@ -123,20 +123,19 @@ export interface RankingChoice {
   source: 'spec' | 'plan' | 'server-rank' | 'default' | 'first-key';
 }
 
-/** Engine default ranking metric per task (clustering ranks by Silhouette). */
-export function engineDefaultMetric(task?: string): string | null {
-  switch (task) {
-    case 'classification':
-      return 'Accuracy';
-    case 'regression':
-      return 'R2';
-    case 'time_series':
-      return 'MASE';
-    case 'clustering':
-      return 'Silhouette';
-    default:
-      return null;
+/**
+ * Metrics the server ranks by, in its order (`_sort_key` in the run
+ * orchestrator): first present of these wins, per row. It ignores the task
+ * and any plan sort, so the caption may only name one of these.
+ */
+const SERVER_RANK_ORDER = ['Accuracy', 'AUC', 'F1', 'R2', 'MAE', 'RMSE', 'MSE'];
+
+function serverRankMetric(keys: string[]): string | null {
+  for (const k of SERVER_RANK_ORDER) {
+    const m = matchKey(keys, k);
+    if (m) return m;
   }
+  return null;
 }
 
 function matchKey(keys: string[], wanted: unknown): string | null {
@@ -146,9 +145,10 @@ function matchKey(keys: string[], wanted: unknown): string | null {
 }
 
 /**
- * Pick the ranking metric: (a) spec model_selection.sort or the run's
- * plan_params sort/optimize, (b) server-stamped trial rank, (c) engine default
- * (Accuracy / R2 / MASE), (d) first metric key.
+ * Pick the ranking metric: (a) server-stamped trial rank (caption names the
+ * first of Accuracy, AUC, F1, R2, MAE, RMSE, MSE present, as the server does),
+ * (b) spec model_selection.sort or plan_params sort/optimize, (c) client
+ * default (Accuracy / R2 / MASE), (d) first metric key.
  */
 export function resolveRanking(opts: {
   keys: string[];
@@ -158,14 +158,25 @@ export function resolveRanking(opts: {
   planParams?: Record<string, unknown> | null;
 }): RankingChoice {
   const { keys, trials, task, specSort, planParams } = opts;
+  // Server-stamped ranks win: the server ignores spec / plan sort, so naming
+  // them would claim a metric it did not use. Name only what it really used.
+  if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
+    return { metric: null, engineMetric: serverRankMetric(keys), source: 'server-rank' };
   const spec = matchKey(keys, specSort);
   if (spec) return { metric: spec, source: 'spec' };
   const plan = matchKey(keys, planParams?.sort) ?? matchKey(keys, planParams?.optimize);
   if (plan) return { metric: plan, source: 'plan' };
-  const defName = engineDefaultMetric(task);
-  const def = matchKey(keys, defName);
-  if (trials.some((t) => t.status === 'succeeded' && t.rank != null))
-    return { metric: null, engineMetric: def ?? defName, source: 'server-rank' };
+  // No server ranks yet: the leaderboard is sorted client-side by the task default.
+  const def = matchKey(
+    keys,
+    task === 'classification'
+      ? 'Accuracy'
+      : task === 'regression'
+        ? 'R2'
+        : task === 'time_series'
+          ? 'MASE'
+          : null,
+  );
   if (def) return { metric: def, source: 'default' };
   return { metric: keys[0] ?? null, source: 'first-key' };
 }

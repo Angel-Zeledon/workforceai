@@ -25,7 +25,6 @@
  * headers and 401s.
  */
 
-import { ensembleMetricKey, isLowerBetter, type ResultTrial } from './runResults.helpers';
 import {
   ArrowRight,
   Check,
@@ -83,6 +82,7 @@ import {
   formatNumber,
 } from '@/i18n/format';
 import { plotTitleKey } from './plotTitles';
+import { ensembleMetricKey, isLowerBetter, type ResultTrial } from './runResults.helpers';
 
 const ASCENDING_METRICS = new Set(['MAE', 'MSE', 'RMSE', 'RMSLE', 'MAPE', 'TT (Sec)']);
 
@@ -2435,6 +2435,14 @@ function EnsembleContributionSection({
     staleTime: 30_000,
   });
 
+  const cardsTask = snapshot?.task as TaskType | undefined;
+  const metricCards = useQuery({
+    queryKey: ['describe', 'metrics', cardsTask],
+    queryFn: () => describeApi.metrics(cardsTask!),
+    enabled: !!cardsTask,
+    staleTime: 10 * 60 * 1000,
+  });
+
   const parents = useMemo(() => {
     const byId: Record<string, { id: string; model_id: string; metrics: Record<string, number | string> }> = {};
     for (const item of trialsList.data?.items ?? []) byId[item.id] = item;
@@ -2451,7 +2459,7 @@ function EnsembleContributionSection({
     planParams: (snapshot?.plan_params as Record<string, unknown> | undefined) ?? null,
   });
   if (!metricKey) return null;
-  const lowerBetter = isLowerBetter(metricKey);
+  const lowerBetter = isLowerBetter(metricKey, metricCards.data);
 
   const ownScore = ownMetrics[metricKey] as number;
   const rows = parents.map((p) => ({
