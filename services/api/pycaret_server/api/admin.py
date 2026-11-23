@@ -18,7 +18,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.auth import CurrentUser
@@ -58,6 +58,7 @@ def list_users(
     db: Annotated[Session, Depends(get_db)],
     limit: int = 100,
     offset: int = 0,
+    q: str | None = None,
 ) -> dict:
     """Return every user on the platform with workspace membership counts.
 
@@ -78,9 +79,19 @@ def list_users(
         select(User, func.coalesce(workspace_count_subq.c.ws_count, 0))
         .outerjoin(workspace_count_subq, User.id == workspace_count_subq.c.user_id)
         .order_by(User.created_at.desc())
-        .limit(limit)
-        .offset(offset)
     )
+    count_stmt = select(func.count(User.id))
+    needle = (q or "").strip().lower()
+    if needle:
+        like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        match = or_(
+            func.lower(User.email).like(like, escape="\\"),
+            func.lower(func.coalesce(User.display_name, "")).like(like, escape="\\"),
+        )
+        stmt = stmt.where(match)
+        count_stmt = count_stmt.where(match)
+    total = int(db.scalar(count_stmt) or 0)
+    stmt = stmt.limit(limit).offset(offset)
 
     items: list[UserAdminRead] = []
     for u, ws_count in db.execute(stmt).all():
@@ -95,7 +106,12 @@ def list_users(
                 created_at=u.created_at.isoformat() if u.created_at else None,
             )
         )
-    return {"items": [it.model_dump() for it in items], "limit": limit, "offset": offset}
+    return {
+        "items": [it.model_dump() for it in items],
+        "limit": limit,
+        "offset": offset,
+        "total": total,
+    }
 
 
 @router.patch("/admin/users/{user_id}")
