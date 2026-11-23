@@ -1,6 +1,6 @@
 /**
  * Live training chart — subscribes to the same WebSocket event stream
- * as ``EventStream`` and renders the per-Trial primary-metric points
+ * as the event log drawer and renders the per-Trial primary-metric points
  * on a scatter plot in real time.
  *
  * Each ``model.created`` event carries

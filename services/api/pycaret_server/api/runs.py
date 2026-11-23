@@ -32,7 +32,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pycaret.core.tasks import TaskType
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from pycaret_server import idempotency
@@ -285,14 +285,40 @@ def list_project_runs(
     offset: Annotated[int, Query(ge=0)] = 0,
     run_status: Annotated[str | None, Query(alias="status")] = None,
     experiment_id: str | None = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> ProjectRunListResponse:
-    """Paginated runs across every experiment of a project, newest first."""
+    """Paginated runs across every experiment of a project, newest first.
+
+    ``q`` is a case-insensitive substring match on the run id, the experiment
+    or pipeline name, or a trial (best model) name / id, applied before paging
+    so ``total`` and the pages reflect the filter.
+    """
     require_project_role(db, user, project_id, "viewer")
     cond = [Experiment.project_id == project_id]
     if run_status:
         cond.append(Run.status == run_status)
     if experiment_id:
         cond.append(Run.experiment_id == experiment_id)
+    term = (q or "").strip().lower()
+    if term:
+        like = "%" + term.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_") + "%"
+        spec_hit = select(PipelineSpec.id).where(
+            func.lower(PipelineSpec.name).like(like, escape="\\")
+        )
+        trial_hit = select(Trial.run_id).where(
+            or_(
+                func.lower(func.coalesce(Trial.name, "")).like(like, escape="\\"),
+                func.lower(Trial.model_id).like(like, escape="\\"),
+            )
+        )
+        cond.append(
+            or_(
+                func.lower(Run.id).like(like, escape="\\"),
+                func.lower(Experiment.name).like(like, escape="\\"),
+                Run.pipeline_spec_id.in_(spec_hit),
+                Run.id.in_(trial_hit),
+            )
+        )
     base = select(Run).join(Experiment, Experiment.id == Run.experiment_id).where(*cond)
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(

@@ -418,6 +418,7 @@
   },
   "runPage": {
     "title": "Run #{{id}}",
+    "titleNamed": "{{name}} · {{date}}",
     "loading": "Loading run…",
     "tabsAria": "Run sections",
     "tabs": {
@@ -616,6 +617,7 @@
     "promoteSubmit": "Promote run",
     "notPromotedTitle": "This run hasn't been promoted yet",
     "notPromotedBody": "The Model Card needs a saved pipeline. Promoting registers the fitted model into the workspace's pipeline registry — required for rendering diagnostics, deploying, and serving predictions.",
+    "promoteViewerOnly": "Your role on this project is read-only, so you cannot promote this run.",
     "backToRun": "Back to run",
     "title": "Model card",
     "subtitle": "Diagnostics for the model produced by run {{id}}.",
@@ -701,6 +703,15 @@
     "lookingUpPipeline": "Looking up pipeline…",
     "notesPlaceholder": "Add notes about this candidate — what worked, what to revisit, why you'd promote it…",
     "notesHint": "Markdown allowed. Saved to the trial row.",
+    "delete": "Delete trial",
+    "deleting": "Deleting…",
+    "deleteTitle": "Delete this trial?",
+    "deleteConfirm": "The trial, its fitted model and its plots are permanently deleted. This cannot be undone.",
+    "deleteBlocked": "Withdraw the promotion first",
+    "deleteError": "Could not delete the trial: {{error}}",
+    "notesUnsaved": "Unsaved changes. Press Save to keep them.",
+    "notesReadOnly": "Your role on this project is read-only.",
+    "pipelineError": "Could not load the promoted pipeline: {{error}}",
     "unranked": "Unranked",
     "exportCardHint": "Download a markdown model card with metrics, params, and pipeline structure",
     "exportCard": "Export model card",
@@ -801,20 +812,19 @@
   "projectRuns": {
     "title": "Runs",
     "subtitle": "Every training run across this project's pipelines.",
+    "runId": "Run {{id}}",
     "train": "Train",
     "filters": {
       "status": "Status",
       "allStatuses": "All statuses",
       "search": "Search runs",
-      "searchPlaceholder": "Pipeline or model"
+      "searchPlaceholder": "Pipeline, experiment or model"
     },
     "columns": {
       "run": "Run",
       "status": "Status",
-      "pipeline": "Pipeline",
       "bestModel": "Best model",
-      "metric": "Metric",
-      "started": "Started"
+      "metric": "Metric"
     },
     "emptyTitle": "No runs yet",
     "emptyBody": "Runs appear here once you train a pipeline. Open Pipelines and press Train to start your first one.",

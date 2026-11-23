@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProjectRuns } from './ProjectRuns';
 
 const listForProject = vi.fn();
+const access = vi.fn();
 vi.mock('@/api/endpoints', () => ({
   runsApi: { listForProject: (...a: unknown[]) => listForProject(...a) },
+  projectMembersApi: { access: (...a: unknown[]) => access(...a) },
   describeApi: {
     models: () =>
       Promise.resolve([
@@ -30,7 +33,11 @@ function renderPage() {
 }
 
 describe('ProjectRuns', () => {
-  beforeEach(() => listForProject.mockReset());
+  beforeEach(() => {
+    listForProject.mockReset();
+    access.mockReset();
+    access.mockResolvedValue({ can_edit: true, can_manage: false });
+  });
 
   it('renders runs with pipeline, best model and metric', async () => {
     listForProject.mockResolvedValue({
@@ -57,13 +64,15 @@ describe('ProjectRuns', () => {
       ],
     });
     renderPage();
-    expect(await screen.findByText('Churn pipeline')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Churn pipeline' })).toBeInTheDocument();
     expect(screen.getByText('Logistic Regression')).toBeInTheDocument();
     expect(screen.getByText(/Accuracy 0\.93/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'abcdef12' })).toHaveAttribute(
+    // Leads with the pipeline name; the id is only the tooltip.
+    expect(screen.getByRole('link', { name: 'Churn pipeline' })).toHaveAttribute(
       'href',
       '/runs/abcdef123456',
     );
+    expect(screen.getByRole('link', { name: 'Churn pipeline' })).toHaveAttribute('title', 'Run abcdef123456');
   });
 
   it('shows an empty state pointing to Pipelines', async () => {
@@ -103,5 +112,49 @@ describe('ProjectRuns', () => {
     expect(screen.getByText('Baseline')).toBeInTheDocument();
     expect(screen.getAllByText('running').find((e) => e.tagName === 'SPAN')?.className).toContain('pill-');
     expect(screen.getAllByText('succeeded').find((e) => e.tagName === 'SPAN')?.className).toContain('pill-');
+  });
+
+  const emptyPage = { total: 0, limit: 20, offset: 0, items: [] };
+
+  it('sends the search to the server (debounced) instead of filtering one page', async () => {
+    listForProject.mockResolvedValue(emptyPage);
+    renderPage();
+    await screen.findByText('No runs yet');
+    await userEvent.type(screen.getByRole('searchbox'), 'churn');
+    await waitFor(() =>
+      expect(listForProject).toHaveBeenLastCalledWith('p1', expect.objectContaining({ q: 'churn', offset: 0 })),
+    );
+    // Typing five characters must not fire five requests.
+    const withQ = listForProject.mock.calls.filter(([, p]) => p.q);
+    expect(withQ).toHaveLength(1);
+    expect(await screen.findByText('No runs match these filters.')).toBeInTheDocument();
+  });
+
+  it('offers Retry when the list fails to load', async () => {
+    listForProject.mockRejectedValueOnce(new Error('boom'));
+    listForProject.mockResolvedValue(emptyPage);
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load runs.');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No runs yet')).toBeInTheDocument();
+  });
+
+  it('hides Train and the empty-state call to action from viewers and while the role loads', async () => {
+    access.mockResolvedValue({ can_edit: false, can_manage: false });
+    listForProject.mockResolvedValue(emptyPage);
+    renderPage();
+    await screen.findByText('No runs yet');
+    await waitFor(() => expect(access).toHaveBeenCalled());
+    expect(screen.queryByRole('link', { name: 'Train' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to Pipelines' })).not.toBeInTheDocument();
+  });
+
+  it('shows Train to editors', async () => {
+    listForProject.mockResolvedValue(emptyPage);
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Train' })).toHaveAttribute(
+      'href',
+      '/workspaces/w1/projects/p1/pipeline-studio',
+    );
   });
 });
