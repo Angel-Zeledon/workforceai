@@ -142,7 +142,7 @@ export function StepList({
                 onDragLeave={() => setOverIndex(null)}
                 onDragEnd={() => setOverIndex(null)}
                 onDrop={(e) => onDrop(e, index)}
-                className={`flex items-start gap-1 rounded-[9px] ${
+                className={`flex flex-wrap items-start gap-1 rounded-[9px] ${
                   overIndex === index
                     ? 'ring-2 ring-accent-500'
                     : active
@@ -250,6 +250,26 @@ export function StepList({
                     },
                   ]}
                 />
+                {problem && (
+                  <div className="flex basis-full flex-wrap gap-2 pb-2 pl-[42px] pr-2">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onOpen(step.id)}
+                      className="rounded-[8px] border border-[#ececef] px-2.5 py-1 text-[12.5px] font-medium text-accent-700 hover:bg-accent-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 disabled:opacity-50 dark:border-ink-700 dark:text-accent-300 dark:hover:bg-accent-500/10"
+                    >
+                      {t('stepList.fixColumns')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onRemove(step.id)}
+                      className="rounded-[8px] border border-danger-200 px-2.5 py-1 text-[12.5px] font-medium text-danger-700 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 disabled:opacity-50 dark:border-danger-500/40 dark:text-danger-300 dark:hover:bg-danger-500/10"
+                    >
+                      {t('stepList.fixRemove')}
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
