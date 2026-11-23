@@ -16,6 +16,11 @@ from typing import Any
 
 from pycaret.core.errors import ConfigurationError
 from pycaret.core.experiment import Experiment
+from pycaret.core.inductive import (
+    BATCH_ONLY_DETECTORS,
+    FLOAT_ONLY_DETECTORS,
+    TabularDetector,
+)
 from pycaret.core.results import CreateResult
 from pycaret.core.tasks import TaskType
 from pycaret.logging.events import EventKind
@@ -136,6 +141,9 @@ class UnsupervisedExperiment(Experiment):
         # n_clusters yields a degenerate small/large cluster separation.
         # Mirrors the legacy retry: bump n_clusters to 12 and try once more.
         is_cblof = isinstance(estimator, str) and estimator == "cluster"
+        is_anomaly = self.task == TaskType.ANOMALY
+        if is_anomaly and model_id in FLOAT_ONLY_DETECTORS:
+            X = X.astype(float)  # noqa: N806
         try:
             model.fit(X, **fit_kwargs)
         except ValueError:
@@ -144,8 +152,10 @@ class UnsupervisedExperiment(Experiment):
                     model.set_params(n_clusters=12)
                     model.fit(X, **fit_kwargs)
                 except Exception as e:  # noqa: BLE001 — surface the real cause
-                    raise RuntimeError(
-                        "Could not form valid cluster separation. Try a different dataset or model."
+                    raise ConfigurationError(
+                        "Could not form valid cluster separation. Try a different dataset or model.",
+                        code="model_no_cluster_separation",
+                        model_id=model_id,
                     ) from e
             else:
                 raise
@@ -160,6 +170,12 @@ class UnsupervisedExperiment(Experiment):
             from pycaret.core.inductive import NearestTrainingRowClusterer
 
             model = NearestTrainingRowClusterer.from_fitted(model, X)
+
+        # Detectors that cannot score a new row on their own (or only take floats).
+        if is_anomaly and model_id in (*BATCH_ONLY_DETECTORS, *FLOAT_ONLY_DETECTORS):
+            model = TabularDetector.from_fitted(
+                model, X, keep_rows=model_id in BATCH_ONLY_DETECTORS
+            )
 
         # ---- assemble Pipeline (preprocessor + fitted model)
         pipeline = deepcopy(self.preprocess_pipeline)

@@ -71,8 +71,9 @@ def test_target_encoding_of_new_rows_uses_every_training_row():
     assert tr.transform(pd.DataFrame({"c": ["a", "b", "new"]})).ravel().tolist() == [1.0, 0.0, 0.5]
 
 
-def test_no_usable_column_is_one_clear_error():
-    df = pd.DataFrame({"k": ["same"] * 40, "y": np.arange(40) % 2})
+@pytest.mark.parametrize("k", [["same"] * 40, [7.0] * 40, [np.nan] * 40])
+def test_no_usable_column_is_one_clear_error(k):
+    df = pd.DataFrame({"k": k, "y": np.arange(40) % 2})
     with pytest.raises(ConfigurationError) as ei:
         ClassificationExperiment(
             target="y", custom_preprocessing=compile_pipeline_spec([], ["k"]), session_id=0

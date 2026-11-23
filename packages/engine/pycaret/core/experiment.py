@@ -246,6 +246,11 @@ class _LegacyShim:
         return None
 
 
+def _nothing_varies(frame: pd.DataFrame) -> bool:
+    """No column left, or every one holds a single value: nothing to learn from."""
+    return all(frame[c].nunique(dropna=False) <= 1 for c in frame.columns)
+
+
 class Experiment(BaseEstimator):
     """Task-agnostic base for every PyCaret 4.0 experiment.
 
@@ -665,7 +670,7 @@ class Experiment(BaseEstimator):
             X_test_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X_test), columns=ordered_cols, index=X_test.index
             )
-            if X_train_transformed.shape[1] == 0:
+            if _nothing_varies(X_train_transformed):
                 raise ConfigurationError(
                     "no usable feature column is left to learn from: every column is empty, "
                     "constant, free text, or removed by a step",
@@ -951,7 +956,7 @@ class Experiment(BaseEstimator):
             X_transformed = _pd.DataFrame(
                 preprocess_pipeline.transform(X), columns=ordered_cols, index=X.index
             )
-            if X_transformed.shape[1] == 0:
+            if _nothing_varies(X_transformed):
                 raise ConfigurationError(
                     "no usable feature column is left to learn from: every column is empty, "
                     "constant, free text, or removed by a step",
