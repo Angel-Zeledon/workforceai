@@ -253,6 +253,8 @@ export interface Trial {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
   stored_path: string | null;
   sha256: string | null;
   size_bytes: number | null;
@@ -623,6 +625,9 @@ export interface Run {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  /** Stable code + params for `error` (`runs:failure.<code>`). */
+  error_code?: string | null;
+  error_params?: Record<string, unknown> | null;
   leaderboard: Record<string, unknown>[] | null;
   metrics_summary: Record<string, unknown> | null;
   snapshot: Record<string, unknown> | null;

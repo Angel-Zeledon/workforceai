@@ -71,6 +71,7 @@ from pycaret_server.errors import ApiError
 from pycaret_server.retraining import pick_primary_metric
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.dispatch import dispatch_run
+from pycaret_server.runs.failure_codes import error_fields as failure_fields
 from pycaret_server.runs.orchestrator import TrialActionSpec, get_orchestrator
 
 router = APIRouter(tags=["runs"])
@@ -106,6 +107,7 @@ def _serialise_run(r: Run, db: Session | None = None) -> RunResponse:
         finished_at=r.finished_at,
         duration_ms=r.duration_ms,
         error=r.error,
+        **failure_fields(r.error),
         leaderboard=r.leaderboard,
         metrics_summary=r.metrics_summary,
         snapshot=r.snapshot,
@@ -390,6 +392,7 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "finished_at": trial.finished_at.isoformat() if trial.finished_at else None,
         "duration_ms": trial.duration_ms,
         "error": trial.error,
+        **failure_fields(trial.error),
         "fitted_pipeline_id": trial.fitted_pipeline_id,
         "has_artifact": bool(trial.stored_path),
         "size_bytes": trial.size_bytes,
@@ -508,6 +511,7 @@ def get_trial(
         "finished_at": t.finished_at.isoformat() if t.finished_at else None,
         "duration_ms": t.duration_ms,
         "error": t.error,
+        **failure_fields(t.error),
         "metrics": metrics,
         "is_best": bool(t.is_best),
         "is_baseline": bool(t.is_baseline),

@@ -488,6 +488,9 @@ class RunResponse(BaseModel):
     finished_at: datetime | None
     duration_ms: float | None
     error: str | None
+    #: Stable code + params for ``error`` (``runs/failure_codes.py``); the web localizes them.
+    error_code: str | None = None
+    error_params: dict = {}
     leaderboard: list[dict] | dict | None
     metrics_summary: dict | None
     snapshot: dict | None
