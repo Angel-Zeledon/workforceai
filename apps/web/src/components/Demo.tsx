@@ -20,6 +20,7 @@ import type { User } from '@/api/types';
 import { useAuthStore } from '@/state/auth';
 import { SALES_MAILTO } from '@/config';
 import { DEMO_ALREADY_USED_CODE, demoLandingPath, errorDetail } from '@/components/Demo.helpers';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 /** Parse a server timestamp; a value without a zone is UTC. */
 function parseUtc(iso: string): number {
@@ -159,6 +160,7 @@ export function DemoBanner({ user }: { user: User | null | undefined }) {
       <a href={SALES_MAILTO} className="underline hover:no-underline">
         {t('demo.bannerCta')}
       </a>
+      <HelpTip id="workspace.demoAccount" />
     </div>
   );
 }

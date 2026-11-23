@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 # ---------------------------------------------------------------- auth
 
@@ -191,12 +191,16 @@ class SignupRequest(BaseModel):
 
 
 class WorkspaceCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
 
 
 class WorkspaceUpdate(BaseModel):
     """Partial workspace update; omitted fields are left untouched."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
@@ -214,6 +218,8 @@ class WorkspaceResponse(BaseModel):
 
 
 class ProjectCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=128)
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -221,6 +227,8 @@ class ProjectCreate(BaseModel):
 
 class ProjectUpdate(BaseModel):
     """Partial project update; omitted fields are left untouched."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = None
