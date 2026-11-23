@@ -22,11 +22,11 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
   icons: {
     icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/brand/favicon-32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/brand/mlflow-icon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/brand/mlflow-icon-48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/brand/mlflow-icon-180.png', sizes: '180x180', type: 'image/png' },
     ],
-    apple: { url: '/brand/apple-touch-icon.png', sizes: '180x180' },
+    apple: { url: '/brand/mlflow-icon-180.png', sizes: '180x180' },
   },
   manifest: '/site.webmanifest',
   robots: { index: true, follow: true },
