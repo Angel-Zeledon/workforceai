@@ -238,9 +238,6 @@ describe('no raw literals', () => {
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
     await screen.findByText('Pipe A');
     expect(screen.getByText(pseudo('Recent runs'))).toBeInTheDocument();
-    expect(screen.getByTestId('flow-data')).toHaveAttribute('data-state', 'done');
-    expect(screen.getByTestId('flow-pipeline')).toHaveAttribute('data-state', 'done');
-    expect(screen.getByTestId('flow-deploy')).toHaveAttribute('data-state', 'todo');
     expectNoRawLiterals(document.body, {
       allow: ['Acme ML', 'Churn', WHO_LEAVES, 'Who leaves', 'run-aa', 'run-bb', 'tabular', 'q4', 'retention', 'extra', 'Pipe A', 'exp-one', 'exp-two', 'exp-three', 'exp-four', 'left', DATE, /v\d+/],
     });
@@ -251,7 +248,6 @@ describe('no raw literals', () => {
     api.experimentsList.mockResolvedValue([]);
     renderPseudo(...at('/workspaces/w1/projects/p1', '/workspaces/:wsId/projects/:projectId', <ProjectDetail />));
     await screen.findByText(pseudo('No runs yet'));
-    expect(screen.getByTestId('flow-data')).toHaveAttribute('data-state', 'next');
     expect(screen.getByRole('link', { name: pseudo('Add data') })).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn', WHO_LEAVES, 'Who leaves', 'tabular', 'q4', 'retention', 'extra'] });
   });

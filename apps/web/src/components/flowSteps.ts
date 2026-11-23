@@ -55,3 +55,90 @@ export function deriveFlow(c: FlowCounts): { steps: FlowStepInfo[]; next: FlowSt
     })),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Project flow bar: which step a route belongs to, and where each step leads.
+// ---------------------------------------------------------------------------
+
+/** What `currentFlowStep` needs to know about the page. */
+export interface FlowRouteInfo {
+  /** Registry route id (`project.run`, `workspace.deployments`, ...). */
+  routeId: string;
+  /** Current `?tab=` value, if any. */
+  tab?: string | null;
+  /** Status of the run the page shows, once loaded. */
+  runStatus?: string | null;
+}
+
+/**
+ * The step a route belongs to ("you are here"), or `null` for pages that are
+ * part of the project but not of the flow (overview, notebooks, analyses).
+ * The `compare` step is shown as "Results".
+ */
+export function currentFlowStep(info: FlowRouteInfo): FlowStepKey | null {
+  switch (info.routeId) {
+    case 'workspace.data':
+    case 'workspace.dataset':
+    case 'workspace.datasetProfile':
+      return 'data';
+    case 'project.pipelines':
+    case 'project.pipeline':
+      return 'pipeline';
+    case 'project.quickTrain':
+    case 'project.runs':
+    case 'project.experiment':
+      return 'train';
+    case 'project.run': {
+      const tab = info.tab ?? null;
+      if (tab === 'log') return 'train';
+      if (tab === 'leaderboard' || tab === 'compare' || tab === 'forecast') return 'compare';
+      const s = info.runStatus;
+      if (!s) return null;
+      return s === 'succeeded' ? 'compare' : 'train';
+    }
+    case 'project.runModelCard':
+    case 'project.trial':
+    case 'workspace.models':
+    case 'workspace.model':
+      return 'compare';
+    case 'workspace.deployments':
+      return info.tab === 'health' ? 'monitor' : 'deploy';
+    case 'workspace.deployment':
+      return 'monitor';
+    default:
+      return null;
+  }
+}
+
+/** Project facts the hrefs are built from (all optional: missing means "none yet"). */
+export interface FlowTargets {
+  wsId: string;
+  projectId: string;
+  /** Pipeline being worked on: the one in the URL / of the run on screen, else the newest. */
+  pipelineId?: string | null;
+  /** Run to follow while training (queued or running). */
+  inFlightRunId?: string | null;
+  /** Newest succeeded run that has a best model. */
+  resultRunId?: string | null;
+  /** Newest live deployment of the project. */
+  deploymentId?: string | null;
+}
+
+/**
+ * Every step leads somewhere real. With nothing there yet it leads to the
+ * list screen, whose empty state says what to do.
+ */
+export function flowHrefs(t: FlowTargets): Record<FlowStepKey, string> {
+  const base = `/workspaces/${t.wsId}/projects/${t.projectId}`;
+  const q = `?project=${encodeURIComponent(t.projectId)}`;
+  return {
+    data: `/workspaces/${t.wsId}/datasets${q}`,
+    pipeline: t.pipelineId ? `${base}/pipeline-studio/${t.pipelineId}` : `${base}/pipeline-studio`,
+    train: t.inFlightRunId ? `/runs/${t.inFlightRunId}?tab=log` : `${base}/runs`,
+    compare: t.resultRunId ? `/runs/${t.resultRunId}?tab=leaderboard` : `${base}/runs`,
+    deploy: `/workspaces/${t.wsId}/deployments${q}`,
+    monitor: t.deploymentId
+      ? `/deployments/${t.deploymentId}`
+      : `/workspaces/${t.wsId}/deployments${q}&tab=health`,
+  };
+}
