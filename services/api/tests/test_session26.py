@@ -437,3 +437,24 @@ def test_dataset_profile_warns_on_constant_column(client: TestClient) -> None:
     body = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers).json()
     kinds = {w["kind"] for w in body["warnings"]}
     assert "constant" in kinds
+
+
+def test_dataset_profile_id_like_ignores_continuous_floats(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    csv = b"id,price,code,flag\n1,10.5,a1,x\n2,11.25,b2,x\n3,9.75,c3,y\n4,12.5,d4,y\n5,8.125,e5,x\n"
+    ds_id = _upload_csv(client, headers, ws_id, csv, "idlike.csv")
+    body = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers).json()
+    by_name = {c["name"]: c for c in body["columns"]}
+    assert by_name["id"]["is_id_like"] is True
+    assert by_name["code"]["is_id_like"] is True
+    assert by_name["price"]["is_id_like"] is False
+    assert by_name["flag"]["is_id_like"] is False
+
+
+def test_dataset_profile_id_like_single_row_is_not_id(client: TestClient) -> None:
+    headers = _headers(_bootstrap(client))
+    ws_id = client.get("/api/v1/workspaces", headers=headers).json()[0]["id"]
+    ds_id = _upload_csv(client, headers, ws_id, b"a,b\n1.5,x\n", "one.csv")
+    body = client.get(f"/api/v1/data-sources/{ds_id}/profile", headers=headers).json()
+    assert all(c["is_id_like"] is False for c in body["columns"])

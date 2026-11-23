@@ -28,7 +28,7 @@ Suelta un archivo en el área o selecciona **buscar**. Los tipos aceptados son *
 
 ### Elige cómo tratar las columnas extra
 
-Activa **Ignorar columnas extra** si tu archivo tiene columnas que el modelo no usa, por ejemplo un ID o un nombre. Se conservan en el archivo de resultados, pero no se envían al modelo. Si está desactivado, cualquier columna extra hace que el trabajo falle.
+**Ignorar columnas extra** viene activado por defecto. Si tu archivo tiene columnas que el modelo no usa, por ejemplo un ID o un nombre, se conservan en el archivo de resultados, pero no se envían al modelo, y el trabajo las lista como columnas ignoradas. Desactívalo para rechazar archivos con columnas extra: entonces cualquier columna extra hace que el trabajo falle.
 
 ### Ejecútalo
 
@@ -88,7 +88,7 @@ Necesitas el rol de editor o superior en el espacio de trabajo para iniciar un t
 
 <Endpoint method="POST" path="/api/v1/deployments/{slug}/batch" />
 
-Envía el archivo como un campo de formulario multiparte llamado `file`. Añade el parámetro de consulta `ignore_extra_columns=true` para permitir columnas extra. El servidor responde `202` con un trabajo; después consultas su estado y descargas el resultado. Una clave de API con el alcance `predict` basta para los cuatro pasos.
+Envía el archivo como un campo de formulario multiparte llamado `file`. Las columnas extra se ignoran por defecto, igual que en el endpoint en línea. Añade el parámetro de consulta `ignore_extra_columns=false` para que cualquier columna extra haga fallar el trabajo. El servidor responde `202` con un trabajo; después consultas su estado y descargas el resultado. Una clave de API con el alcance `predict` basta para los cuatro pasos.
 
 <Tabs group="client">
 <Tab label="curl">

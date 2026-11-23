@@ -872,6 +872,23 @@ def test_hysteresis_keeps_alert_open_inside_the_band(client, fired):
     assert [e for e, _ in fired] == ["drift.alert"]
 
 
+def test_psi_equal_to_threshold_is_a_breach(client, fired):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    _settings(client, tok, dep, psi_threshold=0.25)
+    _post_report(client, tok, dep, {"x": {"psi": 0.25, "score": 0.25, "kind": "psi"}})
+    items = _alerts(client, tok, dep)["items"]
+    assert len(items) == 1 and items[0]["status"] == "open"
+    assert items[0]["breached_features"][0]["psi"] == 0.25
+
+
+def test_drift_settings_expose_resolve_ratio(client):
+    tok, ws = _bootstrap(client)
+    dep = _seed(ws)["deployment"]
+    r = client.get(f"/api/v1/deployments/{dep}/drift-settings", headers=_auth(tok))
+    assert r.json()["resolve_ratio"] == 0.8
+
+
 def test_report_without_psi_values_is_a_no_op(client, fired):
     from pycaret_server.db import DriftAlert
 

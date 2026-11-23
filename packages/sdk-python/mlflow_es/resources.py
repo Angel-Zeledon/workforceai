@@ -710,7 +710,7 @@ class Deployments(_Resource):
         source: FileInput,
         *,
         filename: str | None = None,
-        ignore_extra_columns: bool = False,
+        ignore_extra_columns: bool | None = None,
         idempotency_key: str | None = None,
     ) -> BatchJob:
         """Queue a batch prediction over a CSV / Excel / Parquet file.
@@ -718,12 +718,21 @@ class Deployments(_Resource):
         ``deployment`` is the deployment id or its endpoint slug. An
         ``Idempotency-Key`` (fresh UUID unless given) makes retries safe; the
         server binds it to deployment + file name + options, not contents.
+
+        Extra columns in the file are ignored by default (not fed to the model,
+        kept in the output, named in the job's ``ignored_columns``), like the
+        online endpoint. Pass ``ignore_extra_columns=False`` for strict mode,
+        where any extra column fails the job.
         """
         files, _ = _file_factory(source, filename)
         body = self._http.json(
             "POST",
             f"/deployments/{deployment}/batch",
-            params={"ignore_extra_columns": "true" if ignore_extra_columns else None},
+            params={
+                "ignore_extra_columns": (
+                    None if ignore_extra_columns is None else str(ignore_extra_columns).lower()
+                )
+            },
             headers={"Idempotency-Key": idempotency_key or uuid.uuid4().hex},
             files=files,
             timeout=300.0,

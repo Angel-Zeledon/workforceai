@@ -211,7 +211,11 @@ def test_missing_and_extra_columns_are_reported(client):
     dep = _make_deployment(ws)
     bad = _frame(5).drop(columns=["score"])
     bad["bogus"] = 1
-    done = _wait(client, tok, _post(client, tok, dep, "bad.csv", _csv(bad)).json()["id"])
+    done = _wait(
+        client,
+        tok,
+        _post(client, tok, dep, "bad.csv", _csv(bad), ignore_extra_columns="false").json()["id"],
+    )
     assert done["status"] == "failed"
     assert "missing required columns: score" in done["error"]
     assert "unexpected columns: bogus" in done["error"]
@@ -226,7 +230,11 @@ def test_extra_columns_allowed_with_flag_and_passed_through(client):
     dep = _make_deployment(ws)
     df = _frame(20)
     df["customer_id"] = range(20)
-    strict = _wait(client, tok, _post(client, tok, dep, "e.csv", _csv(df)).json()["id"])
+    strict = _wait(
+        client,
+        tok,
+        _post(client, tok, dep, "e.csv", _csv(df), ignore_extra_columns="false").json()["id"],
+    )
     assert strict["status"] == "failed"
     ok = _wait(
         client,
@@ -240,6 +248,24 @@ def test_extra_columns_allowed_with_flag_and_passed_through(client):
         )
     )
     assert "customer_id" in out.columns and len(out) == 20
+
+
+def test_extra_columns_ignored_by_default_and_reported(client):
+    tok, ws = _bootstrap(client)
+    dep = _make_deployment(ws)
+    df = _frame(20)
+    df["customer_id"] = range(20)
+    ok = _wait(client, tok, _post(client, tok, dep, "e.csv", _csv(df)).json()["id"])
+    assert ok["status"] == "succeeded", ok
+    assert ok["ignored_columns"] == ["customer_id"]
+    out = pd.read_csv(
+        io.BytesIO(
+            client.get(f"/api/v1/batch-jobs/{ok['id']}/download", headers=_auth(tok)).content
+        )
+    )
+    assert "customer_id" in out.columns and len(out) == 20
+    clean = _wait(client, tok, _post(client, tok, dep, "c.csv", _csv(_frame(5))).json()["id"])
+    assert clean["status"] == "succeeded" and clean["ignored_columns"] == []
 
 
 def test_upload_validation_and_limits(client, monkeypatch):

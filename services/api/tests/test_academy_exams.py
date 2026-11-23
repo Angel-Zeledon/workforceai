@@ -337,7 +337,7 @@ def test_expired_exam_is_graded_with_the_saved_answers(client, session, outbox) 
     )
 
 
-@pytest.mark.parametrize("path", ["status", "attempt", "start"])
+@pytest.mark.parametrize("path", ["status", "attempt", "start", "submit", "save", "late_submit"])
 def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
     client, session, monkeypatch, path
 ) -> None:
@@ -352,7 +352,8 @@ def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
         json={"answers": _answers(attempt["id"], 30)},
         headers=auth(session),
     )
-    _expire(attempt["id"], 3600)
+    if path != "submit":
+        _expire(attempt["id"], 3600)
     from pycaret_server import mailer
 
     queued: list[object] = []
@@ -372,9 +373,25 @@ def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
         r = client.get(f"{BASE}/me/exams/{COURSE}", headers=h)
     elif path == "attempt":
         r = client.get(f"{BASE}/me/exams/attempts/{attempt['id']}", headers=h)
+    elif path == "submit":
+        r = client.post(
+            f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
+            json={"answers": _answers(attempt["id"], 30)},
+            headers=h,
+        )
+    elif path == "save":
+        r = client.put(
+            f"{BASE}/me/exams/attempts/{attempt['id']}/answers", json={"answers": {}}, headers=h
+        )
+    elif path == "late_submit":
+        r = client.post(
+            f"{BASE}/me/exams/attempts/{attempt['id']}/submit", json={"answers": {}}, headers=h
+        )
     else:
         r = _start(client, session)  # the stale grade runs first, then the 24 h wait
-    assert r.status_code in (200, 429), r.text
+    assert r.status_code in (200, 410, 429), r.text
+    if path in ("save", "late_submit"):
+        assert r.json()["detail"]["code"] == "attempt_expired"
     assert (
         academy._mail_certificate in queued
     )  # handed to the background, not called inside the handler
