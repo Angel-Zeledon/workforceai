@@ -10,7 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { Bell, BellOff, Check, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { driftAlertsApi } from '@/api/endpoints';
-import type { DriftAlert, DriftAlertStatus, DriftSettings } from '@/api/types';
+import type { DriftAlert, DriftAlertStatus, DriftCheckResult, DriftSettings } from '@/api/types';
+import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -36,7 +37,14 @@ const INPUT =
   'w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 focus:border-accent-500 focus:outline-none focus:ring-1 focus:ring-accent-500 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100';
 const LABEL = 'text-[12px] font-medium text-ink-600 dark:text-ink-300';
 
-export function DriftAlertsPanel({ deploymentId }: { deploymentId: string }) {
+export function DriftAlertsPanel({
+  deploymentId,
+  canWrite = true,
+}: {
+  deploymentId: string;
+  /** False for read-only workspace roles: edit controls and Check now are hidden. */
+  canWrite?: boolean;
+}) {
   const { t } = useTranslation('monitoring');
   const settings = useQuery({
     queryKey: ['drift-settings', deploymentId],
@@ -56,11 +64,25 @@ export function DriftAlertsPanel({ deploymentId }: { deploymentId: string }) {
           key={settings.data.schedule_id ?? 'new'}
           deploymentId={deploymentId}
           settings={settings.data}
+          canWrite={canWrite}
         />
       )}
-      <DriftAlertList deploymentId={deploymentId} />
+      <DriftAlertList deploymentId={deploymentId} canWrite={canWrite} />
     </div>
   );
+}
+
+/** Sentence for a check that stored nothing: translated by code, English text as fallback. */
+function checkMessage(t: TFunction<'monitoring'>, res: DriftCheckResult): string {
+  const key = res.message_code ? `alerts.reasons.${res.message_code}` : null;
+  if (key) {
+    const text = t(key as 'alerts.reasons.drift_not_enough_logs', {
+      ...(res.message_params ?? {}),
+      defaultValue: '',
+    });
+    if (text) return text;
+  }
+  return res.message ?? t('alerts.notEnough');
 }
 
 interface OverrideRow {
@@ -71,9 +93,11 @@ interface OverrideRow {
 function ThresholdsCard({
   deploymentId,
   settings,
+  canWrite,
 }: {
   deploymentId: string;
   settings: DriftSettings;
+  canWrite: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
@@ -155,7 +179,7 @@ function ThresholdsCard({
     mutationFn: () => driftAlertsApi.checkNow(deploymentId),
     onMutate: () => setCheckNote(null),
     onSuccess: (res) => {
-      if (!res.report) setCheckNote(res.message ?? t('alerts.notEnough'));
+      if (!res.report) setCheckNote(checkMessage(t, res));
       else if (res.alert)
         setCheckNote(t('alerts.detected', { count: res.alert.breached_features.length }));
       else setCheckNote(t('alerts.recorded'));
@@ -187,7 +211,7 @@ function ThresholdsCard({
         </>
       }
     >
-      <div className="space-y-4">
+      <fieldset disabled={!canWrite} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
             <Switch
@@ -363,19 +387,23 @@ function ThresholdsCard({
             {insufficient > 0 ? ` ${t('alerts.insufficient', { count: insufficient })}` : ''}
             {notMonitored > 0 ? ` ${t('alerts.notMonitored', { count: notMonitored })}` : ''}
           </span>
-          <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
-            {check.isPending ? t('alerts.checking') : t('alerts.checkNow')}
-          </Button>
-          <Button
-            variant="primary"
-            icon={Save}
-            onClick={() => save.mutate()}
-            disabled={save.isPending}
-          >
-            {save.isPending ? t('alerts.saving') : t('alerts.save')}
-          </Button>
+          {canWrite && (
+            <>
+              <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
+                {check.isPending ? t('alerts.checking') : t('alerts.checkNow')}
+              </Button>
+              <Button
+                variant="primary"
+                icon={Save}
+                onClick={() => save.mutate()}
+                disabled={save.isPending}
+              >
+                {save.isPending ? t('alerts.saving') : t('alerts.save')}
+              </Button>
+            </>
+          )}
         </div>
-      </div>
+      </fieldset>
     </Card>
   );
 }
@@ -397,9 +425,12 @@ const STATUS_PILL = {
 export function DriftAlertList({
   deploymentId,
   workspaceId,
+  canWrite = true,
 }: {
   deploymentId?: string;
   workspaceId?: string;
+  /** False for read-only workspace roles: Acknowledge is hidden. */
+  canWrite?: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
@@ -480,6 +511,7 @@ export function DriftAlertList({
                 key={a.id}
                 alert={a}
                 showDeployment={!deploymentId}
+                canWrite={canWrite}
                 acking={ack.isPending && ack.variables === a.id}
                 onAck={() => ack.mutate(a.id)}
               />
@@ -495,11 +527,13 @@ export function DriftAlertList({
 function AlertRow({
   alert,
   showDeployment,
+  canWrite,
   acking,
   onAck,
 }: {
   alert: DriftAlert;
   showDeployment: boolean;
+  canWrite: boolean;
   acking: boolean;
   onAck: () => void;
 }) {
@@ -525,7 +559,7 @@ function AlertRow({
             ? t('alerts.seenOnce')
             : t('alerts.seenTimes', { n: formatInteger(alert.occurrences) })}
         </span>
-        {alert.status === 'open' && (
+        {canWrite && alert.status === 'open' && (
           <Button className="ml-auto" icon={Check} onClick={onAck} disabled={acking}>
             {acking ? t('alerts.acknowledging') : t('alerts.acknowledge')}
           </Button>

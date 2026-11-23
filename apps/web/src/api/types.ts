@@ -1181,6 +1181,9 @@ export interface DriftCheckResult {
   report: DriftReportRead | null;
   alert: DriftAlert | null;
   message: string | null;
+  /** Stable code for `message` (`monitoring:alerts.reasons.*`). */
+  message_code?: string | null;
+  message_params?: Record<string, string | number> | null;
 }
 
 export interface PipelineRef {
@@ -1252,6 +1255,9 @@ export interface RetrainDecision {
   dataset_id: string | null;
   dataset_version: number | null;
   reason: string | null;
+  /** Stable code for `reason` (`monitoring:retrain.reasons.*`). */
+  reason_code?: string | null;
+  reason_params?: Record<string, string> | null;
   created_at: string | null;
   decided_at: string | null;
 }

@@ -197,7 +197,8 @@
       "failed": "falló",
       "cancelled": "cancelada",
       "succeeded": "exitosa"
-    }
+    },
+    "errorDetails": "Detalles técnicos"
   },
   "hub": {
     "title": "Administración de la plataforma",

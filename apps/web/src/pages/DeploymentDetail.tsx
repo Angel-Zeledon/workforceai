@@ -13,7 +13,7 @@ import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Activity, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
+import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
 import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
@@ -32,6 +32,7 @@ import { RetrainingPanel } from '@/components/monitoring/RetrainingPanel';
 import { PredictionLogsCard } from '@/components/PredictionLogsCard';
 import { PredictTester } from '@/components/PredictTester';
 import { Card } from '@/components/ui/Card';
+import { RetryErrorCard } from '@/components/ui/RetryErrorCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { formatDateTime, formatInteger } from '@/i18n/format';
@@ -64,7 +65,9 @@ export function DeploymentDetail() {
     queryKey: ['deployments', deploymentId],
     queryFn: () => deploymentsApi.get(deploymentId),
     enabled: !!deploymentId,
-    refetchInterval: 3000, // keep metrics counters live
+    // Keep metrics counters live, but stop once the request fails (404, 403, offline).
+    refetchInterval: (q) => (q.state.status === 'error' ? false : 3000),
+    retry: (count, err) => count < 2 && !isClientError(err),
   });
   // Read-only workspace roles cannot delete, roll back or batch-predict.
   const { canWrite } = useWorkspaceAccess(deployment.data?.workspace_id);
@@ -93,7 +96,15 @@ export function DeploymentDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={<span className="font-mono">{d?.endpoint_slug ?? t('states.loading', { ns: 'common' })}</span>}
+        title={
+          d ? (
+            <span className="font-mono">{d.endpoint_slug}</span>
+          ) : deployment.isError ? (
+            t('detail.unavailableTitle')
+          ) : (
+            <span className="font-mono">{t('states.loading', { ns: 'common' })}</span>
+          )
+        }
         status={d ? <StatusChip tone={statusTone(d.status)}>{statusLabel(t, d.status)}</StatusChip> : undefined}
         meta={
           d ? (
@@ -144,7 +155,22 @@ export function DeploymentDetail() {
         }
         tabs={<Tabs {...tab.tabsProps} />}
       />
-      {deployment.error && <p className="error">{errorMessage(deployment.error)}</p>}
+      {deployment.isError && !d && (
+        <div className="space-y-3">
+          <RetryErrorCard
+            title={t('detail.unavailableTitle')}
+            error={deployment.error}
+            onRetry={() => void deployment.refetch()}
+          />
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-accent-600 hover:underline dark:text-accent-400"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t('detail.backToWorkspaces')}
+          </Link>
+        </div>
+      )}
       {remove.error && <p className="error">{errorMessage(remove.error)}</p>}
 
       {d && (
@@ -200,7 +226,11 @@ export function DeploymentDetail() {
           {testSeen && (
             <div hidden={depTab !== 'test'} className="space-y-5">
               <UseEndpointCard deploymentId={d.id} slug={d.endpoint_slug} urlOnly />
-              <PredictTester endpointSlug={d.endpoint_slug} pipelineId={d.pipeline_id} />
+              <PredictTester
+                endpointSlug={d.endpoint_slug}
+                pipelineId={d.pipeline_id}
+                active={d.status === 'active'}
+              />
               <BatchPredictPanel
                 deploymentId={d.id}
                 active={d.status === 'active'}
@@ -211,9 +241,9 @@ export function DeploymentDetail() {
           )}
           {depTab === 'monitor' && (
             <div className="space-y-5">
-              <DriftAlertsPanel deploymentId={d.id} />
-              <DriftReportsCard deploymentId={d.id} />
-              <RetrainingPanel deploymentId={d.id} />
+              <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} />
+              <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
+              <RetrainingPanel deploymentId={d.id} canWrite={canWrite} />
             </div>
           )}
           {depTab === 'versions' && (
@@ -227,6 +257,11 @@ export function DeploymentDetail() {
       )}
     </div>
   );
+}
+
+function isClientError(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } } | null)?.response?.status;
+  return status != null && status >= 400 && status < 500;
 }
 
 function Stat({

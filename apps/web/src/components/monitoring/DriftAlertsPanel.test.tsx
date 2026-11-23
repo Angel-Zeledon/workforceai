@@ -96,6 +96,32 @@ describe('<DriftAlertsPanel>', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a translated sentence for a check that stored nothing', async () => {
+    checkMock.mockResolvedValue({
+      report: null,
+      alert: null,
+      message: 'Not enough logged predictions since this model went live',
+      message_code: 'drift_not_enough_logs',
+      message_params: { total: 12, needed: 1000, min_samples: 500 },
+    });
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    await user.click(await screen.findByRole('button', { name: /check now/i }));
+    expect(
+      await screen.findByText(/12 of 1000 needed with one-row requests/),
+    ).toBeInTheDocument();
+  });
+
+  it('hides Check now, Save and Acknowledge for read-only roles', async () => {
+    listMock.mockResolvedValue({ items: [ALERT], total: 1 });
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite={false} />));
+    await screen.findByLabelText(/PSI threshold/i);
+    await screen.findByText(/Max PSI/);
+    expect(screen.queryByRole('button', { name: /check now/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save thresholds/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /acknowledge/i })).not.toBeInTheDocument();
+  });
+
   it('saves the threshold, frequency and a per-feature override', async () => {
     saveMock.mockResolvedValue({ ...SETTINGS, schedule_id: 's-1', enabled: true });
     const user = userEvent.setup();

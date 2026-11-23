@@ -36,7 +36,11 @@
     "colErrors": "Errors",
     "colP50": "p50",
     "colP95": "p95",
-    "colLastPrediction": "Last prediction"
+    "colLastPrediction": "Last prediction",
+    "colModel": "Model",
+    "searchPlaceholder": "Search by endpoint or model",
+    "searchAria": "Search deployments",
+    "noMatches": "No deployment matches \"{{query}}\"."
   },
   "detail": {
     "access": "Access: {{mode}}",
@@ -69,7 +73,9 @@
     "details": "Details",
     "deploymentId": "Deployment ID",
     "workspaceId": "Workspace ID",
-    "pipelineId": "Pipeline ID"
+    "pipelineId": "Pipeline ID",
+    "unavailableTitle": "Deployment unavailable",
+    "backToWorkspaces": "Back to workspaces"
   },
   "fromPipeline": {
     "advancedHint": "Access control",
@@ -107,15 +113,18 @@
     "version": "v{{version}}",
     "active": "active",
     "rollbackConfirm": "Rollback to v{{version}}?",
-    "rollback": "Rollback to v{{version}}"
+    "rollback": "Rollback to v{{version}}",
+    "loadError": "Could not load the versions of this deployment.",
+    "rollbackTitle": "Roll back this deployment?",
+    "rollingBack": "Rolling back…"
   },
   "tester": {
     "title": "Test a prediction",
     "rowsLabel": "Rows (JSON array)",
-    "jsonError": "JSON: {{message}}",
+    "jsonError": "This is not valid JSON. Check the commas, quotes and brackets.",
     "notArray": "Input must be a JSON array of row objects.",
     "notArrayShort": "must be a JSON array",
-    "invalidJson": "Invalid JSON.",
+    "invalidJson": "This is not valid JSON. Check the commas, quotes and brackets.",
     "featuresExpected_one": "{{count}} feature expected.",
     "featuresExpected_other": "{{count}} features expected.",
     "featuresExpectedTarget_one": "{{count}} feature expected · target {{target}} excluded.",
@@ -127,7 +136,10 @@
     "responseMeta": "{{latency}}ms · request <id/>",
     "colPrediction": "Prediction",
     "probaTitle": "P(class = {{label}})",
-    "probaHeader": "P({{label}})"
+    "probaHeader": "P({{label}})",
+    "exampleNote": "Example row taken from the training data. Edit the values before sending.",
+    "placeholder": "[{\"column\": \"value\"}]",
+    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to send a request."
   },
   "logs": {
     "title": "Recent predictions",
@@ -145,7 +157,8 @@
     "error": "error",
     "latency": "{{value}}ms",
     "footer": "Showing latest {{n}}. Auto-refreshes every 5 s.",
-    "statusFilterAria": "Filter by status"
+    "statusFilterAria": "Filter by status",
+    "errorSummary": "The request failed (technical details)"
   },
   "batchPredict": {
     "title": "Batch predict",

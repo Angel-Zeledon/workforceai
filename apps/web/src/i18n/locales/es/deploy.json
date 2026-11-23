@@ -36,7 +36,11 @@
     "colErrors": "Errores",
     "colP50": "p50",
     "colP95": "p95",
-    "colLastPrediction": "Última predicción"
+    "colLastPrediction": "Última predicción",
+    "colModel": "Modelo",
+    "searchPlaceholder": "Buscar por endpoint o modelo",
+    "searchAria": "Buscar despliegues",
+    "noMatches": "Ningún despliegue coincide con \"{{query}}\"."
   },
   "detail": {
     "access": "Acceso: {{mode}}",
@@ -69,7 +73,9 @@
     "details": "Detalles",
     "deploymentId": "ID del despliegue",
     "workspaceId": "ID del espacio de trabajo",
-    "pipelineId": "ID del pipeline"
+    "pipelineId": "ID del pipeline",
+    "unavailableTitle": "Despliegue no disponible",
+    "backToWorkspaces": "Volver a los espacios de trabajo"
   },
   "fromPipeline": {
     "advancedHint": "Control de acceso",
@@ -107,15 +113,18 @@
     "version": "v{{version}}",
     "active": "activa",
     "rollbackConfirm": "¿Volver a la v{{version}}?",
-    "rollback": "Volver a la v{{version}}"
+    "rollback": "Volver a la v{{version}}",
+    "loadError": "No se pudieron cargar las versiones de este despliegue.",
+    "rollbackTitle": "¿Volver a una versión anterior?",
+    "rollingBack": "Volviendo a la versión…"
   },
   "tester": {
     "title": "Probar una predicción",
     "rowsLabel": "Filas (arreglo JSON)",
-    "jsonError": "JSON: {{message}}",
+    "jsonError": "El JSON no es válido. Revisa las comas, las comillas y los corchetes.",
     "notArray": "La entrada debe ser un arreglo JSON de objetos de fila.",
     "notArrayShort": "debe ser un arreglo JSON",
-    "invalidJson": "JSON no válido.",
+    "invalidJson": "El JSON no es válido. Revisa las comas, las comillas y los corchetes.",
     "featuresExpected_one": "Se espera {{count}} variable.",
     "featuresExpected_other": "Se esperan {{count}} variables.",
     "featuresExpectedTarget_one": "Se espera {{count}} variable · se excluye la variable objetivo {{target}}.",
@@ -127,7 +136,10 @@
     "responseMeta": "{{latency}} ms · solicitud <id/>",
     "colPrediction": "Predicción",
     "probaTitle": "P(clase = {{label}})",
-    "probaHeader": "P({{label}})"
+    "probaHeader": "P({{label}})",
+    "exampleNote": "Fila de ejemplo tomada de los datos de entrenamiento. Edita los valores antes de enviarla.",
+    "placeholder": "[{\"columna\": \"valor\"}]",
+    "inactive": "Este despliegue no está activo, así que no puede hacer predicciones. Reactívalo para enviar una petición."
   },
   "logs": {
     "title": "Predicciones recientes",
@@ -145,7 +157,8 @@
     "error": "error",
     "latency": "{{value}} ms",
     "footer": "Se muestran las últimas {{n}}. Se actualiza cada 5 s.",
-    "statusFilterAria": "Filtrar por estado"
+    "statusFilterAria": "Filtrar por estado",
+    "errorSummary": "La petición falló (detalles técnicos)"
   },
   "batchPredict": {
     "title": "Predicción por lotes",

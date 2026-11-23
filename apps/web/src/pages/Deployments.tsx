@@ -8,7 +8,7 @@
  * at-a-glance p50 / p95 latency, inference count, and error count.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -16,9 +16,9 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
 import { MonitoringBody } from '@/components/monitoring/MonitoringBody';
-import { deploymentsApi } from '@/api/endpoints';
+import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { ChevronRight, Rocket } from 'lucide-react';
+import { ChevronRight, Rocket, Search } from 'lucide-react';
 import { authLabel, formatLatency, statusLabel, statusTone } from '@/components/deploy/deploymentStatus';
 import { StatusChip } from '@/components/deploy/StatusChip';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -33,6 +33,7 @@ export function Deployments() {
   const { t } = useTranslation('deploy');
   const { wsId = '' } = useParams<{ wsId: string }>();
   const [rawPage, setPage] = useState(0);
+  const [search, setSearch] = useState('');
 
   const tab = useUrlTab({
     tabs: [
@@ -47,9 +48,35 @@ export function Deployments() {
     queryFn: () => deploymentsApi.list(wsId),
     enabled: !!wsId,
     // Latency metrics update on every /predict; a 5 s poll keeps them alive-ish.
-    refetchInterval: 5000,
+    // Only while the list is on screen: TanStack does not poll a hidden tab
+    // (refetchIntervalInBackground is off), and the Health tab does not need it.
+    refetchInterval: tab.value === 'endpoints' ? 5000 : false,
   });
-  const page = clampPage(rawPage, deployments.data?.length ?? 0);
+  // One call names every deployment's model ("iris-rf v3") instead of a
+  // request per row; the list is cached and shared with the Models pages.
+  const pipelines = useQuery({
+    queryKey: ['pipelines', 'by-workspace', wsId],
+    queryFn: () => pipelinesApi.list(wsId),
+    enabled: !!wsId,
+    staleTime: 60_000,
+  });
+  const modelLabel = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of pipelines.data ?? []) m.set(p.id, `${p.name} v${p.version}`);
+    return (pipelineId: string | null) => (pipelineId ? (m.get(pipelineId) ?? null) : null);
+  }, [pipelines.data]);
+  const needle = search.trim().toLowerCase();
+  const rows = useMemo(
+    () =>
+      (deployments.data ?? []).filter(
+        (d) =>
+          !needle ||
+          d.endpoint_slug.toLowerCase().includes(needle) ||
+          (modelLabel(d.pipeline_id) ?? '').toLowerCase().includes(needle),
+      ),
+    [deployments.data, needle, modelLabel],
+  );
+  const page = clampPage(rawPage, rows.length);
 
   return (
     <div className="space-y-5">
@@ -83,10 +110,33 @@ export function Deployments() {
       )}
 
       {deployments.data && deployments.data.length > 0 && (
+        <div className="relative max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+            aria-hidden
+          />
+          <input
+            type="search"
+            className="input pl-8"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
+            placeholder={t('deployments.searchPlaceholder')}
+            aria-label={t('deployments.searchAria')}
+          />
+        </div>
+      )}
+      {deployments.data && deployments.data.length > 0 && rows.length === 0 && (
+        <p className="text-sm text-ink-500">{t('deployments.noMatches', { query: search.trim() })}</p>
+      )}
+
+      {rows.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-[#ececef] bg-white dark:border-ink-800 dark:bg-ink-900">
           {/* Phones: one compact row per deployment. */}
           <ul className="divide-y divide-[#f1f1f3] sm:hidden dark:divide-ink-800" aria-label={t('deployments.listAria')}>
-            {paginate(deployments.data, page).map((d) => (
+            {paginate(rows, page).map((d) => (
               <li key={d.id}>
                 <Link
                   to={`/deployments/${d.id}`}
@@ -99,6 +149,11 @@ export function Deployments() {
                       </span>
                       <StatusChip tone={statusTone(d.status)} className="shrink-0">{statusLabel(t, d.status)}</StatusChip>
                     </div>
+                    {modelLabel(d.pipeline_id) && (
+                      <p className="mt-0.5 truncate text-[12px] text-ink-600 dark:text-ink-300">
+                        {modelLabel(d.pipeline_id)}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[12px] text-ink-500">
                       {t('deployments.rowPredictions', {
                         count: d.inference_count,
@@ -129,6 +184,7 @@ export function Deployments() {
               <thead className="border-b border-[#ececef] text-ink-500 dark:border-ink-800">
                 <tr>
                   <th className={TH}>{t('deployments.colEndpoint')}</th>
+                  <th className={TH}>{t('deployments.colModel')}</th>
                   <th className={TH}>{t('fields.status', { ns: 'common' })}</th>
                   <th className={TH}>{t('deployments.colAccess')}</th>
                   <th className={`${TH} text-right`}>{t('deployments.colPredictions')}</th>
@@ -139,7 +195,7 @@ export function Deployments() {
                 </tr>
               </thead>
               <tbody className="text-ink-800 dark:text-ink-100">
-                {paginate(deployments.data, page).map((d) => (
+                {paginate(rows, page).map((d) => (
                   <tr
                     key={d.id}
                     className="border-t border-[#f1f1f3] transition-colors first:border-t-0 hover:bg-ink-50 dark:border-ink-800 dark:hover:bg-ink-800/40"
@@ -151,6 +207,9 @@ export function Deployments() {
                       >
                         {d.endpoint_slug}
                       </Link>
+                    </td>
+                    <td className="max-w-[14rem] truncate px-3.5 py-2 text-[12.5px] text-ink-700 dark:text-ink-200">
+                      {modelLabel(d.pipeline_id) ?? '-'}
                     </td>
                     <td className="px-3.5 py-2">
                       <StatusChip tone={statusTone(d.status)}>{statusLabel(t, d.status)}</StatusChip>
@@ -184,7 +243,7 @@ export function Deployments() {
           </div>
           <Pagination
             page={page}
-            total={deployments.data.length}
+            total={rows.length}
             onPage={setPage}
             className="border-t border-[#f1f1f3] px-3.5 py-2 dark:border-ink-800"
           />

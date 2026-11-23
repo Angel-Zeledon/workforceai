@@ -285,7 +285,7 @@ PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
         title={t('monitorTab.driftAlertsTitle', { name: driftFor?.name ?? '' })}
         size="lg"
       >
-        {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} />}
+        {driftFor && <DriftAlertsPanel deploymentId={driftFor.deployment_id} canWrite={canWrite} />}
       </Dialog>
 
       <Dialog

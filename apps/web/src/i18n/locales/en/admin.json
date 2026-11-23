@@ -197,7 +197,8 @@
       "failed": "failed",
       "cancelled": "cancelled",
       "succeeded": "succeeded"
-    }
+    },
+    "errorDetails": "Technical details"
   },
   "hub": {
     "title": "Platform admin",
