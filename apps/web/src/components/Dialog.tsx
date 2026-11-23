@@ -71,7 +71,7 @@ const INITIAL = [
   'input:not([disabled]):not([type="hidden"])',
   'textarea:not([disabled])',
   'select:not([disabled])',
-  'button:not([disabled]):not([data-dialog-close])',
+  'button:not([disabled]):not([data-dialog-close]):not([data-tooltip-trigger])',
 ].join(',');
 
 function isVisible(el: HTMLElement): boolean {

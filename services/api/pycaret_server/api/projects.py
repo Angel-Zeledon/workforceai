@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.api.project_access import (
     READ_ONLY_WORKSPACE_ROLES,
     effective_role,
@@ -21,7 +22,6 @@ from pycaret_server.api.project_access import (
 )
 from pycaret_server.api.schemas import ProjectCreate, ProjectResponse, ProjectUpdate
 from pycaret_server.api.workspaces import _require_access
-from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Project, ProjectMember, Workspace, get_db
 from pycaret_server.errors import ApiError
