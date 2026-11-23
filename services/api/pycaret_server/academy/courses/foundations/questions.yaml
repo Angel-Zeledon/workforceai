@@ -1,5 +1,5 @@
 # Server-side only. Never shipped to the browser.
-# Exam bank of the "foundations" course: 40 questions (24 app, 16 concept).
+# Exam bank of the "foundations" course: 64 questions (40 app, 24 concept).
 
 # ---------------------------------------------------------------- navigation
 
@@ -857,3 +857,521 @@
   review:
     steps: ["monitoring/close-the-loop"]
     lessons: ["mlops/retraining"]
+
+# ------------------------------------------------ certification additions
+# Added for the 63+ question bank. Every app answer carries a "verified:" comment
+# naming the file that proves it (checked against feat/studio-v2).
+
+- id: "nav-07"
+  # verified: apps/web/src/components/CommandPalette.tsx:66 (metaKey||ctrlKey + 'k' opens the palette)
+  module: "navigation"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You are on any screen of the app and want to jump to another page by typing part of its name. What do you press?"
+    es: "Estás en cualquier pantalla de la app y quieres saltar a otra página escribiendo parte de su nombre. ¿Qué pulsas?"
+  options:
+    - correct: true
+      en: "Ctrl + K (Cmd + K on a Mac) to open the command palette"
+      es: "Ctrl + K (Cmd + K en Mac) para abrir la paleta de comandos"
+    - en: "Ctrl + P to open the page finder"
+      es: "Ctrl + P para abrir el buscador de páginas"
+    - en: "F1 to open the list of screens"
+      es: "F1 para abrir la lista de pantallas"
+    - en: "Ctrl + Shift + P to open the project switcher"
+      es: "Ctrl + Shift + P para abrir el selector de proyectos"
+  review:
+    steps: ["navigation/tour-the-app"]
+
+- id: "nav-08"
+  # verified: services/api/pycaret_server/demo.py:213-218,246-252 (demo_restricted 403 'Demo uploads are limited to 5 MB'); config.py:447 demo_max_upload_bytes=5 MB; data_sources.py:90 full-account cap is 64 MB
+  module: "navigation"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "In the free demo you try to upload a 20 MB CSV file. What happens?"
+    es: "En la demo gratuita intentas subir un archivo CSV de 20 MB. ¿Qué ocurre?"
+  options:
+    - en: "It is uploaded, but only the first 5 MB of rows are kept"
+      es: "Se sube, pero solo se conservan las primeras filas hasta 5 MB"
+    - correct: true
+      en: "mlflow refuses it, because uploads in the demo are limited to 5 MB"
+      es: "mlflow lo rechaza, porque las cargas en la demo están limitadas a 5 MB"
+    - en: "It is uploaded normally, because the 64 MB limit applies to every account"
+      es: "Se sube con normalidad, porque el límite de 64 MB se aplica a todas las cuentas"
+    - en: "It waits in a queue until the demo account is upgraded"
+      es: "Queda en una cola hasta que la cuenta de demo se actualice"
+  review:
+    steps: ["navigation/open-the-demo", "data/add-a-dataset"]
+
+- id: "nav-09"
+  # verified: concept question (no app behaviour)
+  module: "navigation"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Which of these is the best-framed starting point for a machine learning project?"
+    es: "¿Cuál de estos es el mejor punto de partida, bien planteado, para un proyecto de aprendizaje automático?"
+  options:
+    - en: "Use artificial intelligence to improve customer retention"
+      es: "Usar inteligencia artificial para mejorar la retención de clientes"
+    - en: "Train the most accurate model possible on every column in the company database"
+      es: "Entrenar el modelo más preciso posible con todas las columnas de la base de datos de la empresa"
+    - en: "Predict the cancellation date using a column that the support team fills in after the customer cancels"
+      es: "Predecir la fecha de baja con una columna que el equipo de soporte rellena después de que el cliente se da de baja"
+    - correct: true
+      en: "Classify each customer as will cancel or will stay, learning from past customers whose outcome is known, and judge success by how many real cancellations we catch"
+      es: "Clasificar a cada cliente como se dará de baja o se quedará, aprendiendo de clientes pasados con resultado conocido, y medir el éxito por cuántas bajas reales detectamos"
+  review:
+    steps: ["navigation/frame-the-problem"]
+    lessons: ["craft/problem-framing"]
+
+- id: "data-08"
+  # verified: services/api/pycaret_server/api/recommendations.py:55-81 (_resolve_target_column: target comes only from Experiment.target of pipelines on the data source; never inferred); apps/web i18n en/data.json:206 profile.noTarget; es/data.json noTarget
+  module: "data"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You open Explore on a data source that no pipeline uses yet, and the target-dependent cards of the data profile are empty. Why?"
+    es: "Abres Explorar en una fuente de datos que ningún pipeline usa todavía y las tarjetas del perfil que dependen del objetivo están vacías. ¿Por qué?"
+  options:
+    - correct: true
+      en: "mlflow never guesses the target; it takes it from a pipeline that uses the data source, and there is none yet"
+      es: "mlflow nunca adivina el objetivo; lo toma de un pipeline que use la fuente de datos y todavía no hay ninguno"
+    - en: "Those cards are only calculated in a full account, not in the demo"
+      es: "Esas tarjetas solo se calculan en una cuenta completa, no en la demo"
+    - en: "mlflow assumes the last column is the target and it holds a single value"
+      es: "mlflow supone que la última columna es el objetivo y contiene un solo valor"
+    - en: "The profile always needs a second data source to compare against"
+      es: "El perfil siempre necesita una segunda fuente de datos con la que comparar"
+  review:
+    steps: ["data/profile-a-dataset"]
+
+- id: "data-09"
+  # verified: services/api/pycaret_server/api/data_sources.py:958 (is_id_like = unique == n_rows) and :1060-1068 warning 'Every row has a unique value'; apps/web DataProfile.tsx:568 pill. NOTE: applies to any dtype, so a continuous float measurement can be tagged too.
+  module: "data"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "In the Columns tab of the data profile, a column is tagged ID-like. What does that tag mean?"
+    es: "En la pestaña Columnas del perfil de datos, una columna aparece con la etiqueta de tipo ID. ¿Qué significa?"
+  options:
+    - en: "The column name ends in _id or contains the word key"
+      es: "El nombre de la columna termina en _id o contiene la palabra key"
+    - correct: true
+      en: "Every row has a different value in that column"
+      es: "Cada fila tiene un valor distinto en esa columna"
+    - en: "The column has more than 50 different categories"
+      es: "La columna tiene más de 50 categorías distintas"
+    - en: "More than half of the values in the column are missing"
+      es: "Más de la mitad de los valores de la columna faltan"
+  review:
+    steps: ["data/profile-a-dataset", "data/spot-data-issues"]
+
+- id: "data-10"
+  # verified: concept question (no app behaviour)
+  module: "data"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Why does a column with a different value in every row, such as an order number, tend to hurt a model?"
+    es: "¿Por qué una columna con un valor distinto en cada fila, como un número de pedido, suele perjudicar a un modelo?"
+  options:
+    - correct: true
+      en: "It lets the model memorise individual rows instead of learning a pattern that carries over to new cases"
+      es: "Permite que el modelo memorice filas individuales en lugar de aprender un patrón que sirva para casos nuevos"
+    - en: "It makes the missing values of the other columns impossible to fill in"
+      es: "Hace imposible rellenar los valores faltantes de las otras columnas"
+    - en: "It changes the share of each class in the target column"
+      es: "Cambia la proporción de cada clase en la columna objetivo"
+    - en: "It forces the model to train on more rows than the dataset holds"
+      es: "Obliga al modelo a entrenar con más filas de las que tiene el conjunto de datos"
+  review:
+    steps: ["data/spot-data-issues"]
+    lessons: ["data/data-leakage"]
+
+- id: "data-11"
+  # verified: concept question (no app behaviour); group strategies exist: services/api/pycaret_server/api/cv_settings.py:23 GROUP_FOLD_STRATEGIES
+  module: "data"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "A dataset holds several visits for each patient, and you want to know how the model will behave on patients it has never seen. How should the rows be divided into folds?"
+    es: "Un conjunto de datos tiene varias visitas por paciente y quieres saber cómo se comportará el modelo con pacientes que nunca ha visto. ¿Cómo deben dividirse las filas en folds?"
+  options:
+    - en: "Shuffle all the visits at random so each fold looks like the whole dataset"
+      es: "Mezclar todas las visitas al azar para que cada fold se parezca al conjunto completo"
+    - en: "Use one fold per visit, so no visit is ever left out of training"
+      es: "Usar un fold por visita, para que ninguna visita quede fuera del entrenamiento"
+    - en: "Sort the rows by patient name and cut them into equal blocks"
+      es: "Ordenar las filas por nombre de paciente y cortarlas en bloques iguales"
+    - correct: true
+      en: "Keep all the visits of one patient in the same fold"
+      es: "Mantener todas las visitas de un mismo paciente en el mismo fold"
+  review:
+    steps: ["data/split-and-validate"]
+    lessons: ["data/train-test-split"]
+
+- id: "pipe-08"
+  # verified: services/api/pycaret_server/api/pipeline_specs.py:589,620-632 ('Editing never mutates — it inserts the next version in the family': version = latest + 1)
+  module: "pipelines"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You open version 2 of a pipeline, change a step and select Save. What happens to version 2?"
+    es: "Abres la versión 2 de un pipeline, cambias un paso y seleccionas Guardar. ¿Qué pasa con la versión 2?"
+  options:
+    - en: "It is overwritten with the new step and keeps its number"
+      es: "Se sobrescribe con el nuevo paso y conserva su número"
+    - correct: true
+      en: "It stays as it was; Save creates version 3 with your change"
+      es: "Queda como estaba; Guardar crea la versión 3 con tu cambio"
+    - en: "It is deleted together with the runs that used it"
+      es: "Se elimina junto con las ejecuciones que la usaron"
+    - en: "It stays, but it can no longer be opened or trained"
+      es: "Se conserva, pero ya no se puede abrir ni entrenar"
+  review:
+    steps: ["pipelines/create-a-pipeline"]
+
+- id: "pipe-09"
+  # verified: services/api/pycaret_server/api/cv_settings.py:28-31 (_STRATEGIES regression = kfold, groupkfold); apps/web/src/components/ValidationSettings.helpers.ts:10-11
+  module: "pipelines"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You build a regression pipeline and open the Cross-validation card. Which fold strategies does it offer?"
+    es: "Construyes un pipeline de regresión y abres la tarjeta Validación cruzada. ¿Qué estrategias de folds ofrece?"
+  options:
+    - correct: true
+      en: "K-fold and K-fold by groups"
+      es: "K-fold y K-fold por grupos"
+    - en: "Stratified K-fold and Stratified K-fold by groups"
+      es: "K-fold estratificada y K-fold estratificada por grupos"
+    - en: "All four strategies, the same as for classification"
+      es: "Las cuatro estrategias, igual que en clasificación"
+    - en: "None: regression pipelines always use a single split"
+      es: "Ninguna: los pipelines de regresión siempre usan una única partición"
+  review:
+    steps: ["pipelines/choose-algorithms"]
+
+- id: "pipe-10"
+  # verified: services/api/pycaret_server/api/recommendations.py (module docstring: reads the existing dataset profile and feeds the pure rule-based pycaret.steps.recommender.recommend_steps)
+  module: "pipelines"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "Pipeline Studio shows Recommendations above the canvas. How are they produced?"
+    es: "Pipeline Studio muestra Recomendaciones sobre el lienzo. ¿Cómo se generan?"
+  options:
+    - en: "A language model reads your column names and writes suggestions"
+      es: "Un modelo de lenguaje lee los nombres de tus columnas y escribe sugerencias"
+    - en: "A model trained on the pipelines of other workspaces proposes them"
+      es: "Un modelo entrenado con los pipelines de otros espacios de trabajo las propone"
+    - correct: true
+      en: "By fixed rules applied to the data profile, each showing the figures that triggered it"
+      es: "Mediante reglas fijas aplicadas al perfil de datos, y cada una muestra las cifras que la activaron"
+    - en: "mlflow trains a small model on your dataset each time you open the page"
+      es: "mlflow entrena un modelo pequeño con tu conjunto de datos cada vez que abres la página"
+  review:
+    steps: ["pipelines/preprocessing-steps"]
+
+- id: "pipe-11"
+  # verified: concept question (no app behaviour)
+  module: "pipelines"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Which family of models is normally not affected by whether the numeric columns are standardized?"
+    es: "¿Qué familia de modelos normalmente no se ve afectada por si las columnas numéricas están estandarizadas?"
+  options:
+    - en: "Nearest-neighbour models"
+      es: "Los modelos de vecinos más cercanos"
+    - correct: true
+      en: "Tree-based models such as random forests and gradient boosting"
+      es: "Los modelos basados en árboles, como los bosques aleatorios y el gradient boosting"
+    - en: "Neural networks"
+      es: "Las redes neuronales"
+    - en: "Support vector machines with an RBF kernel"
+      es: "Las máquinas de vectores de soporte con núcleo RBF"
+  review:
+    steps: ["pipelines/why-preprocessing"]
+    lessons: ["features/scaling"]
+
+- id: "train-08"
+  # verified: packages/engine/pycaret/core/supervised.py:268-269 (sort None -> Accuracy for classification, R2 otherwise); apps/web/src/pages/runResults.helpers.ts:150-157 (default Accuracy/R2/MASE). Note the UI prefers a server-stamped rank before this default (see report)
+  module: "training"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You start a regression run without choosing a primary metric. By which metric does mlflow rank the candidates by default?"
+    es: "Inicias una ejecución de regresión sin elegir una métrica principal. ¿Con qué métrica clasifica mlflow a los candidatos por defecto?"
+  options:
+    - en: "Accuracy"
+      es: "Accuracy (exactitud)"
+    - en: "RMSE"
+      es: "RMSE"
+    - en: "Training time"
+      es: "El tiempo de entrenamiento"
+    - correct: true
+      en: "R2"
+      es: "R2"
+  review:
+    steps: ["training/read-the-leaderboard", "training/metrics-that-matter"]
+
+- id: "train-09"
+  # verified: services/api/pycaret_server/api/trials.py:69,90 (Trial kind 'tuned' with parent_trial_ids: a tune adds a new trial); apps/web en/runs.json 'from.tuned'; TrialActionDialog.tsx:58 default 10 iterations
+  module: "training"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You run Tune on a candidate of a finished run. When tuning ends, what happens to the original candidate?"
+    es: "Ejecutas Ajustar sobre un candidato de una ejecución terminada. Cuando el ajuste termina, ¿qué pasa con el candidato original?"
+  options:
+    - correct: true
+      en: "It stays in the run, and the tuned model is added as a new candidate you can compare with it"
+      es: "Permanece en la ejecución y el modelo ajustado se agrega como un candidato nuevo que puedes comparar con él"
+    - en: "It is replaced by the tuned model, which takes its place in the table"
+      es: "Se sustituye por el modelo ajustado, que ocupa su lugar en la tabla"
+    - en: "It is hidden from the leaderboard and kept only in the archive"
+      es: "Se oculta de la tabla de clasificación y solo queda en el archivo"
+    - en: "It is deleted if the tuned model scores higher"
+      es: "Se elimina si el modelo ajustado obtiene una puntuación más alta"
+  review:
+    steps: ["training/improve-a-model"]
+
+- id: "train-10"
+  # verified: apps/web/src/i18n/locales/en/runs.json:711-713 (blendContribution; beatBest 'Beat best base by {{delta}}'; trailsBest 'Trails best base by {{delta}}'); es: 'Queda detrás del mejor modelo base por'
+  module: "training"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "A blended candidate shows the Blend contribution \"Trails best base by 0.012\". How should you read it?"
+    es: "Un candidato combinado muestra la Contribución de la combinación \"Queda detrás del mejor modelo base por 0.012\". ¿Cómo debes leerlo?"
+  options:
+    - en: "The blend beats its best member by 0.012, so it should replace it"
+      es: "La combinación supera a su mejor miembro por 0.012, así que debe reemplazarlo"
+    - correct: true
+      en: "The blend scores 0.012 worse than the best model it combines, so the single best model is the better choice"
+      es: "La combinación puntúa 0.012 menos que el mejor modelo que combina, así que el mejor modelo individual es la mejor opción"
+    - en: "The blend is still training and 0.012 is its progress so far"
+      es: "La combinación sigue entrenando y 0.012 es su avance hasta ahora"
+    - en: "The blend takes 0.012 seconds longer to predict than the best model"
+      es: "La combinación tarda 0.012 segundos más en predecir que el mejor modelo"
+  review:
+    steps: ["training/improve-a-model"]
+
+- id: "train-11"
+  # verified: concept question (no app behaviour)
+  module: "training"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Two candidates score an AUC of 0.842 and 0.840 in cross-validation, and the score varies by about 0.02 between folds. What is the sound conclusion?"
+    es: "Dos candidatos obtienen un AUC de 0.842 y 0.840 en validación cruzada, y la puntuación varía unos 0.02 entre folds. ¿Cuál es la conclusión sensata?"
+  options:
+    - correct: true
+      en: "Treat them as a tie and choose by simplicity, speed and size"
+      es: "Tratarlos como un empate y elegir por simplicidad, velocidad y tamaño"
+    - en: "The first is better, because any gap in the third decimal is real"
+      es: "El primero es mejor, porque cualquier diferencia en el tercer decimal es real"
+    - en: "Retrain both until one of them wins by a clear margin"
+      es: "Reentrenar ambos hasta que uno gane por un margen claro"
+    - en: "The second is better, because a lower score means less overfitting"
+      es: "El segundo es mejor, porque una puntuación más baja significa menos sobreajuste"
+  review:
+    steps: ["training/read-the-leaderboard"]
+    lessons: ["evaluation/cross-validation"]
+
+- id: "deploy-07"
+  # verified: services/api/pycaret_server/api/deployments.py:119 _SLUG_RE ^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$ (3-64 chars, lowercase, digits, dashes, not starting or ending with a dash), enforced at :480
+  module: "deploying"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "Which Endpoint slug will mlflow accept for a new deployment, assuming nobody has used it?"
+    es: "¿Qué Endpoint slug aceptará mlflow para un nuevo despliegue, suponiendo que nadie lo ha usado?"
+  options:
+    - en: "Churn_v2"
+      es: "Churn_v2"
+    - en: "-churn"
+      es: "-churn"
+    - en: "ab"
+      es: "ab"
+    - correct: true
+      en: "churn-v2"
+      es: "churn-v2"
+  review:
+    steps: ["deploying/deploy-a-model"]
+
+- id: "deploy-08"
+  # verified: services/api/pycaret_server/auth/scopes.py:42-61 (predict scope allows only predict/batch routes; write includes read+write+predict); api/deployments.py:732-733 (auth_header X-API-Key, required_scope predict)
+  module: "deploying"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "An external application must call the predict endpoint of a deployed model and do nothing else. Which API key should you create for it?"
+    es: "Una aplicación externa debe llamar al endpoint de predicción de un modelo desplegado y nada más. ¿Qué clave de API debes crear para ella?"
+  options:
+    - en: "A key with the write scope"
+      es: "Una clave con el alcance write"
+    - en: "A key with the admin scope"
+      es: "Una clave con el alcance admin"
+    - correct: true
+      en: "A key with the predict scope, sent in the X-API-Key header"
+      es: "Una clave con el alcance predict, enviada en la cabecera X-API-Key"
+    - en: "A key with the read scope"
+      es: "Una clave con el alcance read"
+  review:
+    steps: ["deploying/test-predictions"]
+
+- id: "deploy-09"
+  # verified: services/api/pycaret_server/batch_predictions.py:168-195 (validate_columns raises 'unexpected columns ... remove them or pass ignore_extra_columns=true'); apps/web en/deploy.json:173-191 ('Ignore extra columns'; 'Run again ignoring extra columns')
+  module: "deploying"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "You upload a file for Batch predict that has a column, customer_name, which the model does not use. With the default settings, what happens?"
+    es: "Subes un archivo a Predicción por lotes que tiene una columna, customer_name, que el modelo no usa. Con la configuración por defecto, ¿qué ocurre?"
+  options:
+    - en: "The column is dropped silently and the job succeeds"
+      es: "La columna se descarta sin avisar y el trabajo termina bien"
+    - correct: true
+      en: "The job fails and lists the extra column; remove it or run again with Ignore extra columns turned on"
+      es: "El trabajo falla y muestra la columna adicional; quítala o vuelve a ejecutar con Ignorar columnas adicionales activado"
+    - en: "The model uses the column as one more feature"
+      es: "El modelo usa la columna como una característica más"
+    - en: "Only the rows where customer_name is empty are scored"
+      es: "Solo se puntúan las filas donde customer_name está vacío"
+  review:
+    steps: ["deploying/test-predictions"]
+
+- id: "deploy-10"
+  # verified: services/api/pycaret_server/api/deployments.py:758-818 (rollback repoints pipeline_id within the same family, keeps slug and auth_mode, sets live_since so 'drift references restart from here'); drift_monitor.py:3-9 reference = first predictions after live_since
+  module: "deploying"
+  kind: "app"
+  type: "multiple"
+  prompt:
+    en: "Which statements about rolling back a deployment to an earlier model version are true? Select all that apply."
+    es: "¿Cuáles de estas afirmaciones sobre volver un despliegue a una versión anterior del modelo son ciertas? Selecciona todas las correctas."
+  options:
+    - correct: true
+      en: "The endpoint keeps its slug and its access mode"
+      es: "El endpoint conserva su slug y su modo de acceso"
+    - en: "The earlier version has to be retrained first"
+      es: "Primero hay que reentrenar la versión anterior"
+    - en: "Any model of the workspace can be chosen as the target"
+      es: "Se puede elegir como destino cualquier modelo del espacio de trabajo"
+    - correct: true
+      en: "The drift reference restarts, because a different model is now serving"
+      es: "La referencia de drift se reinicia, porque ahora sirve un modelo distinto"
+    - en: "The change waits for the next scheduled retraining"
+      es: "El cambio espera al siguiente reentrenamiento programado"
+  review:
+    steps: ["deploying/deployment-concepts"]
+
+- id: "mon-08"
+  # verified: services/api/pycaret_server/drift_monitor.py:107-108,456-520 (DEFAULT_RESOLVE_RATIO 0.8, DEFAULT_RESOLVE_AFTER 2; a check is clean only when every PSI < ratio x threshold, otherwise the streak resets); apps/web en/monitoring.json:187 ('well below its threshold')
+  module: "monitoring"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "A drift alert is open with the default settings (PSI threshold 0.2, resolve after 2 clean checks). The next two checks show a highest PSI of 0.18. What happens to the alert?"
+    es: "Una alerta de drift está abierta con la configuración por defecto (umbral PSI 0.2, resolver tras 2 revisiones limpias). Las dos revisiones siguientes muestran un PSI máximo de 0.18. ¿Qué pasa con la alerta?"
+  options:
+    - correct: true
+      en: "It stays open, because a check is only clean when every PSI is below 80% of the threshold (0.16)"
+      es: "Sigue abierta, porque una revisión solo es limpia cuando todos los PSI están por debajo del 80 % del umbral (0.16)"
+    - en: "It resolves after the second check, because 0.18 is below 0.2"
+      es: "Se resuelve tras la segunda revisión, porque 0.18 está por debajo de 0.2"
+    - en: "It resolves right after the first check, because no feature breaches the threshold"
+      es: "Se resuelve justo tras la primera revisión, porque ninguna característica supera el umbral"
+    - en: "It is deleted, and a new alert opens when drift returns"
+      es: "Se elimina, y se abre una alerta nueva cuando el drift vuelva"
+  review:
+    steps: ["monitoring/alerts-and-retraining"]
+
+- id: "mon-09"
+  # verified: services/api/pycaret_server/drift_monitor.py:3-12 (reference pinned: first reference_rows predictions after live_since; never slides); apps/web en/monitoring.json:187
+  module: "monitoring"
+  kind: "app"
+  type: "single"
+  prompt:
+    en: "On the Monitor tab of a deployment, which data does mlflow use as the reference for its drift checks?"
+    es: "En la pestaña Monitorizar de un despliegue, ¿qué datos usa mlflow como referencia para sus revisiones de drift?"
+  options:
+    - en: "The most recent predictions, so the reference slides forward with the traffic"
+      es: "Las predicciones más recientes, de modo que la referencia avanza con el tráfico"
+    - en: "The whole training dataset, in every case"
+      es: "El conjunto de datos de entrenamiento completo, en todos los casos"
+    - en: "The predictions of the previous day, recalculated every night"
+      es: "Las predicciones del día anterior, recalculadas cada noche"
+    - correct: true
+      en: "The first predictions logged after the current model went live, which stay fixed once the reference is full"
+      es: "Las primeras predicciones registradas después de que el modelo actual entró en servicio, que quedan fijas cuando la referencia se llena"
+  review:
+    steps: ["monitoring/understand-drift"]
+
+- id: "mon-10"
+  # verified: concept question; matches drift_monitor.py:33-38 (small samples push PSI over the threshold) and DEFAULT_MIN_SAMPLES=500
+  module: "monitoring"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Why does mlflow refuse to score a feature's PSI until each window holds several hundred values?"
+    es: "¿Por qué mlflow se niega a calcular el PSI de una característica hasta que cada ventana tiene varios cientos de valores?"
+  options:
+    - en: "PSI cannot be calculated mathematically with fewer than 500 numbers"
+      es: "El PSI no se puede calcular matemáticamente con menos de 500 números"
+    - correct: true
+      en: "With few values, random variation alone can push PSI over the threshold and raise false alerts"
+      es: "Con pocos valores, la variación aleatoria por sí sola puede hacer que el PSI supere el umbral y genere falsas alertas"
+    - en: "With few values, PSI always comes out too low and hides real drift"
+      es: "Con pocos valores, el PSI siempre sale demasiado bajo y oculta el drift real"
+    - en: "The database only stores predictions in blocks of 500 rows"
+      es: "La base de datos solo guarda las predicciones en bloques de 500 filas"
+  review:
+    steps: ["monitoring/understand-drift"]
+    lessons: ["mlops/drift"]
+
+- id: "mon-11"
+  # verified: concept question; matches the Warning in monitoring/alerts-and-retraining and services/api/pycaret_server/retraining.py margin logic
+  module: "monitoring"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "Why does guarded retraining promote a new model only when it beats the deployed one by a margin?"
+    es: "¿Por qué el reentrenamiento con salvaguardas promueve un modelo nuevo solo cuando supera al desplegado por un margen?"
+  options:
+    - correct: true
+      en: "Retraining on unchanged data can give slightly different scores by random noise, and a small win may not be real"
+      es: "Reentrenar con datos sin cambios puede dar puntuaciones algo distintas por ruido aleatorio, y una pequeña ventaja puede no ser real"
+    - en: "The margin pays for the compute time that the retraining used"
+      es: "El margen compensa el tiempo de cómputo que usó el reentrenamiento"
+    - en: "A deployed model can only be replaced when an admin is online"
+      es: "Un modelo desplegado solo se puede reemplazar cuando un administrador está conectado"
+    - en: "A larger margin makes the new model train faster"
+      es: "Un margen mayor hace que el modelo nuevo entrene más rápido"
+  review:
+    steps: ["monitoring/alerts-and-retraining"]
+    lessons: ["mlops/retraining"]
+
+- id: "mon-12"
+  # verified: concept question grounded in the monitoring-dashboard step (Errors counter vs drift)
+  module: "monitoring"
+  kind: "concept"
+  type: "single"
+  prompt:
+    en: "On a live deployment the Errors counter jumps, while latency and drift look normal. Which cause fits best?"
+    es: "En un despliegue en vivo el contador de Errores se dispara, mientras la latencia y el drift se ven normales. ¿Qué causa encaja mejor?"
+  options:
+    - en: "The input distribution changed, so PSI crossed its threshold"
+      es: "La distribución de entrada cambió, así que el PSI superó su umbral"
+    - en: "The relationship between inputs and outcome changed (concept drift)"
+      es: "La relación entre las entradas y el resultado cambió (concept drift)"
+    - en: "The drift reference window is full and has stopped growing"
+      es: "La ventana de referencia del drift está llena y dejó de crecer"
+    - correct: true
+      en: "Callers are sending requests with missing or wrongly typed columns"
+      es: "Quienes llaman están enviando solicitudes con columnas faltantes o de un tipo equivocado"
+  review:
+    steps: ["monitoring/monitoring-dashboard"]

@@ -79,7 +79,7 @@ def _start(client, session, **body) -> TestClient:
 def test_public_course_list(client) -> None:
     body = client.get(f"{BASE}/courses").json()
     (c,) = [c for c in body["courses"] if c["id"] == COURSE]
-    assert c["exam"]["questions"] == 20 and c["exam"]["pass_score"] == 0.8
+    assert c["exam"]["questions"] == 30 and c["exam"]["pass_score"] == 0.8
     assert len(c["modules"]) == 6
     assert "questions" not in json.dumps(c["modules"])
 
@@ -125,8 +125,8 @@ def test_exam_payload_never_contains_answers(client, session) -> None:
 
     for q in get_course(COURSE).questions:
         assert f'"{q.id}"' not in blob
-    assert len(attempt["questions"]) == 20
-    assert attempt["time_limit_minutes"] == 40
+    assert len(attempt["questions"]) == 30
+    assert attempt["time_limit_minutes"] == 60
     # Reading it back (resume) is just as clean.
     again = client.get(f"{BASE}/me/exams/attempts/{attempt['id']}", headers=auth(session)).json()
     assert again["status"] == "open" and '"correct"' not in json.dumps(again)
@@ -159,7 +159,7 @@ def test_failed_attempt_reports_areas_without_answers(client, session) -> None:
     )
     assert r.status_code == 200, r.text
     res = r.json()
-    assert res["correct"] == 15 and res["total"] == 20 and res["passed"] is False
+    assert res["correct"] == 15 and res["total"] == 30 and res["passed"] is False
     assert res["certificate"] is None
     assert res["review"]["steps"]
     blob = json.dumps(res)
@@ -176,7 +176,7 @@ def test_pass_issues_one_certificate_and_blocks_more_attempts(client, session) -
     attempt = _start(client, session).json()
     res = client.post(
         f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
-        json={"answers": _answers(attempt["id"], 16)},  # exactly 80 %
+        json={"answers": _answers(attempt["id"], 24)},  # exactly 80 %
         headers=auth(session),
     ).json()
     assert res["passed"] is True and res["score"] == 0.8
@@ -309,7 +309,7 @@ def test_late_submit_is_410_and_grades_only_what_was_saved(client, session) -> N
     _expire(attempt["id"])
     r = client.post(
         f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
-        json={"answers": _answers(attempt["id"], 20)},  # too late: not taken
+        json={"answers": _answers(attempt["id"], 30)},  # too late: not taken
         headers=auth(session),
     )
     assert r.status_code == 410 and r.json()["detail"]["code"] == "attempt_expired"
@@ -325,7 +325,7 @@ def test_expired_exam_is_graded_with_the_saved_answers(client, session, outbox) 
     attempt = _start(client, session).json()
     client.put(
         f"{BASE}/me/exams/attempts/{attempt['id']}/answers",
-        json={"answers": _answers(attempt["id"], 20)},
+        json={"answers": _answers(attempt["id"], 30)},
         headers=auth(session),
     )
     _expire(attempt["id"], 3600)
@@ -373,7 +373,7 @@ def _pass(client, session) -> dict:
     attempt = _start(client, session).json()
     return client.post(
         f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
-        json={"answers": _answers(attempt["id"], 20)},
+        json={"answers": _answers(attempt["id"], 30)},
         headers=auth(session),
     ).json()["certificate"]
 
@@ -461,7 +461,7 @@ def test_passing_emails_the_pdf_with_the_verification_link(client, session, outb
     attempt = _start(client, session, locale="es").json()
     res = client.post(
         f"{BASE}/me/exams/attempts/{attempt['id']}/submit",
-        json={"answers": _answers(attempt["id"], 20)},
+        json={"answers": _answers(attempt["id"], 30)},
         headers=auth(session),
     ).json()
     code = res["certificate"]["code"]
