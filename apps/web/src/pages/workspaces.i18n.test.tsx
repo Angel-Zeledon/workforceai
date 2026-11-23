@@ -298,7 +298,7 @@ describe('no raw literals', () => {
       },
     ]);
     renderPseudo(...at('/workspaces/w1/use-cases', '/workspaces/:wsId/use-cases', <UseCaseTemplates />));
-    await screen.findByText('Churn prediction');
+    await screen.findByText(pseudo('Churn prediction'));
     expectNoRawLiterals(document.body, { allow: ['Acme ML', 'Churn prediction', 'Predict who leaves.', 'employee', 'left', 'lr, rf'] });
   });
 
