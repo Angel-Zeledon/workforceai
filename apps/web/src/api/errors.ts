@@ -108,9 +108,22 @@ function statusMessage(status: number | undefined): string {
   return i18n.t(`errors:status.${key}` as 'errors:status.default');
 }
 
+/** Catch-all server codes whose sentence says nothing about the cause. */
+const GENERIC_CODES = new Set(['bad_request', 'invalid_request', 'internal_error']);
+
 /** Resolve a failure to a sentence in the current language (see the module note). */
 export function localizeError(err: unknown): LocalizedError {
   const p = parseApiError(err);
+  if (p.code && GENERIC_CODES.has(p.code) && p.serverMessage) {
+    // The code names no cause ("The request is not valid."): keep the server's reason.
+    return {
+      message: i18n.t(`errors:codes.${p.code}` as 'errors:status.default'),
+      details: p.serverMessage,
+      known: false,
+      code: p.code,
+      status: p.status,
+    };
+  }
   if (p.code && i18n.exists(`errors:codes.${p.code}`)) {
     return {
       message: i18n.t(`errors:codes.${p.code}` as 'errors:status.default', interpolable(p.params)),

@@ -524,7 +524,22 @@
     "step_unknown_type": "Paso {{step_id}}: tipo de paso desconocido '{{step_type}}'.",
     "trial_metrics_empty": "No se pudo validar el modelo con validación cruzada, así que no tiene métricas. Revisa sus parámetros frente al número de filas.",
     "trial_metrics_not_finite": "Todas las métricas quedaron indefinidas ({{metrics}}). Los datos no sirven para este modelo.",
-    "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores."
+    "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores.",
+    "request_body_not_valid_json": "El servidor no pudo leer los datos enviados. Recarga la página e inténtalo de nuevo.",
+    "field_required": "Falta un dato obligatorio: '{{field}}'.",
+    "field_too_long": "'{{field}}' es demasiado largo: usa como máximo {{max_length}} caracteres.",
+    "field_empty": "'{{field}}' no puede estar vacío.",
+    "field_too_short": "'{{field}}' es demasiado corto: usa al menos {{min_length}} caracteres.",
+    "field_out_of_range": "El valor de '{{field}}' está fuera del rango permitido. Usa otro valor.",
+    "field_not_an_option": "'{{field}}' debe ser uno de estos valores: {{expected}}.",
+    "field_invalid": "El valor de '{{field}}' no es válido. Revísalo e inténtalo de nuevo.",
+    "email_not_valid": "Escribe un correo electrónico válido, por ejemplo nombre@empresa.com.",
+    "value_cannot_be_stored": "Un valor es demasiado largo, está fuera de rango o tiene caracteres que no se pueden guardar. Acórtalo o corrígelo e inténtalo de nuevo.",
+    "conflicts_with_existing_data": "Esto choca con algo que ya existe o que se acaba de eliminar. Recarga la página e inténtalo de nuevo.",
+    "unexpected_server_error": "Algo falló de nuestro lado. Inténtalo de nuevo; si sigue pasando, envíanos esta referencia: {{reference}}.",
+    "text_has_a_nul_character": "El texto contiene un carácter invisible que no se puede guardar. Borra el texto, escríbelo de nuevo y vuelve a intentarlo.",
+    "analysis_data_is_not_a_readable_csv": "Los datos pegados no se pudieron leer como CSV. Usa una fila de encabezados y valores separados por comas.",
+    "artifact_not_found": "Artefacto no encontrado."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

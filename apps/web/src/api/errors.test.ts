@@ -59,4 +59,23 @@ describe('API error codes', () => {
     );
     expect(msg).toContain('open, resolved');
   });
+
+  it('keeps the server reason next to a catch-all code', async () => {
+    const err = ax(422, { detail: 'only SELECT statements are allowed', code: 'invalid_request', params: {} });
+    await i18n.changeLanguage('es');
+    const l = localizeError(err);
+    expect(l.known).toBe(false);
+    expect(l.details).toBe('only SELECT statements are allowed');
+    expect(errorMessage(err)).toContain('only SELECT statements are allowed');
+  });
+
+  it('names the field of a coded validation error', async () => {
+    const err = ax(422, {
+      detail: [{ type: 'string_too_long', loc: ['body', 'name'], msg: 'String should have at most 128 characters' }],
+      code: 'field_too_long',
+      params: { field: 'name', max_length: 128 },
+    });
+    await i18n.changeLanguage('es');
+    expect(errorMessage(err)).toBe("'name' es demasiado largo: usa como máximo 128 caracteres.");
+  });
 });

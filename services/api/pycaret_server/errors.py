@@ -21,6 +21,8 @@ from typing import Any
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from pycaret_server.safe_json import SafeJSONResponse
+
 __all__ = ["ApiError", "api_error_handler", "coded_params", "from_exception"]
 
 
@@ -90,7 +92,7 @@ def from_exception(
 
 async def api_error_handler(_request: Request, exc: ApiError) -> JSONResponse:
     """Render ``{detail, code, params}`` for an :class:`ApiError`."""
-    return JSONResponse(
+    return SafeJSONResponse(
         {"detail": exc.detail, "code": exc.code, "params": exc.params},
         status_code=exc.status_code,
         headers=exc.headers,
