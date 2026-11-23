@@ -18,7 +18,7 @@ tryIt:
   label: "Add an encoding step"
   steps:
     - "Open Pipelines and pick a pipeline whose dataset has a text or category column."
-    - "In the step catalog, open the Encoding category and add One-Hot Encoding."
+    - "Select Add step in the recipe rail, choose the category column, then open the Encoding group on the Transformation slide and pick One-Hot Encoding. Check the Preview and select Add to pipeline."
     - "Choose the categorical columns in the step settings and train."
     - "Try Frequency Encoding on a column with many categories and compare."
 quiz:
@@ -93,7 +93,7 @@ Choosing, in short: low cardinality and no order, use one-hot; a true order, ord
 
 ## How mlflow does it
 
-In Pipeline Studio, the **Encoding** category of the step catalog has **One-Hot Encoding**, **Ordinal Encoding**, **Label Encoding**, **Frequency Encoding**, **Target Encoding** (parameter **smoothing**, default 10) and **Binary Encoding**.
+In Pipeline Studio, the **Encoding** group on the **Transformation** slide of the step wizard has **One-Hot Encoding**, **Ordinal Encoding**, **Label Encoding**, **Frequency Encoding**, **Target Encoding** (parameter **smoothing**, default 10) and **Binary Encoding**. A category column that no step encodes does not stop a run: the engine ordinal-encodes it automatically, and unseen or missing categories map to -1, so choose an encoding yourself when the order of those codes would mislead the model.
 
 - **One-hot** ignores unseen categories (all zeros for that column). **Ordinal** and **Label** encoding give unseen categories the code -1. **Frequency** encoding gives them 0. **Target** encoding gives them the overall target mean.
 - **Order of codes.** Ordinal and Label encoding number the categories in sorted (alphabetical) order, not in the order they appear. If your categories have a real order, such as small, medium, large, rename them or add a column so that the codes follow it.

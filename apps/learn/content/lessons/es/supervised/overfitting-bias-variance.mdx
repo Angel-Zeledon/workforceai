@@ -1,5 +1,5 @@
 ---
-sourceHash: "22bb23d7a730"
+sourceHash: "80ea9ab40ddf"
 title: "Sobreajuste y el compromiso sesgo-varianza"
 description: "Por qué un modelo perfecto con sus datos de entrenamiento puede fallar con datos nuevos, y cómo encontrar el nivel de complejidad que generaliza."
 status: complete
@@ -22,7 +22,7 @@ tryIt:
   label: "Haz que un árbol de decisión sobreajuste y luego ponle freno"
   steps:
     - "Abre Pipelines y elige un pipeline de clasificación o de regresión (sirve el caso de uso Churn prediction)."
-    - "Selecciona el bloque Selección de modelos, añade Decision Tree en modo Automático (sin límite de profundidad) y entrénalo."
+    - "Selecciona la tarjeta Selección de modelos, añade Decision Tree en modo Automático (sin límite de profundidad) y entrénalo."
     - "De vuelta en el pipeline, cambia Decision Tree a Manual, pon max_depth en 3 y entrena de nuevo."
     - "Compara los puntajes de validación cruzada de las dos ejecuciones en la página Ejecuciones."
 quiz:

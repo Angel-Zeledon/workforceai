@@ -18,9 +18,9 @@ tryIt:
   label: "Add a feature selection step"
   steps:
     - "Open Pipelines and pick a classification pipeline with many numeric columns."
-    - "In the catalog, open the Feature selection group and add Low-Variance Removal, then Correlation Removal (its threshold defaults to 0.95)."
+    - "Select Add step, choose the numeric columns, open the Feature selection group on the Transformation slide and add Low-Variance Removal; then add Correlation Removal the same way (its threshold defaults to 0.95)."
     - "Add Feature Selection after them to keep only the columns with above-median importance."
-    - "Train from the Model selection block and compare the score and the training time with a run that keeps all the columns."
+    - "Train from the Model selection card and compare the score and the training time with a run that keeps all the columns."
 quiz:
   - q: "A numeric column has the same value in every row. What should a low-variance filter do with it?"
     options:
@@ -96,7 +96,7 @@ is between -1 and 1. The filter looks at the absolute value <M tex="|r|" /> for 
 
 ## How mlflow does it
 
-The **Feature selection** group of the catalog has three steps, all for numeric columns:
+The **Feature selection** group on the **Transformation** slide has three steps, all for numeric columns:
 
 - **Low-Variance Removal** drops columns whose variance is at or below its threshold (default 0, so only constant columns).
 - **Correlation Removal** drops one column of each pair whose absolute correlation is above its threshold (default 0.95).

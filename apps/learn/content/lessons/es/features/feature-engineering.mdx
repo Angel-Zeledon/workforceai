@@ -1,5 +1,5 @@
 ---
-sourceHash: "723061d813b6"
+sourceHash: "ca337c1b272f"
 title: "Crear variables"
 description: "Partes de una fecha, codificaciones cíclicas, razones, interacciones y variables de texto."
 status: complete
@@ -19,9 +19,9 @@ tryIt:
   label: "Agrega variables de fecha"
   steps:
     - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga una columna de fecha u hora."
-    - "En el catálogo de la izquierda, abre el grupo Fecha y hora y agrega Extracción de fechas. Elige la columna de fecha y las partes que quieras (year, month, day, dayofweek, hour, quarter)."
+    - "Selecciona Agregar paso en la receta y elige la columna de fecha. En la diapositiva Transformación abre el grupo Fecha y hora, elige Extracción de fechas y luego, en la diapositiva Ajustes, las partes que quieras (year, month, day, dayofweek, hour, quarter)."
     - "Agrega Variables cíclicas después para una columna como el mes, y pon su periodo en 12 (usa 24 para una hora, 7 para un día de la semana)."
-    - "Entrena desde el bloque Selección de modelos y compara la ejecución con una que no tenga variables de fecha."
+    - "Entrena desde la tarjeta Selección de modelos y compara la ejecución con una que no tenga variables de fecha."
 quiz:
   - q: "¿Por qué la hora del día suele codificarse como un par seno y coseno en lugar de los números simples del 0 al 23?"
     options:
@@ -111,7 +111,7 @@ Ahora mide la distancia en línea recta entre los puntos. Horas 23 y 0: <M tex="
 
 ## Cómo lo hace mlflow
 
-En Pipeline Studio, el catálogo agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana. **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos del catálogo por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/) en la documentación.
+En Pipeline Studio, la diapositiva **Transformación** del asistente de pasos agrupa estos pasos por categoría. En **Fecha y hora**, **Extracción de fechas** deriva columnas de año, mes, día, día de la semana, hora y trimestre a partir de una columna de fecha; por defecto extrae año, mes, día y día de la semana (una columna de fecha que ningún paso trata recibe esas cuatro partes automáticamente). **Variables cíclicas** codifica una columna numérica periódica como un par seno y coseno y necesita un periodo (el valor por defecto es 12). En **Texto**, **TF-IDF** y **Bolsa de palabras** convierten una columna de texto en pesos o conteos de palabras (por defecto, las 200 palabras más frecuentes), **Características SVD de texto (LSA)** comprime esas columnas en menos columnas (50 por defecto), y **Embeddings de oraciones** produce embeddings con un modelo de lenguaje. Las columnas de razón e interacción no son pasos por ahora; créalas en tus datos antes de agregarlos. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/) en la documentación.
 
 ## Errores comunes
 

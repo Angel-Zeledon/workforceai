@@ -19,7 +19,7 @@ tryIt:
   label: "Compare ridge and lasso"
   steps:
     - "Open Pipelines and pick a regression pipeline with a Standard Scaler step before the model."
-    - "In the Model selection block add Ridge Regression and Lasso Regression."
+    - "In the Model selection card add Ridge Regression and Lasso Regression."
     - "Train, then open the run and compare the two candidates on the leaderboard."
     - "Open each model card and compare the Estimator hyperparameters (alpha). Train again with a larger alpha in Manual mode and watch the score."
 quiz:
@@ -121,7 +121,7 @@ The model catalog includes the penalised linear models directly:
 - **Elastic Net** (regression), with **alpha** and **l1_ratio**.
 - **Logistic Regression** (classification), with **C**, plus **penalty** and **l1_ratio** for the type of penalty.
 
-Add several of them in the Model selection block and let the leaderboard show which strength of penalty works for your data. In Manual mode you can set the values yourself. Other algorithms are regularized in their own ways, with depth limits, minimum leaf sizes or learning rates, as covered in the [algorithms](https://mlflow.es/docs/modeling/algorithms/) and [hyperparameters](https://mlflow.es/docs/modeling/hyperparameters/) references.
+Add several of them in the Model selection card and let the leaderboard show which strength of penalty works for your data. In Manual mode you can set the values yourself. Other algorithms are regularized in their own ways, with depth limits, minimum leaf sizes or learning rates, as covered in the [algorithms](https://mlflow.es/docs/modeling/algorithms/) and [hyperparameters](https://mlflow.es/docs/modeling/hyperparameters/) references.
 
 ## Common mistakes
 

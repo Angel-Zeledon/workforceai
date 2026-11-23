@@ -1,5 +1,5 @@
 ---
-sourceHash: "5af34cecd2f1"
+sourceHash: "9f7a18045dbf"
 title: "Análisis de componentes principales (PCA)"
 description: "Comprime variables correlacionadas en unas cuantas direcciones que conservan la mayor parte de la varianza."
 status: complete
@@ -19,9 +19,9 @@ tryIt:
   label: "Agrega un paso de PCA"
   steps:
     - "Abre Pipelines y elige un pipeline con varias columnas numéricas."
-    - "Agrega primero un paso de escalado (Escalado estándar, en el grupo Escalado del catálogo), porque PCA depende de las unidades de las columnas."
+    - "Agrega primero un paso de escalado (Escalado estándar, en el grupo Escalado de la diapositiva Transformación de Agregar paso), porque PCA depende de las unidades de las columnas."
     - "Agrega PCA desde el grupo Dimensionalidad y pon n_components, por ejemplo, en 5."
-    - "Entrena desde el bloque Selección de modelos y compara la ejecución con un pipeline que no tenga el paso de PCA."
+    - "Entrena desde la tarjeta Selección de modelos y compara la ejecución con un pipeline que no tenga el paso de PCA."
 quiz:
   - q: "¿Qué es el primer componente principal?"
     options:
@@ -111,7 +111,7 @@ Ahora imagina los mismos datos con la Variable 2 medida en milésimas (todos los
 
 ## Cómo lo hace mlflow
 
-El catálogo tiene un paso **PCA** en el grupo **Dimensionalidad**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/).
+El asistente de pasos tiene un paso **PCA** en el grupo **Dimensionalidad** de su diapositiva **Transformación**. Trabaja con columnas numéricas y tiene un parámetro, **n_components** (por defecto 2), el número de componentes a conservar. El paso no escala las columnas por ti, así que agrega un paso de escalado antes. Después del paso, las columnas originales se reemplazan por las columnas de componentes, que ya no llevan los nombres originales. Consulta la [referencia de preprocesamiento](https://mlflow.es/es/docs/modeling/preprocessing/).
 
 Elige cuántos componentes usar con validación cruzada: entrena con algunos valores de n_components y compara los puntajes, en lugar de confiar solo en un umbral como "95% de la varianza".
 

@@ -1,5 +1,5 @@
 ---
-sourceHash: "a7a65085d5c0"
+sourceHash: "e80aed05e6fa"
 title: "Estrategias de imputación"
 description: "Completa los valores faltantes de forma que conserve la señal y no filtre información."
 status: complete
@@ -19,7 +19,7 @@ tryIt:
   label: "Agrega un paso de imputación"
   steps:
     - "Abre Pipelines y elige un pipeline cuyo conjunto de datos tenga valores faltantes."
-    - "En el catálogo de pasos, abre la categoría Imputación y añade Imputación."
+    - "Selecciona Agregar paso, elige las columnas con vacíos, abre el grupo Imputación en la diapositiva Transformación y elige Imputación. La Vista previa muestra los valores antes y después sobre una muestra real."
     - "Pon Strategy en median para una columna numérica y entrena."
     - "Añade un segundo paso de Imputación para una columna categórica con Strategy en most_frequent."
 quiz:
@@ -92,7 +92,7 @@ Por último, la falta informativa. Imagina un conjunto de datos de préstamos do
 
 ## Cómo lo hace mlflow
 
-- **El paso.** En Pipeline Studio, la categoría **Imputación** del catálogo de pasos tiene un solo paso, **Imputación**, con un parámetro **Strategy** (**mean**, **median**, **most_frequent** o **constant**, por defecto **mean**) y un **fill_value** que se usa cuando la estrategia es **constant**. Añade un paso por grupo de columnas que necesiten la misma estrategia.
+- **El paso.** En Pipeline Studio, el grupo **Imputación** de la diapositiva **Transformación** del asistente de pasos tiene un solo paso, **Imputación**, con un parámetro **Strategy** (**mean**, **median**, **most_frequent** o **constant**, por defecto **mean**) y un **fill_value** que se usa cuando la estrategia es **constant**. Añade un paso por grupo de columnas que necesiten la misma estrategia. Como red de seguridad, los pipelines de Studio también rellenan al predecir cualquier valor numérico o booleano faltante con valores aprendidos con las filas de entrenamiento, pero solo un paso de Imputación te deja elegir la estrategia.
 - **Numérica frente a categórica.** La media y la mediana se aplican solo a columnas numéricas. El valor más frecuente y la constante también sirven para categorías.
 - **Recomendaciones.** Para columnas numéricas con valores faltantes, el recomendador sugiere **median** ("robusta frente a valores atípicos y sesgo"), y para columnas categóricas **most_frequent**, indicando las columnas y la proporción faltante.
 - **Ajustado dentro de cada partición.** Los valores de relleno (medias, medianas, categorías más frecuentes) se calculan con las filas de entrenamiento de cada partición, así que las filas de validación nunca influyen en ellos.

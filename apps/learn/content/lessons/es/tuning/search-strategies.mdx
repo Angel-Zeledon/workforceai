@@ -1,5 +1,5 @@
 ---
-sourceHash: "26141f9c88b5"
+sourceHash: "b35beeb12dd0"
 title: "Búsqueda en cuadrícula, aleatoria y bayesiana"
 description: "Compara la búsqueda de hiperparámetros en cuadrícula, aleatoria y bayesiana (TPE), calcula un presupuesto de búsqueda con aritmética sencilla y aprende a leer un historial de ajuste."
 status: complete
@@ -110,7 +110,7 @@ mlflow ofrece tres métodos de búsqueda, y sus ajustes tienen estos límites:
 - **Bayesiana** (TPE, mediante optuna): **Pruebas** tiene por defecto 20 (de 1 a 200) y **Tiempo límite (s)** tiene por defecto 600 (de 10 a 3,600). Cuando se agota el tiempo, no empieza ninguna prueba nueva; la que está en curso termina y se conserva el mejor resultado hasta ese momento. La búsqueda bayesiana solo está disponible cuando el servidor tiene instalado el componente optuna.
 - **Folds de CV** para el ajuste tiene por defecto 5 (de 2 a 10).
 
-Puedes definir un método de ajuste por algoritmo en el bloque **Selección de modelos** de Pipeline Studio, en el ajuste **Ajuste** de la tarjeta del algoritmo (Ninguno, Búsqueda aleatoria, Búsqueda en cuadrícula o Bayesiana). Los parámetros que fijas manualmente permanecen fijos y no se buscan. También puedes ajustar un candidato terminado desde su página con **Mejorar** y luego **Ajustar**, que ejecuta una búsqueda aleatoria con las **Iteraciones de búsqueda** que elijas y una **Métrica a optimizar** opcional; el resultado es un nuevo candidato ajustado dentro de la misma ejecución.
+Puedes definir un método de ajuste por algoritmo en la página **Algoritmos** de Pipeline Studio (ábrela desde la tarjeta **Selección de modelos** de la receta), en el ajuste **Ajuste** de la tarjeta del algoritmo (Ninguno, Búsqueda aleatoria, Búsqueda en cuadrícula o Bayesiana). Los parámetros que fijas manualmente permanecen fijos y no se buscan. También puedes ajustar un candidato terminado desde su página con **Mejorar** y luego **Ajustar**, que ejecuta una búsqueda aleatoria con las **Iteraciones de búsqueda** que elijas y una **Métrica a optimizar** opcional; el resultado es un nuevo candidato ajustado dentro de la misma ejecución.
 
 Un candidato ajustado muestra un gráfico de **Historial de ajuste** con el puntaje de cada prueba y la línea de **Mejor hasta ahora**, además de sus **Mejores hiperparámetros**. Si la línea sigue subiendo en la última prueba, el presupuesto fue corto; si la línea se aplanó pronto, más pruebas aportarían poco. Consulta [Hiperparámetros](https://mlflow.es/es/docs/modeling/hyperparameters/) y [Mejorar un modelo](https://mlflow.es/es/docs/guides/runs/improve-a-model/).
 

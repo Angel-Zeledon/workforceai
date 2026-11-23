@@ -18,7 +18,7 @@ tryIt:
   label: "Add a PCA step and compare"
   steps:
     - "Open Pipelines and open a pipeline with several numeric columns."
-    - "In the step catalog, open the Dimensionality group and click Add PCA."
+    - "Select Add step, choose the numeric columns, open the Dimensionality group on the Transformation slide and pick PCA."
     - "Set n_components, run the pipeline, and compare its score with a run of the same pipeline without PCA."
     - "On a clustering run, open the 2-D embedding plot and compare what you see with the cluster sizes."
 quiz:
@@ -101,7 +101,7 @@ Two components keep 87.5%, so a 2D plot is a reasonable summary here. If the fir
 
 ## How mlflow does it
 
-- **PCA as a pipeline step.** The catalog's **Dimensionality** group has a **PCA** step with an `n_components` setting (default 2). It is fitted inside the pipeline, on the training rows only. See the preprocessing reference.
+- **PCA as a pipeline step.** The **Dimensionality** group of the **Transformation** slide has a **PCA** step with an `n_components` setting (default 2). It is fitted inside the pipeline, on the training rows only. See the preprocessing reference.
 - **2-D embedding plot.** For a clustering model, the **2-D embedding** plot projects the rows to two dimensions and colours them by cluster. It uses PCA by default, which is fast and deterministic. The engine can also compute t-SNE, and UMAP when that library is installed. Large datasets are sampled for the picture.
 - Using PCA as a feature step changes the model's inputs; using the embedding plot changes nothing about the model. They are different tools.
 

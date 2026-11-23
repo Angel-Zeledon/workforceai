@@ -8,25 +8,26 @@ app:
   demo: true
 theory: ["features/scaling", "features/encoding", "features/imputation"]
 docs: ["guides/pipelines/pipeline-studio", "modeling/preprocessing"]
-checkpoint: "You should see two or more steps on the canvas, each with its columns chosen, and Validate reports Valid with the number of columns that remain."
+checkpoint: "You should see two or more step cards in the recipe rail, each with its columns chosen, and Validate reports Valid with the number of columns that remain."
 ---
 
 Preprocessing steps prepare the columns before a model sees them. In this step you add steps to the pipeline you created, using the churn sample's columns. The seeded pipeline already has a **One-Hot Encoding** step for the categorical columns and a **Standard Scaler** for the numeric ones, so you can compare your work with it.
 
 <Steps>
 
-1. Open the pipeline you created. In the step catalog on the left, notice the categories: **Structural**, **Imputation**, **Scaling**, **Encoding**, **Outliers** and more. Type "scaler" in **Search steps** to find a scaler.
-2. Drag **Standard Scaler** onto the canvas, or select its **Add** button. Select the block on the canvas.
-3. Under **Columns**, choose the numeric columns, or select **Select all matching** to take every column of a suitable type.
-4. Add **One-Hot Encoding** the same way and choose the categorical columns, for example `department` and `salary`.
-5. Check the order. Steps run from top to bottom, and each block has **Move up**, **Move down**, **Duplicate** and **Disable**.
-6. Look at **Recommendations** above the canvas. They are rules computed from the data profile, not a trained model. For one of them, read the reason and select **Accept**, **Edit columns** or **Dismiss**.
-7. Select **Validate**. Read the result: "Valid" and the number of columns that remain, or the blocks that are flagged. Then select **Save** to create a new version.
+1. Open the pipeline you created and select **Add step** at the end of the recipe rail. The step wizard opens on the **Columns** slide.
+2. Choose the numeric columns, or use the **All numeric** shortcut to take every column of that type. Columns that cannot be transformed, such as the target, are disabled with the reason. Select **Next**.
+3. On the **Transformation** slide, only transformations that work on the selected column types are offered, grouped as **Structural**, **Imputation**, **Scaling**, **Encoding**, **Outliers** and more. Type "scaler" in **Search transformations** and pick **Standard Scaler**. Select **Next**.
+4. On **Settings**, the defaults are already filled in; select the "?" next to a setting to read what it does. Select **Next**. The **Preview** slide runs the step on a real sample of your data and shows **Before** and **After** tables. Read them, then select **Add to pipeline**.
+5. Add **One-Hot Encoding** the same way and choose the categorical columns, for example `department` and `salary`.
+6. Check the order. Steps run from the first card to the last. Each card lets you move it earlier or later, duplicate, disable or remove it, and you can also drag it. Select a card to reopen the wizard on it; **Save step** updates the recipe, but nothing is stored until you save the page.
+7. Look at **Recommendations** below the rail. They are rules computed from the data profile, not a trained model. For one of them, read the reason and select **Accept**, **Edit columns** or **Dismiss**.
+8. Select **Validate**. Read the result: "Valid" and the number of columns that remain, or the steps that are flagged. Then select **Save** in the page header to create a new version.
 
 </Steps>
 
 <Tip>
-A step only accepts columns of a compatible type and tells you when it does not, for example that it targets numeric columns. Use that message as a hint about which step belongs to which column.
+The wizard only offers transformations that are compatible with the columns you selected, and lists the others with the reason, for example that a step works on numeric columns. Use those reasons as a hint about which step belongs to which column.
 </Tip>
 
 ## Why this matters

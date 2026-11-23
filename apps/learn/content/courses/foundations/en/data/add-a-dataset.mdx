@@ -19,13 +19,13 @@ Every project starts with data. In mlflow a dataset is a **data source** that be
 2. Select **Browse samples**. The **Sample datasets** window opens with a search box and chips for the task: **All**, **Classification**, **Regression**, **Clustering** and more.
 3. Read a card. It shows the number of rows and columns, the size, the **Target** column and whether the data has missing values.
 4. Select **Add to workspace** on a small sample that interests you. The card changes to **Added to workspace**. Close the window and check that it appears in the list.
-5. Select **Add data**. The dialog opens on the **Upload a file** tab. Note the supported file types (CSV, Excel and Parquet), the **Choose file** button and the **Name** field. In the demo you can upload files up to 5 MB; if you have a small CSV, upload it now, otherwise close the dialog.
+5. Select **Add data**. The dialog opens on the **Upload a file** tab. Note the supported file types (CSV, Excel, Parquet and JSON), the **Choose file** button and the **Name** field. In the demo you can upload files up to 5 MB; if you have a small CSV, upload it now, otherwise close the dialog.
 6. Remember the limit: the demo allows at most 5 datasets, so delete a sample you do not need before adding more.
 
 </Steps>
 
 <Note title="In a full account">
-A full account accepts files up to 64 MB. You can also connect a database from the **Connect a database** tab, which is not available in the demo. Pipeline Studio lists only data sources that came from CSV files today, so save Excel or Parquet data as CSV before building a pipeline from it.
+A full account accepts files up to 64 MB. You can also connect a database from the **Connect a database** tab, which is not available in the demo. Excel, Parquet and JSON files are converted to CSV when you upload them, so every data source behaves like a CSV everywhere, Pipeline Studio included, and you do not need to convert them yourself.
 </Note>
 
 ## Why this matters
