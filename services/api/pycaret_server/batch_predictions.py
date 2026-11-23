@@ -16,8 +16,10 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 import pandas as pd
+from pycaret.core.errors import PredictSchemaError
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.predict_errors import predict_schema_params
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     BatchPrediction,
@@ -287,6 +289,13 @@ def execute_batch(batch_id: str) -> tuple[str, str | None]:
             )
             try:
                 preds, _latency = get_registry().predict_frame(d.endpoint_slug, uri, model_input)
+            except PredictSchemaError as exc:
+                # Same code / params as the online endpoint's 422, so the web
+                # app translates both from one catalogue.
+                raise BatchError(
+                    f"prediction failed: {exc}",
+                    {"code": exc.code, "params": predict_schema_params(exc)},
+                ) from exc
             except Exception as exc:  # noqa: BLE001
                 raise BatchError(f"prediction failed: {type(exc).__name__}: {exc}") from exc
             out = df.copy()

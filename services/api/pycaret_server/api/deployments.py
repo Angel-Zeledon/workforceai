@@ -36,10 +36,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pycaret.core.errors import PredictSchemaError
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from pycaret_server.api.predict_errors import predict_schema_api_error
 from pycaret_server.api.project_access import (
     is_workspace_admin,
     require_run_role,
@@ -956,9 +958,16 @@ def _execute_prediction(
     try:
         preds, latency = get_registry().predict(d.endpoint_slug, pipe_row.stored_path, rows)
     except Exception as exc:  # noqa: BLE001
+        # Rows that do not fit the model's input schema are the caller's to
+        # fix: a coded 422 (the column names are the endpoint's contract).
+        schema_error = (
+            predict_schema_api_error(exc) if isinstance(exc, PredictSchemaError) else None
+        )
         if not log_call:
             # Outsiders on a public deployment leave no trace in the owner's
             # monitoring (no log, counters or metrics) and see no internals.
+            if schema_error is not None:
+                raise schema_error from exc
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, "prediction_failed", "prediction failed"
             ) from exc
@@ -987,6 +996,8 @@ def _execute_prediction(
             is_error=True,
         )
         db.commit()
+        if schema_error is not None:
+            raise schema_error from exc
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "prediction_failed_exc",

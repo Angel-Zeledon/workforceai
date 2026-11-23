@@ -1617,8 +1617,16 @@ def predict_trial(
             exc=exc,
         ) from exc
 
+    from pycaret.core.errors import PredictSchemaError
+
+    from pycaret_server.api.predict_errors import predict_schema_api_error
+    from pycaret_server.serving import conform_input, predict_typed
+
     try:
-        preds = pipe.predict(frame)
+        frame = conform_input(pipe, frame)
+        preds = predict_typed(pipe, frame)
+    except PredictSchemaError as exc:
+        raise predict_schema_api_error(exc) from exc
     except Exception as exc:  # noqa: BLE001
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
