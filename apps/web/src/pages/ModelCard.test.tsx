@@ -79,6 +79,7 @@ describe('ModelCard promote', () => {
   beforeEach(() => {
     vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: {} } as never);
     vi.mocked(runsApi.get).mockResolvedValue(unpromoted);
+    vi.mocked(plotsApi.forRun).mockRejectedValue(new Error('run is not yet promoted'));
   });
 
   it('offers Promote to editors', async () => {
