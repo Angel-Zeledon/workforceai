@@ -65,6 +65,9 @@ ROUTE_SCOPE_OVERRIDES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", "/api/v1/batch-jobs/{batch_id}"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/batch-jobs/{batch_id}/download"): frozenset({"read", "predict"}),
     ("GET", "/api/v1/pipelines/{pipeline_id}/input-schema"): frozenset({"read", "predict"}),
+    # Which models an agent holding a predict-only key may call, and how.
+    ("GET", "/api/v1/agent-tools"): frozenset({"read", "predict"}),
+    ("GET", "/api/v1/agent-tools/{endpoint_slug}"): frozenset({"read", "predict"}),
     # POST routes that change nothing.
     ("POST", "/api/v1/runs/{run_id}/wait"): frozenset({"read"}),
     ("POST", "/api/v1/pipeline-specs/{spec_id}/validate"): frozenset({"read"}),

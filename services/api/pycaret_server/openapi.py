@@ -61,10 +61,12 @@ further:
 |---|---|
 | `read` | every `GET` endpoint |
 | `write` | everything `read` and `predict` grant, plus every create / update / delete |
-| `predict` | deployment inference only: `POST /deployments/{{slug}}/predict`, `POST /inference/{{workspace_id}}/{{model}}/predict`, batch jobs and the deployment's input schema |
+| `predict` | deployment inference only: `POST /deployments/{{slug}}/predict`, `POST /inference/{{workspace_id}}/{{model}}/predict`, batch jobs, `GET /agent-tools` and the deployment's input schema |
 | `admin` | installation-admin endpoints (`/admin/*`); platform administrators only |
 
-A key created without scopes has `read` + `write` + `predict`. Creating keys,
+A key created without scopes is read-only. A key created with a `workspace_id`
+is limited to that workspace (other workspaces, account and administration
+endpoints answer `403` / `404`); use one per agent or integration. Creating keys,
 changing the password, exporting or deleting the account and billing checkout
 need an interactive session and refuse API keys. Keys of accounts whose email
 is not verified yet are refused (`403`, `detail.code` = `email_unverified`).
@@ -118,6 +120,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "data-catalog", "description": "Connections, secrets, datasets and lineage."},
     {"name": "sample-datasets", "description": "Bundled sample datasets and quickstart."},
     {"name": "deployments", "description": "Serve models and get real-time predictions."},
+    {
+        "name": "agent-tools",
+        "description": "Deployed models an agent may call, with their columns.",
+    },
     {"name": "batch-predictions", "description": "Score whole files against a deployment."},
     {"name": "external-deployments", "description": "Monitor models served outside mlflow."},
     {"name": "registry", "description": "Registered models and their versions."},
