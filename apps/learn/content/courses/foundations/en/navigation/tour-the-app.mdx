@@ -11,13 +11,23 @@ docs: ["getting-started/tour"]
 checkpoint: "You should see the Overview page of the project with six workflow steps, and a command palette that jumps to a page when you type part of its name."
 ---
 
-mlflow has the same shell around every screen: a sidebar, a breadcrumb bar and a page header. Once you know them, you can always tell where you are. In this step you visit each part in the demo.
+In this step you visit each part of the mlflow shell in the demo: the flow bar, the sidebar, the breadcrumb, the context switcher and the command palette. It matters because the shell is the same on every screen, so once you know it you always know where you are and what comes next, and you never lose a pipeline or a model.
+
+## The idea
+
+The sidebar order is the machine learning workflow in miniature: data first, then a pipeline that prepares it, then training that produces runs, then the model you keep and the deployment that serves it. The flow bar under the top bar repeats the same path in six steps, so skipping a stage, the classic beginner mistake of training before looking at the data, is hard to do by accident.
+
+There are two levels. Data, models and deployments are shared by the whole workspace; pipelines and runs belong to one project. When something seems missing, the first question is always which level you are on. The next lesson explains that split.
+
+Everything also has an API: the same actions are available from code with an API key and the SDK. You meet that at the end of the deploying module (in a full account, API keys live on the **API keys** page of your account).
+
+## Step by step
 
 <Steps>
 
 1. Select **Overview** in the sidebar. Under the top bar, the flow bar lists six steps: **Data**, **Pipeline**, **Train**, **Results**, **Deploy** and **Monitor**. It appears on every page of a project, each step is a link, and the current one is highlighted; steps already done are marked.
 2. Select a step in the flow bar, for example **Pipeline**, to jump there from any page of the project. The primary button of the Overview page, for example **Train a pipeline**, takes you to the next step.
-3. Look at the sidebar items in order: **Projects**, **Overview**, **Data**, **Pipelines**, **Runs**, **Models** and **Deployments**, with **Settings** at the bottom. The list is the same on every screen; only where an item leads depends on the project you are in. The order follows the work.
+3. Look at the sidebar items in order: **Projects**, **Overview**, **Data**, **Pipelines**, **Runs**, **Models** and **Deployments**, with **Settings** at the bottom. The list is the same on every screen; only where an item leads depends on the project you are in.
 4. Select **Data**, then **Pipelines**, and watch the breadcrumb above the page change, for example from the workspace name to the project name to **Pipelines**. Select a part of the breadcrumb to go up one level.
 5. Press **Ctrl + K** (**Cmd + K** on a Mac) to open the command palette. Type "pipe", move with the arrow keys and press **Enter** to jump to a page. Press **Esc** to close it.
 6. Select the card under the logo (the context switcher) to see the workspace and project you are in. Close it again without changing anything.
@@ -25,12 +35,16 @@ mlflow has the same shell around every screen: a sidebar, a breadcrumb bar and a
 
 </Steps>
 
-## Why this matters
-
-The sidebar order is the machine learning workflow in miniature: data comes first, then a pipeline that prepares it, then training that produces runs, then the model you keep and the deployment that serves it. Skipping a stage is the most common beginner mistake, for instance training before looking at the data, and the flow bar is a gentle reminder of what comes next.
-
-The two levels matter too. Data and deployments are shared by the whole workspace, while pipelines and runs belong to one project. When something seems missing, the first question is always which level you are on. The next step explains that split in detail.
-
 <Tip>
 On a phone the sidebar becomes a bottom bar with a **More** tab, but the names and the order are the same.
 </Tip>
+
+## Common mistakes
+
+- Looking for a pipeline or a run in the wrong place. If the **Pipelines** list is not what you expect, check the context switcher: you may be in another project. **Data**, **Models** and **Deployments** show the whole workspace.
+- Using the sidebar when the flow bar would do. The flow bar jumps between stages of the same project in one click.
+- Typing in the palette and getting nothing: the palette answers "No matches." Try a shorter word such as "drift" or "compare".
+
+## As a data scientist
+
+Order your work by the workflow, not by what looks interesting. Open **Data** before **Pipelines**, and **Results** before **Deploy**: most wasted effort comes from skipping a stage. Use the flow bar as a checklist at the end of a session: if a stage is not marked as done, you still owe it a look.

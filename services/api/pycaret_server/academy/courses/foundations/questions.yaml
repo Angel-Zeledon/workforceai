@@ -523,7 +523,7 @@
   options:
     - correct: true
       en: "Recall on the sick class"
-      es: "La exhaustividad de la clase enferma"
+      es: "La sensibilidad (recall) de la clase enferma"
     - en: "Precision on the sick class"
       es: "La precisión de la clase enferma"
     - en: "Accuracy over all patients"
