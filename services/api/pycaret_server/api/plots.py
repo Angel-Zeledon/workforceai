@@ -467,6 +467,18 @@ def render_run_plot(
     }
 
 
+def _repaired_frame(task: str, df: Any, target: str | None, snap: dict[str, Any]) -> Any:
+    """``df`` with the repairs training made (rows without a target, text numbers, ...)."""
+    from pycaret_server.runs.preflight import preflight_supervised
+
+    if task not in ("classification", "regression"):
+        return df
+    try:
+        return preflight_supervised(df, target, task, dict(snap.get("setup_params") or {})).df
+    except ApiError:
+        return df  # the plot itself will say what is wrong
+
+
 def _compute_run_plot(
     task: str, kind: str, pipeline: Any, df: Any, target: str | None, snap: dict[str, Any]
 ) -> Any:
@@ -480,6 +492,7 @@ def _compute_run_plot(
 
     train_size = float(snap.get("train_size", 0.7))
     seed = int(snap.get("session_id") or 0)
+    df = _repaired_frame(task, df, target, snap)
 
     if task == "classification":
         if target is None or target not in df.columns:
@@ -580,7 +593,7 @@ def _compute_time_series_plot(
     """
     from pycaret import plots as p
 
-    from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY, DEFAULT_FH
+    from pycaret_server.api.model_selection import DEFAULT_FH, time_series_choices
     from pycaret_server.runs.time_series import TimeSeriesDataError, prepare_time_series_frame
 
     setup = snap.get("setup_params") or {}
@@ -591,7 +604,7 @@ def _compute_time_series_plot(
             "Run snapshot is missing the target column.",
         )
     try:
-        frame = prepare_time_series_frame(df, target, date_column=setup.get(DATE_COLUMN_SETUP_KEY))
+        frame = prepare_time_series_frame(df, target, **time_series_choices(setup))
     except TimeSeriesDataError as exc:
         raise from_exception(400, exc, "bad_request") from exc
     y = frame[target].astype(float)

@@ -58,6 +58,7 @@ def execute_plan(
         return PlanOutcome(
             leaderboard=getattr(result, "metrics", None),
             best_model=getattr(result, "pipeline", None),
+            extra={"warnings": list(getattr(result, "warnings", None) or [])},
         )
 
     if plan == "compare":

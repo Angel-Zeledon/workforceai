@@ -39,6 +39,7 @@ from pycaret_server.errors import coded_params
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
+from pycaret_server.runs.model_failures import coded_model_failure
 from pycaret_server.runs.plans import (
     PlanName,
     execute_plan,
@@ -47,8 +48,9 @@ from pycaret_server.runs.plans import (
     load_inline,
     load_sklearn_dataset,
 )
-from pycaret_server.runs.preflight import preflight_supervised, sanitize_metrics
+from pycaret_server.runs.preflight import DROP_RARE_KEY, preflight_supervised, sanitize_metrics
 from pycaret_server.runs.ranking import rank_metrics
+from pycaret_server.runs.result_checks import drop_absurd_metrics, result_notes
 from pycaret_server.runs.step_failures import coded_step_failure
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
@@ -256,6 +258,8 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
     # Consumed when the data is loaded (``RunOrchestrator._load_data``).
     kwargs.pop("_date_column", None)
     kwargs.pop("_time_index", None)  # bookkeeping recorded at execute time
+    for key in ("_duplicates", "_bad_dates", DROP_RARE_KEY):
+        kwargs.pop(key, None)  # data choices, consumed before the engine sees the data
 
     # Pipeline Studio: caller (``_execute`` / ``execute_trial_job``) smuggles
     # the PipelineSpec's steps + the dataset's initial column list through
@@ -573,7 +577,17 @@ class RunOrchestrator:
                 data_source_path=spec.data_source_path,
             )
             df, resolved_target = self._load_data(data_spec)
-            exp = _build_experiment(spec.task, resolved_target or spec.target, spec.setup_params)
+            # The same repairs the source trial trained on (missing targets,
+            # infinite values, fold count), or this action would see other data.
+            pre = preflight_supervised(
+                df,
+                resolved_target or spec.target,
+                spec.task.value,
+                spec.setup_params,
+                (spec.setup_params or {}).get("_pipeline_spec_steps"),
+            )
+            df = pre.df
+            exp = _build_experiment(spec.task, resolved_target or spec.target, pre.setup_params)
             exp.logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
             exp.fit(df)
 
@@ -765,7 +779,7 @@ class RunOrchestrator:
     def _load_data(self, spec: RunSpec) -> tuple[pd.DataFrame, str | None]:
         df, target = self._load_raw_data(spec)
         if spec.task == TaskType.TIME_SERIES:
-            from pycaret_server.api.model_selection import DATE_COLUMN_SETUP_KEY
+            from pycaret_server.api.model_selection import time_series_choices
             from pycaret_server.runs.time_series import prepare_time_series_frame
 
             # Raises TimeSeriesDataError (the trial's error) rather than ever
@@ -773,8 +787,8 @@ class RunOrchestrator:
             df = prepare_time_series_frame(
                 df,
                 target or spec.target,
-                date_column=(spec.setup_params or {}).get(DATE_COLUMN_SETUP_KEY),
                 steps=spec.pipeline_spec_steps or [],
+                **time_series_choices(spec.setup_params),
             )
         return df, target
 
@@ -1159,7 +1173,8 @@ def _fit_experiment_from_payload(
         spec.setup_params,
         spec.pipeline_spec_steps,
     )
-    df, spec.setup_params, spec.preflight_notes = pre.df, pre.setup_params, pre.notes
+    df, spec.setup_params = pre.df, pre.setup_params
+    spec.preflight_notes = [*pre.notes, *(df.attrs.get("notes") or [])]
     setup_params = dict(spec.setup_params)
     if spec.pipeline_spec_steps is not None:
         setup_params["_pipeline_spec_steps"] = spec.pipeline_spec_steps
@@ -1232,6 +1247,7 @@ def execute_trial_job(job_id: str) -> None:
 
         orchestrator = get_orchestrator()
         explain_args: tuple[Any, ...] | None = None
+        fitted_data = False  # a failure before this is the data's / a step's
         try:
             # Optuna was checked when the spec was saved, but this worker may run
             # a different install: fail fast, before any training, with the same
@@ -1243,6 +1259,7 @@ def execute_trial_job(job_id: str) -> None:
             ):
                 raise RuntimeError(OPTUNA_MISSING)
             exp, spec = _fit_experiment_from_payload(payload, run)
+            fitted_data = True
             outcome = execute_plan(
                 exp,
                 "create",
@@ -1325,6 +1342,19 @@ def execute_trial_job(job_id: str) -> None:
             metrics_dict, metric_notes = sanitize_metrics(
                 tuned_metrics or _cv_mean_metrics(outcome.leaderboard), spec.task.value
             )
+            metrics_dict, absurd = drop_absurd_metrics(metrics_dict)
+            metric_notes = [
+                *metric_notes,
+                *absurd,
+                *(outcome.extra.get("warnings") or []),
+                *result_notes(
+                    exp,
+                    model,
+                    spec.task.value,
+                    metrics_dict,
+                    is_baseline=bool(trial.is_baseline),
+                ),
+            ]
 
             # The baseline shares model_id "dummy" with a user-selected dummy
             # trial; key its artifact on "baseline" so they never collide.
@@ -1388,8 +1418,15 @@ def execute_trial_job(job_id: str) -> None:
                 "finished_at": finished,
                 "duration_ms": _duration_ms(trial.started_at, finished),
             }
-            # A known data-dependent step failure is coded like any engine error.
-            err_code, err_params = coded_params(coded_step_failure(exc))
+            # A step's or an algorithm's own failure is coded like any engine error.
+            coded = coded_model_failure(
+                exc if fitted_data else coded_step_failure(exc),
+                model_id=trial.model_id,
+                rows=_payload_rows(payload),
+                time_series=(payload.get("task") or payload.get("task_type")) == "time_series"
+                or (run.snapshot or {}).get("task") == "time_series",
+            )
+            err_code, err_params = coded_params(coded)
             if err_code is not None:
                 # Machine-readable twin of ``error``; the web shows it translated.
                 # Merge, don't replace: keep e.g. an ensemble's ``_ensemble`` record.
@@ -1418,6 +1455,12 @@ def execute_trial_job(job_id: str) -> None:
 
 
 TERMINAL_TRIAL_STATES = ("succeeded", "failed", "cancelled")
+
+
+def _payload_rows(payload: dict[str, Any]) -> int:
+    """Rows of the job's data when they travel with it (0 when unknown)."""
+    rows = payload.get("data_inline")
+    return len(rows) if isinstance(rows, list) else 0
 
 
 def _tuning_folds(tuning: dict[str, Any], spec: RunSpec) -> int:

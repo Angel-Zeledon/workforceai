@@ -26,6 +26,9 @@ from pycaret.core.tasks import TaskType
 from pycaret_server.errors import ApiError
 
 VALIDATION_KEYS = ("fold", "fold_strategy", "fold_groups")
+#: ``validation.drop_rare_classes``: leave out classes with a single row (they
+#: cannot be in both the training and the test part). Not an engine argument.
+DROP_RARE_CLASSES = "drop_rare_classes"
 GROUP_FOLD_STRATEGIES = ("groupkfold", "stratifiedgroupkfold")
 MIN_CV_FOLDS, MAX_CV_FOLDS = 2, 20
 _STRATEGIES: dict[TaskType, tuple[str, ...]] = {
@@ -166,7 +169,7 @@ def validate_validation_block(task: str, block: Any) -> None:
         )
     if not isinstance(block, dict):
         raise _unprocessable("where_must_be_an_object", f"{where} must be an object", where=where)
-    unknown = set(block) - set(VALIDATION_KEYS)
+    unknown = set(block) - {*VALIDATION_KEYS, DROP_RARE_CLASSES}
     if unknown:
         raise _unprocessable(
             "where_unknown_keys_unknown",
@@ -181,6 +184,12 @@ def validate_validation_block(task: str, block: Any) -> None:
             where=where,
             min_cv_folds=MIN_CV_FOLDS,
             max_cv_folds=MAX_CV_FOLDS,
+        )
+    if not isinstance(block.get(DROP_RARE_CLASSES, False), bool):
+        raise _unprocessable(
+            "validation_drop_rare_classes_must_be_boolean",
+            f"{where}: {DROP_RARE_CLASSES} must be true or false",
+            where=where,
         )
     strategy = block.get("fold_strategy")
     if strategy is not None and strategy not in _STRATEGIES[parsed]:
@@ -204,4 +213,9 @@ def validation_setup_params(task: str, selection: dict[str, Any] | None) -> dict
     block = (selection or {}).get("validation")
     if not block or _task(task) not in _STRATEGIES:
         return {}
-    return {k: block[k] for k in VALIDATION_KEYS if block.get(k) is not None}
+    out = {k: block[k] for k in VALIDATION_KEYS if block.get(k) is not None}
+    if block.get(DROP_RARE_CLASSES) and _task(task) == TaskType.CLASSIFICATION:
+        from pycaret_server.runs.preflight import DROP_RARE_KEY
+
+        out[DROP_RARE_KEY] = True
+    return out

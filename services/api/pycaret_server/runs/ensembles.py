@@ -39,6 +39,9 @@ from sqlalchemy.orm import Session
 
 from pycaret_server.db import Job, Run, Trial, get_session
 from pycaret_server.errors import coded_params
+from pycaret_server.runs.model_failures import coded_model_failure
+from pycaret_server.runs.preflight import sanitize_metrics
+from pycaret_server.runs.result_checks import drop_absurd_metrics, result_notes
 
 _log = logging.getLogger(__name__)
 
@@ -678,15 +681,29 @@ def execute_ensemble_job(job_id: str) -> None:
             finished = datetime.now(UTC)
             # Same rule as the member trials, so the leaderboard compares
             # like with like.
+            metrics, notes = sanitize_metrics(
+                _cv_mean_metrics(getattr(result, "metrics", None)), _spec.task.value
+            )
+            metrics, absurd = drop_absurd_metrics(metrics)
+            notes = [
+                *_spec.preflight_notes,
+                *notes,
+                *absurd,
+                *result_notes(exp, pipeline, _spec.task.value, metrics),
+            ]
             if _finish_trial_if_active(
                 session,
                 trial.id,
                 {
-                    "metrics": _cv_mean_metrics(getattr(result, "metrics", None)),
+                    "metrics": metrics,
                     "stored_path": uri,
                     "sha256": hashlib.sha256(blob).hexdigest(),
                     "size_bytes": len(blob),
-                    "params": {**dict(trial.params or {}), **_extract_params(pipeline)},
+                    "params": {
+                        **dict(trial.params or {}),
+                        **_extract_params(pipeline),
+                        **({"_notes": notes} if notes else {}),
+                    },
                     "status": "succeeded",
                     "error": None,
                     "finished_at": finished,
@@ -706,7 +723,9 @@ def execute_ensemble_job(job_id: str) -> None:
                 "finished_at": finished,
                 "duration_ms": _duration_ms(trial.started_at, finished),
             }
-            err_code, err_params = coded_params(exc)
+            err_code, err_params = coded_params(
+                coded_model_failure(exc, model_id=trial.model_id or "ensemble")
+            )
             if err_code is not None:
                 # Merge: keep the ``_ensemble`` record next to the machine error.
                 failure["params"] = {
