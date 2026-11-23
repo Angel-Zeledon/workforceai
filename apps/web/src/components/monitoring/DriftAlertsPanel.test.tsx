@@ -112,14 +112,24 @@ describe('<DriftAlertsPanel>', () => {
     ).toBeInTheDocument();
   });
 
-  it('hides Check now, Save and Acknowledge for read-only roles', async () => {
+  it('hides Check now, Save and Acknowledge for non-admin read-only roles', async () => {
     listMock.mockResolvedValue({ items: [ALERT], total: 1 });
-    render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite={false} />));
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite={false} canAdmin={false} />));
     await screen.findByLabelText(/PSI threshold/i);
     await screen.findByText(/Max PSI/);
     expect(screen.queryByRole('button', { name: /check now/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save thresholds/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /acknowledge/i })).not.toBeInTheDocument();
+  });
+
+  it('non-admin writers keep Acknowledge but lose Check now and Save', async () => {
+    listMock.mockResolvedValue({ items: [ALERT], total: 1 });
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" canWrite canAdmin={false} />));
+    await screen.findByLabelText(/PSI threshold/i);
+    expect(await screen.findByRole('button', { name: /acknowledge/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /check now/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save thresholds/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only workspace admins can save thresholds/)).toBeInTheDocument();
   });
 
   it('saves the threshold, frequency and a per-feature override', async () => {

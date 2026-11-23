@@ -41,11 +41,11 @@ const LABEL = 'text-[12px] font-medium text-ink-600 dark:text-ink-300';
 
 export function RetrainingPanel({
   deploymentId,
-  canWrite = true,
+  canAdmin = true,
 }: {
   deploymentId: string;
-  /** False for read-only workspace roles: Save and Run retrain now are hidden. */
-  canWrite?: boolean;
+  /** False for non-admins: the API requires an admin to save or run a retrain. */
+  canAdmin?: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const settings = useQuery({
@@ -68,7 +68,7 @@ export function RetrainingPanel({
           key={settings.data.schedule_id ?? 'new'}
           deploymentId={deploymentId}
           settings={settings.data}
-          canWrite={canWrite}
+          canAdmin={canAdmin}
         />
       )}
       <DecisionLog deploymentId={deploymentId} />
@@ -79,11 +79,11 @@ export function RetrainingPanel({
 function ScheduleCard({
   deploymentId,
   settings,
-  canWrite,
+  canAdmin,
 }: {
   deploymentId: string;
   settings: RetrainSettings;
-  canWrite: boolean;
+  canAdmin: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
@@ -169,7 +169,7 @@ function ScheduleCard({
         </>
       }
     >
-      <fieldset disabled={!canWrite} className="m-0 min-w-0 space-y-4 border-0 p-0">
+      <fieldset disabled={!canAdmin} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
             <Switch checked={enabled} onChange={setEnabled} aria-label={t('retrain.switchAria')} />
@@ -304,7 +304,10 @@ function ScheduleCard({
           </p>
         )}
 
-        {canWrite && (
+        {!canAdmin && (
+          <p className="text-[12px] text-ink-500">{t('retrain.adminOnly')}</p>
+        )}
+        {canAdmin && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             icon={Play}
@@ -432,8 +435,14 @@ function DecisionLog({ deploymentId }: { deploymentId: string }) {
 /** Sentence for a decision: translated by code, the server's English text as fallback. */
 function reasonText(t: TFunction<'monitoring'>, d: RetrainDecision): string | null {
   if (d.reason_code) {
+    const params: Record<string, string> = { ...(d.reason_params ?? {}) };
+    if (params.run_status) {
+      params.run_status = t(`retrain.runStatus.${params.run_status}`, {
+        defaultValue: params.run_status,
+      });
+    }
     const text = t(`retrain.reasons.${d.reason_code}` as 'retrain.reasons.retrain_external', {
-      ...(d.reason_params ?? {}),
+      ...params,
       defaultValue: '',
     });
     if (text) return text;

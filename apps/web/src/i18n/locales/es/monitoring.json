@@ -273,7 +273,8 @@
       "drift_not_enough_logs": "No hay suficientes predicciones registradas desde que este modelo entró en producción: {{total}} de las {{needed}} necesarias con peticiones de una fila ({{min_samples}} valores por variable en cada lado). No se guardó nada.",
       "drift_no_monitorable_feature": "No se puede puntuar ninguna variable: {{unmonitored}} variable(s) no tienen ninguna categoría con el {{min_share}}% de los valores de referencia, así que el PSI no puede monitorizarlas. No se guardó nada.",
       "drift_too_few_values": "Ninguna variable tiene aún {{min_samples}} valores en ambos lados: {{short}} variable(s) están por debajo del mínimo tras {{total}} predicciones registradas desde que este modelo entró en producción. No se guardó nada."
-    }
+    },
+    "adminOnly": "Solo los administradores del workspace pueden guardar umbrales o ejecutar una comprobación de deriva."
   },
   "retrain": {
     "loadingSettings": "Cargando la configuración de reentrenamiento...",
@@ -351,6 +352,11 @@
       "retrain_no_candidate_metric": "Ningún candidato reentrenado informó {{metric}}. Se mantuvo el modelo actual.",
       "retrain_promoted": "El candidato {{metric}} {{candidate}} supera al actual {{current}} por {{improvement}} (margen exigido {{margin}}). El despliegue ahora sirve {{name}} v{{version}}.",
       "retrain_kept": "Candidato {{metric}} {{candidate}} frente al actual {{current}}: la mejora de {{improvement}} no alcanza el margen exigido de {{margin}}. Se mantuvo el modelo actual."
+    },
+    "adminOnly": "Solo los administradores del workspace pueden guardar la configuración de reentrenamiento o ejecutar un reentrenamiento.",
+    "runStatus": {
+      "failed": "fallida",
+      "cancelled": "cancelada"
     }
   }
 }

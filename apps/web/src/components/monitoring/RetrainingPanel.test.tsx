@@ -185,11 +185,12 @@ describe('<RetrainingPanel>', () => {
     expect(screen.queryByText('raw english text from the server')).not.toBeInTheDocument();
   });
 
-  it('hides Save and Run now for read-only roles', async () => {
-    render(wrap(<RetrainingPanel deploymentId="d-1" canWrite={false} />));
+  it('hides Save and Run now for non-admins', async () => {
+    render(wrap(<RetrainingPanel deploymentId="d-1" canAdmin={false} />));
     await screen.findByText('churn-model v3');
     expect(screen.queryByRole('button', { name: /save schedule/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /run now/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only workspace admins can save retraining/)).toBeInTheDocument();
   });
 
   it('shows the empty state with no decisions', async () => {

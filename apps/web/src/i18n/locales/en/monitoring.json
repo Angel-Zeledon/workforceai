@@ -273,7 +273,8 @@
       "drift_not_enough_logs": "Not enough logged predictions since this model went live: {{total}} of {{needed}} needed with one-row requests ({{min_samples}} values per feature on each side). Nothing was recorded.",
       "drift_no_monitorable_feature": "No feature can be scored: {{unmonitored}} feature(s) have no category holding {{min_share}}% of the reference values, so PSI cannot monitor them. Nothing was recorded.",
       "drift_too_few_values": "No feature has {{min_samples}} values on both sides yet: {{short}} feature(s) are below the minimum after {{total}} logged predictions since this model went live. Nothing was recorded."
-    }
+    },
+    "adminOnly": "Only workspace admins can save thresholds or run a drift check."
   },
   "retrain": {
     "loadingSettings": "Loading retraining settings...",
@@ -351,6 +352,11 @@
       "retrain_no_candidate_metric": "No retrained candidate reported {{metric}}. The current model was kept.",
       "retrain_promoted": "Candidate {{metric}} {{candidate}} beats the current {{current}} by {{improvement}} (required margin {{margin}}). The deployment now serves {{name}} v{{version}}.",
       "retrain_kept": "Candidate {{metric}} {{candidate}} vs current {{current}}: the improvement of {{improvement}} does not reach the required margin of {{margin}}. The current model was kept."
+    },
+    "adminOnly": "Only workspace admins can save retraining settings or run a retrain.",
+    "runStatus": {
+      "failed": "failed",
+      "cancelled": "cancelled"
     }
   }
 }

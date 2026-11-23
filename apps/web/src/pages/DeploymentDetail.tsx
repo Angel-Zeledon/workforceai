@@ -70,7 +70,7 @@ export function DeploymentDetail() {
     retry: (count, err) => count < 2 && !isClientError(err),
   });
   // Read-only workspace roles cannot delete, roll back or batch-predict.
-  const { canWrite } = useWorkspaceAccess(deployment.data?.workspace_id);
+  const { canWrite, isAdmin } = useWorkspaceAccess(deployment.data?.workspace_id);
   const pipeline = useQuery({
     queryKey: ['pipelines', deployment.data?.pipeline_id],
     queryFn: () => pipelinesApi.get(deployment.data!.pipeline_id!),
@@ -241,9 +241,9 @@ export function DeploymentDetail() {
           )}
           {depTab === 'monitor' && (
             <div className="space-y-5">
-              <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} />
+              <DriftAlertsPanel deploymentId={d.id} canWrite={canWrite} canAdmin={isAdmin} />
               <DriftReportsCard deploymentId={d.id} canWrite={canWrite} />
-              <RetrainingPanel deploymentId={d.id} canWrite={canWrite} />
+              <RetrainingPanel deploymentId={d.id} canAdmin={isAdmin} />
             </div>
           )}
           {depTab === 'versions' && (

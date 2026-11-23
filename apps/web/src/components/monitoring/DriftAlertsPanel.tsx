@@ -40,10 +40,13 @@ const LABEL = 'text-[12px] font-medium text-ink-600 dark:text-ink-300';
 export function DriftAlertsPanel({
   deploymentId,
   canWrite = true,
+  canAdmin = true,
 }: {
   deploymentId: string;
-  /** False for read-only workspace roles: edit controls and Check now are hidden. */
+  /** False for read-only workspace roles: Acknowledge is hidden. */
   canWrite?: boolean;
+  /** False for non-admins: the API requires an admin to save thresholds or Check now. */
+  canAdmin?: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const settings = useQuery({
@@ -64,7 +67,7 @@ export function DriftAlertsPanel({
           key={settings.data.schedule_id ?? 'new'}
           deploymentId={deploymentId}
           settings={settings.data}
-          canWrite={canWrite}
+          canAdmin={canAdmin}
         />
       )}
       <DriftAlertList deploymentId={deploymentId} canWrite={canWrite} />
@@ -93,11 +96,11 @@ interface OverrideRow {
 function ThresholdsCard({
   deploymentId,
   settings,
-  canWrite,
+  canAdmin,
 }: {
   deploymentId: string;
   settings: DriftSettings;
-  canWrite: boolean;
+  canAdmin: boolean;
 }) {
   const { t } = useTranslation('monitoring');
   const qc = useQueryClient();
@@ -211,7 +214,7 @@ function ThresholdsCard({
         </>
       }
     >
-      <fieldset disabled={!canWrite} className="m-0 min-w-0 space-y-4 border-0 p-0">
+      <fieldset disabled={!canAdmin} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2.5 text-[13px] text-ink-800 dark:text-ink-100">
             <Switch
@@ -387,7 +390,10 @@ function ThresholdsCard({
             {insufficient > 0 ? ` ${t('alerts.insufficient', { count: insufficient })}` : ''}
             {notMonitored > 0 ? ` ${t('alerts.notMonitored', { count: notMonitored })}` : ''}
           </span>
-          {canWrite && (
+          {!canAdmin && (
+            <span className="text-[12px] text-ink-500">{t('alerts.adminOnly')}</span>
+          )}
+          {canAdmin && (
             <>
               <Button icon={RefreshCw} onClick={() => check.mutate()} disabled={check.isPending}>
                 {check.isPending ? t('alerts.checking') : t('alerts.checkNow')}
