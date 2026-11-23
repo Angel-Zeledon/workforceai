@@ -263,6 +263,19 @@ def test_batch_predict_and_wait(client, tmp_path):
     assert client.deployments.download_batch("b1").startswith(b"x,prediction")
 
 
+@respx.mock
+def test_batch_predict_extra_columns_parameter(client, tmp_path):
+    f = tmp_path / "rows.csv"
+    f.write_text("x\n1\n")
+    route = respx.post(f"{API}/deployments/churn-v1/batch").mock(
+        return_value=httpx.Response(202, json={"id": "b1", "status": "queued"})
+    )
+    client.deployments.batch_predict("churn-v1", f)
+    assert "ignore_extra_columns" not in route.calls.last.request.url.params
+    client.deployments.batch_predict("churn-v1", f, ignore_extra_columns=False)
+    assert route.calls.last.request.url.params["ignore_extra_columns"] == "false"
+
+
 def test_pycaret_client_shim_warns_and_aliases():
     import importlib
     import sys
