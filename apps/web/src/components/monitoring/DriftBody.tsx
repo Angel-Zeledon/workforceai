@@ -6,6 +6,7 @@
  * severity. Every number is computed from the reports the API returns.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -284,11 +285,11 @@ export function DriftBody({ wsId }: { wsId: string }) {
               <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr className="text-left text-[11.5px] text-ink-500">
-                    <th className="px-3 py-2 font-medium">{t('dashboard.colSeverity')}</th>
+                    <th className="px-3 py-2 font-medium"><WithHelp id="deploy.driftSeverity">{t('dashboard.colSeverity')}</WithHelp></th>
                     <th className="px-3 py-2 font-medium">{t('dashboard.colDeployment')}</th>
                     <th className="px-3 py-2 font-medium">{t('dashboard.colDate')}</th>
                     <th className="px-3 py-2 font-medium">{t('dashboard.colDrifted')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('dashboard.colAvgPsi')}</th>
+                    <th className="px-3 py-2 text-right font-medium"><WithHelp id="terms.psi">{t('dashboard.colAvgPsi')}</WithHelp></th>
                   </tr>
                 </thead>
                 <tbody className="text-ink-800 dark:text-ink-100">

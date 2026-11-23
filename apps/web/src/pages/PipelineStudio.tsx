@@ -1,20 +1,26 @@
 /**
  * /workspaces/:wsId/projects/:projectId/pipeline-studio/:specId — the
- * pipeline editor: one page with three parts, always one click apart.
+ * pipeline, whole: one page with six steps, always one click apart.
  *
+ *   - Data: the dataset it uses and what it predicts.
  *   - Columns: what happens to each dataset column (`ColumnBoard`).
  *   - Models: which algorithms to try and how they are validated.
- *   - Review & run: a summary, a check and training.
+ *   - Train: a summary, a check, training and how each run was trained.
+ *   - Results: the models of its runs, compared, opened and downloaded.
+ *   - Deploy: its endpoints, and the form to deploy any of its models.
  *
- * The part (`?stage=`) and the open step (`?step=`) live in the URL, so the
- * browser's Back works. Edits are held here and nothing is lost when moving
+ * The step (`?step=`), the open transformation (`?op=`) and what Train,
+ * Results and Deploy show (`run`, `tab`, `model`...) live in the URL, so Back
+ * works; they are remembered per person and pipeline, so opening it again
+ * returns there. Nothing here leads to the history pages (Data, Runs,
+ * Deployments) except links that say so. Edits are held here and nothing is lost when moving
  * around; they reach the server on "Save version" (PATCH creates the *next*
  * version, versions are never mutated), or before a check / run, which always
  * act on a saved version. Nothing is fabricated: every status shown is a real
  * `Run.status` / `Trial.status` read back from the API.
  */
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MessageSquare } from 'lucide-react';
 import {
@@ -36,6 +42,8 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
+import { Button } from '@/components/ui/Button';
 import type {
   ModelSelection,
   PipelineSpecRead,
@@ -71,12 +79,14 @@ import {
   removeStep,
   toggleEnabled,
 } from '@/components/PipelineStudio.helpers';
-import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
+import { PipelineDataStage } from '@/components/PipelineDataStage';
+import { PipelineTrainRun } from '@/components/PipelineTrainStage';
 import { RecommendationsPanel } from '@/components/RecommendationsPanel';
 import { ReviewStage } from '@/components/ReviewStage';
 import { StageList, StageNav, StageTabs } from '@/components/StageBar';
 import {
-  stageFromParam,
+  placeParams,
+  readPlace,
   type StageInfo,
   type StageKey,
   type StageState,
@@ -96,10 +106,21 @@ import { PageHeader, type HeaderAction } from '@/components/ui/PageHeader';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePipelineDraft, type PipelineDraft } from '@/hooks/usePipelineDraft';
+import { usePipelineDeployments } from '@/hooks/usePipelineDeployments';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
-import { recordRunStarted, updateFlowMemory } from '@/nav/flowMemory';
+import { rememberPlace, usePlaces } from '@/nav/pipelinePlaces';
 import { displayExperimentName } from '@/nav/routes';
+import { RunLinksContext, pipelineRunLinks } from '@/nav/runLinks';
 import { useAuthStore } from '@/state/auth';
+import { HelpTip } from '@/components/ui/HelpTip';
+
+// Their own chunks: the editor opens without waiting for charts and model pages.
+const PipelineResultsStage = lazy(() =>
+  import('@/components/PipelineResultsStage').then((m) => ({ default: m.PipelineResultsStage })),
+);
+const PipelineDeployStage = lazy(() =>
+  import('@/components/PipelineDeployStage').then((m) => ({ default: m.PipelineDeployStage })),
+);
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -155,6 +176,8 @@ export function PipelineStudio() {
   const nav = useNavigate();
   const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Links to runs, models and deployments stay in this page.
+  const runLinks = useMemo(() => pipelineRunLinks(searchParams), [searchParams]);
   const qc = useQueryClient();
   const navigationType = useNavigationType();
   const userId = useAuthStore((s) => s.user?.id ?? null);
@@ -375,19 +398,37 @@ export function PipelineStudio() {
 
   // ── Where we are (URL) ───────────────────────────────────────────
 
-  const stage = stageFromParam(searchParams.get('stage'));
-  const stepParam = searchParams.get('step');
+  const { stage, op: opParam, explicit } = readPlace(searchParams);
   const editingStep =
-    stage === 'columns' ? (steps.find((s) => s.id === stepParam) ?? null) : null;
+    stage === 'columns' ? (steps.find((s) => s.id === opParam) ?? null) : null;
   const editingId = editingStep?.id ?? null;
 
   function go(next: StageKey, stepId: string | null = null) {
-    const params = new URLSearchParams(searchParams);
-    params.set('stage', next);
-    if (stepId) params.set('step', stepId);
-    else params.delete('step');
+    const params = placeParams(searchParams, next, stepId);
+    // Results, with one of its models open: up to the list.
+    if (next === 'results' && stage === 'results') for (const p of ['model', 'mtab']) params.delete(p);
     if (params.toString() !== searchParams.toString()) setSearchParams(params);
   }
+  /** Same step, other params (a run, a model, a deployment). */
+  function setPlace(values: Record<string, string | null>, replace = false) {
+    const params = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(values)) {
+      if (v === null) params.delete(k);
+      else params.set(k, v);
+    }
+    setSearchParams(params, { replace });
+  }
+
+  // Opened without saying which step: the one this person left it on.
+  const family = spec.data?.family_id ?? null;
+  const left = usePlaces(userId, projectId).places[family ?? '']?.search ?? null;
+  const restoring = !explicit && !!left && left !== searchParams.toString();
+  useEffect(() => {
+    if (restoring && left) setSearchParams(new URLSearchParams(left), { replace: true });
+  }, [restoring, left, setSearchParams]);
+  useEffect(() => {
+    if (family && explicit) rememberPlace(userId, projectId, family, searchParams.toString());
+  }, [family, explicit, userId, projectId, searchParams]);
   const openStep = (stepId: string) => go('columns', stepId);
   const closeStep = () => go('columns');
 
@@ -700,9 +741,11 @@ export function PipelineStudio() {
   const searchRef = useRef(search);
   searchRef.current = search;
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (opts: { force?: boolean } | void) =>
       pipelineSpecsApi.update(specId, {
         name: spec.data?.name,
+        // Asked for explicitly: a new version on top of one saved meanwhile.
+        expect_latest: !opts?.force,
         steps: effectiveSteps,
         model_selection: modelSelection,
       }),
@@ -747,7 +790,17 @@ export function PipelineStudio() {
       setExecutedRunId(run.id);
       setTrainingRunId(run.id);
       setBackgroundRunId(null);
-      updateFlowMemory(userId, projectId, (m) => recordRunStarted(m, run.id, Date.now()));
+      // Train, Results and Deploy now talk about the new run.
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          for (const p of ['run', 'model', 'mtab', 'tab', 'sort', 'pick', 'page', 'a', 'b', 'view', 'dmodel']) {
+            params.delete(p);
+          }
+          return params;
+        },
+        { replace: true },
+      );
       qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
     },
   });
@@ -759,9 +812,28 @@ export function PipelineStudio() {
     executedRunId ??
     (runs.data ?? []).find((r) => r.status === 'queued' || r.status === 'running')?.id ??
     null;
-  const latestRun =
-    [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
-  const resultsRunId = watchedRunId ?? latestRun?.id ?? null;
+  const sortedRuns = useMemo(
+    () => [...(runs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    [runs.data],
+  );
+  const latestRun = sortedRuns[0] ?? null;
+  // The run on screen: the one chosen (if it is still there), else the one in
+  // progress, else the newest with results.
+  const runParam = searchParams.get('run');
+  const chosenRun =
+    runParam && (!runs.data || runParam === executedRunId || sortedRuns.some((r) => r.id === runParam))
+      ? runParam
+      : null;
+  const shownRunId =
+    chosenRun ??
+    watchedRunId ??
+    sortedRuns.find((r) => r.status === 'succeeded')?.id ??
+    latestRun?.id ??
+    null;
+  const deployments = usePipelineDeployments(wsId, sortedRuns);
+  /** Another run: its own tab, sort, picks and model. */
+  const chooseRun = (id: string) =>
+    setPlace({ run: id, model: null, mtab: null, sort: null, pick: null, page: null, a: null, b: null, dmodel: null });
 
   // ── What is wrong, in words ──────────────────────────────────────
 
@@ -782,7 +854,7 @@ export function PipelineStudio() {
     (e) => models.data?.find((m) => m.id === e.id)?.name ?? e.id,
   );
 
-  if (spec.isLoading) {
+  if (spec.isLoading || restoring) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
   }
   // A failed background refresh keeps the editor (and its unsaved edits) on screen.
@@ -793,7 +865,12 @@ export function PipelineStudio() {
   const running = !!latestRun && (latestRun.status === 'queued' || latestRun.status === 'running');
   const runState: StageState =
     latestRun?.status === 'succeeded' ? 'done' : latestRun?.status === 'failed' ? 'problem' : 'todo';
+  const trainedRuns = sortedRuns.filter((r) => r.status === 'succeeded').length;
   const stages: Record<StageKey, StageInfo> = {
+    data: {
+      state: !dataSourceId || profile.error ? 'problem' : profile.data ? 'done' : 'todo',
+      summary: profile.data?.name ?? (dataSourceId ? t('datasetStrip.unnamed') : t('datasetStrip.none')),
+    },
     columns: {
       state: Object.keys(problems).length > 0 ? 'problem' : steps.length > 0 ? 'done' : 'todo',
       summary: t('stages.summary.columns', { count: steps.length }),
@@ -807,7 +884,7 @@ export function PipelineStudio() {
             : 'problem',
       summary: t('stages.summary.models', { count: modelNames.length }),
     },
-    review: {
+    train: {
       state: runState,
       summary: running
         ? t('stages.summary.training')
@@ -816,6 +893,20 @@ export function PipelineStudio() {
           : latestRun?.status === 'failed'
             ? t('stages.summary.failed')
             : t('stages.summary.notTrained'),
+    },
+    results: {
+      state: trainedRuns > 0 ? 'done' : 'todo',
+      summary:
+        trainedRuns > 0 ? t('stages.summary.results', { count: trainedRuns }) : t('stages.summary.trainFirst'),
+    },
+    deploy: {
+      state: deployments.items.length > 0 ? 'done' : 'todo',
+      summary:
+        deployments.items.length > 0
+          ? t('stages.summary.deploy', { count: deployments.items.length })
+          : trainedRuns > 0
+            ? t('stages.summary.notDeployed')
+            : t('stages.summary.trainFirst'),
     },
   };
 
@@ -836,9 +927,13 @@ export function PipelineStudio() {
         })
     : undefined;
   const busy = save.isPending || readOnly;
-  const chipRunId = backgroundRunId ?? (stage !== 'review' ? trainingRunId : null);
+  const chipRunId = backgroundRunId ?? (stage !== 'train' ? trainingRunId : null);
+  const latestElsewhere = (() => {
+    const p = save.error ? parseApiError(save.error) : null;
+    const id = p?.code === 'pipeline_changed_elsewhere' ? p.params.latest_id : null;
+    return typeof id === 'string' ? id : null;
+  })();
   const trainErr = trainAction.error && trainAction.error !== save.error ? trainAction.error : null;
-  const runsCount = runs.data?.length ?? 0;
 
   const stepList = (
     <StepList
@@ -861,6 +956,7 @@ export function PipelineStudio() {
   return (
     // One scroll container (the page): no fixed heights and no nested
     // vertical scroll boxes, which would trap the wheel.
+    <RunLinksContext.Provider value={runLinks}>
     <div
       ref={rootRef}
       style={{ '--shell-top': `${shellTop}px` } as CSSProperties}
@@ -872,6 +968,7 @@ export function PipelineStudio() {
           meta={
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
+                <>
                 <select
                   aria-label={t('editor.versionAria')}
                   className="input !w-auto !py-1 text-xs"
@@ -886,15 +983,20 @@ export function PipelineStudio() {
                     </option>
                   ))}
                 </select>
+                <HelpTip id="studio.pipelineVersion" />
+                </>
               ) : (
                 <span className="pill-neutral">
                   {t('list.version', { version: spec.data.version })}
                 </span>
               )}
               {dirty ? (
-                <span className="pill-warn" role="status" title={draftKept ? t('draft.kept') : undefined}>
-                  {t('editor.unsaved')}
-                </span>
+                <>
+                  <span className="pill-warn" role="status" title={draftKept ? t('draft.kept') : undefined}>
+                    {t('editor.unsaved')}
+                  </span>
+                  <HelpTip id="studio.savedVersion" />
+                </>
               ) : (
                 <span className="text-[12.5px]">{t('editor.allSaved')}</span>
               )}
@@ -947,7 +1049,21 @@ export function PipelineStudio() {
             {t('editor.readOnly')}
           </p>
         )}
-        {save.error && <p className="error">{errorMessage(save.error)}</p>}
+        {save.error && (
+          <p className="error flex flex-wrap items-center gap-2" role="alert">
+            {errorMessage(save.error)}
+            {latestElsewhere && (
+              <Button onClick={() => nav(`${editorPath(latestElsewhere)}${search}`)}>
+                {t('editor.openLatest')}
+              </Button>
+            )}
+            {latestElsewhere && (
+              <Button onClick={() => save.mutate({ force: true })} disabled={save.isPending}>
+                {t('editor.saveAnyway')}
+              </Button>
+            )}
+          </p>
+        )}
         {!dataSourceId && <p className="error">{t('editor.noDataSource')}</p>}
       </header>
 
@@ -957,11 +1073,30 @@ export function PipelineStudio() {
         {wide && (
           <aside className="sticky top-[calc(var(--pipe-top)+16px)] space-y-3">
             <StageList current={stage} stages={stages} onGo={go} />
-            {stepList}
+            {(stage === 'columns' || stage === 'models' || stage === 'train') && stepList}
           </aside>
         )}
 
         <div className="min-w-0">
+          {stage === 'data' && (
+            <PipelineDataStage
+              spec={spec.data}
+              wsId={wsId}
+              projectId={projectId}
+              profile={profile.data}
+              loading={profile.isLoading}
+              error={profile.error ? errorMessage(profile.error) : null}
+              target={target}
+              isForecast={isForecast}
+              exploreHref={
+                dataSourceId
+                  ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile?project=${projectId}`
+                  : null
+              }
+              readOnly={readOnly}
+            />
+          )}
+
           {stage === 'columns' && editingStep && draft && (
             <StepEditor
               key={editingStep.id}
@@ -1001,11 +1136,7 @@ export function PipelineStudio() {
                 target={target}
                 isForecast={isForecast}
                 dateColumn={dateColumn}
-                profileHref={
-                  dataSourceId
-                    ? `/workspaces/${wsId}/datasets/${dataSourceId}/profile?project=${projectId}`
-                    : null
-                }
+                onOpenData={dataSourceId ? () => go('data') : null}
               />
               {isForecast && target && (
                 <p
@@ -1106,6 +1237,7 @@ export function PipelineStudio() {
 
           {stage === 'models' && (
             <section aria-labelledby="models-stage-title">
+              <div className="flex items-center gap-1.5">
               <h2
                 id="models-stage-title"
                 tabIndex={-1}
@@ -1114,6 +1246,8 @@ export function PipelineStudio() {
               >
                 {t('modelsStage.title')}
               </h2>
+              <HelpTip id="studio.modelsStage" />
+              </div>
               <p className="mb-3 mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">
                 {t('modelsStage.lead')}
               </p>
@@ -1140,13 +1274,17 @@ export function PipelineStudio() {
             </section>
           )}
 
-          {stage === 'review' &&
+          {stage === 'train' &&
             (trainingRunId ? (
               <TrainingOverlay
                 runId={trainingRunId}
                 onBackground={() => {
                   setBackgroundRunId(trainingRunId);
                   setTrainingRunId(null);
+                }}
+                onSucceeded={() => {
+                  setTrainingRunId(null);
+                  void qc.invalidateQueries({ queryKey: ['runs', 'for-experiment'] });
                 }}
                 onBackToAlgorithms={() => {
                   setTrainingRunId(null);
@@ -1180,45 +1318,51 @@ export function PipelineStudio() {
                 dirty={dirty}
                 onGo={go}
                 onOpenStep={openStep}
-                resultsHref={resultsRunId ? `/runs/${resultsRunId}?tab=leaderboard` : null}
+                onResults={shownRunId ? () => go('results') : null}
               >
-                {watchedRunId && (
-                  <div className="mt-5">
-                    <PipelineStudioRunStatus runId={watchedRunId} />
-                  </div>
+                {shownRunId && (
+                  <PipelineTrainRun runs={sortedRuns} runId={shownRunId} onRun={chooseRun} />
                 )}
-                {/* Runs launched from this pipeline (any version) */}
-                <details className="mt-5">
-                  <summary className="cursor-pointer select-none text-[14px] font-semibold text-ink-900 dark:text-ink-50">
-                    {t('editor.runsHeading')}{' '}
-                    <span className="font-normal text-ink-500 dark:text-ink-400">({runsCount})</span>
-                  </summary>
-                  {runsCount === 0 ? (
-                    <p className="mt-2 text-[13px] text-ink-500 dark:text-ink-400">
-                      {t('editor.noRuns')}
-                    </p>
-                  ) : (
-                    <ul className="mt-2 divide-y divide-ink-100 rounded-[12px] border border-[#ececef] bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
-                      {runs.data!.map((r) => (
-                        <li key={r.id}>
-                          <Link
-                            to={`/runs/${r.id}`}
-                            className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-ink-50 dark:hover:bg-ink-950/40"
-                          >
-                            <span className="font-mono text-sm text-ink-700 dark:text-ink-300">
-                              {r.id.slice(0, 8)}
-                            </span>
-                            <span className="pill-neutral">{t(`runStatus.status.${r.status}`)}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </details>
               </ReviewStage>
             ))}
 
-          {!editingStep && !(stage === 'review' && trainingRunId) && (
+          <Suspense
+            fallback={
+              <p role="status" className="text-[13px] text-ink-500 dark:text-ink-400">
+                {t('editor.loading')}
+              </p>
+            }
+          >
+          {stage === 'results' && (
+            <PipelineResultsStage
+              runs={sortedRuns}
+              runId={shownRunId}
+              onRun={chooseRun}
+              onGo={go}
+              onDeploy={(trialId) => {
+                const params = placeParams(searchParams, 'deploy');
+                params.set('dmodel', trialId);
+                if (shownRunId) params.set('run', shownRunId);
+                setSearchParams(params);
+              }}
+            />
+          )}
+
+          {stage === 'deploy' && (
+            <PipelineDeployStage
+              wsId={wsId}
+              runs={sortedRuns}
+              runId={chosenRun ?? sortedRuns.find((r) => r.status === 'succeeded')?.id ?? null}
+              onRun={chooseRun}
+              onGo={go}
+              trialId={searchParams.get('dmodel')}
+              deploymentId={searchParams.get('deployment')}
+              onDeployment={(id) => setPlace({ deployment: id }, true)}
+            />
+          )}
+          </Suspense>
+
+          {!editingStep && !(stage === 'train' && trainingRunId) && !(stage === 'results' && searchParams.get('model')) && (
             <StageNav current={stage} onGo={go} />
           )}
         </div>
@@ -1261,5 +1405,6 @@ export function PipelineStudio() {
         <CommentsPanel target="pipeline_spec" targetId={spec.data.id} projectId={projectId} />
       </Dialog>
     </div>
+    </RunLinksContext.Provider>
   );
 }

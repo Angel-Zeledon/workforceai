@@ -484,7 +484,7 @@ def create_deployment(
     require_workspace_writer(user, db, p.workspace_id)
 
     slug = payload.get("endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -567,7 +567,7 @@ def create_deployment_from_version(
     if v is None or v.registered_model_id != model_id:
         raise ApiError(status.HTTP_404_NOT_FOUND, "version_not_found", "version not found")
     slug = payload.get("endpoint_slug")
-    if not slug or not _SLUG_RE.match(slug):
+    if not isinstance(slug, str) or not _SLUG_RE.match(slug):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,
             "endpoint_slug_must_match_a_z0_9",
@@ -784,7 +784,7 @@ def rollback_deployment(
     require_workspace_writer(user, db, d.workspace_id)
 
     target_id = (payload or {}).get("pipeline_id")
-    if not target_id:
+    if not target_id or not isinstance(target_id, str):
         raise ApiError(
             status.HTTP_400_BAD_REQUEST, "pipeline_id_is_required", "pipeline_id is required"
         )

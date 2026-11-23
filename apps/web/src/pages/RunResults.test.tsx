@@ -220,9 +220,9 @@ describe('<RunLeaderboard>', () => {
     await userEvent.click(screen.getByRole('button', { name: /^R2/ }));
     expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'unknown', 'fast']);
 
-    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^training time/i }));
     expect(rowNames().map((n) => n.trim())).toEqual(['fast', 'slow', 'unknown']);
-    await userEvent.click(screen.getByRole('button', { name: /training time/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^training time/i }));
     expect(rowNames().map((n) => n.trim())).toEqual(['slow', 'fast', 'unknown']);
   });
 
@@ -274,6 +274,19 @@ describe('<RunLeaderboard>', () => {
     renderPage();
     expect(await screen.findByText(/no models were trained/i)).toBeInTheDocument();
     expect(screen.getByText(/no model finished successfully/i)).toBeInTheDocument();
+  });
+
+  it('when every model failed, groups the reasons and offers Edit pipeline', async () => {
+    setRun({ status: 'failed' });
+    setTrials([
+      trial('a', { status: 'failed', has_artifact: false, error: 'bad column' }),
+      trial('b', { status: 'failed', has_artifact: false, error: 'bad column' }),
+      trial('c', { status: 'failed', has_artifact: false, error: 'out of memory' }),
+    ]);
+    renderPage();
+    expect(await screen.findByText(/why they failed/i)).toBeInTheDocument();
+    expect(screen.getByText(/bad column/)).toBeInTheDocument();
+    expect(screen.getByText(/2 models failed for this reason/i)).toBeInTheDocument();
   });
 });
 

@@ -1,7 +1,6 @@
 /** One line on top of the columns: which data, how big, what is predicted. */
 
-import { ArrowUpRight, CalendarDays, Database, Target } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { CalendarDays, Database, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DatasetProfile } from '@/api/endpoints';
 import { formatInteger, formatPercent } from '@/i18n/format';
@@ -13,7 +12,8 @@ export interface DatasetStripProps {
   target: string | null;
   isForecast: boolean;
   dateColumn: string | null;
-  profileHref: string | null;
+  /** Opens the Data step. */
+  onOpenData: (() => void) | null;
 }
 
 export function DatasetStrip({
@@ -22,7 +22,7 @@ export function DatasetStrip({
   target,
   isForecast,
   dateColumn,
-  profileHref,
+  onOpenData,
 }: DatasetStripProps) {
   const { t } = useTranslation('studio');
   return (
@@ -77,14 +77,14 @@ export function DatasetStrip({
           <span className="font-mono font-semibold text-ink-900 dark:text-ink-50">{dateColumn}</span>
         </span>
       )}
-      {profileHref && (
-        <Link
-          to={profileHref}
-          className="inline-flex items-center gap-1 font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-300 sm:ml-auto"
+      {onOpenData && (
+        <button
+          type="button"
+          onClick={onOpenData}
+          className="font-medium text-accent-700 underline-offset-2 hover:underline dark:text-accent-300 sm:ml-auto"
         >
           {t('datasetStrip.profileLink')}
-          <ArrowUpRight size={14} aria-hidden />
-        </Link>
+        </button>
       )}
     </div>
   );

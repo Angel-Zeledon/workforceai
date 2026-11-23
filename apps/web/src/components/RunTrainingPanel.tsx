@@ -11,6 +11,7 @@ import { TrainingSetupCard } from '@/components/TrainingSetupCard';
 import { WorkerLoadCard } from '@/components/WorkerLoadCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { isRunPending, type RunResultsData } from '@/pages/useRunResults';
 
 export function RunTrainingPanel({
@@ -54,6 +55,7 @@ export function RunTrainingPanel({
           <div className="min-w-0">
             <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-ink-900 dark:text-ink-50">
               {t('runPage.eventLog')}
+              <HelpTip id="runs.runLog" />
               {pending && (
                 <span className="inline-flex h-1.5 w-1.5 rounded-full bg-accent-500 animate-pulse motion-reduce:animate-none" />
               )}

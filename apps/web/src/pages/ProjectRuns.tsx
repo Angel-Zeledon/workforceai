@@ -21,6 +21,7 @@ import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
 import { openInPipelineHref } from '@/nav/runLinks';
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useUrlState } from '@/nav/useUrlState';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
@@ -139,7 +140,13 @@ export function ProjectRuns() {
                 <tr>
                   {COLUMNS.map((c) => (
                     <th key={c} className="px-4 py-2 text-left font-medium">
-                      {t(`projectRuns.columns.${c}`)}
+                      {c === 'run' || c === 'bestModel' ? (
+                        <WithHelp id={c === 'run' ? 'runs.runColumns' : 'runs.bestModel'}>
+                          {t(`projectRuns.columns.${c}`)}
+                        </WithHelp>
+                      ) : (
+                        t(`projectRuns.columns.${c}`)
+                      )}
                     </th>
                   ))}
                 </tr>

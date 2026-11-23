@@ -4,10 +4,8 @@
  */
 import { ArrowUpRight, FlaskConical, Rocket } from 'lucide-react';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { deploymentsApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Deployment, Run } from '@/api/types';
 import { DeployExportPanel } from '@/components/deploy/DeployExportPanel';
@@ -20,6 +18,7 @@ import { StageBlocked } from '@/components/StageBlocked';
 import { StageHeading } from '@/components/StageHeading';
 import type { StageKey } from '@/components/stageBar.helpers';
 import { Button } from '@/components/ui/Button';
+import { usePipelineDeployments } from '@/hooks/usePipelineDeployments';
 import { formatDateTime, formatInteger } from '@/i18n/format';
 import { useRunResults } from '@/pages/useRunResults';
 
@@ -34,21 +33,6 @@ export interface PipelineDeployStageProps {
   /** Deployment to open first (the one just made, the last one looked at). */
   deploymentId: string | null;
   onDeployment: (id: string | null) => void;
-}
-
-/** Live deployments of models trained by this pipeline, newest first. */
-export function usePipelineDeployments(wsId: string, runs: readonly Run[]) {
-  const query = useQuery({
-    queryKey: ['deployments', 'by-workspace', wsId],
-    queryFn: () => deploymentsApi.list(wsId),
-    enabled: !!wsId && runs.length > 0,
-    staleTime: 30_000,
-  });
-  const ids = new Set(runs.map((r) => r.id));
-  const items = (query.data ?? [])
-    .filter((d) => d.run_id !== null && ids.has(d.run_id) && d.status !== 'archived')
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return { items, isLoading: query.isLoading, error: query.error };
 }
 
 export function PipelineDeployStage({

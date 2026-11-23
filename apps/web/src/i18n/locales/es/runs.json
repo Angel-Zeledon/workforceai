@@ -660,7 +660,11 @@
     "horizonFolds_one": "horizonte {{fh}} · {{count}} partición",
     "horizonFolds_other": "horizonte {{fh}} · {{count}} particiones",
     "horizonFoldsKind_one": "horizonte {{fh}} · {{count}} partición {{strategy}}",
-    "horizonFoldsKind_other": "horizonte {{fh}} · {{count}} particiones {{strategy}}"
+    "horizonFoldsKind_other": "horizonte {{fh}} · {{count}} particiones {{strategy}}",
+    "allFailedWhy": "Por qué fallaron",
+    "editPipeline": "Editar pipeline",
+    "failedGroup_one": "{{count}} modelo falló por este motivo",
+    "failedGroup_other": "{{count}} modelos fallaron por este motivo"
   },
   "forecastWorkbench": {
     "title": "Mesa de trabajo de pronósticos",
@@ -699,7 +703,8 @@
     "plotLabel": "{{side}} · {{model}}",
     "rank": "Puesto #{{rank}}",
     "rankBest": "Puesto #{{rank}} · Mejor",
-    "open": "Abrir →"
+    "open": "Abrir →",
+    "sameModel": "Elegiste el mismo modelo en los dos lados. Elige un modelo distinto en una de las listas para compararlos."
   },
   "plotTitles": {
     "confusion_matrix": "Matriz de confusión",
@@ -751,7 +756,10 @@
     "title": "Ficha del modelo",
     "subtitle": "Diagnósticos del modelo producido por la ejecución {{id}}.",
     "loadingRun": "Cargando los detalles de la ejecución…",
-    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\"."
+    "noPlots": "Todavía no hay gráficos de diagnóstico para el tipo de tarea \"{{task}}\".",
+    "nameCount": "{{count}} de {{max}} caracteres",
+    "nameExistsNext": "Ya existe un modelo llamado \"{{name}}\". Esto le agrega la versión {{next}}; las versiones existentes no cambian.",
+    "nameExists": "Ya existe un modelo llamado \"{{name}}\". Esto le agrega una versión nueva; las versiones existentes no cambian."
   },
   "trialDetail": {
     "context": {

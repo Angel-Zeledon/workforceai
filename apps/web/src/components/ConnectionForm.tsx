@@ -9,6 +9,8 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { WithHelp } from '@/components/ui/HelpTip';
+
 import { secretsApi } from '@/api/endpoints';
 import { Select } from './ui/Select';
 import { AdvancedSection } from './ui/AdvancedSection';
@@ -105,7 +107,9 @@ export function ConnectionFields({
             hint={t('connectionForm.advancedHint')}
           >
             <div>
-              <span className="field">{t('connectionForm.credentialsLabel')}</span>
+              <span className="field">
+                <WithHelp id="data.credentials">{t('connectionForm.credentialsLabel')}</WithHelp>
+              </span>
               <Select
                 aria-label={t('connectionForm.credentialsLabel')}
                 value={secretId}

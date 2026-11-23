@@ -295,7 +295,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
 
   it('review: summary, earlier runs and a good check', async () => {
     const user = userEvent.setup();
-    renderPseudo(editor('?stage=review'));
+    renderPseudo(editor('?step=train'));
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
     expect(screen.getByText(pseudo('succeeded'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
@@ -304,7 +304,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
   });
 
   it('models', async () => {
-    renderPseudo(editor('?stage=models'));
+    renderPseudo(editor('?step=models'));
     expect(await screen.findByText(pseudo('Which models to try'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: DATA });
   });
@@ -316,7 +316,7 @@ describe('no raw literals: Pipeline Studio editor', () => {
       remaining_columns: [],
     });
     const user = userEvent.setup();
-    renderPseudo(editor('?stage=review'));
+    renderPseudo(editor('?step=train'));
     await screen.findByText('iris.csv');
     await user.click(screen.getByRole('button', { name: pseudo('Check without running') }));
     expect(await screen.findByText(pseudo('1 step needs a fix:'))).toBeInTheDocument();

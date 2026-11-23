@@ -4,6 +4,7 @@
  * leaves the pipeline, except the link to the run's own page.
  */
 import { ArrowLeft, ArrowUpRight, BarChart3, Rocket, Settings2 } from 'lucide-react';
+import { Suspense, lazy } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Run } from '@/api/types';
@@ -18,8 +19,9 @@ import { useUrlTab } from '@/nav/useUrlTab';
 import { ForecastPanel } from '@/pages/ForecastWorkbench';
 import { RunLeaderboard } from '@/pages/RunResults';
 import { TrialComparePanel } from '@/pages/TrialCompare';
-import { TrialView } from '@/pages/TrialDetail';
 import { useRunResults } from '@/pages/useRunResults';
+
+const TrialView = lazy(() => import('@/pages/TrialDetail').then((m) => ({ default: m.TrialView })));
 
 type ResultsTab = 'leaderboard' | 'compare' | 'forecast';
 
@@ -95,7 +97,9 @@ function RunResultsBody({
             {t('resultsStage.modelOf', { model: model ? data.nameOf(model) : '' })}
           </h2>
         </div>
-        <TrialView key={modelId} runId={runId} trialId={modelId} />
+        <Suspense fallback={<p role="status" className="text-[13px] text-ink-500">{tr('trialDetail.loading')}</p>}>
+          <TrialView key={modelId} runId={runId} trialId={modelId} />
+        </Suspense>
       </div>
     );
   }

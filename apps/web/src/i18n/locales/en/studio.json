@@ -148,6 +148,10 @@
     "namePlaceholder": "e.g. customer churn recipe",
     "taskLabel": "Task",
     "noCsvSources": "No data sources in this workspace yet — upload one first.",
+    "needName": "To create it, give it a name.",
+    "needDataSource": "To create it, pick a data source.",
+    "needTarget": "To create it, pick the target column.",
+    "uploadCsv": "Upload a CSV",
     "pickDataSource": "— pick a data source —",
     "pickColumn": "— pick a column —",
     "timeSeriesTargetHint": "The series to forecast. A single date column becomes the time index; other columns are used as exogenous inputs.",
@@ -165,6 +169,8 @@
     "notFound": "Pipeline not found.",
     "versionAria": "Version",
     "unsaved": "Unsaved changes",
+    "openLatest": "Open the latest version",
+    "saveAnyway": "Save mine as a new version",
     "comments": "Comments",
     "commentsBody": "One thread per pipeline, shared by all its versions.",
     "noDataSource": "No data source backs this pipeline’s dataset anymore — it may have been deleted. Checking and training will not work until the dataset is reconnected.",
@@ -379,11 +385,14 @@
     }
   },
   "stages": {
-    "aria": "Parts of this pipeline",
+    "aria": "Steps of this pipeline",
     "names": {
+      "data": "Data",
       "columns": "Columns",
       "models": "Models",
-      "review": "Review & run"
+      "train": "Train",
+      "results": "Results",
+      "deploy": "Deploy"
     },
     "state": {
       "done": "done",
@@ -401,11 +410,17 @@
       "notTrained": "Not run yet",
       "training": "Running now",
       "trained": "Last run finished",
-      "failed": "Last run failed"
+      "failed": "Last run failed",
+      "results_one": "{{count}} run with results",
+      "results_other": "{{count}} runs with results",
+      "trainFirst": "Train first",
+      "notDeployed": "Not deployed yet",
+      "deploy_one": "{{count}} endpoint",
+      "deploy_other": "{{count}} endpoints"
     },
     "back": "Back: {{stage}}",
     "next": "Next: {{stage}}",
-    "navAria": "Previous and next part"
+    "navAria": "Previous and next step"
   },
   "board": {
     "title": "What to do with each column",
@@ -621,11 +636,11 @@
     "targetAria": "About the target column",
     "targetHint": "Chosen when the pipeline was created. To predict another column, duplicate the pipeline from the list and pick another target.",
     "dateIndex": "Dates in",
-    "profileLink": "Explore the data"
+    "profileLink": "See the data"
   },
   "reviewStage": {
-    "title": "Review and run",
-    "lead": "This is what will run. Press \"Change\" to go back to any part.",
+    "title": "Train",
+    "lead": "This is what will be trained. Press \"Change\" to go back to any step.",
     "change": "Change",
     "changeAria": "Change: {{stage}}",
     "noSteps": "The columns go in as they are. Missing values and categories are prepared automatically.",
@@ -646,10 +661,72 @@
     "dataset": "Dataset",
     "predicts": "predicts {{target}}"
   },
+  "runPicker": {
+    "label_one": "Run",
+    "label_other": "Run ({{count}} in total)",
+    "unknown": "Current run",
+    "newest": "newest"
+  },
+  "dataStage": {
+    "title": "Data",
+    "lead": "The dataset this pipeline learns from.",
+    "change": "Use another dataset",
+    "explore": "Explore it in Data",
+    "rows": "Rows",
+    "columns": "Columns",
+    "empty": "Empty cells",
+    "duplicates": "Repeated rows",
+    "noTarget": "No column to predict: this pipeline looks for patterns.",
+    "warnings_zero": "Warnings",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "noWarnings": "Nothing to warn about in this dataset.",
+    "fewer": "Show fewer",
+    "allWarnings": "Show all {{n}}",
+    "sample_one": "{{count}} example row",
+    "sample_other": "{{count}} example rows",
+    "quality": "Data quality: {{score}} of 100"
+  },
+  "trainStage": {
+    "runTitle": "Training of this pipeline",
+    "seeResults": "See its results",
+    "gone": "This run is no longer available. Choose another one."
+  },
+  "resultsStage": {
+    "title": "Results",
+    "lead": "The models this pipeline trained. Open, compare, download or deploy any of them.",
+    "tabsAria": "Sections of the results",
+    "noneTitle": "There are no results yet",
+    "noneBody": "Results appear here when this pipeline is trained.",
+    "goTrain": "Go to Train",
+    "back": "Back to results",
+    "modelOf": "Model: {{model}}",
+    "deployBest": "Deploy the best model",
+    "openRun": "Open this run's page"
+  },
+  "deployStage": {
+    "title": "Deploy",
+    "lead": "Put any model of this pipeline to work and try it here.",
+    "noneTitle": "There is no model to deploy yet",
+    "noneBody": "Train this pipeline first: every model it trains can be deployed.",
+    "trainingTitle": "The models are still training",
+    "trainingBody": "They can be deployed as soon as the training finishes.",
+    "existing_zero": "Endpoints of this pipeline",
+    "existing_one": "{{count}} endpoint of this pipeline",
+    "existing_other": "{{count}} endpoints of this pipeline",
+    "noDeployments": "No model of this pipeline is deployed yet. Deploy one below.",
+    "tryIt": "URL and test",
+    "hide": "Hide",
+    "openDeployment": "Open its page",
+    "newTitle": "Deploy a model",
+    "noModelsTitle": "This run has no model to deploy",
+    "noModelsBody": "Choose another run, or look at why its models did not finish.",
+    "goResults": "Go to Results"
+  },
   "draft": {
     "restored": "Restored your unsaved changes",
     "from": "from {{date}}",
-    "newerSaved": "They were made on version {{version}}, and version {{newest}} was saved later. Saving adds a new version from these changes; version {{newest}} stays as it is.",
+    "newerSaved": "They were made on version {{version}}, and version {{newest}} was saved later. Nothing is replaced: saving asks first, and version {{newest}} is kept.",
     "discard": "Discard",
     "discarded": "Unsaved changes discarded",
     "other": "You have unsaved changes made on version {{version}} ({{date}}).",

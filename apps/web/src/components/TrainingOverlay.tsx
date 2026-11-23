@@ -30,6 +30,8 @@ export interface TrainingOverlayProps {
   runId: string;
   /** Hide the overlay without cancelling the run. */
   onBackground: () => void;
+  /** Training ended well (the results open right after). */
+  onSucceeded?: () => void;
   /** Failure path: return to the algorithm picker. */
   onBackToAlgorithms: () => void;
 }
@@ -37,6 +39,7 @@ export interface TrainingOverlayProps {
 export function TrainingOverlay({
   runId,
   onBackground,
+  onSucceeded,
   onBackToAlgorithms,
 }: TrainingOverlayProps) {
   const { t } = useTranslation('runs');
@@ -54,9 +57,10 @@ export function TrainingOverlay({
   useEffect(() => {
     if (p.status === 'succeeded' && !navigated.current) {
       navigated.current = true;
+      onSucceeded?.();
       nav(links.results(runId), { replace: true });
     }
-  }, [p.status, runId, nav, links]);
+  }, [p.status, runId, nav, links, onSucceeded]);
 
   const failed = p.status === 'failed' || p.status === 'cancelled';
 

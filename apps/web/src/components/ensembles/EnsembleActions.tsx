@@ -22,6 +22,7 @@ import {
   softVotingBlocker,
   type EnsembleMember,
 } from './ensembles.helpers';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 export function EnsembleActionBar({
   count,
@@ -246,7 +247,7 @@ export function EnsembleDialog({
               id="blend-method-label"
               className="text-[13px] font-medium text-ink-900 dark:text-ink-50"
             >
-              {t('ensembles.method')}
+              <WithHelp id="runs.blend">{t('ensembles.method')}</WithHelp>
             </p>
             {options.blend_methods.length > 1 ? (
               <SegmentedControl<string>
@@ -275,12 +276,15 @@ export function EnsembleDialog({
           </div>
         ) : (
           <div className="space-y-2">
-            <label
-              htmlFor="stack-meta-learner"
-              className="block text-[13px] font-medium text-ink-900 dark:text-ink-50"
-            >
-              {t('ensembles.metaLearner')}
-            </label>
+            <div className="flex items-center gap-1">
+              <label
+                htmlFor="stack-meta-learner"
+                className="block text-[13px] font-medium text-ink-900 dark:text-ink-50"
+              >
+                {t('ensembles.metaLearner')}
+              </label>
+              <HelpTip id="runs.metaLearner" />
+            </div>
             <Select
               id="stack-meta-learner"
               value={metaLearner}

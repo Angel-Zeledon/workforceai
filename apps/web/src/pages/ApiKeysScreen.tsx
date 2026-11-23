@@ -26,6 +26,8 @@ import { clampPage, paginate } from '@/components/ui/paginate';
 import { formatDate, formatInteger } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { HelpLabel } from '@/components/workspace/HelpLabel';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 function isActive(k: {
   revoked_at: string | null;
@@ -132,14 +134,14 @@ export function ApiKeysPanel() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim() && !noScopes) create.mutate();
+                if (name.trim() && !noScopes && !create.isPending) create.mutate();
               }}
               className="space-y-4"
             >
               <div>
-                <label className="field" htmlFor="key-name">
+                <HelpLabel htmlFor="key-name" help="workspace.apiKey">
                   {t('apiKeys.nameLabel')} <span className="text-danger-700 dark:text-danger-400">*</span>
-                </label>
+                </HelpLabel>
                 <input
                   id="key-name"
                   className="input"
@@ -150,9 +152,9 @@ export function ApiKeysPanel() {
                 />
               </div>
               <div>
-                <label className="field" htmlFor="key-expiry">
+                <HelpLabel htmlFor="key-expiry" help="workspace.apiKeyExpiry">
                   {t('apiKeys.expiryLabel')}
-                </label>
+                </HelpLabel>
                 <input
                   id="key-expiry"
                   type="number"
@@ -165,7 +167,9 @@ export function ApiKeysPanel() {
                 />
               </div>
               <fieldset>
-                <legend className="field">{t('apiKeys.scopesLabel')}</legend>
+                <legend className="field">
+                  <WithHelp id="workspace.apiKeyScopes">{t('apiKeys.scopesLabel')}</WithHelp>
+                </legend>
                 <div className="flex flex-wrap gap-4">
                   {KEY_SCOPES.filter((sc) => sc !== 'admin' || isSuperuser).map((sc) => (
                     <label key={sc} className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-300">
@@ -222,10 +226,10 @@ export function ApiKeysPanel() {
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.name', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.prefixColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyPrefix">{t('apiKeys.prefixColumn')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.scopesColumn')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('apiKeys.lastUsedColumn')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyScopes">{t('apiKeys.scopesColumn')}</WithHelp></th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="workspace.apiKeyLastUsed">{t('apiKeys.lastUsedColumn')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('apiKeys.expiresColumn')}</th>
                       <th className="px-4 py-2 text-left font-medium">{t('fields.created', { ns: 'common' })}</th>
                       <th className="px-4 py-2 text-right font-medium">{t('apiKeys.actionColumn')}</th>

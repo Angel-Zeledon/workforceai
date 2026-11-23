@@ -328,7 +328,7 @@ describe('no raw literals', () => {
     m.batchList.mockResolvedValue([job({ id: 'b-4', status: 'failed', error: 'prediction failed: ValueError: x', input_filename: 'june.csv' })]);
     renderPseudo(<BatchPredictPanel deploymentId="d1" active={false} pollMs={10} />, { wrapper: plain });
     expect(await screen.findByText('june.csv')).toBeInTheDocument();
-    expect(screen.getByText(pseudo('This deployment is not active, so it cannot run predictions. Reactivate it to upload a file.'))).toBeInTheDocument();
+    expect(screen.getByText(pseudo('This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.'))).toBeInTheDocument();
     expectNoRawLiterals(document.body, { allow: ['june.csv', DATE] });
   });
 

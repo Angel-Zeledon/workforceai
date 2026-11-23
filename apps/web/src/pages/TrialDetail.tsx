@@ -68,6 +68,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { Tabs } from '@/components/ui/Tabs';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import { MetricHelp } from '@/components/MetricHelp';
 import type { MenuEntry } from '@/components/ui/OverflowMenu';
 import { useRunLinks } from '@/nav/runLinks';
 import { useUrlTab } from '@/nav/useUrlTab';
@@ -529,6 +531,9 @@ export function TrialView({ runId, trialId }: { runId: string; trialId: string }
               >
                 <div className="text-xs font-medium text-ink-500 dark:text-ink-400 uppercase tracking-wider">
                   {k}
+                  <span className="ml-1 inline-block align-middle normal-case tracking-normal">
+                    <MetricHelp metric={k} />
+                  </span>
                   {k === primaryMetric && (
                     <span className="ml-1 text-accent-500" title={t('trialDetail.primaryMetric')}>
                       <Star className="inline h-3 w-3 fill-current" aria-hidden />
@@ -894,7 +899,7 @@ function OverviewTab({
       {deltas && deltas.length > 0 && (
         <section>
           <h2 className="h-section mb-3">
-            {t('trialDetail.vsBest')}
+            <WithHelp id="runs.vsBest">{t('trialDetail.vsBest')}</WithHelp>
             <span className="ml-2 text-xs text-ink-500 dark:text-ink-400 font-normal">
               {t('trialDetail.vsBestHint')}
             </span>
@@ -911,7 +916,7 @@ function OverviewTab({
                     {t('trialDetail.best')}
                   </th>
                   <th className="px-4 py-2.5 text-right font-medium tabular-nums">
-                    {t('trialDetail.delta')}
+                    <WithHelp id="runs.delta">{t('trialDetail.delta')}</WithHelp>
                   </th>
                 </tr>
               </thead>
@@ -1213,6 +1218,9 @@ function PlotsTab({
 
   return (
     <div>
+      <div className="mb-2 flex justify-end">
+        <HelpTip id="runs.plots" />
+      </div>
       {groups.length > 1 && (
         <div className="inline-flex rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5 text-xs mb-4">
           {groups.map((g) => (
@@ -1275,7 +1283,7 @@ function TrialPlotCard({
     return { ...q.data.figure, layout };
   }, [q.data]);
 
-  return (
+  const plot = (
     <PlotlyFigure
       figure={figure}
       loading={q.isLoading}
@@ -1285,6 +1293,15 @@ function TrialPlotCard({
       height={300}
       hideToolbar
     />
+  );
+  if (!kind.toLowerCase().includes('shap')) return plot;
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-end">
+        <HelpTip id="terms.shap" />
+      </div>
+      {plot}
+    </div>
   );
 }
 
@@ -1303,14 +1320,17 @@ function ArtifactTab({ trial }: { trial: ArtifactTabTrial }) {
     <div className="card">
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
         <div>
-          <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">{t('runResults.size')}</dt>
+          <dt className="inline-flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
+            {t('runResults.size')}
+            <HelpTip id="runs.modelSize" />
+          </dt>
           <dd className="mt-1 font-mono text-ink-900 dark:text-ink-50">
             {formatBytes(trial.size_bytes)}
           </dd>
         </div>
         <div className="sm:col-span-2">
           <dt className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wide">
-            {t('trialDetail.sha256')}
+            <WithHelp id="runs.sha256">{t('trialDetail.sha256')}</WithHelp>
           </dt>
           <dd className="mt-1 font-mono text-xs text-ink-700 dark:text-ink-300 break-all">
             {trial.sha256 ?? EMPTY_VALUE}
@@ -1656,6 +1676,7 @@ function CompareDialog({
   currentTrialId: string;
   items: TrialListItem[];
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   const others = items.filter((x) => x.id !== currentTrialId);
   return (
@@ -1980,7 +2001,7 @@ function CVPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cvHint')}
+          {t('validation.cvHint')} <HelpTip id="runs.validation" />
         </p>
         <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('validation.folds')}
@@ -2011,13 +2032,18 @@ function CVPanel({
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:text-ink-400 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">{t('validation.fold')}</th>
+                  <th className="px-3 py-2 text-left font-medium">
+                    <WithHelp id="runs.fold">{t('validation.fold')}</WithHelp>
+                  </th>
                   {cv.data.scoring.map((m) => (
                     <th
                       key={m}
                       className="px-3 py-2 text-right font-medium tabular-nums"
                     >
-                      {m}
+                      <span className="inline-flex items-center gap-1">
+                        {m}
+                        <MetricHelp metric={m} />
+                      </span>
                     </th>
                   ))}
                 </tr>
@@ -2107,7 +2133,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
           </select>
         </label>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cohortHint')}
+          {t('validation.cohortHint')} <HelpTip id="runs.cohorts" />
         </p>
       </div>
       {cohorts.isPending && column && (
@@ -2132,7 +2158,10 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
                     key={m}
                     className="px-3 py-2 text-right font-medium tabular-nums"
                   >
-                    {m}
+                    <span className="inline-flex items-center gap-1">
+                      {m}
+                      <MetricHelp metric={m} />
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -2334,7 +2363,9 @@ export function TuneHistorySection({ params }: { params: Record<string, unknown>
 
   return (
     <section>
-      <h2 className="h-section mb-1">{t('tuning.title')}</h2>
+      <h2 className="h-section mb-1">
+        <WithHelp id="runs.tuning">{t('tuning.title')}</WithHelp>
+      </h2>
       {fallback && (
         <p className="mb-2 text-xs text-amber-700 dark:text-amber-400" data-testid="grid-fallback-note">
           {fallback.combinations != null
@@ -2601,6 +2632,7 @@ function ParentLineage({
   parentTrialIds: string[];
   kind: string | undefined;
 }) {
+  const links = useRunLinks();
   const { t } = useTranslation('runs');
   // Resolve each parent's display name lazily. The trials list is already
   // cached on the run page so this is usually a cache hit.

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.schemas import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
+from pycaret_server.api.delete_guard import active_deployment_count
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Workspace, WorkspaceMember, get_db
 from pycaret_server.errors import ApiError
@@ -116,6 +117,14 @@ def delete_workspace(
     if ws is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "workspace_not_found", "workspace not found")
     _require_admin(user, db, ws.id)
+    live = active_deployment_count(db, workspace_id=ws.id)
+    if live:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "workspace_has_live_deployments",
+            f"workspace has {live} live deployment(s); pause or delete them first",
+            count=live,
+        )
     stored = collect_workspace_objects(db, [ws.id])
     db.delete(ws)
     db.commit()

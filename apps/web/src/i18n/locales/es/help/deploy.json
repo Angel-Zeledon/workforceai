@@ -1,1 +1,155 @@
-{}
+{
+  "deployment": {
+    "title": "Despliegue",
+    "body": "Un modelo puesto a trabajar. Tiene su propia dirección web que otros programas pueden llamar para pedir predicciones. Pausarlo o borrarlo deja de responder en esa dirección; tu modelo sigue a salvo."
+  },
+  "endpoint": {
+    "title": "Endpoint",
+    "body": "El nombre que forma la dirección web de este despliegue. Los programas envían sus filas a esa dirección y reciben las predicciones."
+  },
+  "accessMode": {
+    "title": "Acceso",
+    "body": "Quién puede pedir predicciones a este despliegue: solo miembros de tu espacio, cualquiera con una clave de API o cualquier usuario con sesión. Elige el más restringido que te sirva."
+  },
+  "status": {
+    "title": "Estado",
+    "body": "Activo responde predicciones. Pausado conserva todo pero rechaza peticiones hasta que lo reanudes. Archivado está retirado y solo se guarda como registro."
+  },
+  "errorsCount": {
+    "title": "Errores",
+    "body": "Cuántas peticiones han fallado desde que empezó este despliegue: columnas o valores incorrectos, o un problema del servidor. Si crece, alguien está enviando datos erróneos."
+  },
+  "latencyP50": {
+    "title": "Latencia p50",
+    "body": "La espera típica: la mitad de las peticiones se respondió más rápido que esto y la otra mitad más lento. Menos es mejor."
+  },
+  "latencyP95": {
+    "title": "Latencia p95",
+    "body": "La espera en el extremo lento: 95 de cada 100 peticiones se respondieron al menos así de rápido. Muestra lo que vive quien tiene peor suerte.",
+    "example": "Si p50 es 40 ms y p95 es 900 ms, casi todas las llamadas son rápidas pero algunas tardan."
+  },
+  "useEndpoint": {
+    "title": "Usar este endpoint",
+    "body": "La dirección, el formato de petición y código listo para llamar a este modelo desde otro programa. La clave de API que se crea aquí solo tiene permiso para predecir, nada más."
+  },
+  "versions": {
+    "title": "Versiones",
+    "body": "Cada vez que promueves un modelo mejor con el mismo nombre se crea una versión nueva. Volver atrás hace que este despliegue use de nuevo una versión anterior, sin borrar la más nueva."
+  },
+  "sha256": {
+    "title": "SHA-256",
+    "body": "Una huella del archivo del modelo. Dos versiones con la misma huella son exactamente el mismo archivo; cualquier cambio da una distinta."
+  },
+  "ingestionKey": {
+    "title": "Clave de ingesta",
+    "body": "Un secreto que permite a tu propio servidor enviar sus predicciones a mlflow para vigilar el drift. Mantenla privada; si se filtra, rótala y la anterior deja de funcionar."
+  },
+  "externalDeployment": {
+    "title": "Despliegue externo",
+    "body": "Un modelo que sirves en otro sitio (tu nube, tus servidores). Registrarlo aquí permite a mlflow vigilarlo con las predicciones que envíes."
+  },
+  "platform": {
+    "title": "Plataforma",
+    "body": "Dónde se ejecuta este modelo fuera de mlflow. Solo cambia la etiqueta y el código de ejemplo; no se despliega nada por ti."
+  },
+  "driftScore": {
+    "title": "Puntuación de drift",
+    "body": "Un número de 0 a 1 que indica cuánto se parecen los datos que ve ahora el modelo a los de su entrenamiento. Cerca de 0 es similar; más alto, conviene revisarlo."
+  },
+  "sampleSize": {
+    "title": "Tamaño de muestra",
+    "body": "Cuántas filas se compararon para este informe. Con muestras muy pequeñas la puntuación es poco fiable."
+  },
+  "featureDrift": {
+    "title": "Drift por columna (JSON)",
+    "body": "El drift medido en cada columna por separado, en JSON como {\"edad\": 0.31}. Muestra qué columnas cambiaron, no solo que algo cambió."
+  },
+  "driftSeverity": {
+    "title": "Gravedad del drift",
+    "body": "Alta significa que varias columnas cambiaron mucho y las predicciones pueden dejar de ser fiables. Media merece vigilancia. Baja o ninguna: los datos aún se parecen a los de entrenamiento."
+  },
+  "scheduledChecks": {
+    "title": "Comprobaciones programadas",
+    "body": "mlflow compara por sí solo las predicciones recientes con las anteriores, con la frecuencia que elijas, y abre una alerta si una columna cambió demasiado."
+  },
+  "checkFrequency": {
+    "title": "Frecuencia de comprobación",
+    "body": "Cada cuánto se ejecuta la comprobación. Más seguido detecta antes los problemas, pero mira menos predicciones nuevas cada vez."
+  },
+  "psiThreshold": {
+    "title": "Umbral de PSI",
+    "body": "La puntuación PSI a partir de la cual una columna se considera con drift y genera una alerta. 0,2 es el límite habitual; bájalo para que avise antes, súbelo para recibir menos alertas."
+  },
+  "minValues": {
+    "title": "Mínimo de valores por columna",
+    "body": "Una columna con menos valores que esto se omite, porque una puntuación con unas pocas filas no es fiable. Las columnas omitidas aparecen en el informe."
+  },
+  "referenceWindow": {
+    "title": "Tamaño de referencia",
+    "body": "Cuántas de las primeras predicciones registradas se usan como la imagen \"normal\" con la que comparar."
+  },
+  "currentWindow": {
+    "title": "Ventana actual",
+    "body": "Cuántas de las predicciones más recientes se comparan con la referencia. Una ventana mayor es más estable pero reacciona más despacio."
+  },
+  "resolveAfter": {
+    "title": "Comprobaciones limpias para resolver",
+    "body": "Una alerta abierta se cierra sola tras este número de comprobaciones seguidas sin ninguna columna sobre su umbral."
+  },
+  "featureOverrides": {
+    "title": "Umbrales por columna",
+    "body": "Usa un umbral de PSI distinto para una columna, por ejemplo uno más holgado para una que cambia de forma natural cada temporada."
+  },
+  "retrainFrequency": {
+    "title": "Frecuencia de reentrenamiento",
+    "body": "Cada cuánto entrena mlflow un candidato nuevo con los mismos datos y ajustes. El modelo desplegado solo cambia si el candidato es claramente mejor."
+  },
+  "retrainMetric": {
+    "title": "Métrica principal",
+    "body": "La puntuación con la que se decide si el modelo nuevo supera al que está en uso. Elige la que más importe a tu negocio."
+  },
+  "requiredImprovement": {
+    "title": "Mejora requerida",
+    "body": "Cuánto mejor debe puntuar el modelo nuevo para sustituir al actual. Un margen mayor evita cambiar por ganancias diminutas, quizá casuales."
+  },
+  "marginType": {
+    "title": "Tipo de margen",
+    "body": "Absoluto va en las unidades de la propia métrica (0,02 de exactitud). Relativo es un porcentaje de la puntuación actual (un 2 % mejor que ahora)."
+  },
+  "retrainTimeout": {
+    "title": "Rendirse tras",
+    "body": "Si un reentrenamiento tarda más de estas horas se detiene y se registra como fallido. El modelo actual sigue sirviendo."
+  },
+  "decisionLog": {
+    "title": "Registro de decisiones",
+    "body": "Cada intento de reentrenamiento y lo que se decidió: promovido si ganó el nuevo, mantenido si el actual bastaba, fallido u omitido con el motivo."
+  },
+  "requestId": {
+    "title": "ID de petición",
+    "body": "Un código único para cada petición de predicción. Indícalo cuando pidas que revisen una llamada concreta."
+  },
+  "jsonRows": {
+    "title": "Entrada en JSON",
+    "body": "Las filas a predecir, escritas como una lista. Cada fila es un objeto cuyas claves son los nombres de las columnas con las que se entrenó el modelo."
+  },
+  "schedule": {
+    "title": "Programación",
+    "body": "Una tarea que mlflow ejecuta sola según un calendario repetido, como reentrenar o comprobar el drift. Las horas son en UTC."
+  },
+  "scheduleKind": {
+    "title": "Tipo",
+    "body": "Qué hace la programación cada vez que se ejecuta: reentrenar, comprobar drift, hacer una predicción por lotes o refrescar un conjunto de datos."
+  },
+  "webhook": {
+    "title": "Webhook",
+    "body": "Una dirección web a la que mlflow llama cuando ocurre algo (termina un entrenamiento, se abre una alerta), para que otras herramientas reaccionen sin que nadie vigile."
+  },
+  "webhookSecret": {
+    "title": "Secreto de firma",
+    "body": "Una contraseña opcional con la que mlflow firma cada mensaje, para que tu receptor compruebe que viene de aquí. Un webhook sin firma se puede falsificar."
+  },
+  "webhookEvents": {
+    "title": "Eventos",
+    "body": "Qué sucesos provocan una llamada a esta dirección. Elige solo los que necesita el receptor para no saturarlo."
+  }
+}
