@@ -909,8 +909,15 @@ def _authorise_prediction(request: Request, db: Session, user: User | None, d: D
 
 
 def _ignored_columns(slug: str, path: str, rows: list[dict]) -> list[str]:
-    """Row keys the model was not trained on (dropped before scoring)."""
-    expected = get_registry().input_columns(slug, path)
+    """Row keys the model was not trained on (dropped before scoring).
+
+    Information only: failing to read it never fails a prediction that worked.
+    """
+    try:
+        expected = get_registry().input_columns(slug, path)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).warning("input columns of %s unavailable", slug, exc_info=True)
+        return []
     if expected is None:
         return []
     known = set(expected)
