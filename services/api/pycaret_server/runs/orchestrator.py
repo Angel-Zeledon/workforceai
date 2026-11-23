@@ -34,6 +34,7 @@ from sqlalchemy import select, update
 
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
+from pycaret_server.errors import coded_params
 from pycaret_server.runs.broker import event_broker
 from pycaret_server.runs.leaderboard import best_leaderboard_row
 from pycaret_server.runs.logger_bridge import DBEventLogger
@@ -1347,16 +1348,17 @@ def execute_trial_job(job_id: str) -> None:
             _log.exception("trial job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            if _finish_trial_if_active(
-                session,
-                trial_id,
-                {
-                    "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
-                    "finished_at": finished,
-                    "duration_ms": _duration_ms(trial.started_at, finished),
-                },
-            ):
+            failure: dict[str, Any] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "finished_at": finished,
+                "duration_ms": _duration_ms(trial.started_at, finished),
+            }
+            err_code, err_params = coded_params(exc)
+            if err_code is not None:
+                # Machine-readable twin of ``error``; the web shows it translated.
+                failure["params"] = {"_error": {"code": err_code, "params": err_params}}
+            if _finish_trial_if_active(session, trial_id, failure):
                 _fire_run_event(run_id, "trial.failed")
 
         # Last Trial standing? Flip the Run.

@@ -90,7 +90,15 @@ _METHOD_LABEL = {"soft": "soft voting", "hard": "hard voting", "average": "avera
 
 
 class EnsembleRequestError(ValueError):
-    """A request the user can fix (mapped to HTTP 422)."""
+    """A request the user can fix (mapped to HTTP 422).
+
+    ``code`` / ``params`` are the machine-readable twin of the English message.
+    """
+
+    def __init__(self, message: str, *, code: str | None = None, **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 @dataclass(frozen=True)
@@ -239,28 +247,45 @@ def resolve_ensemble(
     """
     reason = unsupported_reason(run)
     if reason:
-        raise EnsembleRequestError(reason)
+        raise EnsembleRequestError(reason, code="ensemble_unsupported_run", reason=reason)
     task = _task_of(run)
     if kind not in ("blend", "stack"):
-        raise EnsembleRequestError("kind must be 'blend' or 'stack'.")
+        raise EnsembleRequestError("kind must be 'blend' or 'stack'.", code="ensemble_kind_invalid")
 
     ids: list[str] = []
     for tid in trial_ids:
         if tid not in ids:
             ids.append(tid)
     if len(ids) < MIN_MEMBERS:
-        raise EnsembleRequestError(f"Select at least {MIN_MEMBERS} different models to combine.")
+        raise EnsembleRequestError(
+            f"Select at least {MIN_MEMBERS} different models to combine.",
+            code="ensemble_too_few_members",
+            min_members=MIN_MEMBERS,
+        )
     if len(ids) > MAX_MEMBERS:
-        raise EnsembleRequestError(f"An ensemble can combine at most {MAX_MEMBERS} models.")
+        raise EnsembleRequestError(
+            f"An ensemble can combine at most {MAX_MEMBERS} models.",
+            code="ensemble_too_many_members",
+            max_members=MAX_MEMBERS,
+        )
 
     members: list[Trial] = []
     for tid in ids:
         t = trials_by_id.get(tid)
         if t is None:
-            raise EnsembleRequestError(f"Model {tid!r} was not found in this run.")
+            raise EnsembleRequestError(
+                f"Model {tid!r} was not found in this run.",
+                code="ensemble_member_not_found",
+                trial_id=tid,
+            )
         why = trial_ineligibility(t, run.id)
         if why:
-            raise EnsembleRequestError(f"{t.name or t.model_id}: {why}")
+            raise EnsembleRequestError(
+                f"{t.name or t.model_id}: {why}",
+                code="ensemble_member_ineligible",
+                member=t.name or t.model_id,
+                reason=why,
+            )
         members.append(t)
 
     proba = frozenset(proba_ids)
@@ -273,14 +298,20 @@ def resolve_ensemble(
                 method = "average"
         if method not in allowed:
             raise EnsembleRequestError(
-                f"Blend method {method!r} is not valid for {task}; use one of: {', '.join(allowed)}."
+                f"Blend method {method!r} is not valid for {task}; use one of: {', '.join(allowed)}.",
+                code="ensemble_blend_method_invalid",
+                method=method,
+                task=task,
+                allowed=allowed,
             )
         if method == "soft":
             lacking = [t.name or t.model_id for t in members if not _supports_proba(t, proba)]
             if lacking:
                 raise EnsembleRequestError(
                     "Soft voting needs class probabilities, which these models don't provide: "
-                    f"{', '.join(lacking)}. Use hard voting instead."
+                    f"{', '.join(lacking)}. Use hard voting instead.",
+                    code="ensemble_soft_needs_proba",
+                    models=lacking,
                 )
         meta_learner = None
     else:
@@ -289,7 +320,11 @@ def resolve_ensemble(
         if meta_learner not in allowed:
             raise EnsembleRequestError(
                 f"Meta-learner {meta_learner!r} is not offered for {task}; "
-                f"use one of: {', '.join(allowed)}."
+                f"use one of: {', '.join(allowed)}.",
+                code="ensemble_meta_learner_invalid",
+                meta_learner=meta_learner,
+                task=task,
+                allowed=allowed,
             )
         method = None
 
@@ -348,7 +383,8 @@ def member_setup_override(db: Session, members: list[Trial]) -> dict[str, Any]:
     if len(distinct) > 1:
         raise EnsembleRequestError(
             "These models were trained with different preprocessing variants; "
-            "pick models from the same variant."
+            "pick models from the same variant.",
+            code="ensemble_mixed_variants",
         )
     return next(iter(overrides.values()), {})
 

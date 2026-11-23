@@ -390,6 +390,8 @@ def _trial_response_dict(trial: Trial, rank_override: int | None = None) -> dict
         "finished_at": trial.finished_at.isoformat() if trial.finished_at else None,
         "duration_ms": trial.duration_ms,
         "error": trial.error,
+        "error_code": ((trial.params or {}).get("_error") or {}).get("code"),
+        "error_params": ((trial.params or {}).get("_error") or {}).get("params") or {},
         "fitted_pipeline_id": trial.fitted_pipeline_id,
         "has_artifact": bool(trial.stored_path),
         "size_bytes": trial.size_bytes,

@@ -378,6 +378,9 @@ class PipelineSpecValidateRequest(BaseModel):
 class PipelineSpecValidationError(BaseModel):
     step_id: str
     message: str
+    # Machine-readable twin of ``message`` (the web translates ``errors:codes.<code>``).
+    code: str | None = None
+    params: dict[str, Any] = {}
 
 
 class PipelineSpecExecuteRequest(BaseModel):
