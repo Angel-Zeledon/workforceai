@@ -48,6 +48,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.account_limits import check_dataset_shape
 from pycaret_server.billing.plans import check_dataset_count, check_dataset_upload
 from pycaret_server.config import get_settings
 from pycaret_server.datasources.normalize import (
@@ -62,7 +63,10 @@ from pycaret_server.datasources.normalize import (
 from pycaret_server.datasources.redaction import redact_config
 from pycaret_server.datasources.tabular_limits import (
     DecompressedTooLarge,
+    TableTooLarge,
     check_decompressed,
+    check_table_shape,
+    csv_header_columns,
     parquet_info,
     zip_uncompressed_size,
 )
@@ -192,10 +196,21 @@ def _staging_dir() -> Iterator[Path]:
 
 def _csv_summary(path: Path) -> tuple[list[str], int]:
     """Column names and data-row count of a staged CSV."""
+    check_table_shape(0, csv_header_columns(path))
     sample = pd.read_csv(path, nrows=5)
     with path.open(encoding="utf-8") as fh:
         rows = sum(1 for _ in fh) - 1
+    check_table_shape(max(0, rows), len(sample.columns))
     return [str(c) for c in sample.columns], max(0, rows)
+
+
+def _table_too_large(exc: DecompressedTooLarge) -> ApiError:
+    """413 for a file that expands past a limit; coded when the limit is the shape."""
+    if isinstance(exc, TableTooLarge):
+        if exc.code == "upload_too_many_columns":
+            return ApiError(413, "upload_too_many_columns", str(exc), **exc.params)
+        return ApiError(413, "upload_too_many_cells", str(exc), **exc.params)
+    return ApiError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc))
 
 
 def check_upload_rows(rows: int) -> None:
@@ -314,9 +329,7 @@ async def upload_csv(
             columns, rows_est = await run_in_threadpool(_csv_summary, target)
             check_upload_rows(rows_est)
         except DecompressedTooLarge as exc:
-            raise ApiError(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
-            ) from exc
+            raise _table_too_large(exc) from exc
         except Exception as exc:  # noqa: BLE001
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST,
@@ -325,6 +338,7 @@ async def upload_csv(
                 exc=exc,
             ) from exc
 
+        check_dataset_shape(db, workspace_id, rows=rows_est, columns=len(columns))
         uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
 
     ds = DataSource(
@@ -394,9 +408,7 @@ async def _register_normalized(
         except NormalizeError as exc:
             raise _normalize_error(exc) from exc
         except DecompressedTooLarge as exc:
-            raise ApiError(
-                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc)
-            ) from exc
+            raise _table_too_large(exc) from exc
         except Exception as exc:  # noqa: BLE001
             raise ApiError(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -406,6 +418,9 @@ async def _register_normalized(
             ) from exc
         csv_sha = hashlib.sha256(target.read_bytes()).hexdigest()
         csv_size = target.stat().st_size
+        # What is stored and trained on is the CSV, not the compressed upload.
+        check_dataset_upload(db, workspace_id, csv_size)
+        check_dataset_shape(db, workspace_id, rows=rows, columns=len(columns))
         uri = _store_upload(upload_key(workspace_id, file_id, ".csv"), target)
 
     ds = DataSource(
@@ -532,6 +547,7 @@ async def upload_parquet(
             ) from exc
         check_decompressed(info.uncompressed_bytes, cap)
         check_upload_rows(info.rows)
+        check_table_shape(info.rows, len(info.columns))
         parquet_to_csv(received, target)
         return {}
 

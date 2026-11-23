@@ -39,6 +39,7 @@ from pycaret_server import idempotency
 from pycaret_server.api.project_access import require_workspace_writer
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
+from pycaret_server.billing.plans import check_batch_upload
 from pycaret_server.config import get_settings
 from pycaret_server.db import BatchPrediction, Deployment, Job, User, get_db
 from pycaret_server.errors import ApiError
@@ -230,6 +231,7 @@ async def _queue_batch_job(
             raise ApiError(
                 status.HTTP_400_BAD_REQUEST, "uploaded_file_is_empty", "uploaded file is empty"
             )
+        check_batch_upload(db, d.workspace_id, size)
         with staged.open("rb") as fp:
             input_uri = get_object_store().put_file(
                 f"batch-predictions/{batch_id}/input{suffix}", fp

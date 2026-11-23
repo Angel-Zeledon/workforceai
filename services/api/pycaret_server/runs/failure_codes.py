@@ -17,6 +17,17 @@ import re
 from typing import Any
 
 _TRIALS_FAILED = re.compile(r"^(\d+) of (\d+) trials failed$")
+# Written by ``billing.account_limits.TrainingTimeExceeded``.
+_TIME_LIMITS = (
+    (
+        "failure_trial_time_limit",
+        re.compile(r"stopped after (\d+) min, the time limit for one model"),
+    ),
+    (
+        "failure_run_time_limit",
+        re.compile(r"the run used its (\d+) min of training time on this plan"),
+    ),
+)
 
 # (code, pattern) tried in order against the lower-cased text. Specific first.
 _RULES: list[tuple[str, re.Pattern[str]]] = [
@@ -59,6 +70,10 @@ def classify_failure(error: str | None) -> tuple[str | None, dict[str, Any]]:
     m = _TRIALS_FAILED.match(text)
     if m:
         return "failure_trials_failed", {"failed": int(m.group(1)), "total": int(m.group(2))}
+    for code, limit in _TIME_LIMITS:
+        m = limit.search(text)
+        if m:
+            return code, {"minutes": int(m.group(1))}
     low = text.lower()
     for code, pattern in _RULES:
         if pattern.search(low):

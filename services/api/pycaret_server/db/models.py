@@ -152,6 +152,24 @@ class EmailVerificationToken(UUIDMixin, TimestampMixin, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class UserRunUsage(Base):
+    """Trainings a user started on one UTC day, per plan (daily run cap).
+
+    A ledger, not a count of ``runs``: deleting a run or a workspace must not
+    give the day's budget back.
+    """
+
+    __tablename__ = "user_run_usage"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: ISO date (``YYYY-MM-DD``), UTC.
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    plan: Mapped[str] = mapped_column(String(16), primary_key=True)
+    runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class DemoGrant(UUIDMixin, TimestampMixin, Base):
     """One demo handed out to a client network.
 

@@ -56,7 +56,14 @@ def create_workspace(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> WorkspaceResponse:
-    """Create a new workspace. The creator becomes its admin automatically."""
+    """Create a new workspace. The creator becomes its admin automatically.
+
+    On a hosted server a plan limits how many workspaces one person owns
+    (402 ``workspace_limit_reached``).
+    """
+    from pycaret_server.billing.account_limits import check_workspace_create
+
+    check_workspace_create(db, user)
     name = _free_workspace_name(db, user.id, payload.name)
     ws = Workspace(
         name=name,

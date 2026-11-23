@@ -111,9 +111,12 @@ def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
     columns are capped by ``batch_max_rows`` / ``batch_max_columns`` so a
     small upload cannot exhaust the worker's memory.
     """
+    from pycaret_server.datasources.normalize import inspect_excel_bytes
     from pycaret_server.datasources.tabular_limits import (
         DecompressedTooLarge,
         check_decompressed,
+        check_table_shape,
+        csv_header_columns,
         parquet_info,
         zip_uncompressed_size,
     )
@@ -122,11 +125,15 @@ def read_frame(blob: bytes, fmt: str) -> pd.DataFrame:
     max_rows, max_cols = settings.batch_max_rows, settings.batch_max_columns
     try:
         if fmt == "csv":
+            _check_shape(None, csv_header_columns(blob), max_rows, max_cols)
             n_cols = len(pd.read_csv(io.BytesIO(blob), nrows=0).columns)
             _check_shape(None, n_cols, max_rows, max_cols)
             df = pd.read_csv(io.BytesIO(blob), nrows=max_rows + 1)
         elif fmt == "excel":
             check_decompressed(zip_uncompressed_size(blob), settings.upload_max_decompressed_bytes)
+            for sheet in inspect_excel_bytes(blob)[:1]:  # pandas reads the first sheet
+                _check_shape(sheet.rows, sheet.columns, max_rows, max_cols)
+                check_table_shape(sheet.rows, sheet.columns, objects=True)
             df = pd.read_excel(io.BytesIO(blob), nrows=max_rows + 1)
         else:
             info = parquet_info(blob)

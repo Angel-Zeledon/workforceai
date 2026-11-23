@@ -1,0 +1,401 @@
+"""Per-user and per-run limits of the hosted plans (abuse protection).
+
+``billing.plans`` limits a *workspace*; these limits hold across the
+workspaces one person owns or works in, so opening another workspace never
+multiplies a free account:
+
+- owned workspaces per user, projects per workspace;
+- runs active at once and runs started per UTC day, per user and plan;
+- storage, pooled over a free owner's workspaces (``billing.plans``);
+- rows and columns of a dataset, whatever the format it came in;
+- training time of one trial and of one run (:class:`TrainingBudget`).
+
+All of it comes from ``Settings.plan_limits`` and is off while billing is
+off (self-hosted). Superusers are never limited per user. Refusals are
+coded 402 (upgrade or delete something) or 429 (wait), see
+``apps/web/src/i18n/locales/*/errors.json``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import status
+from sqlalchemy import and_, distinct, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from pycaret_server.billing import plans
+from pycaret_server.config import PlanLimits, get_settings
+from pycaret_server.db import (
+    Experiment,
+    Job,
+    Project,
+    Run,
+    Trial,
+    User,
+    UserRunUsage,
+    Workspace,
+)
+from pycaret_server.errors import ApiError
+
+#: Seconds suggested to a client whose account is at its concurrent-run cap.
+RUN_RETRY_AFTER = 60
+
+
+# ------------------------------------------------------------ workspaces
+
+
+def user_plan(db: Session, user_id: str) -> str:
+    """The best plan among the workspaces ``user_id`` owns (``free`` at least)."""
+    owned = set(db.scalars(select(Workspace.plan).where(Workspace.created_by == user_id)).all())
+    for plan in reversed(plans.PAID_PLANS):
+        if plan in owned:
+            return plan
+    return "free"
+
+
+def check_workspace_create(db: Session, user: Any) -> None:
+    """402 when ``user`` already owns as many workspaces as their plan allows.
+
+    Only workspaces they created count: being invited to others is free.
+    """
+    if not get_settings().billing_enabled or user.is_superuser:
+        return
+    plan = user_plan(db, user.id)
+    limits = plans.limits_for(plan)
+    cap = limits.max_owned_workspaces if limits else None
+    if cap is None:
+        return
+    owned = int(
+        db.scalar(
+            select(func.count()).select_from(Workspace).where(Workspace.created_by == user.id)
+        )
+        or 0
+    )
+    if owned >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "workspace_limit_reached",
+            f"You already own {owned} of the {cap} workspaces your plan allows. "
+            "Delete one you no longer use, or upgrade.",
+            owned=owned,
+            cap=cap,
+        )
+
+
+def check_project_create(db: Session, workspace_id: str) -> None:
+    """402 when the workspace holds as many projects as its plan allows."""
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None or limits.max_projects is None:
+        return
+    count = int(
+        db.scalar(
+            select(func.count()).select_from(Project).where(Project.workspace_id == workspace_id)
+        )
+        or 0
+    )
+    cap = limits.max_projects
+    if count >= cap:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "project_limit_reached",
+            f"This workspace already has {count} of the {cap} projects its plan allows. "
+            "Delete one you no longer use, or upgrade.",
+            count=count,
+            cap=cap,
+        )
+
+
+# --------------------------------------------------------------- datasets
+
+
+def check_dataset_shape(db: Session, workspace_id: str, *, rows: int, columns: int) -> None:
+    """402 when a dataset has more rows or columns than the plan allows."""
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    if limits.max_dataset_rows is not None and rows > limits.max_dataset_rows:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "dataset_rows_limit",
+            f"This dataset has {rows} rows; your plan allows {limits.max_dataset_rows}. "
+            "Upload a smaller sample, or upgrade.",
+            rows=rows,
+            cap=limits.max_dataset_rows,
+        )
+    if limits.max_dataset_columns is not None and columns > limits.max_dataset_columns:
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "dataset_columns_limit",
+            f"This dataset has {columns} columns; your plan allows "
+            f"{limits.max_dataset_columns}. Remove columns, or upgrade.",
+            columns=columns,
+            cap=limits.max_dataset_columns,
+        )
+
+
+def check_inline_data(db: Session, workspace_id: str, rows: list[dict] | None) -> None:
+    """Refuse rows sent inside a run request past the hosted bounds.
+
+    Every trial of the run stores a copy of them, so they are bounded far
+    below an uploaded dataset. The cell count is checked against the union
+    of the keys: rows with different keys make a much wider table.
+    """
+    if not rows:
+        return
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    cap = get_settings().inline_data_max_cells
+    keys: set[str] = set()
+    for row in rows:
+        if isinstance(row, dict):
+            keys.update(row)
+    cells = len(rows) * len(keys)
+    if cells > cap:
+        raise ApiError(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            "inline_data_too_large",
+            f"data_inline holds {cells} cells, more than the {cap} allowed; "
+            "upload it as a dataset instead.",
+            cells=cells,
+            cap=cap,
+        )
+
+
+# -------------------------------------------------------------- schedules
+
+
+def _shortest_gap(schedule: dict[str, Any]) -> float | None:
+    """Seconds between the closest two of the next ticks of ``schedule``."""
+    if "interval_seconds" in schedule:
+        return float(schedule["interval_seconds"])
+    from apscheduler.triggers.cron import CronTrigger
+
+    trigger = CronTrigger.from_crontab(str(schedule.get("cron")), timezone="UTC")
+    previous = trigger.get_next_fire_time(None, datetime.now(UTC))
+    gaps: list[float] = []
+    for _ in range(60):  # enough to see every minute of an hourly pattern
+        if previous is None:
+            break
+        following = trigger.get_next_fire_time(previous, previous + timedelta(seconds=1))
+        if following is None:
+            break
+        gaps.append((following - previous).total_seconds())
+        previous = following
+    return min(gaps) if gaps else None
+
+
+def check_schedule(db: Session, workspace_id: str, schedule: dict[str, Any]) -> None:
+    """402 when a (valid) schedule ticks more often than the plan allows."""
+    _plan, limits = plans._workspace_limits(db, workspace_id)
+    cap = limits.min_schedule_seconds if limits else None
+    if cap is None:
+        return
+    gap = _shortest_gap(schedule)
+    if gap is not None and gap < cap:
+        minutes = max(1, round(cap / 60))
+        raise ApiError(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "schedule_too_frequent",
+            f"Your plan runs schedules at most every {minutes} min. "
+            "Choose a longer interval, or upgrade.",
+            minutes=minutes,
+        )
+
+
+# ------------------------------------------------------------------- runs
+
+
+def _plan_filter(plan: str) -> Any:
+    if plan == "free":
+        return or_(Workspace.plan.is_(None), Workspace.plan.notin_(plans.PAID_PLANS))
+    return Workspace.plan == plan
+
+
+def active_runs(db: Session, user_id: str, plan: str) -> int:
+    """Runs of ``user_id`` with queued / running work in workspaces on ``plan``.
+
+    A finished run whose late trial (ensemble) still trains counts, and so
+    does each tune / bag action the user has in flight.
+    """
+    cutoff = plans._fresh_cutoff()
+    runs = db.scalar(
+        select(func.count(distinct(Run.id)))
+        .select_from(Run)
+        .join(Experiment, Experiment.id == Run.experiment_id)
+        .join(Project, Project.id == Experiment.project_id)
+        .join(Workspace, Workspace.id == Project.workspace_id)
+        .outerjoin(Trial, Trial.run_id == Run.id)
+        .where(
+            Run.created_by == user_id,
+            _plan_filter(plan),
+            or_(
+                and_(Run.status.in_(plans.ACTIVE_TRIAL_STATES), Run.updated_at >= cutoff),
+                and_(Trial.status.in_(plans.ACTIVE_TRIAL_STATES), Trial.updated_at >= cutoff),
+            ),
+        )
+    )
+    # The requester is inside the JSON payload, so it is filtered here; only a
+    # handful of actions are ever in flight.
+    payloads = db.scalars(
+        select(Job.payload).where(
+            Job.kind == plans.ACTION_JOB_KIND,
+            Job.status.in_(plans.ACTIVE_TRIAL_STATES),
+            Job.updated_at >= cutoff,
+        )
+    ).all()
+    actions = sum(1 for p in payloads if (p or {}).get("requested_by") == user_id)
+    return int(runs or 0) + actions
+
+
+def _claim_daily_run(db: Session, user_id: str, plan: str, cap: int) -> None:
+    """Spend one of today's runs (UTC) with a conditional UPDATE, or raise 429.
+
+    A ledger row, not a count of ``runs``: deleting a run, a project or a
+    workspace must not give the day's budget back. The caller's commit
+    persists the claim.
+    """
+    now = datetime.now(UTC)
+    day = now.date().isoformat()
+    key = (UserRunUsage.user_id == user_id, UserRunUsage.day == day, UserRunUsage.plan == plan)
+    for _ in range(2):
+        claimed = db.execute(
+            update(UserRunUsage)
+            .where(*key, UserRunUsage.runs < cap)
+            .values(runs=UserRunUsage.runs + 1)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+        if claimed == 1:
+            return
+        if cap > 0 and db.scalar(select(UserRunUsage.runs).where(*key)) is None:
+            try:
+                with db.begin_nested():
+                    db.add(UserRunUsage(user_id=user_id, day=day, plan=plan, runs=1))
+                    db.flush()
+                return
+            except IntegrityError:
+                continue  # a concurrent first run of the day won: update its row
+        break
+    midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
+    raise ApiError(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "daily_run_limit_reached",
+        f"You have used the {cap} runs your plan allows per day. "
+        "The counter starts again at 00:00 UTC.",
+        headers={"Retry-After": str(max(1, int((midnight - now).total_seconds())))},
+        cap=cap,
+    )
+
+
+def admit_run(db: Session, workspace_id: str, user_id: str | None) -> None:
+    """Admit one training (run, tune, bag or blend) started by ``user_id``.
+
+    Refuses when the plan's storage is already full, when the user has too
+    many runs active, or when they used up today's runs. Called once per
+    training, after the workspace's own trial checks; the caller commits.
+    """
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None:
+        return
+    plans.check_storage_left(db, workspace_id)
+    user = db.get(User, user_id) if user_id else None
+    if user is None or user.is_superuser:
+        return
+    cap = limits.max_concurrent_runs_per_user
+    if cap is not None:
+        active = active_runs(db, user.id, plan)
+        if active >= cap:
+            raise ApiError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "concurrent_run_limit_reached",
+                f"You already have {active} of the {cap} runs your plan trains at the same "
+                "time. Wait for one to finish, or cancel it.",
+                headers={"Retry-After": str(RUN_RETRY_AFTER)},
+                active=active,
+                cap=cap,
+            )
+    if limits.max_runs_per_day is not None:
+        _claim_daily_run(db, user.id, plan, limits.max_runs_per_day)
+
+
+# ---------------------------------------------------------- training time
+
+
+class TrainingTimeExceeded(TimeoutError):
+    """A trial or its run used up the plan's training time.
+
+    The stored text is what ``runs/failure_codes.py`` recognises
+    (``failure_trial_time_limit`` / ``failure_run_time_limit``).
+    """
+
+    def __init__(self, scope: str, seconds: int) -> None:
+        self.scope = scope
+        minutes = max(1, round(seconds / 60))
+        if scope == "trial":
+            text = (
+                f"stopped after {minutes} min, the time limit for one model on this plan. "
+                "Use fewer rows or columns, a faster algorithm or fewer tuning iterations, "
+                "or upgrade."
+            )
+        else:
+            text = (
+                f"not trained: the run used its {minutes} min of training time on this plan. "
+                "Pick fewer algorithms, use fewer rows, or upgrade."
+            )
+        super().__init__(text)
+
+
+@dataclass(frozen=True)
+class TrainingBudget:
+    """Seconds a trial may train, and why it stops there."""
+
+    seconds: float | None
+    scope: str = "trial"
+    limit: int = 0
+
+    def error(self) -> TrainingTimeExceeded:
+        return TrainingTimeExceeded(self.scope, self.limit)
+
+
+def _limits_of_run(db: Session, run_id: str) -> PlanLimits | None:
+    if not get_settings().billing_enabled:
+        return None
+    ws_id = db.scalar(
+        select(Project.workspace_id)
+        .join(Experiment, Experiment.project_id == Project.id)
+        .join(Run, Run.experiment_id == Experiment.id)
+        .where(Run.id == run_id)
+    )
+    return plans._workspace_limits(db, ws_id)[1] if ws_id else None
+
+
+def training_budget(db: Session, run_id: str | None, *, whole_run: bool = True) -> TrainingBudget:
+    """How long the next trial of ``run_id`` may train on its workspace's plan.
+
+    The run's share already used is the training time of its finished
+    trials, so waiting in the queue behind other people costs nothing.
+    ``whole_run=False`` (tune / bag / blend on a finished run) applies the
+    per-trial limit only. Raises :class:`TrainingTimeExceeded` when the run
+    has no time left.
+    """
+    limits = _limits_of_run(db, run_id) if run_id else None
+    if limits is None:
+        return TrainingBudget(None)
+    per_trial, per_run = limits.max_trial_seconds, limits.max_run_seconds
+    if per_run is None or not whole_run:
+        return TrainingBudget(per_trial, "trial", per_trial or 0)
+    used_ms = db.scalar(
+        select(func.coalesce(func.sum(Trial.duration_ms), 0.0)).where(
+            Trial.run_id == run_id, Trial.status.in_(("succeeded", "failed", "cancelled"))
+        )
+    )
+    left = per_run - float(used_ms or 0.0) / 1000.0
+    if left <= 0:
+        raise TrainingTimeExceeded("run", per_run)
+    if per_trial is not None and per_trial <= left:
+        return TrainingBudget(per_trial, "trial", per_trial)
+    return TrainingBudget(left, "run", per_run)

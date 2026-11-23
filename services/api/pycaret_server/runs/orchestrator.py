@@ -20,8 +20,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import math
+import os
 import threading
 import uuid
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -32,6 +34,11 @@ import pandas as pd
 from pycaret.core.tasks import TaskType
 from sqlalchemy import select, update
 
+from pycaret_server.billing.account_limits import (
+    TrainingBudget,
+    TrainingTimeExceeded,
+    training_budget,
+)
 from pycaret_server.config import get_settings
 from pycaret_server.db import Artifact, Experiment, Job, Project, Run, Trial, get_session
 from pycaret_server.errors import coded_params
@@ -49,6 +56,7 @@ from pycaret_server.runs.plans import (
 from pycaret_server.runs.preflight import preflight_supervised, sanitize_metrics
 from pycaret_server.runs.ranking import rank_metrics
 from pycaret_server.runs.step_failures import coded_step_failure
+from pycaret_server.runs.time_limit import limited
 from pycaret_server.tuning_limits import (
     DEFAULT_TUNING_FOLDS,
     DEFAULT_TUNING_ITER,
@@ -292,6 +300,11 @@ def _build_experiment(task: TaskType, target: str | None, setup_params: dict[str
         # trial on top of that breaks with "executor ... has been shutdown".
         kwargs.setdefault("n_jobs", 1)
 
+    jobs = kwargs.get("n_jobs")
+    if isinstance(jobs, int) and not isinstance(jobs, bool):
+        # Never more worker processes than cores, whatever the caller asked.
+        kwargs["n_jobs"] = min(jobs, os.cpu_count() or 1)
+
     if target is not None and cls in (
         ClassificationExperiment,
         RegressionExperiment,
@@ -429,6 +442,22 @@ class RunOrchestrator:
     # ---------------------------------------------------------------- worker
 
     def _execute(self, spec: RunSpec) -> None:
+        """Run the plan within the workspace plan's training time, if it has one."""
+        try:
+            with limited(_training_budget(spec.run_id, whole_run=False)):
+                self._execute_spec(spec)
+        except TrainingTimeExceeded as exc:
+            _log.warning("run %s stopped at its time limit", spec.run_id)
+            if self._transition(
+                spec.run_id,
+                status="failed",
+                finished_at=datetime.now(UTC),
+                error=f"{type(exc).__name__}: {exc}",
+            ):
+                _fire_run_event(spec.run_id, "run.failed")
+            event_broker.close_run(spec.run_id)
+
+    def _execute_spec(self, spec: RunSpec) -> None:
         """Run the plan. Catches every exception and writes it back to the row."""
 
         def _checkpoint() -> None:
@@ -539,7 +568,12 @@ class RunOrchestrator:
         _set_slot_job(spec.slot_job_id, "running")
         ok = False
         try:
-            ok = self._run_action(spec)
+            with limited(_training_budget(spec.run_id, whole_run=False)):
+                ok = self._run_action(spec)
+        except TrainingTimeExceeded as exc:
+            ok = False
+            _log.warning("trial action on run %s stopped at its time limit", spec.run_id)
+            _report_action_failure(spec, exc)
         finally:
             _set_slot_job(spec.slot_job_id, "succeeded" if ok else "failed")
 
@@ -668,22 +702,7 @@ class RunOrchestrator:
             )
             _tb.print_exc()
             _log.exception("trial action %s on run %s failed", spec.action, run_id)
-            # Surface the failure as a single event on the run's stream so
-            # the user sees it in their drawer; no Run.status flip.
-            try:
-                logger = DBEventLogger(run_id=run_id, experiment_id=spec.experiment_id)
-                from pycaret.logging.events import EventKind  # late import
-
-                logger.log(
-                    EventKind.ERROR,
-                    message=(f"{spec.action} failed: {type(exc).__name__}: {exc}"),
-                    payload={"action": spec.action, "error": str(exc)},
-                )
-            except Exception as inner:  # noqa: BLE001
-                print(
-                    f"[orchestrator] also failed to emit error event: {inner}",
-                    flush=True,
-                )
+            _report_action_failure(spec, exc)
             return False
 
     def _insert_followon_trial(
@@ -906,6 +925,89 @@ class RunOrchestrator:
 
 
 TERMINAL_RUN_STATUSES = ("succeeded", "failed", "cancelled")
+
+
+def _training_budget(run_id: str | None, *, whole_run: bool = True) -> TrainingBudget:
+    """The training time ``run_id`` has left; unlimited while billing is off."""
+    if not get_settings().billing_enabled:
+        return TrainingBudget(None)
+    with get_session() as s:
+        return training_budget(s, run_id, whole_run=whole_run)
+
+
+def _report_action_failure(spec: TrialActionSpec, exc: BaseException) -> None:
+    """Surface a failed action as one event on the run's stream.
+
+    The user sees it in their drawer; the Run's status does not change.
+    """
+    try:
+        logger = DBEventLogger(run_id=spec.run_id, experiment_id=spec.experiment_id)
+        from pycaret.logging.events import EventKind  # late import
+
+        logger.log(
+            EventKind.ERROR,
+            message=(f"{spec.action} failed: {type(exc).__name__}: {exc}"),
+            payload={"action": spec.action, "error": str(exc)},
+        )
+    except Exception as inner:  # noqa: BLE001
+        print(f"[orchestrator] also failed to emit error event: {inner}", flush=True)
+
+
+def _fail_timed_out_job(job_id: str, exc: TrainingTimeExceeded) -> None:
+    """Write a job's time-limit failure on its trial, its Job and its Run.
+
+    Uses its own session: it runs in the timer's thread while the training
+    thread may still be inside a native call, and again from that thread. A
+    trial that already ended (it may have succeeded a moment ago, and only
+    its explanation was cut short) is left as it is.
+    """
+    with get_session() as s:
+        job = s.get(Job, job_id)
+        if job is None:
+            return
+        trial_id = (job.payload or {}).get("trial_id")
+        trial = s.get(Trial, trial_id) if trial_id else None
+        if trial is None or trial.run_id != job.run_id:
+            return
+        run_id = str(job.run_id)
+        finished = datetime.now(UTC)
+        failed = _finish_trial_if_active(
+            s,
+            trial.id,
+            {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "finished_at": finished,
+                "duration_ms": _duration_ms(trial.started_at, finished),
+            },
+        )
+        if failed:
+            s.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status.in_(("queued", "running")))
+                .values(status="failed", error=str(exc), finished_at=finished)
+                .execution_options(synchronize_session=False)
+            )
+            s.commit()
+            _fire_run_event(run_id, "trial.failed")
+        reconcile_run_status(s, run_id)
+
+
+def run_trial_job_limited(job_id: str, body: Callable[[str], None], *, whole_run: bool) -> None:
+    """Run ``body(job_id)`` within the training time its run's plan allows."""
+    if not get_settings().billing_enabled:
+        body(job_id)
+        return
+    with get_session() as s:
+        job = s.get(Job, job_id)
+        run_id = job.run_id if job is not None else None
+    try:
+        budget = _training_budget(run_id, whole_run=whole_run)
+        with limited(budget, lambda exc: _fail_timed_out_job(job_id, exc)):
+            body(job_id)
+    except TrainingTimeExceeded as exc:
+        _log.warning("trial job %s stopped at its time limit (%s)", job_id, exc.scope)
+        _fail_timed_out_job(job_id, exc)
 
 
 def _claim_run_status(session, run_id: str, status: str, **values: Any) -> bool:
@@ -1183,6 +1285,11 @@ def _check_trial_of_run(trial: Trial, run: Run) -> None:
 
 
 def execute_trial_job(job_id: str) -> None:
+    """Execute one ``kind="trial"`` Job within its plan's training time."""
+    run_trial_job_limited(job_id, _execute_trial_job, whole_run=True)
+
+
+def _execute_trial_job(job_id: str) -> None:
     """Phase 0-v2: execute a single ``kind="trial"`` Job.
 
     This is the new per-Trial worker entrypoint — runs

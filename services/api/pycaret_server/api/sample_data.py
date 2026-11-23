@@ -384,6 +384,9 @@ def _stage_quickstart(
     )
     db.add(dataset)
 
+    from pycaret_server.billing.account_limits import check_project_create
+
+    check_project_create(db, workspace_id)
     project = Project(
         workspace_id=workspace_id,
         name=_unique_project_name(db, workspace_id, project_name or f"Sample - {sample.name}"),

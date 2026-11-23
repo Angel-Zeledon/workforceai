@@ -94,6 +94,9 @@ def create_project(
             name=payload.name,
         )
 
+    from pycaret_server.billing.account_limits import check_project_create
+
+    check_project_create(db, workspace_id)
     p = Project(
         workspace_id=workspace_id,
         name=payload.name,
