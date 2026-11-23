@@ -504,6 +504,28 @@ class RecommendationResponse(BaseModel):
     recommendations: list[dict[str, Any]] = Field(default_factory=list)
 
 
+# ``flow`` or ``draft:<family id>:<spec id>``.
+PROJECT_STATE_KEY_PATTERN = r"^[a-z]{1,16}(:[A-Za-z0-9_-]{1,40}){0,2}$"
+
+
+class ProjectStateWrite(BaseModel):
+    """Request body for ``PUT /projects/{id}/my-state/{key}``."""
+
+    value: dict[str, Any]
+
+
+class ProjectStateItem(BaseModel):
+    """One of the caller's own values in a project; ``value`` is null when unset."""
+
+    key: str
+    value: dict[str, Any] | None = None
+    updated_at: datetime | None = None
+
+
+class ProjectStateList(BaseModel):
+    items: list[ProjectStateItem] = Field(default_factory=list)
+
+
 # Engine rule ids are snake_case (``impute_numeric``, ``pca_many_variables``).
 RECOMMENDATION_RULE_PATTERN = r"^[a-z0-9_]{1,64}$"
 

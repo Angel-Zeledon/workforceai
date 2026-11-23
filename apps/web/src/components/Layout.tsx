@@ -40,6 +40,7 @@ import { requestProjectPicker, resolveNavTarget } from '@/nav/stableNav';
 import { useNavContext } from '@/nav/useNavContext';
 import { DownloadTray } from '@/components/DownloadTray';
 import { FlowBar, FlowBarPlaceholder } from '@/components/FlowBar';
+import { useFlowSync } from '@/hooks/useFlowSync';
 import { useTrackFlow } from '@/hooks/useTrackFlow';
 import {
   forgetProject,
@@ -100,6 +101,7 @@ export function Layout() {
   const nav = useNavContext();
   useTrackLastProject();
   useTrackFlow(nav);
+  useFlowSync(nav.level === 'project' ? nav.projectId : undefined);
   const onRun = nav.route?.id === 'project.run' || nav.route?.parent === 'project.run';
   const landing = useLandingRedirect(!me.isFetching);
 

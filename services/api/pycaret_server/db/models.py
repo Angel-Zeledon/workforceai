@@ -16,6 +16,7 @@ Tables (v1):
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
 - comments                  markdown comments on experiments, pipeline specs, runs
+- user_project_states       per-user place in each step of a project + unsaved drafts
 - recommendation_dismissals per-user dismissed Studio recommendations (spec family × dataset)
 - experiments               configured Experiment
 - runs                      one invocation of an experiment
@@ -410,6 +411,30 @@ class Project(UUIDMixin, TimestampMixin, Base):
     # grants and comments even on SQLite, where FK cascades are not enforced.
     member_roles: Mapped[list[ProjectMember]] = relationship(cascade="all, delete-orphan")
     comments: Mapped[list[Comment]] = relationship(cascade="all, delete-orphan")
+    user_states: Mapped[list[UserProjectState]] = relationship(cascade="all, delete-orphan")
+
+
+class UserProjectState(UUIDMixin, TimestampMixin, Base):
+    """One person's own view state in one project, by key.
+
+    ``flow`` holds what they last opened in each step; ``draft:<family>:<spec>``
+    their unsaved edits of a pipeline version. Opaque JSON, never shown to
+    anyone else (see ``api/project_state.py``).
+    """
+
+    __tablename__ = "user_project_states"
+    __table_args__ = (
+        UniqueConstraint("user_id", "project_id", "key", name="uq_user_project_state"),
+    )
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(120), nullable=False)
+    value: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
 
 class ProjectMember(UUIDMixin, TimestampMixin, Base):
