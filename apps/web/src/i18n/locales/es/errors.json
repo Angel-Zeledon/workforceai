@@ -526,7 +526,16 @@
     "trial_metrics_not_finite": "Todas las métricas quedaron indefinidas ({{metrics}}). Los datos no sirven para este modelo.",
     "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores.",
     "workspace_has_live_deployments": "Este espacio de trabajo aún tiene {{count}} despliegue(s) activo(s), así que todavía no se puede borrar. Abre Despliegues, pausa o elimina los despliegues y vuelve a intentarlo.",
-    "project_has_live_deployments": "Este proyecto aún tiene {{count}} despliegue(s) activo(s), así que todavía no se puede borrar. Abre Despliegues, pausa o elimina los despliegues y vuelve a intentarlo."
+    "project_has_live_deployments": "Este proyecto aún tiene {{count}} despliegue(s) activo(s), así que todavía no se puede borrar. Abre Despliegues, pausa o elimina los despliegues y vuelve a intentarlo.",
+    "csv_file_empty": "Este archivo está vacío. Elige un archivo con una fila de encabezados y datos.",
+    "csv_not_utf8": "Este archivo no está en texto UTF-8, así que no se pueden leer sus tildes y símbolos. En Excel usa Guardar como, CSV UTF-8, y súbelo de nuevo.",
+    "csv_has_no_rows": "Este archivo tiene nombres de columnas pero ninguna fila de datos. Agrega los datos y súbelo de nuevo.",
+    "data_source_name_too_long": "Ese nombre tiene más de {{max}} caracteres. Usa uno más corto.",
+    "sql_comments_not_allowed": "La consulta tiene comentarios SQL (-- o /* */), que aquí no se permiten. Bórralos e inténtalo de nuevo.",
+    "sql_single_statement": "Solo se permite una instrucción. Borra todos los puntos y coma, incluido el del final, e inténtalo de nuevo.",
+    "sql_query_empty": "La consulta está vacía. Escribe una consulta SELECT, por ejemplo SELECT * FROM tu_tabla.",
+    "sql_only_select": "Solo se permiten consultas SELECT (pueden empezar con WITH). Reescríbela como un SELECT que lea los datos que quieres.",
+    "sql_forbidden_keyword": "La consulta usa {{keywords}}, que puede modificar datos y no se permite: solo se aceptan consultas SELECT de solo lectura. Si en realidad es el nombre de una columna o tabla, ponlo entre comillas, por ejemplo {{example}}."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

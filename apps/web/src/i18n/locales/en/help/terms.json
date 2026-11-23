@@ -2,5 +2,38 @@
   "psi": {
     "title": "PSI (population stability index)",
     "body": "How different the new data is from the data the model was trained on. Near 0 means the same; 0.2 or more usually means the data changed enough to look into it."
+  },
+  "missingValues": {
+    "title": "Missing values",
+    "body": "Empty cells. Many models cannot use a row with an empty cell, so they are filled in or the row is dropped. A column that is mostly empty usually carries little information."
+  },
+  "duplicateRows": {
+    "title": "Duplicate rows",
+    "body": "Rows that repeat exactly. They count the same case twice and can make results look better than they are when copies land in both training and test data."
+  },
+  "leakage": {
+    "title": "Target leakage",
+    "body": "A column that gives away the answer, for example one that is only filled in after the outcome is known. The model looks perfect in testing and fails in real use. Remove such columns.",
+    "example": "Example: refund issued, when predicting who cancels."
+  },
+  "classBalance": {
+    "title": "Class balance",
+    "body": "How evenly the categories you predict are represented. If 95% of rows are one class, a model can look accurate by always guessing it. Imbalance needs special handling or other metrics."
+  },
+  "correlation": {
+    "title": "Correlation",
+    "body": "How strongly two numeric columns move together, from -1 to 1. Near 1 or -1 is a strong link; near 0 is none. It shows a link, not that one causes the other."
+  },
+  "outliers": {
+    "title": "Outliers",
+    "body": "Values far away from the rest, like a typo or a rare extreme. They can pull a model off course. Check whether they are errors before removing them."
+  },
+  "idLikeColumn": {
+    "title": "ID-like column",
+    "body": "A column where almost every value is different, like an order number. It identifies rows but says nothing useful about them, so models usually should not use it."
+  },
+  "constantColumn": {
+    "title": "Constant column",
+    "body": "A column with the same value in every row. It cannot help tell rows apart, so it is safe to drop."
   }
 }

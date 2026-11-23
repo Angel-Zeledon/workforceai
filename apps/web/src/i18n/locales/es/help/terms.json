@@ -2,5 +2,38 @@
   "psi": {
     "title": "PSI (índice de estabilidad de población)",
     "body": "Cuánto difieren los datos nuevos de los datos con los que se entrenó el modelo. Cerca de 0 es que son iguales; 0,2 o más suele indicar que cambiaron lo suficiente como para revisarlo."
+  },
+  "missingValues": {
+    "title": "Valores faltantes",
+    "body": "Celdas vacías. Muchos modelos no pueden usar una fila con una celda vacía, así que se rellenan o se quita la fila. Una columna casi vacía suele aportar poca información."
+  },
+  "duplicateRows": {
+    "title": "Filas duplicadas",
+    "body": "Filas que se repiten exactamente. Cuentan el mismo caso dos veces y pueden hacer que los resultados parezcan mejores de lo que son si hay copias en entrenamiento y en prueba."
+  },
+  "leakage": {
+    "title": "Fuga de información del objetivo",
+    "body": "Una columna que delata la respuesta, por ejemplo una que solo se llena cuando ya se conoce el resultado. El modelo parece perfecto en las pruebas y falla en el uso real. Quita esas columnas.",
+    "example": "Ejemplo: reembolso emitido, al predecir quién cancela."
+  },
+  "classBalance": {
+    "title": "Balance de clases",
+    "body": "Qué tan parejas están las categorías que quieres predecir. Si el 95% de las filas es de una clase, un modelo puede parecer preciso adivinando siempre esa. El desbalance pide un tratamiento especial u otras métricas."
+  },
+  "correlation": {
+    "title": "Correlación",
+    "body": "Qué tan fuerte se mueven juntas dos columnas numéricas, de -1 a 1. Cerca de 1 o -1 es un vínculo fuerte; cerca de 0, ninguno. Muestra una relación, no que una cause la otra."
+  },
+  "outliers": {
+    "title": "Valores atípicos",
+    "body": "Valores muy alejados del resto, como un error de tipeo o un extremo raro. Pueden desviar al modelo. Revisa si son errores antes de quitarlos."
+  },
+  "idLikeColumn": {
+    "title": "Columna tipo ID",
+    "body": "Una columna donde casi todos los valores son distintos, como un número de pedido. Identifica filas pero no dice nada útil sobre ellas, así que normalmente los modelos no deberían usarla."
+  },
+  "constantColumn": {
+    "title": "Columna constante",
+    "body": "Una columna con el mismo valor en todas las filas. No ayuda a distinguirlas, así que es seguro quitarla."
   }
 }

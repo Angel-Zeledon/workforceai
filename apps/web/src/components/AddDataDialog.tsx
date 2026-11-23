@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Plug, UploadCloud, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { connectionsApi, dataSourcesApi, secretsApi } from '@/api/endpoints';
 import type { ConnectionPreview } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
@@ -14,6 +15,8 @@ import { useConnectionTestError } from './connectionTestError';
 import { Dialog } from './Dialog';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+
 import { SegmentedControl } from './ui/SegmentedControl';
 import { ConnectionFields, MaturityBadge } from './ConnectionForm';
 import {
@@ -23,6 +26,7 @@ import {
 } from './connectionForm.helpers';
 import {
   ACCEPTED_EXTENSIONS,
+  MAX_NAME_LENGTH,
   formatForFile,
   sizeError,
   uploadErrorMessage,
@@ -135,6 +139,15 @@ function UploadPanel({
 
   const format = file ? formatForFile(file.name) : null;
 
+  // A name that is taken, or too long for the server, is caught here so the
+  // person fixes it before waiting for an upload to be refused.
+  const existing = useQuery({
+    queryKey: ['data-sources', workspaceId],
+    queryFn: () => dataSourcesApi.list(workspaceId),
+  });
+  const finalName = name.trim() || file?.name || '';
+  const nameProblem = nameProblemFor(finalName, existing.data, t);
+
   const choose = (f: File | null) => {
     setProgress(0);
     setSheet('');
@@ -211,7 +224,7 @@ function UploadPanel({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (file && format) upload.mutate();
+        if (file && format && !upload.isPending && !nameProblem) upload.mutate();
       }}
     >
       <div
@@ -265,9 +278,12 @@ function UploadPanel({
       )}
       {format === 'excel' && sheets.length > 0 && (
         <div>
-          <label className="field" htmlFor="add-data-sheet">
-            {t('addData.sheetLabel')}
-          </label>
+          <div className="flex items-center gap-1">
+            <label className="field" htmlFor="add-data-sheet">
+              {t('addData.sheetLabel')}
+            </label>
+            <HelpTip id="data.sheet" />
+          </div>
           <Select
             id="add-data-sheet"
             value={chosenSheet}
@@ -295,7 +311,9 @@ function UploadPanel({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={file?.name ?? t('addData.namePlaceholder')}
+          aria-invalid={nameProblem ? true : undefined}
         />
+        {nameProblem && <p className="error mt-1">{nameProblem}</p>}
       </div>
 
       {upload.isPending && (
@@ -338,8 +356,10 @@ function UploadPanel({
         <Button
           type="submit"
           variant="primary"
-          title={!file ? t('addData.pickFileFirst') : undefined}
-          disabled={!file || upload.isPending || (format === 'excel' && !!inspection.error)}
+          title={!file ? t('addData.pickFileFirst') : (nameProblem ?? undefined)}
+          disabled={
+            !file || upload.isPending || !!nameProblem || (format === 'excel' && !!inspection.error)
+          }
         >
           {upload.isPending ? t('addData.uploading') : t('actions.upload', { ns: 'common' })}
         </Button>
@@ -512,13 +532,25 @@ function DatabasePanel({
     },
   });
 
+  const existingSources = useQuery({
+    queryKey: ['data-sources', workspaceId],
+    queryFn: () => dataSourcesApi.list(workspaceId),
+  });
+  // The server names it "<connection>:<table>" (or ":query") when left blank.
+  const finalDsName =
+    dsName.trim() ||
+    `${selected?.name ?? ''}:${mode === 'table' && table ? table : 'query'}`;
+  const dsNameProblem = tested ? nameProblemFor(finalDsName, existingSources.data, t) : null;
+
   const canTest = creating ? !!connName.trim() && !!kind : !!selected;
   const sqlAllowed = !NO_SQL_KINDS.has(kind);
 
   return (
     <div className="space-y-5">
       <section aria-label={t('addData.connector')}>
-        <h3 className="field">{t('addData.connector')}</h3>
+        <h3 className="field">
+          <WithHelp id="data.connector">{t('addData.connector')}</WithHelp>
+        </h3>
         {kinds.isLoading && <p className="text-sm text-ink-500">{t('addData.connectorsLoading')}</p>}
         {kinds.error && <p className="error">{errorMessage(kinds.error)}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -552,7 +584,9 @@ function DatabasePanel({
       {kind && (
         <section aria-label={t('addData.connectionDetailsAria')} className="space-y-3">
           <div>
-            <span className="field">{t('addData.connection')}</span>
+            <span className="field">
+              <WithHelp id="data.connection">{t('addData.connection')}</WithHelp>
+            </span>
             <Select
               aria-label={t('addData.connection')}
               value={connectionId}
@@ -573,6 +607,7 @@ function DatabasePanel({
                 <input
                   className="input w-full"
                   value={connName}
+                  maxLength={100}
                   onChange={(e) => setConnName(e.target.value)}
                   placeholder={t('addData.connectionNamePlaceholder')}
                 />
@@ -655,9 +690,12 @@ function DatabasePanel({
               )}
             </div>
           ) : (
-            <label className="block">
-              <span className="field">{t('addData.sqlQuery')}</span>
+            <div>
+              <span className="field">
+                <WithHelp id="data.sqlQuery">{t('addData.sqlQuery')}</WithHelp>
+              </span>
               <textarea
+                aria-label={t('addData.sqlQuery')}
                 className="input w-full font-mono text-xs"
                 rows={4}
                 value={query}
@@ -667,7 +705,7 @@ function DatabasePanel({
                 }}
                 placeholder={t('addData.sqlPlaceholder')}
               />
-            </label>
+            </div>
           )}
 
           <div>
@@ -694,6 +732,7 @@ function DatabasePanel({
               }
             />
           </label>
+          {dsNameProblem && <p className="error">{dsNameProblem}</p>}
           {register.error && <p className="error">{errorMessage(register.error)}</p>}
         </section>
       )}
@@ -704,8 +743,14 @@ function DatabasePanel({
         </Button>
         <Button
           variant="primary"
-          title={!tested ? t('addData.needTestFirst') : !hasTarget ? t('addData.needTarget') : undefined}
-          disabled={!tested || !hasTarget || register.isPending}
+          title={
+            !tested
+              ? t('addData.needTestFirst')
+              : !hasTarget
+                ? t('addData.needTarget')
+                : (dsNameProblem ?? undefined)
+          }
+          disabled={!tested || !hasTarget || !!dsNameProblem || register.isPending}
           onClick={() => register.mutate()}
         >
           {register.isPending ? t('addData.adding') : t('addData.add')}
@@ -713,6 +758,19 @@ function DatabasePanel({
       </div>
     </div>
   );
+}
+
+/** Why `name` cannot be used for a new data source, or null when it can. */
+function nameProblemFor(
+  name: string,
+  existing: ReadonlyArray<{ name: string }> | undefined,
+  t: TFunction<'data'>,
+): string | null {
+  if (name.length > MAX_NAME_LENGTH) {
+    return t('addData.nameTooLong', { max: formatInteger(MAX_NAME_LENGTH) });
+  }
+  if (existing?.some((d) => d.name === name)) return t('addData.nameTaken', { name });
+  return null;
 }
 
 function PreviewTable({ preview }: { preview: ConnectionPreview }) {
