@@ -106,7 +106,11 @@
     "confirmDeactivate": "¿Desactivar a {{email}}? Ya no podrá iniciar sesión.",
     "confirmActivate": "¿Reactivar a {{email}}?",
     "confirm": "Confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "search": "Buscar usuarios",
+    "searchPlaceholder": "Buscar por nombre o correo",
+    "noMatches": "Ningún usuario coincide con \"{{q}}\".",
+    "empty": "Todavía no hay usuarios."
   },
   "backupRestore": {
     "title": "Copia de seguridad y restauración",
@@ -147,7 +151,9 @@
     "empty": "No hay registros de auditoría que coincidan.",
     "payload": "Contenido (con datos sensibles ocultos)",
     "payloadNone": "(ninguno)",
-    "detailsAria": "Detalles de {{action}} del {{when}}"
+    "detailsAria": "Detalles de {{action}} del {{when}}",
+    "timezone": "Las horas se muestran en tu zona horaria ({{tz}}).",
+    "pageLabel": "Página {{page}}"
   },
   "queueAdmin": {
     "title": "Colas y workers",
@@ -177,7 +183,11 @@
     "workersEmptyBody": "Los workers solo aparecen aquí mientras procesan un trabajo. Inicia uno con <code>pycaret-server worker</code>.",
     "colWorker": "Worker",
     "colInFlight": "En proceso",
-    "colLastLock": "Último bloqueo"
+    "colLastLock": "Último bloqueo",
+    "systemLoadError": "No se pudieron cargar las capacidades del sistema.",
+    "queuesLoadError": "No se pudieron cargar las colas.",
+    "workersLoadError": "No se pudieron cargar los workers.",
+    "errorDetail": "Detalle: {{detail}}"
   },
   "workerLoad": {
     "loading": "Cargando la actividad de los workers…",

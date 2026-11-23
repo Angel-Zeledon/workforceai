@@ -1573,9 +1573,9 @@ export interface UserAdminRead {
 }
 
 export const adminApi = {
-  listUsers: (opts?: { limit?: number; offset?: number }) =>
+  listUsers: (opts?: { limit?: number; offset?: number; q?: string }) =>
     api
-      .get<{ items: UserAdminRead[]; limit: number; offset: number }>(
+      .get<{ items: UserAdminRead[]; limit: number; offset: number; total: number }>(
         '/admin/users',
         { params: opts },
       )

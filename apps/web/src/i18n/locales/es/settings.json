@@ -116,7 +116,9 @@
       "apiKey": "Clave de API",
       "gitPat": "PAT de Git",
       "s3Secret": "Clave secreta de S3"
-    }
+    },
+    "deleteTitle": "Eliminar secreto",
+    "deleting": "Eliminando…"
   },
   "llmSettings": {
     "advancedHint": "URL base personalizada",
@@ -212,7 +214,9 @@
       "write": "escritura",
       "predict": "predicción",
       "admin": "administración"
-    }
+    },
+    "revokeTitle": "Revocar clave de API",
+    "revoking": "Revocando…"
   },
   "usagePlan": {
     "title": "Uso y plan",

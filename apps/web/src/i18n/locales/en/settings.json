@@ -116,7 +116,9 @@
       "apiKey": "API key",
       "gitPat": "Git PAT",
       "s3Secret": "S3 secret key"
-    }
+    },
+    "deleteTitle": "Delete secret",
+    "deleting": "Deleting…"
   },
   "llmSettings": {
     "advancedHint": "Custom base URL",
@@ -212,7 +214,9 @@
       "write": "write",
       "predict": "predict",
       "admin": "admin"
-    }
+    },
+    "revokeTitle": "Revoke API key",
+    "revoking": "Revoking…"
   },
   "usagePlan": {
     "title": "Usage & plan",

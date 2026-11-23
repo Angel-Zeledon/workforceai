@@ -1279,6 +1279,8 @@ export interface AuditLogRead {
   id: string;
   workspace_id: string | null;
   user_id: string | null;
+  /** Actor's email, resolved server-side; null when the user is gone or the call was anonymous. */
+  user_email?: string | null;
   action: string;
   method: string;
   path: string;
