@@ -88,6 +88,9 @@ export function kindLabel(kind: string): string {
 const KIND_LABEL_KEYS = {
   http: 'connectionForm.kinds.http',
   csv_upload: 'connectionForm.kinds.csvUpload',
+  excel_upload: 'connectionForm.kinds.excelUpload',
+  parquet_upload: 'connectionForm.kinds.parquetUpload',
+  s3: 'connectionForm.kinds.s3',
 } as const;
 
 /** Translated kind label: product names stay as they are. */
@@ -145,6 +148,30 @@ export function useMaturity(): (kind: string) => string | undefined {
 }
 
 /** Turn the string form values into the typed config the API expects. */
+/** The field that says where the data lives; a connection can't work without it. */
+const REQUIRED_KEYS: Record<string, string[]> = {
+  postgres: ['host', 'database'],
+  redshift: ['host', 'database'],
+  mysql: ['host', 'database'],
+  sqlserver: ['host', 'database'],
+  oracle: ['host', 'service_name'],
+  snowflake: ['account', 'database'],
+  bigquery: ['project_id'],
+  http: ['url'],
+  csv_upload: ['path'],
+};
+
+/** Labels of the required config fields that are still empty. */
+export function missingRequiredFields(
+  kind: string,
+  values: Record<string, string>,
+): ConfigFieldLabel[] {
+  const required = REQUIRED_KEYS[kind] ?? [];
+  return (KIND_SCHEMAS[kind] ?? [])
+    .filter((f) => required.includes(f.key) && !(values[f.key] ?? '').trim())
+    .map((f) => f.label);
+}
+
 export function buildConnectionConfig(
   kind: string,
   values: Record<string, string>,

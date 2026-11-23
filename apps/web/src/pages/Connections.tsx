@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { ConnectionFields, MaturityBadge } from '@/components/ConnectionForm';
 import {
   buildConnectionConfig,
+  missingRequiredFields,
   secretKindFor,
   useKindLabel,
   useMaturity,
@@ -505,6 +506,14 @@ function NewConnectionDialog({
     },
   });
 
+  const missing = missingRequiredFields(kind, values);
+  const missingHint =
+    missing.length > 0
+      ? t('connections.create.missing', {
+          fields: missing.map((l) => t(`connectionForm.fields.${l}`)).join(', '),
+        })
+      : undefined;
+
   return (
     <Dialog open={open} onClose={onClose} title={t('connections.create.title')} size="md">
       <div className="space-y-3">
@@ -549,6 +558,7 @@ function NewConnectionDialog({
         {save.error && (
           <p className="text-xs text-danger-700 dark:text-danger-400">{errorMessage(save.error)}</p>
         )}
+        {missingHint && name.trim() && <p className="text-xs text-ink-500">{missingHint}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
             {t('actions.cancel', { ns: 'common' })}
@@ -556,7 +566,8 @@ function NewConnectionDialog({
           <button
             type="button"
             className="btn-primary"
-            disabled={!name.trim() || save.isPending}
+            disabled={!name.trim() || missing.length > 0 || save.isPending}
+            title={missingHint}
             onClick={() => save.mutate()}
           >
             {save.isPending ? t('states.saving', { ns: 'common' }) : t('actions.create', { ns: 'common' })}

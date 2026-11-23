@@ -18,7 +18,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { taskLabelKey } from '@/components/dataQuality.helpers';
 import {
@@ -161,7 +161,9 @@ export function NewExperiment() {
   const [task, setTask] = useState<TaskType>('classification');
   const [target, setTarget] = useState('');
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
-  const [dataSourceId, setDataSourceId] = useState<string>('');
+  // `?dataSource=` preselects the source (links from the data views).
+  const [searchParams] = useSearchParams();
+  const [dataSourceId, setDataSourceId] = useState<string>(searchParams.get('dataSource') ?? '');
   const [params, setParams] = useState<ParamValues>({});
   const [askAI, setAskAI] = useState(false);
 
