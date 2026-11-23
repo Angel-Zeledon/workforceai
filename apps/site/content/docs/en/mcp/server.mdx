@@ -12,7 +12,7 @@ The Model Context Protocol (MCP) is an open standard that lets an AI assistant u
 
 The server finds and uploads datasets, trains and compares models, registers and deploys the best one, requests predictions and reads drift reports.
 
-It is built on the [Python SDK](/docs/sdk/python/). Every tool call is an ordinary REST call made with **your API key**, so everything the platform enforces still applies: workspace roles, key scopes and plan limits. The server stores no credentials of its own.
+Every tool call is an ordinary REST call made with **your API key**, so everything the platform enforces still applies: workspace roles, key scopes and plan limits. The server stores no credentials of its own.
 
 ### Tools
 
@@ -161,6 +161,5 @@ Each tool also declares the scope it needs, and the API enforces it. A missing s
 
 <CardGrid>
 <Card title="API keys and scopes" href="/docs/api/api-keys/">Create a narrow key for an assistant.</Card>
-<Card title="Python SDK" href="/docs/sdk/python/">The same operations from your own code.</Card>
 <Card title="Deploy and test a model" href="/docs/guides/deployments/deploy-and-test/">What the deploy tool does in the app.</Card>
 </CardGrid>

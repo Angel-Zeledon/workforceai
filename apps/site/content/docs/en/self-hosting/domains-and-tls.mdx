@@ -114,7 +114,7 @@ Make sure your proxy sets `X-Forwarded-Proto` and `Host`, as in the nginx exampl
 
 Browsers only let a web page call an API on another origin if that API allows it. In the standard setup the app and the API share one host name, so the browser never makes a cross-origin call and nothing more is needed. The installer still sets `PYCARET_CORS_ORIGINS` to your own address, `["https://<your domain>"]`, as a JSON list.
 
-The setting matters only if a web page on a different origin must call the API from the browser. In that case, add that origin to the list. Scripts, the Python SDK, the MCP server and deployment kits are not browsers, so they are not affected by CORS. They authenticate with an [API key](/docs/api/api-keys/).
+The setting matters only if a web page on a different origin must call the API from the browser. In that case, add that origin to the list. Scripts, the MCP server and deployment kits are not browsers, so they are not affected by CORS. They authenticate with an [API key](/docs/api/api-keys/).
 
 Two related settings use the public address and must match it:
 

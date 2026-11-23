@@ -48,8 +48,6 @@ curl -s "$BASE/projects/$PROJECT/runs?limit=50&offset=50&status=failed" \
 
 To read everything, increase `offset` by `limit` until `offset` is greater than or equal to `total`. If runs are created while you read, an item can move to a later page, so de-duplicate by `id` when you need an exact export.
 
-The Python SDK does this for you: `client.datasets.iter(...)` and similar methods return one item at a time. See [Python SDK](/docs/sdk/python/).
-
 ## Idempotency keys
 
 A network can fail after the server has done the work but before you receive the answer. If you retry a request that creates something, you may end up with it twice: two training runs, or two batch jobs, and the compute that goes with them.
@@ -70,7 +68,7 @@ Rules:
 - The key is a string of 1 to 255 characters. A UUID is ideal. Other lengths are rejected with `400`.
 - Create the key **once per operation** and send the same key on every retry of that operation. Do not generate a new key for each attempt.
 - Keys are remembered for 24 hours after the request finishes. They are scoped to your user and to the route, so two users, or two experiments, can use the same value without clashing.
-- The Python SDK sends a fresh key for each `runs.create` and `deployments.batch_predict` call and reuses it on every retry. Pass `idempotency_key=` yourself to make a scheduled job safe to run again within 24 hours.
+- Generate a fresh key for each new operation and reuse the same key on every retry of that operation. Keep the key stable in a scheduled job to make it safe to run again within 24 hours.
 
 ## Which endpoints accept them
 
@@ -100,5 +98,4 @@ Because a replay returns the current state, a replayed run may already be `runni
 <CardGrid>
 <Card title="Errors and rate limits" href="/docs/api/errors-and-rate-limits/">Which errors to retry and how.</Card>
 <Card title="Batch predictions" href="/docs/guides/deployments/batch-predictions/">Score a whole file against a deployment.</Card>
-<Card title="Python SDK" href="/docs/sdk/python/">Retries and idempotency built in.</Card>
 </CardGrid>

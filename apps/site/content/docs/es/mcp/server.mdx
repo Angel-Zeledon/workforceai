@@ -1,5 +1,5 @@
 ---
-sourceHash: "293e7af27f92"
+sourceHash: "49903f20da1e"
 title: "Servidor MCP para asistentes de IA"
 description: "Deja que Claude y otros clientes MCP listen datos, entrenen, desplieguen y predigan con mlflow-es-mcp."
 status: complete
@@ -13,7 +13,7 @@ El Model Context Protocol (MCP) es un estándar abierto que permite que un asist
 
 El servidor encuentra y sube conjuntos de datos, entrena y compara modelos, registra y despliega el mejor, pide predicciones y lee reportes de deriva.
 
-Está construido sobre el [SDK de Python](/docs/sdk/python/). Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave de API**, así que todo lo que la plataforma aplica sigue vigente: roles del espacio de trabajo, alcances de la clave y límites del plan. El servidor no guarda credenciales propias.
+Cada llamada a una herramienta es una llamada REST normal hecha con **tu clave de API**, así que todo lo que la plataforma aplica sigue vigente: roles del espacio de trabajo, alcances de la clave y límites del plan. El servidor no guarda credenciales propias.
 
 ### Herramientas
 
@@ -162,6 +162,5 @@ Cada herramienta también declara el alcance que necesita, y la API lo aplica. U
 
 <CardGrid>
 <Card title="Claves de API y alcances" href="/docs/api/api-keys/">Crea una clave restringida para un asistente.</Card>
-<Card title="SDK de Python" href="/docs/sdk/python/">Las mismas operaciones desde tu propio código.</Card>
 <Card title="Desplegar y probar un modelo" href="/docs/guides/deployments/deploy-and-test/">Lo que hace la herramienta de despliegue en la aplicación.</Card>
 </CardGrid>

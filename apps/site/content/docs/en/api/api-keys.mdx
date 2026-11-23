@@ -7,7 +7,7 @@ lessons:
   - "mlops/deployment"
 ---
 
-An API key lets code call the mlflow REST API on your behalf: a CI job that retrains a model, a service that calls a deployment, the [Python SDK](/docs/sdk/python/) or the [MCP server](/docs/mcp/server/) used by an AI assistant. People signing in to the web app use a session instead; see [Authentication](/docs/api/authentication/).
+An API key lets code call the mlflow REST API on your behalf: a CI job that retrains a model, a service that calls a deployment, your own scripts or the [MCP server](/docs/mcp/server/) used by an AI assistant. People signing in to the web app use a session instead; see [Authentication](/docs/api/authentication/).
 
 ## How keys work
 
@@ -59,18 +59,6 @@ Send the key in the `X-API-Key` header on every request:
 ```bash
 export MLFLOW_API_KEY=pck_...
 curl -s https://app.mlflow.es/api/v1/auth/me -H "X-API-Key: $MLFLOW_API_KEY"
-```
-
-</Tab>
-<Tab label="Python SDK">
-
-```python
-from mlflow_es import Client
-
-client = Client(api_key="pck_...")
-# Self-hosted: Client("https://mlflow.example.com", api_key="pck_...")
-# Or read MLFLOW_ES_API_KEY and MLFLOW_ES_URL from the environment:
-client = Client.from_env()
 ```
 
 </Tab>
@@ -164,7 +152,6 @@ Each key is limited to 600 requests per 60 seconds by default (your server's ope
 
 <CardGrid>
 <Card title="Authentication" href="/docs/api/authentication/">Session tokens and API keys side by side.</Card>
-<Card title="Python SDK" href="/docs/sdk/python/">Authenticate once and call every resource from Python.</Card>
 <Card title="MCP server" href="/docs/mcp/server/">Give an AI assistant a narrow key to work with mlflow.</Card>
 <Card title="Roles and permissions" href="/docs/concepts/roles-and-permissions/">What your roles allow, and therefore what your keys allow.</Card>
 </CardGrid>
