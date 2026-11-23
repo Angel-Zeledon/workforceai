@@ -160,6 +160,27 @@ describe('<UsagePlan>', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.example/s'));
   });
 
+  it('payments not open: plans stay visible with contact sales instead of Buy', async () => {
+    const plans = hosted().plans.map((p) => ({ ...p, purchasable: false, providers: [] }));
+    getMock.mockResolvedValue(
+      hosted({
+        plans,
+        providers: ['onvo'],
+        onvo_mode: 'test',
+        payments_open: false,
+        sales_email: 'ventas@example.com',
+        storage_shared: true,
+      }),
+    );
+    render(wrap());
+    const links = await screen.findAllByRole('link', { name: 'Contact sales' });
+    expect(links.length).toBe(plans.filter((p) => p.id !== 'free').length);
+    for (const a of links) expect(a).toHaveAttribute('href', 'mailto:ventas@example.com');
+    expect(screen.getAllByText('Payments open soon').length).toBe(links.length);
+    expect(screen.queryByRole('button', { name: /upgrade|pay/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/shared by all the free workspaces/)).toBeInTheDocument();
+  });
+
   it('hosted, not an owner/admin: no upgrade or manage buttons', async () => {
     getMock.mockResolvedValue(hosted({ can_manage: false, has_subscription: true }));
     render(wrap());

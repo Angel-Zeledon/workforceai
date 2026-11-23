@@ -330,6 +330,70 @@ Turning it on (test mode first): set `MLFLOW_ONVO_MODE=test`,
 check the payment under Usage & plan. Switch to live keys and
 `MLFLOW_ONVO_MODE=live` only after that.
 
+**Test mode on a production server.** While `ENVIRONMENT=prod` and
+`ONVO_MODE=test`, a test card must not buy a plan: only superusers can open
+or confirm a checkout, and only in a workspace a superuser created. Everyone
+else sees the plans with "Payments open soon" and a Contact sales link
+(`PYCARET_SALES_EMAIL`). The checkout, confirm, webhook and sync paths all
+enforce it; a plan an earlier test payment gave another workspace goes back
+to `free` at the next sync (a plan set by the operator is kept). The same
+holds for a Stripe `sk_test_` / `rk_test_` key. Limits apply as usual. Going
+live: set live keys and `ONVO_MODE=live`, and clear the `onvo_*` columns of
+workspaces that used test mode (test customers do not exist in live mode).
+
+---
+
+## Opening public sign-up
+
+Checklist before `PYCARET_ALLOW_PUBLIC_SIGNUP=true` on a hosted server:
+
+1. Account email works (send yourself a password reset). Verification is
+   then on by default; leave `PYCARET_REQUIRE_EMAIL_VERIFICATION` unset.
+2. `PYCARET_TRUST_FORWARDED_FOR=true` and the right
+   `PYCARET_FORWARDED_FOR_HOPS` (2 behind caddy + the web container), or
+   every visitor shares one rate-limit bucket.
+3. `PYCARET_NOTEBOOK_BACKEND` is `local` (prod refuses to boot otherwise
+   while sign-up is open) and `PYCARET_ALLOW_PRIVATE_EGRESS` is off.
+4. Billing is on (plan limits are only enforced then).
+5. The api and worker containers have memory and CPU limits and
+   `restart: unless-stopped`: a training that ignores its time limit inside
+   one native call is stopped by replacing the worker process (exit code 75).
+
+Limits of the hosted plans (`PYCARET_PLAN_LIMITS` overrides any of them, key
+by key; nothing applies while billing is off, superusers are not limited per
+user):
+
+| Key | Free | What happens |
+|---|---|---|
+| `max_owned_workspaces` | 2 | 402 `workspace_limit_reached`; only workspaces the user created count |
+| `max_projects` | 10 | per workspace, 402 `project_limit_reached` |
+| `max_concurrent_runs_per_user` | 2 | across workspaces, 429 `concurrent_run_limit_reached` |
+| `max_runs_per_day` | 50 | per user and UTC day (runs, tune, bag, blend), 429 `daily_run_limit_reached` |
+| `max_trial_seconds` | 900 | the trial fails with `failure_trial_time_limit` |
+| `max_run_seconds` | 3600 | training time of all trials of a run; the rest fail with `failure_run_time_limit` |
+| `max_storage_bytes` | 1 GB | pooled over all free workspaces of the owner; batch files count |
+| `max_dataset_bytes` | 25 MB | also after converting Excel / Parquet / JSON to CSV, and for batch files |
+| `max_dataset_rows` / `max_dataset_columns` | 500,000 / 2,000 | 402 on every upload format |
+| `min_schedule_seconds` | 3600 | 402 `schedule_too_frequent` |
+
+Server-wide shape limits (any install): `PYCARET_UPLOAD_MAX_COLUMNS`
+(20,000), `PYCARET_UPLOAD_MAX_CELLS` (200,000,000; a tenth of it for Excel
+and JSON), next to the existing `PYCARET_UPLOAD_MAX_ROWS`. Hosted only:
+`PYCARET_INLINE_DATA_MAX_CELLS` (200,000).
+
+Sign-up itself (hosted): one account per mailbox (`+tag` aliases and Gmail
+dots are the same mailbox), a built-in list of throwaway mail domains plus
+`PYCARET_SIGNUP_BLOCKED_EMAIL_DOMAINS`, `PYCARET_RATE_LIMIT_SIGNUP_IP` (5 per
+hour), `PYCARET_RATE_LIMIT_SIGNUP_GLOBAL` (300 per hour, all clients) and
+`PYCARET_RATE_LIMIT_MEMBER_ADD_USER` (60 per hour).
+
+Outbound calls a user configures (webhooks, alert rules, connectors, LLM
+base URL, git) go through the egress policy: public addresses only. A
+self-hosted server that notifies internal hosts needs
+`PYCARET_ALLOW_PRIVATE_EGRESS=true` or `PYCARET_EGRESS_ALLOWED_HOSTS`. Git
+publishing accepts `https://` remotes only. While sign-up is open, email
+alerts go to workspace members only.
+
 ---
 
 ## Academy (learning.mlflow.es courses)
