@@ -51,6 +51,8 @@ export interface PaletteContext {
   workspaceName?: string;
   projectName?: string;
   isSuperuser: boolean;
+  /** Admin-class role in this workspace (the API gates the workspace audit log on it). */
+  isWorkspaceAdmin?: boolean;
   projects?: readonly Pick<Project, 'id' | 'name'>[];
 }
 
@@ -99,6 +101,7 @@ export function buildCommands(ctx: PaletteContext, t: TFunction<'nav'>): Command
   for (const r of ROUTES) {
     if (SKIP.has(r.id) || r.level === 'public' || typeof r.crumb !== 'string') continue;
     if (r.level === 'admin' && !ctx.isSuperuser) continue;
+    if (r.id === 'workspace.auditLogs' && !ctx.isSuperuser && !ctx.isWorkspaceAdmin) continue;
     const need = paramsOf(r);
     if (need.some((p) => p !== 'wsId' && p !== 'projectId')) continue;
     if (need.includes('projectId') && !projectId) continue;
