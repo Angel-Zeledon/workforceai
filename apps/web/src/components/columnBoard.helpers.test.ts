@@ -131,6 +131,7 @@ const COLUMNS = [
   col('city', 'categorical'),
   col('when', 'datetime'),
   col('note', 'text'),
+  col('blurb', 'text'),
   col('y', 'numeric'),
 ];
 const TABULAR: WizardContext = { isForecast: false, target: 'y', dateColumn: null };
@@ -270,6 +271,25 @@ describe('applyOperation', () => {
     expect(brief(r.steps)).toEqual(['tfidf(note)', 'tfidf(city)']);
   });
 
+  it('a text operation swapped into a shared step still takes one column per step', () => {
+    const steps = [step('o', 'one_hot_encoding', ['note', 'blurb'])];
+    const r = apply(steps, ['note', 'blurb'], 'tfidf');
+    expect(brief(r.steps)).toEqual(['tfidf(blurb)', 'tfidf(note)']);
+    expect(Object.keys(r.stepIdByColumn)).toEqual(['note', 'blurb']);
+    expect(r.stepIdByColumn.note).not.toBe(r.stepIdByColumn.blurb);
+    expect(Object.keys(stepProblems(r.steps, COLUMNS, BY_ID, TABULAR))).not.toContain(r.stepIdByColumn.note);
+  });
+
+  it('swapping into an operation that replaces the column drops what came after on that column', () => {
+    const steps = [
+      step('e', 'ordinal_encoding', ['city']),
+      step('i', 'imputation', ['city', 'age'], { strategy: 'most_frequent' }),
+    ];
+    const r = apply(steps, ['city'], 'one_hot_encoding');
+    expect(brief(r.steps)).toEqual(['one_hot_encoding(city)', 'imputation(age)']);
+    expect(stepProblems(r.steps, COLUMNS, BY_ID, TABULAR)).toEqual({});
+  });
+
   it('uses the current name of a renamed column', () => {
     const steps = [step('r', 'rename_columns', ['age'], { mapping: { age: 'years' } })];
     expect(brief(apply(steps, ['age'], 'standard_scaler').steps)).toEqual([
@@ -307,6 +327,14 @@ describe('replaceOperation / editColumnStep', () => {
       step('n', 'winsorization', ['age'], { limits: 0.2 }),
       step('b', 'standard_scaler', ['age']),
     ]);
+  });
+
+  it('changing a step into one that replaces the column drops the later steps of that column', () => {
+    const steps = [step('a', 'imputation', ['age', 'fare']), step('s', 'standard_scaler', ['age', 'fare'])];
+    const r = replaceOperation(steps, 'a', ['age'], { type: 'drop_columns', params: {} }, () => 'n', BY_ID);
+    expect(brief(r.steps)).toEqual(['imputation(fare)', 'drop_columns(age)', 'standard_scaler(fare)']);
+    const w = replaceStep(steps, step('a', 'drop_columns', ['age', 'fare']), BY_ID);
+    expect(brief(w)).toEqual(['drop_columns(age,fare)']);
   });
 
   it('keeps a shared step whole when nothing changed', () => {
@@ -556,6 +584,13 @@ describe('stepProblems', () => {
     expect(p.d).toEqual({ kind: 'dtype', columns: ['note'] });
     expect(p.e).toEqual({ kind: 'empty', columns: [] });
     expect(p.x).toMatchObject({ kind: 'single' });
+  });
+  it('flags a PCA that keeps more components than it has columns', () => {
+    const p = problems([step('p', 'pca', ['age'], { n_components: 2 })]).p;
+    expect(p).toEqual({ kind: 'components', columns: ['age'] });
+    expect(problems([step('p', 'pca', ['age', 'fare'], { n_components: 2 })])).toEqual({});
+    const left = removeColumnFromStep([step('p', 'pca', ['age', 'fare'], { n_components: 2 })], 'p', 'fare');
+    expect(problems(left).p).toMatchObject({ kind: 'components' });
   });
   it('flags settings the step cannot run with', () => {
     expect(problems([step('p', 'pca', ['age'], { n_components: null })]).p).toEqual({ kind: 'params', columns: [] });

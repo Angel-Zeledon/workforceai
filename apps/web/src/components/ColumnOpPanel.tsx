@@ -139,7 +139,7 @@ export function ColumnOpPanel({
     const op = { type, params: operationParams(nextCard, preset, name) };
     // The old settings are gone with the old operation: offer the way back.
     apply(
-      replaceOperation(steps, stepId, [name], op, newStepId),
+      replaceOperation(steps, stepId, [name], op, newStepId, catalogById),
       t('undo.replaced', { op: text.name(op), previous: opName, name: row.name }),
     );
   }
