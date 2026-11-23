@@ -253,10 +253,15 @@ def test_batch_predict_and_wait(client, tmp_path):
     respx.get(f"{API}/batch-jobs/b1").mock(
         side_effect=[
             httpx.Response(200, json={"id": "b1", "status": "running"}),
-            httpx.Response(200, json={"id": "b1", "status": "succeeded"}),
+            httpx.Response(
+                200, json={"id": "b1", "status": "succeeded", "ignored_columns": ["extra"]}
+            ),
         ]
     )
-    assert client.deployments.wait_batch("b1").status == "succeeded"
+    done = client.deployments.wait_batch("b1")
+    assert done.status == "succeeded"
+    assert done.ignored_columns == ["extra"]
+    assert job.ignored_columns == []
     respx.get(f"{API}/batch-jobs/b1/download").mock(
         return_value=httpx.Response(200, content=b"x,prediction\n1,0\n")
     )

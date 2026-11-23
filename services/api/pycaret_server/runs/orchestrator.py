@@ -746,6 +746,11 @@ class RunOrchestrator:
                 )
             )
             session.commit()
+            # The new trial takes its place in the finished run's ranking.
+            try:
+                reconcile_run_status(session, source_run_id)
+            except Exception:  # noqa: BLE001 - ranking never fails the action
+                _log.exception("re-ranking run %s after a follow-on trial failed", source_run_id)
         finally:
             session.close()
 
@@ -1450,6 +1455,91 @@ def _discard_artifact(uri: str | None) -> None:
         _log.warning("could not delete artifact of cancelled trial: %s", uri)
 
 
+def _ranked_leaderboard(
+    session, run: Run, trials: list[Trial]
+) -> tuple[list[dict[str, Any]], dict[int, Trial], str | None]:
+    """Best-first leaderboard rows of the succeeded Trials, the Trial behind each
+    row (keyed by ``id(row)``) and the metric they were ranked by.
+
+    Search-plan trials are named ``variant-<idx>-<model>``; the variant index
+    is a column so legacy callers can keep grouping by Variant. Ranking uses
+    the user's chosen metric, else the task default (see ``runs.ranking``).
+    """
+    succeeded = [t for t in trials if t.status == "succeeded" and t.metrics]
+    leaderboard: list[dict[str, Any]] = []
+    row_trials: dict[int, Trial] = {}
+    for t in succeeded:
+        row: dict[str, Any] = {"Model": t.model_id}
+        if t.is_baseline:
+            row["Baseline"] = True
+        row_trials[id(row)] = t
+        if t.name and t.name.startswith("variant-"):
+            parts = t.name.split("-", 2)
+            if len(parts) >= 2 and parts[1].isdigit():
+                row["Variant"] = int(parts[1])
+        row.update(t.metrics or {})
+        leaderboard.append(row)
+    exp_row = session.get(Experiment, run.experiment_id)
+    task_value = (exp_row.task if exp_row is not None else None) or (run.snapshot or {}).get("task")
+    order, ranked_by = rank_metrics(
+        str(task_value) if task_value else None,
+        list(leaderboard),
+        ((run.snapshot or {}).get("plan_params"),),
+    )
+    return [leaderboard[i] for i in order], row_trials, ranked_by
+
+
+def _stamp_ranks(leaderboard: list[dict[str, Any]], row_trials: dict[int, Trial]) -> None:
+    """Write rank / is_best on the Trial rows. The baseline appears in the
+    leaderboard but is never ranked / best."""
+    rank = 0
+    for row in leaderboard:
+        t = row_trials[id(row)]
+        if t.is_baseline:
+            t.rank = None
+            t.is_best = False
+            continue
+        rank += 1
+        t.rank = rank
+        t.is_best = rank == 1
+
+
+def _rerank_finished_run(session, run: Run) -> None:
+    """Re-rank a finished Run after a trial was added to it (ensemble / tuned).
+
+    The Run keeps its status; only the cached leaderboard, ``ranked_by`` and
+    the Trials' rank / is_best are refreshed, so a late trial that beats the
+    current best becomes the best everywhere. Waits while any trial is still
+    in flight (the last one to finish re-ranks).
+    """
+    if run.status != "succeeded":
+        return
+    # One re-ranker at a time per run (no-op on SQLite).
+    session.execute(select(Run.id).where(Run.id == run.id).with_for_update())
+    trials = session.scalars(
+        select(Trial)
+        .where(Trial.run_id == run.id)
+        .order_by(Trial.rank.is_(None), Trial.rank, Trial.created_at, Trial.id)
+    ).all()
+    if not trials or {t.status for t in trials} & {"queued", "running"}:
+        return
+    # Only a trial that has no place yet triggers it; otherwise the stored
+    # ranks (also those of runs finished before ``ranked_by``) stay as they are.
+    if not any(
+        t.status == "succeeded" and t.metrics and not t.is_baseline and t.rank is None
+        for t in trials
+    ):
+        return
+    leaderboard, row_trials, ranked_by = _ranked_leaderboard(session, run, list(trials))
+    if not leaderboard:
+        return
+    run.leaderboard = leaderboard
+    if ranked_by is not None:
+        run.metrics_summary = {**(run.metrics_summary or {}), "ranked_by": ranked_by}
+    _stamp_ranks(leaderboard, row_trials)
+    session.commit()
+
+
 def reconcile_run_status(session, run_id: str) -> None:
     """Recompute a Run's status from its Trials' statuses.
 
@@ -1477,6 +1567,7 @@ def reconcile_run_status(session, run_id: str) -> None:
     if run is None:
         return
     if run.status in TERMINAL_RUN_STATUSES:
+        _rerank_finished_run(session, run)
         return
     trials = session.scalars(select(Trial).where(Trial.run_id == run_id)).all()
     if not trials:
@@ -1510,31 +1601,7 @@ def reconcile_run_status(session, run_id: str) -> None:
     # Search-plan trials are named ``variant-<idx>-<model>``; surface
     # the variant index as a column so legacy callers can keep
     # grouping by Variant the way ``execute_search_plan`` used to.
-    succeeded = [t for t in trials if t.status == "succeeded" and t.metrics]
-    leaderboard: list[dict[str, Any]] = []
-    row_trials: dict[int, Trial] = {}
-    for t in succeeded:
-        row: dict[str, Any] = {"Model": t.model_id}
-        if t.is_baseline:
-            row["Baseline"] = True
-        row_trials[id(row)] = t
-        if t.name and t.name.startswith("variant-"):
-            parts = t.name.split("-", 2)
-            if len(parts) >= 2 and parts[1].isdigit():
-                row["Variant"] = int(parts[1])
-        row.update(t.metrics or {})
-        leaderboard.append(row)
-
-    # Rank by the user's chosen metric, else the task default (see
-    # ``runs.ranking``); every "best" reader follows the stamped ranks.
-    exp_row = session.get(Experiment, run.experiment_id)
-    task_value = (exp_row.task if exp_row is not None else None) or (run.snapshot or {}).get("task")
-    order, ranked_by = rank_metrics(
-        str(task_value) if task_value else None,
-        [r for r in leaderboard],
-        ((run.snapshot or {}).get("plan_params"),),
-    )
-    leaderboard = [leaderboard[i] for i in order]
+    leaderboard, row_trials, ranked_by = _ranked_leaderboard(session, run, trials)
     values: dict[str, Any] = {
         "finished_at": finished_at,
         "duration_ms": _duration_ms(run.started_at, finished_at),
@@ -1548,16 +1615,7 @@ def reconcile_run_status(session, run_id: str) -> None:
         # Another finaliser won: it owns ranks, events, emails, auto-publish.
         session.rollback()
         return
-    # Stamp ranks back on the Trial rows.
-    # The baseline appears in the leaderboard but is never ranked / best.
-    rank = 0
-    for row in leaderboard:
-        t = row_trials[id(row)]
-        if t.is_baseline:
-            continue
-        rank += 1
-        t.rank = rank
-        t.is_best = rank == 1
+    _stamp_ranks(leaderboard, row_trials)
     session.commit()
     _fire_run_event(run_id, f"run.{new_status}")
     # Guarded scheduled retrain: settle its pending promotion decision now

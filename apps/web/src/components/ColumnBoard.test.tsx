@@ -132,7 +132,9 @@ function Host({ initial, recommendations = [] }: { initial: PipelineSpecStep[]; 
         steps={steps}
         text={text}
         activeStepId={editing}
-        problems={{}}
+        problems={Object.fromEntries(
+          Object.entries(stepProblems(steps, COLUMNS, BY_ID, CTX)).map(([id, p]) => [id, problemText(p)]),
+        )}
         unfinished={new Set()}
         onOpen={open}
         onMove={(a, b) => setSteps(moveStep(steps, a, b))}
@@ -551,6 +553,71 @@ describe('<StepList> and <StepEditor>', () => {
     expect(screen.getByRole('button', { name: /^Step 1: Standardise/ })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('button', { name: /^Step 2: Fill missing/ })).toHaveFocus();
+  });
+
+  it('a step with a problem offers to delete it or choose its columns, right in the list', async () => {
+    const user = setup([step('a', 'standard_scaler', []), step('b', 'standard_scaler', ['fare'])]);
+    const list = screen.getByTestId('step-list');
+    expect(list).toHaveTextContent('Choose at least one column.');
+    expect(within(list).getAllByRole('button', { name: 'Delete this step' })).toHaveLength(1);
+    await user.click(within(list).getByRole('button', { name: 'Choose columns' }));
+    expect(screen.getByTestId('step-editor')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to all columns' }));
+    await user.click(within(screen.getByTestId('step-list')).getByRole('button', { name: 'Delete this step' }));
+    expect(brief()).toEqual(['standard_scaler(fare)']);
+    expect(screen.queryByRole('button', { name: 'Delete this step' })).toBeNull();
+  });
+
+  it('a column the dataset does not have can be unticked', async () => {
+    const user = setup([step('a', 'standard_scaler', ['age', 'ghost'])]);
+    await user.click(screen.getByRole('button', { name: /Step 1/ }));
+    const editor = screen.getByTestId('step-editor');
+    const ghost = within(editor).getByRole('checkbox', { name: /ghost/ });
+    expect(ghost).toBeChecked();
+    expect(ghost).toHaveAccessibleDescription(/not in the dataset/);
+    await user.click(ghost);
+    expect(within(editor).queryByRole('checkbox', { name: /ghost/ })).toBeNull();
+    await user.click(within(editor).getByRole('button', { name: 'Save step' }));
+    expect(brief()).toEqual(['standard_scaler(age)']);
+  });
+
+  it('forgets the columns it was holding back when the step changes underneath', async () => {
+    const props = {
+      steps: [step('a', 'imputation', ['age', 'city'], { strategy: 'most_frequent' })],
+      catalog: CARDS,
+      catalogById: BY_ID,
+      profileColumns: COLUMNS,
+      ctx: CTX,
+      onPreview,
+      onSave: vi.fn(),
+      onCancel: vi.fn(),
+      onBack: vi.fn(),
+      onRemove: vi.fn(),
+    };
+    const first = step('a', 'imputation', ['age', 'city'], { strategy: 'most_frequent' });
+    const second = step('a', 'standard_scaler', ['age']);
+    function Editor({ s }: { s: PipelineSpecStep }) {
+      const text = useOpText(BY_ID);
+      const [d, setD] = useState(s);
+      return <StepEditor {...props} step={s} draft={d} text={text} problem={null} onDraft={setD} />;
+    }
+    onPreview.mockResolvedValue(PREVIEW);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <Editor s={first} />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'What this step does' }), 'Standardise');
+    expect(screen.getByTestId('step-editor')).toHaveTextContent('left out');
+    // Undo (or the board) turns the step into another one: the old wish is not kept.
+    view.rerender(
+      <QueryClientProvider client={qc}>
+        <Editor s={second} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('step-editor')).not.toHaveTextContent('left out');
   });
 
   it('explains itself when there are no steps', () => {
