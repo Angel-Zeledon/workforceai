@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeploymentEndpoint } from '@/api/types';
-import { buildSnippets, KEY_PLACEHOLDER, originOf } from './endpoint.helpers';
+import { buildSnippets, KEY_PLACEHOLDER } from './endpoint.helpers';
 
 function info(over: Partial<DeploymentEndpoint> = {}): DeploymentEndpoint {
   return {
@@ -29,7 +29,7 @@ describe('buildSnippets', () => {
       expect(text).toContain('https://app.mlflow.es/api/v1/deployments/churn-prod/predict');
       expect(text).toContain(KEY_PLACEHOLDER);
     }
-    expect(s.python).toContain('from mlflow_es import Client');
+    expect(s.python).toContain('import requests');
     expect(s.python).toContain('"active": True');
     expect(s.javascript).toContain('fetch(');
   });
@@ -43,10 +43,6 @@ describe('buildSnippets', () => {
   it('sends no credential header for a public deployment', () => {
     const s = buildSnippets(info({ auth_mode: 'public' }), null);
     for (const text of Object.values(s)) expect(text).not.toContain('X-API-Key');
-    expect(s.python).not.toContain('api_key');
-  });
-
-  it('derives the SDK base url from the endpoint url', () => {
-    expect(originOf('https://x.test/api/v1/a')).toBe('https://x.test');
+    expect(s.python).not.toContain('headers');
   });
 });

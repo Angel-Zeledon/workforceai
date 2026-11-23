@@ -72,20 +72,27 @@ export function platformOptions(otherLabel: string) {
   ];
 }
 
-/** Python snippet wiring `pycaret-monitor` into a predict function. */
-export function buildSdkSnippet(monitorUrl: string): string {
+/** Python snippet that posts a prediction to the monitor URL over plain HTTP. */
+export function buildMonitorSnippet(monitorUrl: string): string {
   return [
     'import os',
-    'from pycaret_monitor import Monitor',
+    'import requests',
     '',
-    'monitor = Monitor(',
-    `    "${monitorUrl}",`,
-    '    os.environ["PYCARET_MONITOR_KEY"],',
-    ')',
+    `MONITOR_URL = "${monitorUrl}"`,
+    'HEADERS = {"X-PyCaret-Monitor-Key": os.environ["PYCARET_MONITOR_KEY"]}',
     '',
     'def predict(row: dict):',
     '    pred = model.predict(row)',
-    '    monitor.log(row, pred)  # never raises',
+    '    try:  # monitoring must never break your predictions',
+    '        requests.post(',
+    '            MONITOR_URL,',
+    '            headers=HEADERS,',
+    '            json={"records": [{"features": row, "prediction": pred}]},',
+    '            timeout=2,',
+    '        )',
+    '    except requests.RequestException:',
+    '        pass',
     '    return pred',
-  ].join('\n');
+  ].join('
+');
 }

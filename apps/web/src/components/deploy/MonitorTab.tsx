@@ -13,7 +13,7 @@ import { Select } from '@/components/ui/Select';
 import { CopyField } from './CopyField';
 import { formatInteger } from '@/i18n/format';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
-import { buildSdkSnippet, platformOptions } from './deployExport.helpers';
+import { buildMonitorSnippet, platformOptions } from './deployExport.helpers';
 
 /** A one-time reveal: held in component state only, gone when the tab unmounts. */
 interface Revealed {
@@ -162,9 +162,9 @@ export function MonitorTab({
             value={`PYCARET_MONITOR_URL=${revealed.monitorUrl}\nPYCARET_MONITOR_KEY=${revealed.key}`}
           />
           <CopyField
-            label={t('monitorTab.sdkSnippet')}
+            label={t('monitorTab.snippet')}
             multiline
-            value={buildSdkSnippet(revealed.monitorUrl)}
+            value={buildMonitorSnippet(revealed.monitorUrl)}
           />
           <Button variant="ghost" onClick={() => setRevealed(null)}>
             {t('monitorTab.saved')}
@@ -241,9 +241,9 @@ export function MonitorTab({
 PYCARET_MONITOR_KEY=${t('monitorTab.keyPlaceholder')}`}
                       />
                       <CopyField
-                        label={t('monitorTab.sdkSnippetFor', { name: e.name })}
+                        label={t('monitorTab.snippetFor', { name: e.name })}
                         multiline
-                        value={buildSdkSnippet(e.monitor_url)}
+                        value={buildMonitorSnippet(e.monitor_url)}
                       />
                     </div>
                   )}

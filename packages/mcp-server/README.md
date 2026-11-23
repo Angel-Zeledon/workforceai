@@ -4,8 +4,8 @@ Lets Claude (or any [Model Context Protocol](https://modelcontextprotocol.io)
 client) work with your mlflow.es workspace: find and upload datasets, train
 and compare models, register and deploy the best one, predict, and read drift.
 
-It is built on the [`mlflow-es`](../sdk-python/README.md) SDK. Every tool call
-is an ordinary REST call made with **your** API key, so the platform's
+mlflow.es is used in exactly three ways: the web app, the REST API and this MCP
+server. Every tool call is an ordinary REST call made with **your** API key, so the platform's
 permissions (workspace roles, read-only keys, plan quotas) apply exactly as in
 the app. The server stores no credentials of its own.
 
@@ -13,8 +13,8 @@ the app. The server stores no credentials of its own.
 
 ```bash
 pip install mlflow-es-mcp          # or: uvx mlflow-es-mcp
-# from a checkout of this repo, before it is on PyPI:
-pip install ./packages/sdk-python ./packages/mcp-server
+# from a checkout of this repo:
+pip install ./packages/mcp-server
 ```
 
 Create an API key in the app under **Settings > API keys** (`pck_...`). Give
