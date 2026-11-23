@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from pycaret_server.billing import payment_mode
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.config import get_settings
 from pycaret_server.db import BillingEvent, Workspace
@@ -75,7 +76,7 @@ def _set_plan(ws: Workspace, plan: str, plan_status: str | None) -> None:
     ws.plan_updated_at = datetime.now(UTC)
 
 
-def _apply_subscription(ws: Workspace, sub_id: str) -> None:
+def _apply_subscription(db: Session, ws: Workspace, sub_id: str) -> None:
     """Fetch ``sub_id`` from Stripe and apply its current state to ``ws``."""
     sub = gateway.retrieve_subscription(sub_id)
     if str(sub.get("customer") or "") != ws.stripe_customer_id:
@@ -89,6 +90,10 @@ def _apply_subscription(ws: Workspace, sub_id: str) -> None:
     plan = _subscription_plan(sub)
     if plan is None:
         _log.warning("billing: subscription %s has no configured price", sub_id)
+        return
+    if not payment_mode.may_upgrade(db, ws, "stripe"):
+        _log.warning("billing: a test-mode payment does not grant a plan in production")
+        _set_plan(ws, "free", None)
         return
     _set_plan(ws, plan if sub_status in _PAID_STATES else "free", sub_status)
 
@@ -118,7 +123,7 @@ def _on_checkout_completed(db: Session, obj: dict[str, Any], created: int | None
     if _is_stale(ws, created) or not obj.get("subscription"):
         return ws.id
     ws.stripe_subscription_id = str(obj["subscription"])
-    _apply_subscription(ws, ws.stripe_subscription_id)
+    _apply_subscription(db, ws, ws.stripe_subscription_id)
     ws.billing_event_created = created if created is not None else ws.billing_event_created
     return ws.id
 
@@ -134,7 +139,7 @@ def _on_subscription(db: Session, obj: dict[str, Any], created: int | None) -> s
         return ws.id
     if _is_stale(ws, created):
         return ws.id
-    _apply_subscription(ws, str(sub_id))
+    _apply_subscription(db, ws, str(sub_id))
     ws.billing_event_created = created if created is not None else ws.billing_event_created
     return ws.id
 

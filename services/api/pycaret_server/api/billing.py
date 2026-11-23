@@ -33,7 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.billing import onvo as onvo_mod
-from pycaret_server.billing import onvo_api
+from pycaret_server.billing import onvo_api, payment_mode
 from pycaret_server.billing import plans as plan_mod
 from pycaret_server.billing import stripe_gateway as gateway
 from pycaret_server.billing.webhook import apply_event
@@ -101,6 +101,10 @@ class BillingOverview(BaseModel):
     period_end: datetime | None
     cancel_at_period_end: bool
     onvo_mode: Literal["test", "live"] | None
+    # False when this viewer cannot buy yet although providers are set up
+    # (test-mode payments on a production server): "Payments open soon".
+    payments_open: bool
+    sales_email: str
 
 
 class PaymentRead(BaseModel):
@@ -178,8 +182,18 @@ def _enabled_providers() -> list[Provider]:
 
 
 def _require_billing_manager(
-    db: Session, user, workspace_id: str, provider: Provider | None = None
+    db: Session,
+    user,
+    workspace_id: str,
+    provider: Provider | None = None,
+    *,
+    purchase: bool = False,
 ) -> Workspace:
+    """The workspace, for a caller who may manage its billing.
+
+    ``purchase`` marks the calls that can raise the plan: with test-mode
+    payments on a production server they are for superusers only.
+    """
     ws = _workspace(db, user, workspace_id)
     if not get_settings().billing_enabled:
         raise ApiError(
@@ -200,6 +214,8 @@ def _require_billing_manager(
             "workspace_owner_or_admin_required",
             "workspace owner or admin required",
         )
+    if purchase and provider is not None:
+        payment_mode.require_purchase(db, user, ws, provider)
     return ws
 
 
@@ -218,9 +234,8 @@ def _price_id(plan: str) -> str | None:
     return {"pro": s.stripe_price_id_pro, "team": s.stripe_price_id_team}.get(plan)
 
 
-def _plan_providers(plan: str) -> list[Provider]:
-    """Providers that can sell ``plan``: enabled and with a price for it."""
-    enabled = _enabled_providers()
+def _plan_providers(plan: str, enabled: list[Provider]) -> list[Provider]:
+    """Providers of ``enabled`` with a price for ``plan``."""
     out: list[Provider] = []
     if "stripe" in enabled and _price_id(plan):
         out.append("stripe")
@@ -297,6 +312,8 @@ def get_billing(
         ),
     ]
     options: list[PlanOption] = []
+    enabled = _enabled_providers()
+    usable = [p for p in enabled if payment_mode.may_purchase(user, p)]
     if settings.billing_enabled:
         for pid in plan_mod.HOSTED_PLANS:
             options.append(
@@ -306,8 +323,8 @@ def get_billing(
                     price_label=_price_label(pid),
                     limits=_limits_read(pid),  # type: ignore[arg-type]
                     is_current=pid == plan,
-                    purchasable=pid in plan_mod.PAID_PLANS and bool(_plan_providers(pid)),
-                    providers=_plan_providers(pid) if pid in plan_mod.PAID_PLANS else [],
+                    purchasable=pid in plan_mod.PAID_PLANS and bool(_plan_providers(pid, usable)),
+                    providers=_plan_providers(pid, usable) if pid in plan_mod.PAID_PLANS else [],
                 )
             )
     sub_provider = _subscription_provider(ws) if settings.billing_enabled else None
@@ -325,11 +342,13 @@ def get_billing(
         artifact_bytes=usage.artifact_bytes,
         dataset_bytes=usage.dataset_bytes,
         plans=options,
-        providers=_enabled_providers(),
+        providers=enabled,
         subscription_provider=sub_provider,
         period_end=onvo_mod.aware(ws.onvo_period_end) if onvo_live else None,
         cancel_at_period_end=bool(onvo_live and ws.onvo_cancel_at_period_end),
         onvo_mode=settings.onvo_mode if settings.onvo_enabled else None,
+        payments_open=bool(usable) or not enabled,
+        sales_email=settings.sales_email,
     )
 
 
@@ -368,7 +387,7 @@ def start_checkout(
     The plan only picks which configured Price to sell; the workspace's plan
     changes when Stripe's signed webhook reports the paid subscription.
     """
-    ws = _require_billing_manager(db, user, workspace_id, "stripe")
+    ws = _require_billing_manager(db, user, workspace_id, "stripe", purchase=True)
     if ws.stripe_subscription_id or onvo_mod.has_live_subscription(ws):
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -396,7 +415,8 @@ def open_portal(
     db: Annotated[Session, Depends(get_db)],
 ) -> RedirectResponse:
     """Open the Stripe Customer Portal (invoices, payment method, cancel)."""
-    ws = _require_billing_manager(db, user, workspace_id, "stripe")
+    # The portal can switch plans, so it counts as a purchase.
+    ws = _require_billing_manager(db, user, workspace_id, "stripe", purchase=True)
     if not ws.stripe_customer_id:
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -529,7 +549,7 @@ def start_onvo_checkout(
     Nothing is granted here: the plan changes when the subscription read
     back from ONVO is active (confirm, webhook or the periodic sync).
     """
-    ws = _require_billing_manager(db, user, workspace_id, "onvo")
+    ws = _require_billing_manager(db, user, workspace_id, "onvo", purchase=True)
     if ws.stripe_subscription_id or onvo_mod.has_live_subscription(ws):
         raise HTTPException(status.HTTP_409_CONFLICT, "this workspace already has a subscription")
     price_id = onvo_mod.price_for_plan(payload.plan)
@@ -590,7 +610,7 @@ def confirm_onvo(
     The browser's word that it paid is never the evidence; the status ONVO
     answers is. Only the workspace's own subscription can be confirmed.
     """
-    ws = _require_billing_manager(db, user, workspace_id, "onvo")
+    ws = _require_billing_manager(db, user, workspace_id, "onvo", purchase=True)
     if payload.subscription_id != ws.onvo_subscription_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "this workspace has no such subscription")
     try:
