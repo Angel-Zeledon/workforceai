@@ -24,6 +24,10 @@ vi.mock('@/api/client', () => ({
   errorMessage: (e: unknown) => String(e),
 }));
 
+vi.mock('@/hooks/useWorkspaceAccess', () => ({
+  useWorkspaceAccess: () => ({ role: 'owner', isLoading: false, isAdmin: true, canWrite: true }),
+}));
+
 import { Secrets } from './Secrets';
 import { Webhooks } from './Webhooks';
 

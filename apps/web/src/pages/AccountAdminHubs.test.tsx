@@ -67,7 +67,7 @@ describe('Account hub', () => {
     await userEvent.click(screen.getByLabelText(/^predict \(/));
     await userEvent.click(screen.getByLabelText(/admin \(/));
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }));
-    await waitFor(() => expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'ci', scopes: ['predict', 'admin'] })));
+    await waitFor(() => expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ name: 'ci', scopes: ['read', 'predict', 'admin'] })));
     expect(await screen.findByText(/X-API-Key/)).toBeInTheDocument();
   });
 });

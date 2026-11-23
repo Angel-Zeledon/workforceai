@@ -341,7 +341,7 @@ describe('<PipelineStudio>', () => {
     expect(screen.getByTestId('dataset-strip')).toHaveTextContent('Predicts target');
     expect(screen.getByRole('link', { name: 'Explore the data' })).toHaveAttribute(
       'href',
-      '/workspaces/ws-1/datasets/src-1/profile',
+      '/workspaces/ws-1/datasets/src-1/profile?project=proj-1',
     );
     expect(await screen.findByRole('heading', { name: 'What to do with each column' })).toBeInTheDocument();
     expect(screen.getByText('No changes')).toBeInTheDocument();

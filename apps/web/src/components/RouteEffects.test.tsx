@@ -62,9 +62,9 @@ describe('<DocumentTitle>', () => {
     harness('/login');
     expect(document.title).toBe(`Sign in · ${TITLE_BRAND}`);
     fireEvent.click(screen.getByRole('link', { name: 'go' }));
-    expect(document.title).toBe(`Account · ${APP_NAME}`);
+    expect(document.title).toBe(`Account · ${TITLE_BRAND}`);
     await act(() => setLanguage('es'));
-    expect(document.title).toBe(`Cuenta · ${APP_NAME}`);
+    expect(document.title).toBe(`Cuenta · ${TITLE_BRAND}`);
   });
 });
 

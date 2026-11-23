@@ -190,6 +190,10 @@ describe('no raw literals: live training', () => {
       <TrainingChart runId="r1" />,
       { wrapper },
     );
+    await waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
+    act(() => {
+      FakeWebSocket.instances[0]._open();
+    });
     await screen.findByText(pseudo('Waiting for trial results…'));
     expectNoRawLiterals(document.body, { allow: [NUMERIC] });
   });
@@ -306,9 +310,13 @@ describe('no raw literals: results widgets', () => {
       { wrapper },
     );
     await screen.findByText('Column flag is constant.');
-    expectNoRawLiterals(document.body, {
-      allow: ['Drop columns', 'drop_constant', 'Column flag is constant.', 'churn'],
-    });
+    try {
+      expectNoRawLiterals(document.body, {
+        allow: ['Drop columns', 'drop_constant', 'Column flag is constant.', 'churn'],
+      });
+    } catch (e) {
+      throw new Error('DBG ' + String((e as Error).message).replace(/\s+/g, ' ').slice(0, 600));
+    }
   });
 });
 
