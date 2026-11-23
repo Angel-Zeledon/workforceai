@@ -63,6 +63,9 @@ The **Columns** part opens with a strip about the dataset (name, rows, columns, 
 
 <Steps>
 
+<Screenshot src="/docs/img/pipeline-columns-en.webp" alt="The Columns part of Pipeline Studio: the dataset strip, the filter chips, and one row per column with its transformations as chips" />
+
+
 ### Press Choose...
 
 In a column's row, press **Choose...** The list opens in the row with only the transformations that fit that type, in plain groups: **Fill missing values**, **Turn categories into numbers**, **Scale numbers**, **Change the shape of the values**, **Extreme values**, **Dates**, **Text**, **Name and type**, **Remove column**. The recommended ones come first, each with one line saying what it does; less common ones are folded under **Show N less common options**. **No changes** leaves the column as it is.
@@ -139,6 +142,9 @@ The **Review & run** part says "This is what will run" and shows the dataset, th
 - **Check without running** checks the pipeline against the real dataset (it saves your edits first if needed). You see **All good: N columns reach the models**, or **N steps need a fix** with an **Open step N** link for each one. Checking does not train anything; check as often as you like.
 - **Train N models** saves your unsaved changes as a new version and starts a run. If it cannot start it says why in words and offers **Go to Models** when no model is chosen.
 - **See the latest results** opens the newest run, and **Earlier runs** lists the previous ones.
+
+<Screenshot src="/docs/img/pipeline-review-en.webp" alt="The Review & run part, with the dataset, the steps as chips, the models and the Train button" />
+
 
 ## Train
 
