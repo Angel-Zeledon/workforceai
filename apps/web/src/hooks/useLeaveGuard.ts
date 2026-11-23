@@ -30,7 +30,11 @@ function pathOf(to: To): string | undefined {
   return (typeof to === 'string' ? parsePath(to) : to).pathname;
 }
 
-/** @param staysOn paths that are still this page (besides the current one). */
+/**
+ * @param staysOn paths that are still this page (besides the current one) when
+ * the browser's Back / Forward lands on them. A push or replace to one of them
+ * is still a move to another version, so it asks.
+ */
 export function useLeaveGuard(active: boolean, staysOn?: (pathname: string) => boolean): LeaveGuard {
   const { navigator } = useContext(NavigationContext);
   const { pathname } = useLocation();
@@ -39,6 +43,8 @@ export function useLeaveGuard(active: boolean, staysOn?: (pathname: string) => b
   const ignorePops = useRef(0);
   const stays = useRef((_: string): boolean => true);
   stays.current = (p) => p === pathname || (staysOn?.(p) ?? false);
+  const here = useRef(pathname);
+  here.current = pathname;
 
   useEffect(() => {
     if (!active) return;
@@ -50,7 +56,7 @@ export function useLeaveGuard(active: boolean, staysOn?: (pathname: string) => b
       (original: typeof push): typeof push =>
       (to, ...rest) => {
         const target = pathOf(to);
-        if (bypassing.current || target === undefined || stays.current(target)) {
+        if (bypassing.current || target === undefined || target === here.current) {
           original.call(navigator, to, ...rest);
           index = position();
         } else {
