@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { en } from '@/i18n/resources';
-import { MetricHelp, metricHelpId } from './MetricHelp';
+import { MetricHelp } from './MetricHelp';
+import { metricHelpId } from './MetricHelp.helpers';
 
 describe('MetricHelp', () => {
   it('maps the engine metric names to their definition', () => {

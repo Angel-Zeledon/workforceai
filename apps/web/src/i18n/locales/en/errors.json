@@ -525,7 +525,9 @@
     "trial_metrics_empty": "The model could not be cross-validated, so it has no metrics. Check its parameters against the number of rows.",
     "trial_metrics_not_finite": "Every metric came out undefined ({{metrics}}). The data cannot support this model.",
     "step_params_not_object": "Step {{step_id}} ({{step_type}}): the parameters must be an object of values.",
-    "model_name_too_long": "Use a name of {{max}} characters or fewer."
+    "model_name_too_long": "Use a name of {{max}} characters or fewer.",
+    "current_version_cannot_leave": "Version {{version}} is the current version, so it cannot be archived or moved back to staging. Make another version current first, or choose that no version is current (workspace admins only).",
+    "promotion_already_requested": "A promotion request for version {{version}} is already waiting for approval. Open the approvals inbox instead of sending another."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

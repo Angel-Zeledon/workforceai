@@ -27,7 +27,7 @@ import { useNavContext } from '@/nav/useNavContext';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { ApprovalsPanel } from '@/pages/Approvals';
 import { LineagePanel } from '@/pages/Lineage';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 export type ModelsTab = 'registry' | 'approvals' | 'lineage';
 
@@ -99,7 +99,11 @@ export function RegisteredModels() {
     <div className="space-y-5">
       <PageHeader
         title={t('registeredModels.title')}
-        meta={t('registeredModels.subtitle')}
+        meta={
+          <>
+            {t('registeredModels.subtitle')} <HelpTip id="runs.registry" />
+          </>
+        }
         primary={
           canWrite && tab.value === 'registry'
             ? { label: t('registeredModels.newModel'), icon: Plus, onClick: () => setNewOpen(true) }

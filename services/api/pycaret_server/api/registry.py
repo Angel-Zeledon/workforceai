@@ -298,6 +298,29 @@ def set_version_status(
         raise ApiError(status.HTTP_400_BAD_REQUEST, "invalid_status", "invalid status")
     if new_status == "production" or payload.get("set_current"):
         _require_direct_promoter(user, db, m.workspace_id)
+    leaves_current = new_status != "production" and m.current_version_id == v.id
+    if leaves_current:
+        if payload.get("no_current") is True:
+            # An admin's explicit choice: the model will have no current version.
+            _require_direct_promoter(user, db, m.workspace_id)
+        else:
+            other = db.scalar(
+                select(RegisteredModelVersion)
+                .where(
+                    RegisteredModelVersion.registered_model_id == model_id,
+                    RegisteredModelVersion.id != v.id,
+                )
+                .order_by(RegisteredModelVersion.version.desc())
+                .limit(1)
+            )
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "current_version_cannot_leave",
+                f"version {v.version} is the current version; make another version current first",
+                version=v.version,
+                suggested_version=other.version if other else None,
+                suggested_version_id=other.id if other else None,
+            )
     # Only one production version per model at a time — archive any
     # existing prod version when a new one moves in.
     if new_status == "production":
@@ -313,7 +336,9 @@ def set_version_status(
     v.status = new_status
     v.promoted_at = datetime.now(UTC)
     v.promoted_by = user.id
-    if payload.get("set_current", new_status == "production"):
+    if leaves_current:
+        m.current_version_id = None
+    elif payload.get("set_current", new_status == "production"):
         m.current_version_id = v.id
     db.commit()
     db.refresh(v)
@@ -356,6 +381,23 @@ def request_promotion(
             status.HTTP_400_BAD_REQUEST,
             "version_is_already_in_production_nothing_to",
             "version is already in production — nothing to approve",
+        )
+
+    pending = db.scalar(
+        select(ApprovalWorkflow).where(
+            ApprovalWorkflow.target_kind == "registered_model_version",
+            ApprovalWorkflow.target_id == version_id,
+            ApprovalWorkflow.action == "promote_to_production",
+            ApprovalWorkflow.status == "pending",
+        )
+    )
+    if pending is not None:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "promotion_already_requested",
+            "a promotion request for this version is already waiting for approval",
+            approval_id=pending.id,
+            version=v.version,
         )
 
     # The workspace sets the floor; the requester may only ask for more.

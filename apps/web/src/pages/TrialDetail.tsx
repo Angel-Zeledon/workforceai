@@ -1283,7 +1283,7 @@ function TrialPlotCard({
     return { ...q.data.figure, layout };
   }, [q.data]);
 
-  return (
+  const plot = (
     <PlotlyFigure
       figure={figure}
       loading={q.isLoading}
@@ -1293,6 +1293,15 @@ function TrialPlotCard({
       height={300}
       hideToolbar
     />
+  );
+  if (!kind.toLowerCase().includes('shap')) return plot;
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-end">
+        <HelpTip id="terms.shap" />
+      </div>
+      {plot}
+    </div>
   );
 }
 
@@ -1991,7 +2000,7 @@ function CVPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cvHint')}
+          {t('validation.cvHint')} <HelpTip id="runs.validation" />
         </p>
         <label className="text-xs text-ink-500 dark:text-ink-400 inline-flex items-center gap-2">
           {t('validation.folds')}
@@ -2123,7 +2132,7 @@ function CohortPanel({ runId, trialId }: { runId: string; trialId: string }) {
           </select>
         </label>
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          {t('validation.cohortHint')}
+          {t('validation.cohortHint')} <HelpTip id="runs.cohorts" />
         </p>
       </div>
       {cohorts.isPending && column && (

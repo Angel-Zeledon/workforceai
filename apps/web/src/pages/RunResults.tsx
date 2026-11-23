@@ -24,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
+import { localizeCode } from '@/api/errors';
 import type { EnsembleKind } from '@/api/types';
 import { AnomalyScoreCard } from '@/components/AnomalyScoreCard';
 import { NO_DATE_NOTICE_KEY } from '@/components/ForecastSettings.helpers';
@@ -227,6 +228,16 @@ export function RunLeaderboard({
 
   const r = run.data;
   const failedCount = items.filter((t) => t.status === 'failed').length;
+  // When nothing trained: the distinct reasons (most common first), in the interface language.
+  const failedGroups = (() => {
+    const groups = new Map<string, number>();
+    for (const x of items) {
+      if (x.status !== 'failed') continue;
+      const text = localizeCode(x.error_code, x.error_params, x.error) ?? t('runResults.noErrorMessage');
+      groups.set(text, (groups.get(text) ?? 0) + 1);
+    }
+    return [...groups].map(([text, count]) => ({ text, count })).sort((p, q) => q.count - p.count).slice(0, 3);
+  })();
   // Two picked models open the Compare tab (Blend / Stack need the same picks).
   const comparePair =
     onCompare && members.length === 2 ? ([members[0]!.id, members[1]!.id] as const) : null;
@@ -341,6 +352,24 @@ export function RunLeaderboard({
               ? t('runResults.inProgress')
               : t('runResults.noneSucceeded')}
           </p>
+          {failedGroups.length > 0 && r.status !== 'running' && r.status !== 'queued' && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[12px] font-medium text-ink-700 dark:text-ink-200">{t('runResults.allFailedWhy')}</p>
+              <ul className="space-y-1 text-[12.5px] text-ink-700 dark:text-ink-200">
+                {failedGroups.map((g) => (
+                  <li key={g.text}>
+                    {g.text}{' '}
+                    <span className="text-ink-500 dark:text-ink-400">({t('runResults.failedGroup', { count: g.count })})</span>
+                  </li>
+                ))}
+              </ul>
+              {data.trainAgainPath && (
+                <Link className="btn-secondary inline-flex text-xs" to={data.trainAgainPath}>
+                  {t('runResults.editPipeline')}
+                </Link>
+              )}
+            </div>
+          )}
         </Card>
       )}
 

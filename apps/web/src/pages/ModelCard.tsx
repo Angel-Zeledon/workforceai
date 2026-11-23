@@ -20,7 +20,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { useTranslation } from 'react-i18next';
 
-import { plotsApi, runsApi } from '../api/endpoints';
+import { plotsApi, registryApi, runsApi } from '../api/endpoints';
 import { errorMessage } from '../api/client';
 import { PlotlyFigure } from '../components/PlotlyFigure';
 import { Dialog } from '../components/Dialog';
@@ -155,11 +155,13 @@ function KpiStrip({ leaderboard }: { leaderboard: unknown }) {
 
 function PromoteDialog({
   runId,
+  workspaceId,
   open,
   onClose,
   onSuccess,
 }: {
   runId: string;
+  workspaceId?: string;
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;
@@ -167,6 +169,13 @@ function PromoteDialog({
   const { t } = useTranslation('runs');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const existing = useQuery({
+    queryKey: ['registered-models', workspaceId],
+    queryFn: () => registryApi.list(workspaceId!),
+    enabled: open && !!workspaceId,
+    retry: false,
+  });
+  const sameName = existing.data?.find((m) => m.name === name.trim());
 
   useEffect(() => {
     if (!open) {
@@ -215,6 +224,13 @@ function PromoteDialog({
             required
             maxLength={128}
           />
+          {sameName && (
+            <p className="mt-1 text-[12.5px] text-ink-600 dark:text-ink-300" role="status">
+              {sameName.current_version != null
+                ? t('modelCard.nameExistsNext', { name: sameName.name, next: sameName.current_version + 1 })
+                : t('modelCard.nameExists', { name: sameName.name })}
+            </p>
+          )}
           {name.length >= 100 && (
             <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
               {t('modelCard.nameCount', { count: name.length, max: 128 })}
@@ -451,6 +467,7 @@ export function ModelCardPanel({
 
       <PromoteDialog
         runId={runId}
+        workspaceId={run.data?.workspace_id}
         open={promoteOpen && canEdit}
         onClose={() => setPromoteOpen(false)}
         onSuccess={handlePromoteSuccess}

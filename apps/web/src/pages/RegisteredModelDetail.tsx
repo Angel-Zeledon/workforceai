@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Dialog } from '@/components/Dialog';
 import { errorMessage } from '@/api/client';
+import { parseApiError } from '@/api/errors';
 import { deploymentsApi, governanceApi, registryApi } from '@/api/endpoints';
 import type {
   Deployment,
@@ -98,13 +99,16 @@ export function RegisteredModelDetail() {
     mutationFn: ({
       versionId,
       status,
+      noCurrent,
     }: {
       versionId: string;
       status: RegisteredModelVersionStatus;
+      noCurrent?: boolean;
     }) =>
       registryApi.setStatus(modelId, versionId, {
         status,
         set_current: status === 'production',
+        ...(noCurrent ? { no_current: true } : {}),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['registered-models', 'versions', modelId] });
@@ -170,6 +174,19 @@ export function RegisteredModelDetail() {
   // rollback never looks like a dead button.
   const actionError =
     setStatus.error ?? rollback.error ?? requestPromotion.error ?? executeApproval.error;
+
+  // Archiving the current version is refused with a way out: make another one current, or (admins) none.
+  const blocked = setStatus.error ? parseApiError(setStatus.error) : null;
+  const leaveBlock =
+    blocked?.code === 'current_version_cannot_leave'
+      ? {
+          versionId: setStatus.variables?.versionId ?? '',
+          suggestedId: typeof blocked.params.suggested_version_id === 'string' ? blocked.params.suggested_version_id : null,
+          suggested: blocked.params.suggested_version,
+        }
+      : null;
+
+  const pendingRequest = requestPromotion.error ? parseApiError(requestPromotion.error).code === 'promotion_already_requested' : false;
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const hasProduction = allVersions.some((v) => v.status === 'production');
@@ -312,9 +329,42 @@ export function RegisteredModelDetail() {
       )}
 
       {actionError && (
-        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
-          {t('modelDetail.actionFailed', { message: errorMessage(actionError) })}
-        </p>
+        <div role="alert" className="space-y-2 text-sm text-danger-700 dark:text-danger-400">
+          <p>{t('modelDetail.actionFailed', { message: errorMessage(actionError) })}</p>
+          {pendingRequest && (
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              onClick={() => nav(`/workspaces/${wsId}/models?tab=approvals`)}
+            >
+              {t('modelDetail.openPending')}
+            </button>
+          )}
+          {leaveBlock && (
+            <div className="flex flex-wrap gap-2">
+              {leaveBlock.suggestedId && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={busy}
+                  onClick={() => rollback.mutate(leaveBlock.suggestedId!)}
+                >
+                  {t('modelDetail.makeCurrentFirst', { version: String(leaveBlock.suggested ?? '') })}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  disabled={busy}
+                  onClick={() => setStatus.mutate({ versionId: leaveBlock.versionId, status: 'archived', noCurrent: true })}
+                >
+                  {t('modelDetail.noCurrent')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <section>

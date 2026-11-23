@@ -525,7 +525,9 @@
     "trial_metrics_empty": "No se pudo validar el modelo con validación cruzada, así que no tiene métricas. Revisa sus parámetros frente al número de filas.",
     "trial_metrics_not_finite": "Todas las métricas quedaron indefinidas ({{metrics}}). Los datos no sirven para este modelo.",
     "step_params_not_object": "Paso {{step_id}} ({{step_type}}): los parámetros deben ser un objeto de valores.",
-    "model_name_too_long": "Usa un nombre de {{max}} caracteres o menos."
+    "model_name_too_long": "Usa un nombre de {{max}} caracteres o menos.",
+    "current_version_cannot_leave": "La versión {{version}} es la versión actual, así que no se puede archivar ni devolver a staging. Primero haz actual otra versión, o elige que ninguna versión sea la actual (solo administradores del espacio).",
+    "promotion_already_requested": "Ya hay una solicitud para promover la versión {{version}} esperando aprobación. Abre la bandeja de aprobaciones en lugar de enviar otra."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

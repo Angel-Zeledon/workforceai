@@ -266,6 +266,19 @@ describe('<RunLeaderboard>', () => {
     expect(await screen.findByText(/no models were trained/i)).toBeInTheDocument();
     expect(screen.getByText(/no model finished successfully/i)).toBeInTheDocument();
   });
+
+  it('when every model failed, groups the reasons and offers Edit pipeline', async () => {
+    setRun({ status: 'failed' });
+    setTrials([
+      trial('a', { status: 'failed', has_artifact: false, error: 'bad column' }),
+      trial('b', { status: 'failed', has_artifact: false, error: 'bad column' }),
+      trial('c', { status: 'failed', has_artifact: false, error: 'out of memory' }),
+    ]);
+    renderPage();
+    expect(await screen.findByText(/why they failed/i)).toBeInTheDocument();
+    expect(screen.getByText(/bad column/)).toBeInTheDocument();
+    expect(screen.getByText(/2 models failed for this reason/i)).toBeInTheDocument();
+  });
 });
 
 describe('<RunLeaderboard> ensembles', () => {

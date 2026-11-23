@@ -24,7 +24,7 @@ import type { TaskType } from '@/api/types';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { EMPTY_VALUE, formatFixed } from '@/i18n/format';
-import { WithHelp } from '@/components/ui/HelpTip';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import type { RunResultsData } from './useRunResults';
 import { MetricHelp } from '@/components/MetricHelp';
 
@@ -138,7 +138,9 @@ export function TrialComparePanel({ data }: { data: RunResultsData }) {
 
   return (
     <div className="space-y-5">
-      <p className="text-[13px] text-ink-500 dark:text-ink-400">{t('trialCompare.subtitle')}</p>
+      <p className="text-[13px] text-ink-500 dark:text-ink-400">
+        {t('trialCompare.subtitle')} <HelpTip id="runs.compare" />
+      </p>
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {(['a', 'b'] as const).map((side) => {
           const id = side === 'a' ? a : b;
