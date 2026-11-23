@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { billingApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
+import { SALES_EMAIL } from '@/config';
 import type {
   BillingOverview,
   BillingPayment,
@@ -174,6 +175,10 @@ function limitLines(l: PlanLimits, t: TFunction<'settings'>): string[] {
       ? t('usagePlan.limits.membersUnlimited')
       : t('usagePlan.limits.members', { value: n(l.max_members) }),
     l.gpu ? t('usagePlan.limits.gpu') : t('usagePlan.limits.cpuOnly'),
+    ...(l.max_runs_per_day ? [t('usagePlan.limits.runsPerDay', { value: n(l.max_runs_per_day) })] : []),
+    ...(l.max_trial_seconds
+      ? [t('usagePlan.limits.trialMinutes', { value: n(Math.round(l.max_trial_seconds / 60)) })]
+      : []),
   ];
 }
 
@@ -192,6 +197,7 @@ function PlanCard({
   const canBuy =
     data.can_manage && plan.purchasable && !plan.is_current && !data.has_subscription && plan.id !== 'free';
   const providers = plan.providers ?? [];
+  const soon = data.payments_open === false && !plan.is_current && plan.id !== 'free';
   return (
     <section
       className={`flex flex-col rounded-xl border bg-white p-4 dark:bg-ink-900 ${
@@ -221,6 +227,14 @@ function PlanCard({
           </li>
         ))}
       </ul>
+      {soon ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="text-xs font-medium text-ink-600 dark:text-ink-300">{t('usagePlan.paymentsSoon')}</p>
+          <a className="btn-secondary w-full" href={`mailto:${data.sales_email || SALES_EMAIL}`}>
+            {t('usagePlan.contactSales')}
+          </a>
+        </div>
+      ) : null}
       {canBuy && providers.length === 1 ? (
         <Button
           variant="primary"
@@ -522,6 +536,7 @@ export function UsagePlan() {
                 datasetBytes: formatBytes(data.dataset_bytes),
                 artifactBytes: formatBytes(data.artifact_bytes),
               })}
+              {data.storage_shared ? ` ${t('usagePlan.storageShared')}` : null}
             </p>
           </section>
 
@@ -545,6 +560,9 @@ export function UsagePlan() {
                 <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
                   {errorMessage(upgrade.error)}
                 </p>
+              ) : null}
+              {data.payments_open === false ? (
+                <p className="text-xs text-ink-500 dark:text-ink-400">{t('usagePlan.paymentsSoonNote')}</p>
               ) : null}
               {!data.can_manage ? (
                 <p className="text-xs text-ink-500 dark:text-ink-400">

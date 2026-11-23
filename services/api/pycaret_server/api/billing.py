@@ -67,6 +67,14 @@ class PlanLimitsRead(BaseModel):
     max_storage_bytes: int | None
     max_members: int | None
     gpu: bool
+    max_projects: int | None = None
+    max_dataset_rows: int | None = None
+    max_dataset_columns: int | None = None
+    max_owned_workspaces: int | None = None
+    max_concurrent_runs_per_user: int | None = None
+    max_runs_per_day: int | None = None
+    max_trial_seconds: int | None = None
+    max_run_seconds: int | None = None
 
 
 class PlanOption(BaseModel):
@@ -92,6 +100,8 @@ class BillingOverview(BaseModel):
     usage: list[UsageItem]
     artifact_bytes: int
     dataset_bytes: int
+    # True when the owner's other free workspaces use the same storage.
+    storage_shared: bool
     plans: list[PlanOption]
     # Payment providers configured on this server.
     providers: list[Provider]
@@ -341,6 +351,7 @@ def get_billing(
         usage=items,
         artifact_bytes=usage.artifact_bytes,
         dataset_bytes=usage.dataset_bytes,
+        storage_shared=settings.billing_enabled and len(plan_mod.storage_pool(db, ws.id)) > 1,
         plans=options,
         providers=enabled,
         subscription_provider=sub_provider,

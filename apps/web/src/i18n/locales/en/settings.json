@@ -262,7 +262,9 @@
       "members": "{{value}} members",
       "membersUnlimited": "Unlimited members",
       "gpu": "GPU training",
-      "cpuOnly": "CPU training only"
+      "cpuOnly": "CPU training only",
+      "runsPerDay": "{{value}} runs per day and person",
+      "trialMinutes": "Up to {{value}} min of training per model"
     },
     "nearLimit": "Near limit",
     "atLimit": "At limit",
@@ -324,7 +326,11 @@
       "incomplete": "incomplete",
       "incomplete_expired": "expired",
       "paused": "paused"
-    }
+    },
+    "paymentsSoon": "Payments open soon",
+    "contactSales": "Contact sales",
+    "paymentsSoonNote": "Online payments are not open yet. Write to our sales team to change your plan today.",
+    "storageShared": "Free storage is shared by all the free workspaces you own."
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"

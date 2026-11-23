@@ -207,9 +207,12 @@ def _csv_summary(path: Path) -> tuple[list[str], int]:
 def _table_too_large(exc: DecompressedTooLarge) -> ApiError:
     """413 for a file that expands past a limit; coded when the limit is the shape."""
     if isinstance(exc, TableTooLarge):
+        cap = exc.params["cap"]
         if exc.code == "upload_too_many_columns":
-            return ApiError(413, "upload_too_many_columns", str(exc), **exc.params)
-        return ApiError(413, "upload_too_many_cells", str(exc), **exc.params)
+            return ApiError(
+                413, "upload_too_many_columns", str(exc), columns=exc.params["columns"], cap=cap
+            )
+        return ApiError(413, "upload_too_many_cells", str(exc), cells=exc.params["cells"], cap=cap)
     return ApiError(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "payload_too_large", str(exc))
 
 

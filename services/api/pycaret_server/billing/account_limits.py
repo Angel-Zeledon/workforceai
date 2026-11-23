@@ -91,20 +91,20 @@ def check_project_create(db: Session, workspace_id: str) -> None:
     plan, limits = plans._workspace_limits(db, workspace_id)
     if limits is None or limits.max_projects is None:
         return
-    count = int(
+    used = int(
         db.scalar(
             select(func.count()).select_from(Project).where(Project.workspace_id == workspace_id)
         )
         or 0
     )
     cap = limits.max_projects
-    if count >= cap:
+    if used >= cap:
         raise ApiError(
             status.HTTP_402_PAYMENT_REQUIRED,
             "project_limit_reached",
-            f"This workspace already has {count} of the {cap} projects its plan allows. "
+            f"This workspace already has {used} of the {cap} projects its plan allows. "
             "Delete one you no longer use, or upgrade.",
-            count=count,
+            used=used,
             cap=cap,
         )
 

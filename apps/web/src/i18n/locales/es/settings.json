@@ -262,7 +262,9 @@
       "members": "{{value}} miembros",
       "membersUnlimited": "Miembros ilimitados",
       "gpu": "Entrenamiento con GPU",
-      "cpuOnly": "Solo entrenamiento con CPU"
+      "cpuOnly": "Solo entrenamiento con CPU",
+      "runsPerDay": "{{value}} ejecuciones por día y persona",
+      "trialMinutes": "Hasta {{value}} min de entrenamiento por modelo"
     },
     "nearLimit": "Cerca del lÃ­mite",
     "atLimit": "LÃ­mite alcanzado",
@@ -324,7 +326,11 @@
       "incomplete": "incompleta",
       "incomplete_expired": "caducada",
       "paused": "en pausa"
-    }
+    },
+    "paymentsSoon": "Los pagos abrirán pronto",
+    "contactSales": "Hablar con ventas",
+    "paymentsSoonNote": "Los pagos en línea aún no están abiertos. Escribe a nuestro equipo de ventas para cambiar tu plan hoy.",
+    "storageShared": "El almacenamiento gratuito se comparte entre todos tus espacios de trabajo gratuitos."
   },
   "planLimitNotice": {
     "viewUsage": "Ver uso y plan"
