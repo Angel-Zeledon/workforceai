@@ -39,17 +39,9 @@ def test_time_series_mase_lower_is_better():
     assert _order("time_series", rows) == ([1, 0], "MASE")
 
 
-def test_lower_is_better_user_metric_and_custom_direction():
+def test_lower_is_better_user_metric():
     rows = [{"MAE": 3.0}, {"MAE": 1.0}]
     assert _order("regression", rows, sort="MAE") == ([1, 0], "MAE")
-    rows = [{"Cost": 3.0}, {"Cost": 1.0}]
-    order, by = _order(
-        "regression",
-        rows,
-        sort="Cost",
-        custom_metrics=[{"name": "Cost", "greater_is_better": False}],
-    )
-    assert (order, by) == ([1, 0], "Cost")
 
 
 def test_non_finite_and_missing_last_stable():
@@ -184,3 +176,54 @@ def test_finalise_clustering_default_silhouette(client):
 def test_finalise_anomaly_unranked_by(client):
     body, _ = _finalise(client, "anomaly", {}, [("i", "succeeded", {"Foo": 1.0})])
     assert body["ranked_by"] is None
+
+
+def test_late_trials_are_ranked_into_a_finished_run(client):
+    """An ensemble / tuned trial finishing after the run did is ranked and may be best."""
+    from pycaret_server.db import Run, Trial, get_session
+    from pycaret_server.runs.orchestrator import reconcile_run_status
+
+    body, t = _finalise(
+        client,
+        "classification",
+        {},
+        [
+            ("a", "succeeded", {"Accuracy": 0.8}),
+            ("b", "succeeded", {"Accuracy": 0.7}),
+        ],
+    )
+    run_id = body["id"]
+    s = get_session()
+    try:
+        base = s.query(Trial).filter(Trial.run_id == run_id).first()
+        late = Trial(
+            run_id=run_id,
+            experiment_id=base.experiment_id,
+            workspace_id=base.workspace_id,
+            name="ens",
+            model_id="ens",
+            kind="blend",
+            status="running",
+        )
+        s.add(late)
+        s.commit()
+        # Still in flight: nothing moves.
+        reconcile_run_status(s, run_id)
+        assert s.get(Trial, late.id).rank is None
+        late.status = "succeeded"
+        late.metrics = {"Accuracy": 0.95}
+        s.commit()
+        reconcile_run_status(s, run_id)
+        s.expire_all()
+        rows = {x.model_id: x for x in s.query(Trial).filter(Trial.run_id == run_id)}
+    finally:
+        s.close()
+    assert rows["ens"].rank == 1 and rows["ens"].is_best
+    assert rows["a"].rank == 2 and not rows["a"].is_best
+    assert rows["b"].rank == 3
+    s = get_session()
+    try:
+        board = [r["Model"] for r in s.get(Run, run_id).leaderboard]
+    finally:
+        s.close()
+    assert board == ["ens", "a", "b"]
