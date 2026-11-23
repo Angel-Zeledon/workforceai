@@ -11,13 +11,21 @@ docs: ["guides/pipelines/pipeline-studio", "guides/runs/read-a-run"]
 checkpoint: "You should see a run with the status succeeded and a Leaderboard tab listing the three algorithms plus a Baseline row."
 ---
 
-Your pipeline is a recipe: a dataset, preprocessing steps and three candidate algorithms. A **run** is the moment mlflow cooks it. It fits every algorithm, scores each one with cross-validation and ranks them. In this step you start the first run on the churn sample pipeline and watch it finish.
+In this step you will check your churn pipeline, start its first training run and follow it until it finishes. It matters because a run is where the pipeline becomes numbers you can compare, and because checking first saves you from waiting on a run that was going to fail.
+
+## The idea
+
+Your pipeline is a recipe: a dataset, preprocessing steps and three candidate algorithms. A **run** is the moment mlflow cooks it. It fits every algorithm, scores each one with cross-validation (the average over several train and test splits) and ranks them. One algorithm on one split proves little, because a lucky split can flatter a weak model. The run also adds a **Baseline** row, a dummy model that always predicts the most common class. A real model has to beat it clearly.
+
+On screen, the recipe lives in **Pipelines**, the training button in **Review & run**, and the finished work in **Runs**.
+
+## Step by step
 
 <Steps>
 
 1. Select **Pipelines** in the project sidebar and open the churn pipeline from the demo.
-2. Open **Review & run** and select **Check without running**. mlflow checks the pipeline against the real dataset and answers with "All good" or a list of steps that need a fix. Checking trains nothing, so do it every time.
-3. Check that **Models** shows the three algorithms and look at the **Cross-validation** card there: **CV folds** and **Fold strategy**.
+2. Open **Review & run** and select **Check without running**. mlflow checks the pipeline against the real dataset and answers "All good" or lists the steps that need a fix, each with an **Open step N** link. Checking trains nothing, so do it every time.
+3. Open **Models** and confirm the three algorithms are there. Look at the **Cross-validation** card: **CV folds** and **Fold strategy**.
 4. Back in **Review & run**, select **Train 3 models**. If your changes are not saved, they are saved first as a new version. A **Training** screen shows **Algorithm 1 of 3** and an estimate of the time left.
 5. Wait, or select **Run in background** and open **Runs** in the sidebar. The new run shows the status `queued`, `running` and then `succeeded`.
 6. Open the run. While it trains, the **Log** tab shows the stage (for example **Comparing models**) and a live chart of each candidate's metric. When it ends, the run opens on the **Leaderboard** tab.
@@ -25,11 +33,16 @@ Your pipeline is a recipe: a dataset, preprocessing steps and three candidate al
 </Steps>
 
 <Note>
-The demo allows 10 training runs and one at a time, so start the next run only after this one has finished.
+The demo allows 10 training runs and one at a time. Training keeps going on the server if you close the tab; find the run later on the **Runs** page.
 </Note>
 
-## Why this matters
+## Common mistakes
 
-One algorithm on one split proves very little: a lucky split can flatter a weak model. That is why a run scores every candidate with cross-validation, the average over several folds, and why it keeps a **Baseline** row, a dummy model that always predicts the most common class. A real model has to beat that reference clearly, otherwise it has learned almost nothing.
+- Training without checking. **Check without running** tells you which step fails and why, before any compute is spent.
+- Starting a second run while the first is still going in the demo. Wait for `succeeded`.
+- Reading `failed` as the end. The run page explains what went wrong; fix the step it points to and select **Train again**.
+- Forgetting that unsaved edits are saved as a new version when you train. The run always records the exact version it used.
 
-Starting a run is also a reproducibility decision. A run keeps the exact pipeline version it used, and the **Log** tab holds a **Request snapshot** of every parameter, so you can always explain how a score was produced.
+## As a data scientist
+
+Always compare against a baseline before you believe a score, and use cross-validation so one lucky split cannot fool you. The run stores a **Request snapshot** of every parameter on its **Log** tab, so you can reproduce or explain any score later; treat that as part of the result, not a detail.
