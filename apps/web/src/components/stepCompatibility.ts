@@ -47,6 +47,17 @@ export function acceptedKinds(
   return out;
 }
 
+/**
+ * Kinds `card` accepts under at least one setting of its parameters (for
+ * imputation, the widest strategy). Used where the settings are not chosen
+ * yet, so the editor never rules out a step a different setting would allow.
+ */
+export function acceptedKindsAnyParams(
+  card: Pick<StepCard, 'id' | 'applicable_dtypes' | 'accepted_dtypes'>,
+): AcceptedKinds | null {
+  return acceptedKinds(card, card.id === 'imputation' ? { strategy: 'most_frequent' } : undefined);
+}
+
 /** Whether `card` can run on a column of `kind`. */
 export function isKindCompatible(
   card: Pick<StepCard, 'id' | 'applicable_dtypes' | 'accepted_dtypes'>,

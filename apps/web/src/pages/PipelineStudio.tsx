@@ -35,9 +35,9 @@ import {
   runsApi,
 } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
-import { StepCatalogPanel } from '@/components/StepCatalogPanel';
-import { PipelineStudioCanvas } from '@/components/PipelineStudioCanvas';
-import { StepConfigPanel } from '@/components/StepConfigPanel';
+import { RecipeRail } from '@/components/RecipeRail';
+import { StepWizard, type WizardStepName } from '@/components/StepWizard';
+import type { WizardContext } from '@/components/stepWizard.helpers';
 import { AlgorithmsStep } from '@/components/AlgorithmsStep';
 import { likelyDateColumns } from '@/components/ForecastSettings.helpers';
 import { groupColumnCandidates } from '@/components/ValidationSettings.helpers';
@@ -47,13 +47,10 @@ import { RecommendationsPanel } from '@/components/RecommendationsPanel';
 import { PipelineAssistantPanel } from '@/components/PipelineAssistantPanel';
 import { PipelineStudioRunStatus } from '@/components/PipelineStudioRunStatus';
 import {
-  addStep,
   duplicateStep,
   moveStep,
   removeStep,
   toggleEnabled,
-  updateStepColumns,
-  updateStepParams,
 } from '@/components/PipelineStudio.helpers';
 import type {
   ModelSelection,
@@ -66,6 +63,12 @@ import { displayExperimentName } from '@/nav/routes';
 import { Dialog } from '@/components/Dialog';
 import { CommentsPanel } from '@/components/CommentsPanel';
 import { MessageSquare } from 'lucide-react';
+
+/** What the step wizard is doing: adding (optionally prefilled from a
+ *  recommendation) or editing an existing step. */
+type WizardState =
+  | { mode: 'add'; initial: PipelineSpecStep | null; startAt?: WizardStepName; seq: number }
+  | { mode: 'edit'; stepId: string; seq: number };
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -136,7 +139,10 @@ export function PipelineStudio() {
   //    edits are never clobbered.
   const [steps, setSteps] = useState<PipelineSpecStep[]>([]);
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ mode: 'single' });
-  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  /** `'model'` while the algorithms step is open; steps use the wizard. */
+  const [selectedBlockId, setSelectedBlockId] = useState<'model' | null>(null);
+  const [wizard, setWizard] = useState<WizardState | null>(null);
+  const wizardSeq = useRef(0);
   const [validation, setValidation] = useState<PipelineSpecValidateResponse | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [loadedForSpecId, setLoadedForSpecId] = useState<string | null>(null);
@@ -164,6 +170,7 @@ export function PipelineStudio() {
       setSteps(spec.data.steps);
       setModelSelection(normalizeModelSelection(spec.data.model_selection));
       setSelectedBlockId(null);
+      setWizard(null);
       setValidation(null);
       setLoadedForSpecId(spec.data.id);
     }
@@ -191,6 +198,16 @@ export function PipelineStudio() {
       ),
     [profile.data, target, isForecast, dateColumn],
   );
+  const availableColumns = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const col of datasetColumns) m[col.name] = col.kind;
+    return m;
+  }, [datasetColumns]);
+
+  const wizardCtx = useMemo<WizardContext>(
+    () => ({ isForecast, target, dateColumn }),
+    [isForecast, target, dateColumn],
+  );
   /** Step types offered in the catalogue: forecasting only gets the ones
    *  valid for the target series or the exogenous columns. */
   const stepCatalog = useMemo(
@@ -201,17 +218,25 @@ export function PipelineStudio() {
     [catalog.data, isForecast],
   );
 
-  // ── Block operations ──────────────────────────────────────────────
+  // ── Step operations (the wizard adds / edits; the rail reorders) ──
 
-  function handleAddStep(card: StepCard, atIndex?: number) {
-    const { steps: next, newStepId } = addStep(steps, card, atIndex);
-    setSteps(next);
-    setSelectedBlockId(newStepId);
+  function openAddWizard(initial: PipelineSpecStep | null = null, startAt?: WizardStepName) {
+    setSelectedBlockId(null);
+    setWizard({ mode: 'add', initial, startAt, seq: ++wizardSeq.current });
   }
 
-  function handleDropNewStep(stepTypeId: string, atIndex: number) {
-    const card = catalogById.get(stepTypeId);
-    if (card) handleAddStep(card, atIndex);
+  function openEditWizard(stepId: string) {
+    setSelectedBlockId(null);
+    setWizard({ mode: 'edit', stepId, seq: ++wizardSeq.current });
+  }
+
+  function handleWizardSubmit(step: PipelineSpecStep) {
+    setSteps((prev) =>
+      prev.some((s) => s.id === step.id)
+        ? prev.map((s) => (s.id === step.id ? step : s))
+        : [...prev, step],
+    );
+    setWizard(null);
   }
 
   function handleReorder(fromIndex: number, toIndex: number) {
@@ -219,28 +244,17 @@ export function PipelineStudio() {
   }
 
   function handleDuplicate(stepId: string) {
-    const { steps: next, newStepId } = duplicateStep(steps, stepId);
+    const { steps: next } = duplicateStep(steps, stepId);
     setSteps(next);
-    if (newStepId) setSelectedBlockId(newStepId);
   }
 
   function handleDelete(stepId: string) {
     setSteps((prev) => removeStep(prev, stepId));
-    setSelectedBlockId((prev) => (prev === stepId ? null : prev));
+    setWizard((w) => (w?.mode === 'edit' && w.stepId === stepId ? null : w));
   }
 
   function handleToggleEnabled(stepId: string) {
     setSteps((prev) => toggleEnabled(prev, stepId));
-  }
-
-  function handleChangeParams(params: Record<string, unknown>) {
-    if (!selectedBlockId || selectedBlockId === 'model') return;
-    setSteps((prev) => updateStepParams(prev, selectedBlockId, params));
-  }
-
-  function handleChangeColumns(columns: string[]) {
-    if (!selectedBlockId || selectedBlockId === 'model') return;
-    setSteps((prev) => updateStepColumns(prev, selectedBlockId, columns));
   }
 
   // ── Recommendations ───────────────────────────────────────────────
@@ -256,15 +270,14 @@ export function PipelineStudio() {
     save.mutate({ steps: next });
   }
 
-  /** Append without persisting and select the block, so the step config
-   *  panel opens on it and the column scope can be adjusted before Save. */
+  /** Open the wizard on the recommended step's columns; it is added (not
+   *  saved) only when the user finishes the wizard. */
   function handleEditRecommendationColumns(step: PipelineSpecStep) {
     if (steps.some((s) => s.id === step.id)) {
-      setSelectedBlockId(step.id);
+      openEditWizard(step.id);
       return;
     }
-    setSteps((prev) => [...prev, step]);
-    setSelectedBlockId(step.id);
+    openAddWizard(step, 'columns');
   }
 
   // ── LLM pipeline assistant ───────────────────────────────────────
@@ -276,6 +289,7 @@ export function PipelineStudio() {
     setSteps(next.steps);
     setModelSelection(next.modelSelection);
     setSelectedBlockId(null);
+    setWizard(null);
     setValidation(null);
   }
 
@@ -309,9 +323,7 @@ export function PipelineStudio() {
   const validateAction = useMutation({
     mutationFn: async () => {
       const { id } = await ensureSaved();
-      const available_columns: Record<string, string> = {};
-      for (const col of datasetColumns) available_columns[col.name] = col.kind;
-      return pipelineSpecsApi.validate(id, available_columns);
+      return pipelineSpecsApi.validate(id, availableColumns);
     },
     onSuccess: setValidation,
   });
@@ -398,43 +410,8 @@ export function PipelineStudio() {
     [modelSelection, models.data, t],
   );
 
-  const selectedStep = steps.find((s) => s.id === selectedBlockId);
-  const selectedStepId = selectedStep?.id ?? null;
-
-  // Config drawer a11y: Escape closes it; focus moves in on open (when it is a
-  // drawer, i.e. below xl) and returns to the previously focused element on close.
-  const configRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!selectedStepId) return;
-    const box = configRef.current;
-    const drawer =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia('(max-width: 1279px)').matches
-        : true;
-    if (drawer) {
-      returnFocusRef.current = document.activeElement as HTMLElement | null;
-      box?.focus();
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      // Only when focus is in the drawer or nowhere in particular (body);
-      // another dialog / control owns Escape otherwise.
-      const node = e.target as Node | null;
-      if (node === document.body || node === document.documentElement || box?.contains(node)) {
-        setSelectedBlockId(null);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      const back = returnFocusRef.current;
-      returnFocusRef.current = null;
-      const active = document.activeElement;
-      const focusLost = !active || active === document.body || !!box?.contains(active);
-      if (focusLost && back && document.contains(back)) back.focus();
-    };
-  }, [selectedStepId]);
+  const editingStep =
+    wizard?.mode === 'edit' ? (steps.find((s) => s.id === wizard.stepId) ?? null) : null;
 
   if (spec.isLoading) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
@@ -444,9 +421,10 @@ export function PipelineStudio() {
   }
 
   return (
-    // Workspace layout: at lg+ the page fits the viewport and panels scroll inside.
-    <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.5rem)]">
-      <header className="space-y-2 shrink-0">
+    // One scroll container (the page). No fixed heights and no nested
+    // vertical scroll boxes: those trapped the wheel in the old 3-column layout.
+    <div className="flex flex-col gap-4">
+      <header className="space-y-2">
         <PageHeader
           title={displayExperimentName(spec.data.name)}
           meta={
@@ -572,123 +550,111 @@ export function PipelineStudio() {
           )}
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] gap-4 lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">
-        <StepCatalogPanel
-          className="max-h-[50vh] lg:max-h-none lg:h-full"
-          catalog={stepCatalog}
-          datasetColumns={profile.data ? datasetColumns : undefined}
-          onAddStep={(card) => handleAddStep(card)}
-          disabled={save.isPending}
-        />
-
-        <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
-        {/* The LLM assistant only knows tabular pipelines. */}
-        {!isForecast && (
-        <PipelineAssistantPanel
-          className="mb-3"
-          workspaceId={wsId}
-          pipelineSpecId={spec.data.id}
-          steps={steps}
-          modelSelection={modelSelection}
-          catalogById={catalogById}
-          models={models.data ?? []}
-          onApply={handleApplySuggestion}
-          disabled={save.isPending}
-        />
-        )}
-        <RecommendationsPanel
-          className="mb-3"
-          dataSourceId={dataSourceId}
-          pipelineSpecId={spec.data.id}
-          targetColumn={target}
-          catalogById={catalogById}
-          onAccept={handleAcceptRecommendation}
-          onEditColumns={handleEditRecommendationColumns}
-          appliedStepIds={steps.map((s) => s.id)}
-          disabled={save.isPending}
-          allowStepType={
-            isForecast
-              ? (type) => (catalogById.get(type)?.time_series_scopes ?? []).includes('exogenous')
-              : undefined
-          }
-        />
-        {isForecast && target && (
-          <p
-            data-testid="forecast-steps-note"
-            className="mb-3 rounded-lg border border-accent-200 bg-accent-50/60 px-3 py-2 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
-          >
-            <Trans
-              t={t}
-              i18nKey="editor.forecastStepsNote"
-              values={{ target }}
-              components={{ mono: <span className="font-mono" /> }}
-            />
-          </p>
-        )}
-        <div className="sticky top-0 z-10 bg-canvas dark:bg-ink-950 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
-          <Trans
-            t={t}
-            i18nKey="editor.pipelineHeading"
-            count={steps.length}
-            components={{ muted: <span className="font-normal text-ink-500 dark:text-ink-400" /> }}
+        <div className="flex flex-col gap-4">
+          <RecipeRail
+            steps={steps}
+            catalogById={catalogById}
+            dataset={
+              profile.data
+                ? {
+                    name: profile.data.name ?? t('canvas.datasetLabel'),
+                    rows: profile.data.shape.rows,
+                    cols: profile.data.shape.cols,
+                  }
+                : null
+            }
+            modelSummary={modelSelectionSummary}
+            errorsByStepId={errorsByStepId}
+            activeStepId={editingStep?.id ?? null}
+            onAdd={() => openAddWizard()}
+            onEdit={openEditWizard}
+            onMove={handleReorder}
+            onRemove={handleDelete}
+            onDuplicate={handleDuplicate}
+            onToggleEnabled={handleToggleEnabled}
+            onOpenModel={() => {
+              setWizard(null);
+              setSelectedBlockId('model');
+            }}
+            disabled={save.isPending}
           />
-        </div>
-        <PipelineStudioCanvas
-          steps={steps}
-          catalogById={catalogById}
-          dataset={
-            profile.data
-              ? { name: profile.data.name ?? t('canvas.datasetLabel'), rows: profile.data.shape.rows, cols: profile.data.shape.cols }
-              : null
-          }
-          modelSelectionSummary={modelSelectionSummary}
-          selectedBlockId={selectedBlockId}
-          errorsByStepId={errorsByStepId}
-          onSelectBlock={setSelectedBlockId}
-          onReorder={handleReorder}
-          onDuplicate={handleDuplicate}
-          onDelete={handleDelete}
-          onToggleEnabled={handleToggleEnabled}
-          onDropNewStep={handleDropNewStep}
-          modelStatusSlot={
-            watchedRunId ? <PipelineStudioRunStatus runId={watchedRunId} /> : undefined
-          }
-        />
-        </div>
+          {watchedRunId && <PipelineStudioRunStatus runId={watchedRunId} />}
 
-        {/* Below xl the config panel is a right-side drawer over the canvas
-            (own scroll); at xl it is the third grid column. */}
-        <div
-          ref={configRef}
-          data-testid="step-config-container"
-          tabIndex={-1}
-          {...(selectedStep
-            ? { role: 'complementary', 'aria-label': t('editor.stepConfigAria') }
-            : {})}
-          className={
-            selectedStep
-              ? 'max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[360px] max-xl:max-w-full max-xl:bg-canvas max-xl:p-3 max-xl:shadow-soft-3 dark:max-xl:bg-ink-950 xl:h-full xl:min-h-0 focus:outline-none'
-              : 'xl:h-full xl:min-h-0'
-          }
-        >
-          {selectedStep ? (
-            <StepConfigPanel
-              step={selectedStep}
-              card={catalogById.get(selectedStep.type)}
-              datasetColumns={datasetColumns}
+          {wizard && (wizard.mode === 'add' || editingStep) ? (
+            <StepWizard
+              key={wizard.seq}
+              mode={wizard.mode}
+              initial={wizard.mode === 'edit' ? editingStep : wizard.initial}
+              startAt={wizard.mode === 'add' ? wizard.startAt : undefined}
+              steps={steps}
+              catalog={stepCatalog}
+              catalogById={catalogById}
+              profileColumns={profile.data?.columns ?? []}
+              ctx={wizardCtx}
               modelIds={(models.data ?? []).map((m) => m.id)}
               metricIds={(metrics.data ?? []).map((m) => m.id)}
-              onChangeParams={handleChangeParams}
-              onChangeColumns={handleChangeColumns}
-              onClose={() => setSelectedBlockId(null)}
+              onPreview={
+                dataSourceId
+                  ? (previewSteps, stepId) =>
+                      pipelineSpecsApi.previewStep(spec.data!.id, {
+                        steps: previewSteps,
+                        step_id: stepId,
+                        available_columns: availableColumns,
+                        rows: 5,
+                      })
+                  : undefined
+              }
+              onSubmit={handleWizardSubmit}
+              onCancel={() => setWizard(null)}
             />
           ) : (
-            <div className="hidden xl:block rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-6 text-center text-xs text-ink-500 dark:text-ink-400">
-              {t('editor.selectBlockHint')}
-            </div>
+            <>
+              {isForecast && target && (
+                <p
+                  data-testid="forecast-steps-note"
+                  className="rounded-lg border border-accent-200 bg-accent-50/60 px-3 py-2 text-[12.5px] text-ink-700 dark:border-accent-900 dark:bg-accent-950/30 dark:text-ink-200"
+                >
+                  <Trans
+                    t={t}
+                    i18nKey="editor.forecastStepsNote"
+                    values={{ target }}
+                    components={{ mono: <span className="font-mono" /> }}
+                  />
+                </p>
+              )}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start gap-4">
+                {/* The LLM assistant only knows tabular pipelines. */}
+                {!isForecast && (
+                  <PipelineAssistantPanel
+                    workspaceId={wsId}
+                    pipelineSpecId={spec.data.id}
+                    steps={steps}
+                    modelSelection={modelSelection}
+                    catalogById={catalogById}
+                    models={models.data ?? []}
+                    onApply={handleApplySuggestion}
+                    disabled={save.isPending}
+                  />
+                )}
+                <RecommendationsPanel
+                  dataSourceId={dataSourceId}
+                  pipelineSpecId={spec.data.id}
+                  targetColumn={target}
+                  catalogById={catalogById}
+                  onAccept={handleAcceptRecommendation}
+                  onEditColumns={handleEditRecommendationColumns}
+                  appliedStepIds={steps.map((s) => s.id)}
+                  disabled={save.isPending}
+                  allowStepType={
+                    isForecast
+                      ? (type) => (catalogById.get(type)?.time_series_scopes ?? []).includes('exogenous')
+                      : undefined
+                  }
+                />
+              </div>
+            </>
           )}
         </div>
-      </div>
       )}
 
       <Dialog
@@ -702,7 +668,7 @@ export function PipelineStudio() {
       </Dialog>
 
       {/* ────────── Runs launched from this pipeline (any version) */}
-      <details className="shrink-0">
+      <details>
         <summary className="cursor-pointer select-none h-section">
           {t('editor.runsHeading')}{' '}
           <span className="text-ink-500 dark:text-ink-400 font-normal">({runs.data?.length ?? 0})</span>
@@ -712,7 +678,7 @@ export function PipelineStudio() {
             {t('editor.noRuns')}
           </p>
         ) : (
-          <ul className="mt-2 max-h-40 overflow-y-auto rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
+          <ul className="mt-2 rounded-xl bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 shadow-soft-1 divide-y divide-ink-100 dark:divide-ink-800">
             {runs.data!.map((r) => (
               <li key={r.id}>
                 <Link

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -191,5 +191,54 @@ describe('<WorkspaceMembers>', () => {
         role: 'admin',
       }),
     );
+  });
+
+  it('says who can be invited and confirms a successful invite', async () => {
+    listMock.mockResolvedValue([
+      { ...BASE_MEMBER, user_id: 'admin-id', email: 'admin@example.com', role: 'admin' },
+    ]);
+    inviteMock.mockResolvedValue({ ...BASE_MEMBER, user_id: 'n', email: 'bob@example.com', role: 'member' });
+    const user = userEvent.setup();
+    render(wrap());
+    expect(await screen.findByText(/only people who already have an account/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^email/i), 'bob@example.com');
+    await user.click(screen.getByRole('button', { name: /^invite$/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.com was added to this workspace.');
+  });
+
+  it('asks in a dialog before removing a member', async () => {
+    listMock.mockResolvedValue([
+      { ...BASE_MEMBER, user_id: 'admin-id', email: 'admin@example.com', role: 'admin' },
+      { ...BASE_MEMBER, user_id: 'alice-id', email: 'alice@example.com', role: 'member' },
+    ]);
+    removeMock.mockResolvedValue(undefined);
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    render(wrap());
+    await waitFor(() => expect(screen.getAllByText('alice@example.com').length).toBeGreaterThan(0));
+    const rowRemove = screen.getAllByRole('button', { name: /^remove$/i }).find((b) => !(b as HTMLButtonElement).disabled)!;
+    await user.click(rowRemove);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Remove alice@example.com from this workspace?');
+    expect(removeMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: /^remove$/i }));
+    await waitFor(() => expect(removeMock).toHaveBeenCalledWith('ws-1', 'alice-id'));
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('asks before an admin lowers their own role', async () => {
+    listMock.mockResolvedValue([
+      { ...BASE_MEMBER, user_id: 'admin-id', email: 'admin@example.com', role: 'admin' },
+      { ...BASE_MEMBER, user_id: 'other-id', email: 'other@example.com', role: 'admin' },
+    ]);
+    changeRoleMock.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(wrap());
+    await waitFor(() => expect(screen.getAllByText('other@example.com').length).toBeGreaterThan(0));
+    await user.selectOptions(screen.getByLabelText(/change role for admin/i), 'member');
+    const dialog = await screen.findByRole('dialog');
+    expect(changeRoleMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Lower my role' }));
+    await waitFor(() => expect(changeRoleMock).toHaveBeenCalledWith('ws-1', 'admin-id', { role: 'member' }));
   });
 });

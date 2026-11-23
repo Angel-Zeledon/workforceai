@@ -13,7 +13,7 @@
  * shown again.
  */
 
-import { Check } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
@@ -37,10 +37,8 @@ function isActive(k: {
 
 /** Scopes a key can be limited to. `admin` is only offered to superusers. */
 const KEY_SCOPES = ['read', 'write', 'predict', 'admin'] as const;
-/** What the API grants a key minted without scopes. */
-const DEFAULT_SCOPES: readonly string[] = ['read', 'write', 'predict'];
-const isDefaultSelection = (s: readonly string[]) =>
-  s.length === DEFAULT_SCOPES.length && DEFAULT_SCOPES.every((x) => s.includes(x));
+/** Least privilege: a new key starts read-only; the API also treats "no scopes" as read. */
+const DEFAULT_SCOPES: readonly string[] = ['read'];
 
 export function ApiKeysPanel() {
   const isSuperuser = useAuthStore((s) => !!s.user?.is_superuser);
@@ -56,13 +54,15 @@ export function ApiKeysPanel() {
   const [scopes, setScopes] = useState<string[]>([...DEFAULT_SCOPES]);
   // Holds the one-time plaintext after a successful create.
   const [justCreated, setJustCreated] = useState<ApiKeyCreateResponse | null>(null);
+  const [copied, setCopied] = useState(false);
+  const noScopes = scopes.length === 0;
 
   const create = useMutation({
     mutationFn: () =>
       apiKeysApi.create({
         name: name.trim(),
         expires_in_days: expiresInDays ? Number.parseInt(expiresInDays, 10) : null,
-        ...(scopes.length > 0 && !isDefaultSelection(scopes) ? { scopes } : {}),
+        scopes,
       }),
     onSuccess: (resp) => {
       setJustCreated(resp);
@@ -105,10 +105,13 @@ export function ApiKeysPanel() {
                 <button
                   className="btn-secondary"
                   onClick={() => {
-                    navigator.clipboard?.writeText(justCreated.token);
+                    void navigator.clipboard?.writeText(justCreated.token);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
                   }}
                 >
-                  {t('actions.copy', { ns: 'common' })}
+                  {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                  {copied ? t('actions.copied', { ns: 'common' }) : t('actions.copy', { ns: 'common' })}
                 </button>
                 <button className="btn-primary" onClick={() => setJustCreated(null)}>
                   {t('apiKeys.savedIt')}
@@ -123,7 +126,7 @@ export function ApiKeysPanel() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim()) create.mutate();
+                if (name.trim() && !noScopes) create.mutate();
               }}
               className="space-y-4"
             >
@@ -172,12 +175,17 @@ export function ApiKeysPanel() {
                   ))}
                 </div>
                 <p className="hint mt-1">{t('apiKeys.scopesHint')}</p>
+                {noScopes && (
+                  <p className="error mt-1" role="alert">
+                    {t('apiKeys.scopesRequired')}
+                  </p>
+                )}
               </fieldset>
               {create.error && <p className="error">{errorMessage(create.error)}</p>}
               <button
                 type="submit"
                 className="btn-primary"
-                disabled={create.isPending || !name.trim()}
+                disabled={create.isPending || !name.trim() || noScopes}
               >
                 {create.isPending ? t('apiKeys.submitting') : t('apiKeys.submit')}
               </button>
@@ -241,13 +249,15 @@ export function ApiKeysPanel() {
                               : t('apiKeys.statusExpired')}
                         </td>
                         <td className="px-4 py-2 text-xs text-ink-500">
-                          {(k.scopes ?? DEFAULT_SCOPES).join(', ')}
+                          {(k.scopes?.length ? k.scopes : DEFAULT_SCOPES)
+                            .map((sc) => t(`apiKeys.scopeShort.${sc}`, { defaultValue: sc }))
+                            .join(', ')}
                         </td>
                         <td className="px-4 py-2 text-xs text-ink-500">
                           {k.last_used_at ? formatDate(k.last_used_at, 'date') : t('apiKeys.neverUsed')}
                         </td>
                         <td className="px-4 py-2 text-xs text-ink-500">
-                          {formatDate(k.expires_at, 'date')}
+                          {k.expires_at ? formatDate(k.expires_at, 'date') : t('apiKeys.neverExpires')}
                         </td>
                         <td className="px-4 py-2 text-xs text-ink-500">
                           {formatDate(k.created_at, 'date')}

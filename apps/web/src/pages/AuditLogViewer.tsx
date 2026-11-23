@@ -25,7 +25,8 @@ import type { AuditLogRead } from '@/api/types';
 import { EMPTY_VALUE, formatDateTime } from '@/i18n/format';
 import { CodeBox } from '@/components/ui/CodeBox';
 
-export function AuditLogPanel() {
+/** Installation-wide log (superuser) or, with `workspaceId`, that workspace's log (admin). */
+export function AuditLogPanel({ workspaceId }: { workspaceId?: string } = {}) {
   const me = useAuthStore((s) => s.user);
   const { t } = useTranslation('admin');
   const [action, setAction] = useState('');
@@ -45,13 +46,15 @@ export function AuditLogPanel() {
   );
 
   const rows = useQuery({
-    queryKey: ['audit-logs', filters],
-    queryFn: () => auditApi.listAdmin(filters),
-    enabled: !!me?.is_superuser,
+    queryKey: ['audit-logs', workspaceId ?? 'all', filters],
+    queryFn: () =>
+      workspaceId ? auditApi.listForWorkspace(workspaceId, filters) : auditApi.listAdmin(filters),
+    // The workspace log is gated server-side (workspace admin or superuser).
+    enabled: workspaceId ? true : !!me?.is_superuser,
   });
   const page = clampPage(rawPage, rows.data?.length ?? 0, 25);
 
-  if (me && !me.is_superuser) {
+  if (!workspaceId && me && !me.is_superuser) {
     return (
       <div className="space-y-4">
         <p className="error">

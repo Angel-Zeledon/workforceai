@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -42,7 +43,7 @@ from pycaret_server.api.workspaces import _require_access, _require_admin
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Deployment, Experiment, Project, ScheduledJob, get_db
 from pycaret_server.errors import ApiError
-from pycaret_server.scheduler import schedule_job, unschedule_job
+from pycaret_server.scheduler import classify_last_error, schedule_job, unschedule_job
 
 router = APIRouter(tags=["schedules"])
 
@@ -87,10 +88,15 @@ class ScheduleRead(BaseModel):
     last_run_at: str | None
     last_status: str | None
     last_error: str | None
+    #: Stable code for the last failure/skip (``scheduler.classify_last_error``);
+    #: ``last_error`` stays the English technical text.
+    last_error_code: str | None = None
+    last_error_params: dict[str, Any] = Field(default_factory=dict)
     last_run_run_id: str | None
 
 
 def _serialise(row: ScheduledJob) -> ScheduleRead:
+    code, params = classify_last_error(row.last_status, row.last_error)
     return ScheduleRead(
         id=row.id,
         workspace_id=row.workspace_id,
@@ -102,6 +108,8 @@ def _serialise(row: ScheduledJob) -> ScheduleRead:
         last_run_at=row.last_run_at.isoformat() if row.last_run_at else None,
         last_status=row.last_status,
         last_error=row.last_error,
+        last_error_code=code,
+        last_error_params=params,
         last_run_run_id=row.last_run_run_id,
     )
 
@@ -343,6 +351,16 @@ def _validate_schedule(schedule: dict[str, Any]) -> None:
                 "schedule_cron_must_be_a_non_empty",
                 "schedule.cron must be a non-empty crontab string",
             )
+        try:
+            CronTrigger.from_crontab(schedule["cron"], timezone="UTC")
+        except ValueError as exc:
+            # Without this the row saved fine and scheduling it then raised a 500.
+            raise ApiError(
+                status.HTTP_400_BAD_REQUEST,
+                "schedule_cron_is_not_a_valid_crontab_expression",
+                f"schedule.cron is not a valid crontab expression: {exc}",
+                cron=schedule["cron"],
+            ) from exc
     else:
         raise ApiError(
             status.HTTP_400_BAD_REQUEST,

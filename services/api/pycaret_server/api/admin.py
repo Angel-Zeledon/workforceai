@@ -109,12 +109,20 @@ def patch_user(
 
     Guards:
     - You can't demote the last superuser (system would be uncontrollable).
+    - You can't remove your own superuser flag (ask another superuser).
     - You can't deactivate yourself (use a separate account to do that).
     """
     _require_superuser(user)
     target = db.get(User, user_id)
     if target is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "user_not_found", "user not found")
+
+    if payload.is_superuser is False and target.id == user.id:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "cannot_demote_yourself",
+            "you cannot remove your own superuser access; ask another superuser",
+        )
 
     if payload.is_superuser is False and target.is_superuser:
         remaining = db.scalar(

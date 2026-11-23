@@ -45,6 +45,9 @@ from pycaret_server.api.schemas import (
     PipelineSpecValidateRequest,
     PipelineSpecValidateResponse,
     PipelineSpecValidationError,
+    PipelineStepPreviewRequest,
+    PipelineStepPreviewResponse,
+    PipelineStepPreviewSample,
     RunCreate,
     RunResponse,
 )
@@ -770,6 +773,141 @@ def validate_pipeline_spec(
             ],
         )
     return PipelineSpecValidateResponse(valid=True, remaining_columns=remaining)
+
+
+# Rows the preview fits on: enough for imputers / encoders to see realistic
+# values, small enough to answer while the user is still in the editor.
+PREVIEW_FIT_ROWS = 2000
+# Columns shown per sample table; a one-hot step can add hundreds.
+PREVIEW_MAX_COLUMNS = 12
+
+
+def _preview_sample(df: pd.DataFrame, columns: list[str], rows: int) -> PipelineStepPreviewSample:
+    import json
+
+    shown = [c for c in columns if c in df.columns][:PREVIEW_MAX_COLUMNS]
+    if not shown:
+        return PipelineStepPreviewSample()
+    # ``to_json`` turns NaN into null and numpy / datetime values into JSON.
+    payload = json.loads(df[shown].head(rows).to_json(orient="split", date_format="iso"))
+    return PipelineStepPreviewSample(columns=[str(c) for c in shown], rows=payload["data"])
+
+
+@router.post(
+    "/pipeline-specs/{spec_id}/preview-step",
+    response_model=PipelineStepPreviewResponse,
+)
+def preview_pipeline_step(
+    spec_id: str,
+    payload: PipelineStepPreviewRequest,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> PipelineStepPreviewResponse:
+    """Apply the steps up to ``step_id`` to a sample of the pipeline's data.
+
+    Advisory and side-effect free: nothing is saved, and the steps come from
+    the request so the editor can preview a step before adding it. Returns
+    the candidate step's input columns before and after it runs, and which
+    columns it adds or removes. The same validation as ``/validate`` runs
+    first, so a step the server would reject comes back as ``invalid``.
+    """
+    from pycaret.steps.compiler import compile_pipeline_spec
+
+    spec, exp, proj = require_spec_role(db, user, spec_id, "viewer", include_deleted=True)
+    steps = [s for s in payload.steps if isinstance(s, dict)]
+    index = next((i for i, s in enumerate(steps) if str(s.get("id")) == payload.step_id), None)
+    if index is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"step {payload.step_id!r} is not in steps"
+        )
+    candidate = {**steps[index], "enabled": True}
+    prefix = [s for s in steps[:index] if s.get("enabled", True)]
+    dtypes = dict(payload.available_columns) if payload.available_columns is not None else None
+    target = exp.target or None
+    is_forecast = exp.task == TaskType.TIME_SERIES.value
+
+    def invalid(step_id: str, message: str) -> PipelineStepPreviewResponse:
+        return PipelineStepPreviewResponse(
+            status="invalid",
+            error=PipelineSpecValidationError(step_id=step_id, message=message),
+        )
+
+    data_source_id = _data_source_ids(db, [spec]).get(spec.dataset_id or "")
+    df = (
+        _execute_frame(db, exp, PipelineSpecExecuteRequest(data_source_id=data_source_id))
+        if data_source_id
+        else None
+    )
+    if df is None:
+        return PipelineStepPreviewResponse(
+            status="unavailable", message="no readable CSV data backs this pipeline's dataset"
+        )
+    df = df.head(PREVIEW_FIT_ROWS)
+    df.columns = [str(c) for c in df.columns]
+
+    y = None
+    if is_forecast:
+        from pycaret_server.runs.time_series import (
+            TimeSeriesDataError,
+            check_steps_avoid_date_column,
+        )
+
+        date_column = _save_date_column(
+            db, spec.model_selection_json, spec.dataset_id, proj.workspace_id, target
+        )
+        if date_column:
+            try:
+                check_steps_avoid_date_column([candidate], date_column)
+            except TimeSeriesDataError as e:
+                return invalid(str(candidate.get("id")), str(e))
+        columns = [c for c in df.columns if c != date_column]
+        try:
+            exogenous, on_target = split_time_series_steps(
+                [*prefix, candidate], columns, target or "", dtypes
+            )
+        except StepValidationError as e:
+            return invalid(e.step_id, e.message)
+        if any(s is candidate for s in on_target):
+            # A target step transforms the series alone, after the earlier target steps.
+            frame = df[[target]] if target in df.columns else df.iloc[:, :0]
+            prefix, chain = on_target[:-1], on_target
+        else:
+            frame = df[[c for c in columns if c != target]]
+            prefix, chain = exogenous[:-1], exogenous
+    else:
+        frame = df[[c for c in df.columns if c != target]]
+        if target and target in df.columns:
+            y = df[target]
+        chain = [*prefix, candidate]
+
+    initial = list(frame.columns)
+    try:
+        simulate_schema(chain, initial, column_dtypes=dtypes)
+        before = compile_pipeline_spec(prefix, initial).fit_transform(frame, y)
+        after = compile_pipeline_spec(chain, initial).fit_transform(frame, y)
+    except StepValidationError as e:
+        return invalid(e.step_id, e.message)
+    except Exception as e:  # noqa: BLE001 - any fit failure is the answer, not a 500
+        return invalid(str(candidate.get("id")), f"{type(e).__name__}: {e}"[:500])
+
+    before = pd.DataFrame(before)
+    after = pd.DataFrame(after)
+    before.columns = [str(c) for c in before.columns]
+    after.columns = [str(c) for c in after.columns]
+    in_cols, out_cols = list(before.columns), list(after.columns)
+    added = [c for c in out_cols if c not in in_cols]
+    removed = [c for c in in_cols if c not in out_cols]
+    step_cols = [str(c) for c in candidate.get("columns") or []]
+    return PipelineStepPreviewResponse(
+        status="ok",
+        input_columns=in_cols,
+        output_columns=out_cols,
+        added_columns=added,
+        removed_columns=removed,
+        before=_preview_sample(before, step_cols, payload.rows),
+        after=_preview_sample(after, [c for c in step_cols if c in out_cols] + added, payload.rows),
+        sample_rows=len(frame),
+    )
 
 
 @router.post(

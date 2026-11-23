@@ -102,14 +102,14 @@ describe('Try the demo', () => {
     mocks.startDemo.mockRejectedValue(
       axiosError(409, {
         code: 'demo_already_used',
-        message:
-          'You already used your free demo from this network. Create an account or contact sales to continue.',
+        message: 'Server-side English text that must never be shown.',
       }),
     );
     renderAt('/login');
     await userEvent.click(await screen.findByRole('button', { name: /try the demo/i }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/already used your free demo from this network/i);
+    expect(alert).not.toHaveTextContent(/server-side english/i);
     expect(within(alert).getByRole('link', { name: /contact sales/i })).toHaveAttribute(
       'href',
       'mailto:sales@mlflow.es',

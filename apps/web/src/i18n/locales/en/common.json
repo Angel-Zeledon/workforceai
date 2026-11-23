@@ -74,8 +74,13 @@
     "navLabel": "Legal",
     "lastUpdated": "Last updated {{date}}",
     "contents": "Contents",
-    "englishOnly": "This document is available in English only. Translations need legal review before they can be published.",
-    "templateNote": "Template — have this reviewed by legal counsel before publishing."
+    "englishOnly": "This document is available in English only. The English version is the legally binding one. Translations need legal review before they can be published.",
+    "templateNote": "Template — have this reviewed by legal counsel before publishing.",
+    "titles": {
+      "terms": "Terms of Use",
+      "privacy": "Privacy Policy",
+      "cookies": "Cookie Policy"
+    }
   },
   "cookieNotice": {
     "regionLabel": "Storage notice",
@@ -248,5 +253,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Your workspace role is read-only, so you can view this but not change it."
+  },
+  "typedConfirm": {
+    "label": "Type \"{{name}}\" to confirm"
   }
 }

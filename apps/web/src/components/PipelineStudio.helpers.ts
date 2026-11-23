@@ -1,21 +1,15 @@
 /**
  * Pure helpers over `PipelineSpecStep[]` — kept dependency-free (no React,
- * no API calls) so `PipelineStudioCanvas` stays a thin presentational
- * layer and these operations are trivial to unit test in isolation.
+ * no API calls) so the recipe rail and step wizard stay thin presentational
+ * layers and these operations are trivial to unit test in isolation.
  */
 
 import type { PipelineSpecStep, StepCard } from '@/api/types';
 
-/** `dataTransfer` MIME key used to drag a catalog step card onto the
- *  canvas. Shared between `StepCatalogPanel` (drag source) and
- *  `PipelineStudioCanvas` (drop target) so they don't need to import
- *  each other. */
-export const STEP_DND_MIME = 'application/x-pipeline-step';
-
 /** Client-generated id for a new step instance. Distinct from `type`
  *  (the catalog step id this instance is of) — a pipeline may contain
  *  the same step type more than once. */
-function newStepId(): string {
+export function newStepId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return crypto.randomUUID();
   }
@@ -36,8 +30,7 @@ export function seedParamsFromCatalog(card: StepCard): Record<string, unknown> {
 }
 
 /** Append a new step instance of `card`'s type to the end of `steps`
- *  (or at `atIndex` when given — used when dropping onto a specific
- *  position in the canvas). Returns the new array *and* the new step's
+ *  (or at `atIndex` when given). Returns the new array *and* the new step's
  *  id so the caller can select it immediately. */
 export function addStep(
   steps: PipelineSpecStep[],

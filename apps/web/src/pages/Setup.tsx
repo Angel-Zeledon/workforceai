@@ -7,6 +7,8 @@ import { errorMessage } from '@/api/client';
 import { useAuthStore } from '@/state/auth';
 import { BrandMark } from '@/components/BrandMark';
 import { SETUP_STATUS_KEY } from '@/components/BootstrapGate';
+import { PasswordInput } from '@/components/PasswordInput';
+import { MIN_PASSWORD, MAX_PASSWORD_BYTES, passwordBytes } from '@/components/passwordRules';
 import type { SetupStatus } from '@/api/types';
 
 /**
@@ -27,6 +29,8 @@ export function Setup() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
   const [displayName, setDisplayName] = useState('');
   // The default name is seeded in the language the admin sees at setup.
   const [workspace, setWorkspace] = useState(() => t('setup.defaultWorkspace'));
@@ -51,9 +55,14 @@ export function Setup() {
     },
   });
 
+  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
+  const tooLong = passwordBytes(password) > MAX_PASSWORD_BYTES;
+  const mismatch = confirm.length > 0 && password !== confirm;
   const canSubmit =
     email.trim().length > 0 &&
-    password.length >= 8 &&
+    password.length >= MIN_PASSWORD &&
+    !tooLong &&
+    password === confirm &&
     workspace.trim().length > 0 &&
     !boot.isPending;
 
@@ -92,17 +101,47 @@ export function Setup() {
             <label className="field" htmlFor="password">
               {t('fields.password', { ns: 'common' })}
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
-              className="input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
+              shown={show}
+              onShownChange={setShow}
+              aria-describedby="password-rule"
+              aria-invalid={tooShort || tooLong || undefined}
               required
             />
-            <p className="hint mt-1">{t('setup.passwordHint')}</p>
+            <p
+              id="password-rule"
+              className={`hint mt-1 ${tooShort || tooLong ? 'text-danger-700 dark:text-danger-400' : ''}`}
+            >
+              {tooLong
+                ? t('signup.passwordTooLong', { max: MAX_PASSWORD_BYTES })
+                : t('setup.passwordHint', { min: MIN_PASSWORD, max: MAX_PASSWORD_BYTES })}
+            </p>
+          </div>
+
+          <div>
+            <label className="field" htmlFor="confirm">
+              {t('signup.confirmPassword')}
+            </label>
+            <PasswordInput
+              id="confirm"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              shown={show}
+              onShownChange={setShow}
+              aria-describedby={mismatch ? 'confirm-error' : undefined}
+              aria-invalid={mismatch || undefined}
+              required
+            />
+            {mismatch && (
+              <p id="confirm-error" role="alert" className="mt-1 text-xs text-danger-700 dark:text-danger-400">
+                {t('passwordMismatch')}
+              </p>
+            )}
           </div>
 
           <div>

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
 import tempfile
 from datetime import UTC, datetime
@@ -201,6 +202,31 @@ def _write_layout(base: Path, db: Session, experiments: list[Experiment]) -> Non
                 )
 
 
+_URL_CREDENTIALS = re.compile(r"(https?://)[^/\s@]+@")
+
+
+def redact_credentials(text: str | None) -> str | None:
+    """Strip ``user:token@`` from URLs: git echoes the PAT-bearing clone URL in errors."""
+    return _URL_CREDENTIALS.sub(r"\g<1>***@", text) if text else text
+
+
+def classify_push_error(error: str | None) -> str | None:
+    """Stable code for a stored publish failure (``None`` when there is none).
+
+    ``git_no_token``, ``git_commit_failed`` or ``git_push_failed``; anything
+    else (an older row) is ``git_publish_failed``. The text stays English.
+    """
+    if not error:
+        return None
+    if error.startswith("no PAT secret"):
+        return "git_no_token"
+    if error.startswith("commit failed"):
+        return "git_commit_failed"
+    if error.startswith("push failed"):
+        return "git_push_failed"
+    return "git_publish_failed"
+
+
 def _record_result(
     db: Session,
     repo: GitRepository,
@@ -209,9 +235,10 @@ def _record_result(
     sha: str | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
+    error = redact_credentials(error)
     repo.last_push_at = datetime.now(UTC)
     repo.last_push_status = "ok" if ok else "error"
     repo.last_push_sha = sha
     repo.last_push_error = error
     db.commit()
-    return {"ok": ok, "sha": sha, "error": error}
+    return {"ok": ok, "sha": sha, "error": error, "error_code": classify_push_error(error)}
