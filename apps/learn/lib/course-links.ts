@@ -3,7 +3,18 @@
  * components. No filesystem access here, so client code can import it
  * (lib/courses.ts is the build-time loader).
  */
+import courseIndex from '@/content/courses/index.json';
 import { localePrefix, type Locale } from '@/lib/i18n';
+
+/** The course whose exam is THE certification (first of the catalog). */
+export const CERTIFICATION_COURSE: string = courseIndex[0];
+
+/**
+ * The certification exam as the pages announce it before the API answers.
+ * Twin of `exam` in services/api/pycaret_server/academy/courses/foundations/course.yaml;
+ * services/api/tests/test_academy_site.py fails when they drift.
+ */
+export const EXAM_FACTS = { questions: 30, minutes: 60, needed: 24, hours: 24 } as const;
 
 export type StepKind = 'app' | 'concept';
 
@@ -52,7 +63,13 @@ export function stepHref(locale: Locale, course: string, key: string): string {
   return `${localePrefix(locale)}/courses/${course}/${key}/`;
 }
 
+/** The certification exam: /training/exam/ (en), /capacitacion/examen/ (es). */
+export function certificationHref(locale: Locale): string {
+  return locale === 'es' ? '/capacitacion/examen/' : '/training/exam/';
+}
+
 export function examHref(locale: Locale, course: string): string {
+  if (course === CERTIFICATION_COURSE) return certificationHref(locale);
   return `${localePrefix(locale)}/courses/${course}/exam/`;
 }
 

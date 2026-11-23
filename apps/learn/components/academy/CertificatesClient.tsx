@@ -6,10 +6,10 @@ import { useEffect, useState } from 'react';
 import { Award, LoaderCircle } from 'lucide-react';
 
 import { CertificateActions } from '@/components/academy/CertificateActions';
-import { SignInPrompt } from '@/components/academy/CourseWidgets';
+import { EmailCodeForm } from '@/components/academy/EmailCodeForm';
 import { api, formatDate, isAcademyError, percent, useAcademySession, type Certificate } from '@/lib/academy';
 import { ta } from '@/lib/academy-i18n';
-import { catalogHref } from '@/lib/course-links';
+import { certificationHref } from '@/lib/course-links';
 import { fmt, type Locale } from '@/lib/i18n';
 
 export function CertificatesClient({ locale }: { locale: Locale }) {
@@ -41,7 +41,12 @@ export function CertificatesClient({ locale }: { locale: Locale }) {
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <h1 className="text-3xl font-semibold tracking-tight text-ink-900">{a.certificatesTitle}</h1>
       <div className="mt-6 space-y-4">
-        {ready && !token && <SignInPrompt locale={locale} title={a.certificatesSignedOut} body={a.signInToSaveBody} />}
+        {ready && !token && (
+          <section className="max-w-md rounded-[14px] border border-line bg-surface p-5">
+            <p className="mb-4 text-sm leading-6 text-ink-700">{a.certificatesSignedOut}</p>
+            <EmailCodeForm locale={locale} />
+          </section>
+        )}
         {token && !certs && !error && (
           <p className="flex items-center gap-2 text-sm text-ink-500">
             <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
@@ -58,10 +63,10 @@ export function CertificatesClient({ locale }: { locale: Locale }) {
             <Award className="mx-auto h-6 w-6 text-ink-300" aria-hidden />
             <p className="mt-2 text-sm text-ink-600">{a.certificatesEmpty}</p>
             <Link
-              href={catalogHref(locale)}
+              href={certificationHref(locale)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-[9px] bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
             >
-              {a.browseCourses}
+              {a.goToExam}
             </Link>
           </div>
         )}
