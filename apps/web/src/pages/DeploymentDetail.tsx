@@ -8,13 +8,15 @@
  *    Versions.
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
+import type { HelpId } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowLeft, CircleAlert, Clock, Gauge, Info, Timer, Trash2 } from 'lucide-react';
-import { deploymentsApi, pipelinesApi } from '@/api/endpoints';
+import { deploymentsApi, pipelinesApi, schedulesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { DeploymentVersionsCard } from '@/components/DeploymentVersionsCard';
 import { DriftReportsCard } from '@/components/DriftReportsCard';
@@ -77,6 +79,14 @@ export function DeploymentDetail() {
     enabled: !!deployment.data?.pipeline_id,
   });
 
+  // Schedules aimed at this deployment would start failing once it is gone.
+  const schedules = useQuery({
+    queryKey: ['workspaces', deployment.data?.workspace_id, 'schedules'],
+    queryFn: () => schedulesApi.list(deployment.data!.workspace_id),
+    enabled: !!deployment.data?.workspace_id && canWrite,
+  });
+  const scheduleCount = (schedules.data?.items ?? []).filter((s) => s.target_id === deploymentId).length;
+
   const remove = useMutation({
     mutationFn: () => deploymentsApi.remove(deploymentId),
     onSuccess: () => {
@@ -109,7 +119,10 @@ export function DeploymentDetail() {
         meta={
           d ? (
             <>
-              <span>{t('detail.access', { mode: authLabel(t, d.auth_mode) })}</span>
+              <span className="inline-flex items-center gap-1">
+                {t('detail.access', { mode: authLabel(t, d.auth_mode) })}
+                <HelpTip id="deploy.accessMode" />
+              </span>
               {pipeline.data && (
                 <span>
                   <Trans
@@ -146,7 +159,9 @@ export function DeploymentDetail() {
                   onSelect: () => remove.mutate(),
                   confirm: {
                     title: t('detail.deleteTitle'),
-                    body: t('detail.deleteConfirm', { slug: d?.endpoint_slug }),
+                    body: `${t('detail.deleteConfirm', { slug: d?.endpoint_slug })}${
+                      scheduleCount > 0 ? ` ${t('detail.deleteSchedules', { count: scheduleCount })}` : ''
+                    }`,
                     confirmLabel: t('actions.delete', { ns: 'common' }),
                   },
                 },
@@ -185,11 +200,12 @@ export function DeploymentDetail() {
                     <Stat
                       icon={CircleAlert}
                       k={t('detail.errors')}
+                      help="deploy.errorsCount"
                       v={formatInteger(d.error_count)}
                       tone={d.error_count > 0 ? 'danger' : undefined}
                     />
-                    <Stat icon={Timer} k={t('detail.p50')} v={formatLatency(t, d.p50_latency_ms)} />
-                    <Stat icon={Gauge} k={t('detail.p95')} v={formatLatency(t, d.p95_latency_ms)} />
+                    <Stat icon={Timer} help="deploy.latencyP50" k={t('detail.p50')} v={formatLatency(t, d.p50_latency_ms)} />
+                    <Stat icon={Gauge} help="deploy.latencyP95" k={t('detail.p95')} v={formatLatency(t, d.p95_latency_ms)} />
                   </dl>
                   <p className="flex items-center gap-1.5 text-[12px] text-ink-500">
                     <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -269,17 +285,19 @@ function Stat({
   k,
   v,
   tone,
+  help,
 }: {
   icon: ComponentType<{ className?: string }>;
   k: string;
   v: string;
   tone?: 'danger';
+  help?: HelpId;
 }) {
   return (
     <div className="rounded-xl border border-[#ececef] bg-white px-3 py-2.5 dark:border-ink-800 dark:bg-ink-900">
       <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-500">
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        {k}
+        {help ? <WithHelp id={help}>{k}</WithHelp> : k}
       </dt>
       <dd
         className={`mt-0.5 font-mono text-lg tabular-nums ${

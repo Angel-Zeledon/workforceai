@@ -7,6 +7,7 @@
  * outcome inline (the "Test" button in particular shows the HTTP answer).
  */
 
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -147,7 +148,10 @@ export function Webhooks() {
 
       <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {canManage ? (
-          <NewWebhookForm workspaceId={workspaceId} onCreated={(text) => setNotice({ tone: 'ok', text })} />
+          <NewWebhookForm
+            workspaceId={workspaceId}
+            existingUrls={items.map((w) => w.url)}
+            onCreated={(text) => setNotice({ tone: 'ok', text })} />
         ) : (
           <section className="card text-sm text-ink-600 dark:text-ink-300">{t('webhooks.adminOnly')}</section>
         )}
@@ -174,8 +178,8 @@ export function Webhooks() {
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
                       <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.url')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.events')}</th>
-                      <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.secret')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.webhookEvents">{t('webhooks.columns.events')}</WithHelp></th>
+                      <th className="px-4 py-2 text-center font-medium"><WithHelp id="deploy.webhookSecret">{t('webhooks.columns.secret')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('webhooks.columns.lastFired')}</th>
                       <th className="px-4 py-2 text-center font-medium">{t('webhooks.columns.enabled')}</th>
                       {canManage ? (
@@ -312,9 +316,11 @@ export function Webhooks() {
 
 function NewWebhookForm({
   workspaceId,
+  existingUrls,
   onCreated,
 }: {
   workspaceId: string;
+  existingUrls: string[];
   onCreated: (message: string) => void;
 }) {
   const qc = useQueryClient();
@@ -339,6 +345,9 @@ function NewWebhookForm({
   });
 
   const urlInvalid = url.trim() !== '' && !isHttpUrl(url);
+  const normalizedUrl = url.trim().replace(/\/+$/, '').toLowerCase();
+  const urlDuplicate =
+    !urlInvalid && normalizedUrl !== '' && existingUrls.some((u) => u.trim().replace(/\/+$/, '').toLowerCase() === normalizedUrl);
   const secretShort = secret.length > 0 && secret.length < 8;
 
   return (
@@ -366,11 +375,17 @@ function NewWebhookForm({
               {t('webhooks.urlInvalid')}
             </p>
           ) : null}
+          {urlDuplicate ? (
+            <p id="url-duplicate" role="alert" className="error mt-1">
+              {t('webhooks.urlDuplicate')}
+            </p>
+          ) : null}
         </div>
         <div>
-          <label className="field" htmlFor="secret">
-            {t('webhooks.secretLabel')}
-          </label>
+          <div className="mb-1 flex items-center gap-1">
+<label className="field" htmlFor="secret">{t('webhooks.secretLabel')}</label>
+<HelpTip id="deploy.webhookSecret" />
+</div>
           {/* "new-password" is what stops browsers filling in the saved login. */}
           <input
             id="secret"
@@ -416,7 +431,7 @@ function NewWebhookForm({
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           className="btn-primary"
-          disabled={!isHttpUrl(url) || selected.size === 0 || secretShort || create.isPending}
+          disabled={!isHttpUrl(url) || urlDuplicate || selected.size === 0 || secretShort || create.isPending}
           onClick={() => create.mutate()}
         >
           {create.isPending ? t('webhooks.submitting') : t('webhooks.submit')}

@@ -8,6 +8,7 @@
  *   - Per-row toggle / delete / run-now, each with visible feedback.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { buildRetrainSpec, INTERVAL_UNITS, intervalToSeconds, MIN_INTERVAL_SECONDS, summarizeCron, type CronSummary, type IntervalUnit } from './scheduleSpec';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,12 @@ import {
   useExperimentOptions,
   useTargetNames,
 } from './useScheduleTargets';
+
+/** A kind this build does not know (an API newer than the page) still gets a label. */
+function kindLabel(t: TFunction<'automation'>, kind: string): string {
+  const key = KIND_LABEL[kind as keyof typeof KIND_LABEL] ?? 'schedules.kinds.unknown';
+  return t(key);
+}
 
 const KIND_LABEL = {
   retrain: 'schedules.kinds.retrain',
@@ -146,7 +153,6 @@ export function Schedules() {
   const qc = useQueryClient();
   const { t } = useTranslation('automation');
   const { t: tm } = useTranslation('monitoring');
-  const { t: td } = useTranslation('deploy');
   // Writes are admin-only on the API; stay optimistic while the role loads.
   const access = useWorkspaceAccess(workspaceId);
   const canManage = access.isLoading || access.isAdmin;
@@ -165,7 +171,7 @@ export function Schedules() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] });
   const describe = (s: Schedule): string => {
     const name = s.kind === 'drift_check' ? t('schedules.thisWorkspace') : targetName(s.kind, s.target_id);
-    return `${t(KIND_LABEL[s.kind])}${name ? ` · ${name}` : ''}`;
+    return `${kindLabel(t, s.kind)}${name ? ` · ${name}` : ''}`;
   };
 
   const patch = useMutation({
@@ -269,9 +275,9 @@ export function Schedules() {
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.kind')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.scheduleKind">{t('schedules.columns.kind')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.target')}</th>
-                      <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.schedule')}</th>
+                      <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.schedule">{t('schedules.columns.schedule')}</WithHelp></th>
                       <th className="px-4 py-2 text-left font-medium">{t('schedules.columns.lastRun')}</th>
                       <th className="px-4 py-2 text-center font-medium">{t('schedules.columns.enabled')}</th>
                       {canManage ? (
@@ -292,7 +298,7 @@ export function Schedules() {
                           className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                         >
                           <td className="px-4 py-2">
-                            <span className="pill-neutral">{t(KIND_LABEL[s.kind])}</span>
+                            <span className="pill-neutral">{kindLabel(t, s.kind)}</span>
                           </td>
                           <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
                             {name === undefined ? (
@@ -310,15 +316,15 @@ export function Schedules() {
                             {s.last_run_at ? (
                               <div className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  {s.last_status === 'ok' ? (
+                                  {s.last_status === 'ok' || s.last_status === 'succeeded' ? (
                                     <StatusChip tone="success">{t('schedules.statusOk')}</StatusChip>
-                                  ) : s.last_status === 'error' ? (
+                                  ) : s.last_status === 'error' || s.last_status === 'failed' ? (
                                     <StatusChip tone="danger">{t('schedules.statusError')}</StatusChip>
                                   ) : s.last_status === 'skipped' ? (
                                     <StatusChip tone="warn">{t('schedules.statusSkipped')}</StatusChip>
                                   ) : (
                                     <span className="pill-neutral">
-                                      {s.last_status ? statusLabel(td, s.last_status) : '—'}
+                                      {s.last_status ? t('schedules.statusOther') : '—'}
                                     </span>
                                   )}
                                   <span className="text-ink-500">{formatDateTime(s.last_run_at)}</span>
@@ -416,6 +422,13 @@ const KIND_OPTIONS = [
   { value: 'dataset_refresh', hint: 'schedules.kinds.datasetRefreshHint' },
 ] as const satisfies readonly { value: ScheduleKind; hint: string }[];
 
+const NO_TARGETS_REASON = {
+  batch_predict: 'schedules.reason.noTargets_batch_predict',
+  retrain: 'schedules.reason.noTargets_retrain',
+  dataset_refresh: 'schedules.reason.noTargets_dataset_refresh',
+  drift_check: 'schedules.reason.noTargets_drift_check',
+} as const;
+
 const TARGET_LABEL = {
   drift_monitor: 'schedules.targets.deployment',
   retrain: 'schedules.targets.experiment',
@@ -500,6 +513,17 @@ function NewScheduleForm({
   }
 
   const kindHint = KIND_OPTIONS.find((o) => o.value === kind)?.hint;
+  // Why Create is disabled, in words (the interval has its own hint).
+  const targetsLoading = deployments.isPending || dataSources.isPending || allExperiments.isPending;
+  const blockReason = !validInterval
+    ? null
+    : !effectiveTargetId
+      ? targetOptions.length === 0 && !targetsLoading
+        ? (NO_TARGETS_REASON[kind as keyof typeof NO_TARGETS_REASON] ?? 'schedules.reason.pickTarget')
+        : ('schedules.reason.pickTarget' as const)
+      : kind === 'batch_predict' && !batchInputDsId
+        ? ('schedules.reason.pickInput' as const)
+        : null;
   const canSubmit =
     !!effectiveTargetId &&
     validInterval &&
@@ -509,7 +533,7 @@ function NewScheduleForm({
   return (
     <section className="card">
       <h2 className="mb-3 text-sm font-medium text-ink-900 dark:text-ink-50">{t('schedules.newTitle')}</h2>
-      <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         <div>
           <label className="field" htmlFor="kind">
             {t('schedules.kindLabel')}
@@ -526,7 +550,7 @@ function NewScheduleForm({
           >
             {KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {t(KIND_LABEL[o.value])}
+                {kindLabel(t, o.value)}
               </option>
             ))}
           </select>
@@ -614,6 +638,11 @@ function NewScheduleForm({
           {create.isPending ? t('schedules.submitting') : t('schedules.submit')}
         </button>
         {create.error && <p className="error">{errorMessage(create.error)}</p>}
+        {!canSubmit && !create.isPending && blockReason && (
+          <p className="hint" data-testid="schedule-block-reason">
+            {t(blockReason)}
+          </p>
+        )}
       </div>
     </section>
   );

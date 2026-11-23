@@ -8,6 +8,7 @@
  * power users can hit the API directly for deeper history.
  */
 
+import { WithHelp } from '@/components/ui/HelpTip';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -81,7 +82,7 @@ export function PredictionLogsCard({ deploymentId }: PredictionLogsCardProps) {
                   <th className="px-4 py-2 text-left font-medium">{t('fields.status', { ns: 'common' })}</th>
                   <th className="px-4 py-2 text-right font-medium">{t('logs.colRows')}</th>
                   <th className="px-4 py-2 text-right font-medium">{t('logs.colLatency')}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t('logs.colRequestId')}</th>
+                  <th className="px-4 py-2 text-left font-medium"><WithHelp id="deploy.requestId">{t('logs.colRequestId')}</WithHelp></th>
                   <th className="px-4 py-2 text-left font-medium">{t('logs.colError')}</th>
                 </tr>
               </thead>
