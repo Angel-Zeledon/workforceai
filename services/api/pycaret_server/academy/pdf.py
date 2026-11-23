@@ -240,6 +240,8 @@ class CertificateText:
     code: str
     verify_line: str
     footer: str
+    note: str
+    verify_url: str
     email: str = ""
 
 
@@ -267,34 +269,38 @@ def certificate_text(
     if locale == "es":
         date = f"{issued_at.day} de {_MONTHS_ES[issued_at.month - 1]} de {issued_at.year}"
         return CertificateText(
-            heading="Certificado de finalización",
+            heading="Certificado de usuario de Mlflow",
             certifies="Se certifica que",
             name=name,
-            completed="ha completado con éxito el curso",
+            completed="aprobó el examen de certificación de usuario de Mlflow",
             course=course_title,
-            score_line=f"con una puntuación del {pct} % en el examen final",
+            score_line=f"Resultado: {pct} %",
             date_label="Fecha de emisión",
             date=date,
-            code_label="Código de verificación",
+            code_label="Código del certificado",
             code=code,
-            verify_line=f"Verifica este certificado en {verify_url}",
+            verify_line=f"Verifícalo en {verify_url}",
             footer="Mlflow Learning",
+            note="Examen en línea, no supervisado.",
+            verify_url=verify_url,
             email=email,
         )
     date = f"{_MONTHS_EN[issued_at.month - 1]} {issued_at.day}, {issued_at.year}"
     return CertificateText(
-        heading="Certificate of completion",
+        heading="Mlflow user certificate",
         certifies="This certifies that",
         name=name,
-        completed="has successfully completed the course",
+        completed="passed the Mlflow user certification exam",
         course=course_title,
-        score_line=f"with a score of {pct}% on the final exam",
+        score_line=f"Score: {pct}%",
         date_label="Date of issue",
         date=date,
-        code_label="Verification code",
+        code_label="Certificate ID",
         code=code,
-        verify_line=f"Verify this certificate at {verify_url}",
+        verify_line=f"Verify it at {verify_url}",
         footer="Mlflow Learning",
+        note="Online, unproctored exam.",
+        verify_url=verify_url,
         email=email,
     )
 
@@ -325,7 +331,8 @@ def _content(t: CertificateText) -> bytes:
         c.text(cx - text_width(value, "F2", 14) / 2, 108, value, "F2", 14, ink9)
         c.stroke_color("#e4e4e7")
         c.line(cx - 110, 100, cx + 110, 100, 0.6)
-    c.centered(60, t.verify_line, "F1", 9.5, ink6, max_width=760)
+    c.centered(62, t.verify_line, "F1", 9.5, ink6, max_width=760)
+    c.centered(46, t.note, "F1", 9, ink4, max_width=760)
     return ("\n".join(c.ops) + "\n").encode("ascii")
 
 
@@ -338,7 +345,10 @@ def render_certificate_pdf(t: CertificateText) -> bytes:
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         (
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_f(PAGE_W)} {_f(PAGE_H)}] "
-            "/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>"
+            "/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R "
+            # The verification line is a link.
+            "/Annots [<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [60 54 782 76] "
+            f"/A << /S /URI /URI {_pdf_string(t.verify_url.encode('ascii', 'replace'))} >> >>] >>"
         ).encode(),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",

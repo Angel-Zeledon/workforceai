@@ -104,11 +104,6 @@ def _window(settings: Settings) -> int:
     return settings.rate_limit_academy_auth_window_seconds
 
 
-def _site_path(settings: Settings, locale: str, path: str) -> str:
-    prefix = "/es" if locale == "es" else ""
-    return f"{settings.academy_site_url.rstrip('/')}{prefix}{path}"
-
-
 def _verify_url(settings: Settings, locale: str, code: str) -> str:
     # Public page in the StockAI format: /training/certificate/<ID> (en) or
     # /capacitacion/certificado/<ID> (es), not under the /es prefix.
@@ -164,6 +159,7 @@ class VerifyRequest(BaseModel):
 
 class CheckInbox(BaseModel):
     status: Literal["check_inbox"] = "check_inbox"
+    expires_in_minutes: int
 
 
 class LearnerOut(BaseModel):
@@ -289,23 +285,27 @@ def _issue_code(db: Session, learner: AcademyLearner, pending_name: str | None) 
     return code
 
 
-def _send_code(
-    email: str, name: str, locale: str, code: str
-) -> None:  # pragma: no cover - thin wrapper, exercised through the routes
+def _send_code(email: str, name: str, locale: str, code: str) -> bool:
     subject, text, page = code_message(
         locale=locale,
         name=name,
         code=code,
         ttl_minutes=get_settings().academy_code_ttl_minutes,
     )
-    mailer.send_email(email, subject, text, page)
+    return mailer.send_email(email, subject, text, page)
 
 
 def _limit_auth(request: Request, settings: Settings, email: str) -> None:
     ip = client_ip(request, settings)
     window = _window(settings)
     enforce_limit(request, "academy-auth", ip, settings.rate_limit_academy_auth_ip, window)
-    enforce_limit(request, "academy-mail", email, settings.rate_limit_academy_mail_email, window)
+    enforce_limit(
+        request,
+        "academy-mail",
+        email,
+        settings.rate_limit_academy_mail_email,
+        settings.rate_limit_academy_mail_email_window_seconds,
+    )
     enforce_limit(
         request, "academy-mail-global", "all", settings.rate_limit_academy_mail_global, window
     )
@@ -319,13 +319,17 @@ _LIMITED = {429: {"description": "Too many requests; see Retry-After."}}
     response_model=CheckInbox,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Email a 6-digit code (name + email)",
-    responses={503: {"description": "No mail transport configured."}, **_LIMITED},
+    responses={
+        502: {"description": "The code could not be sent to that address."},
+        503: {"description": "No mail transport configured."},
+        **_LIMITED,
+    },
 )
-def request_code(
-    body: CodeRequest, request: Request, background: BackgroundTasks, db: DB
-) -> CheckInbox:
-    """Same answer for new and existing addresses. The name rides on the code and
-    is applied only once the code is entered right."""
+def request_code(body: CodeRequest, request: Request, db: DB) -> CheckInbox:
+    """Same answer for new and existing addresses (both get a code mailed). The
+    name rides on the code and is applied only once the code is entered right.
+    The mail is sent here, not in the background: a learner waiting for a code
+    that was never sent is told so (502)."""
     settings = get_settings()
     _require_mail(settings)
     email = normalize_email(str(body.email))
@@ -340,11 +344,16 @@ def request_code(
             db.rollback()
             learner = db.scalar(select(AcademyLearner).where(AcademyLearner.email == email))
             if learner is None:  # pragma: no cover - deleted in between
-                return CheckInbox()
+                return CheckInbox(expires_in_minutes=settings.academy_code_ttl_minutes)
     code = _issue_code(db, learner, body.name)
     db.commit()
-    background.add_task(_send_code, email, body.name, body.locale, code)
-    return CheckInbox()
+    if not _send_code(email, body.name, body.locale, code):
+        raise _error(
+            status.HTTP_502_BAD_GATEWAY,
+            "email_failed",
+            "The code could not be sent to that address.",
+        )
+    return CheckInbox(expires_in_minutes=settings.academy_code_ttl_minutes)
 
 
 @router.post(
@@ -701,13 +710,15 @@ def _queue_certificate_mail(
         background.add_task(_mail_certificate, learner, cert, locale)
 
 
-def _gone_with_mail(background: BackgroundTasks, slug: str, message: str) -> JSONResponse:
-    """The 410 the exam routes answer once the time is up, as a response (not an
-    ``HTTPException``) so the certificate mail queued on ``background`` still runs:
-    Starlette drops background tasks when an exception handler builds the reply."""
+def _error_with_mail(
+    background: BackgroundTasks, slug: str, message: str, code: int = status.HTTP_410_GONE
+) -> JSONResponse:
+    """An error answered as a response (not an ``HTTPException``) so the certificate
+    mail queued on ``background`` still runs: Starlette drops background tasks when
+    an exception handler builds the reply."""
     return JSONResponse(
         {"detail": {"code": slug, "message": message}},
-        status_code=status.HTTP_410_GONE,
+        status_code=code,
         background=background,
     )
 
@@ -821,11 +832,15 @@ def start_attempt(
 ) -> dict[str, Any]:
     course = _course_or_404(course_id)
     _limit_write(request, learner)
-    if _certificate_for(db, learner.id, course.id) is not None:
-        raise _error(
-            status.HTTP_409_CONFLICT, "already_certified", "You already passed this course."
-        )
+    # An exam left open past its time is graded first: it may be the pass.
     _close_stale(db, learner, course, background)
+    if _certificate_for(db, learner.id, course.id) is not None:
+        return _error_with_mail(  # type: ignore[return-value]
+            background,
+            "already_certified",
+            "You already hold this certificate.",
+            status.HTTP_409_CONFLICT,
+        )
     open_ = _open_attempt(db, learner.id, course.id)
     if open_ is not None:
         response.status_code = status.HTTP_200_OK
@@ -934,7 +949,7 @@ def save_answers(
         raise _error(status.HTTP_409_CONFLICT, "already_submitted", "This attempt is closed.")
     if _grace_over(attempt):
         _close_stale(db, learner, course, background)
-        return _gone_with_mail(  # type: ignore[return-value]
+        return _error_with_mail(  # type: ignore[return-value]
             background, "attempt_expired", "The time limit passed for this exam."
         )
     saved = db.execute(
@@ -1026,7 +1041,12 @@ def _mail_certificate(learner: AcademyLearner, cert: AcademyCertificate, locale:
         title = course.title[loc] if course else cert.course_id
         url = _verify_url(get_settings(), loc, cert.code)
         subject, text, page = certificate_message(
-            locale=loc, name=cert.learner_name, course_title=title, code=cert.code, verify_url=url
+            locale=loc,
+            name=cert.learner_name,
+            course_title=title,
+            code=cert.code,
+            verify_url=url,
+            score=cert.score,
         )
         pdf = _render_pdf(cert, learner.email, loc)
         sent = mailer.send_email(
@@ -1083,7 +1103,7 @@ def submit_attempt(
     if cert is not None:
         _queue_certificate_mail(background, learner, cert, attempt.locale)
     if late:
-        return _gone_with_mail(  # type: ignore[return-value]
+        return _error_with_mail(  # type: ignore[return-value]
             background,
             "attempt_expired",
             "The time limit passed; the answers saved in time were graded.",
