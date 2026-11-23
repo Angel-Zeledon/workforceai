@@ -63,7 +63,7 @@ export function DatasetStrip({
       {target && (
         <span className="flex items-center gap-1.5">
           <Target size={15} aria-hidden className="shrink-0 text-ink-500 dark:text-ink-400" />
-          {isForecast ? t('datasetStrip.forecasts') : t('datasetStrip.predicts')}
+          {isForecast ? t('datasetStrip.forecasts') : t('datasetStrip.predicts')}{' '}
           <span className="font-mono font-semibold text-ink-900 dark:text-ink-50">{target}</span>
           <InfoTooltip label={t('datasetStrip.targetAria')}>
             {t('datasetStrip.targetHint')}
@@ -73,7 +73,7 @@ export function DatasetStrip({
       {isForecast && dateColumn && (
         <span className="flex items-center gap-1.5">
           <CalendarDays size={15} aria-hidden className="shrink-0 text-ink-500 dark:text-ink-400" />
-          {t('datasetStrip.dateIndex')}
+          {t('datasetStrip.dateIndex')}{' '}
           <span className="font-mono font-semibold text-ink-900 dark:text-ink-50">{dateColumn}</span>
         </span>
       )}

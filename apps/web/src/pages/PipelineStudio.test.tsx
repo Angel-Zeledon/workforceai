@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PipelineStudio } from './PipelineStudio';
 import type { PipelineSpecRead } from '@/api/types';
 
-// The wizard flows click through four slides; give them room on a busy machine.
+// Several clicks per test; give them room on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
 
 const getSpecMock = vi.fn();
@@ -72,18 +72,28 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
-/** Add a Standard scaler on `age` through the four wizard slides. */
-async function addScalerStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: /add (your first )?step/i }));
-  const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
-  await user.click(within(wizard).getByRole('checkbox', { name: /^age/ }));
-  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-  await user.click(within(wizard).getByRole('radio', { name: /standard scaler/i }));
-  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-  await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-  await within(wizard).findByText(/fitted on/i);
-  await user.click(within(wizard).getByRole('button', { name: /add to pipeline/i }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+/** Standardise `age` from its row. */
+async function standardiseAge(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Choose a transformation for age' }));
+  await user.click(within(screen.getByTestId('operation-picker')).getByRole('button', { name: /^Standardise/ }));
+}
+
+const go = (user: ReturnType<typeof userEvent.setup>, stage: 'columns' | 'models' | 'review') =>
+  user.click(screen.getByTestId(`stage-${stage}`));
+
+/** Pick the only algorithm and start training from Review & run. */
+async function pickAndTrain(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByText('iris.csv');
+  await go(user, 'models');
+  await user.click(await screen.findByRole('checkbox', { name: 'Logistic Regression' }));
+  await user.click(screen.getByRole('button', { name: /Next: Review & run/ }));
+  await user.click(screen.getByRole('button', { name: 'Train 1 model' }));
+}
+
+/** The URL the page is at, for the tests that move around. */
+function Where() {
+  const { search } = useLocation();
+  return <output data-testid="where">{search}</output>;
 }
 
 const PREVIEW_OK = {
@@ -99,12 +109,12 @@ const PREVIEW_OK = {
   sample_rows: 150,
 };
 
-function wrap(extra?: ReactNode) {
+function wrap(extra?: ReactNode, search = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={qc}>
       <MemoryRouter
-        initialEntries={['/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-1']}
+        initialEntries={[`/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-1${search}`]}
       >
         {extra}
         <Routes>
@@ -178,6 +188,18 @@ function makeTrial(
     created_at: null,
   };
 }
+
+const CATALOG = [
+  {
+    id: 'standard_scaler',
+    name: 'Standard scaler',
+    category: 'scaling',
+    description: 'Z-score scale numeric columns.',
+    applicable_dtypes: ['numeric'],
+    param_schema: [],
+    changes_columns: false,
+  },
+];
 
 const RUN_STATS = {
   total: 0,
@@ -269,17 +291,7 @@ beforeEach(() => {
     warnings: [],
     sample: [],
   });
-  catalogMock.mockResolvedValue([
-    {
-      id: 'standard_scaler',
-      name: 'Standard scaler',
-      category: 'scaling',
-      description: 'Z-score scale numeric columns.',
-      applicable_dtypes: ['numeric'],
-      param_schema: [],
-      changes_columns: false,
-    },
-  ]);
+  catalogMock.mockResolvedValue(CATALOG);
   modelsMock.mockResolvedValue([
     {
       id: 'lr',
@@ -319,65 +331,81 @@ afterEach(() => {
 });
 
 describe('<PipelineStudio>', () => {
-  it('renders the dataset, the recipe rail and the model-selection summary', async () => {
+  it('opens on the columns: the data, every column with what happens to it, and the steps in order', async () => {
     render(wrap());
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Pipeline steps' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /add your first step/i })).toBeInTheDocument();
-    expect(screen.getByText('Pick an algorithm')).toBeInTheDocument();
-    // Execute is disabled until a model is picked.
-    expect(screen.getByRole('button', { name: /^execute$/i })).toBeDisabled();
+    expect(screen.getByTestId('dataset-strip')).toHaveTextContent('150 rows · 3 cols');
+    expect(screen.getByTestId('dataset-strip')).toHaveTextContent('The models predict target');
+    expect(screen.getByRole('link', { name: 'Explore the data' })).toHaveAttribute(
+      'href',
+      '/workspaces/ws-1/datasets/src-1/profile',
+    );
+    expect(await screen.findByRole('heading', { name: 'What to do with each column' })).toBeInTheDocument();
+    expect(screen.getByText('No changes')).toBeInTheDocument();
+    expect(screen.getByTestId('step-list')).toHaveTextContent('No steps yet');
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
   });
 
-  it('regression: the editor has no fixed height and no nested vertical scroll boxes', async () => {
+  it('regression: no fixed height, no nested vertical scroll boxes, no dialog to edit', async () => {
     const user = userEvent.setup();
     const { container } = render(wrap());
     await screen.findByText('iris.csv');
-    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
-    const studio = container.firstElementChild as HTMLElement;
-    expect(studio.className).not.toMatch(/h-\[calc/);
-    // Only the phone sheet body may scroll (max-md:overflow-y-auto); nothing
-    // scrolls vertically on its own on desktop.
-    const scrollers = [...container.querySelectorAll<HTMLElement>('*')].filter(
-      (el) =>
-        typeof el.className === 'string' &&
-        /(^|\s)((sm|md|lg|xl):)?overflow-y-(auto|scroll)/.test(el.className),
-    );
-    expect(scrollers).toEqual([]);
-    const wizard = screen.getByTestId('step-wizard');
-    expect(wizard.className).toContain('max-md:fixed');
-    expect(wizard.className).toContain('max-md:inset-0');
+    await user.click(await screen.findByRole('button', { name: 'Choose a transformation for age' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const stage of ['columns', 'models', 'review'] as const) {
+      await go(user, stage);
+      const bad = [...container.querySelectorAll<HTMLElement>('*')].filter(
+        (el) =>
+          typeof el.className === 'string' &&
+          /(^|\s)((sm|md|lg|xl|max-md):)?(overflow-y-(auto|scroll)|h-\[calc|max-h-\[calc)/.test(el.className),
+      );
+      expect(bad).toEqual([]);
+    }
   });
 
-  it('wizard: dialog semantics, focus moves in, Escape closes and restores focus', async () => {
+  it('every part is one click away, keeps its place in the URL and can be linked to', async () => {
     const user = userEvent.setup();
-    render(wrap());
-    const addBtn = await screen.findByRole('button', { name: /add your first step/i });
-    await user.click(addBtn);
-    const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
-    await waitFor(() =>
-      expect(within(wizard).getByRole('heading', { name: /which columns/i })).toHaveFocus(),
-    );
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(addBtn).toHaveFocus();
-  });
-
-  it('the target column is offered but blocked with the reason', async () => {
-    const user = userEvent.setup();
-    render(wrap());
+    render(wrap(<Where />));
     await screen.findByText('iris.csv');
-    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
-    const target = screen.getByRole('checkbox', { name: /^target/ });
-    expect(target).toBeDisabled();
-    expect(target).toHaveAccessibleDescription(/the model predicts it/i);
+    expect(screen.getByTestId('stage-columns')).toHaveAttribute('aria-current', 'page');
+    await go(user, 'review');
+    expect(screen.getByTestId('where')).toHaveTextContent('?stage=review');
+    expect(screen.getByRole('heading', { name: 'Review and run' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back: Models' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('?stage=models');
+    expect(screen.getByRole('heading', { name: 'Which models to try' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back: Columns' }));
+    expect(screen.getByRole('heading', { name: 'What to do with each column' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Next: Models' })).toBeInTheDocument();
   });
 
-  it('previews the unsaved step against the server, without saving', async () => {
+  it('a link to a part opens it', async () => {
+    render(wrap(undefined, '?stage=models'));
+    expect(await screen.findByRole('heading', { name: 'Which models to try' })).toBeInTheDocument();
+  });
+
+  it('moving between parts loses nothing', async () => {
     const user = userEvent.setup();
     render(wrap());
-    await screen.findByText('iris.csv');
-    await addScalerStep(user);
+    await standardiseAge(user);
+    await go(user, 'models');
+    await user.click(await screen.findByRole('checkbox', { name: 'Logistic Regression' }));
+    await go(user, 'columns');
+    expect(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ })).toBeInTheDocument();
+    await go(user, 'review');
+    expect(screen.getByText('Logistic Regression')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Step 1: Standardise. Open it', description: '' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Train 1 model' })).toBeEnabled();
+    await go(user, 'models');
+    expect(screen.getByRole('checkbox', { name: 'Logistic Regression' })).toBeChecked();
+  });
+
+  it('previews against the server, without saving', async () => {
+    const user = userEvent.setup();
+    render(wrap());
+    await standardiseAge(user);
+    await user.click(screen.getByRole('button', { name: /Standardise, step 1: change it for age/ }));
+    await screen.findByText(/Tried on 150 sample rows/);
     expect(previewStepMock).toHaveBeenCalledTimes(1);
     const [id, body] = previewStepMock.mock.calls[0];
     expect(id).toBe('spec-1');
@@ -387,26 +415,83 @@ describe('<PipelineStudio>', () => {
     });
     expect(body.step_id).toBe(body.steps[0].id);
     expect(updateSpecMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Edit step 1: Standard scaler' })).toBeInTheDocument();
   });
 
-  it('editing a step from the rail reopens the wizard; removing it is saved', async () => {
-    const user = userEvent.setup();
-    getSpecMock.mockResolvedValue({
-      ...BASE_SPEC,
-      steps: [{ id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true }],
+  describe('a whole step', () => {
+    const STEP = { id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true };
+    beforeEach(() => {
+      getSpecMock.mockResolvedValue({ ...BASE_SPEC, steps: [STEP] });
+      catalogMock.mockResolvedValue([
+        ...CATALOG,
+        { ...CATALOG[0], id: 'minmax_scaler', name: 'Min-Max Scaler' },
+      ]);
     });
-    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
-    render(wrap());
-    await user.click(await screen.findByRole('button', { name: 'Edit step 1: Standard scaler' }));
-    const wizard = screen.getByRole('dialog', { name: 'Edit step 1: Standard scaler' });
-    expect(within(wizard).getByRole('checkbox', { name: /^age/ })).toBeChecked();
-    await user.click(within(wizard).getByRole('button', { name: /^close$/i }));
-    await user.click(screen.getByRole('button', { name: 'Remove Standard scaler' }));
-    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
-    expect(updateSpecMock.mock.calls[0][1].steps).toEqual([]);
+    const changeToMinMax = (user: ReturnType<typeof userEvent.setup>) =>
+      user.selectOptions(screen.getByRole('combobox', { name: 'What this step does' }), 'Scale from 0 to 1');
+
+    it('opens from the list in any part, in the URL, and can be redone', async () => {
+      const user = userEvent.setup();
+      render(wrap(<Where />));
+      await screen.findByText('iris.csv');
+      await go(user, 'models');
+      await user.click(screen.getByRole('button', { name: /^Step 1: Standardise/ }));
+      expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns&step=s1');
+      await changeToMinMax(user);
+      expect(screen.queryByText('Unsaved changes')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Save step' }));
+      expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns');
+      expect(screen.getByRole('button', { name: /Scale from 0 to 1, step 1/ })).toBeInTheDocument();
+      expect(screen.getByTestId('undo-toast')).toHaveTextContent('Step 1 updated.');
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByRole('button', { name: /Standardise, step 1: change/ })).toBeInTheDocument();
+    });
+
+    it('Cancel throws the changes away', async () => {
+      const user = userEvent.setup();
+      render(wrap());
+      await user.click(await screen.findByRole('button', { name: /^Step 1: Standardise/ }));
+      await changeToMinMax(user);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.getByRole('button', { name: /Standardise, step 1: change/ })).toBeInTheDocument();
+      expect(screen.getByText('All changes saved')).toBeInTheDocument();
+    });
+
+    it('leaving it any other way keeps finished changes', async () => {
+      const user = userEvent.setup();
+      render(wrap());
+      await user.click(await screen.findByRole('button', { name: /^Step 1: Standardise/ }));
+      await changeToMinMax(user);
+      await go(user, 'review');
+      expect(screen.getByRole('button', { name: 'Step 1: Scale from 0 to 1. Open it', description: '' })).toBeInTheDocument();
+    });
+
+    it('unfinished changes wait, marked, and are not saved', async () => {
+      const user = userEvent.setup();
+      render(wrap());
+      await user.click(await screen.findByRole('button', { name: /^Step 1: Standardise/ }));
+      await user.click(screen.getByRole('button', { name: 'Select none' }));
+      await user.click(screen.getByRole('button', { name: 'Back to all columns' }));
+      expect(screen.getByTestId('step-list')).toHaveTextContent('Not finished');
+      expect(screen.getByRole('button', { name: /Standardise, step 1: change/ })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Step 1: Standardise/ }));
+      expect(screen.getByRole('checkbox', { name: 'age' })).not.toBeChecked();
+    });
+
+    it('deleting it can be undone, and is saved', async () => {
+      const user = userEvent.setup();
+      updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+      render(wrap());
+      await user.click(await screen.findByRole('button', { name: 'Options for step 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+      expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByText('All changes saved')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Options for step 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Save version' }));
+      await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+      expect(updateSpecMock.mock.calls[0][1].steps).toEqual([]);
+    });
   });
 
   it('shows the page header with the pipeline name', async () => {
@@ -415,15 +500,15 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByRole('heading', { level: 1, name: BASE_SPEC.name })).toBeInTheDocument();
   });
 
-  it('adding a step marks the pipeline dirty; Save persists it and navigates to the new version', async () => {
+  it('a change marks the pipeline unsaved; Save version persists it and moves to the new version', async () => {
     updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
     const user = userEvent.setup();
     render(wrap());
 
-    await addScalerStep(user);
-    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+    await standardiseAge(user);
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
 
-    const saveBtn = screen.getByRole('button', { name: /^save$/i });
+    const saveBtn = screen.getByRole('button', { name: 'Save version' });
     expect(saveBtn).not.toBeDisabled();
     await user.click(saveBtn);
 
@@ -441,24 +526,40 @@ describe('<PipelineStudio>', () => {
     );
   });
 
-  it('Validate saves unsaved edits first, then calls /validate excluding the target column', async () => {
+  it('saving keeps the part and the open step in the URL', async () => {
+    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
+    const user = userEvent.setup();
+    render(wrap());
+    await standardiseAge(user);
+    await go(user, 'models');
+    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith(
+        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2?stage=models',
+        { replace: true },
+      ),
+    );
+  });
+
+  it('Check saves unsaved edits first, then calls /validate excluding the target column', async () => {
     updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
     validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
     const user = userEvent.setup();
     render(wrap());
 
-    await addScalerStep(user);
-    await user.click(screen.getByRole('button', { name: /^validate$/i }));
+    await standardiseAge(user);
+    await go(user, 'review');
+    await user.click(screen.getByRole('button', { name: 'Check without running' }));
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
     const [validatedId, availableColumns] = validateSpecMock.mock.calls[0];
     expect(validatedId).toBe('spec-2');
     expect(availableColumns).toEqual({ age: 'numeric' });
-    expect(await screen.findByText(/valid — 1 column remain/i)).toBeInTheDocument();
+    expect(await screen.findByText('All good: 1 column reaches the models.')).toBeInTheDocument();
   });
 
-  it('Train saves the selection, and dispatches a Run, staying on the canvas', async () => {
+  it('Train saves the selection and dispatches a Run, staying on the editor', async () => {
     updateSpecMock.mockResolvedValue({
       ...BASE_SPEC,
       id: 'spec-2',
@@ -469,9 +570,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
 
     await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
     await waitFor(() => expect(executeSpecMock).toHaveBeenCalled());
@@ -510,9 +609,7 @@ describe('<PipelineStudio>', () => {
       ),
     );
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
     await user.click(await screen.findByRole('button', { name: 'Run in background' }));
     expect(await screen.findByTestId('training-chip')).toBeInTheDocument();
 
@@ -525,7 +622,7 @@ describe('<PipelineStudio>', () => {
     await waitFor(() => expect(screen.queryByTestId('training-chip')).not.toBeInTheDocument());
   });
 
-  it('shows every trial’s live status on the model-selection block once a run is in flight', async () => {
+  it('shows every trial’s live status once a run is in flight', async () => {
     updateSpecMock.mockResolvedValue({
       ...BASE_SPEC,
       id: 'spec-2',
@@ -544,9 +641,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
 
     const panel = await screen.findByTestId('training-overlay');
     await waitFor(() => expect(within(panel).getAllByText(/2 of 3/).length).toBeGreaterThan(0));
@@ -572,9 +667,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
 
     const panel = await screen.findByTestId('training-overlay');
     await waitFor(() => expect(within(panel).getByText('run blew up')).toBeInTheDocument());
@@ -585,7 +678,7 @@ describe('<PipelineStudio>', () => {
     listForExperimentMock.mockResolvedValue([makeRun('run-9', 'running')]);
     getRunMock.mockResolvedValue(makeRun('run-9', 'running'));
     runTrialsMock.mockResolvedValue({ run_id: 'run-9', items: [] });
-    render(wrap());
+    render(wrap(undefined, '?stage=review'));
 
     expect(await screen.findByTestId('pipeline-run-status')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /open full run/i })).toHaveAttribute(
@@ -596,9 +689,13 @@ describe('<PipelineStudio>', () => {
 
   it('shows no live-status block when no run of this pipeline is in flight', async () => {
     listForExperimentMock.mockResolvedValue([makeRun('run-8', 'succeeded')]);
-    render(wrap());
+    render(wrap(undefined, '?stage=review'));
 
     expect(await screen.findByText('iris.csv')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the latest results' })).toHaveAttribute(
+      'href',
+      '/runs/run-8?tab=leaderboard',
+    );
     expect(screen.queryByTestId('pipeline-run-status')).not.toBeInTheDocument();
     expect(getRunMock).not.toHaveBeenCalled();
   });
@@ -608,8 +705,8 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await addScalerStep(user);
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    await standardiseAge(user);
+    await user.click(screen.getByRole('button', { name: 'Save version' }));
 
     expect(await screen.findByText('save exploded')).toBeInTheDocument();
     // Navigation must not have happened on failure.
@@ -622,9 +719,9 @@ describe('<PipelineStudio>', () => {
   it('renders an error banner when Validate fails', async () => {
     validateSpecMock.mockRejectedValue(new Error('validate exploded'));
     const user = userEvent.setup();
-    render(wrap());
+    render(wrap(undefined, '?stage=review'));
 
-    await user.click(await screen.findByRole('button', { name: /^validate$/i }));
+    await user.click(await screen.findByRole('button', { name: 'Check without running' }));
 
     expect(await screen.findByText('validate exploded')).toBeInTheDocument();
   });
@@ -640,9 +737,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
 
     expect(await screen.findByText('execute exploded')).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalledWith(expect.stringContaining('/runs/'));
@@ -665,16 +760,45 @@ describe('<PipelineStudio>', () => {
     await waitFor(() => expect(profileMock).toHaveBeenCalledWith('src-1'));
   });
 
-  it('links the stepper Results step to the latest run results page', async () => {
-    listForExperimentMock.mockResolvedValue([makeRun('run-9', 'succeeded')]);
+  it('a check that fails names the step, with a button that opens it', async () => {
+    getSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      steps: [{ id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true }],
+    });
+    validateSpecMock.mockResolvedValue({
+      valid: false,
+      errors: [{ step_id: 's1', message: 'it would break' }],
+      remaining_columns: [],
+    });
     const user = userEvent.setup();
-    render(wrap());
+    render(wrap(<Where />, '?stage=review'));
+    await user.click(await screen.findByRole('button', { name: 'Check without running' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('it would break');
+    await user.click(within(alert).getByRole('button', { name: 'Open step 1' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('?stage=columns&step=s1');
+    expect(screen.getByTestId('step-editor')).toBeInTheDocument();
+  });
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    expect(await screen.findByRole('link', { name: /Results/ })).toHaveAttribute(
-      'href',
-      '/runs/run-9?tab=leaderboard',
-    );
+  it('flags a step that cannot run before anything is sent', async () => {
+    getSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      steps: [{ id: 's1', type: 'standard_scaler', columns: ['ghost'], params: {}, enabled: true }],
+    });
+    render(wrap());
+    expect(await screen.findByText('This column does not exist here: ghost.')).toBeInTheDocument();
+    expect(screen.getByTestId('stage-columns')).toHaveAttribute('data-state', 'problem');
+  });
+
+  it('says in words why it cannot train yet', async () => {
+    const user = userEvent.setup();
+    render(wrap(undefined, '?stage=review'));
+    const train = await screen.findByRole('button', { name: 'Train 0 models' });
+    await screen.findByText('iris.csv');
+    expect(train).toBeDisabled();
+    expect(train).toHaveAccessibleDescription(/Select at least one algorithm to train/);
+    await user.click(screen.getByRole('button', { name: 'Go to Models' }));
+    expect(screen.getByRole('heading', { name: 'Which models to try' })).toBeInTheDocument();
   });
 
   it('moves to the saved version when Train saves but execute fails', async () => {
@@ -683,9 +807,7 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
-    await user.click(await screen.findByText('Pick an algorithm'));
-    await user.click(screen.getByRole('checkbox', { name: 'Logistic Regression' }));
-    await user.click(screen.getByRole('button', { name: /^train 1 algorithm$/i }));
+    await pickAndTrain(user);
 
     expect(await screen.findByText('execute exploded')).toBeInTheDocument();
     expect(navigateMock).toHaveBeenCalledWith(
@@ -694,7 +816,7 @@ describe('<PipelineStudio>', () => {
     );
   });
 
-  // ── Recommendations (collapsible card in the canvas column) ─────────
+  // ── Recommendations (in the rows; the full reasons in a folded card) ─
 
   const RECOMMENDED_STEP = {
     id: 'rec-step-1',
@@ -715,6 +837,9 @@ describe('<PipelineStudio>', () => {
     });
   }
 
+  const unfold = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole('button', { name: /recommendations/i, expanded: false }));
+
   it('fetches recommendations for the data source, holding out the target', async () => {
     render(wrap());
     await waitFor(() =>
@@ -723,63 +848,35 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText(/no transformations recommended/i)).toBeInTheDocument();
   });
 
-  it('Accept appends the engine step into the PATCH and navigates to the new version', async () => {
+  it('Accept applies it like a pick: local, with undo, saved with the version', async () => {
     mockOneRecommendation();
     updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
     const user = userEvent.setup();
     render(wrap());
 
+    await unfold(user);
     expect(await screen.findByText(RECOMMENDATION_REASON)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /accept standard scaler/i }));
-
-    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
-    const [id, body] = updateSpecMock.mock.calls[0];
-    expect(id).toBe('spec-1');
-    expect(body.steps).toEqual([RECOMMENDED_STEP]);
-    await waitFor(() =>
-      expect(navigateMock).toHaveBeenCalledWith(
-        '/workspaces/ws-1/projects/proj-1/pipeline-studio/spec-2',
-        { replace: true },
-      ),
-    );
-  });
-
-  it('Accepting twice adds the step once and shows it as Added', async () => {
-    mockOneRecommendation();
-    updateSpecMock.mockResolvedValue({ ...BASE_SPEC, id: 'spec-2', version: 2 });
-    const user = userEvent.setup();
-    render(wrap());
-
-    await user.click(await screen.findByRole('button', { name: /accept standard scaler/i }));
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getByTestId('undo-toast')).toHaveTextContent('Applied to 1 column.');
     expect(await screen.findByText('Added')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /accept standard scaler/i })).not.toBeInTheDocument();
-    await waitFor(() => expect(updateSpecMock).toHaveBeenCalledTimes(1));
-    expect(updateSpecMock.mock.calls[0][1].steps).toHaveLength(1);
+    expect(updateSpecMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save version' }));
+    await waitFor(() => expect(updateSpecMock).toHaveBeenCalled());
+    expect(updateSpecMock.mock.calls[0][1].steps).toEqual([RECOMMENDED_STEP]);
   });
 
-  it('Edit columns opens the wizard on the recommended step; it is added only when finished', async () => {
+  it('Edit columns applies it and opens the whole step', async () => {
     mockOneRecommendation();
     const user = userEvent.setup();
-    render(wrap());
+    render(wrap(<Where />));
 
-    await user.click(
-      await screen.findByRole('button', { name: /edit columns for standard scaler/i }),
-    );
-    const wizard = screen.getByRole('dialog', { name: 'Add a transformation' });
-    expect(within(wizard).getByRole('checkbox', { name: /^age/ })).toBeChecked();
-    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
-    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-    expect(within(wizard).getByRole('radio', { name: /standard scaler/i })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-    await user.click(within(wizard).getByRole('button', { name: /^next$/i }));
-    await user.click(await within(wizard).findByRole('button', { name: /add to pipeline/i }));
-    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
+    await unfold(user);
+    await user.click(await screen.findByRole('button', { name: /edit columns for standard scaler/i }));
+    expect(screen.getByTestId('where')).toHaveTextContent('step=rec-step-1');
+    expect(within(screen.getByTestId('step-editor')).getByRole('checkbox', { name: 'age' })).toBeChecked();
     expect(updateSpecMock).not.toHaveBeenCalled();
-    // The recommendation's step id is kept, so the card shows it as Added.
-    expect(await screen.findByText('Added')).toBeInTheDocument();
   });
 
   it('Dismiss hides the recommendation without saving', async () => {
@@ -787,7 +884,10 @@ describe('<PipelineStudio>', () => {
     const user = userEvent.setup();
     render(wrap());
 
+    expect(await screen.findByTestId('row-suggestion')).toBeInTheDocument();
+    await unfold(user);
     await user.click(await screen.findByRole('button', { name: /dismiss standard scaler/i }));
+    expect(screen.queryByTestId('row-suggestion')).not.toBeInTheDocument();
     expect(screen.queryByText(RECOMMENDATION_REASON)).not.toBeInTheDocument();
     expect(updateSpecMock).not.toHaveBeenCalled();
     // Persisted for the spec being edited (its family + data source, server-side).
@@ -795,21 +895,19 @@ describe('<PipelineStudio>', () => {
     expect(dismissMock.mock.calls[0][0]).toBe('spec-1');
   });
 
-  it('the card collapses and expands from its header button', async () => {
+  it('the card with the full reasons starts folded', async () => {
     mockOneRecommendation();
     const user = userEvent.setup();
     render(wrap());
 
-    await screen.findByText(RECOMMENDATION_REASON);
-    const toggle = screen.getByRole('button', { name: /recommendations/i, expanded: true });
+    const toggle = await screen.findByRole('button', { name: /recommendations/i, expanded: false });
+    expect(await screen.findByText(RECOMMENDATION_REASON)).not.toBeVisible();
     await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText(RECOMMENDATION_REASON)).not.toBeVisible();
-    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(RECOMMENDATION_REASON)).toBeVisible();
   });
 
-  it('surfaces a failing recommendations endpoint without breaking the canvas or the stepper', async () => {
+  it('a failing recommendations endpoint does not break the editor', async () => {
     recommendationsMock.mockRejectedValue(new Error('recommendations exploded'));
     const user = userEvent.setup();
     render(wrap());
@@ -817,11 +915,10 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText(/could not load recommendations/i)).toHaveTextContent(
       'recommendations exploded',
     );
-    // Algorithms step still opens (the panel gives way to it).
-    await user.click(await screen.findByText('Pick an algorithm'));
-    expect(await screen.findByRole('button', { name: /^train/i })).toBeInTheDocument();
-    expect(screen.queryByTestId('recommendations-panel')).not.toBeInTheDocument();
+    await standardiseAge(user);
+    expect(screen.getByRole('button', { name: /Standardise, step 1/ })).toBeInTheDocument();
   });
+
   it('hides the pipeline assistant when no LLM provider is configured', async () => {
     render(wrap());
     await screen.findByText('iris.csv');
@@ -829,7 +926,7 @@ describe('<PipelineStudio>', () => {
     expect(screen.queryByRole('button', { name: /suggest a pipeline/i })).toBeNull();
   });
 
-  it('accepting an assistant suggestion edits the canvas locally without saving or running', async () => {
+  it('accepting an assistant suggestion edits the pipeline locally without saving or running', async () => {
     llmSettingsMock.mockResolvedValue({
       id: 's',
       workspace_id: 'ws-1',
@@ -878,10 +975,9 @@ describe('<PipelineStudio>', () => {
     expect(await screen.findByText('age is numeric with a wide range.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
-    expect(await screen.findByText(/unsaved changes/i)).toBeInTheDocument();
-    expect(screen.getByText('(1 step)')).toBeInTheDocument();
-    // The model-selection block now summarises the suggested algorithm.
-    expect(screen.queryByText('Pick an algorithm')).toBeNull();
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getByTestId('stage-columns')).toHaveTextContent('1 step');
+    expect(screen.getByTestId('stage-models')).toHaveTextContent('1 chosen');
     await waitFor(() => expect(recordDecisionMock).toHaveBeenCalledWith('c-1', 'accepted'));
     expect(updateSpecMock).not.toHaveBeenCalled();
     expect(executeSpecMock).not.toHaveBeenCalled();
@@ -945,37 +1041,30 @@ describe('<PipelineStudio> for a time-series pipeline', () => {
       'a step on target transforms the series itself',
     );
     expect(screen.queryByText('Pipeline assistant')).not.toBeInTheDocument();
-    await screen.findByText('iris.csv');
-    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
-    await user.click(screen.getByRole('checkbox', { name: /^age/ }));
-    await user.click(screen.getByRole('button', { name: /^next$/i }));
-    expect(screen.getByRole('radio', { name: /standard scaler/i })).toBeInTheDocument();
-    expect(screen.queryByText('Target encoding')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Choose a transformation for age' }));
+    const picker = screen.getByTestId('operation-picker');
+    expect(within(picker).getByRole('button', { name: /^Standardise/ })).toBeInTheDocument();
+    expect(within(picker).queryByText('Average result per category')).not.toBeInTheDocument();
   });
 
-  it('keeps the target series selectable alone and blocks the date index column', async () => {
+  it('the target series can be transformed, the date index cannot', async () => {
     getSpecMock.mockResolvedValue({
       ...BASE_SPEC,
       model_selection: { mode: 'single', forecast: { date_column: 'age' } },
     });
-    const user = userEvent.setup();
     render(wrap());
-    await screen.findByText('iris.csv');
-    await user.click(await screen.findByRole('button', { name: /add your first step/i }));
-    const age = screen.getByRole('checkbox', { name: /^age/ });
-    expect(age).toBeDisabled();
-    expect(age).toHaveAccessibleDescription(/date index/i);
-    const target = screen.getByRole('checkbox', { name: /^target/ });
-    expect(target).toBeEnabled();
-    expect(target).toHaveAccessibleName(/target series/);
+    expect(await screen.findByText(/It puts the series in order/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Choose a transformation for age' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a transformation for target' })).toBeInTheDocument();
+    expect(screen.getByText('Series to forecast')).toBeInTheDocument();
   });
 
   it('validates with the target column included', async () => {
     validateSpecMock.mockResolvedValue({ valid: true, errors: [], remaining_columns: ['age'] });
     const user = userEvent.setup();
-    render(wrap());
+    render(wrap(undefined, '?stage=review'));
     await screen.findByText('iris.csv');
-    await user.click(screen.getByRole('button', { name: /^validate$/i }));
+    await user.click(screen.getByRole('button', { name: 'Check without running' }));
     await waitFor(() => expect(validateSpecMock).toHaveBeenCalled());
     expect(validateSpecMock.mock.calls[0][1]).toEqual({ age: 'numeric', target: 'numeric' });
   });

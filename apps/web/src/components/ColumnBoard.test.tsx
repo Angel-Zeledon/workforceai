@@ -295,7 +295,7 @@ describe('<ColumnBoard>', () => {
     await user.click(screen.getByRole('button', { name: 'Choose for 4 columns' }));
     expect(option(/^Scale from 0 to 1/)).toHaveTextContent('For 3 of 4 columns');
     await user.click(option(/^Fill missing: most common/));
-    expect(brief()).toEqual(['standard_scaler(age,fare,code)', 'imputation(age,fare,code,city)']);
+    expect(brief()).toEqual(['standard_scaler(age,fare,code)', 'imputation(age,fare,city,code)']);
 
     await user.click(screen.getByRole('button', { name: 'Remove their transformations' }));
     expect(current).toEqual([]);
