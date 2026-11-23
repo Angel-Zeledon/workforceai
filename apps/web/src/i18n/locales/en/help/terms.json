@@ -2,5 +2,30 @@
   "psi": {
     "title": "PSI (population stability index)",
     "body": "How different the new data is from the data the model was trained on. Near 0 means the same; 0.2 or more usually means the data changed enough to look into it."
+  },
+  "target": {
+    "title": "Target",
+    "body": "The column the model learns to predict, for example whether a customer leaves or the price of a house. Everything else is used as clues.",
+    "example": "Predicting 'churned' from age, plan and usage: 'churned' is the target."
+  },
+  "cross_validation": {
+    "title": "Cross-validation",
+    "body": "The model is trained and tested several times, each time keeping a different slice of your rows aside as the test. The score is the average, so it does not depend on one lucky split."
+  },
+  "train_test_split": {
+    "title": "Train / test split",
+    "body": "Rows used to teach the model versus rows kept hidden to check it on data it has never seen. A bigger test share gives a more honest score but leaves less to learn from."
+  },
+  "fold_strategy": {
+    "title": "Fold strategy",
+    "body": "How rows are shared out between the test rounds. 'Stratified' keeps the same mix of outcomes in every slice, which matters when one outcome is rare."
+  },
+  "group_folds": {
+    "title": "Keep groups together",
+    "body": "Rows of the same person, store or device go to the same slice, never split between training and test. Without it the model can look better than it will be on new people."
+  },
+  "random_seed": {
+    "title": "Random seed",
+    "body": "A number that fixes the 'random' choices, like which rows land in the test. Using the same seed gives the same result again; leave it empty for a different split each time."
   }
 }

@@ -95,6 +95,7 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
 import { displayExperimentName } from '@/nav/routes';
+import { HelpTip } from '@/components/ui/HelpTip';
 
 function normalizeModelSelection(sel: ModelSelection | undefined): ModelSelection {
   return { mode: 'single', ...(sel ?? {}) };
@@ -745,6 +746,7 @@ export function PipelineStudio() {
           meta={
             <span className="inline-flex flex-wrap items-center gap-2 align-middle">
               {versions.data && versions.data.length > 1 ? (
+                <>
                 <select
                   aria-label={t('editor.versionAria')}
                   className="input !w-auto !py-1 text-xs"
@@ -759,15 +761,20 @@ export function PipelineStudio() {
                     </option>
                   ))}
                 </select>
+                <HelpTip id="studio.pipelineVersion" />
+                </>
               ) : (
                 <span className="pill-neutral">
                   {t('list.version', { version: spec.data.version })}
                 </span>
               )}
               {dirty ? (
-                <span className="pill-warn" role="status">
-                  {t('editor.unsaved')}
-                </span>
+                <>
+                  <span className="pill-warn" role="status">
+                    {t('editor.unsaved')}
+                  </span>
+                  <HelpTip id="studio.savedVersion" />
+                </>
               ) : (
                 <span className="text-[12.5px]">{t('editor.allSaved')}</span>
               )}
@@ -958,6 +965,7 @@ export function PipelineStudio() {
 
           {stage === 'models' && (
             <section aria-labelledby="models-stage-title">
+              <div className="flex items-center gap-1.5">
               <h2
                 id="models-stage-title"
                 tabIndex={-1}
@@ -966,6 +974,8 @@ export function PipelineStudio() {
               >
                 {t('modelsStage.title')}
               </h2>
+              <HelpTip id="studio.modelsStage" />
+              </div>
               <p className="mb-3 mt-0.5 text-[13px] text-ink-600 dark:text-ink-300">
                 {t('modelsStage.lead')}
               </p>

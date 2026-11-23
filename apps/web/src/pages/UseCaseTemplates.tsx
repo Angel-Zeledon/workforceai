@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { WithHelp } from '@/components/ui/HelpTip';
 
 const ICONS: Record<string, LucideIcon> = {
   'churn-prediction': UserMinus,
@@ -197,16 +198,22 @@ function TemplateCard({
         </div>
         {tpl.target ? (
           <div className="flex gap-1.5">
-            <dt className="shrink-0">{t('useCases.target')}</dt>
+            <dt className="shrink-0">
+              <WithHelp id="terms.target">{t('useCases.target')}</WithHelp>
+            </dt>
             <dd className="truncate font-mono">{tpl.target}</dd>
           </div>
         ) : null}
         <div className="flex gap-1.5">
-          <dt className="shrink-0">{t('useCases.algorithms')}</dt>
+          <dt className="shrink-0">
+            <WithHelp id="studio.algorithms">{t('useCases.algorithms')}</WithHelp>
+          </dt>
           <dd>{tpl.algorithms.map((a) => algorithmLabel(t, tpl.task, a)).join(', ')}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt className="shrink-0">{t('useCases.preprocessing')}</dt>
+          <dt className="shrink-0">
+            <WithHelp id="studio.preprocessing">{t('useCases.preprocessing')}</WithHelp>
+          </dt>
           <dd>
             {tpl.preprocessing.length === 0
               ? t('states.none', { ns: 'common' })

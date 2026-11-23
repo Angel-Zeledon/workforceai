@@ -47,6 +47,7 @@ import { formatInteger } from '@/i18n/format';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { planLimitFromError } from '@/api/planLimit';
+import { HelpTip, WithHelp } from '@/components/ui/HelpTip';
 
 // ─── Task definitions ─────────────────────────────────────────────
 
@@ -319,6 +320,7 @@ export function NewExperiment() {
             >
               {t('newExperiment.templateLabel')}
             </label>
+            <HelpTip id="studio.experimentTemplate" />
             <select
               id={templateSelectId}
               className="input flex-1 max-w-md"
@@ -357,6 +359,7 @@ export function NewExperiment() {
             <input
               id="name"
               className="input max-w-md"
+              maxLength={128}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('newExperiment.identity.namePlaceholder')}
@@ -365,7 +368,9 @@ export function NewExperiment() {
           </div>
 
           <div>
-            <div className="field mb-2">{t('newExperiment.identity.taskLabel')}</div>
+            <div className="field mb-2">
+              <WithHelp id="studio.task">{t('newExperiment.identity.taskLabel')}</WithHelp>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {TASKS.map((opt) => (
                 <TaskPill
@@ -466,9 +471,11 @@ export function NewExperiment() {
 
             {needsTarget && selectedDS && (
               <div className="mt-5 pt-5 border-t border-ink-100 dark:border-ink-800">
-                <label className="field" htmlFor="target">
-                  {t('newExperiment.data.targetLabel')} <span className="text-danger-500">*</span>
-                </label>
+                <WithHelp id="terms.target">
+                  <label className="field" htmlFor="target">
+                    {t('newExperiment.data.targetLabel')} <span className="text-danger-500">*</span>
+                  </label>
+                </WithHelp>
                 <div className="flex items-center gap-2 max-w-md">
                   {cols && cols.length > 0 ? (
                     <select
