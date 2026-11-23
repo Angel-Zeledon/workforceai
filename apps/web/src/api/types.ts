@@ -51,6 +51,8 @@ export interface AuthConfig {
   email_verification_required?: boolean;
   /** True when visitors may start a temporary demo (POST /auth/demo). */
   demo_enabled?: boolean;
+  /** True when "Continue with Google" is configured. */
+  google_enabled?: boolean;
 }
 
 /** `POST /auth/demo`: a signed-in session for a new demo account. */
@@ -375,6 +377,8 @@ export interface GitRepository {
   last_push_status: string | null;
   last_push_sha: string | null;
   last_push_error: string | null;
+  /** `git_no_token` / `git_commit_failed` / `git_push_failed` / `git_publish_failed`. */
+  last_push_error_code?: string | null;
   created_at: string | null;
   created_by: string;
 }
@@ -383,6 +387,7 @@ export interface PublishResult {
   ok: boolean;
   sha?: string | null;
   error?: string | null;
+  error_code?: string | null;
 }
 
 // ─────────────────────────────────────────── Phase 7 model registry
@@ -396,6 +401,8 @@ export interface RegisteredModel {
   name: string;
   description: string | null;
   current_version_id: string | null;
+  /** Version number of `current_version_id` (e.g. 3), when set. */
+  current_version?: number | null;
   tags: string[];
   owner_user_id: string | null;
   created_at: string | null;
@@ -588,6 +595,9 @@ export interface AnalysisResult {
   ci_high: number | null;
   table: Array<Record<string, unknown>>;
   interpretation: string;
+  /** Language-neutral reading (see `analysisInterpretation`); absent on old results. */
+  interpretation_code?: string | null;
+  interpretation_params?: Record<string, number | string>;
   figure: PlotlyFigure | null;
   extra: Record<string, unknown>;
 }
@@ -833,6 +843,26 @@ export interface Deployment {
   error_count: number;
   created_at: string;
   created_by: string;
+}
+
+/** `GET /deployments/{id}/endpoint`: everything to call a deployment from outside the app. */
+export interface DeploymentEndpoint {
+  deployment_id: string;
+  endpoint_slug: string;
+  status: string;
+  /** Absolute predict URL, built from the API's public base URL setting. */
+  url: string;
+  method: 'POST';
+  auth_mode: 'workspace' | 'api-key' | 'public';
+  auth_header: string | null;
+  required_scope: string | null;
+  /** Browsers on any origin may call it (public and api-key modes). */
+  cors: boolean;
+  openapi_url: string;
+  docs_url: string;
+  columns: { name: string; dtype: string }[];
+  target: string | null;
+  example_request: { rows: Record<string, unknown>[] };
 }
 
 // ──────────────────────────────────────────────────────────── batch predictions
@@ -1509,6 +1539,35 @@ export interface PipelineSpecValidateResponse {
   remaining_columns: string[];
 }
 
+/** Body for `POST /pipeline-specs/:id/preview-step`: the editor's unsaved
+ *  steps (candidate included) and which one to preview. Nothing is saved. */
+export interface PipelineStepPreviewRequest {
+  steps: PipelineSpecStep[];
+  step_id: string;
+  available_columns?: Record<string, string>;
+  rows?: number;
+}
+
+export interface PipelineStepPreviewSample {
+  columns: string[];
+  rows: unknown[][];
+}
+
+/** `ok`: sample computed; `invalid`: the server would reject the step (see
+ *  `error`); `unavailable`: no readable data to preview on. */
+export interface PipelineStepPreviewResponse {
+  status: 'ok' | 'invalid' | 'unavailable';
+  error: PipelineSpecValidationError | null;
+  message: string | null;
+  input_columns: string[];
+  output_columns: string[];
+  added_columns: string[];
+  removed_columns: string[];
+  before: PipelineStepPreviewSample;
+  after: PipelineStepPreviewSample;
+  sample_rows: number;
+}
+
 /** Payload for `POST /pipeline-specs/:id/execute` — same data-source
  *  shape as `RunCreate`; exactly one of the three should be set. */
 export interface PipelineSpecExecuteRequest {
@@ -1683,7 +1742,12 @@ export interface PlanOption {
   limits: PlanLimits;
   is_current: boolean;
   purchasable: boolean;
+  /** Providers that can sell this plan on this server. */
+  providers: PaymentProvider[];
 }
+
+/** Payment providers the server can be configured with. */
+export type PaymentProvider = 'stripe' | 'onvo';
 
 export interface BillingOverview {
   workspace_id: string;
@@ -1699,6 +1763,47 @@ export interface BillingOverview {
   artifact_bytes: number;
   dataset_bytes: number;
   plans: PlanOption[];
+  /** Payment providers configured on this server. */
+  providers: PaymentProvider[];
+  /** Provider of the workspace's live subscription, if any. */
+  subscription_provider: PaymentProvider | null;
+  /** End of the paid period (ONVO subscriptions). */
+  period_end: string | null;
+  cancel_at_period_end: boolean;
+  onvo_mode: 'test' | 'live' | null;
+}
+
+/** A payment a provider confirmed for the workspace. */
+export interface BillingPayment {
+  id: string;
+  provider: string;
+  plan: string;
+  plan_label: string;
+  status: string;
+  /** Minor units (cents) as the provider reported it; `null` if unknown. */
+  amount_minor: number | null;
+  currency: string | null;
+  paid_at: string;
+  period_end: string | null;
+}
+
+/** What ONVO's payment frame needs to pay the subscription the server opened. */
+export interface OnvoCheckout {
+  provider: 'onvo';
+  plan: 'pro' | 'team';
+  public_key: string;
+  subscription_id: string;
+  customer_id: string;
+  sdk_url: string;
+  mode: 'test' | 'live';
+}
+
+export interface OnvoSyncResult {
+  outcome: string;
+  plan: PlanId;
+  plan_status: string | null;
+  cancel_at_period_end: boolean;
+  period_end: string | null;
 }
 
 export type PlanLimitKey =

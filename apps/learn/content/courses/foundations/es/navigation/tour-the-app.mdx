@@ -1,0 +1,37 @@
+---
+sourceHash: "fda12fbf09d2"
+title: "Recorrido por la aplicación"
+description: "Conoce la barra lateral, la ruta de navegación, el indicador del flujo de trabajo y la paleta de comandos."
+kind: app
+minutes: 6
+app:
+  section: overview
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["getting-started/tour"]
+checkpoint: "Deberías ver la página Resumen del proyecto con seis pasos de flujo de trabajo, y una paleta de comandos que lleva a una página cuando escribes parte de su nombre."
+---
+
+mlflow tiene la misma estructura alrededor de cada pantalla: una barra lateral, una ruta de navegación (breadcrumb) y un encabezado de página. Cuando las conoces, siempre sabes dónde estás. En este paso visitas cada parte en la demo.
+
+<Steps>
+
+1. Selecciona **Resumen** en la barra lateral. Arriba, el indicador del flujo de trabajo enumera seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Comparar**, **Desplegar** y **Monitorizar**. Cada uno aparece marcado como hecho, como siguiente paso o como sin empezar.
+2. Lee la línea bajo el indicador que nombra el siguiente paso. El botón principal de la página, por ejemplo **Entrenar un pipeline**, te lleva allí.
+3. Mira los elementos de la barra lateral en orden: **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos** y **Despliegues**, con **Ajustes** al final. Siguen el orden del trabajo.
+4. Selecciona **Datos** y después **Pipelines**, y observa cómo cambia la ruta de navegación sobre la página, por ejemplo del nombre del espacio de trabajo al nombre del proyecto y luego a **Pipelines**. Selecciona una parte de la ruta para subir un nivel.
+5. Pulsa **Ctrl + K** (**Cmd + K** en un Mac) para abrir la paleta de comandos. Escribe "pipe", muévete con las flechas y pulsa **Enter** para ir a una página. Pulsa **Esc** para cerrarla.
+6. Selecciona la tarjeta bajo el logotipo (el selector de contexto) para ver el espacio de trabajo y el proyecto en los que estás. Ciérrala sin cambiar nada.
+7. Mira el encabezado de página de **Pipelines**: un título, una línea de contexto, un botón principal relleno y un menú **Más acciones** con el resto.
+
+</Steps>
+
+## Por qué importa
+
+El orden de la barra lateral es el flujo de trabajo de aprendizaje automático en miniatura: primero los datos, luego un pipeline que los prepara, después el entrenamiento que produce ejecuciones, y por último el modelo que conservas y el despliegue que lo sirve. Saltarse una etapa es el error más común de quien empieza, por ejemplo entrenar antes de mirar los datos, y el indicador de **Resumen** es un recordatorio amable de lo que viene después.
+
+Los dos niveles también importan. Los datos y los despliegues son compartidos por todo el espacio de trabajo, mientras que los pipelines y las ejecuciones pertenecen a un proyecto. Cuando algo parece faltar, la primera pregunta es siempre en qué nivel estás. El siguiente paso explica esa división en detalle.
+
+<Tip>
+En el móvil, la barra lateral se convierte en una barra inferior con una pestaña **Más**, pero los nombres y el orden son los mismos.
+</Tip>

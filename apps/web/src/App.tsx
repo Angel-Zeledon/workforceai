@@ -16,6 +16,7 @@ import { Signup } from '@/pages/Signup';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { VerifyEmail } from '@/pages/VerifyEmail';
+import { GoogleCallback } from '@/pages/GoogleCallback';
 import { VerifiedGate } from '@/components/VerifiedGate';
 import { CookieNotice } from '@/components/CookieNotice';
 import { FullPageLoader } from '@/components/FullPageState';
@@ -39,6 +40,7 @@ const WorkspaceSettings = lazy(() => import('@/pages/WorkspaceSettings').then((m
 const Deployments = lazy(() => import('@/pages/Deployments').then((m) => ({ default: m.Deployments })));
 const DeploymentDetail = lazy(() => import('@/pages/DeploymentDetail').then((m) => ({ default: m.DeploymentDetail })));
 const AccountSettings = lazy(() => import('@/pages/AccountSettings').then((m) => ({ default: m.AccountSettings })));
+const WorkspaceAuditLogs = lazy(() => import('@/pages/WorkspaceAuditLogs').then((m) => ({ default: m.WorkspaceAuditLogs })));
 const AdminUsers = lazy(() => import('@/pages/AdminUsers').then((m) => ({ default: m.AdminUsers })));
 const UseCaseTemplates = lazy(() => import('@/pages/UseCaseTemplates').then((m) => ({ default: m.UseCaseTemplates })));
 const Notebooks = lazy(() => import('@/pages/Notebooks').then((m) => ({ default: m.Notebooks })));
@@ -109,6 +111,7 @@ function AppRoutes() {
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
       <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/auth/google/callback" element={<GoogleCallback />} />
       <Route path="/verify-email" element={<AuthGate><VerifyEmail /></AuthGate>} />
       <Route path="/legal/terms" element={<Terms />} />
       <Route path="/legal/privacy" element={<Privacy />} />
@@ -150,6 +153,7 @@ function AppRoutes() {
             element={<Redirect to={settingsPath(':wsId', section)} hash={hash} />}
           />
         ))}
+        <Route path="/workspaces/:wsId/audit-logs" element={<WorkspaceAuditLogs />} />
         <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
         <Route
           path="/workspaces/:wsId/projects/:projectId"

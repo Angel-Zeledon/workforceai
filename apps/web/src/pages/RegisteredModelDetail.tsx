@@ -25,6 +25,7 @@ import type {
   RegisteredModelVersionStatus,
 } from '@/api/types';
 import { Rocket, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OverflowMenu, type MenuEntry } from '@/components/ui/OverflowMenu';
 import { statusLabel } from '@/components/deploy/deploymentStatus';
@@ -135,19 +136,22 @@ export function RegisteredModelDetail() {
         versionId,
         ...res,
       })),
-    onSuccess: (res) =>
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['approvals', wsId] });
       setRequestedFor({
         versionId: res.versionId,
         approvalId: res.id,
         status: res.status,
         required: res.required_approvals,
         signatures: (res.approvals ?? []).length,
-      }),
+      });
+    },
   });
   const executeApproval = useMutation({
     mutationFn: (approvalId: string) => governanceApi.execute(approvalId),
     onSuccess: () => {
       setRequestedFor(null);
+      qc.invalidateQueries({ queryKey: ['approvals', wsId] });
       qc.invalidateQueries({ queryKey: ['registered-models', 'versions', modelId] });
       qc.invalidateQueries({ queryKey: ['registered-models', 'detail', modelId] });
     },
@@ -161,6 +165,36 @@ export function RegisteredModelDetail() {
     null;
   const promoteTarget = allVersions.find((v) => v.status === 'staging') ?? null;
   const busy = setStatus.isPending || rollback.isPending || requestPromotion.isPending;
+  // One line for whichever write failed last, so a rejected promote/archive/
+  // rollback never looks like a dead button.
+  const actionError =
+    setStatus.error ?? rollback.error ?? requestPromotion.error ?? executeApproval.error;
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const hasProduction = allVersions.some((v) => v.status === 'production');
+  const deleteBlocked = hasProduction
+    ? t('modelDetail.deleteBlockedProduction')
+    : modelDeployments.length > 0
+      ? t('modelDetail.deleteBlockedDeployed', { count: modelDeployments.length })
+      : null;
+  const deleteModel = useMutation({
+    mutationFn: () => registryApi.delete(modelId),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['registered-models', 'detail', modelId] });
+      qc.invalidateQueries({ queryKey: ['registered-models'] });
+      nav(`/workspaces/${wsId}/models`);
+    },
+  });
+
+  if (model.isError) {
+    return (
+      <div className="space-y-3 py-6" role="alert">
+        <h1 className="text-lg font-semibold">{t('modelDetail.loadErrorTitle')}</h1>
+        <p className="text-sm text-danger-700 dark:text-danger-400">{errorMessage(model.error)}</p>
+        <Button onClick={() => void model.refetch()}>{t('actions.retry', { ns: 'common' })}</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -210,6 +244,15 @@ export function RegisteredModelDetail() {
         overflow={[
           { label: t('modelDetail.openInbox'), to: `/workspaces/${wsId}/models?tab=approvals` },
           { label: t('modelDetail.viewLineage'), to: `/workspaces/${wsId}/models?tab=lineage` },
+          ...(canWrite
+            ? [
+                {
+                  label: t('modelDetail.deleteModel'),
+                  destructive: true,
+                  onSelect: () => setDeleteOpen(true),
+                } satisfies MenuEntry,
+              ]
+            : []),
         ]}
       />
 
@@ -267,12 +310,28 @@ export function RegisteredModelDetail() {
         </div>
       )}
 
+      {actionError && (
+        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+          {t('modelDetail.actionFailed', { message: errorMessage(actionError) })}
+        </p>
+      )}
+
       <section>
         <h2 className="h-section mb-3">
           {t('modelDetail.versionsTitle', { n: versions.data?.length ?? 0 })}
         </h2>
         {versions.isLoading && (
           <div className="card text-sm text-ink-500">{t('states.loading', { ns: 'common' })}</div>
+        )}
+        {versions.isError && (
+          <div className="card space-y-3" role="alert">
+            <p className="text-sm text-danger-700 dark:text-danger-400">
+              {errorMessage(versions.error)}
+            </p>
+            <Button onClick={() => void versions.refetch()}>
+              {t('actions.retry', { ns: 'common' })}
+            </Button>
+          </div>
         )}
         {versions.data && versions.data.length === 0 && (
           <div className="rounded-xl border border-dashed border-ink-300 dark:border-ink-700 p-8 text-center">
@@ -319,12 +378,25 @@ export function RegisteredModelDetail() {
           version={deployingVersion}
           isAdmin={isAdmin}
           onClose={() => setDeployingVersion(null)}
-          onDeployed={() => {
+          onDeployed={(d) => {
             setDeployingVersion(null);
-            qc.invalidateQueries({
-              queryKey: ['deployments', 'by-workspace', wsId],
-            });
+            qc.invalidateQueries({ queryKey: ['deployments'] });
+            nav(`/deployments/${d.id}`);
           }}
+        />
+      )}
+
+      {deleteOpen && (
+        <DeleteModelDialog
+          name={model.data?.name ?? ''}
+          blocked={deleteBlocked}
+          pending={deleteModel.isPending}
+          error={deleteModel.error}
+          onClose={() => {
+            setDeleteOpen(false);
+            deleteModel.reset();
+          }}
+          onConfirm={() => deleteModel.mutate()}
         />
       )}
     </div>
@@ -357,14 +429,9 @@ function VersionRow({
   const { t } = useTranslation('models');
   const { t: tDeploy } = useTranslation('deploy');
   const metrics = version.metrics ?? {};
-  const promotedBy = version.promoted_by ? version.promoted_by.slice(0, 8) : null;
   const promotedLine = version.promoted_at
-    ? promotedBy
-      ? t('modelDetail.promotedAtBy', { date: formatDateTime(version.promoted_at), user: promotedBy })
-      : t('modelDetail.promotedAt', { date: formatDateTime(version.promoted_at) })
-    : promotedBy
-      ? t('modelDetail.notPromotedBy', { user: promotedBy })
-      : t('modelDetail.notPromoted');
+    ? t('modelDetail.promotedAt', { date: formatDateTime(version.promoted_at) })
+    : t('modelDetail.notPromoted');
   const rowMenu: MenuEntry[] = [];
   if (version.status !== 'production') {
     rowMenu.push({
@@ -374,7 +441,16 @@ function VersionRow({
     });
   }
   if (version.status === 'archived' && canRollback) {
-    rowMenu.push({ label: t('modelDetail.rollback'), onSelect: onRollback, disabled });
+    rowMenu.push({
+      label: t('modelDetail.rollback'),
+      onSelect: onRollback,
+      disabled,
+      confirm: {
+        title: t('modelDetail.rollbackTitle'),
+        body: t('modelDetail.rollbackBody'),
+        confirmLabel: t('modelDetail.rollback'),
+      },
+    });
   }
   if (version.status === 'production') {
     rowMenu.push({ type: 'separator' });
@@ -484,7 +560,7 @@ function DeployDialog({
   modelId: string;
   version: RegisteredModelVersion;
   onClose: () => void;
-  onDeployed: () => void;
+  onDeployed: (d: Deployment) => void;
   isAdmin?: boolean;
 }) {
   const { t } = useTranslation('models');
@@ -499,7 +575,7 @@ function DeployDialog({
         endpoint_slug: slug,
         auth_mode: authMode,
       }),
-    onSuccess: () => onDeployed(),
+    onSuccess: (d) => onDeployed(d),
   });
 
   const slugValid = SLUG_RE.test(slug);
@@ -572,6 +648,76 @@ function DeployDialog({
             className="btn-primary"
           >
             {deploy.isPending ? t('deployDialog.submitting') : t('deployDialog.submit')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+
+// --- Delete dialog (typed-name confirm) ------------------------------
+
+function DeleteModelDialog({
+  name,
+  blocked,
+  pending,
+  error,
+  onClose,
+  onConfirm,
+}: {
+  name: string;
+  blocked: string | null;
+  pending: boolean;
+  error: unknown;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation('models');
+  const [typed, setTyped] = useState('');
+  const matches = typed.trim() === name && name !== '';
+  return (
+    <Dialog open onClose={onClose} size="sm" title={t('modelDetail.deleteTitle')}>
+      <div className="space-y-4">
+        <p className="text-sm text-ink-700 dark:text-ink-300">
+          {t('modelDetail.deleteBody', { name })}
+        </p>
+        {blocked ? (
+          <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+            {blocked}
+          </p>
+        ) : (
+          <div>
+            <label className="field" htmlFor="del-model-name">
+              {t('modelDetail.deleteTypeName')}
+            </label>
+            <input
+              id="del-model-name"
+              className="input w-full"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={name}
+              autoComplete="off"
+              autoFocus
+            />
+          </div>
+        )}
+        {error ? (
+          <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+            {errorMessage(error)}
+          </p>
+        ) : null}
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            {t('actions.cancel', { ns: 'common' })}
+          </button>
+          <button
+            type="button"
+            className="btn-danger"
+            disabled={!!blocked || !matches || pending}
+            onClick={onConfirm}
+          >
+            {pending ? t('modelDetail.deleting') : t('modelDetail.deleteModel')}
           </button>
         </div>
       </div>

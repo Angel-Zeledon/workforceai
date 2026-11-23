@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pycaret_server.api.governance import min_production_approvals, requested_approvals
@@ -37,6 +37,7 @@ from pycaret_server.api.project_access import (
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import (
+    Deployment,
     RegisteredModel,
     RegisteredModelVersion,
     get_db,
@@ -49,7 +50,20 @@ router = APIRouter(tags=["registry"])
 # ─────────────────────────────────────────────── serialisers
 
 
-def _serialise_model(m: RegisteredModel) -> dict:
+def _version_numbers(db: Session, models: list[RegisteredModel]) -> dict[str, int]:
+    """Map ``current_version_id`` -> its version number for ``models`` (one query)."""
+    ids = [m.current_version_id for m in models if m.current_version_id]
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(RegisteredModelVersion.id, RegisteredModelVersion.version).where(
+            RegisteredModelVersion.id.in_(ids)
+        )
+    ).all()
+    return {vid: int(num) for vid, num in rows}
+
+
+def _serialise_model(m: RegisteredModel, numbers: dict[str, int] | None = None) -> dict:
     return {
         "id": m.id,
         "workspace_id": m.workspace_id,
@@ -57,6 +71,7 @@ def _serialise_model(m: RegisteredModel) -> dict:
         "name": m.name,
         "description": m.description,
         "current_version_id": m.current_version_id,
+        "current_version": (numbers or {}).get(m.current_version_id or ""),
         "tags": list(m.tags or []),
         "owner_user_id": m.owner_user_id,
         "created_at": m.created_at.isoformat() if m.created_at else None,
@@ -131,7 +146,8 @@ def list_models(
         .where(RegisteredModel.workspace_id == workspace_id)
         .order_by(RegisteredModel.created_at.desc())
     ).all()
-    return [_serialise_model(m) for m in rows]
+    numbers = _version_numbers(db, list(rows))
+    return [_serialise_model(m, numbers) for m in rows]
 
 
 @router.post(
@@ -186,7 +202,7 @@ def get_model(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     m = _model_access(model_id, user, db)
-    return _serialise_model(m)
+    return _serialise_model(m, _version_numbers(db, [m]))
 
 
 @router.delete(
@@ -212,6 +228,20 @@ def delete_model(
             status.HTTP_409_CONFLICT,
             "registered_model_has_a_version_in_production",
             "registered model has a version in production; archive it first",
+        )
+    in_use = db.scalar(
+        select(func.count())
+        .select_from(Deployment)
+        .where(Deployment.registered_model_id == model_id)
+    )
+    if in_use:
+        # ``deployments.registered_model_id`` is ON DELETE RESTRICT: without
+        # this check the delete would surface as an opaque 500.
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "registered_model_has_deployments",
+            "registered model has deployments; delete them first",
+            count=int(in_use),
         )
     db.delete(m)
     db.commit()

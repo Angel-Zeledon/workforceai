@@ -20,6 +20,12 @@ have `created_by` (FK to users.id).
 
 from pycaret_server.db.base import Base, TimestampMixin, UUIDMixin
 from pycaret_server.db.models import (
+    AcademyCertificate,
+    AcademyExamAttempt,
+    AcademyLearner,
+    AcademyLoginToken,
+    AcademyProgress,
+    AcademySession,
     AlertRule,
     Analysis,
     ApiKey,
@@ -28,6 +34,7 @@ from pycaret_server.db.models import (
     AuditLog,
     BatchPrediction,
     BillingEvent,
+    BillingPayment,
     Comment,
     Connection,
     Dataset,
@@ -71,6 +78,7 @@ from pycaret_server.db.models import (
     Session,
     Trial,
     User,
+    UserIdentity,
     WebhookSubscription,
     Workspace,
     WorkspaceMember,
@@ -83,6 +91,12 @@ from pycaret_server.db.session import (
 )
 
 __all__ = [
+    "AcademyCertificate",
+    "AcademyExamAttempt",
+    "AcademyLearner",
+    "AcademyLoginToken",
+    "AcademyProgress",
+    "AcademySession",
     "AlertRule",
     "Analysis",
     "ApiKey",
@@ -91,6 +105,7 @@ __all__ = [
     "AuditLog",
     "BatchPrediction",
     "BillingEvent",
+    "BillingPayment",
     "Comment",
     "ExternalDeployment",
     "Base",
@@ -116,6 +131,7 @@ __all__ = [
     "NotificationPreference",
     "EmailVerificationToken",
     "DemoGrant",
+    "UserIdentity",
     "SalesLead",
     "PasswordResetToken",
     "Pipeline",

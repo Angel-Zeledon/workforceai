@@ -1,0 +1,36 @@
+---
+sourceHash: "970fb3346020"
+title: "Crear un pipeline"
+description: "Abre el pipeline de churn preparado, luego crea el tuyo y valídalo en el lienzo."
+kind: app
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["guides/pipelines/pipeline-studio", "concepts/pipelines"]
+checkpoint: "Deberías ver un pipeline nuevo en el lienzo y, después de Validar, un mensaje que empieza por Válido y te indica cuántas columnas quedan."
+---
+
+Un **pipeline** es una receta: un conjunto de datos, una lista ordenada de pasos de preprocesamiento y una selección de algoritmos para comparar. Lo construyes visualmente en **Pipeline Studio**. En este paso lees el pipeline que creó la demo y luego haces el tuyo con los mismos datos.
+
+<Steps>
+
+1. Selecciona **Pipelines** en la barra lateral. La lista muestra el pipeline de churn preparado, con su número de pasos, su tarea y su última versión.
+2. Ábrelo y mira el lienzo de arriba abajo: el conjunto de datos (nombre, filas y columnas), los pasos, el bloque **Selección de modelos** y el **Resultado**. A la izquierda está el catálogo de pasos; a la derecha, el panel de configuración del bloque seleccionado.
+3. Vuelve a **Pipelines**, selecciona **Nuevo** y luego **Nuevo pipeline**.
+4. Completa el diálogo: un **Nombre**, como `churn practice`, la **Tarea** **Clasificación**, el **Conjunto de datos** (el ejemplo de empleados) y la **Variable objetivo** `left`. Selecciona **Crear pipeline**.
+5. El editor se abre con una lista vacía de pasos. Selecciona **Validar**. Deberías ver "Válido" con el número de columnas que recibiría el modelo, porque una receta vacía sigue siendo válida.
+6. Fíjate en la etiqueta de **cambios sin guardar** y en la versión que aparece en la cabecera. Cada **Guardar** crea la siguiente versión, así que nada se sobrescribe.
+
+</Steps>
+
+<Note title="No entrenes todavía">
+La demo permite 10 ejecuciones de entrenamiento. Deja **Entrenar** y **Ejecutar** sin tocar por ahora; los siguientes pasos añaden primero el preprocesamiento y los algoritmos, y el módulo de entrenamiento explica las ejecuciones.
+</Note>
+
+## Por qué importa
+
+Escribir la receta como pipeline es lo que hace repetible el aprendizaje automático. Los mismos pasos se aplican a las filas de entrenamiento y a cada fila que se puntúe después, así que nunca preparas los datos a mano en un sitio y te olvidas de hacerlo en otro. Las versiones te permiten probar un cambio y aun así volver atrás, y cada ejecución guarda la versión que usó.
+
+El diálogo también te obliga al planteamiento del módulo 1: una tarea y una variable objetivo. Si eliges la variable objetivo equivocada, cada métrica posterior responde a la pregunta equivocada, así que revisa ese campo dos veces. En una cuenta completa, el **Asistente de entrenamiento rápido** del menú **Nuevo** hace lo mismo en una sola pantalla, pero construir en el lienzo te muestra cada decisión.

@@ -22,13 +22,14 @@ export interface LegalSection {
  * interface language, and non-English readers get a note saying so.
  */
 export function LegalPage({
-  title,
+  doc,
   sections,
 }: {
-  title: string;
+  doc: 'terms' | 'privacy' | 'cookies';
   sections: LegalSection[];
 }) {
   const { t } = useTranslation();
+  const title = t(`legal.titles.${doc}`);
   return (
     // lang="en": screen readers must read the English body as English.
 
@@ -47,7 +48,7 @@ export function LegalPage({
         </div>
       </header>
       <main className="mx-auto max-w-[720px] px-4 py-10">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink-900 dark:text-ink-50">
+        <h1 lang={currentLanguage()} className="text-2xl font-semibold tracking-tight text-ink-900 dark:text-ink-50">
           {title}
         </h1>
         <p lang={currentLanguage()} className="mt-1 text-sm text-ink-500">

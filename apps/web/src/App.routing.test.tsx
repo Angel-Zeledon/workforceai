@@ -102,6 +102,7 @@ vi.mock('@/pages/Webhooks', () => ({ Webhooks: () => <p>PAGE Webhooks</p> }));
 vi.mock('@/pages/GitRepositories', () => ({ GitRepositories: () => <p>PAGE GitRepositories</p> }));
 vi.mock('@/pages/Schedules', () => ({ Schedules: () => <p>PAGE Schedules</p> }));
 vi.mock('@/pages/ExperimentTemplates', () => ({ ExperimentTemplates: () => <p>PAGE ExperimentTemplates</p> }));
+vi.mock('@/pages/WorkspaceAuditLogs', () => ({ WorkspaceAuditLogs: () => <p>PAGE WorkspaceAuditLogs</p> }));
 vi.mock('@/pages/AdminUsers', () => ({ AdminUsers: () => <p>PAGE AdminUsers</p> }));
 vi.mock('@/pages/AccountSettings', () => ({ AccountSettings: () => <p>PAGE AccountSettings</p> }));
 
@@ -528,6 +529,7 @@ describe('navigation redesign routes', () => {
     ['/workspaces/w1/settings/automation', 'PAGE Schedules'],
     ['/workspaces/w1/settings/templates', 'PAGE ExperimentTemplates'],
     ['/workspaces/w1', 'PAGE WorkspaceDetail'],
+    ['/workspaces/w1/audit-logs', 'PAGE WorkspaceAuditLogs'],
   ])('%s renders without redirecting', async (path, marker) => {
     signedIn();
     renderApp(path);

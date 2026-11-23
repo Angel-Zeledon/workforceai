@@ -5,6 +5,12 @@
     "newButton": "New connection",
     "emptyTitle": "No connections",
     "emptyBody": "Register a Postgres or S3 backend so DataSources can target it.",
+    "deleteTitle": "Delete connection",
+    "deleting": "Deleting…",
+    "deleteInUse_one": "{{count}} data source uses this connection. It will stay, but will stop working:",
+    "deleteInUse_other": "{{count}} data sources use this connection. They will stay, but will stop working:",
+    "deleteInUseMore_one": "and {{count}} more",
+    "deleteInUseMore_other": "and {{count}} more",
     "deleteConfirm": "Delete connection \"{{name}}\"? DataSources pointing at it stay but won't resolve.",
     "statusOk": "ok",
     "statusError": "error",
@@ -21,6 +27,7 @@
       "timeout": "The connection timed out. Check the host and port, and any firewall between this server and the database.",
       "database_not_found": "The database was not found. Check the database name.",
       "permission_denied": "Signed in, but this user is not allowed to use the database.",
+      "invalid_config": "The connection settings are not valid. Check the fields and try again.",
       "unknown": "Could not connect. See the server log for details."
     },
     "browse": {
@@ -34,6 +41,7 @@
       "nameLabel": "DataSource name",
       "descriptionLabel": "Description (optional)",
       "registered": "Registered as <strong>{{name}}</strong>. It now appears in the data-sources picker.",
+      "viewDatasets": "View in Datasets",
       "submit": "Register as DataSource",
       "submitting": "Registering…"
     },
@@ -179,7 +187,7 @@
     "revokeConfirm": "Revoke key \"{{name}}\"? This cannot be undone.",
     "usageHint": "Send the key in the header:",
     "scopesLabel": "Scopes",
-    "scopesHint": "Read and write cover everything except deployment calls and admin; the default is read + write + predict.",
+    "scopesHint": "Pick at least one. Read views data; write also changes things (includes read and predict); predict only calls deployed models.",
     "scopesColumn": "Scopes",
     "lastUsedColumn": "Last used",
     "neverUsed": "Never",
@@ -188,6 +196,14 @@
       "write": "write (create and change things; includes read and predict)",
       "predict": "predict (call deployed models)",
       "admin": "admin (platform administration, superusers only)"
+    },
+    "scopesRequired": "Choose at least one permission.",
+    "neverExpires": "Never",
+    "scopeShort": {
+      "read": "read",
+      "write": "write",
+      "predict": "predict",
+      "admin": "admin"
     }
   },
   "usagePlan": {
@@ -196,7 +212,7 @@
     "subtitle": "Your workspace's plan, its limits and what you are using now.",
     "workspaceFallback": "Workspace",
     "manageBilling": "Manage billing",
-    "checkoutComplete": "Checkout complete. Your plan changes as soon as Stripe confirms the subscription.",
+    "checkoutComplete": "Checkout complete. Your plan changes as soon as the payment provider confirms the subscription.",
     "currentPlan": "Current plan",
     "selfHostedPlan": "Self-hosted — no limits",
     "selfHostedBody": "Hosted billing is not configured on this server, so every quota is off.",
@@ -240,7 +256,63 @@
     "atLimit": "At limit",
     "meterValue": "{{current}} of {{max}}",
     "meterValueNear": "{{current}} of {{max}}, near limit",
-    "meterValueAt": "{{current}} of {{max}}, at limit"
+    "meterValueAt": "{{current}} of {{max}}, at limit",
+    "payWith": {
+      "onvo": "Pay by card",
+      "stripe": "Pay with Stripe"
+    },
+    "providerNames": {
+      "onvo": "ONVO Pay",
+      "stripe": "Stripe"
+    },
+    "billedThrough": "Billed through {{provider}}",
+    "renewsOn": "Renews on {{date}}",
+    "endsOn": "Ends on {{date}}. You keep the plan until then.",
+    "cancelAtPeriodEnd": "Cancel at period end",
+    "resumeSubscription": "Keep my subscription",
+    "switchOnvo": "To switch plans, cancel at period end and subscribe to the new plan once it ends.",
+    "licenseNote": "Need the self-hosted platform license for your own servers? It is sold by our sales team, not online.",
+    "paymentActivated": "Payment confirmed. Your workspace is now on the {{plan}} plan.",
+    "paymentPending": "Payment received. ONVO is still confirming it; your plan updates within a few minutes.",
+    "onvo": {
+      "title": "Pay by card",
+      "subtitle": "Card details go straight to ONVO Pay; mlflow never sees them.",
+      "testMode": "Test mode: use ONVO's test cards. No real charge is made.",
+      "loading": "Loading the secure payment form...",
+      "loadFailed": "The payment form could not load. Nothing was charged.",
+      "retry": "Try again",
+      "declined": "The payment was not completed and nothing was charged. You can try another card.",
+      "confirming": "Confirming the payment with ONVO...",
+      "secureNote": "Payments are processed by ONVO Pay. Your plan changes once ONVO confirms the charge."
+    },
+    "payments": {
+      "heading": "Payments",
+      "empty": "No payments yet.",
+      "date": "Date",
+      "plan": "Plan",
+      "amount": "Amount",
+      "provider": "Provider",
+      "paidThrough": "Paid through",
+      "amountUnknown": "Not reported",
+      "status": {
+        "paid": "Paid"
+      }
+    },
+    "plans": {
+      "free": "Free",
+      "pro": "Pro",
+      "team": "Team"
+    },
+    "status": {
+      "active": "active",
+      "trialing": "trial",
+      "past_due": "payment overdue",
+      "unpaid": "unpaid",
+      "canceled": "canceled",
+      "incomplete": "incomplete",
+      "incomplete_expired": "expired",
+      "paused": "paused"
+    }
   },
   "planLimitNotice": {
     "viewUsage": "View usage & plan"

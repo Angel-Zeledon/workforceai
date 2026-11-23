@@ -1,0 +1,49 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "The least populated class in y has only N member, which is too few. The minimum number of groups for any class",
+  "frame": "pycaret/core/experiment.py:_native_setup_supervised:590",
+  "stage": "trial",
+  "observed_message": "The least populated class in y has only 1 member, which is too few. The minimum number of groups for any class cannot be less than 2.",
+  "count": 13,
+  "example_ids": [
+   "fc-one_sample-lr",
+   "fc-one_sample-dt",
+   "fc-reg_int-lr",
+   "fc-reg_int-dt",
+   "fc-tiny-8-imbalanced-lr",
+   "fc-tiny-8-imbalanced-dt",
+   "fc-tiny-12-imbalanced-lr",
+   "fc-tiny-12-imbalanced-dt"
+  ]
+ },
+ "combo": {
+  "id": "fc-tiny-8-imbalanced-lr",
+  "group": "frames_cls",
+  "task": "classification",
+  "profile": {
+   "n": 8,
+   "seed": 0,
+   "features": [
+    "num1",
+    "num2"
+   ],
+   "target": "imbalanced",
+   "target_name": "y"
+  },
+  "steps": [],
+  "models": [
+   {
+    "id": "lr"
+   }
+  ],
+  "validation": null,
+  "forecast": null,
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "num1,num2,y\r\n0.1257302210933933,54.36249914654229,0\r\n-0.1321048632913019,93.50724237877682,0\r\n0.6404226504432821,81.58535541215322,0\r\n0.1049001171530397,0.2738500170148095,0\r\n-0.535669373161111,85.74042765875693,0\r\n0.3615950549094847,3.3585575305464355,0\r\n1.3040000451301372,72.9655446429944,0\r\n0.9470809631292422,17.5655620602559,1\r\n"
+}

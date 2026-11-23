@@ -1,0 +1,43 @@
+---
+sourceHash: "296a4429c5ae"
+title: "Por qué importa el preprocesamiento"
+description: "Qué hacen la codificación, el escalado y la imputación, y por qué se ajustan solo con filas de entrenamiento."
+kind: concept
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation", "features/transformations"]
+docs: ["modeling/preprocessing", "concepts/pipelines"]
+---
+
+## La idea
+
+Los datos sin procesar rara vez están en la forma que un algoritmo puede usar. El preprocesamiento es el conjunto de transformaciones que cierra esa brecha, y tres familias cubren la mayoría de las necesidades.
+
+**La imputación** rellena los valores faltantes, por ejemplo con la mediana de una columna o con la categoría más frecuente. Sin ella, muchos algoritmos se detienen con un error o descartan filas en silencio.
+
+**La codificación** convierte las categorías en números. La codificación one-hot crea una columna de 0/1 por categoría y sirve para columnas con pocas categorías. Otras codificaciones, como la de frecuencia o la codificación por objetivo, sirven para columnas con muchas categorías, pero requieren más cuidado, ya que la codificación por objetivo usa la respuesta para construir una variable.
+
+**El escalado** pone las columnas numéricas en rangos comparables. Un escalador estándar da a cada columna media cero y dispersión unitaria; un escalador robusto usa la mediana y se ve menos afectado por los valores atípicos. Los algoritmos basados en distancias o en gradiente, como los vecinos más cercanos y las redes neuronales, dependen de la escala. Los algoritmos basados en árboles, como los bosques y el boosting, no.
+
+Hay una regla por encima de todas: cada paso que aprende de los datos, como una media, un valor de relleno o un conjunto de categorías, debe aprender solo de las filas de entrenamiento. Después, el mismo paso ajustado transforma las filas de hold-out y cualquier fila futura. Si aprende de todo, la información de la prueba se filtra al entrenamiento.
+
+## Cómo te ayuda mlflow
+
+En **Pipeline Studio**, el **Catálogo de pasos** agrupa los pasos en **Estructural**, **Imputación**, **Escalado**, **Codificación**, **Valores atípicos** y demás, con un cuadro de búsqueda. Eliges **Columnas** y **Parámetros** para cada paso en el panel de configuración. Las **Recomendaciones** sugieren pasos a partir del perfil de datos, con los nombres de las columnas y los números que las activaron. **Validar** simula la cadena y te informa de cuántas columnas quedan.
+
+mlflow ajusta cada paso solo con filas de entrenamiento y guarda los pasos junto con el modelo, así que un endpoint desplegado aplica las mismas transformaciones a los valores sin procesar que le envíes. Compara el pipeline de churn de la demo: codificación one-hot para `department` y `salary`, y escalado estándar para las columnas numéricas.
+
+## Errores comunes
+
+- Escalar o imputar antes de dividir, de modo que las filas de prueba influyan en el entrenamiento.
+- Aplicar one-hot a una columna con cientos de categorías, lo que crea una tabla muy ancha.
+- Escalar para un modelo basado en árboles y esperar una mejora; rara vez cambia algo.
+- Rellenar cada valor faltante con la media cuando la columna está sesgada; la mediana suele ser más segura.
+- Codificar una columna ID. No tiene patrón y invita a memorizar.
+- Poner los pasos en el orden equivocado, como escalar antes de imputar.
+
+## Adónde ir después
+
+Para el razonamiento detrás de cada familia, lee [Escalado](/features/scaling/), [Codificación](/features/encoding/), [Imputación](/features/imputation/) y [Transformaciones](/features/transformations/).

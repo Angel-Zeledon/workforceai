@@ -121,5 +121,5 @@ const sections: LegalSection[] = [
 ];
 
 export function Terms() {
-  return <LegalPage title="Terms of Use" sections={sections} />;
+  return <LegalPage doc="terms" sections={sections} />;
 }

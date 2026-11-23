@@ -1,0 +1,42 @@
+---
+title: "Why preprocessing matters"
+description: "What encoding, scaling and imputation do, and why they are fitted on training rows only."
+kind: concept
+minutes: 8
+app:
+  section: pipelines
+  demo: true
+theory: ["features/scaling", "features/encoding", "features/imputation", "features/transformations"]
+docs: ["modeling/preprocessing", "concepts/pipelines"]
+---
+
+## The idea
+
+Raw data is rarely in the form an algorithm can use. Preprocessing is the set of transformations that closes the gap, and three families cover most needs.
+
+**Imputation** fills missing values, for example with the median of a column or the most frequent category. Without it, many algorithms stop with an error or silently drop rows.
+
+**Encoding** turns categories into numbers. One-hot encoding creates a 0/1 column per category and suits columns with few categories. Other encodings, such as frequency or target encoding, suit columns with many categories but need more care, since target encoding uses the answer to build a feature.
+
+**Scaling** puts numeric columns on comparable ranges. A standard scaler gives each column zero mean and unit spread; a robust scaler uses the median and is less moved by outliers. Distance-based and gradient-based algorithms, such as nearest neighbours and neural networks, depend on scale. Tree-based algorithms, such as forests and boosting, do not.
+
+There is one rule above all: every step that learns from data, such as a mean, a fill value or a set of categories, must learn from the training rows only. Then the same fitted step transforms the hold-out rows and any future row. If it learns from everything, test information leaks into training.
+
+## How mlflow helps
+
+In **Pipeline Studio**, the **Step catalog** groups steps as **Structural**, **Imputation**, **Scaling**, **Encoding**, **Outliers** and so on, with a search box. You choose **Columns** and **Parameters** for each step in the configuration panel. **Recommendations** suggest steps from the data profile, with the column names and numbers that triggered them. **Validate** simulates the chain and reports how many columns remain.
+
+mlflow fits each step on training rows only and stores the steps with the model, so a deployed endpoint applies the same transformations to the raw values you send. Compare the demo's churn pipeline: one-hot encoding for `department` and `salary`, standard scaling for the numeric columns.
+
+## Common mistakes
+
+- Scaling or imputing before the split, so the test rows influence the training.
+- One-hot encoding a column with hundreds of categories, which creates a very wide table.
+- Scaling for a tree-based model and expecting a gain; it rarely changes anything.
+- Filling every missing value with the mean when the column is skewed; the median is often safer.
+- Encoding an ID column. It carries no pattern and invites memorising.
+- Putting steps in the wrong order, such as scaling before imputing.
+
+## Where to go next
+
+For the reasoning behind each family, read [Scaling](/features/scaling/), [Encoding](/features/encoding/), [Imputation](/features/imputation/) and [Transformations](/features/transformations/).

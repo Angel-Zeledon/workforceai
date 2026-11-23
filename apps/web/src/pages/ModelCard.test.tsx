@@ -77,7 +77,7 @@ describe('ModelCard promote', () => {
   } as never;
 
   beforeEach(() => {
-    vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: {} } as never);
+    vi.mocked(plotsApi.registry).mockResolvedValue({ tasks: { classification: ['confusion_matrix'] } } as never);
     vi.mocked(runsApi.get).mockResolvedValue(unpromoted);
     vi.mocked(plotsApi.forRun).mockRejectedValue(new Error('run is not yet promoted'));
   });

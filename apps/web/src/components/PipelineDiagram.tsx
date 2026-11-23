@@ -314,6 +314,7 @@ function PipelineFlow({
   node: PipelineCompositeNode;
   depth: number;
 }) {
+  const { t } = useTranslation('studio');
   const showWrapper = !node.is_root && depth > 0;
   const content = (
     <div className="flex flex-col">
@@ -327,7 +328,7 @@ function PipelineFlow({
   );
   if (!showWrapper) return content;
   return (
-    <CompositeFrame label="Pipeline" name={node.name}>
+    <CompositeFrame label={t('diagram.pipeline')} name={node.name}>
       {content}
     </CompositeFrame>
   );

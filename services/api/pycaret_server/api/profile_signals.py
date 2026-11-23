@@ -151,8 +151,22 @@ def _engine_thresholds() -> tuple[float, float]:
 # ------------------------------------------------------------------ helpers
 
 
-def _warning(kind: str, severity: str, column: str | None, message: str) -> dict[str, Any]:
-    return {"kind": kind, "severity": severity, "column": column, "message": message}
+def _warning(
+    kind: str,
+    severity: str,
+    column: str | None,
+    message: str,
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """A profile warning: English ``message`` plus ``kind`` + ``params`` so a
+    client can render it in the reader's language (``data:warningText.<kind>``)."""
+    return {
+        "kind": kind,
+        "severity": severity,
+        "column": column,
+        "message": message,
+        "params": params or {},
+    }
 
 
 def _normalise_for_equality(s: pd.Series) -> pd.Series:
@@ -240,6 +254,7 @@ def duplicate_column_warnings(groups: list[list[str]]) -> list[dict[str, Any]]:
                 f"{', '.join(group)} hold identical values in every row — "
                 f"{', '.join(drop)} add no information and double the weight of "
                 f"{keep} in any distance-based or regularised model. Drop all but one.",
+                {"columns": ", ".join(group), "drop": ", ".join(drop), "keep": keep},
             )
         )
     return out
@@ -463,7 +478,14 @@ def leakage_signals_with_meta(
             continue
         if math.isnan(strength):
             continue
-        scores.append({"column": name, "strength": round(float(strength), 4), "measure": measure})
+        scores.append(
+            {
+                "column": name,
+                "strength": round(float(strength), 4),
+                "measure": measure,
+                "measure_code": "pearson" if measure == "|Pearson r|" else "nmi",
+            }
+        )
 
     scores.sort(key=lambda s: s["strength"], reverse=True)
 
@@ -471,9 +493,13 @@ def leakage_signals_with_meta(
     warnings: list[dict[str, Any]] = []
     for s in scores:
         if s["strength"] >= certain_threshold:
-            severity, verdict = "error", "almost certainly leakage"
+            severity, verdict, verdict_code = "error", "almost certainly leakage", "certain"
         elif s["strength"] >= LEAKAGE_SUSPICIOUS_THRESHOLD:
-            severity, verdict = "warn", "suspiciously strong for a genuine feature"
+            severity, verdict, verdict_code = (
+                "warn",
+                "suspiciously strong for a genuine feature",
+                "suspicious",
+            )
         else:
             continue
         warnings.append(
@@ -487,6 +513,13 @@ def leakage_signals_with_meta(
                 f"recorded after it, in which case the model will look excellent "
                 f"in validation and fail on new data. Confirm {s['column']} is "
                 f"knowable at prediction time; if not, drop it.",
+                {
+                    "strength": s["strength"],
+                    "measure_code": s["measure_code"],
+                    "target": target,
+                    "rows": n_rows,
+                    "verdict": verdict_code,
+                },
             )
         )
     return scores, warnings, meta
@@ -577,6 +610,16 @@ def class_balance(
                 f"use F1, balanced accuracy or ROC AUC to judge this run, and "
                 f"stratify the train/test split so both classes appear in both "
                 f"halves.",
+                {
+                    "target": str(target),
+                    "ratio": round(float(ratio), 1),
+                    "majority": str(majority["value"]),
+                    "majority_count": int(majority["count"]),
+                    "majority_pct": round(float(pct_major), 1),
+                    "minority": str(minority["value"]),
+                    "minority_count": int(minority["count"]),
+                    "minority_pct": round(float(pct_minor), 1),
+                },
             )
         )
     starved = [c for c in classes if c["count"] < MIN_CLASS_ROWS]
@@ -592,6 +635,12 @@ def class_balance(
                 f"both the training and the test half, so cross-validation will "
                 f"fail or silently drop it. Merge it into a neighbouring class or "
                 f"collect more rows.",
+                {
+                    "target": str(target),
+                    "count": len(starved),
+                    "min_rows": MIN_CLASS_ROWS,
+                    "names": names,
+                },
             )
         )
     return balance, warnings
@@ -650,6 +699,7 @@ def high_correlation_warnings(
                         f"{threshold}) — they carry nearly the same information. "
                         f"Keeping both inflates their combined influence and makes "
                         f"linear-model coefficients unstable; drop one.",
+                        {"a": a, "b": b, "r": round(float(r), 3), "threshold": threshold},
                     )
                 )
     return out
@@ -685,6 +735,12 @@ def outlier_warnings(columns: list[dict[str, Any]], n_rows: int) -> list[dict[st
                 f"standard deviation are pulled by these rows, so prefer a robust "
                 f"scaler over a standard one, and check they are real "
                 f"measurements rather than data-entry errors.",
+                {
+                    "count": int(count),
+                    "rows": int(n_rows),
+                    "pct": round(float(frac) * 100, 1),
+                    "threshold_pct": round(float(many) * 100),
+                },
             )
         )
     return out
@@ -732,13 +788,14 @@ def quality_score(
     n_rows_safe = max(1, n_rows)
     components: list[dict[str, Any]] = []
 
-    def add(name: str, penalty: float, detail: str) -> None:
+    def add(name: str, penalty: float, detail: str, params: dict[str, Any]) -> None:
         components.append(
             {
                 "name": name,
                 "weight": QUALITY_WEIGHTS[name],
                 "penalty": round(float(max(0.0, min(1.0, penalty))), 4),
                 "detail": detail,
+                "params": params,
             }
         )
 
@@ -747,6 +804,7 @@ def quality_score(
         missing_pct / QUALITY_MISSING_FLOOR,
         f"{missing_pct * 100:.1f}% of cells are empty "
         f"(full penalty at {QUALITY_MISSING_FLOOR * 100:.0f}%).",
+        {"pct": round(missing_pct * 100, 1), "floor": round(QUALITY_MISSING_FLOOR * 100)},
     )
     dup_frac = duplicate_rows / n_rows_safe
     add(
@@ -754,22 +812,34 @@ def quality_score(
         dup_frac / QUALITY_DUPLICATE_ROW_FLOOR,
         f"{duplicate_rows} of {n_rows} rows are exact duplicates "
         f"(full penalty at {QUALITY_DUPLICATE_ROW_FLOOR * 100:.0f}%).",
+        {
+            "count": duplicate_rows,
+            "rows": n_rows,
+            "floor": round(QUALITY_DUPLICATE_ROW_FLOOR * 100),
+        },
     )
     add(
         "duplicate_columns",
         duplicate_column_count / n_cols,
         f"{duplicate_column_count} of {n_cols} columns duplicate another column.",
+        {"count": duplicate_column_count, "cols": n_cols},
     )
     add(
         "uninformative_columns",
         uninformative_columns / n_cols,
         f"{uninformative_columns} of {n_cols} columns are constant or ID-like.",
+        {"count": uninformative_columns, "cols": n_cols},
     )
     add(
         "outliers",
         (outlier_column_count / numeric_column_count) if numeric_column_count else 0.0,
         f"{outlier_column_count} of {numeric_column_count} numeric columns carry "
         f"more than {MANY_OUTLIERS_PCT * 100:.0f}% IQR outliers.",
+        {
+            "count": outlier_column_count,
+            "numeric": numeric_column_count,
+            "threshold_pct": round(MANY_OUTLIERS_PCT * 100),
+        },
     )
     max_pairs = max(1, numeric_column_count * (numeric_column_count - 1) // 2)
     add(
@@ -777,6 +847,7 @@ def quality_score(
         high_correlation_pairs / max_pairs,
         f"{high_correlation_pairs} of {max_pairs} numeric column pairs are "
         f"near-duplicates by correlation.",
+        {"count": high_correlation_pairs, "pairs": max_pairs},
     )
     if has_target:
         add(
@@ -788,6 +859,7 @@ def quality_score(
                 if leakage_flagged
                 else "No column associates with the target strongly enough to suggest leakage."
             ),
+            {"count": leakage_flagged},
         )
     if imbalance_ratio is not None:
         add(
@@ -795,6 +867,10 @@ def quality_score(
             (imbalance_ratio - 1.0) / (IMBALANCE_SEVERE_RATIO - 1.0),
             f"Majority/minority class ratio is {imbalance_ratio:.1f}:1 "
             f"(full penalty at {IMBALANCE_SEVERE_RATIO:.0f}:1).",
+            {
+                "ratio": round(float(imbalance_ratio), 1),
+                "floor": round(IMBALANCE_SEVERE_RATIO),
+            },
         )
 
     total_weight = sum(c["weight"] for c in components)
@@ -922,6 +998,8 @@ def suggest_task(
         return {
             "task": "clustering",
             "target": None,
+            "reason_code": "no_target",
+            "params": {"rows": n_rows},
             "reason": (
                 "No target column is recorded for this dataset, so nothing "
                 "supervised can be trained. Clustering groups the "
@@ -940,6 +1018,8 @@ def suggest_task(
         return {
             "task": None,
             "target": target,
+            "reason_code": "constant_target",
+            "params": {"target": target, "rows": n_rows},
             "reason": (
                 f"{target} holds a single value in all {n_rows:,} rows, so there "
                 "is nothing to predict from it. Choose a different target column."
@@ -956,6 +1036,8 @@ def suggest_task(
         return {
             "task": "time_series",
             "target": target,
+            "reason_code": "time_series",
+            "params": {"datetime": datetime_cols[0], "target": target, "rows": n_rows},
             "reason": (
                 f"The dataset is one datetime column ({datetime_cols[0]}) and one "
                 f"numeric series ({target}) over {n_rows:,} rows — a single "
@@ -969,6 +1051,8 @@ def suggest_task(
         return {
             "task": "classification",
             "target": target,
+            "reason_code": "label_binary" if unique == 2 else "label_multiclass",
+            "params": {"target": target, "dtype": dtype, "unique": unique, "rows": n_rows},
             "reason": (
                 f"{target} is {dtype} (non-numeric) with {unique} distinct values "
                 f"in {n_rows:,} rows — a label, not a quantity, so this is "
@@ -981,6 +1065,13 @@ def suggest_task(
         return {
             "task": "classification",
             "target": target,
+            "reason_code": "discrete_binary" if unique == 2 else "discrete_multiclass",
+            "params": {
+                "target": target,
+                "unique": unique,
+                "rows": n_rows,
+                "max_discrete": MAX_DISCRETE_TARGET_UNIQUE,
+            },
             "reason": (
                 f"{target} has {unique} distinct whole-number values in "
                 f"{n_rows:,} rows (at most {MAX_DISCRETE_TARGET_UNIQUE} counts as "
@@ -992,6 +1083,8 @@ def suggest_task(
         return {
             "task": "regression",
             "target": target,
+            "reason_code": "continuous",
+            "params": {"target": target, "dtype": dtype, "unique": unique, "rows": n_rows},
             "reason": (
                 f"{target} is {dtype} with {unique} distinct values in "
                 f"{n_rows:,} rows — a continuous quantity, so this is regression."
@@ -1001,6 +1094,8 @@ def suggest_task(
     return {
         "task": "regression",
         "target": target,
+        "reason_code": "fallback",
+        "params": {"target": target, "dtype": dtype, "kind": str(kind)},
         "reason": (
             f"{target} is {dtype} ({kind}), which is neither a label nor a "
             "quantity this profiler recognises. Regression is the fallback; "

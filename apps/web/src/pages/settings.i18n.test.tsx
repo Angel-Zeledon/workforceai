@@ -55,7 +55,12 @@ vi.mock('@/api/endpoints', () => ({
     deleteSettings: vi.fn(),
   },
   apiKeysApi: { list: () => m.apiKeys(), create: vi.fn(), revoke: vi.fn() },
-  billingApi: { get: () => m.billing(), checkout: vi.fn(), portal: vi.fn() },
+  billingApi: {
+    get: () => m.billing(),
+    checkout: vi.fn(),
+    portal: vi.fn(),
+    payments: () => Promise.resolve([]),
+  },
   workspacesApi: {
     get: () => Promise.resolve({ id: 'ws-1', name: 'Demo', description: null, created_at: '', created_by: 'u' }),
   },
@@ -264,6 +269,11 @@ describe('no raw literals (settings)', () => {
       artifact_bytes: 1024,
       dataset_bytes: 1024,
       plans: [],
+      providers: [],
+      subscription_provider: null,
+      period_end: null,
+      cancel_at_period_end: false,
+      onvo_mode: null,
     };
     m.billing.mockResolvedValue(selfHosted);
     const wrapper = at('/workspaces/ws-1/billing?checkout=success', '/workspaces/:wsId/billing');
@@ -280,16 +290,18 @@ describe('no raw literals (settings)', () => {
       billing_enabled: true,
       can_manage: true,
       has_subscription: true,
+      providers: ['stripe'],
+      subscription_provider: 'stripe',
       limits: { ...FREE, gpu: true },
       usage: usage(25),
       plans: [
-        { id: 'free', label: 'Free', price_label: null, limits: FREE, is_current: false, purchasable: false },
-        { id: 'pro', label: 'Pro', price_label: 'Price set by operator', limits: { ...FREE, gpu: true }, is_current: true, purchasable: true },
-        { id: 'team', label: 'Team', price_label: 'Price set by operator', limits: { ...FREE, max_members: null, gpu: true }, is_current: false, purchasable: true },
+        { id: 'free', label: 'Free', price_label: null, limits: FREE, is_current: false, purchasable: false, providers: [] },
+        { id: 'pro', label: 'Pro', price_label: 'Price set by operator', limits: { ...FREE, gpu: true }, is_current: true, purchasable: true, providers: ['stripe'] },
+        { id: 'team', label: 'Team', price_label: 'Price set by operator', limits: { ...FREE, max_members: null, gpu: true }, is_current: false, purchasable: true, providers: ['stripe'] },
       ],
     } satisfies BillingOverview);
     renderPseudo(<UsagePlan />, { wrapper });
-    await screen.findByText(pseudo('Checkout complete. Your plan changes as soon as Stripe confirms the subscription.'));
+    await screen.findByText(pseudo('Checkout complete. Your plan changes as soon as the payment provider confirms the subscription.'));
     expect(screen.getByRole('meter', { name: pseudo('⟦Datasets⟧ usage') })).toBeInTheDocument();
     // Plan labels and the operator's price text come from the server's settings.
     expectNoRawLiterals(document.body, { allow: ['Demo', 'Free', 'Pro', 'Team', 'Price set by operator', BYTES] });

@@ -1,0 +1,35 @@
+---
+title: "Start a training run"
+description: "Train every algorithm of the churn pipeline and follow the run while it works."
+kind: app
+minutes: 6
+app:
+  section: pipelines
+  demo: true
+theory: ["evaluation/cross-validation", "craft/baselines"]
+docs: ["guides/pipelines/pipeline-studio", "guides/runs/read-a-run"]
+checkpoint: "You should see a run with the status succeeded and a Leaderboard tab listing the three algorithms plus a Baseline row."
+---
+
+Your pipeline is a recipe: a dataset, preprocessing steps and three candidate algorithms. A **run** is the moment mlflow cooks it. It fits every algorithm, scores each one with cross-validation and ranks them. In this step you start the first run on the churn sample pipeline and watch it finish.
+
+<Steps>
+
+1. Select **Pipelines** in the project sidebar and open the churn pipeline from the demo.
+2. Select **Validate**. mlflow checks the recipe against the real dataset and answers with a success message or a list of flagged blocks. Validating trains nothing, so do it every time.
+3. Select the **Model selection** block to open the **Algorithms** page. Check that the three algorithms are selected and look at the **Cross-validation** card: **CV folds** and **Fold strategy**.
+4. Select **Train 3 algorithms** at the bottom of the page. A **Training** screen shows **Algorithm 1 of 3** and an estimate of the time left.
+5. Wait, or select **Run in background** and open **Runs** in the sidebar. The new run shows the status `queued`, `running` and then `succeeded`.
+6. Open the run. While it trains, the **Log** tab shows the stage (for example **Comparing models**) and a live chart of each candidate's metric. When it ends, the run opens on the **Leaderboard** tab.
+
+</Steps>
+
+<Note>
+The demo allows 10 training runs and one at a time, so start the next run only after this one has finished.
+</Note>
+
+## Why this matters
+
+One algorithm on one split proves very little: a lucky split can flatter a weak model. That is why a run scores every candidate with cross-validation, the average over several folds, and why it keeps a **Baseline** row, a dummy model that always predicts the most common class. A real model has to beat that reference clearly, otherwise it has learned almost nothing.
+
+Starting a run is also a reproducibility decision. A run keeps the exact pipeline version it used, and the **Log** tab holds a **Request snapshot** of every parameter, so you can always explain how a score was produced.

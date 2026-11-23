@@ -428,6 +428,12 @@ class Settings(BaseSettings):
     # for ``demo_ip_window_days``. The IP is the one ``client_ip`` resolves,
     # so behind a proxy set PYCARET_TRUST_FORWARDED_FOR / _HOPS.
     demo_enabled: bool = False
+    # "Sign in with Google" (OAuth 2.0 / OIDC, see ``pycaret_server/google_auth.py``).
+    # Off unless both are set (``MLFLOW_GOOGLE_CLIENT_ID`` /
+    # ``MLFLOW_GOOGLE_CLIENT_SECRET``) and ``public_base_url`` is set: the
+    # redirect URI is ``<public_base_url>/api/v1/auth/google/callback``.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
     demo_ttl_hours: int = Field(24, ge=1, le=168)
     demo_ip_window_days: int = Field(365, ge=1)
     # Demos created per rolling hour across all clients (counted in the DB).
@@ -444,6 +450,26 @@ class Settings(BaseSettings):
     demo_max_concurrent_runs: int = Field(1, ge=1)
     # Use-case template seeded into the demo workspace.
     demo_template: str = "churn-prediction"
+
+    # --- Academy (learning.mlflow.es courses; pycaret_server/api/academy.py) ---
+    # Learner accounts are separate from app users. Off = every academy route
+    # answers 404. Sign-up / sign-in need SMTP (503 without it).
+    academy_enabled: bool = True
+    # Base URL of the learning site: magic links and the verify link printed
+    # on certificates are built from it, never from the request.
+    academy_site_url: str = "https://learning.mlflow.es"
+    # Browsers on these origins may call /api/v1/academy/* (no credentials).
+    academy_cors_origins: list[str] = Field(default_factory=lambda: ["https://learning.mlflow.es"])
+    academy_login_ttl_minutes: int = Field(30, ge=5, le=1440)
+    academy_session_ttl_days: int = Field(14, ge=1, le=90)
+    rate_limit_academy_auth_ip: int = Field(10, ge=0)
+    rate_limit_academy_mail_email: int = Field(3, ge=0)
+    rate_limit_academy_verify_ip: int = Field(20, ge=0)
+    rate_limit_academy_auth_window_seconds: int = Field(3600, ge=1)
+    rate_limit_academy_public_ip: int = Field(60, ge=0)
+    rate_limit_academy_public_window_seconds: int = Field(60, ge=1)
+    rate_limit_academy_write: int = Field(600, ge=0)
+    rate_limit_academy_write_window_seconds: int = Field(3600, ge=1)
 
     # --- Plans, quotas and billing (Studio v2, Task 28) ---
     # Billing is on exactly when BOTH Stripe secrets are set. With billing
@@ -473,6 +499,30 @@ class Settings(BaseSettings):
     # Upper bound on a Stripe webhook body, refused with 413 before parsing.
     billing_webhook_max_body_bytes: int = Field(1024 * 1024, ge=1024)
 
+    # --- ONVO Pay (Costa Rica) as a second payment provider ---
+    # ONVO is on exactly when the secret AND publishable keys are set, both
+    # carry the prefix of ``onvo_mode`` (``onvo_test_...`` / ``onvo_live_...``)
+    # and at least one plan has an ONVO price id. The card is typed into
+    # ONVO's own iframe (sdk.onvopay.com); the plan changes only from the
+    # subscription read back from ONVO's API with the secret key.
+    onvo_mode: Literal["test", "live"] = "test"
+    onvo_secret_key: SecretStr | None = None
+    # Public by design: it only lets ONVO's frame pay a subscription this
+    # server created. Sent to the browser in the checkout answer.
+    onvo_publishable_key: str | None = None
+    # Shared secret ONVO sends as ``X-Webhook-Secret`` on every delivery to
+    # ``/api/v1/billing/onvo/webhook``. Optional: without it the endpoint
+    # refuses deliveries and the payer's return + the periodic sync apply
+    # the state instead.
+    onvo_webhook_secret: SecretStr | None = None
+    # Recurring ONVO price ids (``cm...``) of the paid plans. The amount and
+    # currency live at ONVO; ``plan_price_label_*`` is what the UI shows.
+    onvo_price_id_pro: str | None = None
+    onvo_price_id_team: str | None = None
+    # How often the server re-reads live ONVO subscriptions (renewals,
+    # failed charges, cancellations made from ONVO's dashboard).
+    onvo_sync_interval_minutes: int = Field(60, ge=5)
+
     @field_validator("environment", mode="before")
     @classmethod
     def _normalize_environment(cls, v: object) -> object:
@@ -492,7 +542,7 @@ class Settings(BaseSettings):
         """
         return v.strip().lower() if isinstance(v, str) else v
 
-    @field_validator("public_base_url", mode="before")
+    @field_validator("public_base_url", "academy_site_url", mode="before")
     @classmethod
     def _validate_public_base_url(cls, v: object) -> object:
         """Require an absolute http(s) URL with no query or fragment."""
@@ -559,14 +609,45 @@ class Settings(BaseSettings):
         return self.allow_public_signup
 
     @property
-    def billing_enabled(self) -> bool:
-        """True when both Stripe secrets are configured (hosted billing)."""
+    def stripe_enabled(self) -> bool:
+        """True when both Stripe secrets are configured."""
         return bool(
             self.stripe_secret_key
             and self.stripe_secret_key.get_secret_value().strip()
             and self.stripe_webhook_secret
             and self.stripe_webhook_secret.get_secret_value().strip()
         )
+
+    def onvo_problems(self) -> list[str]:
+        """Why ONVO is not usable; empty when it is (or when nothing is set)."""
+        secret = (self.onvo_secret_key.get_secret_value() if self.onvo_secret_key else "").strip()
+        public = (self.onvo_publishable_key or "").strip()
+        prices = (self.onvo_price_id_pro or "").strip() or (self.onvo_price_id_team or "").strip()
+        if not (secret or public):
+            return []
+        problems: list[str] = []
+        mode = self.onvo_mode
+        if not secret.startswith(f"onvo_{mode}_secret_key_"):
+            problems.append(f"PYCARET_ONVO_SECRET_KEY must be an onvo_{mode}_secret_key_... key")
+        if not public.startswith(f"onvo_{mode}_publishable_key_"):
+            problems.append(
+                f"PYCARET_ONVO_PUBLISHABLE_KEY must be an onvo_{mode}_publishable_key_... key"
+            )
+        if not prices:
+            problems.append("set PYCARET_ONVO_PRICE_ID_PRO and/or PYCARET_ONVO_PRICE_ID_TEAM")
+        return problems
+
+    @property
+    def onvo_enabled(self) -> bool:
+        """True when ONVO keys of ``onvo_mode`` and a price id are configured."""
+        return bool(self.onvo_secret_key and self.onvo_publishable_key) and not (
+            self.onvo_problems()
+        )
+
+    @property
+    def billing_enabled(self) -> bool:
+        """True when a payment provider (Stripe or ONVO) is configured."""
+        return self.stripe_enabled or self.onvo_enabled
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
@@ -625,6 +706,8 @@ class Settings(BaseSettings):
             problems.append(
                 "PYCARET_STRIPE_SECRET_KEY and PYCARET_STRIPE_WEBHOOK_SECRET must be set together"
             )
+        # Half-configured ONVO would silently leave payments off.
+        problems.extend(self.onvo_problems())
         if problems:
             raise ValueError("PYCARET_ENVIRONMENT=prod requires: " + "; ".join(problems))
         return self

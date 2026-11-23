@@ -1,0 +1,55 @@
+{
+ "root_cause": {
+  "exception": "ValueError",
+  "message": "invalid literal for int() with base N: 'X'",
+  "frame": "pycaret/steps/structural.py:transform:81",
+  "stage": "trial",
+  "observed_message": "invalid literal for int() with base 10: 'fast excellent would would love'",
+  "count": 2,
+  "example_ids": [
+   "sp-dtype-int-text",
+   "sp-dtype-int-cat"
+  ]
+ },
+ "combo": {
+  "id": "sp-dtype-int-text",
+  "group": "step_params",
+  "task": "classification",
+  "profile": {
+   "n": 120,
+   "seed": 0,
+   "features": [
+    "num1",
+    "text"
+   ],
+   "target": "bin",
+   "target_name": "y"
+  },
+  "steps": [
+   {
+    "id": "s865",
+    "type": "change_dtype",
+    "columns": [
+     "text"
+    ],
+    "params": {
+     "dtype": "int"
+    },
+    "enabled": true
+   }
+  ],
+  "models": [
+   {
+    "id": "dt"
+   }
+  ],
+  "validation": null,
+  "forecast": null,
+  "ensemble": null,
+  "finalize": false,
+  "predict": true,
+  "explain": false,
+  "note": ""
+ },
+ "data_csv": "num1,text,y\r\n0.1257302210933933,cheerful average delivery terrible value,0\r\n-0.1321048632913019,broke broke broke quality solid,0\r\n0.6404226504432821,quality quality delivery delivery value,1\r\n0.1049001171530397,after cheap terrible cheerful again,1\r\n-0.535669373161111,value cheap product terrible would,0\r\n0.3615950549094847,after would it buy cheap,1\r\n1.3040000451301372,cheap support works build support,1\r\n0.9470809631292422,love fast again quality terrible,1\r\n-0.7037352358069926,great cheerful build delivery cheap,0\r\n-1.2654214710460523,it product solid build product,0\r\n-0.6232744625373522,terrible cheap value it cheerful,1\r\n0.0413259793472436,cheap fast great fast love,0\r\n-2.3250307746388343,fast product broke never again,0\r\n-0.2187916639325457,broke build works support build,0\r\n-1.2459109472530652,value delivery great cheerful it,0\r\n-0.7322673547034516,product would love it it,0\r\n-0.5442589828573099,after buy buy average works,1\r\n-0.3163001563691545,value great after average broke,0\r\n0.4116305363741328,buy cheerful support solid poor,1\r\n1.0425133694426776,buy support week terrible average,1\r\n-0.1285346629440342,excellent after product poor broke,0\r\n1.366463470549686,solid broke cheap broke never,1\r\n-0.6651946734866135,again build terrible build average,0\r\n0.3515100700930197,excellent support cheerful average broke,1\r\n0.9034701816518086,terrible delivery fast never product,1\r\n0.0940122977608745,works cheap poor works love,0\r\n-0.7434992493538084,solid solid terrible terrible works,0\r\n-0.9217253762584194,terrible excellent poor value again,0\r\n-0.4577258256673391,excellent again after fast again,0\r\n0.2201951234700494,average great terrible would great,1\r\n-1.009618183538736,again value excellent average again,0\r\n-0.209175574871713,terrible average after value poor,1\r\n-0.1592250099144777,love never terrible poor never,0\r\n0.5408455846858077,terrible build support solid average,1\r\n0.2146591225063409,fast product buy buy again,1\r\n0.3553727090399214,excellent after poor works love,1\r\n-0.6538286094183394,build product works excellent broke,0\r\n-0.1296136336927694,fast after love average cheerful,1\r\n0.7839754700613295,quality would terrible solid delivery,1\r\n1.4934311452207607,value build solid broke delivery,1\r\n-1.2590655321041202,terrible product delivery product quality,0\r\n1.5139237747390626,cheerful never support average buy,1\r\n1.3458754237823043,great poor broke never week,1\r\n0.7813114007004275,after fast works great would,1\r\n0.2644556303293035,excellent buy works value quality,1\r\n-0.3139228145364278,fast product terrible broke poor,1\r\n1.458020683536959,excellent cheap build buy again,1\r\n1.9602583164499647,average buy poor broke average,1\r\n1.801634869866125,product cheap never buy cheap,1\r\n1.31510376473437,cheap it support value never,1\r\n0.357380410658956,buy solid solid product again,1\r\n-1.2083186322821715,cheap fast love buy week,0\r\n-0.0044541331200832,works average love value fast,0\r\n0.6564749350763358,buy great it great cheerful,1\r\n-1.2883614637495544,average fast cheap works after,0\r\n0.3951220601820082,value average value works week,1\r\n0.42986369482223,support value works quality it,0\r\n0.6960427239628685,love works it it again,1\r\n-1.184117966757189,terrible fast build it poor,0\r\n-0.6617025720390349,great it excellent after cheerful,1\r\n-0.4364352471432212,poor delivery love works after,0\r\n-1.169801907772864,cheap great average product cheerful,0\r\n1.739367877130134,great it after average never,1\r\n-0.4959107284421519,average it buy buy excellent,0\r\n0.3289696294602021,buy solid poor would broke,0\r\n-0.258572545473924,cheerful delivery works solid after,0\r\n1.5834728788021222,broke value terrible terrible solid,1\r\n1.3203609870818391,fast broke love solid product,1\r\n0.6333526228249152,would would great it never,1\r\n-2.2035098806466507,it after terrible average delivery,0\r\n0.0520289742598865,after build after works week,0\r\n0.6836861907765345,cheap terrible solid support terrible,1\r\n1.0039615758421696,buy product delivery works support,1\r\n-0.6179070447076008,terrible fast cheap value again,0\r\n1.8220113633283237,broke cheap again average after,1\r\n-1.3204309700132937,week cheap poor week love,0\r\n-0.6615280218152191,excellent excellent value it support,0\r\n0.935049988114022,terrible value delivery after excellent,1\r\n0.0490546138253116,quality after average poor average,1\r\n2.002392583645255,cheerful delivery terrible week buy,1\r\n0.1885191925124655,support solid build fast poor,1\r\n-0.6331940901922267,works quality week terrible poor,0\r\n-0.3775635052328082,average never quality love never,0\r\n-1.0911461176191954,week support build love poor,0\r\n-1.277680166386608,after buy again great never,0\r\n0.6304114907682319,poor support solid poor value,1\r\n0.5811658124128057,great again never quality value,1\r\n1.294558819441117,again it great delivery works,1\r\n-0.7546057912599311,it works average never excellent,0\r\n1.689107452443673,support after product support broke,1\r\n-0.2873877078086663,delivery terrible support love support,1\r\n1.5744082788445868,average excellent build product delivery,1\r\n-0.4327858471825968,week terrible works works solid,0\r\n-0.735483292342275,delivery poor after poor works,0\r\n0.2497853715586668,it solid after week after,1\r\n1.0314530848694723,quality cheerful cheap after terrible,1\r\n0.1610095767153446,cheerful would solid broke quality,1\r\n-0.5855288241233366,product support great poor terrible,0\r\n-1.341219714076669,would poor buy average average,0\r\n-1.401520214917428,fast excellent would would love,0\r\n0.5026828498748657,cheap quality terrible excellent it,1\r\n0.989713033285805,never fast excellent after fast,1\r\n-0.1642945926252907,after week never buy cheap,1\r\n-1.0743648582284346,it solid product week poor,0\r\n0.8730421526217066,love build delivery poor it,1\r\n-1.2803939447145731,cheerful great cheap value love,0\r\n-0.7130680950592722,product would works cheap delivery,0\r\n0.6210178535400985,works again cheap works excellent,1\r\n-2.250141173574592,cheerful works love solid again,0\r\n0.3863695975663058,cheap fast poor again excellent,1\r\n-0.5816408364095031,build fast cheerful it build,0\r\n0.1092796974778138,love solid quality week build,0\r\n-0.0757015262208231,average fast delivery great build,1\r\n0.2021143950439598,week again average cheap broke,1\r\n0.6941719367070082,love cheap buy poor build,1\r\n-0.7583697508984092,terrible value build support works,0\r\n1.4209820223119165,cheerful average again terrible never,1\r\n0.726093788947765,average would cheap broke value,1\r\n0.843732662303268,fast solid week support delivery,1\r\n1.1648639811110282,week fast again average quality,1\r\n"
+}

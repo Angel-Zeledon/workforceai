@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import threading
 from datetime import UTC, datetime
 from typing import Any
@@ -127,6 +128,38 @@ def _add_to_scheduler(sched: BackgroundScheduler, row: ScheduledJob) -> None:
     )
 
 
+#: ``last_error`` text written when a retrain tick cannot find its experiment.
+_EXPERIMENT_MISSING = "experiment not found"
+_EXC_PREFIX = re.compile(r"^([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Exit|Warning)): ")
+
+
+def classify_last_error(
+    last_status: str | None, last_error: str | None
+) -> tuple[str | None, dict[str, Any]]:
+    """Stable ``(code, params)`` for a job's last outcome, or ``(None, {})``.
+
+    ``last_error`` is English prose written by the handlers (and by the
+    drift/retrain services); the web app shows a translated sentence for the
+    code and keeps the raw text as the technical detail. Codes (snake_case):
+
+    ``schedule_experiment_missing``
+        a retrain tick found its experiment deleted.
+    ``schedule_run_failed``
+        the tick raised; ``error_type`` is the exception class when known.
+    ``schedule_skipped``
+        the tick ran but had nothing to do (``last_error`` says why).
+    """
+    if last_status == "skipped":
+        return "schedule_skipped", {}
+    if last_status != "error":
+        return None, {}
+    text = (last_error or "").strip()
+    if text == _EXPERIMENT_MISSING:
+        return "schedule_experiment_missing", {}
+    m = _EXC_PREFIX.match(text)
+    return "schedule_run_failed", ({"error_type": m.group(1)} if m else {})
+
+
 def _last_run_marker(job_id: str) -> tuple[datetime | None, str | None]:
     with get_session() as s:
         row = s.get(ScheduledJob, job_id)
@@ -223,7 +256,7 @@ def run_retrain(job_id: str) -> None:
         if exp is None:
             _log.warning("retrain job %s: experiment %s missing", job_id, experiment_id)
             job.last_status = "error"
-            job.last_error = "experiment not found"
+            job.last_error = _EXPERIMENT_MISSING
             job.last_run_at = datetime.now(UTC)
             s.commit()
             return
@@ -445,6 +478,42 @@ def schedule_demo_purge() -> None:
         run_demo_purge,
         IntervalTrigger(minutes=get_settings().demo_purge_interval_minutes),
         id=DEMO_PURGE_JOB_ID,
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+
+#: APScheduler id of the built-in ONVO subscription sync.
+ONVO_SYNC_JOB_ID = "system:onvo-sync"
+
+
+def run_onvo_sync() -> None:
+    """Re-read live ONVO subscriptions (``pycaret_server.billing.onvo.sweep``)."""
+    from pycaret_server.billing.onvo import sweep
+
+    try:
+        sweep()
+    except Exception:  # noqa: BLE001 - the next tick retries
+        _log.exception("onvo sync failed")
+
+
+def schedule_onvo_sync() -> None:
+    """Run :func:`run_onvo_sync` every ``PYCARET_ONVO_SYNC_INTERVAL_MINUTES``.
+
+    Only while ONVO is configured. ONVO webhooks are hints, so this is what
+    applies renewals and dashboard cancellations if a delivery is lost; it is
+    idempotent (states are keyed by ONVO's ``updatedAt``).
+    """
+    from pycaret_server.config import get_settings
+
+    settings = get_settings()
+    if not settings.onvo_enabled:
+        return
+    get_scheduler().add_job(
+        run_onvo_sync,
+        IntervalTrigger(minutes=settings.onvo_sync_interval_minutes),
+        id=ONVO_SYNC_JOB_ID,
         replace_existing=True,
         max_instances=1,
         coalesce=True,

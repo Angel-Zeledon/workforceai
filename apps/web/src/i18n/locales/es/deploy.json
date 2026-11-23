@@ -12,7 +12,11 @@
   "latency": "{{value}} ms",
   "deployments": {
     "deployModel": "Desplegar un modelo",
-    "tabs": { "label": "Vistas de despliegues", "endpoints": "Endpoints", "health": "Salud" },
+    "tabs": {
+      "label": "Vistas de despliegues",
+      "endpoints": "Endpoints",
+      "health": "Salud"
+    },
     "breadcrumbWorkspaces": "Espacios de trabajo",
     "title": "Despliegues",
     "subtitle": "Endpoints de predicción en vivo. Abre uno para probarlo, procesar un archivo por lotes o vigilar la deriva.",
@@ -345,5 +349,31 @@
     "deleteTitle": "Eliminar despliegue externo",
     "deleteSubmit": "Eliminar despliegue",
     "deleteBody": "Esto elimina {{name}} y todas las predicciones registradas para él. Su clave de ingesta deja de funcionar de inmediato."
+  },
+  "endpoint": {
+    "title": "Usar este endpoint",
+    "method": "Método",
+    "url": "URL del endpoint",
+    "auth": {
+      "workspace": "Modo espacio de trabajo: solo los miembros del espacio pueden llamarlo, con una sesión iniciada o una clave de API. Para usarlo desde fuera de la app, cambia el despliegue a modo clave de API o público.",
+      "api-key": "Modo clave de API: envía tu clave en la cabecera X-API-Key. La clave necesita el permiso predict (una clave write también sirve). Sin clave válida la llamada devuelve 401, y con un permiso incorrecto 403.",
+      "public": "Modo público: no hacen falta credenciales. Cualquiera con la URL puede llamarlo; las llamadas desde fuera del espacio tienen límite por IP y no se registran."
+    },
+    "cors": "Los navegadores de cualquier origen pueden llamar a este endpoint (CORS abierto, sin cookies).",
+    "noCors": "En este modo se bloquean las llamadas desde navegadores de otros orígenes; llámalo desde un servidor o un script.",
+    "createKey": "Crear clave de API con permiso predict",
+    "creatingKey": "Creando...",
+    "newKey": "Tu nueva clave de API",
+    "newKeyOnce": "Se muestra una sola vez: cópiala ahora. Ya está incluida en los fragmentos de abajo.",
+    "snippetsAria": "Lenguaje del código",
+    "lang": {
+      "curl": "curl",
+      "python": "Python",
+      "javascript": "JavaScript"
+    },
+    "payloadFromSchema": "El cuerpo usa las columnas reales del modelo, con una fila de ejemplo de sus datos de entrenamiento.",
+    "payloadNoSchema": "No se conocen las columnas del modelo, así que el cuerpo está vacío: añade una clave por variable.",
+    "docs": "Documentación de la API",
+    "openapi": "Esquema OpenAPI"
   }
 }

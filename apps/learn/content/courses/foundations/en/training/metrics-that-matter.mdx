@@ -1,0 +1,41 @@
+---
+title: "Metrics that matter"
+description: "Choose the metric that matches the cost of a wrong prediction, not the one that looks best."
+kind: concept
+minutes: 7
+theory: ["evaluation/classification-metrics", "evaluation/precision-recall-curves", "evaluation/roc-auc"]
+docs: ["modeling/metrics", "guides/runs/read-a-run"]
+---
+
+## The idea
+
+A metric is a question you ask about a model. Different questions have different answers, and the model that wins one may lose another, so the first decision is which question you care about. The answer comes from the cost of being wrong.
+
+Take churn prediction, where only a minority of customers leave. A model that predicts "stays" for everyone is right most of the time and useless. Here are the main classification metrics and the question each one asks:
+
+- **Accuracy**: what fraction of all predictions were right? It misleads when one class is rare.
+- **Recall**: of the customers who really left, how many did we catch? Choose it when missing a churner is expensive.
+- **Precision** (shown as **Prec.**): of the customers we flagged, how many really leave? Choose it when each retention offer costs money.
+- **F1**: the harmonic mean of precision and recall, a single number when both matter.
+- **AUC**: how well the model ranks leavers above stayers, whatever threshold you pick.
+- **MCC** and **Kappa**: balanced scores that stay honest with imbalanced classes.
+
+For regression the same logic applies: **MAE** is the average miss in the target's own units, **RMSE** punishes big misses harder, and **R2** is the share of variance explained. Error metrics are better when lower; the others when higher.
+
+Two more ideas keep you honest. A score is an average over cross-validation folds, so small gaps are noise. And a metric is only meaningful next to the **Baseline**: a model with 90% accuracy is not impressive when always guessing the majority class already scores close to that.
+
+## How mlflow helps
+
+Open a finished run and look at the **All models** table on the **Leaderboard** tab. It has one column per metric, and the caption above it states the metric used for ranking, for example `ranked by Accuracy`. When the run did not choose a metric, mlflow ranks classification runs by **Accuracy**, regression runs by **R2** and time series by **MASE**. Click any heading to re-sort; mlflow knows the direction of each metric. The **Baseline** row gives you the reference to beat.
+
+Then open **View details** on a candidate and use the **Plots** tab: **Confusion matrix**, **ROC curve**, **Precision-Recall** and **Threshold sweep** show what the numbers hide. If missing a positive case is costly, you can also set **Optimize metric** to **Recall** when you tune a model, which you will do in the next step.
+
+## Common mistakes
+
+- Trusting accuracy on imbalanced data. Prefer F1, MCC, AUC or recall for the class you care about.
+- Choosing a metric after seeing which one flatters your favourite model. Decide the metric before you train.
+- Reading a tiny difference as a win. Differences smaller than the fold-to-fold variation are ties.
+- Ignoring the baseline, training time and model size when ranking candidates.
+- Confusing a ranking metric (AUC) with a decision threshold. AUC does not say where to cut the probability to act.
+
+To go deeper, read [Classification metrics](/evaluation/classification-metrics/), [Precision-recall curves](/evaluation/precision-recall-curves/) and [ROC and AUC](/evaluation/roc-auc/).

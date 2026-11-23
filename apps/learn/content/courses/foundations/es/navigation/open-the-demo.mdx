@@ -1,0 +1,40 @@
+---
+sourceHash: "618144509f94"
+title: "Abrir la demo gratuita"
+description: "Inicia una cuenta demo temporal y llega a un pipeline de churn ya preparado."
+kind: app
+minutes: 5
+app:
+  section: overview
+  demo: true
+theory: ["craft/ml-workflow"]
+docs: ["getting-started/quickstart", "getting-started/what-is-mlflow"]
+checkpoint: "Deberías ver un aviso que indica que la cuenta demo caduca en un número de horas, y el lienzo de Pipeline Studio con un conjunto de datos, dos pasos de preprocesamiento y un bloque Selección de modelos."
+---
+
+En este curso trabajas en la demo gratuita de mlflow, así que nada de lo que hagas puede tocar datos reales y no necesitas crear una cuenta. La demo te da un espacio de trabajo temporal que ya contiene un ejemplo de predicción de churn: un conjunto de datos de ejemplo, un pipeline y tres algoritmos candidatos. En este paso lo abres y aprendes qué permite.
+
+<Steps>
+
+1. Ve a **https://app.mlflow.es/login?demo=1**, o selecciona **Probar la demo gratuita** en la parte superior de esta página.
+2. Selecciona **Probar la demo**. Al hacerlo aceptas las Condiciones de uso y la Política de privacidad enlazadas debajo del botón. No hay contraseña que elegir.
+3. Espera a que termine **Iniciando la demo…**. mlflow crea una cuenta temporal con su propio **Espacio de trabajo demo** y te inicia sesión.
+4. Llegas a un pipeline en **Pipeline Studio**. Mira el lienzo: el conjunto de datos arriba, algunos pasos de preprocesamiento en medio y el bloque **Selección de modelos** debajo de ellos.
+5. Busca el aviso en la parte superior de la pantalla. Dice "Cuenta demo: caduca en N h." y cuenta hacia atrás. Pasado ese tiempo, la demo deja de funcionar.
+6. Selecciona **Resumen** en la barra lateral. Es la primera página del proyecto que creó la demo para ti. La usarás como punto de partida para el resto del curso.
+
+</Steps>
+
+<Note title="Qué limita la demo">
+Una demo dura 24 horas y permite 10 entrenamientos, uno a la vez, hasta 5 conjuntos de datos y subidas de hasta 5 MB. Las funciones que requieren una cuenta completa, como las claves de API, invitar miembros, las conexiones, los trabajos programados y los notebooks, no están disponibles en la demo. Cada red puede iniciar una sola demo. Los pasos de este curso que necesitan una cuenta completa lo indican.
+</Note>
+
+## Por qué importa
+
+El aprendizaje automático se aprende haciendo: cargar datos, cambiar un ajuste y ver qué pasa. Un entorno de pruebas con un ejemplo realista elimina la barrera habitual del principio, que es encontrar datos y configurar herramientas. La plantilla de churn es buena para aprender porque la pregunta es una que se hace cualquier negocio: ¿qué clientes (aquí, qué empleados, como sustituto) es probable que se vayan?
+
+Fíjate en que la demo te sitúa en mitad del flujo de trabajo, en el pipeline, en lugar de en una página vacía. El resto del curso recorre el camino completo en orden: orientarte, mirar los datos, entender el pipeline, entrenar, comparar, desplegar y monitorizar. Mantén la pestaña de la demo abierta; todos los pasos siguientes suponen que has iniciado sesión en ella.
+
+<Tip>
+Si cierras la pestaña, abre app.mlflow.es de nuevo en el mismo navegador para continuar (no inicies una demo nueva: hay una por red), mientras no hayan pasado las 24 horas. Si la demo ha terminado, mlflow te lo indica y te ofrece crear una cuenta.
+</Tip>

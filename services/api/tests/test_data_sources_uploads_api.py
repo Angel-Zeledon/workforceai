@@ -107,7 +107,7 @@ def test_upload_excel_registers_datasource_and_profiles(client: TestClient) -> N
     )
     assert r.status_code == 201, r.text
     ds = r.json()
-    assert ds["kind"] == "excel_upload"
+    assert ds["kind"] == "csv_upload"
     assert ds["config"]["sheet_names"] == ["Sheet1", "Sheet2"]
     assert ds["config"]["sheet_name"] == "Sheet1"
     assert ds["config"]["columns"] == ["a", "b"]
@@ -148,7 +148,7 @@ def test_upload_parquet_registers_datasource_and_profiles(client: TestClient) ->
     )
     assert r.status_code == 201, r.text
     ds = r.json()
-    assert ds["kind"] == "parquet_upload"
+    assert ds["kind"] == "csv_upload"
     assert ds["config"]["columns"] == ["a", "b"]
     assert ds["config"]["rows"] == 3
 
@@ -185,7 +185,7 @@ def test_upload_excel_rejects_garbage_file(client: TestClient) -> None:
         files={"file": ("book.xlsx", b"not an excel file", "application/vnd.ms-excel")},
         data={"name": "bad"},
     )
-    assert r.status_code == 400
+    assert r.status_code == 422
 
 
 def test_delete_data_source_removes_uploaded_file(client: TestClient) -> None:

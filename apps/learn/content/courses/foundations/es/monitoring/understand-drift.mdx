@@ -1,0 +1,42 @@
+---
+sourceHash: "2e3b7d8cb535"
+title: "Entender la deriva"
+description: "Deriva de datos frente a deriva de concepto, y cómo el PSI mide un cambio en las entradas."
+kind: concept
+minutes: 8
+app:
+  section: health
+  demo: true
+theory: ["mlops/drift", "mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
+---
+
+## La idea
+
+Un modelo aprende de una foto del pasado y luego trabaja en un mundo que sigue moviéndose. Distinguimos dos tipos de cambio.
+
+**La deriva de datos** significa que cambian las entradas. Los clientes son más jóvenes, los precios son más altos, un formulario añade una opción nueva. La regla que conecta las entradas con el resultado puede seguir siendo válida, pero el modelo ahora ve regiones del espacio de entrada en las que tenía pocos ejemplos.
+
+**La deriva de concepto** significa que cambia la relación entre las entradas y el objetivo. El mismo perfil de cliente antes significaba "se queda" y ahora significa "se va", porque un competidor lanzó un plan más barato. Las entradas pueden parecer idénticas, así que no lo ves en ellas en absoluto.
+
+La deriva de datos puede medirse de inmediato, porque solo necesita las entradas que recibe el endpoint. La deriva de concepto solo puede confirmarse con los resultados reales, que llegan tarde: te enteras de si un cliente se fue semanas después de la predicción. Por eso la deriva de entrada es la alerta temprana estándar, y por eso es una advertencia, no una prueba de que las predicciones sean erróneas.
+
+El **Índice de estabilidad de la población (PSI)** compara la distribución de una variable en dos ventanas. Los valores de referencia se reparten en intervalos; el PSI suma, sobre los intervalos, cuánto cambió la proporción de cada uno. Vale cero cuando todas las proporciones son iguales y crece a medida que se alejan. Una lectura habitual es: por debajo de 0,1, estable; entre 0,1 y 0,2, un cambio moderado; y por encima de 0,2, un cambio significativo. Son convenciones, no leyes.
+
+El PSI es ruidoso con muestras pequeñas: con pocos valores, la variación aleatoria por sí sola puede empujarlo por encima del umbral. Por eso una línea base necesita cientos de valores antes de que una variable sea evaluada.
+
+## Cómo te ayuda mlflow
+
+Abre un despliegue y selecciona la pestaña **Monitorizar**. **Umbrales de deriva** muestra los ajustes: la referencia son las primeras predicciones registradas después de que el modelo actual entró en producción (500 por defecto) y no se desplaza, así que un cambio lento y constante sigue apareciendo en lugar de convertirse en la nueva normalidad. La **Ventana actual** son las predicciones más recientes. El **Umbral de PSI (todas las variables)** vale 0,2 por defecto, y los **Umbrales por variable** te permiten ser más estricto con una entrada clave.
+
+Cada comprobación puntúa cada variable numérica con PSI. Las variables categóricas reciben un PSI sobre las frecuencias de cada categoría, más la V de Cramér, entre 0 y 1. Una variable en la que ninguna categoría tiene al menos un 5 % de la referencia, como un ID, se marca como **Sin monitorizar**. La lista **Informes de deriva** en **Despliegues** > **Salud** muestra cada comprobación, y al abrir un informe aparece el **Resumen de deriva por variable** para ver qué variables se movieron más. Ten en cuenta que la demo no alcanza el número de predicciones necesario para puntuar la deriva; las pantallas siguen mostrando cómo se organizan los números.
+
+## Errores comunes
+
+- Leer la deriva como una tasa de error. La deriva dice que las entradas se movieron, no que el modelo esté equivocado.
+- Fijar la ventana o los valores mínimos demasiado pequeños y luego perseguir falsas alarmas.
+- Promediar un problema. Unas pocas variables clave pueden derivar mucho mientras la media parece tranquila, así que revisa variable por variable.
+- Ignorar la deriva de concepto porque las comprobaciones de entrada salen limpias. Compara las predicciones con los resultados reales cuando lleguen.
+- Tratar 0,1 y 0,2 como leyes. Ajusta el umbral al coste de una falsa alarma.
+
+Lee [Deriva](/mlops/drift/) para el cálculo del PSI con un ejemplo resuelto, y [Monitorización](/mlops/monitoring/) para la visión general.

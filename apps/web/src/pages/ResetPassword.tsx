@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { AuthShell } from '@/pages/Login';
+import { PasswordInput } from '@/components/PasswordInput';
 
 const MIN_PASSWORD = 10;
 const MAX_PASSWORD_BYTES = 72;
@@ -21,6 +22,7 @@ export function ResetPassword() {
   }, [token]);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false);
 
   const bytes = new TextEncoder().encode(password).length;
   const problem =
@@ -84,13 +86,13 @@ export function ResetPassword() {
           <label className="field" htmlFor="new-password">
             {t('reset.newPassword')}
           </label>
-          <input
+          <PasswordInput
             id="new-password"
-            type="password"
             autoComplete="new-password"
+            shown={show}
+            onShownChange={setShow}
             aria-describedby={problem ? 'reset-problem' : undefined}
             aria-invalid={problem ? true : undefined}
-            className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -100,13 +102,13 @@ export function ResetPassword() {
           <label className="field" htmlFor="confirm-password">
             {t('reset.confirmPassword')}
           </label>
-          <input
+          <PasswordInput
             id="confirm-password"
-            type="password"
             autoComplete="new-password"
+            shown={show}
+            onShownChange={setShow}
             aria-describedby={problem ? 'reset-problem' : undefined}
             aria-invalid={problem ? true : undefined}
-            className="input"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required

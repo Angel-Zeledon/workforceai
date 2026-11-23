@@ -22,7 +22,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { taskLabelKey } from '@/components/dataQuality.helpers';
+import { suggestionReasonText, taskLabelKey } from '@/components/dataQuality.helpers';
 import {
   dataSourcesApi,
   describeApi,
@@ -35,7 +35,6 @@ import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { useProjectAccess } from '@/hooks/useProjectAccess';
-import { i18n } from '@/i18n';
 import { ColumnPickerModal } from '@/components/ColumnPickerModal';
 import type { DataSource, TaskType } from '@/api/types';
 import { ExperimentConfigForm } from '@/components/ExperimentConfigForm';
@@ -128,12 +127,6 @@ function missingFields(name: string, needsTarget: boolean, target: string, dataS
   return out;
 }
 
-/** The server's reason as a sentence in the UI language when it sent a code we know. */
-function suggestionReason(sug: { reason: string; reason_code?: string | null }): string {
-  const key = `experiments:newExperiment.suggestion.reason.${sug.reason_code}`;
-  return sug.reason_code && i18n.exists(key) ? (i18n.t(key as 'experiments:newExperiment.suggestion.noTask') as string) : sug.reason;
-}
-
 function isKnownTask(task: string | null | undefined): task is TaskType {
   return TASKS.some((x) => x.value === task);
 }
@@ -149,6 +142,7 @@ export function NewExperiment() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { t } = useTranslation('experiments');
+  const { t: tData } = useTranslation('data');
   const { canEdit, loading: roleLoading } = useProjectAccess(projectId);
 
   const dataSources = useQuery({
@@ -408,7 +402,10 @@ export function NewExperiment() {
                 ) : (
                   <>{t('newExperiment.suggestion.noTask')} </>
                 )}
-                {suggestionReason(suggestion)}
+                {suggestionReasonText(
+                  { ...suggestion, reason_code: suggestion.reason_code ?? undefined },
+                  tData,
+                )}
               </p>
             )}
           </div>

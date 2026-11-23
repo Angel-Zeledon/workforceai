@@ -9,8 +9,10 @@ import { useAuthStore } from '@/state/auth';
 import { returnPath } from '@/state/sessionRouting';
 import { NetworkAnimation } from '@/components/NetworkAnimation';
 import { DemoEnded, DemoStart } from '@/components/Demo';
+import { GoogleButton, GoogleError } from '@/components/GoogleButton';
 import { LegalFooter } from '@/legal/LegalFooter';
 import { BrandMark } from '@/components/BrandMark';
+import { PasswordInput } from '@/components/PasswordInput';
 import { APP_NAME, SITE_HOST, SITE_URL } from '@/config';
 
 /** Split-layout shell shared by Login and Signup. */
@@ -72,6 +74,8 @@ export function Login() {
   const demoRequested = new URLSearchParams(loc.search).get('demo') === '1';
   const demoEnabled = !!config.data?.demo_enabled;
   const allowSignup = !!config.data?.allow_public_signup;
+  const googleEnabled = !!config.data?.google_enabled;
+  const googleError = new URLSearchParams(loc.search).get('google_error');
 
   const login = useMutation({
     mutationFn: () => authApi.login({ email, password }),
@@ -106,6 +110,13 @@ export function Login() {
           <span>{sessionEnd === 'expired' ? t('login.expired') : t('login.signedOutElsewhere')}</span>
         </div>
       )}
+      {googleError && <GoogleError code={googleError} />}
+      {googleEnabled && (
+        <div className="mb-5">
+          <GoogleButton intent="login" />
+          <p className="mt-4 text-center text-xs uppercase tracking-wide muted">{t('google.or')}</p>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -131,11 +142,9 @@ export function Login() {
           <label className="field" htmlFor="password">
             {t('fields.password', { ns: 'common' })}
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
-            className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

@@ -109,5 +109,5 @@ const sections: LegalSection[] = [
 ];
 
 export function Cookies() {
-  return <LegalPage title="Cookie Policy" sections={sections} />;
+  return <LegalPage doc="cookies" sections={sections} />;
 }

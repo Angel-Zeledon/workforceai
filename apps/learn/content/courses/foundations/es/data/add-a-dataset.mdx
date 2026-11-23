@@ -1,0 +1,36 @@
+---
+sourceHash: "91fd58604a9a"
+title: "Agregar un conjunto de datos"
+description: "Encuentra los datos de ejemplo en la página Datos, agrega otro ejemplo y aprende cómo funciona la subida de un CSV."
+kind: app
+minutes: 6
+app:
+  section: data
+  demo: true
+theory: ["data/data-types"]
+docs: ["guides/data/add-data", "concepts/data"]
+checkpoint: "Deberías ver el ejemplo de empleados en la lista de Fuentes de datos con su número de filas y columnas, y cualquier ejemplo que hayas agregado marcado como Agregado al espacio de trabajo."
+---
+
+Todo proyecto empieza con datos. En mlflow un conjunto de datos es una **fuente de datos** que pertenece al espacio de trabajo, así que lo agregas una vez y cualquier proyecto puede usarlo. La demo ya contiene el ejemplo que usa la plantilla de churn. En este paso lo encuentras, agregas un segundo ejemplo y aprendes a subir tu propio archivo.
+
+<Steps>
+
+1. Selecciona **Datos** en la barra lateral. La página lista las **Fuentes de datos** del espacio de trabajo. Busca el ejemplo de empleados que agregó la plantilla de churn, con sus filas y columnas.
+2. Selecciona **Ver ejemplos**. Se abre la ventana **Conjuntos de datos de ejemplo**, con un cuadro de búsqueda y chips para la tarea: **Todos**, **Clasificación**, **Regresión**, **Clustering** y más.
+3. Lee una tarjeta. Muestra el número de filas y columnas, el tamaño, la columna **Objetivo** y si los datos tienen valores faltantes.
+4. Selecciona **Agregar al espacio de trabajo** en un ejemplo pequeño que te interese. La tarjeta cambia a **Agregado al espacio de trabajo**. Cierra la ventana y comprueba que aparece en la lista.
+5. Selecciona **Agregar datos**. El diálogo se abre en la pestaña **Subir un archivo**. Anota los tipos de archivo admitidos (CSV, Excel y Parquet), el botón **Elegir archivo** y el campo **Nombre**. En la demo puedes subir archivos de hasta 5 MB; si tienes un CSV pequeño, súbelo ahora; si no, cierra el diálogo.
+6. Recuerda el límite: la demo permite como máximo 5 conjuntos de datos, así que elimina un ejemplo que no necesites antes de agregar más.
+
+</Steps>
+
+<Note title="En una cuenta completa">
+Una cuenta completa acepta archivos de hasta 64 MB. También puedes conectar una base de datos desde la pestaña **Conectar una base de datos**, que no está disponible en la demo. Hoy, Pipeline Studio solo muestra las fuentes de datos que vienen de archivos CSV, así que guarda los datos de Excel o Parquet como CSV antes de crear un pipeline a partir de ellos.
+</Note>
+
+## Por qué importa
+
+Un modelo solo puede ser tan bueno como los datos de los que aprende, así que importa cómo entran los datos en el sistema. Cada fuente de datos guarda un registro de sus columnas y de sus tipos, y las ejecuciones recuerdan qué fuente de datos usaron. Pon nombres claros a tus subidas, por ejemplo con una fecha, para que una ejecución abierta meses después siga teniendo sentido. Sube un archivo más nuevo con un nombre nuevo en lugar de reemplazar el anterior; así los resultados anteriores siguen siendo reproducibles.
+
+Fíjate en que el catálogo de ejemplos muestra una columna objetivo para cada conjunto de datos. Ese es el planteamiento del módulo anterior en la práctica: los datos con una columna de resultado conocida son lo que necesita el aprendizaje supervisado. Cuando traes tu propio CSV, la primera fila debe tener los nombres de las columnas, y cada columna debe contener un solo tipo de valor. Las columnas mixtas, como números con una unidad escrita a mano, son de los primeros problemas que te ayudará a ver el siguiente paso.

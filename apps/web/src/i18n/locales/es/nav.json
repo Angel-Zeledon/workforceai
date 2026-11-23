@@ -27,10 +27,18 @@
     "newProject": "Nuevo proyecto",
     "workspaces": "Espacios de trabajo",
     "noWorkspaces": "Todavía no hay espacios de trabajo.",
-    "allWorkspaces": "Todos los espacios de trabajo"
+    "allWorkspaces": "Todos los espacios de trabajo",
+    "loadError": "No se pudo cargar la lista."
   },
   "palette": {
-    "project": "Proyecto"
+    "project": "Proyecto",
+    "newProject": "Nuevo proyecto",
+    "actions": "Acción",
+    "themeDark": "Cambiar a tema oscuro",
+    "themeLight": "Cambiar a tema claro",
+    "languageEs": "Cambiar a español",
+    "languageEn": "Switch to English",
+    "signOut": "Cerrar sesión"
   },
   "items": {
     "workspaces": "Espacios de trabajo"

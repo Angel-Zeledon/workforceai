@@ -6,13 +6,16 @@
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, FolderKanban, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Eye, FolderKanban, Plus, Settings, Sparkles } from 'lucide-react';
 import { experimentsApi, projectsApi, workspacesApi } from '@/api/endpoints';
 import type { Experiment, Project } from '@/api/types';
 import { errorMessage } from '@/api/client';
 import { Dialog } from '@/components/Dialog';
+import { ResourceLoadError } from '@/components/ResourceLoadError';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
+import { settingsPath } from '@/nav/settingsSections';
 import { GetStartedChecklist } from '@/components/GetStartedChecklist';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -56,6 +59,7 @@ export function WorkspaceDetail() {
     queryFn: () => projectsApi.list(id),
     enabled: !!id,
   });
+  const { canWrite, isAdmin } = useWorkspaceAccess(id);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   // The shell's "New project" link lands here with `?new=project`: open the
   // dialog once, then drop the param so a reload or Back does not reopen it.
@@ -63,11 +67,11 @@ export function WorkspaceDetail() {
   const wantsNew = search.get('new') === 'project';
   useEffect(() => {
     if (!wantsNew) return;
-    setNewProjectOpen(true);
+    if (canWrite) setNewProjectOpen(true);
     const next = new URLSearchParams(search);
     next.delete('new');
     setSearch(next, { replace: true });
-  }, [wantsNew, search, setSearch]);
+  }, [wantsNew, canWrite, search, setSearch]);
   const [pageRaw, setPage] = useState(0);
 
   const projectCount = projects.data?.length ?? 0;
@@ -82,22 +86,48 @@ export function WorkspaceDetail() {
     })),
   });
 
+  // A workspace that cannot be opened (403, 404, deleted): say so, with a way out.
+  if (ws.error) {
+    return (
+      <ResourceLoadError
+        title={t('detail.loadErrorTitle')}
+        error={ws.error}
+        backTo="/workspaces"
+        backLabel={t('detail.backToWorkspaces')}
+        onRetry={() => void ws.refetch()}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={ws.data?.name ?? t('states.loading', { ns: 'common' })}
         meta={ws.data?.description ? <span>{ws.data.description}</span> : undefined}
-        primary={{
-          label: t('detail.newProject'),
-          icon: Plus,
-          onClick: () => setNewProjectOpen(true),
-        }}
-        secondary={[
-          { label: t('detail.fromUseCase'), icon: Sparkles, to: `/workspaces/${id}/use-cases` },
-        ]}
+        primary={
+          canWrite
+            ? { label: t('detail.newProject'), icon: Plus, onClick: () => setNewProjectOpen(true) }
+            : undefined
+        }
+        secondary={
+          canWrite
+            ? [{ label: t('detail.fromUseCase'), icon: Sparkles, to: `/workspaces/${id}/use-cases` }]
+            : undefined
+        }
+        overflow={
+          isAdmin
+            ? [
+                {
+                  label: t('detail.renameOrDelete'),
+                  icon: Settings,
+                  to: settingsPath(id, 'general'),
+                },
+              ]
+            : undefined
+        }
       />
 
-      {id ? <GetStartedChecklist wsId={id} /> : null}
+      {id && canWrite ? <GetStartedChecklist wsId={id} /> : null}
 
       <section>
         <h2 className="sr-only">{t('detail.tabProjects')}</h2>
@@ -111,14 +141,14 @@ export function WorkspaceDetail() {
 
         {projects.data && projectCount === 0 && (
           <EmptyState
-            icon={FolderKanban}
-            title={t('detail.emptyTitle')}
-            description={t('detail.emptyBody')}
-            action={{
-              label: t('detail.emptyCta'),
-              icon: Plus,
-              onClick: () => setNewProjectOpen(true),
-            }}
+            icon={canWrite ? FolderKanban : Eye}
+            title={canWrite ? t('detail.emptyTitle') : t('detail.readOnlyEmptyTitle')}
+            description={canWrite ? t('detail.emptyBody') : t('detail.readOnlyEmptyBody')}
+            action={
+              canWrite
+                ? { label: t('detail.emptyCta'), icon: Plus, onClick: () => setNewProjectOpen(true) }
+                : undefined
+            }
           />
         )}
 
@@ -218,18 +248,10 @@ function NewProjectDialog({
 }) {
   const { t } = useTranslation('workspaces');
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('');
-
-  // Reset state on close.
-  useEffect(() => {
-    if (!open) {
-      setName('');
-      setDescription('');
-      setTagsInput('');
-    }
-  }, [open]);
 
   const create = useMutation({
     mutationFn: () =>
@@ -241,11 +263,24 @@ function NewProjectDialog({
           .map((tag) => tag.trim())
           .filter(Boolean),
       }),
-    onSuccess: () => {
+    onSuccess: (project) => {
       qc.invalidateQueries({ queryKey: ['projects', workspaceId] });
       onClose();
+      // The next step is inside the new project.
+      navigate(`/workspaces/${workspaceId}/projects/${project.id}`);
     },
   });
+
+  // Reset the form (and the previous error) on close.
+  const { reset } = create;
+  useEffect(() => {
+    if (!open) {
+      setName('');
+      setDescription('');
+      setTagsInput('');
+      reset();
+    }
+  }, [open, reset]);
 
   return (
     <Dialog

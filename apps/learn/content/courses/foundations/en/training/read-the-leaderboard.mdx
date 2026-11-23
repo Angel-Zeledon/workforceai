@@ -1,0 +1,36 @@
+---
+title: "Read the leaderboard"
+description: "Find the best model, check the ranking metric and compare two candidates side by side."
+kind: app
+minutes: 7
+app:
+  section: runs
+  demo: true
+theory: ["evaluation/classification-metrics", "evaluation/confusion-matrix"]
+docs: ["guides/runs/read-a-run", "modeling/metrics"]
+checkpoint: "You should see the Compare tab filled with a Metrics table, a Winner column and the confusion matrix of both candidates."
+---
+
+When a run finishes it opens on the **Leaderboard** tab. A ranking is only useful if you know what it ranks by and how far apart the rows really are. In this step you read the table for the churn run, then put the two best candidates next to each other.
+
+<Steps>
+
+1. Select **Runs** in the sidebar and open your finished run.
+2. On the **Leaderboard** tab, read the **Best model** card: the winning candidate, its main metrics, **Training time** and **Model size**.
+3. Scroll to **All models** and read the caption above the table, for example `ranked by Accuracy`. That is the metric that decided the order.
+4. Click another column heading, such as **Recall** or **AUC**, to sort by it. Notice whether the winner changes.
+5. Find the **Baseline** row. It is a dummy reference and is never ranked. Compare each candidate with it.
+6. Open the **Compare** tab. Choose **Model A** and **Model B**, then read **Metrics** (the difference and the **Winner** column), **Pipeline structure** and **Diagnostics**.
+7. Back in the table, select **View details** on the best candidate and open its **Plots** tab to see the **Confusion matrix** and **ROC curve**.
+
+</Steps>
+
+<Tip title="Do not read only the top row">
+A score is an average over cross-validation folds. If the top two candidates are very close, prefer the simpler or faster one and look at **Training time** and **Model size** too.
+</Tip>
+
+## Why this matters
+
+A single number hides trade-offs. Accuracy rewards a model that predicts "stays" for almost everyone when most customers stay, while **Recall** shows how many of the real churners you caught. Re-sorting the table and reading the confusion matrix is how you see what the headline metric does not tell you.
+
+Comparing two candidates also guards against false confidence. A difference in the third decimal between two models is usually inside the run-to-run noise, so the honest conclusion is "tie", and the tie is broken by cost and simplicity.

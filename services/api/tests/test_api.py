@@ -154,6 +154,15 @@ def test_setup_status_before_bootstrap(client: TestClient) -> None:
     assert body["user_count"] == 0
 
 
+def test_bootstrap_rejects_weak_or_overlong_password(client: TestClient) -> None:
+    for pw in ("short9999", "é" * 40):  # 9 chars; 80 UTF-8 bytes
+        r = client.post(
+            "/api/v1/setup/bootstrap",
+            json={"email": "a@example.com", "password": pw, "workspace_name": "W"},
+        )
+        assert r.status_code == 422, pw
+
+
 def test_bootstrap_creates_admin_and_workspace(client: TestClient) -> None:
     r = client.post(
         "/api/v1/setup/bootstrap",

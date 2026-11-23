@@ -19,7 +19,23 @@ lib/i18n.ts                                  locales and UI strings
 lib/urls.ts                                  LEARN_URL, SITE_URL, APP_URL, appLink(section)
 lib/docs-catalog.json                        docs titles (generated: npm run catalogs)
 lib/progress.ts                              reader progress in localStorage (best effort)
+
+app/courses/..., app/verify/, app/es/...     training courses (academy), thin wrappers
+content/courses/index.json                   course catalog order
+content/courses/<id>/course.json             course metadata, modules, steps (en/es)
+content/courses/<id>/<locale>/<module>/<step>.mdx  one file per step and locale (en is the source)
+components/academy/                          CoursePages (server), CourseWidgets, ExamClient,
+                                             SignInDialog, AccountButton, SignInLanding,
+                                             CertificatesClient, VerifyClient, CertificateActions
+lib/courses.ts                               course loader (build time, fs), fallback, step params
+lib/course-links.ts                          course routes + view types (client-safe)
+lib/academy.ts                               academy API client, learner session, course progress
+lib/academy-i18n.ts                          academy UI strings
 ```
+
+Courses format and API: `docs/superpowers/specs/2026-11-22-academy-design.md`
+(sections 6 to 8). `NEXT_PUBLIC_ACADEMY_API` overrides the API base
+(default `${NEXT_PUBLIC_APP_URL}/api/v1/academy`).
 
 ## Commands
 

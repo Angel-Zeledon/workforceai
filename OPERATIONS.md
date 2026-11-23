@@ -264,7 +264,174 @@ is trained on creation. Policy lives in `services/api/pycaret_server/demo.py`.
   samples are never touched), then the user. A demo that left rows in a
   workspace it did not create is deactivated and anonymised instead.
 
+## Payments with ONVO Pay
+
+ONVO Pay (onvopay.com) sells the hosted workspace plans (`pro`, `team`) as
+monthly subscriptions, next to Stripe or on its own. It is **off** until the
+variables below are set; with neither Stripe nor ONVO configured every
+workspace stays on the unlimited `self_hosted` plan. The $20,000 platform
+license is a sales-led contract, not sold online (the Usage & plan page says
+so); ONVO only sells what the plan model has: `pro` and `team`.
+
+| Variable (`PYCARET_` or `MLFLOW_`) | Default | Notes |
+|---|---|---|
+| `ONVO_MODE` | `test` | `test` or `live`; both keys must carry that prefix |
+| `ONVO_SECRET_KEY` | unset | `onvo_test_secret_key_...`; server only, never returned or logged |
+| `ONVO_PUBLISHABLE_KEY` | unset | `onvo_test_publishable_key_...`; sent to the browser for ONVO's frame |
+| `ONVO_WEBHOOK_SECRET` | unset | the secret ONVO shows for the webhook (sent as `X-Webhook-Secret`) |
+| `ONVO_PRICE_ID_PRO` / `_TEAM` | unset | recurring monthly ONVO price ids; a plan without one is not offered |
+| `ONVO_SYNC_INTERVAL_MINUTES` | `60` | how often live ONVO subscriptions are re-read |
+| `PLAN_PRICE_LABEL_PRO` / `_TEAM` | placeholder | the price text the plan cards show; keep it equal to the ONVO price |
+
+Prices are configured **at ONVO** (create a product and a recurring monthly
+price per plan in ONVO's dashboard, copy the price ids above). The server
+never invents an amount: receipts show the amount and currency ONVO reports.
+
+How it works:
+
+- **Checkout.** An owner / admin clicks Upgrade; the API creates the ONVO
+  customer (once) and an `incomplete` subscription with the workspace id in
+  its metadata, and the web app opens ONVO's own payment iframe
+  (`https://sdk.onvopay.com/sdk.js`). The card is typed into ONVO's frame;
+  it never reaches mlflow. A second click within 30 minutes pays the same
+  subscription.
+- **The plan changes only from ONVO's API.** ONVO webhooks carry a static
+  shared secret, not a body signature, so a delivery is only a hint of which
+  subscription to re-read with the secret key. The state is applied from
+  that read on the payer's return (`.../billing/onvo/confirm`), on a webhook
+  and on the `system:onvo-sync` job, ordered by ONVO's `updatedAt`.
+  `active` / `trialing` / `past_due` keep the paid plan; `canceled`,
+  `unpaid`, `incomplete_expired` return to `free`; `incomplete` changes
+  nothing.
+- **Webhook.** Register `https://app.mlflow.es/api/v1/billing/onvo/webhook`
+  in ONVO with the events `subscription.renewal.succeeded`,
+  `subscription.renewal.failed`, `payment-intent.succeeded` and
+  `payment-intent.failed`. Wrong or missing `X-Webhook-Secret` answers 401;
+  without `ONVO_WEBHOOK_SECRET` the route answers 503 and the sync job alone
+  applies renewals. Redeliveries are recorded once in `billing_events`.
+- **Payments and email.** Each paid period is one `billing_payments` row
+  (unique per subscription and period end), listed to owners / admins under
+  Settings > Usage & plan, and emailed once to the workspace owners and
+  admins when SMTP is configured. Plan changes and payments write `SYSTEM`
+  audit-log rows (`billing.plan_changed`, `billing.payment_received`).
+- **Cancel.** ONVO has no customer portal: owners / admins cancel at period
+  end (or undo it) from Usage & plan. Never an immediate cancellation; a
+  subscription cancelled from ONVO's dashboard returns the workspace to
+  `free` on the next read.
+- **CSP.** The web app sends no Content-Security-Policy today. If one is
+  added, allow `script-src https://sdk.onvopay.com` and
+  `frame-src https://sdk.onvopay.com`.
+
+Turning it on (test mode first): set `MLFLOW_ONVO_MODE=test`,
+`MLFLOW_ONVO_SECRET_KEY`, `MLFLOW_ONVO_PUBLISHABLE_KEY`,
+`MLFLOW_ONVO_WEBHOOK_SECRET`, `MLFLOW_ONVO_PRICE_ID_PRO` (and `_TEAM`),
+`MLFLOW_PLAN_PRICE_LABEL_PRO` (and `_TEAM`), run `pycaret-server migrate`
+(revision `d4e8a2c6f1b3`), restart the API, pay with an ONVO test card and
+check the payment under Usage & plan. Switch to live keys and
+`MLFLOW_ONVO_MODE=live` only after that.
+
 ---
+
+## Academy (learning.mlflow.es courses)
+
+Learner accounts, course progress, exams and certificates for the learning
+site live under `/api/v1/academy` (design:
+`docs/superpowers/specs/2026-11-22-academy-design.md`). Learners are not app
+users and get no access to the app.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PYCARET_ACADEMY_ENABLED` | `true` | `false` answers 404 on every academy route |
+| `PYCARET_ACADEMY_SITE_URL` | `https://learning.mlflow.es` | base of magic links and of the verify link on certificates |
+| `PYCARET_ACADEMY_CORS_ORIGINS` | `["https://learning.mlflow.es"]` | browsers allowed to call `/api/v1/academy/*` (add `http://localhost:3022` for local dev) |
+| `PYCARET_ACADEMY_LOGIN_TTL_MINUTES` | `30` | magic-link lifetime |
+| `PYCARET_ACADEMY_SESSION_TTL_DAYS` | `14` | learner session lifetime |
+| `PYCARET_RATE_LIMIT_ACADEMY_AUTH_IP` / `_MAIL_EMAIL` / `_VERIFY_IP` | `10` / `3` / `20` | per hour (`PYCARET_RATE_LIMIT_ACADEMY_AUTH_WINDOW_SECONDS`) |
+| `PYCARET_RATE_LIMIT_ACADEMY_PUBLIC_IP` | `60` | certificate lookups per minute per IP |
+| `PYCARET_RATE_LIMIT_ACADEMY_WRITE` | `600` | progress / exam writes per hour per learner |
+
+Sign-up and sign-in need SMTP (they answer 503 without `PYCARET_SMTP_HOST`).
+Behind the proxy keep `PYCARET_TRUST_FORWARDED_FOR=true` so the per-IP limits
+see the client address. Deploy: run migrations (`d5a8e3c1f7b2`), then rebuild
+the `learn` image (it calls `https://app.mlflow.es/api/v1/academy` unless
+`NEXT_PUBLIC_ACADEMY_API` is set at build time).
+
+To revoke a certificate (it then verifies as "revoked"):
+
+```sql
+UPDATE academy_certificates SET revoked_at = now() WHERE code = 'MLF-XXXX-XXXX-XXXX';
+```
+
+## Google sign-in
+
+"Continue with Google" on the sign-in and sign-up pages (OAuth 2.0 authorization
+code + PKCE over OpenID Connect). It is off, and the button hidden, until all of
+these are set: `MLFLOW_GOOGLE_CLIENT_ID`, `MLFLOW_GOOGLE_CLIENT_SECRET` (the
+`PYCARET_GOOGLE_CLIENT_ID` / `PYCARET_GOOGLE_CLIENT_SECRET` names work too) and
+`PYCARET_PUBLIC_BASE_URL`. `GET /api/v1/auth/config` reports `google_enabled`.
+
+### Create the OAuth client (Google Cloud Console)
+
+1. Open <https://console.cloud.google.com/>, create or pick a project.
+2. **Google Auth Platform -> Branding** (APIs & Services -> OAuth consent
+   screen): user type **External**; app name `mlflow`; support email; logo
+   optional; **Authorized domain** `mlflow.es`; links to the home page, privacy
+   policy and terms. **Data access**: scopes `openid`, `email`, `profile` (all
+   non-sensitive, no Google review). **Audience -> Publish app** ("In
+   production"); while in "Testing" only listed test users can sign in.
+3. **Clients -> Create client** (Credentials -> Create credentials -> OAuth
+   client ID), type **Web application**:
+   - Authorized JavaScript origins: `https://app.mlflow.es`
+   - Authorized redirect URIs: `https://app.mlflow.es/api/v1/auth/google/callback`
+4. Copy the client ID and the client secret.
+
+The redirect URI is always `<PYCARET_PUBLIC_BASE_URL>/api/v1/auth/google/callback`
+(never taken from request headers) and must match Google's console **byte for
+byte** (https, no trailing slash). Behind the Caddy ingress `/api/*` already
+reaches the API on the app host, so nothing else needs routing.
+
+### Turn it on
+
+In `/opt/mlflow-es/.env`:
+
+```
+MLFLOW_GOOGLE_CLIENT_ID=<client id>.apps.googleusercontent.com
+MLFLOW_GOOGLE_CLIENT_SECRET=<client secret>
+```
+
+(`PYCARET_PUBLIC_BASE_URL` is already `https://${PYCARET_APP_DOMAIN}` in the
+prod compose file.) Then deploy (the release adds migration `d5b8a3c7e2f4`, the `user_identities`
+table) and open `/login` in a private window. Keep the secret out of git and
+screenshots; rotate it in the console if it leaks.
+
+### How it behaves
+
+- **State, nonce, PKCE.** `GET /auth/google/start` keeps a random state, nonce
+  and PKCE verifier in a signed 10-minute HttpOnly cookie (bound to the browser
+  that started the flow). The callback needs that cookie and a matching `state`.
+  The `id_token` is checked for signature (Google's JWKS, cached 1 h, refetched
+  once on an unknown key), issuer, audience, expiry and nonce; `email_verified`
+  must be true.
+- **Existing account, same email.** Linked and signed in, only when that
+  account's email is verified here. An account whose email was never verified
+  is never linked (whoever registered it may not own the mailbox): the person is
+  told to verify, or reset the password, and try again.
+- **New email.** An account and personal workspace are created only while
+  `PYCARET_ALLOW_PUBLIC_SIGNUP=true`. Otherwise the person sees "ask your
+  administrator or contact sales"; nothing is created. A new account has no
+  password until the person uses "Forgot password".
+- **Email verification gate.** A Google-verified email counts as verified.
+- **Sessions.** The browser lands on `/auth/google/callback#rt=...` (a
+  refresh token in the URL fragment, never sent to a server or logged) and the
+  web app redeems it once. A linked identity keeps signing in if the Google
+  address changes; deleting the account unlinks it.
+- **Rate limit.** Start and callback share the login per-IP limit.
+
+Errors come back as `/login?google_error=<code>` (`signup_disabled`,
+`link_unverified`, `email_unverified`, `email_missing`, `identity_conflict`,
+`account_inactive`, `terms_required`, `state_invalid`, `cancelled`,
+`token_invalid`, `exchange_failed`, `provider_unavailable`), shown translated
+(en, es). The server log has the reason without secrets.
 
 ## Troubleshooting
 

@@ -205,12 +205,25 @@ describe('NewExperiment launch', () => {
     );
   });
 
-  it('uses the localized reason when the server sends a known reason_code', async () => {
+  it('uses the localized reason for a known reason_code and the server text for an unknown one', async () => {
+    profileMock.mockResolvedValue({
+      suggested_task: {
+        task: 'regression',
+        target: 'price',
+        reason: 'English text',
+        reason_code: 'continuous',
+        params: { target: 'price', dtype: 'float64', unique: 40, rows: 100 },
+      },
+    });
+    const { unmount } = renderPage();
+    await waitFor(() =>
+      expect(screen.getByTestId('task-suggestion')).toHaveTextContent(/continuous quantity, so this is regression/),
+    );
+    unmount();
     profileMock.mockResolvedValue({
       suggested_task: { task: 'regression', target: 'price', reason: 'English text', reason_code: 'unknown_code' },
     });
     renderPage();
-    // Unknown code: falls back to the server text.
     await waitFor(() => expect(screen.getByTestId('task-suggestion')).toHaveTextContent('English text'));
   });
 });

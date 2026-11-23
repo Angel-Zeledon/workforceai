@@ -1,0 +1,36 @@
+---
+sourceHash: "a56c44b38add"
+title: "El panel de monitorización"
+description: "Lee la salud de un despliegue: tráfico, errores, latencia y la pestaña Monitorizar."
+kind: app
+minutes: 6
+app:
+  section: health
+  demo: true
+theory: ["mlops/monitoring"]
+docs: ["monitoring/drift-and-alerts", "concepts/deployments-and-monitoring"]
+checkpoint: "Deberías ver contadores distintos de cero en la pestaña Resumen y el panel Umbrales de deriva en la pestaña Monitorizar, con el número de predicciones registradas hasta ahora."
+---
+
+Un modelo en vivo puede fallar de dos maneras: el servicio puede romperse (errores, lentitud) o el modelo puede empeorar en silencio. El primer tipo aparece en los contadores, el segundo en la deriva. Este paso recorre ambos para tu despliegue de bajas.
+
+<Steps>
+
+1. Envía algunas filas de prueba más desde la pestaña **Probar** de tu despliegue para que haya tráfico que mirar.
+2. Abre la pestaña **Resumen**. Lee **Predicciones**, **Errores**, **Latencia p50** y **Latencia p95**. La latencia se mide sobre las últimas 100 predicciones.
+3. Baja hasta **Predicciones recientes** y cambia entre todas, correctas y con error. Abre una para ver su entrada y su salida.
+4. Selecciona **Despliegues** en la barra lateral y abre la pestaña **Salud**. En **Métricas del despliegue**, elige tu despliegue en **Despliegue** y lee el gráfico de métricas de la última hora.
+5. En la misma pestaña, mira **Monitoreo de deriva**, la lista de cada **Informe de deriva**, que puedes filtrar por gravedad. Permanece vacía hasta que existan suficientes predicciones.
+6. Vuelve a tu despliegue, selecciona **Monitorizar** y lee el panel **Umbrales de deriva**: **Umbral de PSI (todas las variables)**, **Mín. de valores por variable**, **Tamaño de la referencia (predicciones)** y **Ventana actual (predicciones)**. Anota cuántas predicciones se han registrado hasta ahora.
+
+</Steps>
+
+<Note>
+En la demo puedes leer estas pantallas, pero no puedes cambiar los ajustes de deriva ni crear reglas de alerta. Además, una comprobación de deriva puntúa una variable solo después de varios cientos de predicciones registradas en cada lado (500 por defecto), más de las que produce una sesión corta de demo, así que no esperes informes de deriva aquí.
+</Note>
+
+## Por qué importa
+
+Mirar primero los contadores es un hábito que vale la pena cultivar. Un aumento repentino de **Errores** suele significar que quien llama envía las columnas equivocadas; un aumento de **Latencia p95** significa que los usuarios están esperando; una línea plana de **Predicciones** significa que nadie llama al modelo. Nada de esto requiere estadística, y todo ello puede romper un proceso de negocio.
+
+La deriva es la señal más lenta. mlflow compara las entradas que recibe tu endpoint con una referencia fija, y se niega a puntuar una variable con muy pocos valores en lugar de informar "sin deriva" sobre algo que no ha medido. El siguiente paso explica qué significa la puntuación de deriva.

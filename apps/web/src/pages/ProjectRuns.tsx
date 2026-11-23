@@ -3,7 +3,7 @@
  * project, newest first. Server-paginated (`GET /projects/{id}/runs`).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
@@ -39,13 +39,15 @@ export function ProjectRuns() {
   // The search runs on the server so it covers every page, not only the one
   // on screen; debounced so typing does not fire a request per keystroke.
   const [q, setQ] = useState('');
+  const qRef = useRef('');
   useEffect(() => {
     const id = setTimeout(() => {
       const next = search.trim();
-      setQ((prev) => {
-        if (prev !== next) setPage(0);
-        return next;
-      });
+      if (next !== qRef.current) {
+        qRef.current = next;
+        setQ(next);
+        setPage(0);
+      }
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [search]);

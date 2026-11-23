@@ -74,8 +74,13 @@
     "navLabel": "Legal",
     "lastUpdated": "Última actualización: {{date}}",
     "contents": "Contenido",
-    "englishOnly": "Este documento solo está disponible en inglés. Las traducciones requieren revisión legal antes de publicarse.",
-    "templateNote": "Plantilla: haz que un asesor legal la revise antes de publicarla."
+    "englishOnly": "Este documento solo está disponible en inglés. La versión en inglés es la legalmente vinculante. Las traducciones requieren revisión legal antes de publicarse.",
+    "templateNote": "Plantilla: haz que un asesor legal la revise antes de publicarla.",
+    "titles": {
+      "terms": "Términos de uso",
+      "privacy": "Política de privacidad",
+      "cookies": "Política de cookies"
+    }
   },
   "cookieNotice": {
     "regionLabel": "Aviso de almacenamiento",
@@ -248,5 +253,8 @@
   },
   "access": {
     "readOnlyWorkspace": "Tu rol en el espacio de trabajo es de solo lectura: puedes ver esto, pero no cambiarlo."
+  },
+  "typedConfirm": {
+    "label": "Escribe «{{name}}» para confirmar"
   }
 }

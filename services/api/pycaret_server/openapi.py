@@ -146,6 +146,10 @@ TAGS: list[dict[str, str]] = [
     {"name": "billing", "description": "Plans and usage."},
     {"name": "audit-logs", "description": "Audit trail of changes."},
     {"name": "Public", "description": "Unauthenticated endpoints used by the marketing site."},
+    {
+        "name": "Academy",
+        "description": "Learner accounts, course progress, exams and certificates for learning.mlflow.es (separate from app users).",
+    },
     {"name": "setup", "description": "First-run setup of a self-hosted install."},
     {"name": "admin", "description": "Installation administration (admin scope)."},
     {"name": "admin-backup", "description": "Backup and restore (admin scope)."},
@@ -327,7 +331,10 @@ def _decorate(schema: dict[str, Any]) -> dict[str, Any]:
             if _secured(op):
                 # Only the current names: the legacy header is documented in
                 # the components (and accepted), not offered per operation.
+                anonymous_ok = {} in (op.get("security") or [])
                 op["security"] = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
+                if anonymous_ok:  # public deployments: no credential needed
+                    op["security"].append({})
                 for code, resp in _STANDARD_ERRORS.items():
                     responses.setdefault(code, resp)
                 for code, resp in responses.items():

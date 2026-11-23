@@ -1,0 +1,45 @@
+---
+sourceHash: "761bb8cf2aa8"
+title: "Detectar problemas en los datos"
+description: "Reconoce valores faltantes, valores atípicos, desbalance, duplicados y fuga de datos, y dónde los marca mlflow."
+kind: concept
+minutes: 8
+app:
+  section: data
+  demo: true
+theory: ["data/missing-values", "data/outliers", "data/imbalanced-data", "data/data-leakage"]
+docs: ["guides/data/explore", "concepts/data"]
+---
+
+## La idea
+
+La mayor parte del tiempo de un proyecto de aprendizaje automático se dedica a los datos, porque un modelo aprende en silencio todo lo que contienen, incluidos sus errores. Unos pocos problemas causan la mayor parte del daño, y cada uno tiene un síntoma típico.
+
+**Los valores faltantes** son celdas vacías. Importan porque muchos algoritmos no saben manejarlos, y porque la razón por la que falta un valor puede aportar información por sí misma. Tienes que decidir si los rellenas (imputación), si eliminas la columna o si conservas una señal de que el valor faltaba.
+
+**Los valores atípicos** son valores muy alejados del resto. Algunos son errores, como una edad de 250, y otros son reales, como un cliente muy grande. En ambos casos pueden distorsionar las medias y la escala de una columna, así que decides por columna si los conservas, los recortas o los investigas.
+
+**El desbalance de clases** significa que un resultado es mucho más raro que otro. Un modelo puede obtener una exactitud alta prediciendo siempre la clase común y perdiendo todos los casos que te importan.
+
+**Los duplicados y las columnas constantes o tipo ID** no aportan información. Las filas duplicadas exactas pueden meter el mismo caso en el entrenamiento y en la prueba. Una columna ID con un valor distinto en cada fila invita al modelo a memorizar en lugar de aprender.
+
+**La fuga de datos** es la más peligrosa. Una columna contiene información que no estará disponible cuando hagas una predicción real, por ejemplo un campo que se rellena después del resultado. El modelo parece excelente en las pruebas y falla en el uso.
+
+## Cómo te ayuda mlflow
+
+Abre **Datos**, selecciona **Explorar** en un conjunto de datos y usa el **Perfil de datos**. La pestaña **Faltantes** muestra la **Tasa de faltantes por columna**. La pestaña **Columnas** muestra **Atípicos (IQR)** para las columnas numéricas y etiqueta las columnas como **Tipo ID** o **Constante**. La pestaña **Calidad** contiene **Todos los avisos**, agrupados por gravedad, y tres tarjetas que necesitan una variable objetivo: **Fuga de la variable objetivo**, **Columnas duplicadas** y **Balance de clases**. Una asociación con la variable objetivo de 0,80 o más se marca como posible fuga, y una proporción de clases de 3 o más es un aviso.
+
+La corrección llega después, en **Pipeline Studio**. Los pasos de imputación, de valores atípicos y los estructurales, como **Eliminar columnas**, resuelven la mayoría de lo que encuentra el perfil. mlflow solo informa y sugiere; decidir es tu trabajo.
+
+## Errores comunes
+
+- Confiar en el puntaje de calidad sin abrir los avisos que hay detrás.
+- Rellenar los valores faltantes con la media sin preguntarte por qué faltan.
+- Eliminar valores atípicos que son reales e importantes, como tus mejores clientes.
+- Juzgar un modelo por la exactitud cuando las clases están muy desequilibradas.
+- Conservar una columna que solo se conoce después del resultado, porque "mejora" la puntuación.
+- Tratar una marca como una prueba. Una asociación fuerte puede ser legítima; pregúntate si ese valor existe en el momento de la predicción.
+
+## Adónde ir después
+
+Abre la muestra de churn y elige el aviso que más te preocupe; anota qué harías al respecto. Para las técnicas en detalle, lee [Valores faltantes](/data/missing-values/), [Valores atípicos](/data/outliers/), [Datos desbalanceados](/data/imbalanced-data/) y [Fuga de datos](/data/data-leakage/).

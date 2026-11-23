@@ -10,7 +10,8 @@ Tables (v1):
 - users                     local user store
 - workspaces                top-level containers
 - workspace_members         user × workspace × role
-- billing_events            processed Stripe webhook event ids (idempotency)
+- billing_events            processed Stripe / ONVO webhook event ids (idempotency)
+- billing_payments          payments a provider confirmed (receipts list)
 - data_sources              CSV upload / S3 / Postgres connection
 - projects                  inside a workspace
 - project_members           explicit per-project role (viewer / editor / owner)
@@ -165,6 +166,24 @@ class DemoGrant(UUIDMixin, TimestampMixin, Base):
     ip_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
 
 
+class UserIdentity(UUIDMixin, TimestampMixin, Base):
+    """An external sign-in identity (Google) linked to a user.
+
+    ``(provider, subject)`` is the stable key: a linked person still signs in
+    after changing the email address at the provider.
+    """
+
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_user_identities_subject"),)
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(256))
+
+
 class SalesLead(UUIDMixin, TimestampMixin, Base):
     """A "contact sales" submission from the public landing page.
 
@@ -249,6 +268,21 @@ class Workspace(UUIDMixin, TimestampMixin, Base):
     # ``created`` (epoch seconds) of the last Stripe event applied to this
     # workspace; older deliveries are skipped (Stripe does not order them).
     billing_event_created: Mapped[int | None] = mapped_column(BigInteger)
+    # ONVO Pay (second provider). The customer is created by this server;
+    # the subscription is the one this workspace opened most recently (an
+    # unpaid ``incomplete`` one while the payment frame is open). State is
+    # only ever copied from the subscription read back from ONVO's API.
+    onvo_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    onvo_subscription_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    onvo_subscription_status: Mapped[str | None] = mapped_column(String(32))
+    # ONVO's ``updatedAt`` of the last state applied: older reads are skipped.
+    onvo_subscription_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    onvo_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    onvo_cancel_at_period_end: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # When the pending subscription was opened (a second click reuses it).
+    onvo_checkout_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     members: Mapped[list[WorkspaceMember]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan"
@@ -281,6 +315,32 @@ class BillingEvent(UUIDMixin, TimestampMixin, Base):
     workspace_id: Mapped[str | None] = mapped_column(
         ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
     )
+
+
+class BillingPayment(UUIDMixin, TimestampMixin, Base):
+    """A payment a provider confirmed for a workspace (the receipts list).
+
+    ``provider_ref`` is unique, so the same payment seen by the payer's
+    return, a webhook and the periodic sync is recorded (and emailed) once.
+    For ONVO it is the subscription id plus the paid period's end.
+    ``amount_minor`` / ``currency`` are what the provider reports; ``None``
+    when it did not say.
+    """
+
+    __tablename__ = "billing_payments"
+
+    workspace_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
+    )
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider_ref: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    subscription_id: Mapped[str | None] = mapped_column(String(64))
+    plan: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    amount_minor: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[str | None] = mapped_column(String(8))
+    paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WorkspaceMember(UUIDMixin, TimestampMixin, Base):
@@ -1998,3 +2058,113 @@ class RetrainDecision(UUIDMixin, TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+
+
+# -----------------------------------------------------------------------------
+# academy (learning.mlflow.es): learner accounts, progress, exams, certificates
+# -----------------------------------------------------------------------------
+# Learners are NOT users: they have no workspace, session or API key in the
+# app and their tokens are only accepted by /api/v1/academy routes.
+
+
+class AcademyLearner(UUIDMixin, TimestampMixin, Base):
+    """A learning-site account: name + verified email, no password."""
+
+    __tablename__ = "academy_learners"
+
+    email: Mapped[str] = mapped_column(String(256), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    locale: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademyLoginToken(UUIDMixin, TimestampMixin, Base):
+    """Single-use magic link. Only the SHA-256 is stored.
+
+    ``pending_name`` is the name typed at sign-up while the address was not
+    verified yet; it is applied only when this link is used, so a sign-up
+    with someone else's address cannot rename that person's account.
+    """
+
+    __tablename__ = "academy_login_tokens"
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    pending_name: Mapped[str | None] = mapped_column(String(120))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademySession(UUIDMixin, TimestampMixin, Base):
+    """Opaque bearer session of the learning site (hash only)."""
+
+    __tablename__ = "academy_sessions"
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AcademyProgress(UUIDMixin, TimestampMixin, Base):
+    """One completed course step (``step`` = ``"<module>/<step>"``)."""
+
+    __tablename__ = "academy_progress"
+    __table_args__ = (
+        UniqueConstraint("learner_id", "course_id", "step", name="uq_academy_progress_step"),
+    )
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    step: Mapped[str] = mapped_column(String(160), nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AcademyExamAttempt(UUIDMixin, TimestampMixin, Base):
+    """One exam attempt. ``plan`` (drawn question ids + option order) never leaves the server."""
+
+    __tablename__ = "academy_exam_attempts"
+    __table_args__ = (Index("ix_academy_attempts_learner_course", "learner_id", "course_id"),)
+
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    course_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    locale: Mapped[str] = mapped_column(String(8), nullable=False)
+    plan: Mapped[list] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score: Mapped[float | None] = mapped_column(Float)
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    result: Mapped[dict | None] = mapped_column(JSON)
+
+
+class AcademyCertificate(UUIDMixin, TimestampMixin, Base):
+    """A passed course: one per learner and course, publicly verifiable by ``code``."""
+
+    __tablename__ = "academy_certificates"
+    __table_args__ = (
+        UniqueConstraint("learner_id", "course_id", name="uq_academy_certificate_course"),
+    )
+
+    code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
+    learner_id: Mapped[str] = mapped_column(
+        ForeignKey("academy_learners.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    course_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    learner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt_id: Mapped[str | None] = mapped_column(String(36))

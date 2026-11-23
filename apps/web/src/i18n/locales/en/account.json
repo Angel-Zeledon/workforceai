@@ -14,7 +14,8 @@
     "mismatch": "Passwords do not match.",
     "signsOutOthers": "Changing your password signs you out of your other devices. API keys keep working: revoke them on the API keys page if they may be compromised.",
     "submit": "Change password",
-    "changed": "Password changed."
+    "changed": "Password changed.",
+    "tooLong": "Password must be at most {{max}} bytes (accented and special characters take more than one)."
   },
   "language": {
     "header": "Language",
@@ -41,7 +42,7 @@
     "deleteBody": "Permanently delete your account. Workspaces where you are the only member are deleted with it.",
     "delete": "Delete my account",
     "dialogTitle": "Delete your account?",
-    "dialogBody": "This cannot be undone. You will be signed out everywhere.",
+    "dialogBody": "This cannot be undone. You will be signed out everywhere, and workspaces where you are the only member will be deleted with your account.",
     "confirmDelete": "Delete account",
     "typeToConfirm": "Type {{email}} to confirm",
     "yourEmail": "your email"

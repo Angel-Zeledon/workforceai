@@ -1,0 +1,36 @@
+---
+title: "Profile a dataset"
+description: "Open the data profile and read the quality score, columns, correlations and warnings."
+kind: app
+minutes: 8
+app:
+  section: data
+  demo: true
+theory: ["data/exploratory-data-analysis"]
+docs: ["guides/data/explore"]
+checkpoint: "You should see the Data profile page with six tabs and a Quality score with a grade, and you can name the columns with the most missing values, if any."
+---
+
+Before you train anything, look at the data. The **Data profile** summarises a data source in one place: its size, its columns, where values are missing, which columns move together and which problems mlflow noticed. The profile is computed by fixed rules, so the same data always gives the same profile. In this step you read the profile of the employee sample.
+
+<Steps>
+
+1. Select **Data** in the sidebar, then select **Explore** on the employee data source. The **Data profile** page opens with six tabs: **Overview**, **Columns**, **Correlations**, **Missing**, **Quality** and **Sample**.
+2. On **Overview**, read the tiles: **Quality**, **Rows**, **Columns**, **Missing**, **Duplicates**, and the counts of **Numeric** and **Categorical** columns. Look at **Top columns by missing**.
+3. Open **Columns**. Select a numeric column and read its **Distribution** and **Statistics** (**Min**, **Median**, **Mean**, **Std**, **Skew**, **Outliers (IQR)**). Then select a categorical column and read its **Top values**.
+4. Open **Correlations** and read the **Strongest correlations** table. Note the pair with the largest value of r.
+5. Open **Quality**. Read the **Quality score** card, which lists each check with its penalty and weight, then read **All warnings** and the **Target leakage** and **Class balance** cards.
+6. Open **Sample** and check that the first rows look as you expect.
+7. Write down three questions the profile raised, for example about a column that looks suspicious.
+
+</Steps>
+
+<Note title="Why the target cards may be empty">
+Target leakage and class balance need to know the target. mlflow does not guess it; it uses the target of a pipeline that already uses the data source. Because the demo's churn pipeline uses this sample, those cards should have content.
+</Note>
+
+## Why this matters
+
+Exploratory data analysis finds in minutes the problems that would otherwise surface weeks later as a model that does not work. A column with many empty cells, a category spelled in several ways, or a column that is a copy of the answer all show up here. The quality score is useful as a summary, but the real value is the list of reasons behind it: each warning names a column and the number that triggered it.
+
+Treat every flag as a question, not a verdict. A strong link between a column and the target may be real signal or it may be leakage. The test is whether you would know that value at the moment of prediction. The next step explains the most common data problems and what to do about them.
