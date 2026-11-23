@@ -87,7 +87,8 @@ describe('<DriftAlertsPanel>', () => {
     const first = render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
     expect(await screen.findByText(/falls below 60 % of its threshold/)).toBeInTheDocument();
     first.unmount();
-    const { resolve_ratio: _omit, ...old } = SETTINGS;
+    const old: Partial<DriftSettings> = { ...SETTINGS };
+    delete old.resolve_ratio;
     settingsMock.mockResolvedValue(old);
     render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
     expect(await screen.findByText(/falls below 80 % of its threshold/)).toBeInTheDocument();
