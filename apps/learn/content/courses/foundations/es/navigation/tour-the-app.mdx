@@ -1,5 +1,5 @@
 ---
-sourceHash: "0e705e53e122"
+sourceHash: "e1c11ea48fcd"
 title: "Recorrido por la aplicación"
 description: "Aprende la barra lateral, la ruta de navegación, la barra de flujo del proyecto y la paleta de comandos."
 kind: app
@@ -12,13 +12,23 @@ docs: ["getting-started/tour"]
 checkpoint: "Deberías ver la página Resumen del proyecto con seis pasos de flujo de trabajo, y una paleta de comandos que lleva a una página cuando escribes parte de su nombre."
 ---
 
-mlflow tiene la misma estructura alrededor de cada pantalla: una barra lateral, una ruta de navegación (breadcrumb) y un encabezado de página. Cuando las conoces, siempre sabes dónde estás. En este paso visitas cada parte en la demo.
+En este paso recorres cada parte de la estructura de mlflow en la demo: la barra de flujo, la barra lateral, la ruta de navegación, el selector de contexto y la paleta de comandos. Importa porque esa estructura es la misma en todas las pantallas: cuando la conoces, siempre sabes dónde estás y qué toca después, y no pierdes un pipeline ni un modelo.
+
+## La idea
+
+El orden de la barra lateral es el flujo de trabajo de aprendizaje automático en miniatura: primero los datos, luego un pipeline que los prepara, después el entrenamiento que produce ejecuciones, y por último el modelo que conservas y el despliegue que lo sirve. La barra de flujo bajo la barra superior repite ese camino en seis pasos, así que saltarte una etapa, el error clásico de entrenar antes de mirar los datos, cuesta hacerlo sin querer.
+
+Hay dos niveles. Los datos, los modelos y los despliegues son compartidos por todo el espacio de trabajo; los pipelines y las ejecuciones pertenecen a un proyecto. Cuando algo parece faltar, la primera pregunta es en qué nivel estás. La siguiente lección explica esa división.
+
+Todo tiene además una API: las mismas acciones están disponibles desde código con una clave de API y el SDK. Lo verás al final del módulo de despliegue (en una cuenta completa, las claves están en la página **Claves de API** de tu cuenta).
+
+## Paso a paso
 
 <Steps>
 
 1. Selecciona **Resumen** en la barra lateral. Bajo la barra superior, la barra de flujo enumera seis pasos: **Datos**, **Pipeline**, **Entrenar**, **Resultados**, **Desplegar** y **Monitorear**. Aparece en todas las páginas de un proyecto, cada paso es un enlace y el actual aparece resaltado; los pasos ya hechos van marcados.
 2. Selecciona un paso de la barra de flujo, por ejemplo **Pipeline**, para ir allí desde cualquier página del proyecto. El botón principal de la página Resumen, por ejemplo **Entrenar un pipeline**, te lleva al siguiente paso.
-3. Mira los elementos de la barra lateral en orden: **Proyectos**, **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos** y **Despliegues**, con **Ajustes** al final. La lista es la misma en todas las pantallas; solo cambia adónde lleva cada elemento según el proyecto en el que estés. El orden sigue el del trabajo.
+3. Mira los elementos de la barra lateral en orden: **Proyectos**, **Resumen**, **Datos**, **Pipelines**, **Ejecuciones**, **Modelos** y **Despliegues**, con **Ajustes** al final. La lista es la misma en todas las pantallas; solo cambia adónde lleva cada elemento según el proyecto en el que estés.
 4. Selecciona **Datos** y después **Pipelines**, y observa cómo cambia la ruta de navegación sobre la página, por ejemplo del nombre del espacio de trabajo al nombre del proyecto y luego a **Pipelines**. Selecciona una parte de la ruta para subir un nivel.
 5. Pulsa **Ctrl + K** (**Cmd + K** en un Mac) para abrir la paleta de comandos. Escribe "pipe", muévete con las flechas y pulsa **Enter** para ir a una página. Pulsa **Esc** para cerrarla.
 6. Selecciona la tarjeta bajo el logotipo (el selector de contexto) para ver el espacio de trabajo y el proyecto en los que estás. Ciérrala sin cambiar nada.
@@ -26,12 +36,16 @@ mlflow tiene la misma estructura alrededor de cada pantalla: una barra lateral, 
 
 </Steps>
 
-## Por qué importa
-
-El orden de la barra lateral es el flujo de trabajo de aprendizaje automático en miniatura: primero los datos, luego un pipeline que los prepara, después el entrenamiento que produce ejecuciones, y por último el modelo que conservas y el despliegue que lo sirve. Saltarse una etapa es el error más común de quien empieza, por ejemplo entrenar antes de mirar los datos, y el barra de flujo es un recordatorio amable de lo que viene después.
-
-Los dos niveles también importan. Los datos y los despliegues son compartidos por todo el espacio de trabajo, mientras que los pipelines y las ejecuciones pertenecen a un proyecto. Cuando algo parece faltar, la primera pregunta es siempre en qué nivel estás. El siguiente paso explica esa división en detalle.
-
 <Tip>
 En el móvil, la barra lateral se convierte en una barra inferior con una pestaña **Más**, pero los nombres y el orden son los mismos.
 </Tip>
+
+## Errores comunes
+
+- Buscar un pipeline o una ejecución en el sitio equivocado. Si la lista de **Pipelines** no es la que esperas, revisa el selector de contexto: puede que estés en otro proyecto. **Datos**, **Modelos** y **Despliegues** muestran todo el espacio de trabajo.
+- Usar la barra lateral cuando bastaba la barra de flujo. La barra de flujo salta entre etapas del mismo proyecto con un solo clic.
+- Escribir en la paleta y no obtener nada: la paleta responde "Sin resultados." Prueba con una palabra más corta, como "deriva" o "comparar".
+
+## Como científico de datos
+
+Ordena tu trabajo según el flujo, no según lo que parezca más interesante. Abre **Datos** antes que **Pipelines** y **Resultados** antes que **Desplegar**: la mayor parte del esfuerzo perdido viene de saltarse una etapa. Usa la barra de flujo como lista de comprobación al final de la sesión: si una etapa no está marcada como hecha, todavía le debes una revisión.

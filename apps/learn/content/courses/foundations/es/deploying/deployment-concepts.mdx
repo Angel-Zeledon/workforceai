@@ -1,5 +1,5 @@
 ---
-sourceHash: "02325fa3792b"
+sourceHash: "51ab58fce883"
 title: "Conceptos de despliegue"
 description: "Despliegues versionados, reversión y cuándo predecir en línea o por lotes."
 kind: concept
@@ -11,30 +11,42 @@ theory: ["mlops/deployment", "mlops/reproducibility"]
 docs: ["concepts/deployments-and-monitoring", "guides/deployments/deploy-and-test"]
 ---
 
+En este paso conectarás lo que hiciste en la app con las ideas detrás de los despliegues seguros: versiones, reversión y predicción en línea frente a por lotes. Importa porque la primera publicación es fácil; lo difícil es cambiar un modelo del que otras personas ya dependen.
+
 ## La idea
 
-Desplegar no es copiar un archivo a un servidor. Es hacer una promesa: esta dirección responderá con el comportamiento de un modelo conocido. Tres ideas mantienen esa promesa a salvo.
+Desplegar no es copiar un archivo a un servidor. Es la promesa de que esta dirección responde con el comportamiento de un modelo conocido. Tres ideas la sostienen.
 
-**Artefactos inmutables y versionados.** Un modelo desplegado es una versión concreta que nunca cambia. Si quieres otro modelo, creas una nueva versión; no editas la anterior. Así siempre puedes decir qué modelo produjo una predicción dada.
+**Artefactos inmutables y versionados.** Un modelo desplegado es una versión que nunca cambia. Otro modelo es una versión nueva, así que siempre puedes decir qué modelo produjo una predicción.
 
-**Revertir en lugar de entrar en pánico.** Como las versiones anteriores siguen existiendo, volver atrás es un cambio, no una reconstrucción. Si una nueva versión se comporta mal, apunta el endpoint a la anterior. No hace falta reentrenar, y el cambio se aplica a la siguiente petición. El coste de una mala publicación se mide en minutos.
+**Revertir en lugar de entrar en pánico.** Las versiones anteriores siguen existiendo, así que volver atrás es un cambio, no una reconstrucción. No hace falta reentrenar y el cambio se aplica a la siguiente petición.
 
-**En línea o por lotes.** La predicción en línea responde a una petición cada vez, en milisegundos, para una aplicación que necesita una respuesta ya: puntuar a un cliente durante una llamada, por ejemplo. La predicción por lotes puntúa un archivo completo en un único trabajo, para tareas que no son urgentes: una lista semanal de clientes en riesgo. Elige según la necesidad de latencia y el volumen. Por lotes es más sencillo y barato de ejecutar; en línea solo hace falta cuando una persona o un sistema espera la respuesta.
+**En línea o por lotes.** La predicción en línea responde a una petición en milisegundos, para una aplicación que espera. La predicción por lotes puntúa un archivo completo en un trabajo, para tareas no urgentes, como una lista semanal de clientes en riesgo. Por lotes es más sencillo y barato; elige en línea solo cuando alguien o algo espera la respuesta.
 
-Detrás de ambas hay una decisión de acceso: quién puede llamar al endpoint. Una credencial acotada, que solo puede predecir, limita el daño si se filtra.
+Detrás de ambas está el acceso: quién puede llamar al endpoint. Una clave que solo puede predecir limita el daño si se filtra.
 
-## Cómo te ayuda mlflow
+## Paso a paso
 
-Abre un despliegue y mira sus pestañas. **Versiones** lista cada versión del modelo que está detrás del endpoint, con su número, fecha de creación y una huella SHA-256 del archivo; la que se sirve está marcada como **activa**. En un espacio de trabajo con más de una versión, **Rollback to v** seguido del número de versión cambia el endpoint y conserva su slug y su modo de acceso. Revertir reinicia la referencia de deriva, porque ahora sirve otro modelo.
+<Steps>
 
-En el registro, **Modelos** muestra las versiones con los estados **pruebas**, **producción** y **archivada**, y **Volver a esta versión** restaura una versión de producción anterior sin reentrenar. La pestaña **Probar** tiene los dos modos: **Probar una predicción** para uso en línea y **Predicción por lotes** para archivos. En la demo tu despliegue tiene una sola versión, así que la pestaña **Versiones** muestra la idea sin una reversión que probar; esa misma pantalla es donde se revierte en una cuenta completa.
+1. Abre tu despliegue y selecciona la pestaña **Versiones**. Cada fila muestra el número de versión, la fecha de creación y una huella SHA-256 del archivo; la que se sirve está marcada como **activa**.
+2. Con más de una versión, el botón **Volver a la v** seguido de un número cambia el endpoint a esa versión y conserva su slug y su modo de acceso. Con una sola versión, la pestaña dice: "Solo existe una versión de este pipeline. Promueve una ejecución más reciente con el mismo nombre para poder volver atrás." Es tu caso en la demo.
+3. Selecciona **Modelos** en la barra lateral y abre tu modelo. Aquí viven los estados **pruebas**, **producción** y **archivada**, y **Volver a esta versión** devuelve una versión anterior a producción sin reentrenar.
+4. De vuelta en el despliegue, abre **Probar**: **Probar una predicción** es el modo en línea y **Predicción por lotes** el modo con archivos.
+
+</Steps>
+
+<Note>
+Revertir un despliegue reinicia su referencia de deriva, porque ahora sirve otro modelo.
+</Note>
 
 ## Errores comunes
 
-- Tratar un despliegue como un objetivo que se mueve, reemplazando el modelo detrás de un nombre sin registrar qué versión es.
-- No tener forma de volver atrás. Conserva las versiones anteriores y sabe dónde está el control de reversión antes de necesitarlo.
+- Reemplazar el modelo detrás de un nombre sin anotar qué versión es. El registro y la pestaña **Versiones** existen para que nunca tengas que adivinar.
 - Usar predicción en línea para un trabajo que un lote nocturno haría más barato.
-- Dar a un servicio un inicio de sesión personal en lugar de una clave de API solo de predicción.
-- Desplegar sin probar. Envía algunas filas deliberadamente distintas y lee primero las probabilidades.
+- Dar a un servicio un inicio de sesión personal en lugar de una clave de API solo de predicción (mira la lección de claves de API).
+- Buscar el control de reversión solo durante un incidente. Búscalo ahora.
 
-Para la visión de ingeniería, lee [Despliegue](/mlops/deployment/) y [Reproducibilidad](/mlops/reproducibility/).
+## Como científico de datos
+
+Publica un modelo como publicarías código: compara el candidato con la versión actual sobre los mismos datos, despliega, vigila el monitor y deja la versión anterior a un clic. Decide entre en línea y por lotes según la necesidad del negocio, no por costumbre. Para la visión de ingeniería, lee [Despliegue](/mlops/deployment/) y [Reproducibilidad](/mlops/reproducibility/).

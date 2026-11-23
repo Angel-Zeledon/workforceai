@@ -112,7 +112,7 @@ export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: str
         </div>
 
         {lessons.length > 0 && (
-          <section className="mt-12 rounded-[14px] border border-line bg-canvas p-5">
+          <section className="mt-12 break-inside-avoid rounded-[14px] border border-line bg-canvas p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
               <GraduationCap className="h-4 w-4 text-accent-600" aria-hidden />
               {d.learnTheory}
@@ -135,7 +135,7 @@ export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: str
         )}
 
         {(prev || next) && (
-          <nav className="mt-12 grid gap-3 border-t border-line pt-6 sm:grid-cols-2" aria-label={`${d.previous} / ${d.next}`}>
+          <nav className="mt-12 grid gap-3 border-t border-line pt-6 sm:grid-cols-2 print:hidden" aria-label={`${d.previous} / ${d.next}`}>
             {prev ? (
               <Link href={prev.href} className="group rounded-xl border border-line p-3 transition-colors hover:border-accent-300">
                 <span className="flex items-center gap-1 text-xs text-ink-500">
@@ -165,7 +165,7 @@ export function DocsPage({ locale, slugParts }: { locale: Locale; slugParts: str
         )}
       </article>
 
-      <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-52 shrink-0 overflow-y-auto py-10 xl:block">
+      <aside className="docs-scroll sticky top-16 hidden h-[calc(100vh-4rem)] w-52 shrink-0 overflow-y-auto py-10 xl:block print:!hidden">
         <Toc headings={headings} title={d.onThisPage} />
       </aside>
     </div>

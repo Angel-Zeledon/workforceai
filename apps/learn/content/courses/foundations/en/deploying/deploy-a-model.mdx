@@ -11,7 +11,13 @@ docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitorin
 checkpoint: "You should see a deployment page with the status Active and the tabs Overview, Test, Monitor and Versions."
 ---
 
-A deployment is a live prediction endpoint. It serves one specific model version at a stable address, counts every prediction and lets you test, monitor and roll back from one page. In this step you deploy the churn model on mlflow.
+In this step you will put your model behind a live endpoint on mlflow and read the deployment page. It matters because a model nobody can call helps nobody: an endpoint lets applications ask it questions, and lets you test, monitor and roll back from one place.
+
+## The idea
+
+A deployment is a live prediction endpoint that serves one specific model version at a stable address. The address is `POST /api/v1/deployments/<slug>/predict` and callers send raw column values: the preprocessing steps of your pipeline run inside the endpoint, so nobody has to reproduce them. The deployment points to a version, never to a moving target, so nothing changes under the people who depend on it until you deliberately switch versions.
+
+## Step by step
 
 <Steps>
 
@@ -29,8 +35,12 @@ A deployment is a live prediction endpoint. It serves one specific model version
 You cannot rename an endpoint. To use a different slug, deploy again.
 </Note>
 
-## Why this matters
+## Common mistakes
 
-Training produces a file; deployment makes it useful, because other software can now ask it questions. The endpoint address is `POST /api/v1/deployments/<slug>/predict`, and you send raw columns: the preprocessing steps of your pipeline run inside the endpoint, so the caller never has to reproduce them.
+- Choosing a slug that is malformed or already taken. The dialog refuses slugs outside 3 to 64 lowercase letters, digits and dashes, and slugs used elsewhere on the server.
+- Calling a workspace-mode endpoint from outside the app without credentials. The card **Use this endpoint** on **Overview** explains the access mode: workspace mode is for members with a session or an API key.
+- Dismissing the **Promote and deploy** prompt as a nuisance. It is what turns the trial into a versioned pipeline, and that version is what the endpoint serves.
 
-A deployment points to one model version, never to a moving target. That is what makes it safe: nothing changes under the people who depend on it until you deliberately switch versions, which the next concept step explains.
+## As a data scientist
+
+Deploy only a candidate you have registered and compared with the baseline and with the model currently in use. Treat the slug as a public name: describe the use case, not the experiment. Right after deploying, send a few test rows (next lessons) before anyone else depends on the endpoint.

@@ -209,7 +209,7 @@ export function WorkspaceMembers() {
 
         {members.data && members.data.length > 0 && (
           <div className="card p-0 overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto table-scroll">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 dark:text-ink-400">
                 <tr>

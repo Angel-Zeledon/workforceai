@@ -1,5 +1,5 @@
 ---
-sourceHash: "8bc3b8252ea7"
+sourceHash: "d559d9273d12"
 title: "Espacios de trabajo y proyectos"
 description: "Descubre qué vive a nivel de espacio de trabajo, qué vive en un proyecto y dónde están los casos de uso iniciales."
 kind: app
@@ -12,7 +12,17 @@ docs: ["concepts/workspaces-and-projects", "guides/pipelines/templates-and-wizar
 checkpoint: "Deberías ver el Espacio de trabajo demo con su proyecto, el mismo conjunto de datos listado en ambos niveles y una galería de tarjetas de casos de uso."
 ---
 
-mlflow organiza el trabajo en dos niveles. Un **espacio de trabajo** es el hogar de un equipo: sus miembros, conjuntos de datos, modelos registrados y despliegues. Un **proyecto** es un problema de aprendizaje automático dentro de un espacio de trabajo: sus pipelines y sus ejecuciones. En este paso encuentras los dos niveles en la demo.
+En este paso encuentras los dos niveles con los que mlflow organiza el trabajo y la galería de casos de uso iniciales. Importa porque saber dónde vive cada cosa (compartida por el equipo o propia de un problema) te dice dónde buscar, quién puede cambiarla y cómo evitar que se mezclen los experimentos de problemas distintos.
+
+## La idea
+
+Un **espacio de trabajo** es el hogar de un equipo: sus miembros, conjuntos de datos, modelos registrados y despliegues. Un **proyecto** es un problema de aprendizaje automático dentro de un espacio de trabajo: sus pipelines y sus ejecuciones.
+
+Esto refleja cómo trabajan los equipos de verdad. Un conjunto de datos limpio puede alimentar varios problemas, por ejemplo churn y upsell, sin copiarse, y el acceso se gestiona una sola vez para todo el equipo. Los pipelines y las ejecuciones viven en el proyecto porque responden a una pregunta concreta.
+
+La galería de casos de uso muestra un buen hábito: partir de un patrón conocido y después cambiarlo. Una tarjeta que nombra una tarea, un objetivo y una lista corta de algoritmos es un pequeño enunciado del problema, que la siguiente lección te pide escribir a ti.
+
+## Paso a paso
 
 <Steps>
 
@@ -25,12 +35,16 @@ mlflow organiza el trabajo en dos niveles. Un **espacio de trabajo** es el hogar
 
 </Steps>
 
-## Por qué importa
-
-Separar los datos de los proyectos refleja cómo trabajan los equipos de verdad. Un conjunto de datos limpio puede alimentar varios problemas, por ejemplo churn y upsell, sin copiarse, y el acceso se puede gestionar una sola vez para todo el equipo. Los pipelines y las ejecuciones viven en el proyecto porque responden a una pregunta concreta, y mantenerlos separados evita que se mezclen los experimentos de problemas distintos.
-
-La galería de casos de uso muestra un buen hábito: partir de un patrón conocido y después cambiarlo. Una tarjeta que enumera una tarea, una variable objetivo y una lista corta de algoritmos es un pequeño enunciado del problema. El siguiente paso te pide que escribas ese enunciado tú mismo.
-
 <Note>
 Los roles importan en ambos niveles. Un lector puede leer, pero no cambiar datos ni pipelines. Consulta Roles y permisos en la documentación para ver qué puede hacer cada rol.
 </Note>
+
+## Errores comunes
+
+- Crear un segundo proyecto desde la plantilla para "probar algo". Mejor crea una versión nueva del pipeline en el mismo proyecto: así el historial se mantiene unido.
+- Buscar un conjunto de datos dentro de un proyecto. Vive en el espacio de trabajo: abre **Datos**.
+- Esperar ver el trabajo de otra persona y no encontrar nada. Quizá estés en otro espacio de trabajo; abre el selector de contexto y comprueba el nombre. Si puedes leer pero no cambiar algo, lo normal es que tu rol sea de lector.
+
+## Como científico de datos
+
+Dale a cada proyecto una pregunta y un objetivo, y mantén un conjunto de datos por cada fuente de verdad. Cuando un resultado te sorprenda, lo primero que se comprueba es el contexto: qué espacio, qué proyecto, qué versión del conjunto de datos. Ese hábito evita la mayoría de los "ayer funcionaba" y hace que tu trabajo sea reproducible por otra persona.

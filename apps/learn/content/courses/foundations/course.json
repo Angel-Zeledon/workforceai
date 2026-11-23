@@ -1,7 +1,7 @@
 {
   "id": "foundations",
   "level": "beginner",
-  "hours": 3,
+  "hours": 4,
   "title": {
     "en": "Mlflow Foundations: from data to a deployed model",
     "es": "Fundamentos de Mlflow: de los datos a un modelo desplegado"
@@ -63,7 +63,7 @@
         "en": "Start a run, read the leaderboard, choose the metric that matters and improve the best candidate.",
         "es": "Lanza una ejecución, lee la clasificación, elige la métrica que importa y mejora el mejor candidato."
       },
-      "steps": ["start-a-run", "read-the-leaderboard", "metrics-that-matter", "improve-a-model"]
+      "steps": ["start-a-run", "read-the-leaderboard", "metrics-that-matter", "improve-a-model", "ensembles-and-explanations"]
     },
     {
       "id": "deploying",
@@ -72,7 +72,7 @@
         "en": "Register a model, deploy a version, test its predictions and understand how versioned deployments stay safe.",
         "es": "Registra un modelo, despliega una versión, prueba sus predicciones y entiende por qué los despliegues versionados son seguros."
       },
-      "steps": ["register-a-model", "deploy-a-model", "test-predictions", "deployment-concepts"]
+      "steps": ["register-a-model", "deploy-a-model", "test-predictions", "batch-predictions", "api-keys-and-sdk", "deployment-concepts"]
     },
     {
       "id": "monitoring",

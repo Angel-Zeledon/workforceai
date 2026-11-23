@@ -485,6 +485,27 @@
       "pickB": "Modelo B"
     }
   },
+  "runState": {
+    "seeTraining": "Ver el entrenamiento",
+    "seeHowTrained": "Ver cómo se entrenó",
+    "previousResults": "Volver a los resultados que estabas viendo",
+    "queued": {
+      "title": "Esta ejecución está esperando para empezar",
+      "body": "Sus modelos aparecerán aquí a medida que terminen de entrenarse."
+    },
+    "running": {
+      "title": "Esta ejecución todavía se está entrenando",
+      "body": "Cada modelo aparece aquí en cuanto termina; la clasificación aún puede cambiar."
+    },
+    "failed": {
+      "title": "Esta ejecución falló y no tiene resultados finales",
+      "body": "Los modelos que terminaron antes del fallo aparecen abajo."
+    },
+    "cancelled": {
+      "title": "Esta ejecución se canceló",
+      "body": "Los modelos que terminaron antes de detenerse aparecen abajo."
+    }
+  },
   "runDetail": {
     "title": "Ejecución",
     "tabs": {

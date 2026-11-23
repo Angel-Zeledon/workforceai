@@ -238,7 +238,7 @@ export function Schedules() {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {canManage ? (
           <NewScheduleForm workspaceId={workspaceId} onCreated={(text) => setNotice({ tone: 'ok', text })} />
         ) : (
@@ -265,7 +265,7 @@ export function Schedules() {
             </div>
           ) : (
             <div className="card overflow-hidden p-0">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto table-scroll">
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>

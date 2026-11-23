@@ -8,10 +8,11 @@
  * at-a-glance p50 / p95 latency, inference count, and error count.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
+import { useUrlState } from '@/nav/useUrlState';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { Tabs } from '@/components/ui/Tabs';
 import { DriftBody } from '@/components/monitoring/DriftBody';
@@ -32,8 +33,11 @@ const TH = 'px-3.5 py-2 text-left text-[11.5px] font-medium';
 export function Deployments() {
   const { t } = useTranslation('deploy');
   const { wsId = '' } = useParams<{ wsId: string }>();
-  const [rawPage, setPage] = useState(0);
-  const [search, setSearch] = useState('');
+  const { params, patch, page: rawPage, setPage } = useUrlState();
+  const search = params.get('q') ?? '';
+  const project = params.get('project');
+  // Keep the project (and its flow bar) when moving on to its models.
+  const modelsPath = `/workspaces/${wsId}/models${project ? `?project=${encodeURIComponent(project)}` : ''}`;
 
   const tab = useUrlTab({
     tabs: [
@@ -83,7 +87,7 @@ export function Deployments() {
       <PageHeader
         title={t('deployments.title')}
         meta={<span>{t('deployments.subtitle')}</span>}
-        primary={{ label: t('deployments.deployModel'), icon: Rocket, to: `/workspaces/${wsId}/models` }}
+        primary={{ label: t('deployments.deployModel'), icon: Rocket, to: modelsPath }}
         tabs={<Tabs {...tab.tabsProps} />}
       />
 
@@ -105,7 +109,7 @@ export function Deployments() {
           title={t('deployments.emptyTitle')}
           description={t('deployments.emptyBody')}
           nextStep={{ label: t('deployments.emptyNextStep'), to: `/workspaces/${wsId}` }}
-          action={{ label: t('deployments.emptyAction'), to: `/workspaces/${wsId}/models` }}
+          action={{ label: t('deployments.emptyAction'), to: modelsPath }}
         />
       )}
 
@@ -119,10 +123,7 @@ export function Deployments() {
             type="search"
             className="input pl-8"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => patch({ q: e.target.value, page: null })}
             placeholder={t('deployments.searchPlaceholder')}
             aria-label={t('deployments.searchAria')}
           />
