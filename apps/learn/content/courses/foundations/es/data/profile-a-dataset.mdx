@@ -1,5 +1,5 @@
 ---
-sourceHash: "241445923417"
+sourceHash: "c638d48d4fa9"
 title: "Perfilar un conjunto de datos"
 description: "Abre el perfil de datos y lee el puntaje de calidad, las columnas, las correlaciones y los avisos."
 kind: app
@@ -12,7 +12,15 @@ docs: ["guides/data/explore"]
 checkpoint: "Deberías ver la página Perfil de datos con seis pestañas y un Puntaje de calidad con su calificación, y puedes nombrar las columnas con más valores faltantes, si las hay."
 ---
 
-Antes de entrenar nada, mira los datos. El **Perfil de datos** resume una fuente de datos en un solo lugar: su tamaño, sus columnas, dónde faltan valores, qué columnas se mueven juntas y qué problemas ha detectado mlflow. El perfil se calcula con reglas fijas, así que los mismos datos siempre dan el mismo perfil. En este paso lees el perfil del ejemplo de empleados.
+En este paso abrirás el **Perfil de datos** del ejemplo de empleados y lo leerás como un científico de datos: tamaño, columnas, valores faltantes, correlaciones y avisos de calidad. Importa porque unos minutos aquí encuentran los problemas que, si no, aparecen semanas después como un modelo que no funciona.
+
+## La idea
+
+El perfil resume una fuente de datos en un solo lugar. Se calcula con reglas fijas, así que los mismos datos siempre dan el mismo perfil; ningún modelo adivina nada. El **Puntaje de calidad** es un resumen construido con comprobaciones con nombre (valores faltantes, duplicados, atípicos, fuga, balance de clases y más), cada una con su penalización y su peso. El puntaje es solo un titular: el valor real está en la lista de motivos que hay detrás, cada uno con la columna y el número que lo activó.
+
+El perfil también alimenta el siguiente módulo. Lo que detectes aquí (una columna con muchos huecos, un número muy asimétrico, una categoría con muchos valores) es lo que arreglarás en la parte **Columnas** de Pipeline Studio, donde las filas **Sugerencia:** se calculan a partir de este mismo perfil.
+
+## Paso a paso
 
 <Steps>
 
@@ -20,18 +28,24 @@ Antes de entrenar nada, mira los datos. El **Perfil de datos** resume una fuente
 2. En **Resumen**, lee las tarjetas: **Calidad**, **Filas**, **Columnas**, **Faltantes** y **Duplicados**, y los recuentos de columnas **Numéricas** y **Categóricas**. Mira **Columnas con más faltantes**.
 3. Abre **Columnas**. Selecciona una columna numérica y lee su **Distribución** y sus **Estadísticas** (**Mín.**, **Mediana**, **Media**, **Desv. est.**, **Asimetría**, **Atípicos (IQR)**). Luego selecciona una columna categórica y lee sus **Valores más frecuentes**.
 4. Abre **Correlaciones** y lee la tabla **Correlaciones más fuertes**. Anota el par con el mayor valor de r.
-5. Abre **Calidad**. Lee la tarjeta **Puntaje de calidad**, que enumera cada comprobación con su penalización y su peso; después lee **Todos los avisos** y las tarjetas **Fuga de la variable objetivo** y **Balance de clases**.
-6. Abre **Muestra** y comprueba que las primeras filas son como esperas.
-7. Escribe tres preguntas que plantee el perfil, por ejemplo sobre una columna que parezca sospechosa.
+5. Abre **Faltantes** y compara la **Tasa de faltantes por columna** con lo que viste en **Resumen**.
+6. Abre **Calidad**. Lee la tarjeta **Puntaje de calidad**, que enumera cada comprobación con su penalización y su peso; después **Todos los avisos**, **Fuga de la variable objetivo** y **Balance de clases**.
+7. Abre **Muestra** y comprueba que las primeras filas son como esperas.
+8. Escribe tres preguntas que plantee el perfil, por ejemplo sobre una columna que parezca sospechosa. Las responderás al construir el pipeline.
 
 </Steps>
 
 <Note title="Por qué las tarjetas de objetivo pueden estar vacías">
-La fuga de la variable objetivo y el balance de clases necesitan conocer la variable objetivo. mlflow no la adivina; usa la variable objetivo de un pipeline que ya utiliza la fuente de datos. Como el pipeline de churn de la demo usa este ejemplo, esas tarjetas deberían tener contenido.
+La fuga de la variable objetivo y el balance de clases necesitan conocer el objetivo. mlflow no lo adivina; usa el de un pipeline que ya utiliza la fuente de datos. El pipeline de churn de la demo usa este ejemplo, así que esas tarjetas tienen contenido. En una fuente que ningún pipeline usa todavía quedan vacías, y esas comprobaciones se dejan fuera del puntaje en vez de contarse como limpias.
 </Note>
 
-## Por qué importa
+## Errores comunes
 
-El análisis exploratorio de datos encuentra en minutos los problemas que, si no, aparecerían semanas después como un modelo que no funciona. Una columna con muchas celdas vacías, una categoría escrita de varias formas o una columna que es una copia de la respuesta aparecen aquí. El puntaje de calidad es útil como resumen, pero el valor real está en la lista de motivos que hay detrás: cada aviso nombra una columna y el número que lo activó.
+- Leer solo la tarjeta **Calidad**. Abre **Todos los avisos**: cada uno es una pregunta sobre una columna concreta.
+- Esperar fuga o balance de clases en una fuente sin pipeline. La pestaña **Calidad** explica que no hay columna objetivo registrada, así que no se evalúan.
+- Tomar una correlación alta como prueba de fuga. Puede ser señal real; la prueba es si conocerías ese valor en el momento de predecir.
+- Juzgar una columna solo por su media. Compara **Media** con **Mediana** y mira la **Asimetría** y los **Atípicos (IQR)**.
 
-Trata cada marca como una pregunta, no como un veredicto. Una fuerte asociación entre una columna y la variable objetivo puede ser una señal real o puede ser fuga. La prueba es si conocerías ese valor en el momento de la predicción. El siguiente paso explica los problemas de datos más comunes y qué hacer con ellos.
+## Como científico de datos
+
+El análisis exploratorio es un hábito: mira cada conjunto de datos antes de modelarlo y guarda una lista corta de hipótesis por comprobar. Trata cada marca como una pregunta, no como un veredicto. En mlflow el perfil es barato y repetible, así que vuelve a abrirlo cada vez que llegue una versión nueva de los datos y mira qué cambió.

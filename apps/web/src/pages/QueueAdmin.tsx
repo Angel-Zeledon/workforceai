@@ -150,7 +150,7 @@ export function QueuePanel() {
         )}
         {queues.data && queues.data.queues.length > 0 && (
           <div className="card overflow-hidden p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto table-scroll">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>
@@ -228,7 +228,7 @@ export function QueuePanel() {
         )}
         {workers.data && workers.data.workers.length > 0 && (
           <div className="card overflow-hidden p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto table-scroll">
             <table className="w-full text-sm">
               <thead className="bg-white text-ink-500 dark:bg-ink-900 border-b border-ink-200 dark:border-ink-800">
                 <tr>

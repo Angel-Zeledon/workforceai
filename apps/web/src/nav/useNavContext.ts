@@ -26,6 +26,8 @@ export interface NavContextValue extends ResolvedNav {
   entities: NavEntities;
   /** True while an entity the trail needs is still loading. */
   isLoading: boolean;
+  /** The thing in the URL is not there (or not visible to this person). */
+  missing: boolean;
 }
 
 export function useNavContext(): NavContextValue {
@@ -93,10 +95,16 @@ export function useNavContext(): NavContextValue {
     enabled: !!nav.projectId && !!p.experimentId && p.experimentId !== 'new',
   });
 
+  // The thing the URL names (not what it was made from).
+  const named = p.trialId ? trial : p.runId ? run : p.deploymentId ? deployment : p.specId ? pipeline : dataset;
+  const status = (named.error as { response?: { status?: number } } | null)?.response?.status;
+  const missing = (status === 404 || status === 403) && !named.data;
+
   const all = [trial, deployment, run, model, pipeline, dataset, workspace, project, experiment];
   return {
     ...nav,
     entities: { ...partial, workspace: workspace.data, project: project.data, experiment: experiment.data },
     isLoading: all.some((q) => q.isLoading),
+    missing,
   };
 }

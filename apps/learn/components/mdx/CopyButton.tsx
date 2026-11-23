@@ -1,7 +1,7 @@
 'use client';
 
 /** Copy-to-clipboard button for code blocks. Shared file (site + learn). */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 export function CopyButton({
@@ -14,6 +14,12 @@ export function CopyButton({
   copiedLabel?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [es, setEs] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  // The page body carries lang="es"/"en"; follow it so the labels are localised.
+  useEffect(() => setEs((ref.current?.closest('[lang]')?.getAttribute('lang') ?? '').startsWith('es')), []);
+  if (es && label === 'Copy') label = 'Copiar';
+  if (es && copiedLabel === 'Copied') copiedLabel = 'Copiado';
   const onClick = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -25,6 +31,7 @@ export function CopyButton({
   };
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       aria-label={copied ? copiedLabel : label}

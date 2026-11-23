@@ -1,37 +1,48 @@
 ---
-sourceHash: "edb2d3de9850"
+sourceHash: "bcae08c8e542"
 title: "Probar predicciones"
-description: "Envía una predicción de prueba, puntúa un archivo por lotes y mira cómo es una llamada REST."
+description: "Envía filas de prueba a tu endpoint, lee la respuesta y mira la petición que enviaría tu propio código."
 kind: app
 minutes: 8
 app:
   section: deployments
   demo: true
 theory: ["mlops/deployment"]
-docs: ["guides/deployments/deploy-and-test", "guides/deployments/batch-predictions"]
-checkpoint: "Deberías ver una Respuesta con una Predicción y las probabilidades P(class), y el contador Predicciones de la pestaña Resumen subiendo."
+docs: ["guides/deployments/deploy-and-test", "concepts/deployments-and-monitoring"]
+checkpoint: "Deberías ver una Respuesta con una Predicción y probabilidades P(class), y el contador Predicciones de la pestaña Resumen subiendo."
 ---
 
-Un modelo desplegado solo es digno de confianza cuando le has hecho preguntas y has leído las respuestas. Enviarás una fila desde la app, puntuarás un archivo pequeño y leerás la petición que enviaría tu propio código.
+En este paso enviarás filas de prueba a tu endpoint desde la app y leerás las respuestas. Importa porque un modelo desplegado solo es digno de confianza cuando le has hecho preguntas: los tipos equivocados, los campos que faltan y las probabilidades extremas aparecen aquí, antes de que los encuentre el tráfico real.
+
+## La idea
+
+La pestaña **Probar** llama al mismo endpoint que llamaría tu propia aplicación. La tarjeta **Probar una predicción** contiene un arreglo JSON de filas, rellenado con un ejemplo real de los datos de entrenamiento. Para cada fila la respuesta da una **Predicción** y, en clasificación, la probabilidad de cada clase (**P(class)**), además de la latencia y un ID de solicitud. El preprocesamiento vive dentro del modelo, así que envías valores en bruto.
+
+Cada llamada al endpoint, incluida esta tarjeta, queda registrada para las comprobaciones de deriva. Unas pocas filas de prueba no bastan para medir la deriva, pero son el primer tráfico que ve tu monitor.
+
+## Paso a paso
 
 <Steps>
 
 1. Selecciona **Despliegues**, abre tu endpoint y selecciona la pestaña **Probar**.
-2. En la tarjeta **Probar una predicción**, lee **Filas (arreglo JSON)**. Contiene una fila de ejemplo tomada de los datos de entrenamiento, y la sugerencia indica cuántas variables espera el modelo. Cambia un valor, por ejemplo haz que la antigüedad de un cliente sea mucho menor.
-3. Selecciona **Enviar solicitud**. En el área **Respuesta** lee la latencia en milisegundos, el ID de la solicitud y una tabla con la **Predicción** y la probabilidad de cada clase, **P(class)**.
-4. Añade un segundo objeto al arreglo con valores distintos y envía de nuevo. Compara las probabilidades de las dos filas.
-5. En **Predicción por lotes**, selecciona **Plantilla CSV** para descargar un archivo que solo tiene la cabecera. Rellena algunas filas, añade una columna que el modelo no use y suelta el archivo en el área (se aceptan CSV, Excel o Parquet). Deja marcada **Ignorar columnas adicionales** (es lo predeterminado) y selecciona **Ejecutar predicción por lotes**.
-6. Cuando el trabajo muestre **Listo**, lee el aviso que enumera las columnas ignoradas y luego selecciona **Descargar resultado**. El archivo es tu entrada (con las columnas ignoradas) más una columna `prediction` y una columna `probability_<class>` por clase. Desmarca **Ignorar columnas adicionales** y ejecuta de nuevo para ver cómo se rechaza el archivo con la lista de columnas adicionales.
-7. Abre la pestaña **Resumen** y lee **Predicciones**, **Latencia p50**, **Latencia p95** y **Predicciones recientes**.
+2. En la tarjeta **Probar una predicción**, lee **Filas (arreglo JSON)**. La sugerencia indica cuántas variables espera el modelo. Cambia un valor, por ejemplo haz que la antigüedad de un cliente sea mucho menor.
+3. Selecciona **Enviar solicitud**. En el área **Respuesta** lee la latencia en milisegundos, el ID de la solicitud y una tabla con la **Predicción** y **P(class)**.
+4. Añade un segundo objeto al arreglo con valores muy distintos y envía de nuevo. Compara las probabilidades de las dos filas.
+5. Abre la pestaña **Resumen** y lee **Predicciones**, **Latencia p50**, **Latencia p95** y **Predicciones recientes**.
+6. En el **Resumen**, abre **Usar este endpoint** y sus pestañas de código (curl, Python, JavaScript). El cuerpo usa las columnas reales de tu modelo. Es la petición que enviaría tu propio código; la respuesta tiene una entrada por fila con `prediction`, `probabilities` para los modelos que puntúan clases, y `latency_ms`.
 
 </Steps>
 
-## El endpoint REST
+## Qué mirar en los números
 
-Tu propia aplicación llama al mismo modelo con `POST /api/v1/deployments/<slug>/predict`, un cuerpo JSON como `{"rows": [{...}]}` y una clave de API en la cabecera `X-API-Key`. Crear claves de API no está disponible en la demo; en una cuenta completa creas una clave con el alcance **predict**, que puede llamar a endpoints y nada más. La respuesta tiene una entrada por fila con `prediction`, `probabilities` para los modelos que puntúan clases, y `latency_ms`.
+Dos filas con entradas claramente distintas no deberían recibir probabilidades idénticas. Si pasa, comprueba que de verdad cambiaste campos que el modelo usa.
 
-## Por qué importa
+## Errores comunes
 
-Probar es como detectas los fallos silenciosos: una columna con el tipo equivocado, un campo que falta, probabilidades que siempre son extremas. Enviar unas pocas filas con valores deliberadamente distintos comprueba que el modelo reacciona de forma sensata, una prueba de cordura barata antes de que alguien dependa de él.
+- Enviar JSON no válido o nombres de campo mal escritos. La llamada falla y el área **Respuesta** muestra el error en lugar de una tabla; compara tus claves con las variables de la sugerencia.
+- Probar con una sola fila típica. Prueba también los extremos: una antigüedad muy corta, una categoría rara, un valor opcional ausente.
+- Tomar una sola predicción como prueba de calidad. La calidad la dan las métricas de la ejecución; esta prueba solo comprueba que el endpoint se comporta.
 
-También es el primer tráfico que verá tu monitorización. Cada llamada al endpoint, incluida la tarjeta de prueba, queda registrada para las comprobaciones de deriva; los archivos por lotes no. Por eso unas pocas filas de prueba son útiles, pero no bastan para medir la deriva más adelante.
+## Como científico de datos
+
+Comprueba que la respuesta se mueve en el sentido esperado cuando cambias un campo cada vez; es la prueba de cordura más barata que harás. Guarda el cuerpo de ejemplo de **Usar este endpoint** en las notas del proyecto para que la siguiente persona pueda probar tras una reversión. Puntuar un archivo entero es la siguiente lección.

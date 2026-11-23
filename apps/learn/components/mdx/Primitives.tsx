@@ -40,9 +40,13 @@ export function Screenshot({
   width?: number;
   height?: number;
 }) {
+  const exists = publicFileExists(src);
+  // A slot whose image is not captured yet shows a labelled placeholder while
+  // writing (dev) but renders nothing in the published build: no empty gaps.
+  if (!exists && process.env.NODE_ENV === 'production') return null;
   return (
     <figure className="my-6">
-      {publicFileExists(src) ? (
+      {exists ? (
         // Static export: next/image optimisation is off, a plain img is the same.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} width={width} height={height} loading="lazy" className="w-full rounded-xl border border-line" />

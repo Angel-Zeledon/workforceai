@@ -146,7 +146,7 @@ export function Webhooks() {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {canManage ? (
           <NewWebhookForm
             workspaceId={workspaceId}
@@ -173,7 +173,7 @@ export function Webhooks() {
             </div>
           ) : (
             <div className="card overflow-hidden p-0">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto table-scroll">
                 <table className="w-full text-sm">
                   <thead className="bg-white text-ink-500 dark:bg-ink-900">
                     <tr>
@@ -406,7 +406,7 @@ function NewWebhookForm({
         </div>
         <div className="md:col-span-2">
           <div className="field mb-2">{t('webhooks.eventTypesLabel')}</div>
-          <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-3 gap-y-1.5">
             {EVENT_TYPES.map((e) => {
               const checked = selected.has(e);
               return (

@@ -11,7 +11,17 @@ docs: ["concepts/workspaces-and-projects", "guides/pipelines/templates-and-wizar
 checkpoint: "You should see the Demo workspace with its project, the same dataset listed at both levels, and a gallery of use-case cards."
 ---
 
-mlflow organises work in two levels. A **workspace** is the home of a team: its members, datasets, registered models and deployments. A **project** is one machine learning problem inside a workspace: its pipelines and runs. In this step you find both levels in the demo.
+In this step you find the two levels mlflow uses to organise work, and the gallery of starter use cases. It matters because knowing where an item lives (shared by the team, or private to one problem) tells you where to look, who can change it, and how to keep experiments for different problems from mixing.
+
+## The idea
+
+A **workspace** is the home of a team: its members, datasets, registered models and deployments. A **project** is one machine learning problem inside a workspace: its pipelines and runs.
+
+This mirrors how teams really work. One cleaned dataset can feed several problems, for example churn and upsell, without being copied, and access is managed once for the whole team. Pipelines and runs live in the project because they answer one specific question.
+
+The use-case gallery shows a good habit: start from a known pattern, then change it. A card that names a task, a target and a short list of algorithms is a small problem statement, which the next lesson asks you to write yourself.
+
+## Step by step
 
 <Steps>
 
@@ -24,12 +34,16 @@ mlflow organises work in two levels. A **workspace** is the home of a team: its 
 
 </Steps>
 
-## Why this matters
-
-Separating data from projects mirrors how teams really work. One cleaned dataset can feed several problems, for example churn and upsell, without being copied, and access can be managed once for the whole team. Pipelines and runs live in the project because they answer one specific question, and keeping them apart stops experiments for different problems from mixing.
-
-The use-case gallery shows a good habit: start from a known pattern, then change it. A card that lists a task, a target and a short list of algorithms is a small problem statement. The next step asks you to write that statement yourself.
-
 <Note>
 Roles matter at both levels. A viewer can read but not change data or pipelines. See Roles and permissions in the docs for what each role can do.
 </Note>
+
+## Common mistakes
+
+- Creating a second project from the template to "try something". Use a new pipeline version in the same project instead: it keeps the history together.
+- Looking for a dataset inside a project. It lives in the workspace: open **Data**.
+- Expecting to see someone else's work and finding nothing. You may be in a different workspace; open the context switcher and check the name. If you can read but not change something, your role is probably viewer.
+
+## As a data scientist
+
+Give each project one question and one target, and keep one dataset per source of truth. When a result looks surprising, the first check is context: which workspace, which project, which dataset version. That habit prevents most "it worked yesterday" confusion, and it is what makes work reproducible by someone else.

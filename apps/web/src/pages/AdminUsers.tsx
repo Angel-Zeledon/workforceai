@@ -121,7 +121,7 @@ function UsersPanel() {
         <div className="card text-sm text-danger-700 dark:text-danger-400">{t('adminUsers.loadError')}</div>
       ) : (
         <div className="card overflow-hidden p-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto table-scroll">
           <table className="w-full text-sm">
             <thead className="bg-white text-ink-500 dark:bg-ink-900">
               <tr>

@@ -23,6 +23,10 @@ export interface FlowBarProps {
   /** Pipeline on screen, from the URL or the run being shown. */
   pipelineId?: string | null;
   runStatus?: string | null;
+  /** Run whose page (or one of its models' pages) is on screen. */
+  runId?: string | null;
+  runExperimentId?: string | null;
+  runSpecId?: string | null;
 }
 
 /** Same footprint as the bar: shown while the project of a flat URL (run, deployment, model) is unknown. */
@@ -30,12 +34,26 @@ export function FlowBarPlaceholder() {
   return <div aria-hidden data-testid="flow-bar-placeholder" className={BAR} />;
 }
 
-export function FlowBar({ wsId, projectId, routeId, pipelineId, runStatus }: FlowBarProps) {
+export function FlowBar({
+  wsId,
+  projectId,
+  routeId,
+  pipelineId,
+  runStatus,
+  runId,
+  runExperimentId,
+  runSpecId,
+}: FlowBarProps) {
   const { t } = useTranslation('workspaces');
   const { search } = useLocation();
-  const { steps, hrefs } = useFlowBar(wsId, projectId, pipelineId);
   const tab = new URLSearchParams(search).get('tab');
   const current = currentFlowStep({ routeId, tab, runStatus });
+  const { steps, hrefs } = useFlowBar(wsId, projectId, pipelineId, {
+    step: current,
+    runId,
+    runExperimentId,
+    runSpecId,
+  });
   const currentRef = useRef<HTMLAnchorElement | null>(null);
   const rowRef = useRef<HTMLElement | null>(null);
 

@@ -11,7 +11,6 @@
  * its view is first shown.
  */
 
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +18,7 @@ import { plotsApi } from '@/api/endpoints';
 import { PlotlyFigure } from '@/components/PlotlyFigure';
 import type { PlotEnvelope } from '@/api/types';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { useUrlState } from '@/nav/useUrlState';
 
 function usePlot(runId: string, kind: string, enabled: boolean) {
   return useQuery<PlotEnvelope, Error>({
@@ -29,11 +29,15 @@ function usePlot(runId: string, kind: string, enabled: boolean) {
   });
 }
 
-type View = 'forecast' | 'decomposition' | 'residuals' | 'acf';
+const VIEWS = ['forecast', 'decomposition', 'residuals', 'acf'] as const;
+type View = (typeof VIEWS)[number];
 
 export function ForecastPanel({ runId, succeeded }: { runId: string; succeeded: boolean }) {
   const { t } = useTranslation('runs');
-  const [view, setView] = useState<View>('forecast');
+  // In the URL: leaving the run and coming back shows the same chart.
+  const { params, patch } = useUrlState();
+  const view = VIEWS.find((v) => v === params.get('view')) ?? 'forecast';
+  const setView = (v: View) => patch({ view: v });
   // Plots exist only once the run has fitted a model.
   const forecast = usePlot(runId, 'forecast', succeeded && view === 'forecast');
   const decomposition = usePlot(runId, 'decomposition', succeeded && view === 'decomposition');
