@@ -536,7 +536,7 @@ export function PipelineStudio() {
           }}
           training={trainAction.isPending}
           trainError={trainAction.error}
-          resultsHref={latestRunId ? `/runs/${latestRunId}/results` : null}
+          resultsHref={latestRunId ? `/runs/${latestRunId}?tab=leaderboard` : null}
           datasetRows={profile.data?.shape.rows ?? null}
           dateColumns={(profile.data?.columns ?? [])
             .map((c) => c.name)
