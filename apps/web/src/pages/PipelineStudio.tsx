@@ -551,7 +551,8 @@ export function PipelineStudio() {
       (id) =>
         path === editorPath(id) && newestOf(supersededBy, id) === newestOf(supersededBy, specId),
     );
-  const guard = useLeaveGuard(dirty || unfinished.size > 0, samePage);
+  // Only while the editor (and so the dialog) is on screen: an error page must never hold anyone.
+  const guard = useLeaveGuard(loaded && (dirty || unfinished.size > 0), samePage);
   // Back landed on an entry of a replaced version: same page, newest version.
   const { bypass } = guard;
   const newestPath = editorPath(specId);
@@ -645,7 +646,8 @@ export function PipelineStudio() {
   if (spec.isLoading) {
     return <p className="text-sm text-ink-500 dark:text-ink-400">{t('editor.loading')}</p>;
   }
-  if (spec.error || !spec.data) {
+  // A failed background refresh keeps the editor (and its unsaved edits) on screen.
+  if (!spec.data) {
     return <p className="error">{errorMessage(spec.error) || t('editor.notFound')}</p>;
   }
 

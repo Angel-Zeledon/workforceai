@@ -245,6 +245,20 @@ describe('leaving with unsaved work', () => {
     await waitFor(() => expect(closing()).toBe(false));
   });
 
+  it('a failed background refresh keeps the editor and its edits, and leaving still asks', async () => {
+    const id = `a${next}`;
+    const { qc, user } = open(id);
+    await chooseOn(user, 'age', /^Standardise/);
+    api.get.mockRejectedValue(new Error('network down'));
+    await qc.refetchQueries({ queryKey: ['pipeline-spec'] }).catch(() => undefined);
+    await qc.refetchQueries();
+    expect(screen.queryByText('network down')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a transformation for fare' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'elsewhere' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(where()).toBe(id);
+  });
+
   it('does not ask when nothing changed', async () => {
     const { user } = open(`a${next}`);
     await screen.findByText('d.csv');
