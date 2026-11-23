@@ -542,7 +542,8 @@
     "destination_not_allowed": "This destination is not allowed. Use a public http(s) address.",
     "alert_recipients_must_be_members": "Email alerts can only be sent to members of the workspace.",
     "git_target_not_allowed": "This repository cannot be used. Use a public https:// URL, a plain branch name and a folder inside the repository.",
-    "email_domain_not_allowed": "Temporary email addresses cannot be used. Sign up with a permanent address."
+    "email_domain_not_allowed": "Temporary email addresses cannot be used. Sign up with a permanent address.",
+    "daily_log_limit_reached": "This workspace stored all the prediction records its plan allows per day. The counter starts again at 00:00 UTC."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} infinite value(s) in the features were treated as missing.",

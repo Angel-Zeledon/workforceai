@@ -374,6 +374,7 @@ user):
 | `max_storage_bytes` | 1 GB | pooled over all free workspaces of the owner; batch files count |
 | `max_dataset_bytes` | 25 MB | also after converting Excel / Parquet / JSON to CSV, and for batch files |
 | `max_dataset_rows` / `max_dataset_columns` | 500,000 / 2,000 | 402 on every upload format |
+| `max_log_bytes_per_day` | 50 MB | prediction logs: ingestion answers 429 `daily_log_limit_reached`, served predictions stop being logged |
 | `min_schedule_seconds` | 3600 | 402 `schedule_too_frequent` |
 
 Server-wide shape limits (any install): `PYCARET_UPLOAD_MAX_COLUMNS`

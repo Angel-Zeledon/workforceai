@@ -29,6 +29,7 @@ Route surface (all under ``/api/v1``):
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import uuid
@@ -49,6 +50,7 @@ from pycaret_server.api.project_access import (
 from pycaret_server.api.workspaces import _require_access
 from pycaret_server.auth import CurrentUser
 from pycaret_server.auth.deps import OptionalUser
+from pycaret_server.billing.account_limits import claim_log_bytes
 from pycaret_server.config import get_settings
 from pycaret_server.db import (
     ApiKey,
@@ -72,6 +74,14 @@ from pycaret_server.serving import get_registry
 # count remains exact via PredictionLog.n_rows; this just bounds storage of
 # the actual feature/label payloads.
 _MAX_LOG_ROWS = 50
+
+
+def _log_sample(db: Session, workspace_id: str, rows: list) -> list | None:
+    """The request rows a prediction log keeps; none once today's bytes are used."""
+    sample = rows[:_MAX_LOG_ROWS]
+    size = len(json.dumps(sample, default=str))
+    return sample if claim_log_bytes(db, workspace_id, size) else None
+
 
 router = APIRouter(tags=["deployments"])
 
@@ -1009,8 +1019,8 @@ def _execute_prediction(
                 n_rows=len(rows),
                 latency_ms=None,
                 status="error",
-                error=f"{type(exc).__name__}: {exc}",
-                request_sample=rows[:_MAX_LOG_ROWS],
+                error=f"{type(exc).__name__}: {exc}"[:2000],
+                request_sample=_log_sample(db, d.workspace_id, rows),
                 response_sample=None,
                 user_id=user.id if user else None,
             )
@@ -1059,7 +1069,7 @@ def _execute_prediction(
             latency_ms=latency,
             status="ok",
             error=None,
-            request_sample=rows[:_MAX_LOG_ROWS],
+            request_sample=_log_sample(db, d.workspace_id, rows),
             response_sample=preds[:_MAX_LOG_ROWS],
             user_id=user.id if user else None,
         )

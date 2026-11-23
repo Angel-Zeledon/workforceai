@@ -187,9 +187,7 @@ def test_password_journey_end_to_end(client: TestClient, outbox: list[EmailMessa
     # Export and erasure; the address is free again afterwards.
     export = c.get(f"{API}/auth/me/export", headers=h)
     assert export.json()["profile"]["email"] == "ada@example.com"
-    r = c.request(
-        "DELETE", f"{API}/auth/me", json={"confirm_email": "ada@example.com"}, headers=h
-    )
+    r = c.request("DELETE", f"{API}/auth/me", json={"confirm_email": "ada@example.com"}, headers=h)
     assert r.status_code == 204, r.text
     assert c.get(f"{API}/auth/me", headers=h).status_code == 401
     from pycaret_server.db import Workspace
@@ -557,9 +555,7 @@ def test_connectors_and_llm_stay_behind_the_egress_guard(client: TestClient, out
             headers=h,
         )
         if r.status_code == 201:
-            r = client.post(
-                f"{API}/workspaces/{ws}/connections/{r.json()['id']}/test", headers=h
-            )
+            r = client.post(f"{API}/workspaces/{ws}/connections/{r.json()['id']}/test", headers=h)
             assert r.json()["ok"] is False
     for kind in ("csv_upload", "excel_upload", "parquet_upload"):
         r = client.post(

@@ -1,4 +1,4 @@
-"""Daily run ledger per user and plan (hosted free-plan abuse limits).
+"""Daily usage ledger per user (hosted-plan abuse limits: runs, logged bytes).
 
 Revision ID: f2a6d8c4b1e9
 Revises: e7c3b9a1d4f6
@@ -19,7 +19,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.create_table(
-        "user_run_usage",
+        "user_daily_usage",
         sa.Column(
             "user_id",
             sa.String(length=36),
@@ -27,10 +27,10 @@ def upgrade() -> None:
             primary_key=True,
         ),
         sa.Column("day", sa.String(length=10), primary_key=True),
-        sa.Column("plan", sa.String(length=16), primary_key=True),
-        sa.Column("runs", sa.Integer(), nullable=False),
+        sa.Column("bucket", sa.String(length=32), primary_key=True),
+        sa.Column("used", sa.BigInteger(), nullable=False),
     )
 
 
 def downgrade() -> None:
-    op.drop_table("user_run_usage")
+    op.drop_table("user_daily_usage")

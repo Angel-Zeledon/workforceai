@@ -542,7 +542,8 @@
     "destination_not_allowed": "Este destino no está permitido. Usa una dirección http(s) pública.",
     "alert_recipients_must_be_members": "Las alertas por correo solo se pueden enviar a miembros del espacio de trabajo.",
     "git_target_not_allowed": "Este repositorio no se puede usar. Usa una URL https:// pública, un nombre de rama simple y una carpeta dentro del repositorio.",
-    "email_domain_not_allowed": "No se pueden usar direcciones de correo temporales. Regístrate con una dirección permanente."
+    "email_domain_not_allowed": "No se pueden usar direcciones de correo temporales. Regístrate con una dirección permanente.",
+    "daily_log_limit_reached": "Este espacio de trabajo ya guardó todos los registros de predicción que su plan permite por día. El contador se reinicia a las 00:00 UTC."
   },
   "notes": {
     "preflight_inf_as_missing": "{{count}} valor(es) infinito(s) en las variables se trataron como faltantes.",

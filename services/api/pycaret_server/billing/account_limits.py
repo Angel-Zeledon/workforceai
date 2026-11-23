@@ -36,7 +36,7 @@ from pycaret_server.db import (
     Run,
     Trial,
     User,
-    UserRunUsage,
+    UserDailyUsage,
     Workspace,
 )
 from pycaret_server.errors import ApiError
@@ -252,43 +252,74 @@ def active_runs(db: Session, user_id: str, plan: str) -> int:
     return int(runs or 0) + actions
 
 
-def _claim_daily_run(db: Session, user_id: str, plan: str, cap: int) -> None:
-    """Spend one of today's runs (UTC) with a conditional UPDATE, or raise 429.
+def _claim_daily(db: Session, user_id: str, bucket: str, amount: int, cap: int) -> bool:
+    """Spend ``amount`` of today's (UTC) ``bucket`` unless it would pass ``cap``.
 
-    A ledger row, not a count of ``runs``: deleting a run, a project or a
-    workspace must not give the day's budget back. The caller's commit
-    persists the claim.
+    A conditional UPDATE on a ledger row, so concurrent requests cannot
+    overspend and deleting what was made never gives budget back. The
+    caller's commit persists the claim.
     """
-    now = datetime.now(UTC)
-    day = now.date().isoformat()
-    key = (UserRunUsage.user_id == user_id, UserRunUsage.day == day, UserRunUsage.plan == plan)
+    if amount > cap:
+        return False
+    day = datetime.now(UTC).date().isoformat()
+    key = (
+        UserDailyUsage.user_id == user_id,
+        UserDailyUsage.day == day,
+        UserDailyUsage.bucket == bucket,
+    )
     for _ in range(2):
         claimed = db.execute(
-            update(UserRunUsage)
-            .where(*key, UserRunUsage.runs < cap)
-            .values(runs=UserRunUsage.runs + 1)
+            update(UserDailyUsage)
+            .where(*key, UserDailyUsage.used + amount <= cap)
+            .values(used=UserDailyUsage.used + amount)
             .execution_options(synchronize_session=False)
         ).rowcount
         if claimed == 1:
-            return
-        if cap > 0 and db.scalar(select(UserRunUsage.runs).where(*key)) is None:
-            try:
-                with db.begin_nested():
-                    db.add(UserRunUsage(user_id=user_id, day=day, plan=plan, runs=1))
-                    db.flush()
-                return
-            except IntegrityError:
-                continue  # a concurrent first run of the day won: update its row
-        break
+            return True
+        if db.scalar(select(UserDailyUsage.used).where(*key)) is not None:
+            return False
+        try:
+            with db.begin_nested():
+                db.add(UserDailyUsage(user_id=user_id, day=day, bucket=bucket, used=amount))
+                db.flush()
+            return True
+        except IntegrityError:
+            continue  # a concurrent first claim of the day won: update its row
+    return False
+
+
+def _until_midnight() -> dict[str, str]:
+    """``Retry-After`` until the daily counters start again (00:00 UTC)."""
+    now = datetime.now(UTC)
     midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
-    raise ApiError(
-        status.HTTP_429_TOO_MANY_REQUESTS,
-        "daily_run_limit_reached",
-        f"You have used the {cap} runs your plan allows per day. "
-        "The counter starts again at 00:00 UTC.",
-        headers={"Retry-After": str(max(1, int((midnight - now).total_seconds())))},
-        cap=cap,
-    )
+    return {"Retry-After": str(max(1, int((midnight - now).total_seconds())))}
+
+
+def claim_log_bytes(db: Session, workspace_id: str, size: int) -> bool:
+    """Whether ``size`` more bytes of prediction logs may be stored today.
+
+    Counted per workspace owner, so a free account cannot fill the database
+    through its monitoring endpoints.
+    """
+    plan, limits = plans._workspace_limits(db, workspace_id)
+    if limits is None or limits.max_log_bytes_per_day is None:
+        return True
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return True
+    return _claim_daily(db, ws.created_by, f"logs:{plan}", size, limits.max_log_bytes_per_day)
+
+
+def require_log_bytes(db: Session, workspace_id: str, size: int) -> None:
+    """429 when today's prediction-log bytes are used up (ingestion)."""
+    if not claim_log_bytes(db, workspace_id, size):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "daily_log_limit_reached",
+            "This workspace stored all the prediction records its plan allows per day. "
+            "The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+        )
 
 
 def admit_run(db: Session, workspace_id: str, user_id: str | None) -> None:
@@ -318,8 +349,16 @@ def admit_run(db: Session, workspace_id: str, user_id: str | None) -> None:
                 active=active,
                 cap=cap,
             )
-    if limits.max_runs_per_day is not None:
-        _claim_daily_run(db, user.id, plan, limits.max_runs_per_day)
+    daily = limits.max_runs_per_day
+    if daily is not None and not _claim_daily(db, user.id, f"runs:{plan}", 1, daily):
+        raise ApiError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "daily_run_limit_reached",
+            f"You have used the {daily} runs your plan allows per day. "
+            "The counter starts again at 00:00 UTC.",
+            headers=_until_midnight(),
+            cap=daily,
+        )
 
 
 # ---------------------------------------------------------- training time

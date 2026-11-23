@@ -177,7 +177,7 @@ def test_concurrent_runs_are_limited_per_person_across_workspaces(
 
 
 def test_daily_runs_are_a_ledger_that_deleting_does_not_refill(hosted: World, monkeypatch) -> None:
-    from pycaret_server.db import Job, Run, Trial, UserRunUsage
+    from pycaret_server.db import Job, Run, Trial, UserDailyUsage
 
     _set_limits(monkeypatch, max_runs_per_day=2, max_concurrent_runs_per_user=99)
     for _ in range(2):
@@ -193,9 +193,9 @@ def test_daily_runs_are_a_ledger_that_deleting_does_not_refill(hosted: World, mo
     assert 0 < int(r.headers["Retry-After"]) <= 86400
     assert _run(hosted, who="owner").status_code == 202  # per person
     with _db() as db:
-        rows = db.query(UserRunUsage).filter_by(user_id=hosted.ids["editor"]).all()
-        assert [(x.day, x.plan, x.runs) for x in rows] == [
-            (datetime.now(UTC).date().isoformat(), "free", 2)
+        rows = db.query(UserDailyUsage).filter_by(user_id=hosted.ids["editor"]).all()
+        assert [(x.day, x.bucket, x.used) for x in rows] == [
+            (datetime.now(UTC).date().isoformat(), "runs:free", 2)
         ]
         rows[0].day = "2020-01-01"  # the next day starts again
         db.commit()
@@ -354,6 +354,20 @@ def test_inline_rows_are_bounded_on_hosted(hosted: World, monkeypatch) -> None:
     rows = [{f"k{i}": 1, "y": i % 2} for i in range(20)]  # sparse: 20 x 21 cells
     r = _run(hosted, sklearn_dataset=None, data_inline=rows, target="y")
     assert (r.status_code, r.json()["code"]) == (413, "inline_data_too_large"), r.text
+
+
+def test_prediction_log_bytes_per_day(hosted: World, monkeypatch) -> None:
+    from pycaret_server.api.deployments import _log_sample
+    from pycaret_server.billing.account_limits import require_log_bytes
+
+    _set_limits(monkeypatch, max_log_bytes_per_day=100)
+    with _db() as db:
+        assert _log_sample(db, hosted.ws, [{"a": 1}]) == [{"a": 1}]
+        assert _log_sample(db, hosted.ws, [{"a": "x" * 200}]) is None  # served, not stored
+        require_log_bytes(db, hosted.ws, 50)
+        with pytest.raises(Exception) as err:
+            require_log_bytes(db, hosted.ws, 60)
+    assert err.value.code == "daily_log_limit_reached" and err.value.headers["Retry-After"]
 
 
 # -------------------------------------------------------------- schedules

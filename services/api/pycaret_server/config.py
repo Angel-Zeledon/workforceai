@@ -92,6 +92,8 @@ class PlanLimits(BaseModel):
     # Training time of one trial, and of all the trials of one run.
     max_trial_seconds: int | None = Field(default=None, ge=1)
     max_run_seconds: int | None = Field(default=None, ge=1)
+    # Bytes of prediction logs (served and ingested) stored per UTC day.
+    max_log_bytes_per_day: int | None = Field(default=None, ge=0)
     # Shortest allowed time between two ticks of a schedule.
     min_schedule_seconds: int | None = Field(default=None, ge=1)
 
@@ -116,6 +118,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_trial_seconds": 15 * 60,
         "max_run_seconds": 60 * 60,
         "min_schedule_seconds": 60 * 60,
+        "max_log_bytes_per_day": 50 * _MB,
     },
     "pro": {
         "max_dataset_bytes": 250 * _MB,
@@ -131,6 +134,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_trial_seconds": 2 * 60 * 60,
         "max_run_seconds": 8 * 60 * 60,
         "min_schedule_seconds": 5 * 60,
+        "max_log_bytes_per_day": 1 * _GB,
     },
     "team": {
         "max_dataset_bytes": 1 * _GB,
@@ -146,6 +150,7 @@ DEFAULT_PLAN_LIMITS: dict[str, dict[str, int | bool | None]] = {
         "max_trial_seconds": 4 * 60 * 60,
         "max_run_seconds": 24 * 60 * 60,
         "min_schedule_seconds": 60,
+        "max_log_bytes_per_day": 10 * _GB,
     },
 }
 

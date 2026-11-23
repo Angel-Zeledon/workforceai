@@ -152,22 +152,23 @@ class EmailVerificationToken(UUIDMixin, TimestampMixin, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class UserRunUsage(Base):
-    """Trainings a user started on one UTC day, per plan (daily run cap).
+class UserDailyUsage(Base):
+    """What a user consumed on one UTC day, per bucket (hosted daily caps).
 
-    A ledger, not a count of ``runs``: deleting a run or a workspace must not
-    give the day's budget back.
+    Buckets are ``runs:<plan>`` (trainings started) and ``logs:<plan>``
+    (bytes of prediction logs stored). A ledger, not a count of rows:
+    deleting a run or a workspace must not give the day's budget back.
     """
 
-    __tablename__ = "user_run_usage"
+    __tablename__ = "user_daily_usage"
 
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     #: ISO date (``YYYY-MM-DD``), UTC.
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
-    plan: Mapped[str] = mapped_column(String(16), primary_key=True)
-    runs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    bucket: Mapped[str] = mapped_column(String(32), primary_key=True)
+    used: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
 
 
 class DemoGrant(UUIDMixin, TimestampMixin, Base):
