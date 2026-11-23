@@ -13,7 +13,6 @@ import { NewExperiment } from '@/pages/NewExperiment';
 import { ExperimentDetail } from '@/pages/ExperimentDetail';
 import { ExperimentDesignerModal } from '@/components/ExperimentDesignerModal';
 import { ExperimentConfigForm } from '@/components/ExperimentConfigForm';
-import { Stepper } from '@/components/Stepper';
 import type { SetupParamSchema } from '@/api/types';
 import { setLanguage } from '@/i18n';
 import { expectNoRawLiterals, pseudo, renderPseudo } from '@/i18n/testing';
@@ -230,12 +229,6 @@ describe('no raw literals', () => {
         'timeseries',
       ],
     });
-  });
-
-  it('stepper', () => {
-    renderPseudo(<Stepper current="algorithms" resultsHref="/runs/r-1" />, { wrapper: plain });
-    expect(screen.getByText(pseudo('Algorithms'))).toBeInTheDocument();
-    expectNoRawLiterals();
   });
 });
 

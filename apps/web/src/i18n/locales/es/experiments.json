@@ -91,12 +91,9 @@
     "step": {
       "selected_one": "{{count}} algoritmo seleccionado",
       "selected_other": "{{count}} algoritmos seleccionados",
-      "train_one": "Entrenar {{count}} algoritmo",
-      "train_other": "Entrenar {{count}} algoritmos",
-      "starting": "Iniciando…",
       "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
       "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
-      "reasonValidation": "Corrige la configuración de validación de arriba para continuar."
+      "reasonValidation": "Corrige los ajustes de validación en Modelos para continuar."
     }
   },
   "forecast": {
@@ -144,14 +141,6 @@
       "groupkfold": "K-fold por grupos",
       "stratifiedgroupkfold": "K-fold estratificada por grupos"
     }
-  },
-  "stepper": {
-    "aria": "Pasos del pipeline",
-    "data": "Datos",
-    "transforms": "Transformaciones",
-    "algorithms": "Algoritmos",
-    "results": "Resultados",
-    "completed": "(completado)"
   },
   "trialsCard": {
     "title": "Pruebas",

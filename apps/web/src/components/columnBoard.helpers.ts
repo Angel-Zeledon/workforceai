@@ -673,3 +673,8 @@ export function stepsForColumnPreview(
 ): PipelineSpecStep[] {
   return steps.map((s) => (s.id === stepId ? { ...s, columns: [name], params, enabled: true } : s));
 }
+
+/** Key of the new columns a step makes of one column. */
+export function newColumnsKey(stepId: string, name: string): string {
+  return `${stepId}:${name}`;
+}

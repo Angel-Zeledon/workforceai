@@ -6,11 +6,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import type { PipelineSpecStep, SetupParamSchema, StepCard } from '@/api/types';
 import { ExperimentConfigForm } from './ExperimentConfigForm';
-import { RecipeRail } from './RecipeRail';
-import { Stepper } from './Stepper';
+import { StepList } from './StepList';
+import { useOpText } from './useOpText';
+import { StageList } from './StageBar';
 
 const STEP = { id: 's1', type: 'scale', enabled: true, params: { method: 'zscore' }, columns: ['age'] } as unknown as PipelineSpecStep;
 const CARD = {
@@ -21,46 +21,45 @@ const CARD = {
   param_schema: [],
 } as unknown as StepCard;
 
-function renderRail() {
+function renderList() {
   const props = {
     steps: [STEP],
-    catalogById: new Map([[CARD.id, CARD]]),
-    dataset: null,
-    modelSummary: 'Pick an algorithm',
-    errorsByStepId: {},
-    onAdd: vi.fn(),
-    onEdit: vi.fn(),
+    activeStepId: null,
+    problems: {},
+    unfinished: new Set<string>(),
+    onOpen: vi.fn(),
     onMove: vi.fn(),
     onRemove: vi.fn(),
     onDuplicate: vi.fn(),
     onToggleEnabled: vi.fn(),
-    onOpenModel: vi.fn(),
   };
-  render(<RecipeRail {...props} />);
+  const Host = () => <StepList {...props} text={useOpText(new Map([[CARD.id, CARD]]))} />;
+  render(<Host />);
   return props;
 }
 
-describe('RecipeRail step card', () => {
-  it('edits through a real, named button', async () => {
-    const props = renderRail();
-    const edit = screen.getByRole('button', { name: 'Edit step 1: Standard scaler' });
-    edit.focus();
+describe('Steps in order', () => {
+  it('opens a step through a real, named button', async () => {
+    const props = renderList();
+    const open = screen.getByRole('button', { name: 'Step 1: Standard scaler. Open it' });
+    open.focus();
     await userEvent.keyboard('{Enter}');
-    expect(props.onEdit).toHaveBeenCalledWith('s1');
+    expect(props.onOpen).toHaveBeenCalledWith('s1');
   });
 
-  it('does not nest the action buttons inside another interactive element', () => {
-    renderRail();
+  it('does not nest the menu button inside another interactive element', () => {
+    renderList();
     for (const btn of screen.getAllByRole('button')) {
       expect(btn.parentElement?.closest('button, [role="button"]')).toBeNull();
     }
   });
 
-  it('action buttons do not open the step', async () => {
-    const props = renderRail();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Standard scaler' }));
+  it('the menu actions do not open the step', async () => {
+    const props = renderList();
+    await userEvent.click(screen.getByRole('button', { name: 'Options for step 1' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(props.onRemove).toHaveBeenCalledWith('s1');
-    expect(props.onEdit).not.toHaveBeenCalled();
+    expect(props.onOpen).not.toHaveBeenCalled();
   });
 });
 
@@ -108,16 +107,21 @@ describe('ExperimentConfigForm', () => {
   });
 });
 
-describe('Stepper', () => {
-  it('tells assistive tech which steps are completed', () => {
+describe('Parts of the pipeline', () => {
+  it('tells assistive tech where you are and what each part needs', () => {
     render(
-      <MemoryRouter>
-        <Stepper current="algorithms" />
-      </MemoryRouter>,
+      <StageList
+        current="models"
+        stages={{
+          columns: { state: 'done', summary: '2 steps' },
+          models: { state: 'todo', summary: 'None chosen' },
+          review: { state: 'problem', summary: 'Last run failed' },
+        }}
+        onGo={vi.fn()}
+      />,
     );
-    expect(screen.getByText('Data').textContent).toContain('(completed)');
-    expect(screen.getByText('Transforms').textContent).toContain('(completed)');
-    expect(screen.getByText('Algorithms').closest('[aria-current]')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Results').textContent).not.toContain('(completed)');
+    expect(screen.getByRole('button', { name: /Columns.*done/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /Models.*You are here/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /Review & run.*needs attention/ })).toBeInTheDocument();
   });
 });

@@ -8,6 +8,12 @@ import type {
   TaskType,
   ValidationSettings,
 } from '@/api/types';
+import { minRowsForForecast, resolveForecast } from './ForecastSettings.helpers';
+import {
+  hasValidationSettings,
+  resolveValidation,
+  validationProblem,
+} from './ValidationSettings.helpers';
 
 /** Task tabs of the algorithm list; `label` is an `experiments` catalogue key. */
 export const TASK_TABS = [
@@ -170,6 +176,33 @@ export function tuningDisabledReason(
   if (searched.length === 0) return 'algorithms.tuningDisabled.noSearchSpace';
   if (entry.mode === 'manual' && searched.every((p) => p.name in entry.params)) {
     return 'algorithms.tuningDisabled.allManual';
+  }
+  return null;
+}
+
+/** `experiments` catalogue key of the reason training is not possible yet, or null. */
+export function trainBlocker(
+  task: TaskType,
+  selection: ModelSelection,
+  datasetRows: number | null | undefined,
+):
+  | 'algorithms.step.reasonNone'
+  | 'algorithms.step.reasonSeries'
+  | 'algorithms.step.reasonValidation'
+  | null {
+  if (entriesFromSelection(selection).length === 0) return 'algorithms.step.reasonNone';
+  if (
+    task === 'time_series' &&
+    datasetRows != null &&
+    datasetRows < minRowsForForecast(resolveForecast(selection.forecast))
+  ) {
+    return 'algorithms.step.reasonSeries';
+  }
+  if (
+    hasValidationSettings(task) &&
+    validationProblem(resolveValidation(selection.validation, task)) !== null
+  ) {
+    return 'algorithms.step.reasonValidation';
   }
   return null;
 }

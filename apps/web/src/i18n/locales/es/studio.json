@@ -11,10 +11,6 @@
     "text": "Texto",
     "other": "Otro"
   },
-  "catalog": {
-    "unavailableHint": "No disponible en este servidor.",
-    "notInstalledHint": "No está instalado en este servidor. Instálalo con: {{command}}"
-  },
   "paramInput": {
     "none": "— ninguno —",
     "columnPlaceholder": "nombre de la columna",
@@ -22,18 +18,11 @@
     "listPlaceholder": "escribe un valor y presiona Enter",
     "removeValue": "Quitar {{value}}"
   },
-  "block": {
-    "moreColumns_one": "+{{count}} más",
-    "moreColumns_other": "+{{count}} más"
-  },
   "canvas": {
-    "datasetLabel": "Conjunto de datos",
-    "noDataset": "No hay un conjunto de datos seleccionado",
     "rows_one": "{{formatted}} fila",
     "rows_other": "{{formatted}} filas",
     "cols_one": "{{formatted}} columna",
-    "cols_other": "{{formatted}} columnas",
-    "modelSelection": "Selección de modelos"
+    "cols_other": "{{formatted}} columnas"
   },
   "runStatus": {
     "execution": "Ejecución",
@@ -175,58 +164,22 @@
     "loading": "Cargando pipeline…",
     "notFound": "No se encontró el pipeline.",
     "versionAria": "Versión",
-    "unsaved": "cambios sin guardar",
-    "commentsHint": "Comenta este pipeline con tu equipo",
+    "unsaved": "Cambios sin guardar",
     "comments": "Comentarios",
     "commentsBody": "Un hilo por pipeline, compartido por todas sus versiones.",
-    "validate": "Validar",
-    "validating": "Validando…",
-    "execute": "Ejecutar",
-    "starting": "Iniciando…",
-    "pickAlgorithmFirst": "Primero elige al menos un algoritmo",
-    "noDataSource": "Ya no hay una fuente de datos detrás del conjunto de datos de este pipeline; es posible que se haya eliminado. Validar y Ejecutar no funcionarán hasta que vuelvas a conectar el conjunto de datos.",
-    "valid_one": "Válido: queda {{count}} columna después de este pipeline.",
-    "valid_other": "Válido: quedan {{count}} columnas después de este pipeline.",
-    "invalid_one": "Se encontró {{count}} error; revisa el paso marcado en el pipeline de arriba.",
-    "invalid_other": "Se encontraron {{count}} errores; revisa los pasos marcados en el pipeline de arriba.",
+    "pickAlgorithmFirst": "Primero elige al menos un modelo",
+    "noDataSource": "Ya no hay una fuente de datos detrás del conjunto de datos de este pipeline; es posible que se haya eliminado. No podrás revisar ni entrenar hasta que vuelvas a conectar los datos.",
     "forecastStepsNote": "Serie temporal: un paso sobre <mono>{{target}}</mono> transforma la propia serie y se revierte en los pronósticos (solo escaladores y transformaciones de potencia y logarítmicas). Los pasos sobre otras columnas preparan las variables exógenas. La columna de fecha ordena la serie y ningún paso puede usarla.",
-    "pipelineHeading_one": "Pipeline <muted>({{count}} paso)</muted>",
-    "pipelineHeading_other": "Pipeline <muted>({{count}} pasos)</muted>",
-    "runsHeading": "Ejecuciones",
-    "noRuns": "Aún no hay ejecuciones; haz clic en Ejecutar arriba para lanzar una.",
-    "compareAlgorithms_one": "Comparar {{count}} algoritmo",
-    "compareAlgorithms_other": "Comparar {{count}} algoritmos",
-    "compareNone": "Comparar algoritmos: aún no elegiste ninguno",
-    "pickAlgorithm": "Elige un algoritmo"
+    "runsHeading": "Ejecuciones anteriores",
+    "noRuns": "Aún no hay ejecuciones.",
+    "saveVersion": "Guardar versión",
+    "allSaved": "Todo guardado"
   },
-  "wizard": {
-    "addTitle": "Agregar una transformación",
-    "editTitle": "Editar el paso {{index}}: {{name}}",
-    "dialogAria": "Editor de pasos de transformación",
-    "progressAria": "Progreso",
-    "stepOf": "Paso {{current}} de {{total}}",
-    "steps": {
-      "columns": "Columnas",
-      "transform": "Transformación",
-      "params": "Ajustes",
-      "preview": "Vista previa"
-    },
-    "back": "Atrás",
-    "next": "Siguiente",
-    "cancel": "Cancelar",
-    "add": "Agregar al pipeline",
-    "save": "Guardar paso",
-    "keyboardHint": "Enter continúa, Esc cierra.",
-    "summaryColumns_one": "{{count}} columna",
-    "summaryColumns_other": "{{count}} columnas",
+  "stepForm": {
     "columns": {
-      "heading": "¿Qué columnas debe transformar este paso?",
-      "about": "Acerca de elegir columnas",
-      "help": "Elige una o más columnas. Los tipos vienen del perfil del conjunto de datos. Las columnas que este paso no puede usar aparecen atenuadas con el motivo, para que el servidor nunca tenga que rechazarlas después.",
       "search": "Filtrar columnas…",
       "searchAria": "Filtrar columnas",
-      "allOfKind": "Todas las {{kind}} ({{count}})",
-      "clear": "Limpiar",
+      "clear": "No seleccionar ninguna",
       "selected_one": "{{count}} columna seleccionada",
       "selected_other": "{{count}} columnas seleccionadas",
       "noMatches": "Ninguna columna coincide.",
@@ -236,50 +189,19 @@
       "aboutColumn": "Acerca de {{name}}",
       "sample": "Valores de ejemplo: {{values}}",
       "noSample": "El perfil no trae valores de ejemplo.",
-      "targetBadge": "serie objetivo",
+      "targetBadge": "serie a pronosticar",
       "blocked": {
-        "target": "Columna objetivo: el modelo la predice, así que un paso no puede transformarla.",
-        "dateIndex": "Índice de fecha: ordena la serie y no es una variable.",
-        "consumed": "Ya la reemplazó el paso {{index}} ({{step}}).",
-        "dtype": "No disponible: {{step}} con estos ajustes funciona con columnas {{allowed}}, y esta es {{kind}}."
+        "target": "Los modelos la predicen, así que no se transforma.",
+        "dateIndex": "Ordena la serie.",
+        "consumed": "El paso {{index}} ({{step}}) ya la reemplazó.",
+        "dtype": "No funciona con este tipo de columna."
       },
-      "issues": {
-        "none": "Selecciona al menos una columna para continuar.",
-        "targetMixed": "Un paso sobre la serie objetivo {{target}} no puede transformar también otras columnas. Selecciona solo el objetivo o déjalo fuera."
-      }
-    },
-    "kinds": {
-      "numeric": "numéricas",
-      "categorical": "categóricas",
-      "datetime": "de fecha",
-      "boolean": "booleanas",
-      "text": "de texto",
-      "any": "de cualquier tipo",
-      "derived": "derivada"
-    },
-    "transform": {
-      "heading": "Elige una transformación",
-      "about": "Acerca de las transformaciones",
-      "help": "Solo se ofrecen las transformaciones que funcionan con los tipos de las columnas elegidas. Las demás aparecen abajo con el motivo.",
-      "search": "Buscar transformaciones…",
-      "searchAria": "Buscar transformaciones",
-      "listAria": "Transformaciones",
-      "noMatches": "Ninguna transformación coincide.",
-      "worksOn": "Funciona con: {{kinds}}",
-      "aboutStep": "Acerca de {{name}}",
-      "blockedHeading": "No disponibles para esta selección ({{count}})",
-      "blocked": {
-        "unavailable": "No está instalada en este servidor.",
-        "dtype": "Funciona con columnas {{allowed}}; la selección incluye {{offending}}.",
-        "notForTimeSeries": "Necesita el objetivo como etiqueta, así que no puede usarse en un pipeline de pronóstico.",
-        "notForTarget": "No puede transformar la serie objetivo; solo pueden las transformaciones invertibles."
-      },
-      "pickFirst": "Elige una transformación para continuar."
+      "all": "Seleccionar las {{count}}",
+      "showBlocked_one": "Mostrar {{count}} columna que no puede usar",
+      "showBlocked_other": "Mostrar {{count}} columnas que no puede usar",
+      "hideBlocked": "Ocultar las columnas que no puede usar"
     },
     "params": {
-      "heading": "Ajustes",
-      "about": "Acerca de los ajustes",
-      "help": "Los valores predeterminados ya están puestos; cambia solo lo que necesites. Los valores no válidos se marcan antes de enviar nada.",
       "none": "Esta transformación no tiene ajustes.",
       "reset": "Restablecer valores predeterminados",
       "default": "Predeterminado: {{value}}",
@@ -295,48 +217,429 @@
         "max": "Debe ser como máximo {{max}}.",
         "choice": "Elige una de las opciones de la lista."
       },
-      "fixFirst": "Corrige los ajustes marcados para continuar."
+      "newName": "Nombre nuevo",
+      "newNameFor": "Nombre nuevo para {{name}}",
+      "fillHint": "Déjalo en blanco para usar 0 en números y «missing_value» en texto."
     },
     "preview": {
-      "heading": "Vista previa",
-      "about": "Acerca de la vista previa",
-      "help": "El paso se ejecuta sobre una muestra de tus datos. No se guarda nada hasta que lo agregues y guardes el pipeline.",
-      "loading": "Ejecutando el paso sobre una muestra…",
-      "sampleRows_one": "Ajustado con {{count}} fila de muestra.",
-      "sampleRows_other": "Ajustado con {{count}} filas de muestra.",
+      "loading": "Probando con una muestra…",
+      "sampleRows_one": "Probado con {{formatted}} fila de muestra.",
+      "sampleRows_other": "Probado con {{formatted}} filas de muestra.",
       "before": "Antes",
       "after": "Después",
       "tableAria": "{{label}}: primeras filas",
       "newColumns": "Columnas nuevas ({{count}})",
       "removedColumns": "Columnas quitadas ({{count}})",
-      "noColumnChange": "El conjunto de columnas no cambia; los valores se transforman en su lugar.",
-      "invalid": "El servidor rechazaría este paso:",
-      "unavailable": "La vista previa no está disponible para esta fuente de datos. Aun así puedes agregar el paso.",
-      "unsupported": "Este servidor aún no ofrece vistas previas. Aun así puedes agregar el paso.",
+      "noColumnChange": "Las columnas siguen siendo las mismas; solo cambian sus valores.",
+      "invalid": "Esto fallaría:",
+      "unavailable": "No hay vista previa para esta fuente de datos. Aun así puedes usar el paso.",
+      "unsupported": "Este servidor aún no ofrece vistas previas. Aun así puedes usar el paso.",
       "failed": "No se pudo cargar la vista previa:",
       "retry": "Reintentar",
       "empty": "No hay filas de muestra para mostrar.",
-      "nullValue": "vacío"
+      "nullValue": "vacío",
+      "waiting": "La vista previa aparece cuando los ajustes estén completos.",
+      "aria": "Antes y después"
     }
   },
-  "rail": {
-    "aria": "Pasos del pipeline",
-    "addStep": "Agregar paso",
-    "addFirst": "Agrega tu primer paso",
-    "addFirstHint": "Limpia o transforma columnas antes de entrenar.",
-    "edit": "Editar el paso {{index}}: {{name}}",
-    "moveEarlier": "Mover {{name}} antes",
-    "moveLater": "Mover {{name}} después",
-    "remove": "Quitar {{name}}",
-    "duplicate": "Duplicar {{name}}",
-    "disable": "Desactivar {{name}}",
-    "enable": "Activar {{name}}",
-    "columns_one": "{{count}} columna",
-    "columns_other": "{{count}} columnas",
-    "noColumns": "Sin columnas seleccionadas",
-    "keyboardHint": "Las flechas mueven entre pasos; Alt + flecha reordena; arrastra una tarjeta para moverla.",
-    "disabled": "Desactivado",
-    "unknownStep": "Tipo de paso desconocido",
-    "modelHint": "Elige algoritmos y entrena"
+  "ops": {
+    "imputation_mean": {
+      "name": "Rellenar vacíos: media",
+      "what": "Las celdas vacías reciben la media de la columna."
+    },
+    "imputation_median": {
+      "name": "Rellenar vacíos: mediana",
+      "what": "Las celdas vacías reciben el valor central. Más seguro si hay valores extremos."
+    },
+    "imputation_most_frequent": {
+      "name": "Rellenar vacíos: más frecuente",
+      "what": "Las celdas vacías reciben el valor que más se repite."
+    },
+    "imputation_constant": {
+      "name": "Rellenar vacíos: valor fijo",
+      "what": "Las celdas vacías reciben un valor que tú eliges."
+    },
+    "standard_scaler": {
+      "name": "Estandarizar",
+      "what": "Media 0 y dispersión 1. Buena opción para casi todos los modelos."
+    },
+    "minmax_scaler": {
+      "name": "Escalar de 0 a 1",
+      "what": "El valor más pequeño pasa a ser 0 y el más grande, 1."
+    },
+    "robust_scaler": {
+      "name": "Escalar sin extremos",
+      "what": "Como Estandarizar, pero los valores extremos pesan menos."
+    },
+    "maxabs_scaler": {
+      "name": "Escalar por el máximo",
+      "what": "Divide por el valor más grande. Los ceros siguen siendo cero."
+    },
+    "normalizer": {
+      "name": "Escalar cada fila",
+      "what": "Da a cada fila el mismo tamaño total, entre las columnas elegidas."
+    },
+    "quantile_transformer": {
+      "name": "Repartir valores por igual",
+      "what": "Ordena los valores y los reparte por igual entre 0 y 1."
+    },
+    "power_transformer": {
+      "name": "Dar forma de campana",
+      "what": "Corrige una columna asimétrica para que se parezca a una campana."
+    },
+    "log_transform": {
+      "name": "Logaritmo",
+      "what": "Reduce los valores muy grandes. Necesita valores mayores que -1."
+    },
+    "one_hot_encoding": {
+      "name": "One-hot",
+      "what": "Una columna nueva 0/1 por categoría. Mejor con pocas categorías."
+    },
+    "ordinal_encoding": {
+      "name": "Numerar las categorías",
+      "what": "Cada categoría pasa a ser un número, en orden alfabético."
+    },
+    "label_encoding": {
+      "name": "Codificar etiquetas",
+      "what": "El mismo resultado que numerar las categorías."
+    },
+    "frequency_encoding": {
+      "name": "Qué tan común es",
+      "what": "Cambia cada categoría por su frecuencia. Bueno con muchas categorías."
+    },
+    "target_encoding": {
+      "name": "Resultado medio por categoría",
+      "what": "Cambia cada categoría por la media del objetivo."
+    },
+    "binary_encoding": {
+      "name": "Código binario",
+      "what": "Menos columnas nuevas que one-hot cuando hay muchas categorías."
+    },
+    "date_extraction": {
+      "name": "Separar la fecha en partes",
+      "what": "Año, mes, día... cada uno en su columna."
+    },
+    "cyclical_encoding": {
+      "name": "Tratar como ciclo",
+      "what": "Para meses u horas: deja diciembre junto a enero."
+    },
+    "winsorization": {
+      "name": "Limitar los extremos",
+      "what": "Acerca el pequeño porcentaje de valores más bajos y más altos."
+    },
+    "outlier_treatment": {
+      "name": "Recortar valores atípicos",
+      "what": "Los valores muy fuera de lo normal pasan al borde del rango."
+    },
+    "drop_columns": {
+      "name": "Quitar columna",
+      "what": "Los modelos no verán esta columna."
+    },
+    "rename_columns": {
+      "name": "Cambiar nombre",
+      "what": "Le da otro nombre a la columna."
+    },
+    "change_dtype": {
+      "name": "Cambiar tipo",
+      "what": "Lee los valores como otro tipo de dato."
+    },
+    "tfidf": {
+      "name": "Importancia de palabras (TF-IDF)",
+      "what": "Una columna por palabra: cuánto destaca cada una."
+    },
+    "bag_of_words": {
+      "name": "Contar palabras",
+      "what": "Una columna por palabra: cuántas veces aparece."
+    },
+    "svd_text_features": {
+      "name": "Temas (SVD)",
+      "what": "Resume el texto en unos pocos números, según las palabras que van juntas."
+    },
+    "sentence_embeddings": {
+      "name": "Significado (embeddings)",
+      "what": "Convierte cada texto en números que capturan lo que significa."
+    },
+    "pca": {
+      "name": "Combinar columnas (PCA)",
+      "what": "Resume varias columnas numéricas en unas pocas nuevas."
+    },
+    "low_variance_removal": {
+      "name": "Quitar columnas que casi no cambian",
+      "what": "Elimina columnas cuyos valores son casi siempre iguales."
+    },
+    "correlation_removal": {
+      "name": "Quitar información repetida",
+      "what": "Si dos columnas dicen lo mismo, conserva solo una."
+    },
+    "feature_selection": {
+      "name": "Conservar las columnas más útiles",
+      "what": "Conserva las columnas que más ayudan a predecir."
+    }
+  },
+  "stages": {
+    "aria": "Partes de este pipeline",
+    "names": {
+      "columns": "Columnas",
+      "models": "Modelos",
+      "review": "Revisar y ejecutar"
+    },
+    "state": {
+      "done": "completada",
+      "todo": "pendiente",
+      "problem": "requiere atención"
+    },
+    "here": "Estás aquí",
+    "summary": {
+      "columns_zero": "Sin cambios aún",
+      "columns_one": "{{count}} paso",
+      "columns_other": "{{count}} pasos",
+      "models_zero": "Ninguno elegido",
+      "models_one": "{{count}} elegido",
+      "models_other": "{{count}} elegidos",
+      "notTrained": "Sin ejecutar",
+      "training": "En marcha",
+      "trained": "Última ejecución lista",
+      "failed": "Falló la última ejecución"
+    },
+    "back": "Atrás: {{stage}}",
+    "next": "Siguiente: {{stage}}",
+    "navAria": "Parte anterior y siguiente"
+  },
+  "board": {
+    "title": "Qué hacer con cada columna",
+    "lead": "Aquí están las transformaciones de cada columna. Pulsa «Elegir» para poner una, o pulsa una para cambiarla.",
+    "loading": "Leyendo las columnas…",
+    "noProfile": "No se pudieron leer las columnas.",
+    "noSource": "No hay datos conectados, así que no hay columnas que mostrar.",
+    "search": "Buscar una columna…",
+    "searchAria": "Buscar una columna",
+    "filterAria": "Mostrar columnas de tipo",
+    "filterAll": "Todas",
+    "noMatches": "Ninguna columna coincide.",
+    "headColumn": "Columna",
+    "headValues": "Valores",
+    "headOps": "Transformaciones",
+    "tableAria": "Columnas y sus transformaciones",
+    "selectAll_one": "Seleccionar la columna mostrada",
+    "selectAll_other": "Seleccionar las {{count}} columnas mostradas",
+    "selectRow": "Seleccionar {{name}}",
+    "kinds": {
+      "numeric": "Número",
+      "categorical": "Categoría",
+      "datetime": "Fecha",
+      "boolean": "Sí / No",
+      "text": "Texto",
+      "empty": "Vacía",
+      "other": "Otro"
+    },
+    "kindsPlural": {
+      "numeric": "Números",
+      "categorical": "Categorías",
+      "datetime": "Fechas",
+      "boolean": "Sí / No",
+      "text": "Texto",
+      "empty": "Vacías",
+      "other": "Otras"
+    },
+    "badges": {
+      "target": "Objetivo",
+      "targetSeries": "Serie a pronosticar",
+      "dateIndex": "Índice de fecha",
+      "idLike": "Parece un ID",
+      "constant": "Siempre igual"
+    },
+    "blocked": {
+      "target": "Es lo que predicen los modelos. No se transforma.",
+      "dateIndex": "Ordena la serie. No se transforma."
+    },
+    "missing": "{{pct}} vacío",
+    "noMissing": "sin vacíos",
+    "distinct_one": "{{formatted}} valor distinto",
+    "distinct_other": "{{formatted}} valores distintos",
+    "noSample": "Sin valores de ejemplo",
+    "noChanges": "Sin cambios",
+    "noChangesWhat": "Deja la columna como está.",
+    "choose": "Elegir…",
+    "chooseAria": "Elegir una transformación para {{name}}",
+    "another": "Elegir otra…",
+    "chipAria": "{{op}}, paso {{index}}: cambiarla para {{name}}",
+    "chipOff": "apagado",
+    "chipProblem": "tiene un problema",
+    "suggested": "Sugerencia:",
+    "apply": "Aplicar",
+    "applyAria": "Aplicar {{op}} a {{name}}",
+    "whyAria": "Por qué se sugiere {{op}}",
+    "applyAll_one": "Aplicar la sugerencia",
+    "applyAll_other": "Aplicar las {{count}} sugerencias",
+    "selected_one": "{{count}} columna seleccionada",
+    "selected_other": "{{count}} columnas seleccionadas",
+    "bulkChoose_one": "Elegir para {{count}} columna",
+    "bulkChoose_other": "Elegir para {{count}} columnas",
+    "bulkClear": "Quitar sus transformaciones",
+    "bulkCancel": "Quitar selección",
+    "bulkBarAria": "Columnas seleccionadas",
+    "replacedBy": "Se reemplaza por columnas nuevas: {{names}}",
+    "replacedByMany": "Se reemplaza por {{count}} columnas nuevas: {{names}}…"
+  },
+  "picker": {
+    "title": "¿Qué hacer con {{name}}?",
+    "titleMany_one": "¿Qué hacer con esta columna?",
+    "titleMany_other": "¿Qué hacer con estas {{count}} columnas?",
+    "lead": "Elige una y se aplica al instante. Puedes cambiarla o deshacerla.",
+    "close": "Cerrar",
+    "recommended": "Recomendado",
+    "applied": "En uso",
+    "replaces": "Ocupa el lugar de: {{op}}",
+    "partial": "Para {{count}} de {{total}} columnas",
+    "more_one": "Mostrar {{count}} opción menos común",
+    "more_other": "Mostrar {{count}} opciones menos comunes",
+    "less": "Ocultar las opciones menos comunes",
+    "none": "No hay nada que aplicar aquí.",
+    "groups": {
+      "fill": "Rellenar vacíos",
+      "encode": "Convertir categorías en números",
+      "scale": "Escalar números",
+      "distribution": "Cambiar la forma de los valores",
+      "outliers": "Valores extremos",
+      "dates": "Fechas",
+      "text": "Texto",
+      "structure": "Nombre y tipo",
+      "other": "Otras",
+      "remove": "Quitar columna"
+    }
+  },
+  "opPanel": {
+    "title": "{{op}} en {{name}}",
+    "where": "Paso {{index}} de {{total}}",
+    "operation": "Transformación",
+    "shared_one": "Otra columna usa el mismo paso. Lo que cambies aquí solo afecta a {{name}}.",
+    "shared_other": "Otras {{count}} columnas usan el mismo paso. Lo que cambies aquí solo afecta a {{name}}.",
+    "editAll": "Editar el paso para todas",
+    "openStep": "Abrir el paso completo",
+    "earlier": "Hacerlo antes",
+    "later": "Hacerlo después",
+    "remove": "Quitar",
+    "removeAria": "Quitar {{op}} de {{name}}",
+    "done": "Listo",
+    "off": "Este paso está apagado, así que por ahora no hace nada.",
+    "turnOn": "Encenderlo",
+    "notSaved": "Aún no se aplica: corrige el ajuste marcado."
+  },
+  "stepList": {
+    "title": "Pasos en orden",
+    "lead": "Pulsa cualquier paso para verlo o rehacerlo.",
+    "count_one": "{{count}} paso",
+    "count_other": "{{count}} pasos",
+    "empty": "Aún no hay pasos. Elige una transformación para cualquier columna y aparecerá aquí, en el orden en que se ejecuta.",
+    "show": "Mostrar los pasos",
+    "hide": "Ocultar los pasos",
+    "open": "Paso {{index}}: {{name}}. Abrirlo",
+    "menu": "Opciones del paso {{index}}",
+    "earlier": "Mover antes",
+    "later": "Mover después",
+    "duplicate": "Duplicar",
+    "disable": "Apagar",
+    "enable": "Encender",
+    "remove": "Eliminar",
+    "off": "Apagado",
+    "unfinished": "Sin terminar",
+    "noColumns": "Sin columnas",
+    "unknown": "Paso desconocido",
+    "moreColumns_one": "+{{count}} más",
+    "moreColumns_other": "+{{count}} más",
+    "keyboard": "Alt + flecha arriba o abajo cambia el orden."
+  },
+  "problems": {
+    "empty": "Elige al menos una columna.",
+    "missing": "Esta columna no existe en este punto: {{columns}}.",
+    "consumed": "El paso {{index}} ya reemplazó {{columns}}. Mueve este paso antes.",
+    "target": "{{columns}} es lo que predicen los modelos, así que no se puede transformar.",
+    "dateIndex": "{{columns}} ordena la serie, así que no se puede transformar.",
+    "dtype": "No funciona con este tipo de columna: {{columns}}.",
+    "single": "Funciona con una sola columna a la vez: {{columns}}.",
+    "params": "Falta un ajuste o no es válido."
+  },
+  "stepEditor": {
+    "title": "Paso {{index}} de {{total}}",
+    "back": "Volver a todas las columnas",
+    "operation": "Qué hace este paso",
+    "operationHelp": "Puedes cambiarlo por otro. Se conservan las columnas que sirvan.",
+    "dropped_one": "Se dejó fuera {{count}} columna porque esto no funciona con ella: {{columns}}.",
+    "dropped_other": "Se dejaron fuera {{count}} columnas porque esto no funciona con ellas: {{columns}}.",
+    "columns": "Columnas",
+    "settings": "Ajustes",
+    "result": "Antes y después",
+    "save": "Guardar paso",
+    "cancel": "Cancelar",
+    "remove": "Eliminar paso",
+    "close": "Cerrar",
+    "off": "Este paso está apagado.",
+    "unchanged": "Sin cambios",
+    "previewInvalid": "Este paso fallaría. Mira el motivo abajo."
+  },
+  "across": {
+    "title": "Entre varias columnas",
+    "lead": "Usan varias columnas juntas, por eso no están en la tabla.",
+    "use": "Usar",
+    "useAria": "Usar {{op}}",
+    "edit": "Cambiar",
+    "editAria": "Cambiar {{op}}, paso {{index}}",
+    "inUse": "En uso: paso {{index}}",
+    "needsColumns": "Necesita al menos dos columnas de números.",
+    "show_one": "Mostrar {{count}} opción",
+    "show_other": "Mostrar {{count}} opciones",
+    "hide": "Ocultar"
+  },
+  "modelsStage": {
+    "title": "Qué modelos probar",
+    "lead": "Elige uno o varios. Se comparan al ejecutar el pipeline."
+  },
+  "undo": {
+    "undo": "Deshacer",
+    "dismiss": "Cerrar aviso",
+    "applied_one": "Aplicado a {{count}} columna.",
+    "applied_other": "Aplicado a {{count}} columnas.",
+    "cleared_one": "Transformaciones quitadas de {{count}} columna.",
+    "cleared_other": "Transformaciones quitadas de {{count}} columnas.",
+    "removed": "{{op}} se quitó de {{name}}.",
+    "replaced": "{{op}} ocupó el lugar de {{previous}} en {{name}}.",
+    "stepRemoved": "Se eliminó el paso {{index}}.",
+    "stepSaved": "Se actualizó el paso {{index}}.",
+    "stepAdded": "{{op}} se añadió como paso {{index}}."
+  },
+  "datasetStrip": {
+    "loading": "Leyendo los datos…",
+    "unnamed": "Conjunto de datos",
+    "none": "Sin datos conectados",
+    "missing": "{{pct}} de las celdas están vacías",
+    "predicts": "Los modelos predicen",
+    "forecasts": "Los modelos pronostican",
+    "targetAria": "Acerca de la columna objetivo",
+    "targetHint": "Se eligió al crear el pipeline. Para predecir otra columna, duplica el pipeline desde la lista y elige otra.",
+    "dateIndex": "Fechas en",
+    "profileLink": "Explorar los datos"
+  },
+  "reviewStage": {
+    "title": "Revisar y ejecutar",
+    "lead": "Esto es lo que se va a ejecutar. Pulsa «Cambiar» para volver a cualquier parte.",
+    "change": "Cambiar",
+    "changeAria": "Cambiar: {{stage}}",
+    "noSteps": "Las columnas entran como están. Los vacíos y las categorías se preparan automáticamente.",
+    "noModels": "Elige al menos un modelo.",
+    "check": "Revisar sin ejecutar",
+    "checking": "Revisando…",
+    "train_one": "Entrenar {{count}} modelo",
+    "train_other": "Entrenar {{count}} modelos",
+    "starting": "Iniciando…",
+    "valid_one": "Todo bien: {{count}} columna llega a los modelos.",
+    "valid_other": "Todo bien: {{count}} columnas llegan a los modelos.",
+    "invalid_one": "{{count}} paso necesita un arreglo:",
+    "invalid_other": "{{count}} pasos necesitan un arreglo:",
+    "openStep": "Abrir el paso {{index}}",
+    "saves": "Tus cambios sin guardar se guardan antes como una nueva versión.",
+    "goModels": "Ir a Modelos",
+    "latest": "Ver los últimos resultados",
+    "dataset": "Datos",
+    "predicts": "predice {{target}}"
   }
 }

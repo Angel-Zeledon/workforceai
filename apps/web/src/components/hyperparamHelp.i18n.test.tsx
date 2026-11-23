@@ -2,15 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ParameterField } from './ParameterField';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StepWizard } from './StepWizard';
+import { StepParamsForm } from './StepParamsForm';
 import { setLanguage } from '@/i18n';
 import { modelParamKey, stepParamKey } from '@/i18n/hyperparams';
 import esHyperparams from '@/i18n/locales/es/hyperparams.json';
-import type { ModelParameterCard, PipelineSpecStep, StepCard } from '@/api/types';
+import type { ModelParameterCard, StepCard } from '@/api/types';
 
 const esRf = esHyperparams.models.classification.rf.n_estimators;
-const esImputation = esHyperparams.steps.imputation.strategy;
+const esMethod = esHyperparams.steps.power_transformer.method;
 
 /** Server card for rf's n_estimators; the English is deliberately not the catalogue's. */
 function param(over: Partial<ModelParameterCard> = {}): ModelParameterCard {
@@ -79,18 +78,18 @@ describe('hyperparameter help language', () => {
 
   it('translates Pipeline Studio step parameter hints', async () => {
     const card: StepCard = {
-      id: 'imputation',
-      name: 'Imputation',
-      category: 'imputation',
-      description: 'Fill missing values.',
+      id: 'power_transformer',
+      name: 'Power Transformer',
+      category: 'scaling',
+      description: 'Box-Cox or Yeo-Johnson.',
       applicable_dtypes: ['any'],
       param_schema: [
         {
-          name: 'strategy',
+          name: 'method',
           kind: 'enum',
-          default: 'mean',
-          description: 'Server imputation hint.',
-          choices: ['mean', 'median'],
+          default: 'yeo-johnson',
+          description: 'Server method hint.',
+          choices: ['yeo-johnson', 'box-cox'],
           minimum: null,
           maximum: null,
           required: false,
@@ -99,32 +98,25 @@ describe('hyperparameter help language', () => {
       ],
       changes_columns: false,
     };
-    const step: PipelineSpecStep = { id: 's1', type: 'imputation', columns: [], params: {}, enabled: true };
     const panel = (
-      <QueryClientProvider client={new QueryClient()}>
-        <StepWizard
-          mode="edit"
-          initial={step}
-          steps={[step]}
-          catalog={[card]}
-          catalogById={new Map([[card.id, card]])}
-          profileColumns={[]}
-          ctx={{ isForecast: false, target: null, dateColumn: null }}
-          startAt="params"
-          onSubmit={vi.fn()}
-          onCancel={vi.fn()}
-        />
-      </QueryClientProvider>
+      <StepParamsForm
+        card={card}
+        params={{ method: 'yeo-johnson' }}
+        errors={{}}
+        stepColumns={['age']}
+        columns={['age']}
+        onChange={vi.fn()}
+      />
     );
     const user = userEvent.setup();
     const { rerender } = render(panel);
-    await user.hover(screen.getByRole('button', { name: 'About strategy' }));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Server imputation hint.');
-    expect(stepParamKey('imputation', 'strategy')).toBe('steps.imputation.strategy');
-    await user.unhover(screen.getByRole('button', { name: 'About strategy' }));
+    await user.hover(screen.getByRole('button', { name: 'About method' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Server method hint.');
+    expect(stepParamKey('power_transformer', 'method')).toBe('steps.power_transformer.method');
+    await user.unhover(screen.getByRole('button', { name: 'About method' }));
     await act(() => setLanguage('es'));
     rerender(panel);
-    await user.hover(screen.getByRole('button', { name: 'Acerca de strategy' }));
-    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(esImputation.description));
+    await user.hover(screen.getByRole('button', { name: 'Acerca de method' }));
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(esMethod.description));
   });
 });

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AlgorithmsStep } from './AlgorithmsStep';
+import { AlgorithmsStepHarness } from './AlgorithmsStep.testHarness';
 import type { ModelCard, ModelSelection, TaskType } from '@/api/types';
 import {
   groupColumnCandidates,
@@ -40,12 +40,11 @@ function setup(task: TaskType, selection: ModelSelection = LR) {
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <AlgorithmsStep
+        <AlgorithmsStepHarness
           task={task}
           models={[card('lr', task)]}
           modelSelection={selection}
           onTrain={onTrain}
-          onCancel={vi.fn()}
           groupColumns={['patient', 'region']}
         />
       </MemoryRouter>
