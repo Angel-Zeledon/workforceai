@@ -349,7 +349,7 @@ def test_expiry_mail_is_deferred_and_a_failing_mailer_breaks_nothing(
     attempt = _start(client, session).json()
     client.put(
         f"{BASE}/me/exams/attempts/{attempt['id']}/answers",
-        json={"answers": _answers(attempt["id"], 20)},
+        json={"answers": _answers(attempt["id"], 30)},
         headers=auth(session),
     )
     _expire(attempt["id"], 3600)
