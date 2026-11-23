@@ -136,6 +136,22 @@ export function localizeError(err: unknown): LocalizedError {
   };
 }
 
+/**
+ * The sentence for a stored machine error (`code` + `params`, e.g. a failed
+ * trial's `error_code`) in the interface language; `fallback` (the server's
+ * English text) when the code is absent or this build has no string for it.
+ */
+export function localizeCode(
+  code: string | null | undefined,
+  params: Record<string, unknown> | null | undefined,
+  fallback: string | null | undefined,
+): string | null {
+  if (code && i18n.exists(`errors:codes.${code}`)) {
+    return i18n.t(`errors:codes.${code}` as 'errors:status.default', interpolable(params ?? {}));
+  }
+  return fallback ?? null;
+}
+
 /** One-line text for toasts and inline errors (details, if any, in parentheses). */
 export function errorMessage(err: unknown): string {
   const l = localizeError(err);

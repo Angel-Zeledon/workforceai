@@ -26,9 +26,14 @@ class StepValidationError(Exception):
     dataset schema — e.g. a step references a column that doesn't exist
     (or was already consumed by an earlier step)."""
 
-    def __init__(self, step_id: str, message: str) -> None:
+    def __init__(
+        self, step_id: str, message: str, *, code: str | None = None, **params: object
+    ) -> None:
         self.step_id = step_id
         self.message = message
+        # Machine-readable twin of ``message`` (see ``PyCaretError``).
+        self.code = code
+        self.params: dict = {"step_id": step_id, **params}
         super().__init__(f"step {step_id!r}: {message}")
 
 
@@ -47,10 +52,16 @@ class StepDtypeError(StepValidationError):
         self.column = column
         self.dtype = dtype
         self.accepted = accepted
-        super().__init__(
+        StepValidationError.__init__(
+            self,
             step_id,
             f"column {column!r} is {dtype}, but step {step_type!r} only applies to "
             f"{accepted} columns",
+            code="step_step_id_cannot_run_on_column",
+            step_type=step_type,
+            column=column,
+            dtype=dtype,
+            accepted=", ".join(accepted),
         )
 
 
@@ -105,16 +116,23 @@ def simulate_schema(
         if not step_cls.is_available():
             # An optional-extra step whose dependency is not installed: say
             # so at validation time instead of failing later inside a run.
-            raise StepValidationError(step_id, step_cls.missing_extra_message())
+            raise StepValidationError(
+                step_id, step_cls.missing_extra_message(), code="step_extra_missing"
+            )
 
         param_error = step_cls.validate_params(dict(step.get("params") or {}))
         if param_error is not None:
-            raise StepValidationError(step_id, param_error)
+            raise StepValidationError(
+                step_id, param_error, code="step_params_invalid", reason=param_error
+            )
 
         missing = [c for c in columns if c not in schema]
         if missing:
             raise StepValidationError(
-                step_id, f"columns {missing} do not exist at this point in the pipeline"
+                step_id,
+                f"columns {missing} do not exist at this point in the pipeline",
+                code="step_columns_missing",
+                columns=missing,
             )
 
         if column_dtypes is not None:

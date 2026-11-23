@@ -8,6 +8,7 @@
  * the headline, as before.
  */
 import { useTranslation } from 'react-i18next';
+import { localizeCode } from '@/api/errors';
 
 export interface FailureNoteProps {
   error: string | null | undefined;
@@ -23,6 +24,21 @@ export function FailureNote({ error, code, params, className = '', fallback }: F
   const raw = error?.trim() || null;
   const known = !!code && i18n.exists(`runs:failure.${code}.title`);
   if (!raw && !fallback) return null;
+  if (!known && code && i18n.exists(`errors:codes.${code}`)) {
+    // An engine-coded failure (`errors:codes.*`) has no per-failure hint, only
+    // a localized sentence; the raw text stays under "Technical details".
+    return (
+      <div className={className}>
+        <p className="break-words font-medium">{localizeCode(code, params, raw)}</p>
+        {raw && (
+          <details className="mt-1 text-[11px]">
+            <summary className="cursor-pointer">{t('eventLog.technicalDetails')}</summary>
+            <pre className="mt-1 whitespace-pre-wrap break-words font-mono">{raw}</pre>
+          </details>
+        )}
+      </div>
+    );
+  }
   if (!known) {
     return <p className={`break-words ${className}`}>{raw ?? fallback}</p>;
   }

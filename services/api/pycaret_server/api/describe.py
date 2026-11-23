@@ -18,7 +18,7 @@ from pycaret.core.errors import ConfigurationError, UnknownModelError
 from pycaret.core.tasks import TaskType
 
 from pycaret_server.api.model_selection import tuning_methods
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 from pycaret_server.tuning_limits import tuning_limits
 
 router = APIRouter(prefix="/describe", tags=["describe"])
@@ -30,7 +30,7 @@ def list_models_route(task: str) -> list[dict]:
     try:
         return [m.to_dict() for m in list_models(task)]
     except ConfigurationError as e:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(e)) from e
+        raise from_exception(status.HTTP_400_BAD_REQUEST, e, "bad_request") from e
 
 
 @router.get("/models/{model_id}")
@@ -40,7 +40,7 @@ def describe_model_route(task: str, model_id: str) -> dict:
     except UnknownModelError as e:
         raise ApiError(status.HTTP_404_NOT_FOUND, "not_found", str(e)) from e
     except ConfigurationError as e:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(e)) from e
+        raise from_exception(status.HTTP_400_BAD_REQUEST, e, "bad_request") from e
     # Which search methods this server can run, so the UI only offers those
     # (Bayesian search needs the optional ``tuning`` extra).
     card["tuning_methods"] = tuning_methods()
@@ -58,7 +58,7 @@ def list_metrics_route(task: str) -> list[dict]:
     try:
         return [m.to_dict() for m in list_metrics(task)]
     except ConfigurationError as e:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(e)) from e
+        raise from_exception(status.HTTP_400_BAD_REQUEST, e, "bad_request") from e
 
 
 @router.get("/setup-params")
@@ -67,4 +67,4 @@ def describe_setup_params_route(task: str) -> dict:
     try:
         return describe_setup_params(task).to_dict()
     except ConfigurationError as e:
-        raise ApiError(status.HTTP_400_BAD_REQUEST, "bad_request", str(e)) from e
+        raise from_exception(status.HTTP_400_BAD_REQUEST, e, "bad_request") from e

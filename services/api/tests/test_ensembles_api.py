@@ -234,6 +234,33 @@ def test_failed_ensemble_leaves_the_run_succeeded(client: TestClient) -> None:
     assert run["status"] == "succeeded"
 
 
+def test_coded_failure_keeps_the_ensemble_record(client: TestClient, monkeypatch) -> None:
+    """A coded engine error is merged into ``params``; ``_ensemble`` is not lost."""
+    from pycaret.core.errors import ConfigurationError
+
+    from pycaret_server.runs import orchestrator
+
+    def _boom(*_a, **_k):
+        raise ConfigurationError("bad metric", code="metric_unknown", metric="zzz")
+
+    monkeypatch.setattr(orchestrator, "_fit_experiment_from_payload", _boom)
+    headers = _headers(client)
+    run_id, ids = _fake_run(client, headers, ["lr", "nb"])
+    r = client.post(
+        f"/api/v1/runs/{run_id}/ensembles",
+        json={"kind": "blend", "trial_ids": ids},
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    row = _wait_trial(client, headers, run_id, r.json()["id"])
+    assert row["status"] == "failed"
+    assert row["error_code"] == "metric_unknown"
+    assert row["error_params"] == {"metric": "zzz"}
+    detail = client.get(f"/api/v1/runs/{run_id}/trials/{row['id']}", headers=headers).json()
+    assert detail["error_code"] == "metric_unknown"
+    assert "_ensemble" in detail["params"]
+
+
 # ------------------------------------------------------------- end to end
 
 

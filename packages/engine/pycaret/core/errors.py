@@ -9,7 +9,22 @@ from __future__ import annotations
 
 
 class PyCaretError(Exception):
-    """Root of the PyCaret engine exception hierarchy."""
+    """Root of the PyCaret engine exception hierarchy.
+
+    A user-facing failure may carry a machine-readable ``code`` (snake_case,
+    stable) and the ``params`` its message interpolates, so the API can hand a
+    client both and the web app can show the sentence in the user's language.
+    The English ``message`` stays the exception text.
+    """
+
+    code: str | None = None
+    params: dict
+
+    def __init__(self, message: str = "", *args: object, code: str | None = None, **params: object):
+        super().__init__(message, *args)
+        if code is not None:
+            self.code = code
+        self.params = dict(params)
 
 
 class ConfigurationError(PyCaretError, ValueError):

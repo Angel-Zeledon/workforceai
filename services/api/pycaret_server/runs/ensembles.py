@@ -37,6 +37,7 @@ from typing import Any, NamedTuple
 from sqlalchemy.orm import Session
 
 from pycaret_server.db import Job, Run, Trial, get_session
+from pycaret_server.errors import coded_params
 
 _log = logging.getLogger(__name__)
 
@@ -327,7 +328,9 @@ def resolve_ensemble(
         t = trials_by_id.get(tid)
         if t is None:
             raise EnsembleRequestError(
-                f"Model {tid!r} was not found in this run.", "ensemble_model_not_found", trial_id=tid
+                f"Model {tid!r} was not found in this run.",
+                "ensemble_model_not_found",
+                trial_id=tid,
             )
         why = ineligibility(t, run.id)
         if why:
@@ -696,16 +699,20 @@ def execute_ensemble_job(job_id: str) -> None:
             _log.exception("ensemble job %s failed", job_id)
             session.rollback()
             finished = datetime.now(UTC)
-            if _finish_trial_if_active(
-                session,
-                trial.id,
-                {
-                    "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
-                    "finished_at": finished,
-                    "duration_ms": _duration_ms(trial.started_at, finished),
-                },
-            ):
+            failure: dict[str, Any] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "finished_at": finished,
+                "duration_ms": _duration_ms(trial.started_at, finished),
+            }
+            err_code, err_params = coded_params(exc)
+            if err_code is not None:
+                # Merge: keep the ``_ensemble`` record next to the machine error.
+                failure["params"] = {
+                    **(trial.params or {}),
+                    "_error": {"code": err_code, "params": err_params},
+                }
+            if _finish_trial_if_active(session, trial.id, failure):
                 _fire_run_event(run.id, "trial.failed")
     finally:
         session.close()

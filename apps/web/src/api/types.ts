@@ -255,6 +255,7 @@ export interface Trial {
   finished_at: string | null;
   duration_ms: number | null;
   error: string | null;
+  /** Machine-readable twin of `error` (translate with `localizeCode`). */
   error_code?: string | null;
   error_params?: Record<string, unknown> | null;
   stored_path: string | null;

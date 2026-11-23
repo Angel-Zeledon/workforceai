@@ -35,4 +35,11 @@ describe('FailureNote', () => {
     rerender(<FailureNote error={null} fallback="No hay mensaje" />);
     expect(screen.getByText('No hay mensaje')).toBeInTheDocument();
   });
+
+  it('prefers an engine code (errors:codes) over the raw text and keeps the raw text as details', async () => {
+    await i18n.changeLanguage('es');
+    render(<FailureNote error="PyCaretError: metric 'xyz'" code="metric_unknown" params={{ metric: 'xyz' }} />);
+    expect(screen.getByText('La métrica "xyz" no está disponible para esta tarea.')).toBeInTheDocument();
+    expect(screen.getByText(/PyCaretError: metric 'xyz'/)).toBeInTheDocument();
+  });
 });

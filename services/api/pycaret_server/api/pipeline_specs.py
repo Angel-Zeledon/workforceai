@@ -53,7 +53,7 @@ from pycaret_server.api.schemas import (
 )
 from pycaret_server.auth import CurrentUser
 from pycaret_server.db import Dataset, DataSource, Experiment, PipelineSpec, Project, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, coded_params, from_exception
 from pycaret_server.runs.dispatch import dispatch_run
 
 router = APIRouter(tags=["pipeline-specs"])
@@ -119,18 +119,10 @@ def _schema_kinds(schema: dict[str, Any] | None) -> dict[str, str]:
 
 
 def _step_error(e: StepValidationError) -> HTTPException:
-    if isinstance(e, StepDtypeError):
-        accepted = ", ".join(e.accepted)
+    code, params = coded_params(e)
+    if code is not None:
         return ApiError(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "step_step_id_cannot_run_on_column",
-            f"step {e.step_id}: {e.step_type} cannot run on column {e.column!r} "
-            f"(a {e.dtype} column); it accepts {accepted} columns",
-            step_id=e.step_id,
-            step_type=e.step_type,
-            column=e.column,
-            dtype=e.dtype,
-            accepted=accepted,
+            status.HTTP_422_UNPROCESSABLE_ENTITY, code, f"step {e.step_id}: {e.message}", **params
         )
     return ApiError(
         status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -224,7 +216,7 @@ def check_time_series_steps(
         try:
             check_steps_avoid_date_column(steps, date_column)
         except TimeSeriesDataError as e:
-            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
+            raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, e) from e
     if columns is None:
         referenced = [c for step in steps for c in step.get("columns") or []]
         columns = list(dict.fromkeys([target, *referenced]))
@@ -743,11 +735,15 @@ def validate_pipeline_spec(
                     try:
                         check_steps_avoid_date_column([step], date_column)
                     except TimeSeriesDataError as e:
+                        code, params = coded_params(e)
                         return PipelineSpecValidateResponse(
                             valid=False,
                             errors=[
                                 PipelineSpecValidationError(
-                                    step_id=str(step.get("id")), message=str(e)
+                                    step_id=str(step.get("id")),
+                                    message=str(e),
+                                    code=code,
+                                    params=params,
                                 )
                             ],
                         )
@@ -1091,7 +1087,7 @@ def _check_time_series_data(
                 steps=list(spec.steps_json or []),
             )
         except TimeSeriesDataError as e:
-            raise ApiError(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", str(e)) from e
+            raise from_exception(status.HTTP_422_UNPROCESSABLE_ENTITY, e) from e
         rows = len(prepared)
         setup[TIME_INDEX_SETUP_KEY] = prepared.attrs.get("time_index")
     else:
