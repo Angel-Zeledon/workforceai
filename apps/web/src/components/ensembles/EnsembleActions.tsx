@@ -10,10 +10,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { Blend, GitCompare, Layers, X } from 'lucide-react';
 import { runsApi } from '@/api/endpoints';
-import { errorMessage } from '@/api/client';
 import type { EnsembleKind, EnsembleOptions } from '@/api/types';
 import { Dialog } from '@/components/Dialog';
 import { Button } from '@/components/ui/Button';
+import { blendMethodText, ensembleErrorMessage } from './ensembleText';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import {
@@ -225,18 +225,21 @@ export function EnsembleDialog({
                 aria-label={t('ensembles.methodAria')}
                 value={method}
                 onChange={setMethod}
-                options={options.blend_methods.map((m) => ({
-                  value: m.id,
-                  label: m.label,
-                  disabled: m.id === 'soft' && !!softBlocker,
-                  title: m.id === 'soft' && softBlocker ? softBlocker : m.description,
-                }))}
+                options={options.blend_methods.map((m) => {
+                  const text = blendMethodText(t, m);
+                  return {
+                    value: m.id,
+                    label: text.label,
+                    disabled: m.id === 'soft' && !!softBlocker,
+                    title: m.id === 'soft' && softBlocker ? softBlocker : text.description,
+                  };
+                })}
               />
             ) : (
-              <p className="text-[13px] text-ink-800 dark:text-ink-100">{chosenMethod?.label}</p>
+              <p className="text-[13px] text-ink-800 dark:text-ink-100">{chosenMethod && blendMethodText(t, chosenMethod).label}</p>
             )}
             {chosenMethod && (
-              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{chosenMethod.description}</p>
+              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{blendMethodText(t, chosenMethod).description}</p>
             )}
             {softBlocker && options.blend_methods.some((m) => m.id === 'soft') && (
               <p className="text-[12.5px] text-amber-700 dark:text-amber-400">{softBlocker}</p>
@@ -267,7 +270,7 @@ export function EnsembleDialog({
 
         {create.isError && (
           <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">
-            {errorMessage(create.error)}
+            {ensembleErrorMessage(t, create.error)}
           </p>
         )}
       </div>

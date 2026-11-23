@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/state/auth';
 import type { WsEvent } from '@/api/types';
 import { formatDate, formatDuration, formatInteger } from '@/i18n/format';
+import { useModelNames } from '@/hooks/useModelNames';
+import { eventMessage } from './eventMessage';
 
 const AUTH_CLOSE_CODES = new Set([4401, 4403]);
 const TERMINAL_SENTINEL = 'run.closed';
@@ -196,12 +198,8 @@ export interface EventLogDrawerProps {
 }
 
 function fmtTime(ts: number): string {
-  return formatDate(ts * 1000, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
+  // The 12 / 24 hour clock follows the interface language.
+  return formatDate(ts * 1000, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function fmtDuration(ms: number | null | undefined): string {
@@ -217,6 +215,9 @@ function fmtDuration(ms: number | null | undefined): string {
  *   - Our own onclose retry can also reconnect, triggering a fresh replay.
  *   - Both backends + clients may race during a reconnect window.
  */
+/** Most events kept in memory (older ones are dropped, and the drawer says so). */
+const MAX_EVENTS = 1000;
+
 const FOCUSABLE =
   'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -224,14 +225,57 @@ function eventKey(e: WsEvent): string {
   return `${e.kind}|${e.timestamp}|${e.message ?? ''}|${e.duration_ms ?? ''}`;
 }
 
+/** One event's text: the localized sentence, with the engine's own message as a detail. */
+function EventText({
+  event,
+  modelName,
+}: {
+  event: WsEvent;
+  modelName: (id: string) => string;
+}) {
+  const { t } = useTranslation('runs');
+  const text = eventMessage(t, event, modelName);
+  const raw = event.message?.trim() || null;
+  const failure =
+    typeof event.payload?.error === 'string' && event.payload.error ? event.payload.error : null;
+  if (!text) {
+    // Unknown kind, `warning` or `error`: free text, shown as the engine wrote it.
+    return raw ? (
+      <p className="mt-0.5 text-xs text-ink-600 dark:text-ink-300 break-words">{raw}</p>
+    ) : null;
+  }
+  const details = [raw && raw !== text ? raw : null, failure].filter(
+    (d, i, a): d is string => !!d && a.indexOf(d) === i,
+  );
+  return (
+    <>
+      <p className="mt-0.5 text-xs text-ink-600 dark:text-ink-300 break-words">{text}</p>
+      {details.length > 0 && (
+        <details className="mt-0.5 text-[11px] text-ink-500 dark:text-ink-400">
+          <summary className="cursor-pointer">{t('eventLog.technicalDetails')}</summary>
+          <p className="mt-0.5 font-mono break-words">{details.join(' · ')}</p>
+        </details>
+      )}
+    </>
+  );
+}
+
 export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
   const { t } = useTranslation('runs');
   const accessToken = useAuthStore((s) => s.accessToken);
-  const [events, setEvents] = useState<WsEvent[]>([]);
+  // `dropped` counts events pushed out of the capped list, so the drawer can say so.
+  const [log, setLog] = useState<{ events: WsEvent[]; dropped: number }>({
+    events: [],
+    dropped: 0,
+  });
+  const { events, dropped } = log;
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>(
     'connecting',
   );
   const [filter, setFilter] = useState<'all' | 'success' | 'failed'>('all');
+  const [query, setQuery] = useState('');
+  const names = useModelNames();
+  const modelName = (id: string) => names.resolve(id) ?? id;
   const tailRef = useRef<HTMLDivElement>(null);
 
   const panelRef = useRef<HTMLElement>(null);
@@ -301,11 +345,15 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
             retried = true;
             return;
           }
-          setEvents((prev) => {
+          setLog((prev) => {
             const key = eventKey(msg);
-            if (prev.some((p) => eventKey(p) === key)) return prev;
-            const next = prev.concat(msg);
-            return next.length > 1000 ? next.slice(next.length - 1000) : next;
+            if (prev.events.some((p) => eventKey(p) === key)) return prev;
+            const next = prev.events.concat(msg);
+            if (next.length <= MAX_EVENTS) return { ...prev, events: next };
+            return {
+              events: next.slice(next.length - MAX_EVENTS),
+              dropped: prev.dropped + next.length - MAX_EVENTS,
+            };
           });
         } catch {
           /* ignore malformed event */
@@ -330,7 +378,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
 
   // Reset on run change so switching runs doesn't mix streams.
   useEffect(() => {
-    setEvents([]);
+    setLog({ events: [], dropped: 0 });
   }, [runId]);
 
   // Auto-scroll to bottom whenever new events land — so live activity
@@ -342,17 +390,23 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
   }, [events]);
 
   const filtered = useMemo(() => {
-    if (filter === 'all') return events;
+    const needle = query.trim().toLocaleLowerCase();
     return events.filter((e) => {
-      const meta = metaFor(
-        e.kind,
-        (e.payload ?? {}) as Record<string, unknown>,
-      );
-      if (filter === 'failed') return meta.tone === 'danger';
-      if (filter === 'success') return meta.tone === 'success';
-      return true;
+      const payload = (e.payload ?? {}) as Record<string, unknown>;
+      const meta = metaFor(e.kind, payload);
+      if (filter === 'failed' && meta.tone !== 'danger') return false;
+      if (filter === 'success' && meta.tone !== 'success') return false;
+      if (!needle) return true;
+      const haystack = [
+        eventMessage(t, e, modelName),
+        meta.label ? t(`eventLog.kind.${meta.label}`) : meta.raw,
+        e.message,
+      ];
+      return haystack.some((h) => h?.toLocaleLowerCase().includes(needle));
     });
-  }, [events, filter]);
+    // `modelName` follows the catalogue, which is already part of `names`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, filter, query, t, names]);
 
   if (!open) return null;
 
@@ -441,13 +495,37 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
           </div>
         </div>
 
-        <ol
-          className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5"
-          aria-live="polite"
-        >
+        <div className="px-5 py-2 border-b border-ink-200 dark:border-ink-800">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={t('eventLog.search')}
+            placeholder={t('eventLog.searchPlaceholder')}
+            className="input w-full text-xs"
+          />
+        </div>
+
+        {/* Announces connection changes only; announcing every event would flood a screen reader. */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {t('eventLog.status', { status: t(`liveStatus.${status}`) })}
+        </div>
+        <ol className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5">
+          {dropped > 0 && (
+            <li className="px-2 py-1 text-[11px] text-ink-500 dark:text-ink-400">
+              {t('eventLog.capped', {
+                max: formatInteger(MAX_EVENTS),
+                dropped: formatInteger(dropped),
+              })}
+            </li>
+          )}
           {filtered.length === 0 && (
             <li className="text-sm text-ink-500 dark:text-ink-400 px-2 py-12 text-center">
-              {status === 'connecting' ? t('eventLog.connecting') : t('eventLog.empty')}
+              {events.length > 0
+                ? t('eventLog.noMatches')
+                : status === 'connecting'
+                  ? t('eventLog.connecting')
+                  : t('eventLog.empty')}
             </li>
           )}
           {filtered.map((e, i) => {
@@ -480,11 +558,7 @@ export function EventLogDrawer({ runId, open, onClose }: EventLogDrawerProps) {
                       </span>
                     )}
                   </div>
-                  {e.message && (
-                    <p className="mt-0.5 text-xs text-ink-600 dark:text-ink-300 break-words">
-                      {e.message}
-                    </p>
-                  )}
+                  <EventText event={e} modelName={modelName} />
                 </div>
               </li>
             );

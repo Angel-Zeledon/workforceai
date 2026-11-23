@@ -93,7 +93,10 @@
       "selected_other": "{{count}} algoritmos seleccionados",
       "train_one": "Entrenar {{count}} algoritmo",
       "train_other": "Entrenar {{count}} algoritmos",
-      "starting": "Iniciando…"
+      "starting": "Iniciando…",
+      "reasonNone": "Selecciona al menos un algoritmo para entrenar.",
+      "reasonSeries": "La serie es demasiado corta para esta configuración del pronóstico. Reduce el horizonte o las particiones.",
+      "reasonValidation": "Corrige la configuración de validación de arriba para continuar."
     }
   },
   "forecast": {
@@ -206,7 +209,9 @@
     "riskFlags": "Señales de riesgo",
     "suggestedConfig": "RunConfig sugerido",
     "advisoryNote": "Solo es una sugerencia: copia los valores en el asistente de abajo. Aplicarlo con un clic llegará cuando <code>RunConfig</code> sea un modelo Pydantic de primera clase (salida de MVP-1 en el ROADMAP).",
-    "meta": "{{provider}} · {{model}} · {{latency}} ms"
+    "meta": "{{provider}} · {{model}} · {{latency}} ms",
+    "hiddenSources_one": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuente oculta).",
+    "hiddenSources_other": "Solo las fuentes CSV se pueden entrenar por ahora ({{count}} fuentes ocultas)."
   },
   "newExperiment": {
     "crumb": "Nuevo experimento",
@@ -426,6 +431,15 @@
     "others": {
       "title": "Otras opciones",
       "hint": "Respaldo basado en el esquema: vienen del motor pero aún no tienen un control propio."
+    },
+    "paramLabels": {
+      "target": "Columna objetivo",
+      "preprocess": "Preprocesar los datos",
+      "n_jobs": "Trabajos en paralelo",
+      "log_experiment": "Registrar eventos del motor",
+      "verbose": "Salida detallada",
+      "fh": "Horizonte de pronóstico",
+      "seasonal_period": "Período estacional"
     }
   }
 }

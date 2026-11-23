@@ -2,6 +2,7 @@
  * Run page data shared by the header and the Leaderboard / Compare tabs, and
  * the small helpers the run page needs (default tab, forecast summary).
  */
+import { ensembleTrialName } from '@/components/ensembles/ensembleText';
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -107,6 +108,13 @@ export function useRunResults(runId: string) {
   const nameOf = useMemo(
     () => (t: ResultTrial) => {
       if (t.is_baseline) return tr('leaderboard.baselineName');
+      // Blend / stack names are composed in the interface language (the stored one is English).
+      const composed = ensembleTrialName(
+        tr,
+        t,
+        (id) => (modelList ?? []).find((m) => m.id === id)?.name ?? id,
+      );
+      if (composed) return composed;
       const catalogue = (modelList ?? []).find((m) => m.id === t.model_id)?.name;
       // The API falls back to the raw estimator id when a trial has no name.
       return t.name && t.name !== t.model_id ? t.name : (catalogue ?? t.name ?? t.model_id);

@@ -297,7 +297,9 @@ def _coerce_task(task: TaskType | str) -> TaskType:
     try:
         return TaskType(task)
     except ValueError as e:
-        raise ConfigurationError(f"Unknown task: {task!r}") from e
+        raise ConfigurationError(
+            f"Unknown task: {task!r}", code="task_unknown", task=str(task)
+        ) from e
 
 
 def list_models(task: TaskType | str) -> list[ModelCard]:

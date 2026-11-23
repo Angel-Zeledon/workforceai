@@ -238,7 +238,7 @@ def test_create_api_key_returns_plaintext_once(client: TestClient) -> None:
     r = client.post(
         "/api/v1/auth/api-keys",
         headers=_auth(tok),
-        json={"name": "ci-bot"},
+        json={"name": "ci-bot", "scopes": ["read"]},
     )
     assert r.status_code == 201
     body = r.json()
@@ -258,8 +258,8 @@ def test_create_api_key_returns_plaintext_once(client: TestClient) -> None:
 
 def test_list_api_keys_scoped_to_user(client: TestClient) -> None:
     tok = _bootstrap(client)
-    client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "k1"})
-    client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "k2"})
+    client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "k1", "scopes": ["read"]})
+    client.post("/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "k2", "scopes": ["read"]})
     lst = client.get("/api/v1/auth/api-keys", headers=_auth(tok)).json()
     assert {k["name"] for k in lst} == {"k1", "k2"}
 
@@ -267,7 +267,7 @@ def test_list_api_keys_scoped_to_user(client: TestClient) -> None:
 def test_revoke_api_key_soft_deletes(client: TestClient) -> None:
     tok = _bootstrap(client)
     key = client.post(
-        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "short-lived"}
+        "/api/v1/auth/api-keys", headers=_auth(tok), json={"name": "short-lived", "scopes": ["read"]}
     ).json()
     r = client.delete(f"/api/v1/auth/api-keys/{key['id']}", headers=_auth(tok))
     assert r.status_code == 204
@@ -282,7 +282,7 @@ def test_api_key_expiry_round_trip(client: TestClient) -> None:
     key = client.post(
         "/api/v1/auth/api-keys",
         headers=_auth(tok),
-        json={"name": "week", "expires_in_days": 7},
+        json={"name": "week", "scopes": ["read"], "expires_in_days": 7},
     ).json()
     assert key["expires_at"] is not None
 

@@ -62,7 +62,7 @@ const MEMBERS = [
   { user_id: 'admin-id', email: 'admin@example.com', display_name: 'Ann Admin', role: 'admin', is_active: true, created_at: NOW },
   { user_id: 'bob-id', email: 'bob@example.com', display_name: null, role: 'data_scientist', is_active: false, created_at: NOW },
 ];
-const LLM = { provider: 'anthropic', model_name: 'claude-x', has_api_key: true };
+const LLM = { provider: 'anthropic', model_name: 'claude-x', has_api_key: true, enabled: true };
 
 /** Locale-formatted dates and relative times are values, not copy. */
 const DATES = [/[A-Z][a-z]{2} \d{1,2}, \d{4}(, \d{1,2}:\d{2} [AP]M)?/, /(\d+ \w+ ago|now|\w+ ago)/];
@@ -111,7 +111,7 @@ describe('admin: no raw literals', () => {
   it('integrations, with and without an LLM provider', async () => {
     const { unmount } = renderPseudo(at(<AdminIntegrations />, '/workspaces/ws-1/admin/integrations', '/workspaces/:wsId/admin/integrations'));
     await screen.findByText(pseudo('Manage'));
-    expectNoRawLiterals(document.body, { allow: ['anthropic · claude-x'] });
+    expectNoRawLiterals(document.body, { allow: ['· claude-x'] });
     unmount();
     m.llmSettings.mockResolvedValue(null);
     renderPseudo(at(<AdminIntegrations />, '/workspaces/ws-1/admin/integrations', '/workspaces/:wsId/admin/integrations'));

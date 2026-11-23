@@ -49,7 +49,8 @@
       "title": "New connection",
       "nameLabel": "Name",
       "namePlaceholder": "prod-postgres",
-      "kindLabel": "Kind"
+      "kindLabel": "Kind",
+      "missing": "Missing: {{fields}}"
     }
   },
   "connectionForm": {
@@ -67,7 +68,10 @@
     "savedAsSecretHint": "Saved as an encrypted workspace secret; it is never shown again.",
     "kinds": {
       "http": "HTTP JSON API",
-      "csvUpload": "CSV file (URI)"
+      "csvUpload": "CSV file (URI)",
+      "excelUpload": "Excel file",
+      "parquetUpload": "Parquet file",
+      "s3": "Amazon S3"
     },
     "fields": {
       "host": "Host",
@@ -112,7 +116,9 @@
       "apiKey": "API key",
       "gitPat": "Git PAT",
       "s3Secret": "S3 secret key"
-    }
+    },
+    "deleteTitle": "Delete secret",
+    "deleting": "Deleting…"
   },
   "llmSettings": {
     "advancedHint": "Custom base URL",
@@ -133,7 +139,7 @@
     "clear": "Clear",
     "clearing": "Clearing…",
     "clearHint": "Delete the stored key + provider row",
-    "clearConfirm": "Clear stored LLM settings? The API key + all provider config will be deleted. LLM features will fail until a new key is saved.",
+    "clearConfirm": "The API key and all provider settings will be deleted. AI features will stop working until a new key is saved.",
     "noKeyTitle": "No API key on file",
     "noKeyBody": "The AI dataset consultant, experiment designer, run debugger, and every other LLM-backed feature will fail with 400 until a key is saved below.",
     "testOk": "connected in {{ms}} ms ({{provider}} · {{model}})",
@@ -159,7 +165,11 @@
       "azureOpenai": "Azure OpenAI",
       "ollama": "Ollama (local)",
       "customOpenaiCompatible": "Custom OpenAI-compatible"
-    }
+    },
+    "adminOnly": "Only workspace admins can change the LLM provider. You can see its current state here.",
+    "noKeyBodyMember": "AI features are off until a workspace admin saves a key.",
+    "testDisabledHint": "Turn the provider on (Enabled) and save before testing it",
+    "clearTitle": "Clear LLM settings?"
   },
   "apiKeys": {
     "title": "API keys",
@@ -204,7 +214,9 @@
       "write": "write",
       "predict": "predict",
       "admin": "admin"
-    }
+    },
+    "revokeTitle": "Revoke API key",
+    "revoking": "Revoking…"
   },
   "usagePlan": {
     "title": "Usage & plan",

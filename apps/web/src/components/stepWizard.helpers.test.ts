@@ -4,6 +4,9 @@ import type { PipelineSpecStep, StepCard } from '@/api/types';
 import {
   columnSelectionIssue,
   columnsForStep,
+  fitParamsToKinds,
+  pruneIncompatible,
+  withDtypeBlocks,
   paramErrors,
   stepBlockFor,
   stepsWithDraft,
@@ -102,7 +105,7 @@ describe('stepBlockFor', () => {
   it('rejects a numeric-only step for a categorical selection, naming the offending kind', () => {
     expect(stepBlockFor(CATALOG.get('standard_scaler')!, new Set(['categorical']), TABULAR, false)).toEqual({
       reason: 'dtype',
-      allowed: ['numeric'],
+      allowed: ['numeric', 'boolean'],
       offending: ['categorical'],
     });
     expect(stepBlockFor(CATALOG.get('standard_scaler')!, new Set(['numeric']), TABULAR, false)).toBeNull();
@@ -164,5 +167,38 @@ describe('stepsWithDraft', () => {
     expect(stepsWithDraft(steps, draft, null).map((s) => s.id)).toEqual(['a', 'b']);
     const edited = step('a', 'standard_scaler', ['age', 'y']);
     expect(stepsWithDraft(steps, edited, 'a')).toEqual([edited]);
+  });
+});
+
+describe('dtype gate, column side', () => {
+  const IMPUTE = card('imputation', { applicable_dtypes: ['numeric', 'categorical'] });
+  const cols = columnsForStep(COLUMNS, [], 0, CATALOG, TABULAR);
+
+  it('blocks the columns the step cannot run on, by the same rule as stepBlockFor', () => {
+    const scaler = CATALOG.get('standard_scaler')!;
+    const out = withDtypeBlocks(cols, scaler, {});
+    const city = out.find((c) => c.name === 'city');
+    expect(city?.block).toMatchObject({ reason: 'dtype', kind: 'categorical' });
+    expect(out.find((c) => c.name === 'age')?.block).toBeNull();
+    expect(stepBlockFor(scaler, new Set(['categorical']), TABULAR, false, {})).toMatchObject({ reason: 'dtype' });
+  });
+
+  it('depends on the imputation strategy, and prunes when it narrows', () => {
+    const wide = { strategy: 'most_frequent' };
+    const narrow = { strategy: 'mean' };
+    expect(withDtypeBlocks(cols, IMPUTE, wide).find((c) => c.name === 'city')?.block).toBeNull();
+    expect(withDtypeBlocks(cols, IMPUTE, narrow).find((c) => c.name === 'city')?.block?.reason).toBe('dtype');
+    expect(pruneIncompatible(IMPUTE, ['age', 'city'], cols, wide)).toEqual(['age', 'city']);
+    expect(pruneIncompatible(IMPUTE, ['age', 'city'], cols, narrow)).toEqual(['age']);
+    // Without chosen settings the step is not ruled out for categoricals.
+    expect(stepBlockFor(IMPUTE, new Set(['categorical']), TABULAR, false)).toBeNull();
+    expect(stepBlockFor(IMPUTE, new Set(['categorical']), TABULAR, false, narrow)).toMatchObject({ reason: 'dtype' });
+  });
+
+  it('starts imputation on a strategy that fits the selection', () => {
+    expect(fitParamsToKinds(IMPUTE, { strategy: 'mean' }, new Set(['categorical']))).toEqual({
+      strategy: 'most_frequent',
+    });
+    expect(fitParamsToKinds(IMPUTE, { strategy: 'mean' }, new Set(['numeric']))).toEqual({ strategy: 'mean' });
   });
 });

@@ -357,13 +357,6 @@ export function SignInPrompt({ locale, title, body }: { locale: Locale; title?: 
         >
           {a.createAccount}
         </button>
-        <button
-          type="button"
-          onClick={() => openSignIn('signin')}
-          className="inline-flex items-center gap-1.5 rounded-[9px] border border-line bg-surface px-3 py-1.5 text-sm text-ink-800 hover:border-ink-300"
-        >
-          {a.signIn}
-        </button>
       </div>
     </section>
   );

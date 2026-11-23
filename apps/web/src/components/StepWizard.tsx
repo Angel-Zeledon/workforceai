@@ -64,12 +64,16 @@ import {
   paramErrors,
   selectedKinds,
   stepBlockFor,
+  withDtypeBlocks,
+  pruneIncompatible,
+  fitParamsToKinds,
   stepsWithDraft,
   type ColumnBlock,
   type StepBlock,
   type WizardColumn,
   type WizardContext,
 } from './stepWizard.helpers';
+import { acceptedKindsAnyParams } from './stepCompatibility';
 
 export const WIZARD_STEPS = ['columns', 'transform', 'params', 'preview'] as const;
 export type WizardStepName = (typeof WIZARD_STEPS)[number];
@@ -146,6 +150,13 @@ function blockReason(
 ): string {
   if (block.reason === 'target') return t('wizard.columns.blocked.target');
   if (block.reason === 'dateIndex') return t('wizard.columns.blocked.dateIndex');
+  if (block.reason === 'dtype') {
+    return t('wizard.columns.blocked.dtype', {
+      step: stepName(block.stepType),
+      allowed: listFormat(block.allowed.map((k) => kindLabel(k, t))),
+      kind: kindLabel(block.kind, t),
+    });
+  }
   const index = steps.findIndex((s) => s.id === block.byStepId) + 1;
   return t('wizard.columns.blocked.consumed', { index, step: stepName(block.byStepType) });
 }
@@ -213,7 +224,12 @@ export function StepWizard({
   const onTarget = ctx.isForecast && draft.columns.length === 1 && draft.columns[0] === ctx.target;
   const columnIssue = columnSelectionIssue(columns, draft.columns);
   const card = draft.type ? catalogById.get(draft.type) : undefined;
-  const cardBlock = card ? stepBlockFor(card, kinds, ctx, onTarget) : null;
+  const cardBlock = card ? stepBlockFor(card, kinds, ctx, onTarget, draft.params) : null;
+  // Columns the chosen transformation (with its settings) cannot run on.
+  const pickerColumns = useMemo(
+    () => withDtypeBlocks(columns, card, draft.params),
+    [columns, card, draft.params],
+  );
   const errors = useMemo(() => paramErrors(card, draft.params), [card, draft.params]);
   const hasParamErrors = Object.keys(errors).length > 0;
 
@@ -327,7 +343,8 @@ export function StepWizard({
       const c = catalogById.get(type);
       const params =
         initial && initial.type === type ? { ...initial.params } : c ? defaultParams(c) : {};
-      return { ...d, type, params };
+      const fitted = c ? fitParamsToKinds(c, params, kinds) : params;
+      return { ...d, type, params: fitted };
     });
   }
 
@@ -388,7 +405,7 @@ export function StepWizard({
           {current === 0 && (
             <ColumnsSlide
               headingRef={headingRef}
-              columns={columns}
+              columns={pickerColumns}
               selected={draft.columns}
               steps={steps}
               stepName={stepName}
@@ -416,7 +433,15 @@ export function StepWizard({
               columns={columns.filter((c) => !c.block).map((c) => c.name)}
               modelIds={modelIds}
               metricIds={metricIds}
-              onChange={(params) => setDraft((d) => ({ ...d, params }))}
+              onChange={(params) =>
+                setDraft((d) => ({
+                  ...d,
+                  params,
+                  // A setting can narrow the kinds the step takes: drop the
+                  // columns it can no longer run on.
+                  columns: pruneIncompatible(card, d.columns, columns, params),
+                }))
+              }
             />
           )}
           {current === 3 && (
@@ -897,7 +922,7 @@ function TransformSlide({
                             <span className="block">{c.description}</span>
                             <span className="mt-1 block font-medium">
                               {t('wizard.transform.worksOn', {
-                                kinds: listFormat((c.applicable_dtypes ?? ['any']).map((k) => kindLabel(k, t))),
+                                kinds: listFormat([...(acceptedKindsAnyParams(c) ?? ['any'])].map((k) => kindLabel(k, t))),
                               })}
                             </span>
                           </InfoTooltip>

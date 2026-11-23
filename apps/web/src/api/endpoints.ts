@@ -1573,9 +1573,9 @@ export interface UserAdminRead {
 }
 
 export const adminApi = {
-  listUsers: (opts?: { limit?: number; offset?: number }) =>
+  listUsers: (opts?: { limit?: number; offset?: number; q?: string }) =>
     api
-      .get<{ items: UserAdminRead[]; limit: number; offset: number }>(
+      .get<{ items: UserAdminRead[]; limit: number; offset: number; total: number }>(
         '/admin/users',
         { params: opts },
       )
@@ -1794,6 +1794,7 @@ function uploadFile(
   description?: string,
   onProgress?: (fraction: number) => void,
   sheetName?: string,
+  signal?: AbortSignal,
 ) {
   const fd = new FormData();
   fd.append('file', file);
@@ -1802,6 +1803,7 @@ function uploadFile(
   if (sheetName) fd.append('sheet_name', sheetName);
   return api
     .post<DataSource>(`/workspaces/${workspace_id}/data-sources/${route}`, fd, {
+      signal,
       onUploadProgress: (e) => {
         if (onProgress && e.total) onProgress(Math.min(1, e.loaded / e.total));
       },
@@ -1833,7 +1835,8 @@ export const dataSourcesApi = {
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress),
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload', file, name, description, onProgress, undefined, signal),
   /** Excel upload (.xlsx). The chosen sheet (default: first non-empty) is stored as CSV. */
   uploadExcel: (
     workspace_id: string,
@@ -1842,8 +1845,9 @@ export const dataSourcesApi = {
     description?: string,
     onProgress?: (fraction: number) => void,
     sheetName?: string,
+    signal?: AbortSignal,
   ) =>
-    uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress, sheetName),
+    uploadFile(workspace_id, 'upload-excel', file, name, description, onProgress, sheetName, signal),
   /** Sheets of a workbook (nothing is stored) so the user can pick one. */
   inspectExcel: (workspace_id: string, file: File) => {
     const fd = new FormData();
@@ -1858,14 +1862,16 @@ export const dataSourcesApi = {
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload-json', file, name, description, onProgress),
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload-json', file, name, description, onProgress, undefined, signal),
   uploadParquet: (
     workspace_id: string,
     file: File,
     name: string,
     description?: string,
     onProgress?: (fraction: number) => void,
-  ) => uploadFile(workspace_id, 'upload-parquet', file, name, description, onProgress),
+    signal?: AbortSignal,
+  ) => uploadFile(workspace_id, 'upload-parquet', file, name, description, onProgress, undefined, signal),
   profile: (id: string, sampleRows = 10, targetColumn?: string) =>
     api
       .get<DatasetProfile>(`/data-sources/${id}/profile`, {

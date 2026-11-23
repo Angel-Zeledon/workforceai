@@ -116,7 +116,8 @@ const ENSEMBLE_OPTIONS = {
 } as unknown as EnsembleOptions;
 
 /** Durations / sizes come from the shared formatters (unit abbreviations). */
-const NUMERIC = /\d[\d.,:]*\s?(ms|s|m|h)?(\s\d+[smh])?/;
+// Numbers, durations and clock times (12 h clocks end in AM / PM).
+const NUMERIC = /\d[\d.,:]*\s?(ms|s|m|h|AM|PM)?(\s\d+[smh])?/;
 
 class FakeResizeObserver {
   observe() {}

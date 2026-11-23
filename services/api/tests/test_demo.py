@@ -170,7 +170,7 @@ def test_regular_users_are_untouched(client) -> None:
     pair = r.json()
     me = _me(client, pair)
     assert me["is_demo"] is False and me["demo_expires_at"] is None
-    key = client.post("/api/v1/auth/api-keys", json={"name": "ci"}, headers=_auth(pair))
+    key = client.post("/api/v1/auth/api-keys", json={"name": "ci", "scopes": ["read"]}, headers=_auth(pair))
     assert key.status_code == 201, key.text
 
 
@@ -385,7 +385,7 @@ def _restricted(r) -> None:
 
 
 _RESTRICTED_CALLS = [
-    ("POST", "/auth/api-keys", {"name": "ci"}),
+    ("POST", "/auth/api-keys", {"name": "ci", "scopes": ["read"]}),
     ("PUT", "/auth/me/notifications", {"run_finished": True}),
     ("POST", "/workspaces", {"name": "another"}),
     ("POST", "/workspaces/{ws}/members", {"email": "x@example.com", "role": "member"}),

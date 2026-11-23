@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 BASE = "/api/v1/academy"
 ORIGIN = "https://learning.mlflow.es"
-_TOKEN = re.compile(r"#token=([A-Za-z0-9_\-]+)")
+_CODE = re.compile(r"(?<!\d)(\d{6})(?!\d)")
 
 
 def make_client(tmp_path, monkeypatch, **env: str) -> Generator[TestClient]:
@@ -60,9 +60,9 @@ def body_text(msg: EmailMessage) -> str:
     return msg.get_body(preferencelist=("plain",)).get_content()
 
 
-def link_token(msg: EmailMessage) -> str:
-    m = _TOKEN.search(body_text(msg))
-    assert m, "no magic link in the email"
+def email_code(msg: EmailMessage) -> str:
+    m = _CODE.search(body_text(msg))
+    assert m, "no 6-digit code in the email"
     return m.group(1)
 
 
@@ -74,12 +74,12 @@ def sign_up(
     email: str = "ada@example.com",
     locale: str = "en",
 ) -> dict:
-    """Sign up, follow the emailed link, return the verify payload."""
+    """Ask for a code, enter it, return the verify payload."""
     before = len(outbox)
-    r = client.post(f"{BASE}/auth/signup", json={"name": name, "email": email, "locale": locale})
+    r = client.post(f"{BASE}/auth/code", json={"name": name, "email": email, "locale": locale})
     assert r.status_code == 202, r.text
     assert len(outbox) == before + 1
-    v = client.post(f"{BASE}/auth/verify", json={"token": link_token(outbox[-1])})
+    v = client.post(f"{BASE}/auth/verify", json={"email": email, "code": email_code(outbox[-1])})
     assert v.status_code == 200, v.text
     return v.json()
 

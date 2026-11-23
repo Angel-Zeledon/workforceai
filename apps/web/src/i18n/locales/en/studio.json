@@ -240,7 +240,8 @@
       "blocked": {
         "target": "Target column: the model predicts it, so a step cannot transform it.",
         "dateIndex": "Date index: it orders the series and is not a feature.",
-        "consumed": "Already replaced by step {{index}} ({{step}})."
+        "consumed": "Already replaced by step {{index}} ({{step}}).",
+        "dtype": "Not available: {{step}} with these settings works on {{allowed}} columns, and this one is {{kind}}."
       },
       "issues": {
         "none": "Select at least one column to continue.",

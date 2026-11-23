@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { formatFixed, formatInteger } from '@/i18n/format';
 import { useAuthStore } from '@/state/auth';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
+import { useModelNames } from '@/hooks/useModelNames';
 import { ChartTextAlternative } from '@/components/ChartTextAlternative';
 import type { WsEvent } from '@/api/types';
 
@@ -161,6 +162,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
   }, [runId, accessToken]);
 
   const plot = usePlotlyTheme();
+  const names = useModelNames();
   const figure = useMemo(() => {
     if (points.length === 0 || chosenMetric == null) return null;
     const lower = ERROR_METRICS.has(chosenMetric);
@@ -175,7 +177,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
           y: ys,
           text: points.map(
             (p) =>
-              `${p.model_id} · ${chosenMetric}=${formatFixed(p.value, 4)}`,
+              `${names.resolve(p.model_id) ?? p.model_id} · ${chosenMetric}=${formatFixed(p.value, 4)}`,
           ),
           hovertemplate: '%{text}<extra></extra>',
           line: { color: '#5b8def', width: 2 },
@@ -198,7 +200,8 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
           title: { text: t('trainingChart.trialAxis') },
           tickmode: 'array' as const,
           tickvals: xs,
-          ticktext: points.map((p) => p.model_id),
+          // Catalogue names ("Random Forest"), not engine ids ("rf").
+          ticktext: points.map((p) => names.resolve(p.model_id) ?? p.model_id),
           tickangle: -30,
           gridcolor: plot.gridColor,
           zerolinecolor: plot.gridColor,
@@ -215,7 +218,7 @@ export function TrainingChart({ runId, className }: TrainingChartProps) {
         paper_bgcolor: 'rgba(0,0,0,0)',
       },
     };
-  }, [points, chosenMetric, t, plot.gridColor, plot.fontColor, plot.fontFamily]);
+  }, [points, chosenMetric, t, names, plot.gridColor, plot.fontColor, plot.fontFamily]);
 
   const statusLabel =
     status === 'open'

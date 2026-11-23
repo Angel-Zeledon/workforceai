@@ -11,22 +11,27 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess';
 import { Camera, RefreshCw } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { errorMessage } from '@/api/client';
 import { dataSourcesApi, datasetsApi } from '@/api/endpoints';
 import type { Dataset } from '@/api/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { clampPage, paginate } from '@/components/ui/paginate';
+import { useKindLabel } from '@/components/connectionForm.helpers';
 import { formatBytes, formatDateTime, formatInteger } from '@/i18n/format';
 
 export function Datasets() {
-  const { dataSourceId = '' } = useParams<{
+  const { wsId = '', dataSourceId = '' } = useParams<{
     wsId: string;
     dataSourceId: string;
   }>();
+  const { canWrite } = useWorkspaceAccess(wsId);
+  const kindLabel = useKindLabel();
   const qc = useQueryClient();
   const { t } = useTranslation('data');
   const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
@@ -48,7 +53,11 @@ export function Datasets() {
     mutationFn: () => datasetsApi.refresh(dataSourceId),
     onSuccess: (data) => {
       setSelectedVersion(data.id);
+      // A refresh changes the underlying table, so every cache derived from
+      // it (versions, profile, explore) must refetch, not just the versions.
       qc.invalidateQueries({ queryKey: ['datasets', 'for-source', dataSourceId] });
+      qc.invalidateQueries({ queryKey: ['datasets', dataSourceId] });
+      qc.invalidateQueries({ queryKey: ['data-source', dataSourceId] });
     },
   });
 
@@ -71,16 +80,30 @@ export function Datasets() {
               components={{ code: <code /> }}
             />{' '}
             ·{' '}
-            <span className="pill-neutral">{dataSource.data?.kind}</span>
+            {dataSource.data?.kind && (
+              <span className="pill-neutral">{kindLabel(dataSource.data.kind)}</span>
+            )}
           </>
         }
-        primary={{
-          label: refresh.isPending ? t('datasets.refreshing') : t('datasets.refresh'),
-          icon: RefreshCw,
-          onClick: () => refresh.mutate(),
-          disabled: refresh.isPending,
-        }}
+        primary={
+          canWrite
+            ? {
+                label: refresh.isPending ? t('datasets.refreshing') : t('datasets.refresh'),
+                icon: RefreshCw,
+                onClick: () => refresh.mutate(),
+                disabled: refresh.isPending,
+              }
+            : undefined
+        }
       />
+
+      {dataSource.error && (
+        <Card>
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {t('datasets.sourceError', { error: errorMessage(dataSource.error) })}
+          </p>
+        </Card>
+      )}
 
       {refresh.error && (
         <Card>
@@ -100,10 +123,31 @@ export function Datasets() {
               <p className="text-sm text-ink-500">{t('datasets.versionsLoading')}</p>
             </Card>
           )}
+          {versions.error && (
+            <Card>
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {t('datasets.versionsError', { error: errorMessage(versions.error) })}
+              </p>
+              <button
+                type="button"
+                className="btn-secondary mt-2"
+                onClick={() => void versions.refetch()}
+              >
+                {t('datasets.retry')}
+              </button>
+            </Card>
+          )}
           {versions.data && versions.data.length === 0 && (
-            <EmptyBox
+            <EmptyState
+              icon={Camera}
               title={t('datasets.versionsEmptyTitle')}
               description={t('datasets.versionsEmptyBody')}
+              action={{
+                label: t('datasets.refresh'),
+                onClick: () => refresh.mutate(),
+                disabled: refresh.isPending,
+              }}
+              nextStep={{ label: t('datasets.emptyNextStep'), to: `/workspaces/${wsId}` }}
             />
           )}
           {versions.data && versions.data.length > 0 && (
@@ -157,6 +201,19 @@ export function Datasets() {
   );
 }
 
+/** Cell value as text: objects/arrays as JSON, never "[object Object]". */
+function cellText(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'object') {
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return '';
+    }
+  }
+  return String(v);
+}
+
 function EmptyBox({ title, description }: { title: string; description: string }) {
   return (
     <div className="rounded-xl border border-dashed border-ink-300 bg-white p-6 text-center dark:border-ink-700 dark:bg-ink-900">
@@ -202,7 +259,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
                       {c.nullable ? t('datasets.nullableYes') : t('datasets.nullableNo')}
                     </td>
                     <td className="px-2 py-1 text-ink-500 truncate max-w-[200px]" data-i18n-ignore>
-                      {String(c.sample ?? '')}
+                      {cellText(c.sample)}
                     </td>
                   </tr>
                 ))}
@@ -236,7 +293,7 @@ function DatasetDetail({ dataset }: { dataset: Dataset }) {
                         key={k}
                         className="px-2 py-1 truncate max-w-[160px]"
                       >
-                        {String((row as Record<string, unknown>)[k] ?? '')}
+                        {cellText((row as Record<string, unknown>)[k])}
                       </td>
                     ))}
                   </tr>

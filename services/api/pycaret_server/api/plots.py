@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 from pycaret_server.auth import CurrentUser
 from pycaret_server.config import get_settings
 from pycaret_server.db import DataSource, Pipeline, Run, get_db
-from pycaret_server.errors import ApiError
+from pycaret_server.errors import ApiError, from_exception
 
 _log = logging.getLogger(__name__)
 
@@ -593,7 +593,7 @@ def _compute_time_series_plot(
     try:
         frame = prepare_time_series_frame(df, target, date_column=setup.get(DATE_COLUMN_SETUP_KEY))
     except TimeSeriesDataError as exc:
-        raise ApiError(400, "bad_request", str(exc)) from exc
+        raise from_exception(400, exc, "bad_request") from exc
     y = frame[target].astype(float)
     try:
         fh = int(setup.get("fh", DEFAULT_FH))

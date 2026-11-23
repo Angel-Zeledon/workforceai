@@ -138,6 +138,13 @@ describe('AlgorithmsStep', () => {
     expect(screen.getByRole('button', { name: /Train 0 algorithms/ })).toBeDisabled();
   });
 
+  it('says why Train is disabled in words, linked with aria-describedby', () => {
+    setup();
+    const train = screen.getByRole('button', { name: /Train 0 algorithms/ });
+    const reason = screen.getByText('Select at least one algorithm to train.');
+    expect(train).toHaveAttribute('aria-describedby', reason.id);
+  });
+
   it('renders a control per parameter kind in Manual mode', async () => {
     const user = userEvent.setup();
     setup({ mode: 'compare', include: ['rf'] });

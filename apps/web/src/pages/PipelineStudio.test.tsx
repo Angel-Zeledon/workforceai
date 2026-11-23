@@ -673,7 +673,7 @@ describe('<PipelineStudio>', () => {
     await user.click(await screen.findByText('Pick an algorithm'));
     expect(await screen.findByRole('link', { name: /Results/ })).toHaveAttribute(
       'href',
-      '/runs/run-9/results',
+      '/runs/run-9?tab=leaderboard',
     );
   });
 
