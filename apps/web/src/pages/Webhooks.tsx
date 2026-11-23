@@ -148,7 +148,10 @@ export function Webhooks() {
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {canManage ? (
-          <NewWebhookForm workspaceId={workspaceId} onCreated={(text) => setNotice({ tone: 'ok', text })} />
+          <NewWebhookForm
+            workspaceId={workspaceId}
+            existingUrls={(list.data ?? []).map((w) => w.url)}
+            onCreated={(text) => setNotice({ tone: 'ok', text })} />
         ) : (
           <section className="card text-sm text-ink-600 dark:text-ink-300">{t('webhooks.adminOnly')}</section>
         )}
@@ -313,9 +316,11 @@ export function Webhooks() {
 
 function NewWebhookForm({
   workspaceId,
+  existingUrls,
   onCreated,
 }: {
   workspaceId: string;
+  existingUrls: string[];
   onCreated: (message: string) => void;
 }) {
   const qc = useQueryClient();
@@ -340,6 +345,9 @@ function NewWebhookForm({
   });
 
   const urlInvalid = url.trim() !== '' && !isHttpUrl(url);
+  const normalizedUrl = url.trim().replace(/\/+$/, '').toLowerCase();
+  const urlDuplicate =
+    !urlInvalid && normalizedUrl !== '' && existingUrls.some((u) => u.trim().replace(/\/+$/, '').toLowerCase() === normalizedUrl);
   const secretShort = secret.length > 0 && secret.length < 8;
 
   return (
@@ -365,6 +373,11 @@ function NewWebhookForm({
           {urlInvalid ? (
             <p id="url-error" className="error mt-1">
               {t('webhooks.urlInvalid')}
+            </p>
+          ) : null}
+          {urlDuplicate ? (
+            <p id="url-duplicate" role="alert" className="error mt-1">
+              {t('webhooks.urlDuplicate')}
             </p>
           ) : null}
         </div>
@@ -418,7 +431,7 @@ function NewWebhookForm({
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           className="btn-primary"
-          disabled={!isHttpUrl(url) || selected.size === 0 || secretShort || create.isPending}
+          disabled={!isHttpUrl(url) || urlDuplicate || selected.size === 0 || secretShort || create.isPending}
           onClick={() => create.mutate()}
         >
           {create.isPending ? t('webhooks.submitting') : t('webhooks.submit')}

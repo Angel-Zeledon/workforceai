@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import type { TFunction } from 'i18next';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import {
   schedulesApi,
@@ -37,6 +38,12 @@ import {
   useExperimentOptions,
   useTargetNames,
 } from './useScheduleTargets';
+
+/** A kind this build does not know (an API newer than the page) still gets a label. */
+function kindLabel(t: TFunction<'automation'>, kind: string): string {
+  const key = KIND_LABEL[kind as keyof typeof KIND_LABEL] ?? 'schedules.kinds.unknown';
+  return t(key);
+}
 
 const KIND_LABEL = {
   retrain: 'schedules.kinds.retrain',
@@ -166,7 +173,7 @@ export function Schedules() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'schedules'] });
   const describe = (s: Schedule): string => {
     const name = s.kind === 'drift_check' ? t('schedules.thisWorkspace') : targetName(s.kind, s.target_id);
-    return `${t(KIND_LABEL[s.kind])}${name ? ` · ${name}` : ''}`;
+    return `${kindLabel(t, s.kind)}${name ? ` · ${name}` : ''}`;
   };
 
   const patch = useMutation({
@@ -293,7 +300,7 @@ export function Schedules() {
                           className="border-t border-ink-200 dark:border-ink-800 hover:bg-ink-50 dark:hover:bg-ink-950/40"
                         >
                           <td className="px-4 py-2">
-                            <span className="pill-neutral">{t(KIND_LABEL[s.kind])}</span>
+                            <span className="pill-neutral">{kindLabel(t, s.kind)}</span>
                           </td>
                           <td className="px-4 py-2 text-ink-700 dark:text-ink-300">
                             {name === undefined ? (
@@ -311,15 +318,15 @@ export function Schedules() {
                             {s.last_run_at ? (
                               <div className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  {s.last_status === 'ok' ? (
+                                  {s.last_status === 'ok' || s.last_status === 'succeeded' ? (
                                     <StatusChip tone="success">{t('schedules.statusOk')}</StatusChip>
-                                  ) : s.last_status === 'error' ? (
+                                  ) : s.last_status === 'error' || s.last_status === 'failed' ? (
                                     <StatusChip tone="danger">{t('schedules.statusError')}</StatusChip>
                                   ) : s.last_status === 'skipped' ? (
                                     <StatusChip tone="warn">{t('schedules.statusSkipped')}</StatusChip>
                                   ) : (
                                     <span className="pill-neutral">
-                                      {s.last_status ? statusLabel(td, s.last_status) : '—'}
+                                      {s.last_status ? t('schedules.statusOther') : '—'}
                                     </span>
                                   )}
                                   <span className="text-ink-500">{formatDateTime(s.last_run_at)}</span>
@@ -528,7 +535,7 @@ function NewScheduleForm({
   return (
     <section className="card">
       <h2 className="mb-3 text-sm font-medium text-ink-900 dark:text-ink-50">{t('schedules.newTitle')}</h2>
-      <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         <div>
           <label className="field" htmlFor="kind">
             {t('schedules.kindLabel')}
@@ -545,7 +552,7 @@ function NewScheduleForm({
           >
             {KIND_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {t(KIND_LABEL[o.value])}
+                {kindLabel(t, o.value)}
               </option>
             ))}
           </select>

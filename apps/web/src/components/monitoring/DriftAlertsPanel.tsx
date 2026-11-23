@@ -139,6 +139,7 @@ function ThresholdsCard({
       for (const row of overrides) {
         const name = row.feature.trim();
         if (!name) continue;
+        if (name in feature_thresholds) throw new Error(t('alerts.featureDuplicate', { name }));
         const v = parsePositive(row.value);
         if (v == null) throw new Error(t('alerts.featureThresholdInvalid', { name }));
         feature_thresholds[name] = v;

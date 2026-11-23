@@ -186,6 +186,19 @@ describe('<DriftAlertsPanel>', () => {
     expect(saveMock).not.toHaveBeenCalled();
   });
 
+  it('rejects the same feature twice in the overrides without calling the API', async () => {
+    const user = userEvent.setup();
+    render(wrap(<DriftAlertsPanel deploymentId="d-1" />));
+    await screen.findByLabelText(/^PSI threshold/i);
+    for (let i = 1; i <= 2; i += 1) {
+      await user.click(screen.getByRole('button', { name: /add override/i }));
+      await user.type(screen.getByLabelText(`Override ${i} feature`), 'age');
+    }
+    await user.click(screen.getByRole('button', { name: /save thresholds/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/"age" appears twice/i);
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
   it('reports a check that lacks data', async () => {
     checkMock.mockResolvedValue({
       report: null,

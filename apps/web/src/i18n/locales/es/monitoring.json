@@ -275,7 +275,8 @@
       "drift_no_monitorable_feature": "No se puede puntuar ninguna variable: {{unmonitored}} variable(s) no tienen ninguna categoría con el {{min_share}}% de los valores de referencia, así que el PSI no puede monitorizarlas. No se guardó nada.",
       "drift_too_few_values": "Ninguna variable tiene aún {{min_samples}} valores en ambos lados: {{short}} variable(s) están por debajo del mínimo tras {{total}} predicciones registradas desde que este modelo entró en producción. No se guardó nada."
     },
-    "adminOnly": "Solo los administradores del workspace pueden guardar umbrales o ejecutar una comprobación de deriva."
+    "adminOnly": "Solo los administradores del workspace pueden guardar umbrales o ejecutar una comprobación de deriva.",
+    "featureDuplicate": "\"{{name}}\" aparece dos veces en los umbrales por variable. Deja una sola fila."
   },
   "retrain": {
     "loadingSettings": "Cargando la configuración de reentrenamiento...",

@@ -146,7 +146,7 @@
     "probaHeader": "P({{label}})",
     "exampleNote": "Example row taken from the training data. Edit the values before sending.",
     "placeholder": "[{\"column\": \"value\"}]",
-    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to send a request.",
+    "inactive": "This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.",
     "problem_notRows": "The input must be a list of rows, like [{\"column\": \"value\"}].",
     "problem_empty": "The list is empty. Add at least one row to predict.",
     "problem_notObjects": "Each row must be an object with column names, like {\"column\": \"value\"}."
@@ -174,7 +174,7 @@
     "title": "Batch predict",
     "aboutAria": "About batch predictions",
     "about": "Upload a file with one row per record you want a prediction for. The model reads the columns it was trained on and adds its predictions as new columns. You get the same file back, in the same format, ready to download. Files are processed in the background, so you can leave this page and come back to them under Recent jobs.",
-    "inactive": "This deployment is not active, so it cannot run predictions. Reactivate it to upload a file.",
+    "inactive": "This deployment is not active, so it cannot run predictions. Deploy the model again from Models to get an active endpoint.",
     "unsupportedFile": "\"{{name}}\" is not a supported file. Upload a .csv, .xlsx (Excel) or .parquet file.",
     "uploading": "Uploading {{name}}",
     "fileFallback": "file",

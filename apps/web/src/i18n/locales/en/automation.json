@@ -30,7 +30,8 @@
       "batchPredictHint": "Run a deployment over a data source; write predictions to object storage.",
       "datasetRefresh": "Refresh dataset",
       "datasetRefreshHint": "Re-introspect a DataSource; bump its version row.",
-      "deploymentRetrain": "Guarded retrain"
+      "deploymentRetrain": "Guarded retrain",
+      "unknown": "Other task"
     },
     "targets": {
       "deployment": "Deployment",
@@ -100,7 +101,8 @@
       "noTargets_retrain": "There are no experiments yet. Create and train one first, then schedule its retraining.",
       "noTargets_dataset_refresh": "There are no data sources yet. Add one under Data first.",
       "noTargets_drift_check": "This workspace cannot be scheduled right now. Reload the page."
-    }
+    },
+    "statusOther": "Unknown"
   },
   "experimentTemplates": {
     "title": "Experiment templates",
@@ -190,7 +192,8 @@
     "errors": {
       "webhook_http_error": "The receiving server answered HTTP {{status}}.",
       "webhook_unreachable": "The receiving server could not be reached. Check the URL and that it is online."
-    }
+    },
+    "urlDuplicate": "There is already a webhook for this address. Edit or delete that one instead of adding it twice."
   },
   "approvals": {
     "title": "Approvals",
