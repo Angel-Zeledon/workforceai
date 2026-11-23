@@ -619,8 +619,7 @@ describe('<PipelineStudio>', () => {
     await user.click(screen.getByRole('link', { name: 'same family' }));
     // Navigation is stubbed here, so the page is still on the version it saved
     // over: a push to the newer one is a move to another version and asks.
-    const leave = await screen.findByRole('button', { name: 'Leave without saving' }).catch(() => null);
-    if (leave) await user.click(leave);
+    await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(getSpecMock).toHaveBeenCalledWith('spec-2'));
     expect(screen.getByTestId('training-chip')).toBeInTheDocument();
 
@@ -1103,6 +1102,23 @@ describe('<PipelineStudio> for a viewer', () => {
     await go(user, 'review');
     expect(screen.getByRole('button', { name: /^Train/ })).toBeDisabled();
     expect(screen.getByText('Only project editors can train.')).toBeInTheDocument();
+  });
+
+  it('cannot change a step from its chip, nor an algorithm card', async () => {
+    accessMock.mockResolvedValue({ can_edit: false, can_manage: false });
+    getSpecMock.mockResolvedValue({
+      ...BASE_SPEC,
+      steps: [{ id: 's1', type: 'standard_scaler', columns: ['age'], params: {}, enabled: true }],
+      model_selection: { mode: 'compare', models: [{ id: 'lr', mode: 'auto', params: {} }] },
+    });
+    const user = userEvent.setup();
+    render(wrap());
+    await user.click(await screen.findByRole('button', { name: /Standardise, step 1: change it for age/ }));
+    const panel = await screen.findByTestId('column-op-panel');
+    expect(within(panel).getByRole('combobox', { name: 'Transformation' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: /^Remove Standardise/ })).toBeDisabled();
+    await go(user, 'models');
+    expect(await screen.findByRole('button', { name: 'Remove Logistic Regression' })).toBeDisabled();
   });
 
   it('an editor sees no read-only note', async () => {

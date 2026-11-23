@@ -291,10 +291,10 @@ export function PipelineStudio() {
     () =>
       Object.fromEntries(
         profileColumns
-          .filter((c) => (isForecast || c.name !== target) && c.name !== dateColumn)
+          .filter((c) => (isForecast || c.name !== target) && c.name !== explicitDate)
           .map((c) => [c.name, c.kind as string]),
       ),
-    [profileColumns, target, isForecast, dateColumn],
+    [profileColumns, target, isForecast, explicitDate],
   );
   const ctx = useMemo<WizardContext>(
     () => ({ isForecast, target, dateColumn }),

@@ -337,6 +337,12 @@ describe('replaceOperation / editColumnStep', () => {
     expect(brief(w)).toEqual(['drop_columns(age,fare)']);
   });
 
+  it('a step that is switched off drops nothing from later steps', () => {
+    const steps = [step('a', 'imputation', ['age'], {}, false), step('s', 'standard_scaler', ['age'])];
+    const r = replaceOperation(steps, 'a', ['age'], { type: 'drop_columns', params: {} }, () => 'n', BY_ID);
+    expect(brief(r.steps)).toEqual(['drop_columns(age)', 'standard_scaler(age)']);
+  });
+
   it('keeps a shared step whole when nothing changed', () => {
     const steps = [step('a', 'winsorization', ['age', 'fare'], { limits: 0.05 })];
     const r = editColumnStep(steps, 'a', 'age', { limits: 0.05 }, () => 'n');

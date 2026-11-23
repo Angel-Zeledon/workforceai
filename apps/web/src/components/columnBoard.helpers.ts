@@ -258,7 +258,7 @@ export function replaceOperation(
     next = renameLater(next, at, outputName(step, c), outputName(replacement, c));
   }
   // Becoming a step that replaces the column: later steps cannot use it.
-  if (catalogById && consumes(op.type, catalogById)) {
+  if (catalogById && replacement.enabled && consumes(op.type, catalogById)) {
     next = dropLaterUses(next, next.findIndex((s) => s.id === id), moved.map((c) => outputName(replacement, c)));
   }
   return { steps: next, stepId: id };
