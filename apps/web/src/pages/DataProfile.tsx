@@ -17,7 +17,7 @@
  * surfaces warnings, Sample shows the head() with type chips.
  */
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -27,6 +27,7 @@ import { dataSourcesApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { useUrlState } from '@/nav/useUrlState';
 import { useUrlTab } from '@/nav/useUrlTab';
 import { usePlotlyTheme } from '@/hooks/usePlotlyTheme';
 import { Card } from '@/components/ui/Card';
@@ -349,16 +350,26 @@ function OverviewTab({
 // ─── Columns tab ─────────────────────────────────────────────
 
 type ColumnSortKey = 'name' | 'kind' | 'missing_pct' | 'unique';
+const SORT_KEYS: readonly ColumnSortKey[] = ['name', 'kind', 'missing_pct', 'unique'];
+const KIND_FILTERS = ['all', 'numeric', 'categorical', 'text', 'datetime', 'boolean'] as const;
 
 function ColumnsTab({ profile }: { profile: DatasetProfile }) {
   const { t } = useTranslation('data');
-  const [search, setSearch] = useState('');
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [kindFilter, setKindFilter] = useState<DatasetColumnKind | 'all'>('all');
-  const [sort, setSort] = useState<{ key: ColumnSortKey; dir: 'asc' | 'desc' }>({
-    key: 'name',
-    dir: 'asc',
-  });
+  // Search, type filter, sort and the open column live in the URL (kept on coming back).
+  const { params, patch } = useUrlState();
+  const search = params.get('q') ?? '';
+  const setSearch = (q: string) => patch({ q });
+  const expanded = params.get('col');
+  const setExpanded = (col: string | null) => patch({ col });
+  const kindParam = params.get('kind');
+  const kindFilter = KIND_FILTERS.find((k) => k === kindParam) ?? 'all';
+  const setKindFilter = (k: DatasetColumnKind | 'all') => patch({ kind: k === 'all' ? null : k });
+  const sortParam = params.get('sort') ?? '';
+  const sort = useMemo(() => {
+    const desc = sortParam.startsWith('-');
+    const key = SORT_KEYS.find((k) => k === sortParam.replace(/^-/, ''));
+    return { key: key ?? ('name' as const), dir: key && desc ? ('desc' as const) : ('asc' as const) };
+  }, [sortParam]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -376,9 +387,7 @@ function ColumnsTab({ profile }: { profile: DatasetProfile }) {
   }, [profile.columns, search, kindFilter, sort]);
 
   const toggleSort = (key: ColumnSortKey) =>
-    setSort((s) =>
-      s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
-    );
+    patch({ sort: sort.key === key && sort.dir === 'asc' ? `-${key}` : key });
 
   const header = (key: ColumnSortKey, label: string, align = 'text-left') => (
     <th
@@ -416,7 +425,7 @@ function ColumnsTab({ profile }: { profile: DatasetProfile }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         <div className="flex flex-wrap gap-1">
-          {(['all', 'numeric', 'categorical', 'text', 'datetime', 'boolean'] as const).map(
+          {KIND_FILTERS.map(
             (k) => (
               <button
                 key={k}

@@ -3,7 +3,7 @@
  * project, newest first. Server-paginated (`GET /projects/{id}/runs`).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { Play } from 'lucide-react';
@@ -20,6 +20,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/paginate';
 import { EMPTY_VALUE, formatDateTime, formatDecimal } from '@/i18n/format';
 import { displayExperimentName } from '@/nav/routes';
+import { useUrlState } from '@/nav/useUrlState';
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 const COLUMNS = ['run', 'status', 'bestModel', 'metric'] as const;
@@ -29,27 +30,26 @@ const SEARCH_DEBOUNCE_MS = 300;
 export function ProjectRuns() {
   const { t } = useTranslation('runs');
   const { wsId = '', projectId = '' } = useParams<{ wsId: string; projectId: string }>();
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  // Filters and page live in the URL: leaving the list and coming back keeps them.
+  const { params, patch, page, setPage } = useUrlState();
+  const statusParam = params.get('status') ?? '';
+  const status = (STATUSES as readonly string[]).includes(statusParam) ? statusParam : '';
+  const q = params.get('q') ?? '';
+  const [search, setSearch] = useState(q);
   const base = `/workspaces/${wsId}/projects/${projectId}`;
 
   const { canEdit } = useProjectAccess(projectId);
 
   // The search runs on the server so it covers every page, not only the one
   // on screen; debounced so typing does not fire a request per keystroke.
-  const [q, setQ] = useState('');
-  const qRef = useRef('');
   useEffect(() => {
     const id = setTimeout(() => {
       const next = search.trim();
-      if (next !== qRef.current) {
-        qRef.current = next;
-        setQ(next);
-        setPage(0);
-      }
+      if (next !== q) patch({ q: next, page: null });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(id);
+    // Only typing asks; `q` moving on its own (Back) must not be undone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   const list = useQuery({
@@ -83,10 +83,7 @@ export function ProjectRuns() {
           <select
             className="input"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => patch({ status: e.target.value, page: null })}
           >
             <option value="">{t('projectRuns.filters.allStatuses')}</option>
             {STATUSES.map((s) => (

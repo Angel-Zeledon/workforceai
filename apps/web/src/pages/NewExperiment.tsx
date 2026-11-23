@@ -746,6 +746,7 @@ function DataSourceCard({
   wsId: string;
 }) {
   const { t } = useTranslation('experiments');
+  const { projectId = '' } = useParams<{ projectId: string }>();
   const cfg = getCfg(ds);
   // Use a div + role="button" so we can nest a real <Link> for the
   // Explore action without violating the no-button-in-button rule.
@@ -792,7 +793,7 @@ function DataSourceCard({
         <div className="flex items-center gap-1 shrink-0">
           {wsId && (
             <Link
-              to={`/workspaces/${wsId}/datasets/${ds.id}/profile`}
+              to={`/workspaces/${wsId}/datasets/${ds.id}/profile?project=${projectId}`}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
               className="text-[11px] text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 px-1.5 py-0.5 rounded hover:bg-ink-100 dark:hover:bg-ink-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
